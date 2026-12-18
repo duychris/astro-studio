@@ -28,7 +28,7 @@ Giữ cache cũ: thêm tham số mới tuỳ chọn, không tăng `version` nế
 
 ## Chưa kiểm
 
-- Màn Nhập hai chế độ Mở ảnh / Stack (2026-12-18, chưa commit): VERIFIED bằng ảnh chụp offscreen và chạy load + bge trên
+- Màn Nhập hai chế độ Mở ảnh / Stack (2026-12-18, commit 79912e0): VERIFIED bằng ảnh chụp offscreen và chạy load + bge trên
   `Downloads\result (1).fit` (ảnh Ngân Hà có tiền cảnh, Siril 1.2.4, 22 frame, không ghi máy ảnh/tiêu cự/toạ độ).
   Chưa kiểm: kéo thả thật từ Explorer (mới thử qua `import_path`), và chuỗi đầy đủ với ảnh này: bước Định vị sao sẽ báo
   lỗi nếu không nhập đối tượng, vì file không có toạ độ.
