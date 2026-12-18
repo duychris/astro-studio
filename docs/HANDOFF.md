@@ -58,9 +58,10 @@ VERIFIED:
   Các sửa này không chạm đường pixel; sau đó chỉ chạy lại phần luật của gate, vẫn đạt.
 - Giao diện: chụp màn hình trang Nhập (chế độ mới) và trang QC; tạo dự án từ giao diện ra đúng chuỗi bước.
 
+- `gate/run_gate.py --full` trên commit 8b01657 (2026-12-18 22:09): tất cả đạt; m31_fast, orion, m31_full đều lệch
+  0/65535; hai luật khớp theo plate solve đạt (95 % sao lệch dưới 0,02 px).
+
 PENDING:
-- Chạy lại gate nhanh với bản cuối, và `gate/run_gate.py --full` (chạy combine/solve cũ qua hàm `platesolve_args` vừa tách).
-  Chưa chạy vì một phiên khác đang đo tốc độ AI tới khoảng 19:00.
 - Chạy trọn chuỗi (SPCC, AI, hoàn thiện) trên một dự án ghép hai máy, rồi cho chủ dự án xem.
 - Chế độ `scale: finest` (ghép lõi nét vào trường rộng) chưa thử trên ảnh thật: khung 13.800 × 9.200 px, rất nặng.
 - Chế độ mosaic giữ mọi stack trong RAM: đủ cho vài stack, chưa đủ cho pano nhiều tấm. Làm pano thì phải xử lý theo ô.
