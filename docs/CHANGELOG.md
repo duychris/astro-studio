@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-19 (Claude, nhánh `feature/pano`)
+
+- Pano Dải Ngân Hà từ ảnh RAW chụp trên chân máy cố định, xoay máy giữa các khung. Trang Nhập → Stack: app tự nhận bộ
+  pano và tích sẵn "Ghép pano Dải Ngân Hà". Không cần GPS, dark, flat hay nhập đối tượng. CLI: `new <thư mục> --pano <RAW>`.
+  App định vị sao từng khung, ghép trời theo vị trí sao, ghép đất theo giờ chụp, tự tìm đường chân trời, cân độ sáng
+  và tối góc giữa các khung, cân trắng theo sao. Bộ có khung phơi dài riêng cho mặt đất cũng ghép được.
+- Trang QC của dự án pano: bảng từng khung, hai thanh Xoay ngang và Cong chân trời, nút Ghép lại.
+- Trang Hoàn thiện của dự án pano: thanh riêng cho bầu trời, mặt đất và toàn ảnh; xem được đường chân trời app dùng.
+- Gate kiểm thêm pano giả lập (`gate/pano_synthetic.py`): định vị sao, trục xoay, ống kính lệch tâm, màu trời và đất.
+  `gate/gui_pano.py` chụp màn hình các trang pano.
+
 ## 2026-12-18 (Claude, gộp tính năng 3 và 2 vào main)
 
 - Tách ảnh thành lớp Ha, RGB và nền trời để chỉnh riêng: nhóm thanh "Ha và RGB" (Độ mạnh Ha, Màu Ha, Độ sáng RGB,

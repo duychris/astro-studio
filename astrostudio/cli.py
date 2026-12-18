@@ -4,6 +4,7 @@
   python -m astrostudio new <dir> --linear <stacked.fits> [--sensor NAME] [--filter NAME] [--preset ...]
   python -m astrostudio new <dir> --stacks <a.fits> <b.fits>... --align wcs [--frame ref|union] [--ref N] [--target M42]
         (stacks from any camera, lens or night, put on one pixel grid by their plate solve)
+  python -m astrostudio new <dir> --pano <RAW folder or files>  (Milky Way panorama from a fixed tripod)
   python -m astrostudio new <dir> --pipeline <file.json>
   python -m astrostudio run <dir> [--from STAGE] [--until STAGE] [--force]
   python -m astrostudio status <dir>
@@ -47,6 +48,7 @@ def main(argv=None):
     n.add_argument('dir')
     n.add_argument('--name')
     n.add_argument('--camera', nargs='*', metavar='LIGHTS', help='camera RAW lights: folders and/or files (main path)')
+    n.add_argument('--pano', nargs='*', metavar='LIGHTS', help='RAW frames of a Milky Way panorama from a fixed tripod')
     n.add_argument('--darks', nargs='*')
     n.add_argument('--flats', nargs='*')
     n.add_argument('--bias', nargs='*')
@@ -110,6 +112,8 @@ def main(argv=None):
             pl = presets.template('camera', lights=a.camera, darks=a.darks, flats=a.flats, bias=a.bias,
                                   darkflats=a.darkflats, target=a.target, pixelsize=a.pixelsize, sensor=a.sensor,
                                   bge=a.bge, preset=a.preset, flatten=a.flatten)
+        elif a.pano:
+            pl = presets.template('pano', lights=a.pano, pixelsize=a.pixelsize)
         elif a.dwarf:
             if not a.calib:
                 ap.error('--dwarf needs --calib')
@@ -124,7 +128,7 @@ def main(argv=None):
             pl = presets.template('linear', linear=a.linear, sensor=a.sensor, spcc_filter=a.filter, bge=a.bge,
                                   preset=a.preset)
         else:
-            ap.error('give --camera, --dwarf, --stacks, --linear or --pipeline')
+            ap.error('give --camera, --pano, --dwarf, --stacks, --linear or --pipeline')
         if a.flatten is not None:
             presets.set_flatten(pl, a.flatten)
         p = Project.create(a.dir, name, pl, overwrite=a.force)
@@ -146,9 +150,10 @@ def main(argv=None):
         print('ok; stages from', a.stage, 'will re-run')
         return 0
     if a.cmd == 'finish':
+        st = 'pano_finish' if any(x['stage'] == 'pano_finish' for x in p.data['pipeline']) else 'finish'
         for k, v in _kv(a.pairs).items():
-            p.set_param('finish', k, v)
-        return 0 if p.run(start='finish') else 1
+            p.set_param(st, k, v)
+        return 0 if p.run(start=st) else 1
     return 1
 
 

@@ -1,6 +1,6 @@
 # Bàn giao
 
-Cập nhật: 2026-12-18, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-19, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
 ## Tăng tốc làm nét / khử nhiễu (Claude, 2026-12-18: xong, còn chờ chủ dự án quyết hai việc)
 
@@ -130,45 +130,37 @@ PENDING:
 - Ảnh chụp kính lọc dual-band (Ha + OIII) chưa thử: khi đó nên tách thẳng theo kênh thay vì R − k·G.
 - Có thể thêm: xuất từng lớp ra TIF riêng để chỉnh trong Photoshop.
 
-## Nhánh `feature/pano`: pano Milky Way (tính năng 1, đang làm)
+## Nhánh `feature/pano`: pano Dải Ngân Hà (tính năng 1, đã vào app, chờ chủ dự án duyệt)
 
-Làm ở worktree `.claude/worktrees/pano`. Chưa gộp, chưa đẩy. Bộ thử của chủ dự án:
-`C:\Users\admin\Downloads\TX-20261218T111133Z-1-001\TX` (14 NEF, Nikon Z 8, 14 mm f/2.8, 20 s, ISO 6400, máy dựng dọc,
-2 lượt × 7 tấm, bước xoay 15°, chụp 6,5 phút, hướng đông nam → nam, sống lưng núi và biển mây).
+Làm ở worktree `.claude/worktrees/pano`. Chưa gộp vào main, chưa đẩy.
 
-VERIFIED (ảnh nửa cỡ 4140 × 2760):
-- Siril `platesolve` không giải được khung 14 mm (trường nhìn hơn 100°), kể cả khi đoán toạ độ. `widesolve.py` tự giải
-  không cần toạ độ: 10/14 tấm trong khoảng 1,5 s mỗi tấm (90–120 sao, sai số 66–106″ trên pixel 128″, tiêu cự 14,40 mm,
-  ảnh bị lật gương so với trời). 4 tấm có đèn bản làng sáng giải được khi đoán hướng theo hai tấm cạnh trong cùng lượt.
-- `pano.py`: hai lượt tách theo khoảng nghỉ; trục xoay của từng lượt đo được (hai trục lệch nhau 16°, nên không phải đầu
-  pano cân bằng). Ảnh ghép thử: bản căn theo sao có sao nét, sống núi bị nhân đôi; bản căn theo đất (bù 15,04°/giờ × hiệu
-  giờ) có sống núi nét, sao thành vệt ngắn. Đúng như thiết kế trong thẻ nhớ pano-khong-dung-gps.
+Dùng: trang Nhập → Stack → chọn thư mục RAW; ô "Ghép pano Dải Ngân Hà" tự tích. Chuỗi bước: `pano` → `denoise` (Nhanh) →
+`pano_finish` → `export`. Vai trò từng file ở bảng trong AGENTS.md; bẫy ở
+[memory/pano-khong-dung-gps.md](../memory/pano-khong-dung-gps.md).
 
-- Tách trời / đất tự động: ở chỗ các tấm chồng nhau, đo chúng lệch nhau bao nhiêu khi căn theo sao và khi căn theo đất
-  (sao khớp khi căn theo sao, sống núi và đèn khớp khi căn theo đất). Một đường ranh chạy ngang cả pano, rồi bám vào mép
-  trời sáng / núi tối, đèn bản làng luôn ở dưới đường. Ảnh 0,05°/điểm ảnh: sao tròn, sống núi nét, không chỉnh tay.
+Hai bộ thử của chủ dự án (dự án đã chạy ở `C:\Users\admin\Pictures\AstroStudio`):
+
+| | Bộ 1 `Pano_TX_20261219` | Bộ 2 `Pano_MCC_20261219` |
+|---|---|---|
+| Ảnh | 14 NEF, Nikon Z 8, 14 mm, 20 s, 2 lượt × 7 | 12 NEF, Nikon D810, 14 mm: 7 × 20 s cho trời, 5 × ~122 s cho đất |
+| Định vị sao | 14/14 (4 khung nhờ khung bên cạnh) | 12/12 |
+| Sao còn lệch (điểm ảnh, ảnh nửa cỡ) | 0,21 trung vị, 95 % dưới 0,83 | 0,16 trung vị, 95 % dưới 0,88 |
+| Ảnh ra | 17 MP, 170° × 84° | 13 MP, 181° × 79° |
+| Thời gian (i9-10880H) | khoảng 10 phút | khoảng 7 phút |
+
+VERIFIED:
+- Gate PASS ngày 2026-12-19 (M31 và Orion lệch 0/65535), gồm 9 luật pano mới.
+- Cả hai bộ chạy trọn bốn bước; đã xem ảnh cuối và vùng cắt 100 %: sao tròn, không nhân đôi kể cả ở hai mép; rặng núi sắc.
+  Đỉnh núi phẳng có bậc ở mép phải bộ 1 là thật (đã đối chiếu NEF gốc), không phải lỗi ghép.
+- Ảnh chụp offscreen các trang Nhập, QC, Chạy, Màu & nền, Hoàn thiện (`gate/gui_pano.py`). Tạo dự án từ trang Nhập cho
+  đúng chuỗi bước đã chạy. Chiều của Xoay ngang và Cong chân trời kiểm bằng số.
+- Bản xem trước lệch ảnh thật 0,0015 (thang 0..1) trên bộ 2; thanh trượt phản hồi khoảng 1 giây.
+- Nút Render đầy đủ và Ghép lại chạy đúng trong app (thử trên bản sao bộ 2, tắt khử nhiễu: 15 giây và 172 giây).
 
 PENDING:
-- Tiền cảnh rất gần (đất dưới chân) bị nhoè vì thị sai: máy không xoay quanh tâm ống kính. Cần nắn cục bộ hoặc chọn một tấm.
-- Đỉnh vài ngọn núi xa còn hơi bóng đôi ở sát đường ranh.
-- Trừ mức đen và cân màu, cân độ sáng giữa các tấm, cỡ thật, đường chân trời
-  (trục trung bình mới là đoán đầu, cần thanh chỉnh tay).
-- Bước pipeline và màn Nhập (nhận ra bộ pano: nhiều RAW ống rộng, phơi ngắn, khung xoay đều).
-- Ảnh nửa cỡ đang ở thư mục tạm của phiên (`scratchpad/pano/b2`); làm lại bằng `convert -debayer` của Siril rồi thu nửa.
-
-### Đưa pano vào app (chủ dự án chốt 2026-12-18, CHƯA LÀM: hết lượt dùng giữa chừng)
-
-Kế hoạch đã chốt sau khi đọc code, phiên sau làm theo:
-1. `pano.py` thành thư viện (bỏ `sys.argv`): giải từng tấm + giải theo tấm cạnh, tách lượt, trục xoay, lưới az/alt,
-   lượt thô 0,1°/px (đường ranh trời/đất như hiện tại), lượt mịn từ FITS cỡ thật theo khối hàng, chỉ trong khung từng tấm.
-2. `stages_pano.py`: bước `pano` (Siril `convert -debayer` với `bits=16`, giờ chụp lấy từ EXIF, tiêu cự từ EXIF +
-   `camera.pixel_size`; tham số `res` = 0,6 độ phân giải gốc, `crop` = 'fill' hình chữ nhật phủ kín; ghi `pano.fits`,
-   `sky_mask.fits`, `pano_info.json`; log `%% NN` cho thanh tiến trình; xoá FITS tạm khi xong). Thêm `sky_mask` vào
-   `FILE_KEYS`. Bước `pano_finish` dùng module mới `nightscape.py` (cân trắng theo sao, nền trời trung tính, giảm quầng,
-   sáng trời / sáng đất riêng, tông trời lạnh theo gu). Mẫu `presets.template('pano')` = pano → denoise (lite) → pano_finish → export.
-3. Quét thư mục: `scan` đánh dấu bộ pano khi tiêu cự ≤ 35 mm và ảnh xem trước nhúng của các tấm liền nhau lệch nhau (> 8 % chiều ngang).
-4. Màn Nhập (Stack): ô "Ghép pano" tự tích khi nhận ra; tích thì ẩn đối tượng / pixel / loại ảnh. `STAGE_NAMES`, `STAGE_WEIGHT`,
-   thanh bước (QC = `pano`, Màu & nền tắt, Hoàn thiện = `pano_finish`).
-5. Hoàn thiện: bảng thanh riêng cho pano (sáng trời, sáng đất, tương phản, điểm đen, nhiệt độ, sắc, bão hoà, tông lạnh,
-   giảm quầng) + xem "Đường chân trời"; `PreviewThread` nhận `PanoPreview`. QC: bảng từng tấm (lượt, số sao, sai số).
-6. Chạy thử 14 NEF trong app, gate, chụp màn hình thật, CHANGELOG, commit trên `feature/pano`.
+- Chủ dự án xem hai ảnh trong `output\` của hai dự án trên, chấm độ sáng trời, màu đất, rồi quyết gộp vào main.
+- Chưa thử trên máy Canon, Sony hay ống kính không ghi tiêu cự (khi đó màn Nhập hỏi tiêu cự). Chưa thử tiêu cự trên 14 mm.
+- Trục xoay hai lượt của bộ 1 lệch nhau 16° (đầu máy không cân bằng), nên chân trời là ước lượng từ trung bình hai trục.
+- Đường chân trời ở chỗ mây hoà vào trời có bậc đứng (bộ 1, bên trái). Trong ảnh không thấy vì phần này được hoà mềm.
+- Khử nhiễu làm đất tối ở tiền cảnh hơi bệt. Có thể thêm độ mạnh khử nhiễu riêng cho đất.
+- Kéo thanh Giảm quầng sáng phải tính lại từ đầu, chậm hơn các thanh khác (vài giây).

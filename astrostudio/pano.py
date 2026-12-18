@@ -1,40 +1,86 @@
-"""Milky Way panorama, research prototype (feature 1). No GPS: see memory/pano-khong-dung-gps.md.
+"""Panorama, part 2: one picture from the solved frames (panosolve.py). Stage: stages_pano.py.
 
-1. Every frame is plate-solved (widesolve.py); frames whose brightest points are town lights are solved again,
-   guided by the orientation predicted from their neighbours in the same sweep.
-2. Sweeps are found from pauses in the capture times. The pan axis of each sweep comes from the rotation between
-   consecutive frames once the Earth's turn (sidereal rate x time difference) is taken out.
-3. Render: equirectangular azimuth / altitude. 'sky' samples each frame with its star solution (sharp stars);
-   'ground' rotates that solution back by the Earth's turn since the reference time (sharp ground).
-4. Sky / ground: wherever several frames overlap, measure how much they disagree under each alignment (detail at
-   0.15-0.5 deg, relative to the local level so vignetting cancels). Stars agree under 'sky', ridges and lights
-   under 'ground'. One line across the pano splits the two (dynamic programming), then settles on the skyline
-   edge, with town lights kept below it. The two renders are blended along that line.
-
-Verified on 14 frames (Nikon Z 8, 14 mm, 2 sweeps x 7, 15 deg steps, 6.5 min): all 14 solved; the line follows the
-ridges across the whole pano with no hand input; stars stay round and the ridge sharp. To do: parallax in the near
-foreground (the camera did not turn about its lens), black level and colour, full resolution, the horizon (the
-two sweeps' pan axes differ by 16 deg, so the mean is only a first guess for the zenith), a pipeline stage and the
-Import screen.
-
-Run: python -m astrostudio.pano <folder of half-size .npy + solve.json> <folder of the RAW files> [deg per px]"""
-import json
-import os
-import sys
+1. match_brightness: lens vignetting and frame-to-frame brightness, from the same spots seen by several frames.
+2. coarse + find_skyline, on a small canvas: wherever several frames overlap, stars agree under the 'sky' alignment,
+   ridges and lights under 'ground'. One line across the pano splits the two, then settles on the skyline edge.
+3. render, full size. Sky layer: mean of the short exposures, leaving out what was land in each one (no ghost ridges).
+   Ground layer: mean of every frame where they agree (far land, cloud); where they do not (near ground shifts from
+   frame to frame, because the camera does not turn about its lens) one frame per strip, joined along the least
+   visible seam. Longer exposures of the same scene, shot for the land, count more there and never enter the sky."""
 import numpy as np
 import cv2
-from scipy.spatial import cKDTree
-from scipy.optimize import least_squares
-from scipy.spatial.transform import Rotation, Slerp
 
-sys.stdout.reconfigure(encoding='utf-8')
-from .widesolve import catalogue, detect, pix2vec, vec2pix  # noqa: E402
-from . import camera  # noqa: E402
-from datetime import datetime  # noqa: E402
-
-D, SRC = sys.argv[1], sys.argv[2]
+from .panosolve import SID, Rz, deg, make_grid, project, rad
 
 
+def _smooth(x, lo, hi):
+    t = np.clip((x - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _solved(frames):
+    return [f for f in frames if f.sol]
+
+
+# ---------------------------------------------------------------- 1. brightness
+def vignette(pix, shape, coef):
+    """Brightness the lens keeps at each pixel (1 in the middle), from match_brightness."""
+    h, w = shape[:2]
+    r2 = ((pix[:, 0] - (w - 1) / 2) ** 2 + (pix[:, 1] - (h - 1) / 2) ** 2) / ((w * w + h * h) / 4)
+    r2 = np.clip(r2, 0, 1)
+    return np.exp(coef[0] * r2 + coef[1] * r2 ** 2 + coef[2] * r2 ** 3).astype(np.float32)
+
+
+def match_brightness(frames, H, t_ref, grid_step=1.5, log=print):
+    """Vignetting of the lens (one curve for all frames) and a brightness factor per frame, so that a spot of the scene
+    has the same value in every frame that sees it. Returns the curve; sets frame.gain."""
+    ok = _solved(frames)
+    g = make_grid(frames, H, t_ref, rad(grid_step), alt_hi=75)
+    d = g.dirs(0, g.H, 0, g.W) @ H
+    L, R2 = np.full((len(ok), len(d)), np.nan), np.zeros((len(ok), len(d)))
+    for k, f in enumerate(ok):
+        a = f.img
+        h, w = a.shape[:2]
+        sm = cv2.GaussianBlur(np.minimum(a[..., 1], np.percentile(a[..., 1], 99.5)), (0, 0), 0.012 * min(h, w))
+        pix, ex = project(f, f.R_ground(t_ref), d, a)
+        v = cv2.remap(sm, pix[:, 0:1], pix[:, 1:2], cv2.INTER_LINEAR)[:, 0]
+        use = (ex > 0.02) & (v > 0)
+        L[k, use] = np.log(v[use])
+        R2[k] = ((pix[:, 0] - (w - 1) / 2) ** 2 + (pix[:, 1] - (h - 1) / 2) ** 2) / ((w * w + h * h) / 4)
+    rows, rhs = [], []
+    for i in range(len(ok)):
+        for j in range(i + 1, len(ok)):
+            m = np.isfinite(L[i]) & np.isfinite(L[j])
+            if m.sum() < 20:
+                continue
+            A = np.zeros((m.sum(), 3 + len(ok)))
+            for q in range(3):
+                A[:, q] = R2[i, m] ** (q + 1) - R2[j, m] ** (q + 1)
+            A[:, 3 + i], A[:, 3 + j] = 1, -1
+            rows.append(A)
+            rhs.append(L[i, m] - L[j, m])
+    if not rows:
+        return np.zeros(3)
+    A, b = np.concatenate(rows), np.concatenate(rhs)
+    reg = np.zeros((3 + len(ok),) * 2)
+    reg[3:, 3:] = np.eye(len(ok)) * 0.005 * len(b) / len(ok)      # frames stay near 1 unless the data insist
+    reg[:3, :3] = np.eye(3) * 1e-4 * len(b)
+    w_ = np.ones(len(b))
+    for _ in range(15):
+        Aw = (A * w_[:, None]).T
+        x = np.linalg.solve(Aw @ A + reg, Aw @ b)
+        r = b - A @ x
+        s = 1.4826 * np.median(np.abs(r)) + 1e-6
+        w_ = 1 / (1 + (r / (2 * s)) ** 2)
+    coef = x[:3]
+    for k, f in enumerate(ok):
+        f.gain = float(np.exp(-np.clip(x[3 + k] - np.median(x[3:]), -0.7, 0.7)))
+    log(f'   tối góc của ống kính: góc ảnh còn {np.exp(coef.sum()) * 100:.0f} % độ sáng; các tấm lệch nhau '
+        f'{100 * 1.4826 * np.median(np.abs(b)):.0f} %, sau khi cân còn {100 * s:.1f} %')
+    return coef
+
+
+# ---------------------------------------------------------------- 2. coarse pass
 def seam(cost, reach, lam):
     """Cheapest left-to-right path through cost (rows x columns), moving at most reach rows per column, lam per
     row moved. Returns the row of the path in every column."""
@@ -61,273 +107,298 @@ def seam(cost, reach, lam):
     for x in range(W - 1, 0, -1):
         path[x - 1] = path[x] - back[path[x], x]
     return path
-SID = 2 * np.pi / 86164.0905          # sidereal rate, rad / s
-sol = json.load(open(os.path.join(D, 'solve.json')))
-names = sorted(sol)
-for n in names:
-    if sol[n] and sol[n]['stars'] < 30:
-        sol[n] = None                                   # a blind 'solution' on a handful of stars is noise
-good = [n for n in names if sol[n]]
-lens = {k: float(np.median([sol[n][k] for n in good])) for k in ('f', 'k1', 'k2')}
-print('lens from solved frames:', {k: round(v, 4) for k, v in lens.items()}, f"({lens['f'] * 8.7e-3:.2f} mm)")
-
-# capture times (EXIF, 1 s resolution) -> mid exposure
-T = {}
-for n in names:
-    e = camera.read_exif(os.path.join(SRC, n + '.NEF'))
-    T[n] = datetime.strptime(e['date'], '%Y:%m:%d %H:%M:%S').timestamp() + e['exposure'] / 2
-t_ref = float(np.median(list(T.values())))
-# sweeps: a pause much longer than the usual step starts a new one
-gaps = np.diff([T[n] for n in names])
-sweep, s_ = {}, 0
-for k, n in enumerate(names):
-    if k and gaps[k - 1] > 1.6 * np.median(gaps):
-        s_ += 1
-    sweep[n] = s_
-print('sweeps:', [[n[-4:] for n in names if sweep[n] == s] for s in range(s_ + 1)])
-
-cat_v, cat_m, cat_n = catalogue()
-fullv = cat_v[cat_m < 6.0]
-tree = cKDTree(fullv)
 
 
-def Rz(a):
-    c, s = np.cos(a), np.sin(a)
-    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
+def coarse(frames, H, t_ref, g, coef, progress=lambda *_: None):
+    """Both alignments on a small canvas. Returns {mode: (mean rgb, disagreement)}, {mode: covered}, and the luminance
+    and edge distance of every frame under the ground alignment."""
+    ok = _solved(frames)
+    sd = deg(g.step)
+    d = (g.dirs(0, g.H, 0, g.W) @ H).astype(np.float32)          # horizon -> ground frame
+    out, cover, single, n = {}, {}, {}, 0
+    for mode in ('sky', 'ground'):
+        use = [f for f in ok if f.short or mode == 'ground']
+        acc = np.zeros((g.H, g.W, 3), np.float32)
+        wsum, s1, s2, sv = (np.zeros((g.H, g.W), np.float32) for _ in range(4))
+        nf = np.zeros((g.H, g.W), np.uint8)
+        for f in use:
+            M = (f.R_sky() if mode == 'sky' else f.R_ground(t_ref)).astype(np.float32)
+            pix, ex = project(f, M, d, f.img)
+            v = vignette(pix, f.img.shape, coef)
+            samp = cv2.remap(f.img, pix[:, 0].reshape(g.H, g.W), pix[:, 1].reshape(g.H, g.W), cv2.INTER_LINEAR,
+                             borderMode=cv2.BORDER_CONSTANT) * (f.gain / v).reshape(g.H, g.W, 1)
+            ex = ex.reshape(g.H, g.W)
+            wt = np.where(ex > 0, np.clip(ex / 0.15, 0, 1) ** 2, 0).astype(np.float32)
+            acc += samp * wt[..., None]
+            wsum += wt
+            lum = samp.mean(2)
+            if mode == 'ground':
+                single[f.name] = (lum, ex.astype(np.float32))
+            n += 1
+            progress(n, len(ok) + sum(f.short for f in ok))
+            if not f.short:
+                continue                                          # trailed stars would read as disagreement
+            # fine detail (stars, ridge edges) relative to the local level
+            ins = (wt > 0).astype(np.float32)
+            level = cv2.GaussianBlur(lum * ins, (0, 0), 1 / sd) / np.maximum(cv2.GaussianBlur(ins, (0, 0), 1 / sd), 1e-3)
+            # band 0.15-0.5 deg: the solves agree to ~0.03 deg, so the sky frames match there, while stars in the
+            # ground-aligned frames move 0.1 deg per 27 s step
+            dt = (cv2.GaussianBlur(lum, (0, 0), 0.15 / sd) - cv2.GaussianBlur(lum, (0, 0), 0.5 / sd)) \
+                / np.maximum(level, 1e-4)
+            wv = np.where(ex > 0.02, wt, 0)                       # frame borders would read as false detail
+            s1 += wv * dt
+            s2 += wv * dt * dt
+            sv += wv
+            nf += wv > 0
+        need = 3 if sum(f.short for f in ok) >= 3 else 2
+        sv = np.maximum(sv, 1e-6)
+        out[mode] = (acc / np.maximum(wsum, 1e-6)[..., None], np.where(nf >= need, s2 / sv - (s1 / sv) ** 2, 0))
+        cover[mode] = wsum > 0
+    return out, cover, single
 
 
-def ground_R(n):
-    """camera -> ground frame (= celestial axes at t_ref)"""
-    return Rz(-SID * (T[n] - t_ref)) @ np.array(sol[n]['R'])
+DARK = (0.8, 1.4)             # land is darker than the sky above by this much (natural log): none .. full evidence
 
 
-def refine_guided(n, R0, w, h, xy):
-    R, par = R0, -1
-    for rad in (2.0, 1.0, 0.5, 0.25, 0.12, 0.08):
-        dd, ii = tree.query(pix2vec(xy, w, h, lens['f'], lens['k1'], lens['k2'], par) @ R.T,
-                            distance_upper_bound=np.radians(rad))
-        m = np.isfinite(dd)
-        if m.sum() < 8:
-            return None
-        src, dst = xy[m], fullv[ii[m]]
+def find_skyline(renders, cover, sd):
+    """Row of the sky / ground line in every column of the coarse canvas (sd: degrees per pixel), how much the frames
+    disagree under the ground alignment (1 = as much as haze does), and how clear the edge is in every column (0..1).
 
-        def res(p):
-            return (pix2vec(src, w, h, lens['f'], lens['k1'], lens['k2'], par) @ (Rotation.from_rotvec(p).as_matrix() @ R).T
-                    - dst).ravel()
+    Two kinds of evidence: details that stay put under the 'sky' or the 'ground' alignment, and land that is clearly
+    darker than the sky above it. Bright land (a sea of clouds, town light) says nothing by its brightness."""
+    Hh, W = cover.shape
+    r2 = max(3, int(round(0.5 / sd)))
+    rows = np.arange(Hh)[:, None]
+    vs2 = cv2.blur(renders['sky'][1], (r2, r2))
+    vg2 = cv2.blur(renders['ground'][1], (r2, r2))
+    floor = float(np.median((vg2 + vs2)[cover])) + 1e-12   # smooth areas (haze, cloud) carry little evidence
+    ev0 = np.where(cover, (vg2 - vs2) / (vg2 + vs2 + 2 * floor), 0).astype(np.float32)
+    # smooth along the horizon: ridges run sideways and survive, lone star blobs average out
+    ev1 = cv2.blur(ev0, (max(3, int(round(1.5 / sd))), 1))
+    ev1 = np.sign(ev1) * np.maximum(np.abs(ev1) - 0.25, 0) / 0.75          # thin clouds that hang still are not land
+    base = renders['ground'][0].mean(2)                     # the land is sharp here; the sky near it is smooth haze
+    Ls = cv2.GaussianBlur(base, (0, 0), max(0.7, 0.1 / sd))     # wide enough to skip single stars
 
-        s = least_squares(res, [0, 0, 0], loss='soft_l1', f_scale=np.radians(0.03))
-        R = Rotation.from_rotvec(s.x).as_matrix() @ R
-    r = np.degrees(np.linalg.norm(res([0, 0, 0]).reshape(-1, 3), axis=1)) * 3600
-    c = R @ np.array([0, 0, 1.0])
-    return {'R': R.tolist(), **lens, 'parity': par, 'stars': int(m.sum()), 'resid_arcsec': float(np.median(r)),
-            'ra': float(np.degrees(np.arctan2(c[1], c[0])) % 360), 'dec': float(np.degrees(np.arcsin(c[2]))), 'guided': True}
+    # the sky only gets brighter towards the horizon, so a place much darker than the brightest one above it is land
+    ins = cover.astype(np.float32)
+    wide = cv2.GaussianBlur(np.minimum(base, 3 * Ls) * ins, (0, 0), 1 / sd) \
+        / np.maximum(cv2.GaussianBlur(ins, (0, 0), 1 / sd), 0.2)
+    ref = np.maximum.accumulate(wide, 0)
+    dark = np.clip((np.log(np.maximum(ref, 1e-3) / np.maximum(Ls, 1e-3)) - DARK[0]) / (DARK[1] - DARK[0]), 0, 1)
 
+    def split(ev):
+        """low: 'sky' evidence above row y, 'ground' evidence from y down"""
+        below = np.cumsum(ev[::-1], 0)[::-1]
+        return (below - (np.cumsum(ev, 0) - ev)) / r2
 
-# guided solves: predict the ground-frame orientation from neighbours in the same sweep, then back to the sky
-for n in names:
-    if n in good:
-        continue
-    i = names.index(n)
-    nb = [m for m in names[max(0, i - 3):i + 4] if m in good and m != n and sweep[m] == sweep[n]]
-    if len(nb) < 2:
-        print(n, 'no neighbours')
-        continue
-    a, b = sorted(nb, key=lambda m: abs(names.index(m) - i))[:2]
-    ia, ib = names.index(a), names.index(b)
-    ra_, rb_ = Rotation.from_matrix(ground_R(a)), Rotation.from_matrix(ground_R(b))
-    rel = rb_ * ra_.inv()                     # step from a to b
-    frac = (i - ia) / (ib - ia)
-    G = (Rotation.from_rotvec(rel.as_rotvec() * frac) * ra_).as_matrix()
-    R0 = Rz(SID * (T[n] - t_ref)) @ G
-    arr = np.load(os.path.join(D, n + '.npy')).astype(np.float32)
-    h, w = arr.shape[:2]
-    xy = detect(arr.mean(2), n=400)[:, :2]
-    s = refine_guided(n, R0, w, h, xy)
-    print(n, 'guided from', a, b, '->', f"{s['stars']} stars, {s['resid_arcsec']:.0f}″" if s else 'failed')
-    if s:
-        sol[n] = s
-json.dump(sol, open(os.path.join(D, 'solve2.json'), 'w'), indent=1)
-
-# vertical axis of the pano head: rotation axis between consecutive frames of a sweep, in the ground frame
-axes = []
-for a, b in zip(names, names[1:]):
-    if not (sol[a] and sol[b]) or sweep[a] != sweep[b]:
-        continue
-    rel = Rotation.from_matrix(ground_R(b) @ ground_R(a).T)
-    rv = rel.as_rotvec()
-    if np.linalg.norm(rv) > np.radians(8):            # a real pan step, not the jump back between sweeps
-        ax = rv / np.linalg.norm(rv)
-        axes.append((sweep[a], ax if ax[2] > 0 else -ax))
-        print(f'{a}->{b}: pan {np.degrees(np.linalg.norm(rv)):.1f}°, axis Dec {np.degrees(np.arcsin(ax[2])):+.2f}°')
-per = []
-for s in sorted({s for s, _ in axes}):
-    m = np.mean([a for ss, a in axes if ss == s], 0)
-    per.append(m / np.linalg.norm(m))
-    print(f'sweep {s}: pan axis RA {np.degrees(np.arctan2(m[1], m[0])) % 360:.2f}°, Dec {np.degrees(np.arcsin(per[-1][2])):+.2f}°')
-if len(per) > 1:
-    print(f'angle between sweep axes: {np.degrees(np.arccos(np.clip(per[0] @ per[1], -1, 1))):.2f}°')
-axes = np.array(per)
-zen = axes.mean(0)
-zen /= np.linalg.norm(zen)
-lat = np.degrees(np.arcsin(zen[2]))
-spread = np.degrees(np.arccos(np.clip(axes @ zen, -1, 1))).max()
-print(f'zenith: RA {np.degrees(np.arctan2(zen[1], zen[0])) % 360:.2f}°, Dec (= latitude) {lat:+.2f}°, spread {spread:.2f}°')
-
-# horizon frame: z = zenith, x = north (pole projected on the horizon), y = west (right-handed)
-pole = np.array([0, 0, 1.0])
-north = pole - (pole @ zen) * zen
-north /= np.linalg.norm(north)
-west = np.cross(zen, north)
-H = np.stack([north, west, zen])                       # ground frame -> horizon (rows)
-
-for n in names:
-    if sol[n]:
-        c = H @ ground_R(n) @ np.array([0, 0, 1.0])
-        up = H @ ground_R(n) @ np.array([0, 1.0, 0])
-        az = np.degrees(np.arctan2(-c[1], c[0])) % 360         # from north through east
-        alt = np.degrees(np.arcsin(c[2]))
-        print(f'{n}: az {az:6.1f}°, alt {alt:+5.1f}°, camera up-vector alt {np.degrees(np.arcsin(up[2])):+.0f}°')
-
-# render: equirectangular az / alt
-step_deg = float(sys.argv[3]) if len(sys.argv) > 3 else 0.1
-step = np.radians(step_deg)
-src_scale = 1.0 if step_deg < 0.06 else 0.5          # .npy frames are ~0.035 deg / px
-cs = [H @ ground_R(n) @ np.array([0, 0, 1.0]) for n in names if sol[n]]
-azs = np.degrees(np.unwrap([np.arctan2(-c[1], c[0]) for c in cs]))
-az0, az1 = np.radians(azs.min() - 45), np.radians(azs.max() + 45)
-alt0, alt1 = np.radians(-30), np.radians(75)
-W, Hh = int((az1 - az0) / step), int((alt1 - alt0) / step)
-AZ, ALT = np.meshgrid(az0 + np.arange(W) * step, alt1 - np.arange(Hh) * step)
-dirs_h = np.stack([np.cos(ALT) * np.cos(AZ), -np.cos(ALT) * np.sin(AZ), np.sin(ALT)], -1).reshape(-1, 3)
-dirs_g = (dirs_h @ H).astype(np.float32)               # horizon -> ground frame (H orthonormal)
-del dirs_h, AZ, ALT
-print('canvas', W, Hh, f'{step_deg} deg/px')
-frames = {}
-for n in names:
-    if sol[n]:
-        a = np.load(os.path.join(D, n + '.npy')).astype(np.float32)
-        frames[n] = a if src_scale == 1.0 else cv2.resize(a, None, fx=src_scale, fy=src_scale,
-                                                         interpolation=cv2.INTER_AREA)
-renders = {}
-for mode in ('sky', 'ground'):
-    acc = np.zeros((Hh, W, 3), np.float32)
-    wsum = np.zeros((Hh, W), np.float32)
-    s1 = np.zeros((Hh, W), np.float32)
-    s2 = np.zeros((Hh, W), np.float32)
-    sv = np.zeros((Hh, W), np.float32)
-    nf = np.zeros((Hh, W), np.uint8)
-    for n, small in frames.items():
-        M = (np.array(sol[n]['R']) if mode == 'sky' else ground_R(n)).astype(np.float32)
-        cam = dirs_g @ M                                   # world -> camera (M^T applied to row vectors)
-        ok = cam[:, 2] > 0.45
-        h, w = small.shape[:2]
-        pix = np.full((len(cam), 2), -10.0, np.float32)
-        pix[ok] = vec2pix(cam[ok].astype(np.float64), w / src_scale, h / src_scale, sol[n]['f'], sol[n]['k1'],
-                          sol[n]['k2'], sol[n]['parity']) * src_scale
-        del cam
-        pix = np.nan_to_num(pix, nan=-10)
-        inside = ok & (pix[:, 0] > 1) & (pix[:, 0] < w - 2) & (pix[:, 1] > 1) & (pix[:, 1] < h - 2)
-        samp = cv2.remap(small, pix[:, 0].reshape(Hh, W), pix[:, 1].reshape(Hh, W), cv2.INTER_LINEAR,
-                         borderMode=cv2.BORDER_CONSTANT)
-        ex = np.minimum.reduce([pix[:, 0], w - 1 - pix[:, 0], pix[:, 1], h - 1 - pix[:, 1]]) / (0.15 * w)
-        wt = np.where(inside, np.clip(ex, 0, 1) ** 2, 0).astype(np.float32).reshape(Hh, W)
-        del pix, ok, inside
-        acc += samp * wt[..., None]
-        wsum += wt
-        lum = samp.mean(2)
-        # fine detail (stars, ridge edges) relative to the local level, so lens vignetting (2+ stops in the
-        # corners at 14 mm) does not make the same star look different from frame to frame
-        ins = (wt > 0).astype(np.float32)
-        sig = 1.0 / step_deg
-        level = cv2.GaussianBlur(lum * ins, (0, 0), sig) / np.maximum(cv2.GaussianBlur(ins, (0, 0), sig), 1e-3)
-        # band 0.15-0.5 deg: the solves agree to ~0.03 deg, so the sky frames match there, while stars in the
-        # ground-aligned frames move 0.1 deg per 27 s step and ~1 deg between the sweeps
-        g = (cv2.GaussianBlur(lum, (0, 0), 0.15 / step_deg) - cv2.GaussianBlur(lum, (0, 0), 0.5 / step_deg)) \
-            / np.maximum(level, 1e-4)
-        wv = np.where(ex.reshape(Hh, W) > 0.1, wt, 0)       # frame borders would read as false detail
-        s1 += wv * g
-        s2 += wv * g * g
-        sv += wv
-        nf += wv > 0
-        del samp, lum, g, wt, wv, ex, ins, level
-    img = acc / np.maximum(wsum, 1e-6)[..., None]
-    # how much the frames disagree; needs 3+ frames (the top and side edges of the pano have fewer)
-    var = np.where(nf >= 3, s2 / np.maximum(sv, 1e-6) - (s1 / np.maximum(sv, 1e-6)) ** 2, 0)
-    renders[mode] = (img, var)
-    del acc, s1, s2
-    print('rendered', mode, flush=True)
-del dirs_g, frames
-
-# sky / ground mask: where the frames agree better when aligned on the stars, it is sky
-cover = wsum > 0
-
-# boundary path: for every column the split that puts the most sky evidence above and ground evidence below,
-# kept continuous across columns (dynamic programming)
-r2 = max(3, int(round(0.5 / step_deg)))
-vs2 = cv2.blur(renders['sky'][1], (r2, r2))
-vg2 = cv2.blur(renders['ground'][1], (r2, r2))
-floor = float(np.median((vg2 + vs2)[cover]))           # smooth areas (haze, cloud) carry little evidence
-ev = np.where(cover, (vg2 - vs2) / (vg2 + vs2 + 2 * floor), 0).astype(np.float32)
-ev0 = ev
-# smooth along the horizon: ridges and the horizon run sideways and survive, lone star blobs average out
-ev = cv2.blur(ev, (max(3, int(round(1.5 / step_deg))), 1))
-below = np.cumsum(ev[::-1], 0)[::-1]                  # sum of evidence from row y down
-above = np.cumsum(ev, 0) - ev                           # sum of evidence above row y
-split = (above - below) / r2                           # high: sky above y, ground from y down (1 ~ one feature)
-rows = np.arange(Hh)[:, None]
-# where nothing tells sky from ground the path just runs on; outside the pano it does not matter
-cost = np.where(cover, -split, 0.0)
-reach = max(2, int(round(0.3 / step_deg)))             # steepest step per column
-path = seam(cost, reach, 0.01)
-# columns with no evidence at all (the side edges, seen by fewer than 3 frames): a faint pull to the usual horizon
-# height keeps the line level there instead of wandering off
-has_ev = (np.abs(ev) > 0.2).sum(0) > 0
-if has_ev.any():
-    y_med = float(np.median(path[has_ev]))
-    path = seam(cost + 0.002 * step_deg * np.abs(rows - y_med), reach, 0.01)
-
-# the evidence is blurred sideways, so the line runs a little above the ridge and cuts through its peaks: settle
-# it onto the skyline itself, the strongest bright-sky-over-dark-land edge from 1.5 deg above to 5 deg below
-# (where there is none, it stays where it was)
-base = renders['ground'][0].mean(2)                     # the land is sharp here; the sky near it is smooth haze
-Ls = cv2.GaussianBlur(base, (0, 0), max(0.7, 0.1 / step_deg))     # wide enough to skip single stars
-edge = np.zeros_like(Ls)
-edge[1:-1] = np.maximum(0, Ls[:-2] - Ls[2:]) / (cv2.GaussianBlur(Ls, (0, 0), 0.5 / step_deg)[1:-1] + 1e-4)
-win = (rows >= path[None, :] - int(round(1.5 / step_deg))) & (rows <= path[None, :] + int(round(5.0 / step_deg))) \
-    & cover
-edge /= max(np.percentile(edge[win], 99), 1e-6)
-cost2 = np.where(win, -np.minimum(edge, 1.0), 1e3)
-cost2[path, np.arange(W)] -= 0.05                         # weak edges: keep the first line
-# lights on the land (bright, compact, and sharper when aligned on the ground) must stay below the line
-lvl = cv2.GaussianBlur(base, (0, 0), 1.0 / step_deg)
-lit = (cv2.GaussianBlur(base, (0, 0), max(0.7, 0.05 / step_deg)) > 2.5 * lvl) & (ev0 < -0.2) & cover
-lit = cv2.dilate(lit.astype(np.uint8), np.ones((2 * int(round(0.3 / step_deg)) + 1,) * 2, np.uint8)) > 0
-first_lit = np.where(lit.any(0), np.argmax(lit, 0), Hh)
-cost2 = np.where(rows >= first_lit[None, :], 1e3, cost2)
-path = seam(cost2, reach, 0.02)
-sky = ((rows < path[None, :]) & cover).astype(np.float32)
-mask = cv2.GaussianBlur(sky, (0, 0), max(1.0, 0.15 / step_deg))[..., None]
-blend = renders['sky'][0] * mask + renders['ground'][0] * (1 - mask)
-
-# quick look: neutral sky background, asinh stretch (the real look comes from the normal finishing steps)
-skypx = (sky > 0.5) & cover
-bk = np.percentile(blend[cover], 1, axis=0)
-med = np.median(blend[skypx], axis=0) - bk
-gain = med.mean() / np.maximum(med, 1e-6)
+    # the first kind is blurred over about a degree: take its best value within that reach, so that it picks the ridge
+    # and the edge below finds the exact row
+    k = 2 * int(round(1.2 / sd)) + 1
+    cost = cv2.erode(split(np.where(cover, ev1, 0)).astype(np.float32), np.ones((k, 1), np.uint8)).astype(np.float64)
+    cost += split(np.where(cover, -dark, 0))
+    reach = max(2, int(round(0.6 / sd)))                   # steepest step per column
+    has = (np.abs(ev1) + dark > 0.2).sum(0) > 0
+    path = seam(cost, reach, 0.3)
+    level = np.median(path[has]) if has.any() else Hh / 2
+    # within the part where that evidence says nothing, the line belongs on the strongest bright-sky-over-dark-land
+    # edge; faint edges (the top of a cloud bank) do not count. No edge either (haze, outside the pano): stay level
+    edge = np.zeros_like(Ls)
+    edge[1:-1] = np.maximum(0, Ls[:-2] - Ls[2:]) / (np.abs(cv2.GaussianBlur(Ls, (0, 0), 0.5 / sd)[1:-1]) + 1e-4)
+    near = (np.abs(rows - path[None, :]) <= int(round(10 / sd))) & cover
+    if near.any():
+        edge /= max(np.percentile(edge[near], 99.5), 1e-6)
+    cost += np.where(cover, -1.5 * np.clip(edge - 0.15, 0, 0.6) / 0.6, 0) + 0.002 * sd * np.abs(rows - level)
+    # lights on the land (bright, compact, sharper when aligned on the ground) must stay below the line
+    lvl = cv2.GaussianBlur(base, (0, 0), 1.0 / sd)
+    lit = (cv2.GaussianBlur(base, (0, 0), max(0.7, 0.05 / sd)) > 2.5 * lvl) & (ev0 < -0.2) & near
+    lit = cv2.dilate(lit.astype(np.uint8), np.ones((2 * int(round(0.3 / sd)) + 1,) * 2, np.uint8)) > 0
+    cost += np.where(np.cumsum(lit, 0) > 0, 5.0, 0)
+    path = seam(cost, reach, 0.3)
+    crisp = cv2.dilate(edge, np.ones((2 * max(1, int(round(0.2 / sd))) + 1, 1), np.uint8))[path, np.arange(W)]
+    return path, vg2 / floor, crisp
 
 
-def look(x):
-    y = (x - bk) * gain
-    m = y[cover].mean(1)
-    lo, hi = np.percentile(m, 2), np.percentile(m, 99.8)
-    y = np.clip((y - lo) / (hi - lo), 0, 1)
-    out = (np.arcsinh(y * 25) / np.arcsinh(25) * 255).astype(np.uint8)
-    out[~cover] = 0
-    return out[..., ::-1]
+def find_strips(frames, H, t_ref, g, single, path):
+    """Near ground, one frame per strip: from the sweep that covers the land best (longest exposure among near equals),
+    and between each pair of neighbours the column (per row) where they differ least.
+    Returns [(frame, left column per row, right column per row)]."""
+    ok = _solved(frames)
+    land = np.arange(g.H)[:, None] > path[None, :]
+    area = {}
+    for s in {f.sweep for f in ok}:
+        cov = np.zeros(land.shape, bool)
+        for f in ok:
+            if f.sweep == s:
+                cov |= single[f.name][1] > 0.02
+        area[s] = int((cov & land).sum())
+    most = max(area.values())
+    expo = {s: max(f.exp for f in ok if f.sweep == s) for s in area}
+    pick = max((s for s in area if area[s] > 0.8 * most), key=lambda s: (round(expo[s]), area[s]))
+    fr = [f for f in ok if f.sweep == pick]
+    cen = {f.name: H @ f.R_ground(t_ref) @ [0, 0, 1.0] for f in fr}
+    col = {f.name: float(g.rowcol(cen[f.name][None])[1][0]) for f in fr}
+    fr.sort(key=lambda f: col[f.name])
+    keep = [fr[0]]
+    for f in fr[1:]:
+        if col[f.name] - col[keep[-1].name] > rad(4) / g.step:       # the same view twice: one is enough
+            keep.append(f)
+    cuts, s = [], max(0.6, 0.1 / deg(g.step))
+    for a, b in zip(keep, keep[1:]):
+        (la, ea), (lb, eb) = single[a.name], single[b.name]
+        c0, c1 = max(0, int(col[a.name])), min(g.W, int(col[b.name]) + 1)
+        x, y = (np.log(np.maximum(cv2.GaussianBlur(v[:, c0:c1], (0, 0), s), 1.0)) for v in (la, lb))
+        dif = np.abs(x - y) + np.abs(cv2.Sobel(x - y, cv2.CV_32F, 1, 0)) + np.abs(cv2.Sobel(x - y, cv2.CV_32F, 0, 1))
+        dif = np.minimum(cv2.GaussianBlur(dif, (0, 0), s), 3.0)
+        mid = np.abs(np.linspace(-1, 1, c1 - c0))[None] * 0.02           # no difference: stay in the middle
+        bad = (ea[:, c0:c1] <= 0.02) | (eb[:, c0:c1] <= 0.02)
+        cuts.append(c0 + seam((np.where(bad, 10.0, dif) + mid).T, 2, 0.02).astype(np.float32))
+    lefts = [np.full(g.H, -1e6, np.float32)] + cuts
+    rights = cuts + [np.full(g.H, 1e6, np.float32)]
+    return list(zip(keep, lefts, rights))
 
 
-tag = f'{step_deg:g}'.replace('.', 'p')
-for name, x in (('sky', renders['sky'][0]), ('ground', renders['ground'][0]), ('blend', blend)):
-    cv2.imwrite(os.path.join(D, f'pano_{name}_{tag}.jpg'), look(x), [cv2.IMWRITE_JPEG_QUALITY, 90])
-cv2.imwrite(os.path.join(D, f'pano_mask_{tag}.png'), (sky * 255).astype(np.uint8))
-print('wrote', tag)
+def biggest_rectangle(ok):
+    """Largest all-true rectangle of a boolean image: (row0, row1, col0, col1)."""
+    h, w = ok.shape
+    run = np.zeros(w + 1, int)
+    best = (0, 0, 0, 0, 0)
+    for y in range(h):
+        run[:w] = np.where(ok[y], run[:w] + 1, 0)
+        st = []
+        for x, hx in enumerate(run.tolist()):
+            s = x
+            while st and st[-1][1] >= hx:
+                s, hh = st.pop()
+                if hh * (x - s) > best[0]:
+                    best = (hh * (x - s), y - hh + 1, y + 1, s, x)
+            st.append((s, hx))
+    return best[1:]
+
+
+# ---------------------------------------------------------------- 3. full-size pass
+class Layout:
+    """What the coarse pass decided, for the full-size pass to follow."""
+
+    def __init__(self, g, path, differ, crisp, strips):
+        self.g, self.strips = g, strips
+        sd = deg(g.step)
+        line = (deg(g.alt1) - path * sd).astype(np.float32)                    # degrees, per coarse column
+        # where there is no edge (cloud meeting haze) the two layers melt into each other over a couple of degrees
+        soft = 1 - _smooth(cv2.GaussianBlur(crisp.astype(np.float32)[None], (0, 0), 1 / sd)[0], 0.15, 0.4)
+        self.alt_line = line + (cv2.GaussianBlur(line[None], (0, 0), 3 / sd)[0] - line) * soft
+        self.feather = 0.1 + 1.2 * soft
+        k = 2 * int(round(0.15 / sd)) + 1
+        self.alt_land = cv2.dilate(self.alt_line[None], np.ones((1, k), np.uint8))[0] + 0.1     # with a small margin
+        # 1 where the frames disagree under the ground alignment: near land that shifts from frame to frame
+        k = 2 * int(round(0.4 / sd)) + 1
+        near = cv2.dilate(_smooth(differ, 3, 8).astype(np.float32), np.ones((k, k), np.uint8))
+        self.near = np.clip(cv2.GaussianBlur(near, (0, 0), 1.0 / sd) * 1.6, 0, 1)
+
+
+def render(frames, H, t_ref, lay, coef, g, load, progress=lambda *_: None, block=384):
+    """Full-size pano. load(frame) -> H x W x 3 float32 (black level and hot pixels already taken out).
+    Returns (rgb float32, sky weight 0..1 float32, covered bool)."""
+    ok = _solved(frames)
+    cg = lay.g
+    ratio = g.step / cg.step                         # fine pixel -> coarse pixel
+    cols = np.arange(g.W) * ratio + (g.az0 - cg.az0) / cg.step
+    row_c = np.arange(g.H) * ratio + (cg.alt1 - g.alt1) / cg.step
+    alt = deg(g.alt1 - np.arange(g.H) * g.step)
+    line = np.interp(cols, np.arange(cg.W), lay.alt_line)
+    sky_acc, gnd_acc, one_acc = (np.zeros((g.H, g.W, 3), np.float32) for _ in range(3))
+    sky_w, gnd_w, one_w = (np.zeros((g.H, g.W), np.float32) for _ in range(3))
+    strip = {f.name: (le, ri) for f, le, ri in lay.strips}
+    fea = np.interp(cols, np.arange(cg.W), lay.feather)
+    sky_end = int(np.searchsorted(-alt, -((line - fea).min() - 0.1)))       # below this row there is no sky
+    gnd_top = int(np.searchsorted(-alt, -((line + fea).max() + 0.1)))       # above this row there is no land
+    fe = 0.2 / deg(cg.step)                                         # half width of a seam, coarse pixels
+    for k, f in enumerate(ok):
+        img = load(f)
+        for mode in ('sky', 'ground'):
+            if mode == 'sky' and not f.short:
+                continue
+            r0, r1 = (0, min(sky_end, g.H)) if mode == 'sky' else (max(0, gnd_top), g.H)
+            M = f.R_sky() if mode == 'sky' else f.R_ground(t_ref)
+            axis = H @ M @ np.array([0, 0, 1.0])
+            for y in range(r0, r1, block):
+                y1 = min(y + block, r1)
+                front = (g.dirs(y, y1, 0, g.W) @ axis) > 0.3
+                cs = np.nonzero(front.reshape(y1 - y, g.W).any(0))[0]
+                if not len(cs):
+                    continue
+                c0, c1 = cs[0], cs[-1] + 1
+                dg = (g.dirs(y, y1, c0, c1) @ H).astype(np.float32)
+                pix, ex = project(f, M.astype(np.float32), dg, img)
+                if not (ex > 0).any():
+                    continue
+                shp = (y1 - y, c1 - c0)
+                v = vignette(pix, img.shape, coef).reshape(shp)
+                samp = cv2.remap(img, pix[:, 0].reshape(shp), pix[:, 1].reshape(shp), cv2.INTER_CUBIC,
+                                 borderMode=cv2.BORDER_REPLICATE) * (f.gain / v)[..., None]
+                ex = ex.reshape(shp)
+                wt = np.where(ex > 0, np.clip(ex / 0.15, 0, 1) ** 2, 0) * v * v * f.weight     # dark corners: noisier
+                if mode == 'sky':
+                    # leave out what was land when this frame was taken; where every frame had land, the frame nearest
+                    # in time to the reference has the ridge almost in place
+                    dl = dg @ Rz(SID * (f.t - t_ref)) @ H.T                # rows: the Earth's turn since t_ref undone
+                    _, cc = cg.rowcol(dl)
+                    a = deg(np.arcsin(np.clip(dl[:, 2], -1, 1))).reshape(shp)
+                    lim = np.interp(cc, np.arange(cg.W), lay.alt_land).reshape(shp)
+                    keep = 1e-3 * np.exp(-((f.t - t_ref) / 40) ** 2) + 1e-7
+                    wt = (wt * (_smooth(a, lim, lim + 0.2) + keep)).astype(np.float32)
+                    sky_acc[y:y1, c0:c1] += samp * wt[..., None]
+                    sky_w[y:y1, c0:c1] += wt
+                else:
+                    wt = wt.astype(np.float32)
+                    gnd_acc[y:y1, c0:c1] += samp * wt[..., None]
+                    gnd_w[y:y1, c0:c1] += wt
+                    if f.name in strip:
+                        le, ri = (np.interp(row_c[y:y1], np.arange(cg.H), q)[:, None] for q in strip[f.name])
+                        cc = cols[None, c0:c1]
+                        ws = (_smooth(cc, le - fe, le + fe) * (1 - _smooth(cc, ri - fe, ri + fe))
+                              * _smooth(ex, 0.0, 0.03)).astype(np.float32)
+                        one_acc[y:y1, c0:c1] += samp * ws[..., None]
+                        one_w[y:y1, c0:c1] += ws
+        del img
+        progress(k + 1, len(ok))
+    gnd = gnd_acc / np.maximum(gnd_w, 1e-9)[..., None]
+    near = cv2.remap(lay.near, *np.meshgrid(cols.astype(np.float32), row_c.astype(np.float32)), cv2.INTER_LINEAR,
+                     borderMode=cv2.BORDER_REPLICATE)
+    near = (near * _smooth(one_w, 0.3, 0.9)).astype(np.float32)[..., None]
+    gnd += (one_acc / np.maximum(one_w, 1e-6)[..., None] - gnd) * near
+    del gnd_acc, one_acc
+    sky = sky_acc / np.maximum(sky_w, 1e-12)[..., None]
+    m = _smooth(alt[:, None], line - fea, line + fea).astype(np.float32)
+    m = np.where(sky_w > 0, m, 0)
+    m = np.where(gnd_w > 0, m, 1).astype(np.float32)
+    out = sky * m[..., None] + gnd * (1 - m[..., None])
+    return out, m, (sky_w > 0) & (m > 0) | (gnd_w > 0)
+
+
+def star_white_balance(rgb, sky, sat, log=print):
+    """Gains (R, G, B) that make the typical star white: median colour of unsaturated stars in the sky part."""
+    G = rgb[..., 1]
+    bg = cv2.resize(cv2.medianBlur(cv2.resize(G, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA), 5),
+                    G.shape[::-1], interpolation=cv2.INTER_LINEAR)
+    d = cv2.GaussianBlur(G - bg, (0, 0), 1.0)
+    use = sky > 0.99
+    if use.sum() < 1000:
+        return np.ones(3, np.float32)
+    sd = 1.4826 * float(np.median(np.abs(d[use])))
+    peak = (d == cv2.dilate(d, np.ones((11, 11), np.uint8))) & (d > 15 * sd) & use & (G < 0.5 * sat)
+    peak[:8], peak[-8:], peak[:, :8], peak[:, -8:] = False, False, False, False
+    ys, xs = np.nonzero(peak)
+    o = np.argsort(-d[ys, xs])[:1500]
+    fl = []
+    for y, x in zip(ys[o], xs[o]):
+        t = rgb[y - 7:y + 8, x - 7:x + 8]
+        ring = np.median(np.concatenate([t[0], t[-1], t[:, 0], t[:, -1]]), 0)
+        fl.append((t[4:11, 4:11] - ring).sum((0, 1)))
+    fl = np.array(fl).reshape(-1, 3)
+    fl = fl[(fl > 0).all(1)]
+    if len(fl) < 30:
+        log('   ! quá ít sao để cân trắng: giữ màu gốc của máy')
+        return np.ones(3, np.float32)
+    g = np.array([np.median(fl[:, 1] / fl[:, 0]), 1.0, np.median(fl[:, 1] / fl[:, 2])], np.float32)
+    log(f'   cân trắng theo {len(fl)} sao: R x{g[0]:.2f}, B x{g[2]:.2f}')
+    return g

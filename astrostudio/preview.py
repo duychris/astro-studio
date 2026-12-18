@@ -6,7 +6,7 @@ import time
 import cv2
 import numpy as np
 
-from . import components, finishing, post
+from . import components, finishing, nightscape, post
 from .imageio import load_fits_rgb
 
 
@@ -80,3 +80,39 @@ class FinishPreview:
         mad = np.median(np.abs(x - med), (0, 1)) * 1.4826
         y = np.clip((x - med + 2 * mad) / (np.percentile(x, 99.8, (0, 1)) - med + 1e-9), 0, 1)
         return self._crop(np.arcsinh(y * 100) / np.arcsinh(100))
+
+
+class PanoPreview:
+    """Same idea for a night landscape ('pano_finish'): linear pano + sky mask."""
+    VIEWS = ('final', 'line')
+
+    def __init__(self, linear_path, mask_path, width=1600, crops=()):
+        self.crops = crops
+        full = load_fits_rgb(linear_path)
+        self.full_shape = full.shape
+        # averaged, unlike the deep-sky preview: there is no noise-based clip here, and point sampling shows
+        # far more noise than the exported picture has
+        h, w = full.shape[:2]
+        self.scale = min(1.0, width / w)
+        self.full = full if w <= width else cv2.resize(full, (width, round(h * self.scale)), interpolation=cv2.INTER_AREA)
+        # after a new stitch the picture may still be the old denoised one, a few pixels different in size
+        self.mask = cv2.resize(nightscape.load_mask(mask_path), self.full.shape[1::-1], interpolation=cv2.INTER_AREA)
+        self.width = width
+        self.last_ms = 0
+
+    ensure_ref = staticmethod(lambda: None)          # nothing to measure ahead of time
+    _crop = FinishPreview._crop
+    linear_view = FinishPreview.linear_view
+
+    def render(self, params, view='final'):
+        """view: the picture, or the picture with the line between sky and land drawn on it"""
+        t0 = time.time()
+        key = [params.get(k, nightscape.DEFAULTS[k]) for k in nightscape.CORE_KEYS]
+        if key != getattr(self, '_core_key', None):
+            self._core, self._core_key = nightscape.prepare(self.full, self.mask, params), key
+        y = nightscape.develop(self._core, params)
+        if view == 'line':
+            y = nightscape.draw_line(y, self.mask)
+        self.last_ms = int((time.time() - t0) * 1000)
+        y = self._crop(y)
+        return y, y

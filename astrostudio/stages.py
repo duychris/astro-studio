@@ -20,7 +20,7 @@ from .imageio import load_fits_rgb, read_tif16, write_tif16, write_jpg
 from .siril import parse_fwhm, path_arg
 
 REGISTRY = {}
-FILE_KEYS = ('linear', 'starless', 'image')
+FILE_KEYS = ('linear', 'starless', 'image', 'sky_mask')
 LIST_KEYS = ('stacks', 'outputs')
 
 
@@ -849,4 +849,4 @@ def st_export(ctx, p, art):
     return {'outputs': [str(tif), str(outdir / f'{name}.jpg'), str(outdir / f'{name}_preview.jpg')]}
 
 
-from . import stages_camera  # noqa: E402,F401  (registers stack_camera)
+from . import stages_camera, stages_pano  # noqa: E402,F401  (registers stack_camera, pano, pano_finish)

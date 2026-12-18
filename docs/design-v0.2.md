@@ -127,6 +127,11 @@ vùng các thanh Nền trời tác động; Sao là lớp sao. Đây là lựa c
 (`segmented-controls.md › Best practices`: một control chỉ chọn trạng thái, tối đa 5–7 ô). Mỗi ô có tooltip và
 một dòng chú thích dưới control khi không ở "Ảnh".
 
+**Dự án pano** dùng cùng 7 bước, đổi nội dung: Nhập (Stack) có ô tích "Ghép pano Dải Ngân Hà", app tự tích khi nhận ra
+và ẩn Đối tượng / Kích thước pixel / Loại ảnh; QC là bảng từng khung (lượt, số sao, sai số) cùng hai thanh Xoay ngang,
+Cong chân trời và nút Ghép lại; Màu & nền không dùng; Hoàn thiện có bảng thanh riêng **Bầu trời · Mặt đất · Toàn ảnh**
+và ô Xem (Ảnh · Đường chân trời). Tông trời lạnh giữ đúng nghĩa của Tông nền lạnh ở ảnh thường (1 = đã duyệt).
+
 ## Thành phần và trạng thái
 
 **Bước trong sidebar** (biểu tượng + chữ, không chỉ màu):

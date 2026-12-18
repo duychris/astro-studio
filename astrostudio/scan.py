@@ -241,11 +241,59 @@ def preview_rgb(path, width=1600):
     return np.ascontiguousarray(np.arcsinh(y * 100) / np.arcsinh(100), dtype=np.float32)
 
 
+PANO_FOCAL = 35             # mm; longer lenses: a moved frame means a mosaic or a new target, not a Milky Way pano
+
+
+def _view(path):
+    """The camera's own preview as local detail only (no brightness gradient, no level rows), 240 px wide.
+    -> (detail, how well that detail repeats in independent pixels: low = the picture is only noise)"""
+    import cv2
+    import numpy as np
+    jpg = camera.embedded_jpeg(path)
+    img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_REDUCED_GRAYSCALE_4) if jpg else None
+    if img is None:
+        return None
+    size = (240, max(8, round(240 * img.shape[0] / img.shape[1])))
+
+    def detail(a):
+        a = np.log(cv2.resize(a, size, interpolation=cv2.INTER_AREA).astype(np.float32) + 8)
+        a = cv2.GaussianBlur(a, (0, 0), 1.2)
+        a = a - cv2.GaussianBlur(a, (0, 0), 10)
+        a = a - a.mean(1, keepdims=True)                      # level bands (horizon, glow) look the same everywhere
+        return a / np.sqrt(cv2.GaussianBlur(a * a, (0, 0), 15) + 1e-4)
+    own = float(np.corrcoef(detail(img[::2]).ravel(), detail(img[1::2]).ravel())[0, 1])
+    return detail(img), own
+
+
+def is_pano(files, most=14):
+    """True when a wide-angle set was shot by turning the camera between frames: the view of one frame is not found
+    in the next one even after allowing a shift of 8 %."""
+    import cv2
+    import numpy as np
+    files = [str(f) for f in files if Path(f).suffix.lower() in camera.RAW_EXT]
+    if not 4 <= len(files) <= 120:
+        return False
+    ex = [camera.read_exif(f) for f in files[:200]]
+    focal = [float(e.get('focal') or 0) for e in ex]
+    if not all(0 < f <= PANO_FOCAL for f in focal) or max(focal) > 1.05 * min(focal):
+        return False
+    order = sorted(range(len(files)), key=lambda i: (ex[i].get('date', ''), files[i]))
+    views = [_view(files[i]) for i in order[:most]]
+    moved = told = 0
+    for a, b in zip(views, views[1:]):
+        if not a or not b or min(a[1], b[1]) < 0.7 or a[0].shape != b[0].shape:
+            continue
+        my, mx = int(0.08 * a[0].shape[0]), int(0.08 * a[0].shape[1])
+        told += 1
+        moved += cv2.matchTemplate(b[0], a[0][my:-my, mx:-mx], cv2.TM_CCOEFF_NORMED).max() < 0.58
+    return bool(told >= 3 and moved >= 0.6 * told)
+
+
 def scan(folder):
     """'Stack': -> {'kind': 'camera'|'seestar'|'dwarf'|'none', 'groups': [...], 'sessions': [...], 'calib', 'target',
     'stacks': already-stacked FITS found (left out of the groups; the Import screen offers them for 'Mở ảnh')}"""
     folder = Path(folder)
-    base = {'groups': [], 'sessions': [], 'calib': None, 'target': '', 'stacks': []}
+    base = {'groups': [], 'sessions': [], 'calib': None, 'target': '', 'stacks': [], 'pano': False}
     if folder.is_file():
         folder = folder.parent
     sess = dwarf_sessions(folder)
@@ -261,9 +309,18 @@ def scan(folder):
     groups = camera.scan_camera(folder, skip=[s['file'] for s in stacks])
     if groups:
         lights = [f for g in groups if g['role'] == 'light' for f in g['files'][:1]]
+        every = [f for g in groups if g['role'] == 'light' for f in g['files']]
         return {**base, 'kind': 'camera', 'groups': groups, 'target': guess_target(lights + [str(folder)]),
-                'stacks': stacks}
+                'stacks': stacks, 'pano': is_pano(every)}
     return {**base, 'kind': 'none', 'stacks': stacks}
+
+
+def estimate_pano(files):
+    """Rough disk and time needs of a Milky Way pano (measured: 14 frames of 45 MP, 19 min on a laptop CPU)."""
+    n = len(files)
+    raw = sum(Path(f).stat().st_size for f in files)
+    return {'frames': n, 'input_gb': raw / 1e9, 'peak_gb': (n * 110e6 + 4 * 400e6) * 1.15 / 1e9 + 1.0,
+            'minutes': n * 0.3 + 8}
 
 
 def estimate_camera(groups):

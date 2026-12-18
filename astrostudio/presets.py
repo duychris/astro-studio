@@ -64,7 +64,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset='nebula'):
 
 
 def template(kind, **kw):
-    """kind: camera (DSLR/mirrorless RAW, the main path) | dwarf (raw Dwarf 3 sessions) | stacks (batch stacks) | linear (one stacked FITS)."""
+    """kind: camera (DSLR/mirrorless RAW, the main path) | pano (Milky Way panorama) | dwarf (raw Dwarf 3 sessions) | stacks (batch stacks) | linear (one stacked FITS)."""
     preset = kw.get('preset', 'nebula')
     if kind == 'dwarf':
         head = [{'stage': 'stack_dwarf', 'params': {'sessions': kw['sessions'], 'calib_dir': kw['calib_dir']}},
@@ -77,6 +77,12 @@ def template(kind, **kw):
             linear_chain(kw.get('bge', 'subsky'), preset=preset)
         auto = not sp.get('flats')               # no flats: vignetting stays in the stack, so flatten the sky
         return set_flatten(pl, auto if kw.get('flatten') is None else bool(kw['flatten']))
+    if kind == 'pano':                           # fixed-tripod Milky Way panorama, RAW frames
+        sp = {k: kw[k] for k in ('lights', 'pixelsize', 'focal') if kw.get(k) not in (None, '', [])}
+        return [{'stage': 'pano', 'params': sp},
+                {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full', 'device': 'fastest', 'lite': True}},
+                {'stage': 'pano_finish', 'params': {}},
+                {'stage': 'export', 'params': {'name': 'final'}}]
     if kind == 'stacks':
         comb = dict(COMBINE)
         if kw.get('align'):                     # 'wcs': stacks from any camera / night, matched by plate solve

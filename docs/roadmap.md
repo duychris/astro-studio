@@ -130,7 +130,7 @@ Thứ tự đã chốt: **3 → 1**, còn 2 làm sau. Tính năng 3 là lõi chu
 | # | Tính năng | Hướng làm | Trạng thái |
 | --- | --- | --- | --- |
 | 3 | Khớp từng pixel mọi stack, từ mọi máy, mọi đêm, miễn plate solve được | Chiếu mọi stack lên một lưới theo WCS (có méo SIP). Độ sáng và màu cân theo sao chung, chênh lệch nền khớp trên vùng trời trống. Trọng số theo nhiễu và độ nét tính bằng giây cung | Đã gộp vào main (2026-12-18). Trang Nhập: Mở ảnh chọn nhiều FITS |
-| 1 | Pano vòng cung Milky Way 2–3 tầng | Plate solve phần trời từng tấm. Lớp trời chiếu theo toạ độ sao, lớp mặt đất xoay theo hiệu giờ chụp, rồi hoà ở đường chân trời. **Không dùng GPS** | Đang làm trên nhánh `feature/pano`. Đã có bộ RAW thật (Z 8, 14 mm, 2 lượt × 7 tấm). Siril không giải được khung 14 mm nên tự viết bộ định vị góc rộng (`widesolve.py`): 14/14 tấm. Ghép thử chạy |
+| 1 | Pano vòng cung Milky Way 2–3 tầng | Plate solve phần trời từng tấm. Lớp trời chiếu theo toạ độ sao, lớp mặt đất xoay theo hiệu giờ chụp, rồi hoà ở đường chân trời. **Không dùng GPS** | Vào app trên nhánh `feature/pano` (2026-12-19), chờ chủ dự án duyệt ảnh rồi gộp. Trang Nhập: Stack, app tự nhận bộ pano |
 | 2 | Tách vùng Ha / RGB / nền trời để chỉnh riêng | Ha = phần đỏ dư so với màu sao trong chính ảnh (thiên hà: so với màu ánh sáng xung quanh). RGB = phần còn lại của đối tượng. Nền = phần còn lại. Mỗi lớp có thanh chỉnh và chế độ xem riêng | Đã gộp vào main (2026-12-18). Trang Hoàn thiện: Xem lớp và nhóm "Ha và RGB" |
 
 ## Nguồn

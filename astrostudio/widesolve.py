@@ -5,21 +5,16 @@ known within ~12 %), image triangles from the brightest detections, a vote by ho
 detections land on a catalogue star, then a least-squares fit of rotation, focal length and radial distortion.
 No starting coordinates. Catalogue: the named-star list that ships with Siril (stars.csv, ~3600 stars to mag ~6.5).
 
-Status: research prototype for the panorama feature (feature 1); not wired into a pipeline stage yet.
+Used by panosolve.py (the 'pano' stage).
 Verified on 14 frames of a Nikon Z 8 + 14 mm pano: 10 solve blind (90-120 stars, 66-106" on 8.7 um pixels,
 f 14.40 mm, about 1.5 s each); the 4 frames with bright town lights solve when guided by their neighbours
-(pano.py)."""
-import json
-import os
-import sys
+(panosolve.py)."""
 import time
 import numpy as np
 import cv2
 from scipy.spatial import cKDTree
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
-
-sys.stdout.reconfigure(encoding='utf-8')
 
 
 def stars_csv():
@@ -65,24 +60,48 @@ def detect(lum, n=150):
     return out[np.argsort(-out[:, 2])][:n]
 
 
-def pix2vec(xy, w, h, f, k1=0.0, k2=0.0, parity=1):
-    x, y = (xy[:, 0] - (w - 1) / 2) / f, (xy[:, 1] - (h - 1) / 2) / f
+def detect_trails(lum, length, n=150):
+    """Like detect, for long exposures whose stars are short lines of about `length` pixels: the middle of each line
+    (= the star at mid exposure)."""
+    small = cv2.resize(lum, None, fx=1 / 8, fy=1 / 8, interpolation=cv2.INTER_AREA)
+    bg = cv2.resize(cv2.medianBlur(small.astype(np.float32), 5), lum.shape[::-1], interpolation=cv2.INTER_LINEAR)
+    d = cv2.GaussianBlur(lum - cv2.GaussianBlur(bg, (0, 0), 8), (0, 0), 1.0)
+    sd = 1.4826 * np.median(np.abs(d - np.median(d)))
+    k, lab, st, _ = cv2.connectedComponentsWithStats((d > 6 * sd).astype(np.uint8), connectivity=8)
+    out = []
+    for i in np.argsort(-st[1:, cv2.CC_STAT_AREA])[:20000] + 1:
+        x, y, w, h, a = st[i]
+        span = np.hypot(w, h)
+        if not 0.5 * length < span < 2.0 * length + 6 or a < length or a > 0.5 * span * span + 2 * span:
+            continue
+        m = np.where(lab[y:y + h, x:x + w] == i, d[y:y + h, x:x + w], 0)
+        f = m.sum()
+        out.append((x + (m.sum(0) * np.arange(w)).sum() / f, y + (m.sum(1) * np.arange(h)).sum() / f, f))
+    out = np.array(out).reshape(-1, 3)
+    return out[np.argsort(-out[:, 2])][:n]
+
+
+def pix2vec(xy, w, h, f, k1=0.0, k2=0.0, parity=1, k3=0.0, cx=0.0, cy=0.0, p1=0.0, p2=0.0):
+    """cx, cy: optical axis off the middle of the picture, in pixels; p1, p2: tangential distortion"""
+    x, y = (xy[:, 0] - (w - 1) / 2 - cx) / f, (xy[:, 1] - (h - 1) / 2 - cy) / f
     r2 = x * x + y * y
-    s = 1 + k1 * r2 + k2 * r2 * r2
-    v = np.stack([parity * x / s, -y / s, np.ones_like(x)], 1)     # camera: x right, y up, z forward
+    s = 1 + r2 * (k1 + r2 * (k2 + r2 * k3))
+    v = np.stack([parity * (x / s + p1 * (r2 + 2 * x * x) + 2 * p2 * x * y),
+                  -(y / s + p2 * (r2 + 2 * y * y) + 2 * p1 * x * y), np.ones_like(x)], 1)  # camera: x right, y up, z forward
     return v / np.linalg.norm(v, axis=1, keepdims=True)
 
 
-def vec2pix(v, w, h, f, k1=0.0, k2=0.0, parity=1):
+def vec2pix(v, w, h, f, k1=0.0, k2=0.0, parity=1, k3=0.0, cx=0.0, cy=0.0, p1=0.0, p2=0.0):
     """inverse of pix2vec (distortion inverted by fixed-point iteration); v in camera frame, z > 0"""
     z = np.maximum(v[:, 2], 1e-6)
     x, y = np.clip(parity * v[:, 0] / z, -3, 3), np.clip(-v[:, 1] / z, -3, 3)
     xd, yd = x.copy(), y.copy()
     for _ in range(8):
         r2 = np.minimum(xd * xd + yd * yd, 4.0)
-        s = 1 + k1 * r2 + k2 * r2 * r2
-        xd, yd = x * s, y * s
-    return np.stack([xd * f + (w - 1) / 2, yd * f + (h - 1) / 2], 1)
+        s = 1 + r2 * (k1 + r2 * (k2 + r2 * k3))
+        tx, ty = p1 * (r2 + 2 * xd * xd) + 2 * p2 * xd * yd, p2 * (r2 + 2 * yd * yd) + 2 * p1 * xd * yd
+        xd, yd = np.clip((x - tx) * s, -3, 3), np.clip((y - ty) * s, -3, 3)
+    return np.stack([xd * f + (w - 1) / 2 + cx, yd * f + (h - 1) / 2 + cy], 1)
 
 
 def kabsch(a, b):
@@ -175,25 +194,3 @@ def build_index():
     br = cat[1] < 3.5
     tree, S, V = tri_index(cat[0][br], np.radians(50), np.radians(5))
     return cat, (tree, S, np.nonzero(br)[0][V])       # triangle vertices as full-catalogue indices
-
-
-if __name__ == '__main__':
-    # python -m astrostudio.widesolve <folder of half-size .npy frames> [names...] -> <folder>/solve.json
-    d = sys.argv[1]
-    names = sorted(x[:-4] for x in os.listdir(d) if x.endswith('.npy'))
-    if len(sys.argv) > 2:
-        names = [n for n in names if n in sys.argv[2:]]
-    t = time.time()
-    cat, index = build_index()
-    print(f'index: {len(index[1])} triangles in {time.time() - t:.1f}s', flush=True)
-    out = {}
-    for name in names:
-        a = np.load(os.path.join(d, name + '.npy')).astype(np.float32)
-        lum = a.mean(2)
-        h, w = lum.shape
-        xy = detect(lum)
-        sol = solve_frame(xy[:, :2], w, h, 14.0 / (4.35e-3 * 2), cat, index)
-        out[name] = sol
-        print(name, 'no solution' if not sol else
-              f"RA {sol['ra']:.1f} Dec {sol['dec']:+.1f}, {sol['stars']} stars, {sol['resid_arcsec']:.0f}\"", flush=True)
-    json.dump(out, open(os.path.join(d, 'solve.json'), 'w'), indent=1)

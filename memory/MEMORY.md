@@ -11,7 +11,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
 - [Gate và cache](gate-va-cache.md) — ảnh đã duyệt không đổi, khi nào tăng version
 - [Bẫy Siril và AI](bay-siril-va-ai.md) — tiến trình, 16-bit, đường dẫn dài, tiến trình con
-- [Pano không dùng GPS](pano-khong-dung-gps.md) — ghép bằng plate solve và hiệu giờ chụp
+- [Pano không dùng GPS](pano-khong-dung-gps.md) — ghép bằng plate solve và hiệu giờ chụp; bẫy mức đen, chân trời, màu sát chân trời
 - [Ghép stack khác máy](ghep-stack-khac-may.md) — gain theo sao, nền theo trời trống
 - [Tách Ha và RGB](tach-ha-rgb.md) — Ha = đỏ dư so với màu sao; thiên hà so với màu quanh nó
 - [Miễn phí, mở mã nguồn](mien-phi-ma-nguon-mo.md) — GPL-3.0-or-later, thư viện mới phải hợp GPL

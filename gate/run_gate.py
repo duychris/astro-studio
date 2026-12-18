@@ -73,6 +73,21 @@ def rules():
     check('Ha / RGB sliders at 0 change nothing', c['identity'])
     check('Ha / RGB sliders keep stars and sky', c['stars kept'] < 1e-6 and c['sky kept'] < 0.5,
           f"sky moved {c['sky kept']:.2f} x noise")
+    # Milky Way pano: made-up sweep over the real star list, and a drawn night landscape
+    import pano_synthetic
+    n, err, worst = pano_synthetic.solve()
+    check('pano: every frame solved and the zenith found', n == 7 and err < 0.05, f'{n}/7 frames, zenith off by {err:.4f} deg')
+    check('pano: one lens model fits every star', worst < 60, f'worst frame {worst:.0f} arcsec (star noise alone: 45)')
+    c = pano_synthetic.finish()
+    check('pano finish: cool sky at the approved brightness', 0.14 < c['sky'] < 0.27 and c['colour'][2] > c['colour'][0] >
+          c['colour'][1], f"sky {c['sky']:.3f}")
+    check('pano finish: ridges stay darker than the sky behind them', c['ridge'] < 0.8, f"{c['ridge']:.2f} x the sky")
+    check('pano finish: the mask leaves no step in mist', c['mist step'] < 0.02, f"{c['mist step']:.4f}")
+    check('pano finish: town glow reduced, not removed', 1 < c['glow'][1] < 0.8 * c['glow'][0],
+          f"{c['glow'][0]:.2f} -> {c['glow'][1]:.2f} x the sky")
+    check('pano finish: the preview shows what the full render gives', c['preview'] < 0.01, f"{c['preview']:.4f}")
+    check('pano finish: the land slider leaves the sky alone', c['land slider'] > 1.2 and c['sky kept'] < 1e-4)
+    check('pano template', names(t('pano', lights=['a'])) == ['pano', 'denoise', 'pano_finish', 'export'])
 
 
 def chain(tmp, name, ref, limit):

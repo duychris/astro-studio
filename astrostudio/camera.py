@@ -238,6 +238,25 @@ def black_level(camera):
     return BLACK.get(make)
 
 
+def raw_black(path):
+    """Black level the camera wrote into this RAW file (Nikon maker note, tag 0x3D), else the table above, else None."""
+    with open(path, 'rb') as fh:
+        buf = fh.read(1 << 20)
+    i = buf.find(b'Nikon\0\2')
+    try:
+        if i > 0:
+            base = i + 10
+            end = {b'II': '<', b'MM': '>'}[buf[base:base + 2]]
+            o = base + struct.unpack(end + 'I', buf[base + 4:base + 8])[0]
+            for k in range(struct.unpack(end + 'H', buf[o:o + 2])[0]):
+                tag, _typ, cnt, off = struct.unpack(end + 'HHII', buf[o + 2 + 12 * k:o + 14 + 12 * k])
+                if tag == 0x3D and cnt == 4:
+                    return sum(struct.unpack(end + '4H', buf[base + off:base + off + 8])) / 4
+    except (KeyError, struct.error):
+        pass
+    return black_level(read_exif(path).get('camera'))
+
+
 # ---------------------------------------------------------------- object names -> coordinates
 _CAT = None
 
