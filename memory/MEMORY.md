@@ -13,3 +13,4 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Bẫy Siril và AI](bay-siril-va-ai.md) — tiến trình, 16-bit, đường dẫn dài, tiến trình con
 - [Miễn phí, mở mã nguồn](mien-phi-ma-nguon-mo.md) — GPL-3.0-or-later, thư viện mới phải hợp GPL
 - [Nhập hai chế độ](nhap-hai-che-do.md) — Mở ảnh (FITS đã stack) và Stack (ảnh thô)
+- [AI chạy CPU hay card](ai-cpu-hay-card.md) — CPU nhanh hơn Intel UHD; đổi máy chạy là đổi ảnh M31, nên dự án cũ giữ auto

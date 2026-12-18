@@ -640,6 +640,31 @@ class MainWindow(QMainWindow):
         eh.addWidget(self.r_err_text)
         self.r_err.hide()
         v.addWidget(self.r_err)
+        # AI steps: on/off switches, and while on a warning with the time they will take on this computer
+        self.r_ai_head = label('Bước AI', 'headline')
+        v.addWidget(self.r_ai_head)
+        self.r_ai = {}
+        for step, text in (('sharpen', 'Làm nét AI'), ('denoise', 'Khử nhiễu AI')):
+            row = QHBoxLayout()
+            cb = QCheckBox(text)
+            cb.clicked.connect(lambda on, s=step: self._toggle_ai(s, on))
+            row.addWidget(cb)
+            if step == 'denoise':
+                self.r_speed_box, self.r_speed = seg(['Đẹp', 'Nhanh'])
+                self.r_speed.idClicked.connect(self._set_speed)
+                row.addSpacing(12)
+                row.addWidget(self.r_speed_box)
+            row.addStretch()
+            v.addLayout(row)
+            note = label('', 'secondary', wrap=True)          # the warning: body size, warn colour
+            detail = label('', 'caption', wrap=True)          # what the figure rests on
+            v.addWidget(note)
+            v.addWidget(detail)
+            self.r_ai[step] = (cb, note, detail)
+        self.r_ai_help = label('Tắt thì ảnh đi thẳng sang bước sau. Nhanh dùng bản AI nhẹ: nhanh khoảng 2,5 lần, xem 100 % '
+                               'gần như không khác. Bật, tắt hay đổi kiểu thì bước đó và các bước sau chạy lại.',
+                               'caption', wrap=True)
+        v.addWidget(self.r_ai_help)
         row = QHBoxLayout()
         b = QPushButton('Chạy tất cả')
         b.setObjectName('primary')
@@ -1225,6 +1250,8 @@ class MainWindow(QMainWindow):
             self.r_list.insertRow(r)
             self.r_list.setItem(r, 0, QTableWidgetItem(f'{sid[:2]}  {STAGE_NAMES.get(sid[3:], sid[3:])}'))
             word = {'done': '✓ xong', 'FAILED': '✕ lỗi', 'stale': '● cần chạy lại', 'todo': '○ chưa chạy'}[s]
+            if s == 'done' and self.proj.data['pipeline'][r].get('params', {}).get('off'):
+                word = '– đã tắt'
             if self.proc and sid == getattr(self, '_running_sid', None):
                 word = '◐ đang chạy'
                 self._run_row = r
@@ -1237,6 +1264,100 @@ class MainWindow(QMainWindow):
                       f'các bước đã xong được giữ, app chạy tiếp từ bước lỗi.'
         self.r_err_text.setText(err)
         self.r_err.setVisible(bool(err))
+        self._fill_ai()
+
+    # ---------- AI steps: switches and time warning
+    def _ai_params(self, step):
+        """The step's params dict (live, in the project), or None when the pipeline has no such step."""
+        try:
+            return self.proj.data['pipeline'][self.proj.index_of(step)].setdefault('params', {})
+        except KeyError:
+            return None
+
+    def _ai_size(self):
+        """(w, h, known) of the image the AI steps get: read from the newest finished step before them."""
+        st = self.proj.data['state']
+        names = [s['stage'] for s in self.proj.data['pipeline']]
+        first = min((names.index(n) for n in ('sharpen', 'denoise') if n in names), default=0)
+        for j in range(first - 1, -1, -1):
+            rec = st.get(self.proj.stage_id(j)) or {}
+            art = rec.get('art') or {}
+            f = art.get('linear') or (art.get('stacks') or [None])[0]
+            if rec.get('status') == 'done' and f and Path(f).exists():
+                if getattr(self, '_ai_size_for', (None,))[0] != f:
+                    try:
+                        from astropy.io import fits
+                        h = fits.getheader(f)
+                        self._ai_size_for = (f, (int(h['NAXIS1']), int(h['NAXIS2']), True))
+                    except Exception:  # noqa: BLE001
+                        continue
+                return self._ai_size_for[1]
+        return 6000, 4000, False            # not stacked yet: a typical 24 MP camera frame
+
+    def _ai_note(self, step, p):
+        from .. import aispeed, tools
+        if not hasattr(self, '_hw'):
+            self._hw = aispeed.hardware()
+            self._cc_models = tools.load().get('cosmic_clarity_models')
+        w, h, known = self._ai_size()
+        sec, how = aispeed.estimate(step, w, h, lite=bool(p.get('lite')), device=p.get('device', 'auto'),
+                                    models_dir=self._cc_models, hw=self._hw)
+        cpu = re.sub(r'\((R|TM)\)|\s+CPU\s*@.*$|\s+\d+-Core Processor$', '', self._hw['cpu']).strip() or 'CPU'
+        size = f'ảnh {w * h / 1e6:.0f} MP' if known else 'ảnh 24 MP (chưa stack nên lấy cỡ thường gặp)'
+        return (f'⚠ Chậm: khoảng {_dur(sec)} cho {size}',
+                f'{cpu}, {self._hw["threads"]} luồng · {how}')
+
+    def _fill_ai(self):
+        idle = self.proc is None
+        ps = {s: self._ai_params(s) for s in self.r_ai}
+        shown = any(p is not None for p in ps.values())
+        self.r_ai_head.setVisible(shown)
+        self.r_ai_help.setVisible(shown)
+        for step, (cb, note, detail) in self.r_ai.items():
+            p = ps[step]
+            cb.setVisible(p is not None)
+            if p is None:
+                note.hide()
+                detail.hide()
+                continue
+            on = not p.get('off')
+            cb.setChecked(on)
+            cb.setEnabled(idle)
+            warn, why = self._ai_note(step, p) if on else ('Đã tắt: bước này được bỏ qua', '')
+            note.setText(warn)
+            note.setStyleSheet(f"color:{C['warn' if on else 'label2']}")
+            note.show()
+            detail.setText(why)
+            detail.setVisible(bool(why))
+        dn = ps.get('denoise')
+        self.r_speed_box.setVisible(dn is not None)
+        self.r_speed.button(1 if dn and dn.get('lite') else 0).setChecked(True)
+        for b in self.r_speed.buttons():
+            b.setEnabled(bool(dn is not None and idle and not dn.get('off')))
+
+    def _toggle_ai(self, step, on):
+        p = self._ai_params(step) if self.proj and not self.proc else None
+        if p is None:
+            return self._fill_run()
+        if on:
+            p.pop('off', None)              # on = no key at all, so the earlier cache key comes back
+        else:
+            p['off'] = True
+        self.proj.save()
+        self._fill_run()
+        self.update_rail()
+
+    def _set_speed(self, i):
+        dn = self._ai_params('denoise') if self.proj and not self.proc else None
+        if dn is None:
+            return self._fill_run()
+        if i == 1:
+            dn['lite'] = True
+        else:
+            dn.pop('lite', None)            # "Đẹp" = no key at all, so the old cache key comes back
+        self.proj.save()
+        self._fill_run()
+        self.update_rail()
 
     def _run_from_selected(self):
         r = self.r_list.currentRow()

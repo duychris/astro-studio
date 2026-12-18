@@ -15,6 +15,8 @@ DEFAULTS = {
     'siril_cli': [r'C:\Program Files\Siril\bin\siril-cli.exe', 'siril-cli'],
     # patched Cosmic Clarity script (fixes the carriage-return progress hang); shipped in vendor/
     'cosmic_clarity_script': [str(PKG_DIR / 'vendor' / 'CosmicClarity_Native.py')],
+    # Cosmic Clarity's networks (Siril's user-data folder); also holds the CPU/GPU timing the app's estimates use
+    'cosmic_clarity_models': [str(_LOCAL / 'siril' / 'cosmic_clarity')],
     # GraXpert is called through Siril's own GraXpert-AI.py script (found on Siril's script path)
     'graxpert_script': ['GraXpert-AI.py'],
     'gaia_astro_catalog': [str(_LOCAL / 'siril' / 'siril_cat_dr4_healpix8_astro.dat')],

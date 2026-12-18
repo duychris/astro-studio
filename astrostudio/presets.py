@@ -49,8 +49,9 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset='nebula'):
         {'stage': 'bge', 'params': {'method': bge}},
         {'stage': 'solve', 'params': {}},
         {'stage': 'spcc', 'params': spcc},
-        {'stage': 'sharpen', 'params': {'stellar': 0.4, 'nonstellar': 0.55}},
-        {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full'}},
+        # 'fastest': CPU or GPU, whichever is quicker here (see stages._cc_device); old projects keep 'auto'
+        {'stage': 'sharpen', 'params': {'stellar': 0.4, 'nonstellar': 0.55, 'device': 'fastest'}},
+        {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full', 'device': 'fastest'}},
         {'stage': 'starnet', 'params': {}},
         {'stage': 'finish', 'params': {'preset': preset}},
         {'stage': 'export', 'params': {'name': 'final'}},

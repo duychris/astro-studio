@@ -1121,6 +1121,44 @@ def load_sharpen_models(use_gpu: bool = True) -> SharpenModels:
     _MODEL_CACHE[key] = m
     return m
 
+def _astrostudio_onnx_mono_lite(device) -> None:
+    """Astro Studio: the lite denoise networks come as ONNX for colour but only as .pth for mono, so lite runs
+    both through torch, which is 1.3x slower than ONNX Runtime on a CPU. Export the mono .pth once, beside
+    the models (same outputs to 3e-7), so lite gets ONNX Runtime like the full networks. Skipped where torch
+    has a GPU; any failure leaves torch, as before."""
+    dst, src = model_path("denoise_mono_lite_onnx"), model_path("denoise_mono_lite")
+    if dst.exists() or not src.exists() or _get_ort() is None or device_kind(device) in ("cuda", "mps", "xpu"):
+        return
+    tmp = dst.with_name(dst.stem + ".astrostudio-tmp.onnx")
+    try:
+        import warnings
+        net = _load_state(NAFNetDenoise(**_DENOISE_CFG_LITE), src, torch.device("cpu"))
+        kw = dict(input_names=["image"], output_names=["output"], opset_version=17,
+                  dynamic_axes={"image": {0: "N", 2: "H", 3: "W"}, "output": {0: "N", 2: "H", 3: "W"}})
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            try:
+                torch.onnx.export(net, (torch.zeros(1, 3, 256, 256),), str(tmp), dynamo=False, **kw)
+            except TypeError:                     # torch before 2.5 has no dynamo argument
+                torch.onnx.export(net, (torch.zeros(1, 3, 256, 256),), str(tmp), **kw)
+        x = np.random.default_rng(0).random((1, 3, 96, 96), dtype=np.float32)
+        with torch.no_grad():
+            ref = _torch_to_np(net(_np_to_torch(x)))
+        sess = _get_ort().InferenceSession(str(tmp), providers=["CPUExecutionProvider"])
+        err = float(np.abs(sess.run(None, {"image": x})[0] - ref).max())
+        del sess
+        if err > 1e-4:
+            raise RuntimeError(f"differs from torch by {err:.1e}")
+        os.replace(tmp, dst)
+        print(f"Astro Studio: made {dst.name} from {src.name} for ONNX Runtime (once)", flush=True)
+    except Exception as exc:
+        print(f"Astro Studio: could not make {dst.name} ({exc}); lite denoise stays on torch", flush=True)
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+
+
 def load_denoise_models(use_gpu: bool = True, lite: bool = False,
                         walking: bool = False) -> DenoiseModels:
     if walking:
@@ -1135,6 +1173,8 @@ def load_denoise_models(use_gpu: bool = True, lite: bool = False,
         return _MODEL_CACHE[key]
 
     device = get_device(use_gpu)
+    if variant_str == "lite":
+        _astrostudio_onnx_mono_lite(device)
 
     _ort = _get_ort()
     use_onnx = _should_use_onnx(device,
@@ -5317,6 +5357,9 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     # Hardware
     p.add_argument("--cpu", action="store_true",
                    help="Force CPU (disable GPU)")
+    p.add_argument("--device", default="auto", choices=["auto", "cpu", "fastest"],    # Astro Studio
+                   help="auto: the GPU when there is one. fastest (sharpen, denoise): time one tile on the GPU "
+                        "and on the CPU once per computer and use the faster")
     p.add_argument("--tile-size", type=int, default=512, metavar="PIXELS",
                    help="Tile size for all operations (128–1024, multiple of 32)")
     p.add_argument("--overlap",   type=int, default=64,  metavar="PIXELS",
@@ -5612,6 +5655,71 @@ def _cc5_cli_run(siril, args) -> int:
     return 0
 
 
+def _astrostudio_fastest(mode: str, params: dict) -> bool:
+    """Astro Studio: True when the GPU runs this mode's network faster than the CPU on this computer.
+
+    A GPU that torch drives itself (CUDA, MPS, XPU) is taken as faster. An ONNX Runtime GPU provider can be
+    slower than the CPU: on an Intel UHD laptop DirectML took 1.2x (sharpen) to 1.9x (denoise) as long as
+    the CPU, with the same pixels to 6e-5. So one tile is timed on each, once, and the answer is kept in
+    astrostudio_device.json beside the models (delete it to time again)."""
+    dev = get_device(True)
+    if device_kind(dev) in ("cuda", "mps", "xpu"):
+        return True
+    ort = _get_ort()
+    prov = _ort_providers(True) if ort is not None else []
+    gpu_name = prov[0][0] if prov and prov[0][0] != "CPUExecutionProvider" else device_kind(dev)
+    if gpu_name == "cpu":
+        return False
+    lite, walking = bool(params.get("lite")), bool(params.get("walking"))
+    variant = "1w" if walking else "lite" if lite else "full"
+    tile_n = int(params.get("chunk_size", 512))
+    key = (f"{mode}-{variant if mode == 'denoise' else 'both'}|{gpu_name}|tile {tile_n}"
+           f"|onnxruntime {getattr(ort, '__version__', '-')}|torch {torch.__version__}")
+    cache = models_dir() / "astrostudio_device.json"
+    try:
+        known = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        known = {}
+    if isinstance(known.get(key), dict) and "use_gpu" in known[key]:
+        use = bool(known[key]["use_gpu"])
+        print(f"Astro Studio: {'GPU' if use else 'CPU'} for {mode} on this computer (timed before)", flush=True)
+        return use
+
+    if mode == "sharpen":
+        load = load_sharpen_models
+        run = _infer_stellar
+        mkey = lambda g: f"sharpen_{g}"
+    else:
+        load = lambda g: load_denoise_models(g, lite, walking)
+        run = lambda m, x: _infer_denoise_2d(m, m.mono, x)
+        mkey = lambda g: f"denoise_{g}_{variant}"
+    m_gpu, m_cpu = load(True), load(False)
+    if not m_gpu.is_onnx and device_kind(m_gpu.device) == "cpu":
+        return False                               # both settings end up on the CPU
+    rng = np.random.default_rng(0)
+    tile = np.clip(rng.normal(0.1, 0.02, (tile_n, tile_n)), 0, 1).astype(np.float32)
+
+    def seconds(m):
+        run(m, tile)                               # warm-up: DirectML compiles its shaders on the first run
+        t0 = time.perf_counter()
+        run(m, tile)
+        return time.perf_counter() - t0
+
+    print(f"Astro Studio: timing one {tile_n} px tile of {mode} on the GPU ({gpu_name}) and on the CPU, "
+          "once for this computer…", flush=True)
+    tg, tc = seconds(m_gpu), seconds(m_cpu)
+    use = tg <= tc
+    _MODEL_CACHE.pop(mkey(not use), None)          # free the slower one
+    print(f"Astro Studio: GPU {tg:.2f} s, CPU {tc:.2f} s per tile -> {'GPU' if use else 'CPU'}", flush=True)
+    known[key] = {"use_gpu": use, "gpu_s": round(tg, 3), "cpu_s": round(tc, 3),
+                  "when": time.strftime("%Y-%m-%d %H:%M")}
+    try:
+        cache.write_text(json.dumps(known, indent=1), encoding="utf-8")
+    except OSError as exc:
+        print(f"Astro Studio: could not save {cache} ({exc})", flush=True)
+    return use
+
+
 def run_cli(argv: list[str]) -> int:
     parser = _build_arg_parser()
     args   = parser.parse_args(argv)
@@ -5710,6 +5818,12 @@ def run_cli(argv: list[str]) -> int:
                 "temp_stretch":  args.sat_stretch,
                 "target_median": 0.25,
             })
+
+        # Astro Studio: --device cpu / fastest
+        if params["use_gpu"] and args.device == "cpu":
+            params["use_gpu"] = False
+        elif params["use_gpu"] and args.device == "fastest" and mode in ("sharpen", "denoise"):
+            params["use_gpu"] = _astrostudio_fastest(mode, params)
 
         img, was_mono, was_planar, is_uint16 = siril_get_image(siril)
         print(f"Image: {img.shape[1]}×{img.shape[0]} px  "

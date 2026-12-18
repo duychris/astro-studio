@@ -2,6 +2,9 @@
 
 ## 2026-12-18 (Claude)
 
+- Làm nét và khử nhiễu AI: dự án mới chạy bằng CPU hay card, tuỳ cách nào nhanh hơn trên máy (đo một lần rồi nhớ).
+  Trên laptop Intel UHD nhanh hơn 1,2 lần (làm nét) và 1,5 lần (khử nhiễu); dự án cũ giữ cách cũ. Trang Chạy có công tắc
+  bật/tắt từng bước AI, nút Đẹp/Nhanh (khử nhiễu bản nhẹ, nhanh khoảng 2,5 lần) và cảnh báo thời gian dự kiến theo máy.
 - Màn Nhập có hai chế độ: **Mở ảnh** (một FITS đã stack, bỏ qua bước stack, chạy từ gỡ nền) và **Stack** (thư mục ảnh thô
   như cũ). Kéo file FITS hay thư mục vào cửa sổ cũng được. Stack gặp thư mục chỉ có ảnh đã stack thì tự chuyển sang Mở ảnh.
   Trước đây file như `result (1).fit` bị bỏ qua vì tên có chữ "result". Thêm ô Tiêu cự cho ảnh không ghi sẵn.

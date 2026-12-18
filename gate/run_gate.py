@@ -20,7 +20,7 @@ ROOT = GATE.parent
 DATA = GATE / 'data'
 sys.path.insert(0, str(ROOT))
 
-from astrostudio import finishing, presets  # noqa: E402
+from astrostudio import finishing, presets, stages  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 fails = []
@@ -45,6 +45,12 @@ def rules():
     check('switching flatten_bg off restores the pipeline', off == t('camera', lights=['a'], flatten=False))
     missing = finishing.POST_KEYS - set(finishing.DEFAULTS)
     check('POST_KEYS are all in DEFAULTS', not missing, str(missing or ''))
+    ai = [s for s in t('linear', linear='x') if s['stage'] in ('sharpen', 'denoise')]
+    check('new projects take the faster AI device', len(ai) == 2 and all(s['params'].get('device') == 'fastest' for s in ai))
+    check('AI steps without "device" run as before (GPU when there is one)', stages._cc_device('auto') == '')
+    ctx = stages.Context(root=None, work=None, tools={}, siril=None, log=lambda *_: None)
+    check('a switched-off AI step passes the image on unchanged',
+          all(stages.REGISTRY[s](ctx, {'off': True}, {'linear': 'x.fits'}) == {} for s in ('sharpen', 'denoise')))
 
 
 def chain(tmp, name, ref, limit):

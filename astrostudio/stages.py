@@ -579,11 +579,31 @@ def st_spcc(ctx, p, art):
     return {'linear': _siril_image(ctx, src, [cmd], 'spcc')}
 
 
+def _cc_device(device):
+    """'device' param of the AI steps. 'auto' (default, unchanged): Cosmic Clarity takes the GPU when there is one.
+    'fastest': the vendored script times one tile on the GPU and on the CPU once per computer and keeps the faster;
+    on an Intel UHD laptop the CPU, 1.2x (sharpen) to 1.5x (denoise) quicker. The pixels differ by 6e-5 at most, yet
+    the finished M31 then moves by up to 324/65535, so old projects and the gate keep 'auto'; new ones get 'fastest'."""
+    if device not in ('auto', 'fastest', 'cpu'):
+        raise ValueError(f'device must be auto, fastest or cpu, not {device!r}')
+    return '' if device == 'auto' else f' --device {device}'
+
+
+def _ai_off(ctx, p, name):
+    """'off': true skips an AI step (the image passes on unchanged); no key = on, as before."""
+    if p.get('off'):
+        ctx.log(f'   {name} is switched off: the image passes on unchanged')
+        return True
+    return False
+
+
 @stage('sharpen', version=1)
 def st_sharpen(ctx, p, art):
     src = _need(art, 'linear', 'sharpen')
+    if _ai_off(ctx, p, 'sharpen'):
+        return {}
     cc = path_arg(ctx.tools['cosmic_clarity_script'])
-    cmd = (f"pyscript {cc} --mode sharpen --sharpening-mode {p.get('mode', 'Both')} "
+    cmd = (f"pyscript {cc} --mode sharpen{_cc_device(p.get('device', 'auto'))} --sharpening-mode {p.get('mode', 'Both')} "
            f"--stellar-amount {p.get('stellar', 0.4)} --nonstellar-amount {p.get('nonstellar', 0.55)}")
     return {'linear': _siril_image(ctx, src, [cmd], 'sharp')}
 
@@ -591,8 +611,16 @@ def st_sharpen(ctx, p, art):
 @stage('denoise', version=1)
 def st_denoise(ctx, p, art):
     src = _need(art, 'linear', 'denoise')
+    if _ai_off(ctx, p, 'denoise'):
+        return {}
     cc = path_arg(ctx.tools['cosmic_clarity_script'])
-    cmd = f"pyscript {cc} --mode denoise --denoise-strength {p.get('strength', 0.6)} --denoise-mode {p.get('mode', 'full')}"
+    # "Nhanh" (lite): the half-width network, about 2.5x faster on a CPU. No approved image uses it, so it always
+    # takes the fastest device; off = no 'lite' key = the command and cache key as before
+    device = 'fastest' if p.get('lite') else p.get('device', 'auto')
+    cmd = (f"pyscript {cc} --mode denoise{_cc_device(device)} --denoise-strength {p.get('strength', 0.6)} "
+           f"--denoise-mode {p.get('mode', 'full')}")
+    if p.get('lite'):
+        cmd += ' --lite'
     return {'linear': _siril_image(ctx, src, [cmd], 'dn')}
 
 
