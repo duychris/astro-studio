@@ -26,6 +26,8 @@
 - Màn Nhập có hai chế độ: **Mở ảnh** (một FITS đã stack, bỏ qua bước stack, chạy từ gỡ nền) và **Stack** (thư mục ảnh thô
   như cũ). Kéo file FITS hay thư mục vào cửa sổ cũng được. Stack gặp thư mục chỉ có ảnh đã stack thì tự chuyển sang Mở ảnh.
   Trước đây file như `result (1).fit` bị bỏ qua vì tên có chữ "result". Thêm ô Tiêu cự cho ảnh không ghi sẵn.
+  Mở ảnh nhận cả TIFF (8/16/32-bit, coi là ảnh tuyến tính; 8-bit có cảnh báo) và một file RAW đơn (Siril debayer,
+  tự bật San nền như máy ảnh không có flat). Đoán đối tượng từ tên file không còn nhầm kiểu `weic2411c` thành IC 2411.
 - Chốt giấy phép: Astro Studio miễn phí, mở mã nguồn GPL-3.0-or-later; thêm `LICENSE`.
 - Chuyển dự án sang repo riêng `astro-studio`; thêm AGENTS.md, memory, bàn giao, `gate/run_gate.py`, `Astro Studio.cmd`.
 - Siril không còn bật cửa sổ đen khi mở app bằng `Astro Studio.cmd`.

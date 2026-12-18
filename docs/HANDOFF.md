@@ -57,6 +57,8 @@ PENDING:
   `Downloads\result (1).fit` (ảnh Ngân Hà có tiền cảnh, Siril 1.2.4, 22 frame, không ghi máy ảnh/tiêu cự/toạ độ).
   Chưa kiểm: kéo thả thật từ Explorer (mới thử qua `import_path`), và chuỗi đầy đủ với ảnh này: bước Định vị sao sẽ báo
   lỗi nếu không nhập đối tượng, vì file không có toạ độ.
+- Mở ảnh với RAW đơn và TIFF: VERIFIED màn hình (NEF D600, TIFF 8-bit) và chạy thật load → bge → solve trên một NEF
+  (debayer 7 giây, định vị sao 7 giây). Chưa chạy cả chuỗi tới xuất ảnh; chưa thử TIFF 16/32-bit thật (chưa có file).
 - Chạy trọn bộ RAW máy ảnh có bước `flatten_bg`: VERIFIED 2026-12-18. 7 file NEF (Nikon D600, M42) ở
   `C:\Users\admin\SynologyDrive\Pictures\drive-download-20261217T105230Z-1-001` chạy hết 11 bước, 2467 giây, ra
   `C:\Users\admin\Pictures\AstroStudio\M42_D600\output\final*`. Chủ dự án chưa xem ảnh.

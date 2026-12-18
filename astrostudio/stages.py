@@ -99,6 +99,29 @@ def _copy_retry(src, dst, log, tries=8):
 
 
 # ---------------------------------------------------------------- input
+def _open_single(ctx, src):
+    """One image opened with 'Mở ảnh' that is not FITS -> 32-bit FITS in the stage folder; the source is only read.
+    Camera RAW: Siril reads it as CFA and debayers it (no calibration frames). TIFF: read as is, as linear data."""
+    from .camera import RAW_EXT
+    from .imageio import TIFF_EXT, read_tiff_any, write_fits_rgb
+    ext = src.suffix.lower()
+    if ext in RAW_EXT:
+        ctx.siril.run(ctx.work, [f'load {path_arg(src)}', 'save cfa', 'calibrate_single cfa.fits -debayer -prefix=op_'])
+        out = ctx.work / 'op_cfa.fits'
+        if not out.exists():
+            raise RuntimeError(f'siril did not debayer {src.name}')
+        (ctx.work / 'cfa.fits').unlink(missing_ok=True)
+        ctx.log(f'   RAW {src.name}: debayered by Siril, no calibration frames')
+        return str(out)
+    if ext in TIFF_EXT:
+        rgb, bits = read_tiff_any(src)
+        out = ctx.work / 'opened.fits'
+        write_fits_rgb(out, rgb)
+        ctx.log(f'   TIFF {src.name}: {bits}-bit, used as linear data')
+        return str(out)
+    raise ValueError(f'{src.name}: chỉ mở được FITS, TIFF hoặc RAW máy ảnh')
+
+
 @stage('load', version=2)
 def st_load(ctx, p, art):
     """Start from existing files: linear / starless FITS, batch stacks or a stretched TIFF."""
@@ -111,6 +134,8 @@ def st_load(ctx, p, art):
             if not f.exists():
                 raise FileNotFoundError(f)
             out[k] = str(f)
+    if out.get('linear') and Path(out['linear']).suffix.lower() not in ('.fit', '.fits', '.fts'):
+        out['linear'] = _open_single(ctx, Path(out['linear']))
     if p.get('stacks'):
         files = []
         for g in p['stacks']:

@@ -82,7 +82,7 @@ def guess_target(paths):
     """Object name from folder/file names that the catalogues know (e.g. 'M42_Orion' -> M42)."""
     for p in paths:
         for part in [Path(p).stem, Path(p).name] + [q.name for q in Path(p).parents][:3]:
-            for tok in re.findall(r'(?:M|NGC|IC|Sh2-?)\s?\d+', part, re.I):
+            for tok in re.findall(r'(?<![a-z])(?:M|NGC|IC|Sh2-?)\s?\d+(?!\d)', part, re.I):
                 hit = camera.lookup(tok)
                 if hit:
                     return hit[2]
@@ -120,7 +120,9 @@ def fits_info(path):
             'focal': num('FOCALLEN'), 'object': str(h.get('OBJECT') or '').strip(),
             'program': str(h.get('PROGRAM') or h.get('SWCREATE') or h.get('CREATOR') or '').strip(),
             'cfa': bool(str(h.get('BAYERPAT') or '').strip()) and ch == 1,
-            'stacked': frames > 1 or ch == 3, 'mb': p.stat().st_size / 1e6, 'mtime': p.stat().st_mtime}
+            'stacked': frames > 1 or ch == 3, 'mb': p.stat().st_size / 1e6, 'mtime': p.stat().st_mtime,
+            'type': 'fits', 'bits': abs(int(h.get('BITPIX') or 0)), 'exp': num('EXPTIME') or 0, 'iso': 0,
+            'stretched': False}
 
 
 def stacked_fits(folder, limit=400):
@@ -137,39 +139,101 @@ def stacked_fits(folder, limit=400):
     return sorted(out, key=lambda i: -i['mtime'])
 
 
-def open_image(path):
-    """'Mở ảnh': one stacked FITS -> {'kind': 'linear', 'file': fits_info, 'target'}.
-    A folder gives its newest stacked FITS. Raises ValueError with a message for the user."""
+TIFF_EXT = ('.tif', '.tiff')
+OPEN_EXT = FITS_EXT + TIFF_EXT + camera.RAW_EXT        # what 'Mở ảnh' takes
+
+
+def _blank_info(p, kind):
+    st = p.stat()
+    return {'file': str(p), 'name': p.name, 'type': kind, 'width': 0, 'height': 0, 'channels': 0, 'bits': 0,
+            'frames': 0, 'camera': '', 'pixelsize': None, 'focal': None, 'object': '', 'program': '', 'cfa': False,
+            'stacked': False, 'stretched': False, 'exp': 0, 'iso': 0, 'mb': st.st_size / 1e6, 'mtime': st.st_mtime}
+
+
+def tiff_info(path):
+    """Size and bit depth of a TIFF. 8-bit is taken as an already-processed (stretched) picture."""
+    import cv2
+    import numpy as np
     p = Path(path)
+    a = cv2.imread(str(p), cv2.IMREAD_UNCHANGED)
+    if a is None:
+        return None
+    info = _blank_info(p, 'tiff')
+    bits = {np.dtype(np.uint8): 8, np.dtype(np.uint16): 16}.get(a.dtype, 32)
+    info.update(width=a.shape[1], height=a.shape[0], channels=1 if a.ndim == 2 else min(3, a.shape[2]), bits=bits,
+                stretched=bits == 8)
+    return info
+
+
+def raw_info(path):
+    """One camera RAW frame: EXIF facts; pixel size from the camera table."""
+    p = Path(path)
+    ex = camera.read_exif(p)
+    info = _blank_info(p, 'raw')
+    cam = ex.get('camera', '')
+    info.update(camera=cam, focal=ex.get('focal') or None, exp=float(ex.get('exposure') or 0), iso=int(ex.get('iso') or 0),
+                pixelsize=camera.pixel_size(cam) if cam else None, frames=1, channels=3)
+    return info
+
+
+def open_image(path):
+    """'Mở ảnh': one image -> {'kind': 'linear', 'file': info, 'target'}. A stacked FITS or TIFF, or a single camera
+    RAW frame (debayered by the load step). A folder gives its newest stacked FITS.
+    Raises ValueError with a message for the user."""
+    p = Path(path)
+    ext = p.suffix.lower()
     if p.is_dir():
         found = stacked_fits(p)
         if not found:
             raise ValueError('Thư mục này không có file FITS đã stack. Chọn thẳng file ảnh.')
         info = found[0]
-    elif p.suffix.lower() not in FITS_EXT:
-        raise ValueError(f'{p.name}: chỉ mở được FITS (.fit, .fits, .fts).')
-    else:
+    elif ext in FITS_EXT:
         info = fits_info(p)
-        if not info:
-            raise ValueError(f'{p.name}: không đọc được ảnh trong file FITS này.')
+    elif ext in TIFF_EXT:
+        info = tiff_info(p)
+    elif ext in camera.RAW_EXT:
+        info = raw_info(p)
+    else:
+        raise ValueError(f'{p.name}: chỉ mở được ảnh FITS, TIFF hoặc RAW máy ảnh.')
+    if not info:
+        raise ValueError(f'{p.name}: không đọc được ảnh trong file này.')
     hit = camera.lookup(info['object']) if info['object'] else None
     tgt = hit[2] if hit else guess_target([info['file']])
     return {'kind': 'linear', 'groups': [], 'sessions': [], 'calib': None, 'stacks': [], 'file': info, 'target': tgt}
 
 
 def preview_rgb(path, width=1600):
-    """Small auto-stretched H x W x 3 view of a FITS (for the Import screen only, not used by any step)."""
+    """Small H x W x 3 view for the Import screen only (not used by any step): linear data auto-stretched,
+    a RAW frame shows the camera's own embedded JPEG, an 8-bit TIFF as it is."""
     import numpy as np
-    from astropy.io import fits
-    with fits.open(path, memmap=True) as hl:
-        hdu = next(x for x in hl if x.header.get('NAXIS', 0) >= 2)
-        d = hdu.data
-        s = max(1, d.shape[-1] // width)
-        a = np.array(d[..., ::s, ::s], dtype=np.float32)
-    a = a[:3] if a.ndim == 3 else np.stack([a] * 3)
-    if len(a) < 3:
-        a = np.concatenate([a] + [a[-1:]] * (3 - len(a)))
-    a = np.flipud(np.transpose(a, (1, 2, 0)))                 # FITS rows run bottom-up
+    p = Path(path)
+    ext = p.suffix.lower()
+    if ext in camera.RAW_EXT:
+        import cv2
+        jpg = camera.embedded_jpeg(p)
+        img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR) if jpg else None
+        if img is None:
+            return None
+        s = max(1, img.shape[1] // width)
+        return np.ascontiguousarray(img[::s, ::s, ::-1], dtype=np.float32) / 255.0
+    if ext in TIFF_EXT:
+        from .imageio import read_tiff_any
+        rgb, bits = read_tiff_any(p)
+        s = max(1, rgb.shape[1] // width)
+        a = rgb[::s, ::s]
+        if bits == 8:                                          # a finished picture: show it as it is
+            return np.ascontiguousarray(a, dtype=np.float32)
+    else:
+        from astropy.io import fits
+        with fits.open(p, memmap=True) as hl:
+            hdu = next(x for x in hl if x.header.get('NAXIS', 0) >= 2)
+            d = hdu.data
+            s = max(1, d.shape[-1] // width)
+            a = np.array(d[..., ::s, ::s], dtype=np.float32)
+        a = a[:3] if a.ndim == 3 else np.stack([a] * 3)
+        if len(a) < 3:
+            a = np.concatenate([a] + [a[-1:]] * (3 - len(a)))
+        a = np.flipud(np.transpose(a, (1, 2, 0)))             # FITS rows run bottom-up
     a = np.nan_to_num(a)
     med = np.median(a, (0, 1))
     mad = np.median(np.abs(a - med), (0, 1)) * 1.4826
