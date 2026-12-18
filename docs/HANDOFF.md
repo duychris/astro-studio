@@ -28,6 +28,10 @@ Giữ cache cũ: thêm tham số mới tuỳ chọn, không tăng `version` nế
 
 ## Chưa kiểm
 
+- Màn Nhập hai chế độ Mở ảnh / Stack (2026-12-18, chưa commit): VERIFIED bằng ảnh chụp offscreen và chạy load + bge trên
+  `Downloads\result (1).fit` (ảnh Ngân Hà có tiền cảnh, Siril 1.2.4, 22 frame, không ghi máy ảnh/tiêu cự/toạ độ).
+  Chưa kiểm: kéo thả thật từ Explorer (mới thử qua `import_path`), và chuỗi đầy đủ với ảnh này: bước Định vị sao sẽ báo
+  lỗi nếu không nhập đối tượng, vì file không có toạ độ.
 - Chạy trọn bộ RAW máy ảnh có bước `flatten_bg`: PENDING. Dữ liệu thử: 7 file NEF (Nikon D600, đối tượng M42) ở
   `C:\Users\admin\SynologyDrive\Pictures\drive-download-20261217T105230Z-1-001`. Từng bước riêng thì đã chạy được.
 - `gate/run_gate.py --full` ở thư mục mới: chưa chạy. Bản nhanh: VERIFIED, M31 và Orion khớp 100 %.

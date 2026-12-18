@@ -141,12 +141,14 @@ def find_frames(folder, max_depth=2):
     return out
 
 
-def scan_camera(folder):
+def scan_camera(folder, skip=()):
     """Group camera frames by (folder, role guess, camera, exposure, ISO).
     Frames with no name hint: the most common exposure is the light; others guessed by exposure
-    (very short = bias, short = flat, same as light = dark if in a different folder)."""
-    files = [f for f in find_frames(folder) if f.suffix.lower() in RAW_EXT
-             or not re.search(r'stack|master|result|final|^r_|^pp_', f.stem, re.I)]
+    (very short = bias, short = flat, same as light = dark if in a different folder).
+    skip: files to leave out (already-stacked images found by scan.stacked_fits)."""
+    skip = {str(s) for s in skip}
+    files = [f for f in find_frames(folder) if str(f) not in skip and (f.suffix.lower() in RAW_EXT
+             or not re.search(r'stack|master|result|final|^r_|^pp_', f.stem, re.I))]
     groups = {}
     for f in files:
         ex = read_exif(f) if f.suffix.lower() in RAW_EXT else {}

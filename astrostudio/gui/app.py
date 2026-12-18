@@ -264,10 +264,13 @@ class MainWindow(QMainWindow):
         self.preview = None
         self.ui_vals = {}
         self.scan_result = None
+        self._import_note = ''
+        self._import_view = None        # (image, caption, rgb) shown in the centre on the Import step
         self._workers = []
         self._run_total = 0
         self._build()
         self._menus()
+        self.setAcceptDrops(True)       # drop a FITS file (Mở ảnh) or a folder (Stack) anywhere in the window
         for i in range(len(STEPS)):
             self.rail.set_state(i, 'off', 'mở hoặc tạo dự án' if i == 0 else '')
         self.rail.select(0)
@@ -475,12 +478,28 @@ class MainWindow(QMainWindow):
             it.setData(Qt.ItemDataRole.UserRole, p)
             self.recent.addItem(it)
 
+    IMPORT_HELP = ('Một ảnh FITS đã stack sẵn (từ Siril, DSS, PixInsight…). App bỏ qua bước stack và xử lý tiếp '
+                   'từ gỡ nền. File gốc không bị sửa.',
+                   'Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được tự nhận ra; đổi loại '
+                   'từng nhóm nếu app đoán sai. Dwarf 3 và Seestar cũng dùng được.')
+
     def _p_import(self):
-        sc, v = page('Nhập & kiểm dữ liệu', 'Chọn thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / '
-                     'bias được tự nhận ra; đổi loại từng nhóm nếu app đoán sai. Dwarf 3 và Seestar cũng dùng được.')
+        sc, v = page('Nhập & kiểm dữ liệu')
+        mode = int(QSettings('AstroStudio', 'AstroStudio').value('import_mode', 1) or 0)
+        self.i_mode_box, self.i_mode = seg(['Mở ảnh', 'Stack'], checked=1 if mode != 0 else 0)
+        for i, (b, tip) in enumerate(zip(self.i_mode.buttons(), ('Mở một ảnh đã stack (file FITS)',
+                                                                  'Stack thư mục ảnh thô'))):
+            b.setToolTip(tip)
+            b.setAccessibleName(tip)
+            b.setMinimumHeight(32)
+            self.i_mode_box.layout().setStretch(i, 1)          # equal-width segments across the panel
+        self.i_mode.idClicked.connect(self._set_import_mode)
+        v.addWidget(self.i_mode_box)
+        self.i_help = label('', 'secondary', wrap=True)
+        v.addWidget(self.i_help)
         row = QHBoxLayout()
         self.i_path = QLineEdit()
-        self.i_path.setPlaceholderText('Thư mục ảnh…')
+        self.i_path.setAcceptDrops(False)       # a dropped file or folder goes to the window's own handler
         self.i_path.returnPressed.connect(self._scan)
         row.addWidget(self.i_path, 1)
         b = QPushButton('Chọn…')
@@ -522,13 +541,22 @@ class MainWindow(QMainWindow):
         self.i_pix.setSpecialValueText('chưa biết')
         self.i_pix.setToolTip('Dùng để định vị sao. App tự điền với máy ảnh phổ biến.')
         g.addWidget(self.i_pix, 2, 1)
-        g.addWidget(label('Loại ảnh:'), 3, 0)
+        self.i_focal_lbl = label('Tiêu cự:')
+        g.addWidget(self.i_focal_lbl, 3, 0)
+        self.i_focal = QDoubleSpinBox()
+        self.i_focal.setRange(0, 5000)
+        self.i_focal.setDecimals(0)
+        self.i_focal.setSuffix(' mm')
+        self.i_focal.setSpecialValueText('chưa biết')
+        self.i_focal.setToolTip('Tiêu cự ống kính hoặc kính thiên văn. Dùng để định vị sao khi file không ghi sẵn.')
+        g.addWidget(self.i_focal, 3, 1)
+        g.addWidget(label('Loại ảnh:'), 4, 0)
         self.i_preset = QComboBox()
         self.i_preset.addItems(['Tinh vân', 'Thiên hà'])
-        g.addWidget(self.i_preset, 3, 1)
-        g.addWidget(label('Lưu dự án tại:'), 4, 0)
+        g.addWidget(self.i_preset, 4, 1)
+        g.addWidget(label('Lưu dự án tại:'), 5, 0)
         self.i_dest = QLineEdit()
-        g.addWidget(self.i_dest, 4, 1)
+        g.addWidget(self.i_dest, 5, 1)
         v.addLayout(g)
         self.b_create = QPushButton('Tạo dự án')
         self.b_create.setObjectName('primary')
@@ -536,7 +564,49 @@ class MainWindow(QMainWindow):
         self.b_create.clicked.connect(self._create_project)
         v.addWidget(self.b_create, 0, Qt.AlignmentFlag.AlignLeft)
         v.addStretch()
+        self._set_import_mode(self.i_mode.checkedId(), rescan=False)
         return sc
+
+    def _opening(self):
+        return self.i_mode.checkedId() == 0
+
+    def _set_import_mode(self, i, rescan=True):
+        """'Mở ảnh' (0): one stacked FITS file. 'Stack' (1): a folder of raw frames."""
+        QSettings('AstroStudio', 'AstroStudio').setValue('import_mode', i)
+        self.i_mode.button(i).setChecked(True)
+        opening = i == 0
+        self.i_help.setText(self.IMPORT_HELP[i])
+        self.i_path.setPlaceholderText('File FITS đã stack…' if opening else 'Thư mục ảnh…')
+        self.b_scan.setText('Mở' if opening else 'Quét')
+        self.i_focal_lbl.setVisible(opening)
+        self.i_focal.setVisible(opening)
+        self.i_table.setVisible(not opening)
+        self.scan_result = None
+        self._import_view = None
+        self.i_table.setRowCount(0)
+        self.i_status.setText('')
+        self.i_est.setText('')
+        self.i_failed.hide()
+        self.b_create.setEnabled(False)
+        if self.rail.current == 1:
+            self.refresh_step(1)
+        if rescan and self.i_path.text().strip():
+            self._scan()
+
+    def import_path(self, path):
+        """A dropped (or given) path: a file opens as one stacked image, a folder is scanned for stacking."""
+        p = Path(path)
+        self.rail.select(1)
+        self.i_path.setText(str(p))
+        self._set_import_mode(0 if p.is_file() and p.suffix.lower() in scan.FITS_EXT else 1)
+
+    def dragEnterEvent(self, e):
+        if self.proc is None and e.mimeData().hasUrls() and e.mimeData().urls()[0].isLocalFile():
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        self.import_path(e.mimeData().urls()[0].toLocalFile())
+        e.acceptProposedAction()
 
     def _p_qc(self):
         sc, v = page('QC khung', 'Các lô đã stack và trọng số khi ghép. Lô có FWHM cao (sao to, mờ) được ghép với '
@@ -724,7 +794,11 @@ class MainWindow(QMainWindow):
                 done = sum(r[1] == 'done' for r in rows)
                 self.p_info.setText(f'{self.proj.data["name"]} · {done}/{len(rows)} bước xong\n{self.proj.root}')
         elif i == 1:
-            self._show(None, 'Kéo thư mục ảnh vào ô bên phải, hoặc bấm "Chọn…"')
+            v = self._import_view if self.scan_result else None
+            if v:
+                self._show(v[0], v[1], rgb=v[2])
+            else:
+                self._show(None, self._import_hint())
         elif i == 2:
             self._fill_qc()
         elif i == 3:
@@ -848,21 +922,35 @@ class MainWindow(QMainWindow):
 
     # ---------- import
     def _pick_import(self):
-        d = QFileDialog.getExistingDirectory(self, 'Chọn thư mục ảnh', self.i_path.text() or str(Path.home()))
+        cur = Path(self.i_path.text().strip().strip('"') or Path.home())
+        start = str(cur.parent if cur.is_file() else cur)
+        if self._opening():
+            d, _ = QFileDialog.getOpenFileName(self, 'Chọn ảnh đã stack', start,
+                                               'Ảnh FITS (*.fit *.fits *.fts *.FIT *.FITS *.FTS)')
+        else:
+            d = QFileDialog.getExistingDirectory(self, 'Chọn thư mục ảnh', start)
         if d:
-            self.i_path.setText(d)
+            self.i_path.setText(str(Path(d)))
             self._scan()
+
+    @staticmethod
+    def _open_job(path):
+        r = scan.open_image(path)
+        r['preview'] = scan.preview_rgb(r['file']['file'])
+        return r
 
     def _scan(self):
         path = self.i_path.text().strip().strip('"')
         if not path or not Path(path).exists():
-            self.i_status.setText('Không thấy thư mục này. Kiểm tra lại đường dẫn.')
+            self.i_status.setText('Không thấy file hay thư mục này. Kiểm tra lại đường dẫn.')
             return
-        self.i_status.setText('Đang quét…')
+        opening = self._opening()
+        self.i_status.setText('Đang đọc ảnh…' if opening else 'Đang quét…')
         self.b_scan.setEnabled(False)
-        w = Worker(scan.scan, path)
+        w = Worker(self._open_job if opening else scan.scan, path)
         w.done.connect(self._scan_done)
-        w.failed.connect(lambda m: (self.i_status.setText(f'Quét lỗi: {m}'), self.b_scan.setEnabled(True)))
+        w.failed.connect(lambda m: (self.i_status.setText(m.split(': ', 1)[1] if m.startswith('ValueError: ')
+                                                          else f'Không đọc được: {m}'), self.b_scan.setEnabled(True)))
         self._keep(w)
 
     def _role_box(self, role):
@@ -877,6 +965,15 @@ class MainWindow(QMainWindow):
 
     def _scan_done(self, r):
         self.b_scan.setEnabled(True)
+        if (r['kind'] == 'linear') != self._opening():
+            return                       # the mode was switched while this ran
+        if r['kind'] == 'none' and r.get('stacks'):
+            # nothing to stack, but an already-stacked image is here: open that instead
+            f = r['stacks'][0]
+            self._import_note = 'Thư mục không có ảnh thô để stack nên app chuyển sang Mở ảnh. '
+            self.i_path.setText(f['file'])
+            self._set_import_mode(0)
+            return
         self.scan_result = r
         t = self.i_table
         t.blockSignals(True)
@@ -907,7 +1004,10 @@ class MainWindow(QMainWindow):
             parts = [f"{n} {k}" for k, n in roles.items() if k != 'skip']
             self.i_status.setText(f"{', '.join(cams) or 'Máy ảnh'}: {', '.join(parts)}."
                                   + ('' if 'dark' in roles else ' Không có dark: app tự xoá điểm nóng.')
-                                  + ('' if 'flat' in roles else ' Không có flat: tối góc được gỡ ở bước nền, vết bụi sẽ còn.'))
+                                  + ('' if 'flat' in roles else ' Không có flat: tối góc được gỡ ở bước nền, vết bụi sẽ còn.')
+                                  + (f" Bỏ qua {len(r['stacks'])} ảnh đã stack ({', '.join(s['name'] for s in r['stacks'][:2])}"
+                                     f"{', …' if len(r['stacks']) > 2 else ''}); muốn xử lý ảnh đó thì chọn Mở ảnh."
+                                     if r.get('stacks') else ''))
             from .. import camera
             pix = camera.pixel_size(cams[0]) if cams else None
             self.i_pix.setValue(pix or (2.9 if kind == 'seestar' else 0))
@@ -931,6 +1031,23 @@ class MainWindow(QMainWindow):
                 t.setItem(row, 4, QTableWidgetItem(f"{s['ok']} + {s['failed']} failed"))
                 t.setItem(row, 5, QTableWidgetItem((', '.join(s['darks']) + (f" · {s['flat']}" if s['flat'] else '')) or '—'))
             self.i_pix.setValue(2.0)
+        elif kind == 'linear':
+            from .. import camera
+            f = r['file']
+            facts = [f"{f['width']} × {f['height']}", 'màu' if f['channels'] == 3 else 'đơn sắc',
+                     f"{f['frames']} frame" if f['frames'] > 1 else '', f['camera'], f['program']]
+            msg = f"{self._import_note}{f['name']}: {' · '.join(x for x in facts if x)}."
+            self._import_note = ''
+            if f['cfa']:
+                msg += ' File còn ở dạng CFA (chưa debayer) nên ảnh sẽ ra đen trắng; nên stack lại từ ảnh thô.'
+            elif not f['stacked']:
+                msg += ' File không ghi số frame: nếu đây là một frame đơn thì nên dùng Stack.'
+            pix = f['pixelsize'] or (camera.pixel_size(f['camera']) if f['camera'] else None)
+            if not (pix and f['focal']):
+                msg += ' File không ghi tiêu cự hoặc kích thước pixel: điền bên dưới để bước định vị sao chạy được.'
+            self.i_status.setText(msg)
+            self.i_pix.setValue(pix or 0)
+            self.i_focal.setValue(f['focal'] or 0)
         else:
             t.setColumnCount(1)
             t.setHorizontalHeaderLabels(['—'])
@@ -942,23 +1059,34 @@ class MainWindow(QMainWindow):
         tgt = r.get('target') or ''
         self.i_target.setText(tgt)
         self._target_changed(tgt)
-        name = re.sub(r'[^\w\-]', '', (tgt or Path(self.i_path.text()).name).replace(' ', '')) or 'Du_an'
+        src = Path(r['file']['file']) if kind == 'linear' else Path(self.i_path.text())
+        name = re.sub(r'[^\w\-]', '', (tgt or (src.stem if kind == 'linear' else src.name)).replace(' ', '')) or 'Du_an'
         self.i_dest.setText(str(Path.home() / 'Pictures' / 'AstroStudio' / name))
         self.b_create.setEnabled(kind != 'none')
         self._update_estimate()
 
+    def _import_hint(self):
+        return ('Kéo file FITS đã stack vào cửa sổ, hoặc bấm "Chọn…"' if self._opening()
+                else 'Kéo thư mục ảnh vào cửa sổ, hoặc bấm "Chọn…"')
+
     def _show_import_preview(self, r):
+        """Centre view of the Import screen; kept so coming back to this step shows it again."""
         from .. import camera
-        first = next((g['files'][0] for g in r.get('groups', []) if g['role'] == 'light'), None)
-        if r.get('kind') == 'dwarf' or not first:
-            self._show(None, 'Kéo thư mục ảnh vào ô bên phải, hoặc bấm "Chọn…"')
-            return
-        jpg = camera.embedded_jpeg(first)
-        img = QImage.fromData(jpg) if jpg else None
-        if img is not None and not img.isNull():
-            self._show(img, f'Ảnh light đầu tiên: {Path(first).name} (ảnh xem trước của máy, chưa xử lý)')
+        self._import_view = None
+        if r and r.get('kind') == 'linear':
+            name = r['file']['name']
+            self._import_view = (to_qimage(r['preview']), f'{name} (xem nhanh, kéo giãn tự động, chưa xử lý)',
+                                 r['preview'])
+        first = next((g['files'][0] for g in (r or {}).get('groups', []) if g['role'] == 'light'), None)
+        if first and r.get('kind') != 'dwarf':
+            jpg = camera.embedded_jpeg(first)
+            img = QImage.fromData(jpg) if jpg else None
+            self._import_view = (img, f'Ảnh light đầu tiên: {Path(first).name} (ảnh xem trước của máy, chưa xử lý)', None) \
+                if img is not None and not img.isNull() else (None, f'{Path(first).name}: không có ảnh xem trước nhúng', None)
+        if self._import_view:
+            self._show(self._import_view[0], self._import_view[1], rgb=self._import_view[2])
         else:
-            self._show(None, f'{Path(first).name}: không có ảnh xem trước nhúng')
+            self._show(None, self._import_hint())
 
     def _target_changed(self, text):
         from .. import camera
@@ -1024,7 +1152,14 @@ class MainWindow(QMainWindow):
         target = self.i_target.text().strip()
         pix = self.i_pix.value() or None
         name = Path(dest).name
-        if r['kind'] == 'dwarf':
+        if r['kind'] == 'linear':
+            from .. import camera
+            f = r['file']
+            meta = {k: v for k, v in (('target', target), ('pixelsize', pix), ('focal', self.i_focal.value() or None),
+                                      ('camera', f['camera'])) if v}
+            pl = presets.template('linear', linear=f['file'].replace('\\', '/'), meta=meta, preset=preset,
+                                  sensor=camera.spcc_sensor(f['camera']) if f['camera'] else None)
+        elif r['kind'] == 'dwarf':
             ch = self._chosen()
             if not ch:
                 self.i_status.setText('Chọn ít nhất một phiên.')

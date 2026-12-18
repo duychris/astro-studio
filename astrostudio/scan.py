@@ -89,10 +89,99 @@ def guess_target(paths):
     return ''
 
 
+# ---------------------------------------------------------------- one already-stacked image ("Mở ảnh")
+STACK_NAME = re.compile(r'stack|result|final|integrat|autosave', re.I)
+CALIB_NAME = re.compile(r'dark|flat|bias|offset', re.I)
+SUB_NAME = re.compile(r'^(r|pp|bkg|a)_', re.I)        # Siril sequence frames (registered, preprocessed…)
+
+
+def fits_info(path):
+    """Header facts of one FITS image, without reading pixels. None if it is not a readable image."""
+    from astropy.io import fits
+    p = Path(path)
+    try:
+        h = fits.getheader(p)
+        if h.get('NAXIS', 0) < 2:
+            h = fits.getheader(p, 1)
+    except (OSError, ValueError, IndexError):
+        return None
+    if h.get('NAXIS', 0) < 2:
+        return None
+    ch = int(h['NAXIS3']) if h['NAXIS'] >= 3 else 1
+    frames = int(h.get('STACKCNT') or h.get('NCOMBINE') or 0)
+
+    def num(k):
+        try:
+            return float(h.get(k) or 0) or None
+        except (TypeError, ValueError):
+            return None
+    return {'file': str(p), 'name': p.name, 'width': int(h['NAXIS1']), 'height': int(h['NAXIS2']), 'channels': ch,
+            'frames': frames, 'camera': str(h.get('INSTRUME') or '').strip(), 'pixelsize': num('XPIXSZ'),
+            'focal': num('FOCALLEN'), 'object': str(h.get('OBJECT') or '').strip(),
+            'program': str(h.get('PROGRAM') or h.get('SWCREATE') or h.get('CREATOR') or '').strip(),
+            'cfa': bool(str(h.get('BAYERPAT') or '').strip()) and ch == 1,
+            'stacked': frames > 1 or ch == 3, 'mb': p.stat().st_size / 1e6, 'mtime': p.stat().st_mtime}
+
+
+def stacked_fits(folder, limit=400):
+    """Already-stacked images in a folder: FITS named like a result ('stack', 'result', 'final'…) or whose
+    header says so (frame count, or 3 colour planes — raw subs are 1 plane). Calibration masters left out."""
+    out = []
+    files = [f for f in camera.find_frames(folder) if f.suffix.lower() in FITS_EXT]
+    for f in files[:limit]:
+        if CALIB_NAME.search(f.stem) or SUB_NAME.match(f.name):
+            continue
+        info = fits_info(f)
+        if info and (info['stacked'] or STACK_NAME.search(f.stem)):
+            out.append(info)
+    return sorted(out, key=lambda i: -i['mtime'])
+
+
+def open_image(path):
+    """'Mở ảnh': one stacked FITS -> {'kind': 'linear', 'file': fits_info, 'target'}.
+    A folder gives its newest stacked FITS. Raises ValueError with a message for the user."""
+    p = Path(path)
+    if p.is_dir():
+        found = stacked_fits(p)
+        if not found:
+            raise ValueError('Thư mục này không có file FITS đã stack. Chọn thẳng file ảnh.')
+        info = found[0]
+    elif p.suffix.lower() not in FITS_EXT:
+        raise ValueError(f'{p.name}: chỉ mở được FITS (.fit, .fits, .fts).')
+    else:
+        info = fits_info(p)
+        if not info:
+            raise ValueError(f'{p.name}: không đọc được ảnh trong file FITS này.')
+    hit = camera.lookup(info['object']) if info['object'] else None
+    tgt = hit[2] if hit else guess_target([info['file']])
+    return {'kind': 'linear', 'groups': [], 'sessions': [], 'calib': None, 'stacks': [], 'file': info, 'target': tgt}
+
+
+def preview_rgb(path, width=1600):
+    """Small auto-stretched H x W x 3 view of a FITS (for the Import screen only, not used by any step)."""
+    import numpy as np
+    from astropy.io import fits
+    with fits.open(path, memmap=True) as hl:
+        hdu = next(x for x in hl if x.header.get('NAXIS', 0) >= 2)
+        d = hdu.data
+        s = max(1, d.shape[-1] // width)
+        a = np.array(d[..., ::s, ::s], dtype=np.float32)
+    a = a[:3] if a.ndim == 3 else np.stack([a] * 3)
+    if len(a) < 3:
+        a = np.concatenate([a] + [a[-1:]] * (3 - len(a)))
+    a = np.flipud(np.transpose(a, (1, 2, 0)))                 # FITS rows run bottom-up
+    a = np.nan_to_num(a)
+    med = np.median(a, (0, 1))
+    mad = np.median(np.abs(a - med), (0, 1)) * 1.4826
+    y = np.clip((a - med + 2 * mad) / (np.percentile(a, 99.8, (0, 1)) - med + 1e-9), 0, 1)
+    return np.ascontiguousarray(np.arcsinh(y * 100) / np.arcsinh(100), dtype=np.float32)
+
+
 def scan(folder):
-    """-> {'kind': 'camera'|'seestar'|'dwarf'|'none', 'groups': [...], 'sessions': [...], 'calib', 'target'}"""
+    """'Stack': -> {'kind': 'camera'|'seestar'|'dwarf'|'none', 'groups': [...], 'sessions': [...], 'calib', 'target',
+    'stacks': already-stacked FITS found (left out of the groups; the Import screen offers them for 'Mở ảnh')}"""
     folder = Path(folder)
-    base = {'groups': [], 'sessions': [], 'calib': None, 'target': ''}
+    base = {'groups': [], 'sessions': [], 'calib': None, 'target': '', 'stacks': []}
     if folder.is_file():
         folder = folder.parent
     sess = dwarf_sessions(folder)
@@ -104,11 +193,13 @@ def scan(folder):
     ss = seestar_groups(folder)
     if ss:
         return {**base, 'kind': 'seestar', 'groups': ss, 'target': ss[0].get('target', '')}
-    groups = camera.scan_camera(folder)
+    stacks = stacked_fits(folder)
+    groups = camera.scan_camera(folder, skip=[s['file'] for s in stacks])
     if groups:
         lights = [f for g in groups if g['role'] == 'light' for f in g['files'][:1]]
-        return {**base, 'kind': 'camera', 'groups': groups, 'target': guess_target(lights + [str(folder)])}
-    return {**base, 'kind': 'none'}
+        return {**base, 'kind': 'camera', 'groups': groups, 'target': guess_target(lights + [str(folder)]),
+                'stacks': stacks}
+    return {**base, 'kind': 'none', 'stacks': stacks}
 
 
 def estimate_camera(groups):

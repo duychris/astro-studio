@@ -94,6 +94,11 @@ Không dùng weight Light/Thin cho chữ nhỏ (`typography.md › Ensuring legi
 
 ## Màn Nhập: máy ảnh trước
 
+Đầu màn có segmented control **Mở ảnh | Stack** (`segmented-controls.md`: một lựa chọn, các ô rộng bằng nhau, nhớ lựa
+chọn lần trước). Mở ảnh nhận một FITS đã stack: hiện kích thước, số frame, phần mềm tạo, ảnh xem nhanh kéo giãn tự động,
+thêm ô Tiêu cự; dự án bắt đầu từ bước Nạp ảnh. Stack là luồng dưới đây. Kéo file vào cửa sổ thì sang Mở ảnh, kéo thư mục
+thì sang Stack.
+
 Luồng chính là máy ảnh RAW. Kéo một thư mục vào: app đọc EXIF, gom nhóm theo thư mục · máy · thời gian phơi · ISO
 và đoán loại (light / dark / flat / bias / dark-flat) từ tên thư mục rồi từ thời gian phơi. Mỗi nhóm có một
 menu Loại để sửa khi đoán sai (chọn thay vì gõ). Dwarf 3 và Seestar được nhận tự động, không cần chế độ riêng.
