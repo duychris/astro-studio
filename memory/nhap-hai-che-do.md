@@ -8,10 +8,13 @@ metadata:
   agent: Claude
   last_verified: 2026-12-18
   originSessionId: bee53b74-dd95-4edb-9066-982d737bd0c3
-  modified: 2026-12-18T11:29:07.897Z
+  modified: 2026-12-18T15:32:51.882Z
 ---
 
-Chủ dự án yêu cầu (2026-12-18): màn Nhập có hai dạng, **Mở ảnh** (một file đã stack) và **Stack** (thư mục ảnh thô).
+Chủ dự án yêu cầu (2026-12-18): màn Nhập có hai dạng, **Mở ảnh** (một file) và **Stack** (thư mục ảnh thô).
+Mở ảnh nhận FITS, TIFF và một file RAW đơn. Bước `load` đổi RAW/TIFF sang FITS 32-bit: RAW qua Siril
+(`load` → `save cfa` → `calibrate_single -debayer`, vì siril-cli không có lệnh `debayer`), TIFF đọc bằng Python
+(Siril lưu TIFF 8-bit thành FITS 8-bit). RAW đơn tự bật San nền như máy ảnh không có flat.
 
 **Why:** chủ dự án quét thư mục Downloads có `result (1).fit` (stack của Siril) mà app báo không thấy gì. Bộ quét Stack
 cố ý bỏ file có tên chứa stack / master / result / final để ảnh kết quả không bị lẫn vào light.

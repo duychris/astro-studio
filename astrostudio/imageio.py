@@ -14,6 +14,33 @@ def load_fits_rgb(path):
     return np.flipud(np.transpose(a, (1, 2, 0))).copy()
 
 
+TIFF_EXT = ('.tif', '.tiff')
+
+
+def read_tiff_any(path):
+    """8 / 16 / 32-bit TIFF, grey or colour -> (float32 H x W x 3 in [0, 1] top-down, bits per sample)."""
+    a = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    if a is None:
+        raise ValueError(f'cannot read {path}')
+    bits = {np.dtype(np.uint8): 8, np.dtype(np.uint16): 16}.get(a.dtype, 32)
+    if a.ndim == 2:
+        a = np.stack([a] * 3, -1)
+    a = a[..., :3][..., ::-1]                                  # drop alpha, BGR -> RGB
+    a = a.astype(np.float32)
+    if bits == 8:
+        a /= 255.0
+    elif bits == 16:
+        a /= 65535.0
+    elif a.max() > 1.5:                                        # float TIFF written on a 0..65535 scale
+        a /= 65535.0
+    return np.ascontiguousarray(a), bits
+
+
+def write_fits_rgb(path, rgb, header=None):
+    """float RGB H x W x 3 top-down -> 32-bit FITS (C, H, W) bottom-up, as Siril writes it."""
+    fits.writeto(path, np.flipud(rgb).transpose(2, 0, 1).astype(np.float32), header, overwrite=True)
+
+
 def read_tif16(path):
     """-> float32 RGB in [0, 1]"""
     a = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)

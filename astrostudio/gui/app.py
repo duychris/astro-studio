@@ -478,8 +478,8 @@ class MainWindow(QMainWindow):
             it.setData(Qt.ItemDataRole.UserRole, p)
             self.recent.addItem(it)
 
-    IMPORT_HELP = ('Một ảnh FITS đã stack sẵn (từ Siril, DSS, PixInsight…). App bỏ qua bước stack và xử lý tiếp '
-                   'từ gỡ nền. File gốc không bị sửa.',
+    IMPORT_HELP = ('Một ảnh: FITS hoặc TIFF đã stack sẵn (từ Siril, DSS, PixInsight…), hoặc một file RAW đơn của máy '
+                   'ảnh. App bỏ qua bước stack và xử lý tiếp từ gỡ nền. File gốc không bị sửa.',
                    'Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được tự nhận ra; đổi loại '
                    'từng nhóm nếu app đoán sai. Dwarf 3 và Seestar cũng dùng được.')
 
@@ -487,7 +487,7 @@ class MainWindow(QMainWindow):
         sc, v = page('Nhập & kiểm dữ liệu')
         mode = int(QSettings('AstroStudio', 'AstroStudio').value('import_mode', 1) or 0)
         self.i_mode_box, self.i_mode = seg(['Mở ảnh', 'Stack'], checked=1 if mode != 0 else 0)
-        for i, (b, tip) in enumerate(zip(self.i_mode.buttons(), ('Mở một ảnh đã stack (file FITS)',
+        for i, (b, tip) in enumerate(zip(self.i_mode.buttons(), ('Mở một ảnh: FITS, TIFF hoặc RAW',
                                                                   'Stack thư mục ảnh thô'))):
             b.setToolTip(tip)
             b.setAccessibleName(tip)
@@ -576,7 +576,7 @@ class MainWindow(QMainWindow):
         self.i_mode.button(i).setChecked(True)
         opening = i == 0
         self.i_help.setText(self.IMPORT_HELP[i])
-        self.i_path.setPlaceholderText('File FITS đã stack…' if opening else 'Thư mục ảnh…')
+        self.i_path.setPlaceholderText('File ảnh: FITS, TIFF hoặc RAW…' if opening else 'Thư mục ảnh…')
         self.b_scan.setText('Mở' if opening else 'Quét')
         self.i_focal_lbl.setVisible(opening)
         self.i_focal.setVisible(opening)
@@ -598,7 +598,7 @@ class MainWindow(QMainWindow):
         p = Path(path)
         self.rail.select(1)
         self.i_path.setText(str(p))
-        self._set_import_mode(0 if p.is_file() and p.suffix.lower() in scan.FITS_EXT else 1)
+        self._set_import_mode(0 if p.is_file() and p.suffix.lower() in scan.OPEN_EXT else 1)
 
     def dragEnterEvent(self, e):
         if self.proc is None and e.mimeData().hasUrls() and e.mimeData().urls()[0].isLocalFile():
@@ -964,8 +964,12 @@ class MainWindow(QMainWindow):
         cur = Path(self.i_path.text().strip().strip('"') or Path.home())
         start = str(cur.parent if cur.is_file() else cur)
         if self._opening():
-            d, _ = QFileDialog.getOpenFileName(self, 'Chọn ảnh đã stack', start,
-                                               'Ảnh FITS (*.fit *.fits *.fts *.FIT *.FITS *.FTS)')
+            from .. import camera
+            pat = lambda exts: ' '.join('*' + e for e in exts)  # noqa: E731
+            d, _ = QFileDialog.getOpenFileName(
+                self, 'Chọn một ảnh', start,
+                f'Ảnh FITS, TIFF, RAW ({pat(scan.OPEN_EXT)});;FITS ({pat(scan.FITS_EXT)});;TIFF ({pat(scan.TIFF_EXT)});;'
+                f'RAW máy ảnh ({pat(camera.RAW_EXT)})')
         else:
             d = QFileDialog.getExistingDirectory(self, 'Chọn thư mục ảnh', start)
         if d:
@@ -1073,13 +1077,27 @@ class MainWindow(QMainWindow):
         elif kind == 'linear':
             from .. import camera
             f = r['file']
-            facts = [f"{f['width']} × {f['height']}", 'màu' if f['channels'] == 3 else 'đơn sắc',
-                     f"{f['frames']} frame" if f['frames'] > 1 else '', f['camera'], f['program']]
+            size = f"{f['width']} × {f['height']}" if f['width'] else ''
+            colour = 'màu' if f['channels'] == 3 else 'đơn sắc'
+            if f['type'] == 'raw':
+                exp = f"{f['exp']:g}s" if f['exp'] >= 1 or not f['exp'] else f"1/{round(1 / f['exp'])}s"
+                facts = [f['camera'], exp, f"ISO {f['iso']}" if f['iso'] else '', 'một frame RAW, chưa stack']
+            elif f['type'] == 'tiff':
+                facts = [size, f"TIFF {f['bits']}-bit", colour]
+            else:
+                facts = [size, colour, f"{f['frames']} frame" if f['frames'] > 1 else '', f['camera'], f['program']]
             msg = f"{self._import_note}{f['name']}: {' · '.join(x for x in facts if x)}."
             self._import_note = ''
-            if f['cfa']:
+            if f['type'] == 'raw':
+                msg += (' Một frame đơn nên nhiễu nhiều hơn ảnh stack. App tự debayer, không có dark/flat nên tối góc '
+                        'được gỡ ở bước San nền.')
+            elif f['type'] == 'tiff':
+                msg += (' Ảnh 8-bit thường là ảnh đã chỉnh xong: app sẽ kéo giãn thêm nên dễ cháy sáng. Nên dùng TIFF '
+                        '16 hoặc 32-bit chưa kéo giãn.' if f['stretched'] else
+                        ' App coi file TIFF là ảnh tuyến tính (chưa kéo giãn).')
+            elif f['cfa']:
                 msg += ' File còn ở dạng CFA (chưa debayer) nên ảnh sẽ ra đen trắng; nên stack lại từ ảnh thô.'
-            elif not f['stacked']:
+            elif f['type'] == 'fits' and not f['stacked']:
                 msg += ' File không ghi số frame: nếu đây là một frame đơn thì nên dùng Stack.'
             pix = f['pixelsize'] or (camera.pixel_size(f['camera']) if f['camera'] else None)
             if not (pix and f['focal']):
@@ -1105,7 +1123,7 @@ class MainWindow(QMainWindow):
         self._update_estimate()
 
     def _import_hint(self):
-        return ('Kéo file FITS đã stack vào cửa sổ, hoặc bấm "Chọn…"' if self._opening()
+        return ('Kéo một file ảnh (FITS, TIFF, RAW) vào cửa sổ, hoặc bấm "Chọn…"' if self._opening()
                 else 'Kéo thư mục ảnh vào cửa sổ, hoặc bấm "Chọn…"')
 
     def _show_import_preview(self, r):
@@ -1113,9 +1131,10 @@ class MainWindow(QMainWindow):
         from .. import camera
         self._import_view = None
         if r and r.get('kind') == 'linear':
-            name = r['file']['name']
-            self._import_view = (to_qimage(r['preview']), f'{name} (xem nhanh, kéo giãn tự động, chưa xử lý)',
-                                 r['preview'])
+            f, pv = r['file'], r.get('preview')
+            how = {'raw': 'ảnh xem trước nhúng của máy', 'tiff': 'ảnh gốc' if f['stretched'] else None}.get(f['type'])
+            self._import_view = (to_qimage(pv), f"{f['name']} ({how or 'xem nhanh, kéo giãn tự động'}, chưa xử lý)", pv) \
+                if pv is not None else (None, f"{f['name']}: không có ảnh xem trước", None)
         first = next((g['files'][0] for g in (r or {}).get('groups', []) if g['role'] == 'light'), None)
         if first and r.get('kind') != 'dwarf':
             jpg = camera.embedded_jpeg(first)
@@ -1198,6 +1217,8 @@ class MainWindow(QMainWindow):
                                       ('camera', f['camera'])) if v}
             pl = presets.template('linear', linear=f['file'].replace('\\', '/'), meta=meta, preset=preset,
                                   sensor=camera.spcc_sensor(f['camera']) if f['camera'] else None)
+            if f['type'] == 'raw':
+                presets.set_flatten(pl, True)   # one camera frame has no flat: same rule as the Stack path
         elif r['kind'] == 'dwarf':
             ch = self._chosen()
             if not ch:
