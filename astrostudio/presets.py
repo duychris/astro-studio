@@ -72,8 +72,12 @@ def template(kind, **kw):
         auto = not sp.get('flats')               # no flats: vignetting stays in the stack, so flatten the sky
         return set_flatten(pl, auto if kw.get('flatten') is None else bool(kw['flatten']))
     if kind == 'stacks':
+        comb = dict(COMBINE)
+        if kw.get('align'):                     # 'wcs': stacks from any camera / night, matched by plate solve
+            comb.update({k: kw[k] for k in ('align', 'frame', 'ref', 'scale') if kw.get(k) is not None})
+            comb.pop('coverage', None)          # that mode crops to the reference frame or to the mosaic instead
         return [{'stage': 'load', 'params': {'stacks': kw['stacks'], 'meta': kw.get('meta', {})}},
-                {'stage': 'combine', 'params': dict(COMBINE)}] + linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'),
+                {'stage': 'combine', 'params': comb}] + linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'),
                                                                    kw.get('spcc_filter'), preset)
     if kind == 'linear':
         return [{'stage': 'load', 'params': {'linear': kw['linear'], 'meta': kw.get('meta', {})}}] + \

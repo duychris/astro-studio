@@ -7,6 +7,7 @@ The approved images must come out unchanged when new parameters are at their def
 Large inputs live in gate/data/ on the owner's PC only (see gate/README.md); without them only the rules run.
 """
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -17,7 +18,8 @@ import numpy as np
 
 GATE = Path(__file__).resolve().parent
 ROOT = GATE.parent
-DATA = GATE / 'data'
+# a second working folder of the repo (git worktree) has no gate/data: point ASTRO_GATE_DATA at the real one
+DATA = Path(os.environ.get('ASTRO_GATE_DATA') or GATE / 'data')
 sys.path.insert(0, str(ROOT))
 
 from astrostudio import finishing, presets  # noqa: E402
@@ -45,6 +47,14 @@ def rules():
     check('switching flatten_bg off restores the pipeline', off == t('camera', lights=['a'], flatten=False))
     missing = finishing.POST_KEYS - set(finishing.DEFAULTS)
     check('POST_KEYS are all in DEFAULTS', not missing, str(missing or ''))
+    # matching stacks by plate solve: synthetic cameras, no data files needed
+    import wcs_synthetic
+    r = wcs_synthetic.run()
+    for name in ('sharp -> wide', 'wide -> sharp'):
+        n, med, p95 = r[name]
+        check(f'plate-solve match {name}', n >= 50 and p95 < 0.05, f'{n} stars, 95 % within {p95:.3f} px')
+    check('plate-solve match keeps the reference grid', r['identity'])
+    check('plate-solve mosaic frame covers every stack', r['union covers'])
 
 
 def chain(tmp, name, ref, limit):

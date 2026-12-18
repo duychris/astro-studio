@@ -123,6 +123,16 @@ Câu hỏi cần chốt trước khi build:
 - [ ] Có cần xuất PSD nhiều lớp để chỉnh tiếp trong Photoshop không?
 - [ ] Sau v1.0 ưu tiên cái nào trước: mosaic, drizzle cho DSLR, hay chế độ phong cảnh Milky Way?
 
+## Tính năng chủ dự án yêu cầu thêm (2026-12-18)
+
+Thứ tự đã chốt: **3 → 1**, còn 2 làm sau. Tính năng 3 là lõi chung, pano dùng lại nó.
+
+| # | Tính năng | Hướng làm | Trạng thái |
+| --- | --- | --- | --- |
+| 3 | Khớp từng pixel mọi stack, từ mọi máy, mọi đêm, miễn plate solve được | Chiếu mọi stack lên một lưới theo WCS (có méo SIP). Độ sáng và màu cân theo sao chung, chênh lệch nền khớp trên vùng trời trống. Trọng số theo nhiễu và độ nét tính bằng giây cung | Đã làm trên nhánh `feature/khop-pixel-wcs`, chưa gộp vào main |
+| 1 | Pano vòng cung Milky Way 2–3 tầng | Plate solve phần trời từng tấm. Lớp trời chiếu theo toạ độ sao, lớp mặt đất xoay theo hiệu giờ chụp, rồi hoà ở đường chân trời. **Không dùng GPS** | Chưa làm. Rủi ro: bộ giải Siril với ống 14–20 mm. Cần một bộ RAW pano thật |
+| 2 | Tách vùng Ha / RGB / nền trời để chỉnh riêng | Ha = phần đỏ dư so với ánh sáng liên tục (dual-band thì tách thẳng). Bốn lớp: sao, Ha, RGB, nền, mỗi lớp có thanh chỉnh riêng | Chưa làm |
+
 ## Nguồn
 
 Nguồn dưới đây lấy từ kết quả tìm kiếm, chưa đọc toàn văn. Các số đo thử nghiệm là do chạy trực tiếp trên máy này.

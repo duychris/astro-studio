@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-18 (Claude, nhánh `feature/khop-pixel-wcs`)
+
+- Ghép stack từ mọi máy, ống kính, đêm chụp theo plate solve: bước `combine` có `align: wcs`, trang Nhập có chế độ
+  "Ghép stack có sẵn", CLI có `--align wcs --frame --ref`. Sao khớp khoảng 0,1 px; độ sáng và màu cân theo sao chung.
+- Gate kiểm thêm bài giả lập ghép theo plate solve; `ASTRO_GATE_DATA` để chạy gate từ worktree.
+- Trang QC: cột tên không còn bị cắt; ảnh độ phủ đúng chiều như ảnh chụp.
+
 ## 2026-12-18 (Claude)
 
 - Chuyển dự án sang repo riêng `astro-studio`; thêm AGENTS.md, memory, bàn giao, `gate/run_gate.py`, `Astro Studio.cmd`.

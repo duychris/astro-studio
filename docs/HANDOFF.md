@@ -41,3 +41,30 @@ Engine + CLI, giao diện 7 bước, nhập RAW máy ảnh / Dwarf / FITS đã s
 ## Sau đó
 
 Theo [roadmap.md](roadmap.md). Bộ cài kèm mọi công cụ là đích của v1.0; trước đó phải kiểm giấy phép, xem [THIRD_PARTY.md](../THIRD_PARTY.md).
+
+## Nhánh `feature/khop-pixel-wcs`: khớp pixel mọi máy, mọi đêm (tính năng 3)
+
+Làm ở worktree `.claude/worktrees/khop-pixel`, chưa gộp vào main, chưa đẩy lên GitHub. Thứ tự chủ dự án chốt: 3 → 1 (pano), 2 sau.
+
+Dùng: trang Nhập → "Ghép stack có sẵn", hoặc `new <dir> --stacks a.fits b.fits --align wcs [--frame union] [--ref N]`.
+Bước `combine` với `align: wcs` (code ở `stages_wcs.py`, `wcsalign.py`). Không có `align` thì bước Ghép chạy y như cũ.
+
+VERIFIED:
+- Giả lập (hai máy khác tỉ lệ 2,3 lần, xoay 44°, lật, méo SIP): sao lệch dưới 0,02 px. Đã đưa vào phần luật của gate.
+- Ảnh thật: stack Dwarf 3 M42 (2,76″/px) và Sony A7 Orion (6,33″/px), cả hai chưa solve. App tự plate solve (3 s và 6 s),
+  sao lệch 0,09 px, cả bước Ghép mất 50–90 s. Không lộ đường nối ở cả chế độ "theo khung mốc" lẫn "gộp hết".
+- Gain theo sao đo hai chiều khớp nhau khoảng 3 %. Ma trận màu 3×3 không tin được (vùng chồng ít màu), nên dùng một gain mỗi kênh.
+- Gate nhanh đạt, M31 và Orion lệch 0/65535. Lúc đó chưa có các sửa cuối: gom `autostretch`, lật `coverage.png`, giao diện, CLI.
+  Các sửa này không chạm đường pixel; sau đó chỉ chạy lại phần luật của gate, vẫn đạt.
+- Giao diện: chụp màn hình trang Nhập (chế độ mới) và trang QC; tạo dự án từ giao diện ra đúng chuỗi bước.
+
+PENDING:
+- Chạy lại gate nhanh với bản cuối, và `gate/run_gate.py --full` (chạy combine/solve cũ qua hàm `platesolve_args` vừa tách).
+  Chưa chạy vì một phiên khác đang đo tốc độ AI tới khoảng 19:00.
+- Chạy trọn chuỗi (SPCC, AI, hoàn thiện) trên một dự án ghép hai máy, rồi cho chủ dự án xem.
+- Chế độ `scale: finest` (ghép lõi nét vào trường rộng) chưa thử trên ảnh thật: khung 13.800 × 9.200 px, rất nặng.
+- Chế độ mosaic giữ mọi stack trong RAM: đủ cho vài stack, chưa đủ cho pano nhiều tấm. Làm pano thì phải xử lý theo ô.
+- Gộp vào main: `stages.py` và `gate/run_gate.py` cũng đang bị phiên tăng tốc AI sửa (khác hàm). Phải chạy gate sau khi gộp.
+
+Biết thêm: với cặp Dwarf và A7 này, sao của Dwarf có quầng to hơn và ít sao mờ hơn, nên ghép vào chưa chắc đẹp hơn. Đó là
+chất lượng dữ liệu, không phải lỗi khớp. Có thể thêm thanh trọng số riêng cho từng stack.

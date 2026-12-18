@@ -47,6 +47,7 @@ $py = "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe"
 
 Chạy từ thư mục gốc của repo. Phải có `-s` để không dính gói Python của người dùng.
 Không có `gate/data/` (máy khác) thì gate chỉ chạy phần luật; xem [gate/README.md](gate/README.md).
+Chạy gate từ một worktree thì đặt `$env:ASTRO_GATE_DATA` trỏ tới `gate\data` của thư mục repo chính.
 Cài máy mới: [setup/README.md](setup/README.md).
 
 ## 4. Kiến trúc
@@ -59,6 +60,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `project.py` | `project.json`, cache từng bước, chạy tiếp. Khoá cache = khoá bước trước + tên bước + tham số + `version` |
 | `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `sharpen`, `denoise`, `starnet`, `flatten_bg`, `finish`, `export` |
 | `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có |
+| `stages_wcs.py`, `wcsalign.py` | Bước `combine` với `align: wcs`: ghép stack từ mọi máy, mọi đêm theo plate solve. Chiếu lên một lưới pixel, độ sáng và màu cân theo sao, chênh lệch nền khớp trên vùng trời trống |
 | `camera.py`, `scan.py` | Đọc EXIF, nhận loại frame, quét thư mục nhập |
 | `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |
 | `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`) và mẫu chuỗi bước |
