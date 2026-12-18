@@ -17,6 +17,8 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 |---|---|
 | `m31_fast.json`, `orion.json`, `m31_full.json` | Chuỗi bước đã duyệt, `run_gate.py` dùng |
 | `dwarf_smoke.json`, `m42_astro.json` | Thử stack Dwarf 3 từ frame gốc (cần file trong Synology Drive, phải tải về trước) |
+| `components_synthetic.py` | Kiểm tách Ha / RGB trên ảnh giả lập: tìm đúng Ha, không lấy tinh vân phản xạ, giữ sao và nền. `run_gate.py` gọi trong phần luật |
+| `wcs_synthetic.py` | Kiểm ghép theo plate solve trên hai "máy" giả lập (khác tỉ lệ, xoay, lật, méo). Không cần dữ liệu; `run_gate.py` gọi trong phần luật |
 | `compare.py a b` | So hai ảnh bất kỳ, in PSNR |
 | `gui_shots.py <dự án> <thư mục ra>` | Mở app ẩn, chụp cả 7 trang |
 | `gui_finish.py <dự án> <thư mục ra>` | Thử thanh trượt |

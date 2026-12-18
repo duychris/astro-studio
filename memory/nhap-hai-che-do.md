@@ -19,3 +19,7 @@ cố ý bỏ file có tên chứa stack / master / result / final để ảnh k�
 **How to apply:** Mở ảnh dùng `scan.open_image` + mẫu `presets.template('linear')`, bắt đầu từ bước `load`, không san
 nền tự động (xem [[san-nen-tu-dong]]). Ảnh đã stack nhận theo tên hoặc header (STACKCNT/NCOMBINE, hay 3 kênh màu: frame
 thô chỉ có 1 kênh). Ảnh không ghi tiêu cự/toạ độ thì bước Định vị sao cần người dùng nhập đối tượng. Liên quan [[camera-first]].
+
+Chọn từ hai FITS trở lên trong Mở ảnh (hoặc "Thêm ảnh để ghép…") thì ghép theo plate solve: mẫu
+`presets.template('stacks', align='wcs')`. Không thêm chế độ thứ ba (gộp tính năng 3 vào main, 2026-12-18).
+Xem [[ghep-stack-khac-may]].

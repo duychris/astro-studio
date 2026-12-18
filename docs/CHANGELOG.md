@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-18 (Claude, gộp tính năng 3 và 2 vào main)
+
+- Tách ảnh thành lớp Ha, RGB và nền trời để chỉnh riêng: nhóm thanh "Ha và RGB" (Độ mạnh Ha, Màu Ha, Độ sáng RGB,
+  Bão hoà RGB, Ngưỡng tách Ha) và ô "Xem lớp" (Ảnh / Ha / RGB / Nền / Sao) ở trang Hoàn thiện. Nhóm "Tách nền" đổi
+  tên thành "Nền trời" và nhận thêm thanh Tông nền lạnh.
+- Gate kiểm thêm bài giả lập tách Ha / RGB (`gate/components_synthetic.py`).
+
+- Ghép stack từ mọi máy, ống kính, đêm chụp theo plate solve: bước `combine` có `align: wcs`. Ở trang Nhập, chế độ
+  **Mở ảnh** nhận một hay nhiều FITS (chọn nhiều, kéo nhiều vào cửa sổ, hoặc "Thêm ảnh để ghép…" sau khi mở một ảnh);
+  từ hai ảnh trở lên thì app ghép theo vị trí sao. CLI có `--align wcs --frame --ref`. Sao khớp khoảng 0,1 px; độ sáng
+  và màu cân theo sao chung.
+- Gate kiểm thêm bài giả lập ghép theo plate solve; `ASTRO_GATE_DATA` để chạy gate từ worktree.
+- Trang QC: cột tên không còn bị cắt; ảnh độ phủ đúng chiều như ảnh chụp.
+
 ## 2026-12-18 (Claude)
 
 - Gỡ nền tự viết, không cần GraXpert: chọn **Tự động (Astro Studio)** ở trang Màu & nền (hoặc `--bge astro`).

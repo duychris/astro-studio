@@ -13,7 +13,10 @@ FINISH = {
     'galaxy': {'neb_k': 0.32, 'star_k': 0.08, 'sat': 3.2, 'star_scale': 0.9, 'small_keep': 0.3,
                'bg_keep': 0.45, 'tint': COOL_SKY, 'flatten': False, 'mask_blur': 30, 'mask_pow': 2.5,
                'lc': 1.0, 'lc_sigma': 20, 'hdr': 0.5, 'gal_neutral': 0.7, 'lc_presmooth': 2.5,
-               'sky_target': 0.17, 'chroma_in': 4},
+               'sky_target': 0.17, 'chroma_in': 4,
+               # Ha sliders: compare with the galaxy's own light (yellow core), so only HII knots count as Ha.
+               # Read only when a Ha / RGB slider moves, so the approved look is untouched.
+               'ha_local': True},
 }
 
 
@@ -73,8 +76,12 @@ def template(kind, **kw):
         auto = not sp.get('flats')               # no flats: vignetting stays in the stack, so flatten the sky
         return set_flatten(pl, auto if kw.get('flatten') is None else bool(kw['flatten']))
     if kind == 'stacks':
+        comb = dict(COMBINE)
+        if kw.get('align'):                     # 'wcs': stacks from any camera / night, matched by plate solve
+            comb.update({k: kw[k] for k in ('align', 'frame', 'ref', 'scale') if kw.get(k) is not None})
+            comb.pop('coverage', None)          # that mode crops to the reference frame or to the mosaic instead
         return [{'stage': 'load', 'params': {'stacks': kw['stacks'], 'meta': kw.get('meta', {})}},
-                {'stage': 'combine', 'params': dict(COMBINE)}] + linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'),
+                {'stage': 'combine', 'params': comb}] + linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'),
                                                                    kw.get('spcc_filter'), preset)
     if kind == 'linear':
         return [{'stage': 'load', 'params': {'linear': kw['linear'], 'meta': kw.get('meta', {})}}] + \

@@ -15,7 +15,7 @@ from PyQt6.QtGui import QAction, QDesktopServices, QImage, QKeySequence
 from PyQt6.QtCore import QUrl
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
                              QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
-                             QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter,
+                             QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from .. import presets, scan
@@ -127,8 +127,9 @@ class PreviewThread(QThread):
         self._stop = False
         self.prev = None
 
-    def request(self, params):
+    def request(self, params, view='final'):
         self._params = dict(params)
+        self._view = view
         self._ev.set()
 
     def stop(self):
@@ -145,13 +146,21 @@ class PreviewThread(QThread):
             self.failed.emit(f'{type(e).__name__}: {e}')
             return
         while not self._stop:
-            self._ev.wait()
+            if not self._ev.wait(timeout=1.5):
+                if self.prev.ha_ref is None:          # idle: measure the Ha / RGB reference now, not on first use
+                    try:
+                        self.prev.ensure_ref()
+                    except Exception as e:  # noqa: BLE001
+                        self.failed.emit(f'{type(e).__name__}: {e}')
+                        self.prev.ha_ref = {'k': 1.0, 'k_spread': [1.0, 1.0], 'stars': 0,
+                                            'b': [0.0, 0.0, 0.0], 'noise': [1e-4] * 3}
+                continue
             self._ev.clear()
             if self._stop:
                 break
             p = self._params
             try:
-                final, _ = self.prev.render(p)
+                final, _ = self.prev.render(p, getattr(self, '_view', 'final'))
                 self.ready.emit(final, before, self.prev.last_ms)
             except Exception as e:  # noqa: BLE001
                 self.failed.emit(f'{type(e).__name__}: {e}')
@@ -179,6 +188,12 @@ SLIDERS = [
     ('sat', 'Bão hoà vùng đối tượng', 0.5, 4.0, 2, True, ''),
     ('gal_neutral', 'Trung hoà màu thiên hà', 0.0, 1.0, 2, True, ''),
     ('chroma_in', 'Khử nhiễu màu trong đối tượng', 0.0, 8.0, 1, True, ''),
+    # Ha và RGB (components.py)
+    ('ha_gain', 'Độ mạnh Ha', -1.0, 1.0, 2, False, 'Vùng phát xạ đỏ. Trái hết: bỏ hẳn Ha · Phải hết: gấp 3'),
+    ('ha_hue', 'Màu Ha', -1.0, 1.0, 2, False, 'Trái: đỏ cam · Phải: hồng'),
+    ('rgb_gain', 'Độ sáng RGB', -1.0, 1.0, 2, False, 'Bụi, tinh vân phản xạ, thân thiên hà. Trái hết: bỏ hẳn · Phải hết: gấp 2'),
+    ('rgb_sat', 'Bão hoà RGB', -1.0, 1.0, 2, False, ''),
+    ('ha_cut', 'Ngưỡng tách Ha', 0.8, 1.4, 2, True, 'Tăng nếu bụi hay lõi thiên hà bị tính vào Ha'),
     # Tách nền
     ('obj_lift', 'Làm nổi đối tượng', 0.0, 1.0, 2, False, 'Sáng đối tượng, giữ nguyên nền'),
     ('bg_dark', 'Độ tối nền', -1.0, 1.0, 2, False, 'Phải: nền đen hơn · Trái: nền sáng hơn'),
@@ -204,8 +219,9 @@ SLIDERS = [
     ('halo', 'Chống quầng', 0.0, 1.0, 2, True, 'Giữ mép sắc, tránh viền sáng/tối quanh vật thể'),
 ]
 GROUPS = [('Ánh sáng', ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'neb_k', 'black_sigma', 'sky_target']),
-          ('Màu', ['temp', 'tint_gm', 'vibrance', 'saturation', 'cool', 'sat', 'gal_neutral', 'chroma_in']),
-          ('Tách nền', ['obj_lift', 'bg_dark', 'bg_smooth', 'faint_smooth', 'bg_keep', 'mask_blur', 'mask_pow']),
+          ('Màu', ['temp', 'tint_gm', 'vibrance', 'saturation', 'sat', 'gal_neutral', 'chroma_in']),
+          ('Ha và RGB', ['ha_gain', 'ha_hue', 'rgb_gain', 'rgb_sat', 'ha_cut']),
+          ('Nền trời', ['obj_lift', 'bg_dark', 'bg_smooth', 'faint_smooth', 'cool', 'bg_keep', 'mask_blur', 'mask_pow']),
           ('Sao', ['star_reduce', 'small_keep', 'star_scale', 'star_color', 'star_k']),
           ('Màu tinh vân', ['hsl_h', 'hsl_s', 'hsl_l']),
           ('Chi tiết', ['lc', 'lc_sigma', 'hdr', 'halo'])]
@@ -219,6 +235,7 @@ def ui_from_params(p):
     ui['halo'] = 0.0 if not p.get('lc_edge') else min(max((-2 - math.log10(p.get('lc_eps', 1e-3))) / 2, 0), 1)
     ui['flatten'] = bool(p.get('flatten', True))
     ui['hsl'] = {k: list(v) for k, v in (p.get('hsl') or {}).items()}
+    ui['ha_local'] = bool(p.get('ha_local', False))     # not a slider: galaxies split Ha by the light around
     return ui
 
 
@@ -243,7 +260,8 @@ BASE = {'neb_k': 0.25, 'sky_target': 0.0, 'sat': 1.6, 'small_keep': 1.0, 'star_s
         'mask_blur': 12, 'mask_pow': 1.0, 'tint': presets.COOL_SKY, 'flatten': True, 'lc_edge': False,
         'lc_eps': 1e-3, 'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0,
         'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'vibrance': 0.0, 'saturation': 0.0, 'obj_lift': 0.0,
-        'bg_dark': 0.0, 'bg_smooth': 0.0, 'faint_smooth': 0.0, 'black_sigma': 2.0, 'star_reduce': 0.0, 'star_color': 1.1, 'hsl': None}
+        'bg_dark': 0.0, 'bg_smooth': 0.0, 'faint_smooth': 0.0, 'black_sigma': 2.0, 'star_reduce': 0.0, 'star_color': 1.1, 'hsl': None,
+        'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_cut': 1.0, 'ha_local': False}
 
 
 def preset_params(name):
@@ -478,8 +496,9 @@ class MainWindow(QMainWindow):
             it.setData(Qt.ItemDataRole.UserRole, p)
             self.recent.addItem(it)
 
-    IMPORT_HELP = ('Một ảnh FITS đã stack sẵn (từ Siril, DSS, PixInsight…). App bỏ qua bước stack và xử lý tiếp '
-                   'từ gỡ nền. File gốc không bị sửa.',
+    IMPORT_HELP = ('Ảnh FITS đã stack sẵn (từ Siril, DSS, PixInsight…). App bỏ qua bước stack và xử lý tiếp từ gỡ '
+                   'nền. Chọn nhiều ảnh, khác máy hay khác đêm cũng được, thì app ghép chúng theo vị trí sao. File '
+                   'gốc không bị sửa.',
                    'Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được tự nhận ra; đổi loại '
                    'từng nhóm nếu app đoán sai. Dwarf 3 và Seestar cũng dùng được.')
 
@@ -487,7 +506,7 @@ class MainWindow(QMainWindow):
         sc, v = page('Nhập & kiểm dữ liệu')
         mode = int(QSettings('AstroStudio', 'AstroStudio').value('import_mode', 1) or 0)
         self.i_mode_box, self.i_mode = seg(['Mở ảnh', 'Stack'], checked=1 if mode != 0 else 0)
-        for i, (b, tip) in enumerate(zip(self.i_mode.buttons(), ('Mở một ảnh đã stack (file FITS)',
+        for i, (b, tip) in enumerate(zip(self.i_mode.buttons(), ('Mở một hay nhiều ảnh đã stack (file FITS)',
                                                                   'Stack thư mục ảnh thô'))):
             b.setToolTip(tip)
             b.setAccessibleName(tip)
@@ -523,6 +542,57 @@ class MainWindow(QMainWindow):
         self.i_failed.setChecked(True)
         self.i_failed.hide()
         v.addWidget(self.i_failed)
+        self.b_more = QPushButton('Thêm ảnh để ghép…')
+        self.b_more.setToolTip('Ghép thêm ảnh đã stack từ máy, ống kính hay đêm chụp khác')
+        self.b_more.clicked.connect(self._add_stacks)
+        self.b_more.hide()
+        v.addWidget(self.b_more, 0, Qt.AlignmentFlag.AlignLeft)
+        # --- stacks from any camera / night, matched by plate solve
+        self.i_stk = QWidget()
+        sv = QVBoxLayout(self.i_stk)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.setSpacing(12)
+        sv.addWidget(label('App định vị sao cho từng ảnh, đặt tất cả lên cùng một lưới pixel, rồi cân độ sáng và màu '
+                           'theo các ngôi sao chung. Máy, ống kính hay đêm chụp khác nhau đều được.', 'secondary',
+                           wrap=True))
+        row = QHBoxLayout()
+        b = QPushButton('Thêm ảnh…')
+        b.clicked.connect(self._add_stacks)
+        row.addWidget(b)
+        self.b_stk_remove = QPushButton('Bỏ ảnh đang chọn')
+        self.b_stk_remove.clicked.connect(self._remove_stacks)
+        row.addWidget(self.b_stk_remove)
+        row.addStretch()
+        sv.addLayout(row)
+        self.s_table = QTableWidget(0, 4)
+        self.s_table.setHorizontalHeaderLabels(['Ảnh', 'Máy', 'Tỉ lệ', 'Định vị sao'])
+        self.s_table.verticalHeader().hide()
+        self.s_table.setMinimumHeight(180)
+        self.s_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.s_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.s_table.itemSelectionChanged.connect(self._stack_selected)
+        sv.addWidget(self.s_table)
+        self.s_status = label('', 'caption', wrap=True)
+        sv.addWidget(self.s_status)
+        sg = QGridLayout()
+        sg.setHorizontalSpacing(8)
+        sg.setVerticalSpacing(8)
+        sg.addWidget(label('Khung ảnh theo:'), 0, 0)
+        self.s_ref = QComboBox()
+        self.s_ref.setAccessibleName('Ảnh làm khung mốc')
+        sg.addWidget(self.s_ref, 0, 1)
+        sg.addWidget(label('Kiểu ghép:'), 1, 0)
+        self.s_frame_box, self.s_frame = seg(['Theo khung mốc', 'Gộp hết (mosaic)'])
+        sg.addWidget(self.s_frame_box, 1, 1, Qt.AlignmentFlag.AlignLeft)
+        sg.addWidget(label('Theo khung mốc: giữ đúng khung và độ phân giải của ảnh mốc; độ sáng và màu cũng lấy '
+                           'theo nó. Gộp hết: khung mở rộng để chứa mọi ảnh, dùng khi các ảnh chụp những vùng '
+                           'trời cạnh nhau.', 'caption', wrap=True), 2, 1)
+        sg.setColumnStretch(1, 1)
+        sv.addLayout(sg)
+        self.i_stk.hide()
+        v.addWidget(self.i_stk)
+        self.s_infos = []
+        # --- shared
         g = QGridLayout()
         g.setHorizontalSpacing(8)
         g.setVerticalSpacing(8)
@@ -533,7 +603,8 @@ class MainWindow(QMainWindow):
         g.addWidget(self.i_target, 0, 1)
         self.i_target_hint = label('', 'caption', wrap=True)
         g.addWidget(self.i_target_hint, 1, 1)
-        g.addWidget(label('Kích thước pixel:'), 2, 0)
+        self.i_pix_label = label('Kích thước pixel:')
+        g.addWidget(self.i_pix_label, 2, 0)
         self.i_pix = QDoubleSpinBox()
         self.i_pix.setRange(0, 20)
         self.i_pix.setDecimals(2)
@@ -571,27 +642,42 @@ class MainWindow(QMainWindow):
         return self.i_mode.checkedId() == 0
 
     def _set_import_mode(self, i, rescan=True):
-        """'Mở ảnh' (0): one stacked FITS file. 'Stack' (1): a folder of raw frames."""
+        """'Mở ảnh' (0): one stacked FITS file, or several matched by plate solve. 'Stack' (1): a folder of raw frames."""
         QSettings('AstroStudio', 'AstroStudio').setValue('import_mode', i)
         self.i_mode.button(i).setChecked(True)
         opening = i == 0
         self.i_help.setText(self.IMPORT_HELP[i])
         self.i_path.setPlaceholderText('File FITS đã stack…' if opening else 'Thư mục ảnh…')
         self.b_scan.setText('Mở' if opening else 'Quét')
-        self.i_focal_lbl.setVisible(opening)
-        self.i_focal.setVisible(opening)
         self.i_table.setVisible(not opening)
         self.scan_result = None
+        self.s_infos = []
+        self._refresh_stacks()
         self._import_view = None
         self.i_table.setRowCount(0)
         self.i_status.setText('')
         self.i_est.setText('')
         self.i_failed.hide()
         self.b_create.setEnabled(False)
+        self._stacks_ui()
         if self.rail.current == 1:
             self.refresh_step(1)
         if rescan and self.i_path.text().strip():
             self._scan()
+
+    def _many(self):
+        """'Mở ảnh' with two or more stacked images: they are combined by plate solve."""
+        return self._opening() and len(self.s_infos) > 1
+
+    def _stacks_ui(self):
+        many, opening = self._many(), self._opening()
+        self.i_stk.setVisible(many)
+        self.b_more.setVisible(opening and not many and bool(self.scan_result))
+        self.i_status.setVisible(not many)
+        self.i_pix_label.setVisible(not many)             # each stack carries its own scale in the FITS header
+        self.i_pix.setVisible(not many)
+        self.i_focal_lbl.setVisible(opening and not many)
+        self.i_focal.setVisible(opening and not many)
 
     def import_path(self, path):
         """A dropped (or given) path: a file opens as one stacked image, a folder is scanned for stacking."""
@@ -605,7 +691,14 @@ class MainWindow(QMainWindow):
             e.acceptProposedAction()
 
     def dropEvent(self, e):
-        self.import_path(e.mimeData().urls()[0].toLocalFile())
+        paths = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
+        fits = [f for f in paths if Path(f).is_file() and Path(f).suffix.lower() in scan.FITS_EXT]
+        if len(fits) > 1:
+            self.rail.select(1)
+            self._set_import_mode(0, rescan=False)
+            self._open_many(fits)
+        else:
+            self.import_path(paths[0])
         e.acceptProposedAction()
 
     def _p_qc(self):
@@ -614,7 +707,11 @@ class MainWindow(QMainWindow):
         self.q_table = QTableWidget(0, 4)
         self.q_table.setHorizontalHeaderLabels(['Lô', 'Frame', 'FWHM', 'Trọng số'])
         self.q_table.verticalHeader().hide()
-        self.q_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.q_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        hh = self.q_table.horizontalHeader()
+        hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for c in (1, 2, 3):                     # numbers take what they need, the name gets the rest
+            hh.setSectionResizeMode(c, QHeaderView.ResizeMode.ResizeToContents)
         self.q_table.setMinimumHeight(220)
         v.addWidget(self.q_table)
         self.q_note = label('', 'caption', wrap=True)
@@ -730,6 +827,18 @@ class MainWindow(QMainWindow):
         box, self.f_mode = seg(['Tự động', 'Chi tiết'])
         self.f_mode.idClicked.connect(self._set_mode)
         v.addWidget(box)
+        v.addWidget(label('Xem lớp', 'headline'))
+        box, self.f_view = seg(['Ảnh', 'Ha', 'RGB', 'Nền', 'Sao'])
+        for b, tip in zip(self.f_view.buttons(), self.VIEW_HINT):
+            b.setToolTip(tip)
+            b.setAccessibleName(f'Xem lớp {b.text()}')
+            b.setStyleSheet('min-width: 0px; padding: 0 4px;')     # five short labels share the panel width
+            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.f_view.idClicked.connect(self._set_view)
+        v.addWidget(box)
+        self.f_view_hint = label('', 'caption', wrap=True)
+        self.f_view_hint.hide()
+        v.addWidget(self.f_view_hint)
         self.f_rows = {}
         self.f_detail = []
         spec = {s[0]: s for s in SLIDERS}
@@ -738,6 +847,10 @@ class MainWindow(QMainWindow):
             v.addWidget(head)
             if all(spec[k][5] for k in keys):
                 self.f_detail.append(head)
+            if gname == 'Ha và RGB':
+                v.addWidget(label('Ha là phần đỏ của khí hydro phát sáng. RGB là phần còn lại của đối tượng: bụi, '
+                                  'tinh vân phản xạ, thân thiên hà. Hai lớp tách theo màu sao trong chính ảnh.',
+                                  'caption', wrap=True))
             if gname == 'Màu tinh vân':
                 self.f_bands = HueBands()
                 self.f_bands.bandChanged.connect(self._band_changed)
@@ -752,7 +865,7 @@ class MainWindow(QMainWindow):
                 v.addWidget(r)
                 if det:
                     self.f_detail.append(r)
-            if gname == 'Tách nền':
+            if gname == 'Nền trời':
                 self.f_flatten = QCheckBox('Làm phẳng nền')
                 self.f_flatten.toggled.connect(lambda on: self._slider_changed('flatten', on))
                 v.addWidget(self.f_flatten)
@@ -834,7 +947,9 @@ class MainWindow(QMainWindow):
                 self.p_info.setText(f'{self.proj.data["name"]} · {done}/{len(rows)} bước xong\n{self.proj.root}')
         elif i == 1:
             v = self._import_view if self.scan_result else None
-            if v:
+            if self._many():
+                self._stack_selected()
+            elif v:
                 self._show(v[0], v[1], rgb=v[2])
             else:
                 self._show(None, self._import_hint())
@@ -964,8 +1079,12 @@ class MainWindow(QMainWindow):
         cur = Path(self.i_path.text().strip().strip('"') or Path.home())
         start = str(cur.parent if cur.is_file() else cur)
         if self._opening():
-            d, _ = QFileDialog.getOpenFileName(self, 'Chọn ảnh đã stack', start,
-                                               'Ảnh FITS (*.fit *.fits *.fts *.FIT *.FITS *.FTS)')
+            files, _ = QFileDialog.getOpenFileNames(self, 'Chọn ảnh đã stack (chọn nhiều ảnh để ghép)', start,
+                                                    'Ảnh FITS (*.fit *.fits *.fts *.FIT *.FITS *.FTS)')
+            if len(files) > 1:
+                self._open_many(files)
+                return
+            d = files[0] if files else ''
         else:
             d = QFileDialog.getExistingDirectory(self, 'Chọn thư mục ảnh', start)
         if d:
@@ -977,6 +1096,160 @@ class MainWindow(QMainWindow):
         r = scan.open_image(path)
         r['preview'] = scan.preview_rgb(r['file']['file'])
         return r
+    # ---------- import: stacks from any camera / night
+    def _open_many(self, files):
+        self.i_path.setText(str(Path(files[0])))
+        self.s_infos = []
+        self.add_stack_files(files)
+
+    def _add_stacks(self):
+        have = [i['file'] for i in self.s_infos]
+        r = self.scan_result or {}
+        if not have and r.get('kind') == 'linear':
+            have = [r['file']['file']]                     # the image already open is the first of the set
+        start = str(Path(have[-1]).parent) if have else str(Path.home())
+        files, _ = QFileDialog.getOpenFileNames(self, 'Chọn ảnh đã stack để ghép', start,
+                                                'Ảnh FITS (*.fit *.fits *.fts *.FIT *.FITS *.FTS)')
+        if files:
+            self.add_stack_files(([] if self.s_infos else have) + files)
+
+    def add_stack_files(self, files):
+        from ..stages_wcs import describe_stack
+        have = {i['file'] for i in self.s_infos}
+        bad = []
+        for f in files:
+            f = str(Path(f))
+            if f in have:
+                continue
+            try:
+                self.s_infos.append(describe_stack(f))
+            except Exception as e:  # noqa: BLE001 - shown to the user
+                bad.append(f'{Path(f).name} ({_plain_error(str(e))})')
+        self._refresh_stacks()
+        if bad:
+            self.s_status.setText('Không đọc được: ' + '; '.join(bad))
+        if len(self.s_infos) < 2:                          # one readable image: open it on its own
+            keep = self.s_infos[0]['file'] if self.s_infos else self.i_path.text()
+            self.s_infos = []
+            self.i_path.setText(keep)
+            self._import_note = ('Không đọc được: ' + '; '.join(bad) + '. ') if bad else ''
+            self._set_import_mode(0)
+            return
+        self.scan_result = None
+        self._stacks_ui()
+        if self.s_infos:
+            if not self.i_target.text().strip():
+                obj = next((i['object'] for i in self.s_infos if i['object']), '')
+                if obj:
+                    self.i_target.setText(obj)
+            if not self.i_dest.text().strip() or Path(self.i_dest.text()).parent == Path.home() / 'Pictures' / 'AstroStudio':
+                tgt = re.sub(r'[^\w\-]', '', self.i_target.text().replace(' ', ''))
+                self.i_dest.setText(str(Path.home() / 'Pictures' / 'AstroStudio' / ((tgt or 'Ghep') + '_ghep')))
+            self.s_table.selectRow(len(self.s_infos) - 1)
+
+    def _remove_stacks(self):
+        rows = sorted({i.row() for i in self.s_table.selectedIndexes()}, reverse=True)
+        for r in rows:
+            self.s_infos.pop(r)
+        if len(self.s_infos) < 2:                          # back to opening one image
+            keep = self.s_infos[0]['file'] if self.s_infos else ''
+            self.s_infos = []
+            self.i_path.setText(keep)
+            self._set_import_mode(0)
+            return
+        self._refresh_stacks()
+
+    def _refresh_stacks(self):
+        from ..stages_wcs import default_ref
+        t = self.s_table
+        t.setRowCount(0)
+        has_target = bool(self.i_target.text().strip())
+        for info in self.s_infos:
+            r = t.rowCount()
+            t.insertRow(r)
+            name = Path(info['file']).name
+            name = name if len(name) <= 34 else '…' + name[-33:]
+            sub = f"{info['width']}×{info['height']}" + (f" · {info['frames']} frame" if info['frames'] else '')
+            it = QTableWidgetItem(f'{name}\n{sub}')
+            it.setToolTip(info['file'])
+            t.setItem(r, 0, it)
+            t.setItem(r, 1, QTableWidgetItem(info['camera'] or '—'))
+            sc = info['scale']
+            t.setItem(r, 2, QTableWidgetItem('—' if not sc else f'{"" if info["solved"] else "~"}{sc:.2f}″/px'))
+            t.setItem(r, 3, QTableWidgetItem(_solve_state(info, has_target)))
+            t.setRowHeight(r, 44)
+        t.resizeColumnsToContents()
+        t.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        keep = self.s_ref.currentIndex()
+        self.s_ref.blockSignals(True)
+        self.s_ref.clear()
+        if self.s_infos:
+            auto = Path(self.s_infos[default_ref(self.s_infos)]['file']).name
+            self.s_ref.addItem(f'Tự chọn: phủ rộng nhất ({auto})')
+            for info in self.s_infos:
+                self.s_ref.addItem(Path(info['file']).name)
+            self.s_ref.setCurrentIndex(keep if 0 <= keep < self.s_ref.count() else 0)
+        self.s_ref.blockSignals(False)
+        n = len(self.s_infos)
+        cams = sorted({i['camera'] for i in self.s_infos if i['camera']})
+        todo = sum(not i['solved'] for i in self.s_infos)
+        if not n:
+            self.s_status.setText('')
+        else:
+            parts = [f'{n} ảnh', f'{len(cams)} máy ({", ".join(cams)})' if cams else '']
+            if todo:
+                parts.append(f'{todo} ảnh chưa định vị sao: app tự định vị, vài giây mỗi ảnh')
+            self.s_status.setText(' · '.join(p for p in parts if p) + '.')
+        self.b_stk_remove.setEnabled(n > 0)
+        if self._many():
+            self.b_create.setEnabled(True)
+
+    def _stack_selected(self):
+        rows = sorted({i.row() for i in self.s_table.selectedIndexes()})
+        if not rows or rows[0] >= len(self.s_infos):
+            self._show(None, self._import_hint())
+            return
+        f = self.s_infos[rows[0]]['file']
+        self._show(None, f'Đang mở {Path(f).name}…')
+        w = Worker(_fits_thumb, f)
+        w.done.connect(lambda rgb, f=f: self._show(to_qimage(rgb), f'{Path(f).name} (kéo giãn tự động, chưa xử lý)', rgb=rgb))
+        w.failed.connect(lambda m, f=f: self._show(None, f'{Path(f).name}: không mở được ({m})'))
+        self._keep(w)
+
+    def _create_stacks_project(self):
+        from .. import camera
+        from ..stages_wcs import default_ref
+        infos, dest = self.s_infos, self.i_dest.text().strip()
+        if not infos:
+            self.s_status.setText('Chọn ít nhất hai ảnh để ghép.')
+            return
+        if not dest:
+            self.s_status.setText('Chọn nơi lưu dự án.')
+            return
+        if Path(dest, 'project.json').exists():
+            self.s_status.setText('Thư mục này đã có dự án — mở dự án đó, hoặc chọn thư mục khác.')
+            return
+        target = self.i_target.text().strip()
+        if not target and not all(i['solved'] or i['has_coords'] for i in infos):
+            self.s_status.setText('Có ảnh chưa có toạ độ: nhập tên đối tượng (vd. M42) để app định vị sao.')
+            return
+        ri = self.s_ref.currentIndex() - 1
+        ri = ri if 0 <= ri < len(infos) else default_ref(infos)
+        cam = infos[ri]['camera']
+        name = Path(dest).name
+        pl = presets.template('stacks', stacks=[i['file'].replace('\\', '/') for i in infos],
+                              meta={'target': target} if target else {},
+                              sensor=camera.spcc_sensor(cam) if cam else None,
+                              preset=['nebula', 'galaxy'][self.i_preset.currentIndex()],
+                              align='wcs', frame=['ref', 'union'][max(0, self.s_frame.checkedId())], ref=ri)
+        pl[-1]['params']['name'] = name
+        try:
+            Project.create(dest, name, pl)
+        except Exception as e:  # noqa: BLE001
+            self.s_status.setText(f'Không tạo được dự án: {e}')
+            return
+        self.open_project(dest)
+        self.rail.select(3)
 
     def _scan(self):
         path = self.i_path.text().strip().strip('"')
@@ -984,6 +1257,10 @@ class MainWindow(QMainWindow):
             self.i_status.setText('Không thấy file hay thư mục này. Kiểm tra lại đường dẫn.')
             return
         opening = self._opening()
+        if self.s_infos:                                   # 'Mở' opens this one image again, on its own
+            self.s_infos = []
+            self._refresh_stacks()
+            self._stacks_ui()
         self.i_status.setText('Đang đọc ảnh…' if opening else 'Đang quét…')
         self.b_scan.setEnabled(False)
         w = Worker(self._open_job if opening else scan.scan, path)
@@ -1102,10 +1379,11 @@ class MainWindow(QMainWindow):
         name = re.sub(r'[^\w\-]', '', (tgt or (src.stem if kind == 'linear' else src.name)).replace(' ', '')) or 'Du_an'
         self.i_dest.setText(str(Path.home() / 'Pictures' / 'AstroStudio' / name))
         self.b_create.setEnabled(kind != 'none')
+        self._stacks_ui()
         self._update_estimate()
 
     def _import_hint(self):
-        return ('Kéo file FITS đã stack vào cửa sổ, hoặc bấm "Chọn…"' if self._opening()
+        return ('Kéo một hay nhiều file FITS đã stack vào cửa sổ, hoặc bấm "Chọn…"' if self._opening()
                 else 'Kéo thư mục ảnh vào cửa sổ, hoặc bấm "Chọn…"')
 
     def _show_import_preview(self, r):
@@ -1140,6 +1418,10 @@ class MainWindow(QMainWindow):
                                        'sẽ báo lỗi nếu ảnh không có toạ độ.')
         else:
             self.i_target_hint.setText('Nên nhập: dùng để định vị sao và cân màu chính xác.')
+        for r, info in enumerate(getattr(self, 's_infos', [])):
+            it = self.s_table.item(r, 3)
+            if it:
+                it.setText(_solve_state(info, bool(text.strip())))
 
     def _groups_with_roles(self):
         r = self.scan_result or {}
@@ -1180,6 +1462,8 @@ class MainWindow(QMainWindow):
                            f"{max(1, round(e['peak_gb']))} GB · ước tính {_dur(e['minutes'] * 60)}.{warn}")
 
     def _create_project(self):
+        if self._many():
+            return self._create_stacks_project()
         r = self.scan_result
         dest = self.i_dest.text().strip()
         if not r or not dest:
@@ -1239,15 +1523,26 @@ class MainWindow(QMainWindow):
             r = self.q_table.rowCount()
             self.q_table.insertRow(r)
             name = s.get('name') or Path(s.get('file', f'lô {j + 1}')).stem.replace('stk_', '')
+            if s.get('camera'):
+                name = f"{name}{' (mốc)' if s.get('reference') else ''}\n{s['camera']}"
+                self.q_table.setRowHeight(r, 44)
             self.q_table.setItem(r, 0, QTableWidgetItem(str(name)))
             self.q_table.setItem(r, 1, QTableWidgetItem(str(s.get('frames', ''))))
+            # stacks from different cameras: star size in arcsec, the only unit they share
+            fw = f"{s['fwhm_arcsec']:.1f}″" if isinstance(s.get('fwhm_arcsec'), (int, float)) else None
             for col, k in ((2, 'fwhm'), (3, 'weight')):
                 x = s.get(k)
-                self.q_table.setItem(r, col, QTableWidgetItem(f'{x:.2f}' if isinstance(x, (int, float)) else '—'))
+                txt = fw if (k == 'fwhm' and fw) else (f'{x:.2f}' if isinstance(x, (int, float)) else '—')
+                self.q_table.setItem(r, col, QTableWidgetItem(txt))
         d = self._stage_dir('combine')
         cov = load_qimage(d / 'coverage.png') if d else None
+        offs = [s['offset_px'] for s in info if isinstance(s.get('offset_px'), (int, float))]
         if self.q_table.rowCount() == 0:
             self.q_note.setText('Chưa có lô nào — chạy bước Stack trước. (Xem từng frame sẽ có ở bản sau.)')
+        elif offs:
+            self.q_note.setText(f'Ghép theo toạ độ sao (plate solve): sau khi khớp, sao của các stack lệch nhau '
+                                f'{max(offs):.2f} px (trung vị). Trọng số tính theo nhiễu và độ nét đo bằng giây cung, '
+                                f'nên so được giữa các máy. Ảnh giữa: độ phủ sau khi ghép.')
         else:
             self.q_note.setText('Ảnh giữa: độ phủ sau khi ghép (sáng = nhiều frame chồng lên). Viền được cắt ở '
                                 'vùng phủ dưới 45%.' if cov else '')
@@ -1674,6 +1969,19 @@ class MainWindow(QMainWindow):
         self._set_ui(ui)
         self._debounce.start()
 
+    VIEWS = ('final', 'ha', 'rgb', 'sky', 'stars')
+    VIEW_HINT = ('Ảnh hoàn chỉnh',
+                 'Lớp Ha: phần đỏ dư sau khi trừ ánh sáng cùng màu với sao. Đã áp thanh Ha.',
+                 'Lớp RGB: bụi, tinh vân phản xạ, OIII, thân thiên hà. Đã áp thanh RGB.',
+                 'Nền trời: vùng các thanh Nền trời chỉnh. Đối tượng được làm tối đi để dễ thấy nền.',
+                 'Lớp sao, sau các thanh Sao.')
+
+    def _set_view(self, idx):
+        self.f_view_hint.setText(self.VIEW_HINT[idx])
+        self.f_view_hint.setVisible(idx > 0)
+        self.f_status.setText('Đang cập nhật…')
+        self._request_preview()
+
     def _set_mode(self, idx):
         for w in self.f_detail:
             w.setVisible(idx == 1)
@@ -1708,7 +2016,7 @@ class MainWindow(QMainWindow):
 
     def _request_preview(self):
         if self.preview and self.preview.prev is not None:
-            self.preview.request(params_from_ui(self.ui_vals))
+            self.preview.request(params_from_ui(self.ui_vals), self.VIEWS[max(0, self.f_view.checkedId())])
 
     def _preview_ready(self, final, before, ms):
         self._last_final = final
@@ -1716,7 +2024,9 @@ class MainWindow(QMainWindow):
         self.viewer.set_images(img, getattr(self, '_before', None))
         self.viewer.set_split(self.b_split.isChecked())
         self.hist.set_image(final)
-        self.v_caption.setText(f'Xem trước {img.width()}×{img.height()} · {ms} ms')
+        vi = max(0, self.f_view.checkedId())
+        what = 'Xem trước' if vi == 0 else f"Lớp {self.f_view.button(vi).text()}"
+        self.v_caption.setText(f'{what} {img.width()}×{img.height()} · {ms} ms')
         self.f_status.setText('Bản xem trước thu nhỏ. Bấm "Render đầy đủ" để áp dụng lên ảnh gốc.')
 
     def _stop_preview(self):
@@ -1827,6 +2137,24 @@ class MainWindow(QMainWindow):
 
 
 # ------------------------------------------------------------------ small utils
+def _solve_state(info, has_target):
+    if info['solved']:
+        return 'Có sẵn'
+    return 'App sẽ định vị' if info['has_coords'] or has_target else 'Cần tên đối tượng'
+
+
+def _fits_thumb(path, width=1600):
+    """Auto-stretched preview of a linear FITS stack (runs in a worker thread)."""
+    import cv2
+    import numpy as np
+    from ..imageio import autostretch, load_fits_rgb
+    a = load_fits_rgb(path)
+    h, w = a.shape[:2]
+    step = max(1, w // width)
+    a = cv2.resize(a, (w // step, h // step), interpolation=cv2.INTER_AREA).astype(np.float32)
+    return np.clip(autostretch(a), 0, 1)
+
+
 def _dur(sec):
     sec = float(sec)
     if sec < 60:

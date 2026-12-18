@@ -7,6 +7,7 @@ The approved images must come out unchanged when new parameters are at their def
 Large inputs live in gate/data/ on the owner's PC only (see gate/README.md); without them only the rules run.
 """
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -17,7 +18,8 @@ import numpy as np
 
 GATE = Path(__file__).resolve().parent
 ROOT = GATE.parent
-DATA = GATE / 'data'
+# a second working folder of the repo (git worktree) has no gate/data: point ASTRO_GATE_DATA at the real one
+DATA = Path(os.environ.get('ASTRO_GATE_DATA') or GATE / 'data')
 sys.path.insert(0, str(ROOT))
 
 from astrostudio import finishing, presets, stages  # noqa: E402
@@ -51,6 +53,24 @@ def rules():
     ctx = stages.Context(root=None, work=None, tools={}, siril=None, log=lambda *_: None)
     check('a switched-off AI step passes the image on unchanged',
           all(stages.REGISTRY[s](ctx, {'off': True}, {'linear': 'x.fits'}) == {} for s in ('sharpen', 'denoise')))
+    # matching stacks by plate solve: synthetic cameras, no data files needed
+    import wcs_synthetic
+    r = wcs_synthetic.run()
+    for name in ('sharp -> wide', 'wide -> sharp'):
+        n, med, p95 = r[name]
+        check(f'plate-solve match {name}', n >= 50 and p95 < 0.05, f'{n} stars, 95 % within {p95:.3f} px')
+    check('plate-solve match keeps the reference grid', r['identity'])
+    check('plate-solve mosaic frame covers every stack', r['union covers'])
+    # Ha / RGB split: synthetic frame, no data files needed
+    import components_synthetic
+    c = components_synthetic.run()
+    check('Ha split finds the Ha', abs(c['ha found'] - 1) < 0.05, f"{c['ha found']:.3f} of the true Ha")
+    check('Ha split leaves blue reflection nebula alone', c['ha in reflection'] < 0.02 and
+          abs(c['rgb in reflection'] - 1) < 0.05, f"Ha {c['ha in reflection']:.3f}, RGB {c['rgb in reflection']:.3f}")
+    check('Ha slider at -1 removes the Ha', c['ha removed'] < 0.03, f"{c['ha removed']:.3f} left")
+    check('Ha / RGB sliders at 0 change nothing', c['identity'])
+    check('Ha / RGB sliders keep stars and sky', c['stars kept'] < 1e-6 and c['sky kept'] < 0.5,
+          f"sky moved {c['sky kept']:.2f} x noise")
 
 
 def chain(tmp, name, ref, limit):

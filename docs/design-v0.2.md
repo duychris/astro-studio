@@ -96,8 +96,11 @@ Không dùng weight Light/Thin cho chữ nhỏ (`typography.md › Ensuring legi
 
 Đầu màn có segmented control **Mở ảnh | Stack** (`segmented-controls.md`: một lựa chọn, các ô rộng bằng nhau, nhớ lựa
 chọn lần trước). Mở ảnh nhận một FITS đã stack: hiện kích thước, số frame, phần mềm tạo, ảnh xem nhanh kéo giãn tự động,
-thêm ô Tiêu cự; dự án bắt đầu từ bước Nạp ảnh. Stack là luồng dưới đây. Kéo file vào cửa sổ thì sang Mở ảnh, kéo thư mục
-thì sang Stack.
+thêm ô Tiêu cự; dự án bắt đầu từ bước Nạp ảnh. Chọn (hoặc kéo vào) từ hai FITS trở lên, hay bấm "Thêm ảnh để ghép…"
+sau khi mở một ảnh, thì phần thông tin một ảnh nhường chỗ cho bảng ảnh (Ảnh · Máy · Tỉ lệ ″/px · Định vị sao), ô
+Khung ảnh theo và Kiểu ghép (Theo khung mốc | Gộp hết); app ghép theo plate solve. Bỏ bớt còn một ảnh thì về lại Mở
+ảnh thường. Không tách thành chế độ thứ ba vì với người dùng đây vẫn là "mở ảnh đã stack" (`segmented-controls.md`:
+giữ ít ô). Stack là luồng dưới đây. Kéo file vào cửa sổ thì sang Mở ảnh, kéo thư mục thì sang Stack.
 
 Luồng chính là máy ảnh RAW. Kéo một thư mục vào: app đọc EXIF, gom nhóm theo thư mục · máy · thời gian phơi · ISO
 và đoán loại (light / dark / flat / bias / dark-flat) từ tên thư mục rồi từ thời gian phơi. Mỗi nhóm có một
@@ -109,12 +112,20 @@ với máy phổ biến. Khung giữa hiện ảnh xem trước nhúng trong RAW
 
 Nhóm theo thứ tự của Lightroom để người dùng ảnh thường không phải học lại:
 **Ánh sáng** (Phơi sáng, Tương phản, Vùng sáng, Vùng tối; Chi tiết: Điểm trắng/đen, Kéo giãn, Độ sáng nền) ·
-**Màu** (Nhiệt độ màu, Sắc, Rực màu, Bão hoà, Tông nền lạnh) · **Tách nền** (Làm nổi đối tượng, Độ tối nền,
-Làm mịn nền) · **Sao** (Thu nhỏ sao, Giữ sao nhỏ, Độ sáng sao) · **Màu tinh vân** (8 ô màu chọn dải như Color
+**Màu** (Nhiệt độ màu, Sắc, Rực màu, Bão hoà) · **Ha và RGB** (Độ mạnh Ha, Màu Ha, Độ sáng RGB, Bão hoà RGB;
+Chi tiết: Ngưỡng tách Ha) · **Nền trời** (Làm nổi đối tượng, Độ tối nền, Làm mịn nền, Làm mịn vùng mờ, Tông nền
+lạnh) · **Sao** (Thu nhỏ sao, Giữ sao nhỏ, Độ sáng sao) · **Màu tinh vân** (8 ô màu chọn dải như Color
 Mixer, mỗi dải có Sắc độ / Bão hoà / Độ sáng; ô đang chọn có vòng + tên dải và gợi ý ý nghĩa thiên văn, ô đã sửa
 có chấm, đổi dải bằng phím mũi tên) · **Chi tiết** (tương phản cục bộ, HDR, chống quầng).
 Mọi thanh mới mặc định 0 = không đổi gì, nên ảnh đã duyệt giữ nguyên từng pixel. Xem trước lưu đệm nửa đầu
-(kéo giãn, mask, màu nền) nên các thanh này chỉ chạy lại nửa sau.
+(kéo giãn, mask, màu nền) nên các thanh này chỉ chạy lại nửa sau. Riêng các thanh Ha và RGB đổi ảnh tuyến tính
+trước khi kéo giãn, nên chạy lại cả hai nửa (khoảng 1 s trên ảnh xem trước).
+
+**Xem lớp** (segmented control dưới Tự động/Chi tiết: Ảnh · Ha · RGB · Nền · Sao): xem riêng một thành phần, đã
+áp thanh chỉnh của nó. Ha và RGB hiện trên nền đen; Nền hiện ảnh hoàn chỉnh với đối tượng bị làm tối 60 % để thấy
+vùng các thanh Nền trời tác động; Sao là lớp sao. Đây là lựa chọn cách xem, không phải hành động
+(`segmented-controls.md › Best practices`: một control chỉ chọn trạng thái, tối đa 5–7 ô). Mỗi ô có tooltip và
+một dòng chú thích dưới control khi không ở "Ảnh".
 
 ## Thành phần và trạng thái
 

@@ -169,7 +169,7 @@ def _write_preview(work, out, log, width=1600):
     try:
         import cv2
         import numpy as np
-        from .imageio import load_fits_rgb, read_tif16
+        from .imageio import autostretch, load_fits_rgb, read_tif16
         src = out.get('image') or out.get('linear')
         if not src and out.get('stacks'):
             src = out['stacks'][0]
@@ -183,20 +183,7 @@ def _write_preview(work, out, log, width=1600):
         step = max(1, w // width)
         a = cv2.resize(a, (w // step, h // step), interpolation=cv2.INTER_AREA).astype(np.float32)
         if out.get('linear') and not out.get('image'):
-            # linked auto-stretch: one black point and scale for all channels, so colour casts stay visible
-            lum = a.mean(2)
-            med = float(np.median(lum))
-            mad = float(np.median(np.abs(lum - med))) * 1.4826
-            bp = med - 2.8 * mad
-            y = np.clip((a - bp) / max(1e-6, 1 - bp), 0, 1)
-            m = float(np.median(np.clip((lum - bp) / max(1e-6, 1 - bp), 0, 1)))
-            k = 1.0
-            if 0 < m < 0.2:   # pick k so the sky median lands near 0.2
-                lo, hi = 1.0, 1e5
-                for _ in range(50):
-                    k = (lo * hi) ** 0.5
-                    lo, hi = (k, hi) if np.arcsinh(k * m) / np.arcsinh(k) < 0.2 else (lo, k)
-            a = np.arcsinh(k * y) / np.arcsinh(k)
+            a = autostretch(a)              # linked: colour casts stay visible
         cv2.imwrite(str(work / 'preview.jpg'), cv2.cvtColor((np.clip(a, 0, 1) * 255).astype(np.uint8),
                                                              cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
     except Exception as e:  # noqa: BLE001 - a preview must never fail the run

@@ -417,6 +417,9 @@ def st_combine(ctx, p, art):
     sel = p.get('filter') or (art.get('meta') or {}).get('filter')   # never mix filters by default
     if sel and art.get('stacks_info'):
         stacks = [s['file'] for s in art['stacks_info'] if s['filter'] == sel]
+    if p.get('align') == 'wcs':                   # any camera / night: match by plate solve (stages_wcs.py)
+        from .stages_wcs import combine_wcs
+        return combine_wcs(ctx, p, art, stacks)
     d = ctx.work
     for f in d.glob('*stk_*'):
         f.unlink()
@@ -489,7 +492,7 @@ def st_combine(ctx, p, art):
     h0['STACKCNT'] = sum(cnt)
     dst = d / 'combined.fits'
     fits.writeto(dst, out[:, y0:y1, x0:x1].astype(np.float32), h0, overwrite=True)
-    cv2.imwrite(str(d / 'coverage.png'), (frac * 255).astype(np.uint8)[::4, ::4])
+    cv2.imwrite(str(d / 'coverage.png'), (np.flipud(frac) * 255).astype(np.uint8)[::4, ::4])   # top-down, like the photo
     for f in list(d.glob('stk_*')) + list(d.glob('r_stk_*')):
         f.unlink()
     return {'linear': str(dst), 'combine_info': cinfo}
@@ -566,6 +569,16 @@ def _dms(deg):
 def st_solve(ctx, p, art):
     src = _need(art, 'linear', 'solve')
     meta = {**art.get('meta', {}), **{k: p[k] for k in ('ra', 'dec', 'focal', 'pixelsize') if k in p}}
+    out = _siril_image(ctx, src, ['platesolve ' + ' '.join(platesolve_args(ctx, p, meta))], 'solved')
+    h = fits.getheader(out)
+    if 'CRVAL1' not in h and 'PC1_1' not in h and 'CD1_1' not in h:
+        raise RuntimeError('plate solve wrote no WCS')
+    return {'linear': out, 'meta': meta}
+
+
+def platesolve_args(ctx, p, meta):
+    """Arguments of Siril's platesolve from the step params and the project facts; fills meta ra/dec from
+    the target name when needed (in place)."""
     if 'ra' not in meta and (p.get('target') or meta.get('target')):
         from . import camera
         hit = camera.lookup(p.get('target') or meta.get('target'))
@@ -585,11 +598,7 @@ def st_solve(ctx, p, art):
     if not meta.get('pixelsize'):
         ctx.log('   ! pixel size unknown: plate solving may fail (set "pixelsize" in µm)')
     args.append(f"-catalog={p.get('catalog', 'localgaia')}")
-    out = _siril_image(ctx, src, ['platesolve ' + ' '.join(args)], 'solved')
-    h = fits.getheader(out)
-    if 'CRVAL1' not in h and 'PC1_1' not in h and 'CD1_1' not in h:
-        raise RuntimeError('plate solve wrote no WCS')
-    return {'linear': out, 'meta': meta}
+    return args
 
 
 @stage('spcc', version=1)

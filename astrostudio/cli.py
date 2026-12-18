@@ -2,6 +2,8 @@
   python -m astrostudio tools [--set name=path]
   python -m astrostudio new <dir> --dwarf <session folder>... --calib <CALI_FRAME> [--preset galaxy|nebula]
   python -m astrostudio new <dir> --linear <stacked.fits> [--sensor NAME] [--filter NAME] [--preset ...]
+  python -m astrostudio new <dir> --stacks <a.fits> <b.fits>... --align wcs [--frame ref|union] [--ref N] [--target M42]
+        (stacks from any camera, lens or night, put on one pixel grid by their plate solve)
   python -m astrostudio new <dir> --pipeline <file.json>
   python -m astrostudio run <dir> [--from STAGE] [--until STAGE] [--force]
   python -m astrostudio status <dir>
@@ -55,6 +57,11 @@ def main(argv=None):
     n.add_argument('--calib')
     n.add_argument('--linear')
     n.add_argument('--stacks', nargs='*')
+    n.add_argument('--align', choices=['wcs'], help='--stacks from any camera / night: match them by plate solve')
+    n.add_argument('--frame', choices=['ref', 'union'], help='with --align wcs: the reference stack\'s frame '
+                   '(default) or one frame around every stack (mosaic)')
+    n.add_argument('--ref', type=int, help='with --align wcs: index of the stack that sets frame and colour '
+                   '(default: the one covering the most sky)')
     n.add_argument('--pipeline')
     n.add_argument('--sensor')
     n.add_argument('--filter')
@@ -108,8 +115,11 @@ def main(argv=None):
                 ap.error('--dwarf needs --calib')
             pl = presets.template('dwarf', sessions=a.dwarf, calib_dir=a.calib, bge=a.bge, preset=a.preset)
         elif a.stacks:
+            extra = {'meta': {'target': a.target}} if a.target else {}
+            if a.align:
+                extra.update(align=a.align, frame=a.frame, ref=a.ref)
             pl = presets.template('stacks', stacks=a.stacks, sensor=a.sensor, spcc_filter=a.filter, bge=a.bge,
-                                  preset=a.preset)
+                                  preset=a.preset, **extra)
         elif a.linear:
             pl = presets.template('linear', linear=a.linear, sensor=a.sensor, spcc_filter=a.filter, bge=a.bge,
                                   preset=a.preset)

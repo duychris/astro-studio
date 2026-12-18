@@ -14,6 +14,24 @@ def load_fits_rgb(path):
     return np.flipud(np.transpose(a, (1, 2, 0))).copy()
 
 
+def autostretch(a, sky=0.2):
+    """Linked auto-stretch of a linear RGB image for previews: one black point and one asinh for all channels,
+    so colour casts stay visible; the sky median lands near `sky`."""
+    lum = a.mean(2)
+    med = float(np.median(lum))
+    mad = float(np.median(np.abs(lum - med))) * 1.4826
+    bp = med - 2.8 * mad
+    y = np.clip((a - bp) / max(1e-6, 1 - bp), 0, 1)
+    m = float(np.median(np.clip((lum - bp) / max(1e-6, 1 - bp), 0, 1)))
+    k = 1.0
+    if 0 < m < sky:   # pick k so the sky median lands near `sky`
+        lo, hi = 1.0, 1e5
+        for _ in range(50):
+            k = (lo * hi) ** 0.5
+            lo, hi = (k, hi) if np.arcsinh(k * m) / np.arcsinh(k) < sky else (lo, k)
+    return np.arcsinh(k * y) / np.arcsinh(k)
+
+
 def read_tif16(path):
     """-> float32 RGB in [0, 1]"""
     a = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
