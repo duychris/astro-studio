@@ -63,6 +63,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `stages_wcs.py`, `wcsalign.py` | Bước `combine` với `align: wcs`: ghép stack từ mọi máy, mọi đêm theo plate solve. Chiếu lên một lưới pixel, độ sáng và màu cân theo sao, chênh lệch nền khớp trên vùng trời trống |
 | `camera.py`, `scan.py` | Đọc EXIF, nhận loại frame, quét thư mục nhập |
 | `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |
+| `components.py` | Tách ảnh không sao thành Ha (phần đỏ dư so với màu sao), RGB (phần còn lại của đối tượng) và nền, cho các thanh "Ha và RGB". Mọi thanh = 0 thì không chạy |
 | `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`) và mẫu chuỗi bước |
 | `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu |
 | `siril.py` | Chạy siril-cli, đọc % tiến trình qua file `progress.txt` |

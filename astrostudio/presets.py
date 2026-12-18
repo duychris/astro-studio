@@ -13,7 +13,10 @@ FINISH = {
     'galaxy': {'neb_k': 0.32, 'star_k': 0.08, 'sat': 3.2, 'star_scale': 0.9, 'small_keep': 0.3,
                'bg_keep': 0.45, 'tint': COOL_SKY, 'flatten': False, 'mask_blur': 30, 'mask_pow': 2.5,
                'lc': 1.0, 'lc_sigma': 20, 'hdr': 0.5, 'gal_neutral': 0.7, 'lc_presmooth': 2.5,
-               'sky_target': 0.17, 'chroma_in': 4},
+               'sky_target': 0.17, 'chroma_in': 4,
+               # Ha sliders: compare with the galaxy's own light (yellow core), so only HII knots count as Ha.
+               # Read only when a Ha / RGB slider moves, so the approved look is untouched.
+               'ha_local': True},
 }
 
 

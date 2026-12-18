@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-18 (Claude, nhánh `feature/tach-vung`)
+
+- Tách ảnh thành lớp Ha, RGB và nền trời để chỉnh riêng: nhóm thanh "Ha và RGB" (Độ mạnh Ha, Màu Ha, Độ sáng RGB,
+  Bão hoà RGB, Ngưỡng tách Ha) và ô "Xem lớp" (Ảnh / Ha / RGB / Nền / Sao) ở trang Hoàn thiện. Nhóm "Tách nền" đổi
+  tên thành "Nền trời" và nhận thêm thanh Tông nền lạnh.
+- Gate kiểm thêm bài giả lập tách Ha / RGB (`gate/components_synthetic.py`).
+
 ## 2026-12-18 (Claude, nhánh `feature/khop-pixel-wcs`)
 
 - Ghép stack từ mọi máy, ống kính, đêm chụp theo plate solve: bước `combine` có `align: wcs`, trang Nhập có chế độ

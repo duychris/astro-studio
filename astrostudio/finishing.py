@@ -3,6 +3,8 @@ Port of the script that produced the approved M31 and Orion finals; defaults rep
 import numpy as np
 import cv2
 
+from . import components
+
 DEFAULTS = {
     'neb_k': 60.0,          # starless stretch: k (>= 1) or target median (< 1)
     'star_k': 25.0,         # star-layer stretch, same convention
@@ -44,6 +46,15 @@ DEFAULTS = {
     'hsl': None,            # {'red': [hue, sat, lum], ...} per hue band, each -1..+1 (nebula colours)
     'scale': 1.0,           # preview: image size / full size; pixel-sized radii are multiplied by it
     'anchor': None,         # preview: {'med', 'mad'} measured on the full-size starless image
+    # --- separate parts (components.py): Ha emission, RGB (other object light); all 0 = no change
+    'ha_gain': 0.0,         # -1..+1: -1 removes the Ha, +1 triples it
+    'ha_hue': 0.0,          # -1..+1: orange-red .. pink
+    'rgb_gain': 0.0,        # -1..+1: dust, reflection nebulae, galaxy disks (-1 removes, +1 doubles)
+    'rgb_sat': 0.0,         # -1..+1
+    'ha_cut': 1.0,          # > 1: only redder light counts as Ha (when dust or a galaxy core leaks in)
+    'ha_local': False,      # galaxies: compare with the colour of the light around, not the stars
+    'ha_ref': None,         # preview: components.reference() measured on the full-size pair
+    'layers': False,        # preview: keep the Ha and RGB layers for display
 }
 
 
@@ -106,6 +117,14 @@ def finish_core(full, sl, params=None, log=print):
     neb_k = _solve_k(neb_k, m_rel) if neb_k < 1 else neb_k
     star_k = _solve_k(star_k, m_rel) if star_k < 1 else star_k
     log(f'   black point {bp:.5f}, k nebula {neb_k:.0f}, k stars {star_k:.0f}')
+    parts = None
+    if components.active(p) or p.get('layers'):
+        # after the black point, which stays that of the original image, so the sky does not move
+        ref = p.get('ha_ref') or components.reference(full, sl, log)
+        parts = {}
+        f2, s2 = components.apply(full, sl, p, ref, scale=s, parts=parts)
+        if components.active(p):
+            full, sl = f2, s2
 
     # --- starless: stretch + curve
     fs = float(p['faint_smooth'])
@@ -206,12 +225,14 @@ def finish_core(full, sl, params=None, log=print):
     stars = np.clip(1 - (1 - fs) / np.clip(1 - ss, 1e-4, None), 0, 1)
     toe = float(np.percentile(stars.max(2), 75)) * 1.6
     stars = np.clip((stars - toe) / (1 - toe), 0, 1)
-    return {'neb': neb, 'stars': stars, 'm': m}
+    return {'neb': neb, 'stars': stars, 'm': m, 'bp': bp, 'neb_k': neb_k, 'parts': parts,
+            'w_rgb': parts.get('w_rgb') if parts else None}
 
 
-def post(core, params=None, log=print):
+def post(core, params=None, log=print, layers=None):
     """The cheap second half: background separation, nebula colours, star layer, recombine, tone and colour.
-    The preview caches finish_core() and reruns only this while those sliders move."""
+    The preview caches finish_core() and reruns only this while those sliders move.
+    layers: dict to receive the finished star layer, for display."""
     p = dict(DEFAULTS)
     p.update(params or {})
     s = float(p.get('scale') or 1.0)
@@ -219,6 +240,11 @@ def post(core, params=None, log=print):
     odd = lambda k: max(1, int(round(k * s)) | 1)
     neb, stars, m = core['neb'], core['stars'], core['m']
     neb = _separate(neb, m, p, sg)
+    rs = float(p.get('rgb_sat') or 0)
+    if rs and core.get('w_rgb') is not None:          # colour of the RGB part only, on the stretched image
+        lab = cv2.cvtColor(np.clip(neb, 0, 1).astype(np.float32), cv2.COLOR_RGB2Lab)
+        lab[..., 1:] *= np.clip(1 + rs * core['w_rgb'], 0, None)[..., None]
+        neb = np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2RGB), 0, 1)
     if p.get('hsl'):
         neb = _hsl(neb, p['hsl'])
     small_keep = float(p['small_keep'])
@@ -243,6 +269,8 @@ def post(core, params=None, log=print):
     sl_lab = cv2.cvtColor(stars.astype(np.float32), cv2.COLOR_RGB2Lab)
     sl_lab[..., 1:] *= float(p['star_color'])
     stars = np.clip(cv2.cvtColor(sl_lab, cv2.COLOR_Lab2RGB), 0, 1)
+    if layers is not None:
+        layers['stars'] = stars
 
     final = np.clip(1 - (1 - neb) * (1 - stars), 0, 1)
     sky_t = float(p['sky_target'])
@@ -398,3 +426,19 @@ def _hsl(img, hsl):
     lab[..., 1], lab[..., 2] = a2 * f, b2 * f
     lab[..., 0] = np.clip(lab[..., 0] * (1 + 0.5 * dl), 0, 100)
     return np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2RGB), 0, 1)
+
+
+# ---------------------------------------------------------------- layer views (preview)
+def part_view(core, name):
+    """The Ha or RGB layer alone, stretched like the image, on a black sky."""
+    pr = core['parts']
+    x = pr['b'] + pr[name]
+    y = _asinh(x, core['neb_k'], core['bp'])
+    sky = _asinh(pr['b'][None, None, :], core['neb_k'], core['bp'])
+    return np.clip((y - sky) / np.maximum(1 - sky, 1e-6), 0, 1)
+
+
+def sky_view(final, core):
+    """What the sky sliders act on: the object is dimmed, the sky stays as it is."""
+    m = core['m'][..., None]
+    return np.clip(final * (1 - 0.6 * m), 0, 1)

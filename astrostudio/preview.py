@@ -6,7 +6,7 @@ import time
 import cv2
 import numpy as np
 
-from . import finishing, post
+from . import components, finishing, post
 from .imageio import load_fits_rgb
 
 
@@ -29,19 +29,42 @@ class FinishPreview:
         self.anchor = finishing.anchors(sl)
         self.full, self.scale = _shrink(full, width)
         self.sl, _ = _shrink(sl, width)
+        self._big = (full, sl)        # kept until the Ha / RGB reference is measured on the full-size pair
+        self.ha_ref = None
         self.width = width
         self.last_ms = 0
 
-    def render(self, params):
+    def ensure_ref(self):
+        """Star colour, sky pedestal and noise for the Ha / RGB split: measured on the full-size images, like the
+        full render, then the big arrays are let go. A few seconds; the preview thread runs it while idle."""
+        if self.ha_ref is None:
+            self.ha_ref = components.reference(*self._big, log=lambda *_: None)
+            self._big = None
+        return self.ha_ref
+
+    VIEWS = ('final', 'ha', 'rgb', 'sky', 'stars')
+
+    def render(self, params, view='final'):
+        """view: final image, or one layer alone (ha, rgb, sky, stars) with the sliders applied"""
         t0 = time.time()
         p = dict(params)
         p['scale'] = self.scale
         p['anchor'] = self.anchor
+        p['layers'] = view in ('ha', 'rgb')
+        if components.active(p) or p['layers']:
+            p['ha_ref'] = self.ensure_ref()
         key = json.dumps({k: v for k, v in p.items() if k not in finishing.POST_KEYS}, sort_keys=True, default=str)
         if key != getattr(self, '_core_key', None):
             self._core = finishing.finish_core(self.full, self.sl, p, log=lambda *_: None)
             self._core_key = key
-        final, neb = finishing.post(self._core, p, log=lambda *_: None)
+        lay = {}
+        final, neb = finishing.post(self._core, p, log=lambda *_: None, layers=lay)
+        if view in ('ha', 'rgb'):
+            final = finishing.part_view(self._core, view)
+        elif view == 'sky':
+            final = finishing.sky_view(final, self._core)
+        elif view == 'stars':
+            final = lay['stars']
         self.last_ms = int((time.time() - t0) * 1000)
         return self._crop(final), self._crop(neb)
 

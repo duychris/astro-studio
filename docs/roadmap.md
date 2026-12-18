@@ -131,7 +131,7 @@ Thứ tự đã chốt: **3 → 1**, còn 2 làm sau. Tính năng 3 là lõi chu
 | --- | --- | --- | --- |
 | 3 | Khớp từng pixel mọi stack, từ mọi máy, mọi đêm, miễn plate solve được | Chiếu mọi stack lên một lưới theo WCS (có méo SIP). Độ sáng và màu cân theo sao chung, chênh lệch nền khớp trên vùng trời trống. Trọng số theo nhiễu và độ nét tính bằng giây cung | Đã làm trên nhánh `feature/khop-pixel-wcs`, chưa gộp vào main |
 | 1 | Pano vòng cung Milky Way 2–3 tầng | Plate solve phần trời từng tấm. Lớp trời chiếu theo toạ độ sao, lớp mặt đất xoay theo hiệu giờ chụp, rồi hoà ở đường chân trời. **Không dùng GPS** | Chưa làm. Rủi ro: bộ giải Siril với ống 14–20 mm. Cần một bộ RAW pano thật |
-| 2 | Tách vùng Ha / RGB / nền trời để chỉnh riêng | Ha = phần đỏ dư so với ánh sáng liên tục (dual-band thì tách thẳng). Bốn lớp: sao, Ha, RGB, nền, mỗi lớp có thanh chỉnh riêng | Chưa làm |
+| 2 | Tách vùng Ha / RGB / nền trời để chỉnh riêng | Ha = phần đỏ dư so với màu sao trong chính ảnh (thiên hà: so với màu ánh sáng xung quanh). RGB = phần còn lại của đối tượng. Nền = phần còn lại. Mỗi lớp có thanh chỉnh và chế độ xem riêng | Đang làm trên nhánh `feature/tach-vung` (nối tiếp nhánh tính năng 3) |
 
 ## Nguồn
 

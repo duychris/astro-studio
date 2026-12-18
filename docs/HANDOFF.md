@@ -69,3 +69,28 @@ PENDING:
 
 Biết thêm: với cặp Dwarf và A7 này, sao của Dwarf có quầng to hơn và ít sao mờ hơn, nên ghép vào chưa chắc đẹp hơn. Đó là
 chất lượng dữ liệu, không phải lỗi khớp. Có thể thêm thanh trọng số riêng cho từng stack.
+
+## Nhánh `feature/tach-vung`: tách Ha / RGB / nền để chỉnh riêng (tính năng 2)
+
+Làm ở worktree `.claude/worktrees/tach-vung`, nối tiếp nhánh `feature/khop-pixel-wcs` (cần `ASTRO_GATE_DATA` của nhánh
+đó để chạy gate từ worktree). Chưa gộp vào main, chưa đẩy lên GitHub.
+
+Dùng: trang Hoàn thiện → ô "Xem lớp" (Ảnh / Ha / RGB / Nền / Sao) và nhóm thanh "Ha và RGB". Code ở `components.py`,
+gọi từ `finishing.finish_core` khi một thanh Ha/RGB khác 0; preview đo `ha_ref` trên ảnh cỡ thật lúc rảnh.
+
+VERIFIED:
+- Giả lập (`gate/components_synthetic.py`): tìm được 99,8 % Ha, không lấy tinh vân phản xạ, Ha = −1 còn 0,2 %,
+  sao giữ nguyên, nền xê dịch 0,2 lần nhiễu. Đã đưa vào phần luật của gate.
+- Ảnh thật: Orion D600 tách sạch (vòng Barnard, Đầu Ngựa vào Ha; lõi M42, M78 ở RGB); M42 Dwarf và M31 Dwarf
+  (thiên hà dùng `ha_local`) đều ổn, kể cả khi kéo các thanh tới mức tối đa.
+- Gate nhanh: M31 và Orion lệch 0/65535 sau mọi sửa.
+- Giao diện: chụp màn hình offscreen đủ 5 kiểu xem và bảng chỉnh (không tràn ngang ở bề rộng 330 px).
+- Render cỡ thật M42 Dwarf (3826×2160) với Ha +0,5 và Bão hoà RGB +0,5: 26 s, không lỗi. Chưa thử qua nút
+  "Render đầy đủ" trong app (cùng hàm `finishing.finish`).
+
+PENDING:
+- Chủ dự án chưa xem, chưa chấm gu.
+- Ảnh chụp kính lọc dual-band (Ha + OIII) chưa thử: khi đó nên tách thẳng theo kênh thay vì R − k·G.
+- Có thể thêm: xuất từng lớp ra TIF riêng để chỉnh trong Photoshop.
+- Gộp: `main` đã có màn Nhập hai chế độ (commit 79912e0) đụng phần trang Nhập của nhánh tính năng 3. Gộp tính
+  năng 3 trước, rồi tới nhánh này.

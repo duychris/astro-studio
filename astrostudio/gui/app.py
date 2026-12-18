@@ -15,7 +15,7 @@ from PyQt6.QtGui import QAction, QDesktopServices, QImage, QKeySequence
 from PyQt6.QtCore import QUrl
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
                              QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
-                             QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter,
+                             QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from .. import presets, scan
@@ -127,8 +127,9 @@ class PreviewThread(QThread):
         self._stop = False
         self.prev = None
 
-    def request(self, params):
+    def request(self, params, view='final'):
         self._params = dict(params)
+        self._view = view
         self._ev.set()
 
     def stop(self):
@@ -145,13 +146,21 @@ class PreviewThread(QThread):
             self.failed.emit(f'{type(e).__name__}: {e}')
             return
         while not self._stop:
-            self._ev.wait()
+            if not self._ev.wait(timeout=1.5):
+                if self.prev.ha_ref is None:          # idle: measure the Ha / RGB reference now, not on first use
+                    try:
+                        self.prev.ensure_ref()
+                    except Exception as e:  # noqa: BLE001
+                        self.failed.emit(f'{type(e).__name__}: {e}')
+                        self.prev.ha_ref = {'k': 1.0, 'k_spread': [1.0, 1.0], 'stars': 0,
+                                            'b': [0.0, 0.0, 0.0], 'noise': [1e-4] * 3}
+                continue
             self._ev.clear()
             if self._stop:
                 break
             p = self._params
             try:
-                final, _ = self.prev.render(p)
+                final, _ = self.prev.render(p, getattr(self, '_view', 'final'))
                 self.ready.emit(final, before, self.prev.last_ms)
             except Exception as e:  # noqa: BLE001
                 self.failed.emit(f'{type(e).__name__}: {e}')
@@ -179,6 +188,12 @@ SLIDERS = [
     ('sat', 'Bão hoà vùng đối tượng', 0.5, 4.0, 2, True, ''),
     ('gal_neutral', 'Trung hoà màu thiên hà', 0.0, 1.0, 2, True, ''),
     ('chroma_in', 'Khử nhiễu màu trong đối tượng', 0.0, 8.0, 1, True, ''),
+    # Ha và RGB (components.py)
+    ('ha_gain', 'Độ mạnh Ha', -1.0, 1.0, 2, False, 'Vùng phát xạ đỏ. Trái hết: bỏ hẳn Ha · Phải hết: gấp 3'),
+    ('ha_hue', 'Màu Ha', -1.0, 1.0, 2, False, 'Trái: đỏ cam · Phải: hồng'),
+    ('rgb_gain', 'Độ sáng RGB', -1.0, 1.0, 2, False, 'Bụi, tinh vân phản xạ, thân thiên hà. Trái hết: bỏ hẳn · Phải hết: gấp 2'),
+    ('rgb_sat', 'Bão hoà RGB', -1.0, 1.0, 2, False, ''),
+    ('ha_cut', 'Ngưỡng tách Ha', 0.8, 1.4, 2, True, 'Tăng nếu bụi hay lõi thiên hà bị tính vào Ha'),
     # Tách nền
     ('obj_lift', 'Làm nổi đối tượng', 0.0, 1.0, 2, False, 'Sáng đối tượng, giữ nguyên nền'),
     ('bg_dark', 'Độ tối nền', -1.0, 1.0, 2, False, 'Phải: nền đen hơn · Trái: nền sáng hơn'),
@@ -204,8 +219,9 @@ SLIDERS = [
     ('halo', 'Chống quầng', 0.0, 1.0, 2, True, 'Giữ mép sắc, tránh viền sáng/tối quanh vật thể'),
 ]
 GROUPS = [('Ánh sáng', ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'neb_k', 'black_sigma', 'sky_target']),
-          ('Màu', ['temp', 'tint_gm', 'vibrance', 'saturation', 'cool', 'sat', 'gal_neutral', 'chroma_in']),
-          ('Tách nền', ['obj_lift', 'bg_dark', 'bg_smooth', 'faint_smooth', 'bg_keep', 'mask_blur', 'mask_pow']),
+          ('Màu', ['temp', 'tint_gm', 'vibrance', 'saturation', 'sat', 'gal_neutral', 'chroma_in']),
+          ('Ha và RGB', ['ha_gain', 'ha_hue', 'rgb_gain', 'rgb_sat', 'ha_cut']),
+          ('Nền trời', ['obj_lift', 'bg_dark', 'bg_smooth', 'faint_smooth', 'cool', 'bg_keep', 'mask_blur', 'mask_pow']),
           ('Sao', ['star_reduce', 'small_keep', 'star_scale', 'star_color', 'star_k']),
           ('Màu tinh vân', ['hsl_h', 'hsl_s', 'hsl_l']),
           ('Chi tiết', ['lc', 'lc_sigma', 'hdr', 'halo'])]
@@ -219,6 +235,7 @@ def ui_from_params(p):
     ui['halo'] = 0.0 if not p.get('lc_edge') else min(max((-2 - math.log10(p.get('lc_eps', 1e-3))) / 2, 0), 1)
     ui['flatten'] = bool(p.get('flatten', True))
     ui['hsl'] = {k: list(v) for k, v in (p.get('hsl') or {}).items()}
+    ui['ha_local'] = bool(p.get('ha_local', False))     # not a slider: galaxies split Ha by the light around
     return ui
 
 
@@ -243,7 +260,8 @@ BASE = {'neb_k': 0.25, 'sky_target': 0.0, 'sat': 1.6, 'small_keep': 1.0, 'star_s
         'mask_blur': 12, 'mask_pow': 1.0, 'tint': presets.COOL_SKY, 'flatten': True, 'lc_edge': False,
         'lc_eps': 1e-3, 'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0,
         'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'vibrance': 0.0, 'saturation': 0.0, 'obj_lift': 0.0,
-        'bg_dark': 0.0, 'bg_smooth': 0.0, 'faint_smooth': 0.0, 'black_sigma': 2.0, 'star_reduce': 0.0, 'star_color': 1.1, 'hsl': None}
+        'bg_dark': 0.0, 'bg_smooth': 0.0, 'faint_smooth': 0.0, 'black_sigma': 2.0, 'star_reduce': 0.0, 'star_color': 1.1, 'hsl': None,
+        'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_cut': 1.0, 'ha_local': False}
 
 
 def preset_params(name):
@@ -683,6 +701,18 @@ class MainWindow(QMainWindow):
         box, self.f_mode = seg(['Tự động', 'Chi tiết'])
         self.f_mode.idClicked.connect(self._set_mode)
         v.addWidget(box)
+        v.addWidget(label('Xem lớp', 'headline'))
+        box, self.f_view = seg(['Ảnh', 'Ha', 'RGB', 'Nền', 'Sao'])
+        for b, tip in zip(self.f_view.buttons(), self.VIEW_HINT):
+            b.setToolTip(tip)
+            b.setAccessibleName(f'Xem lớp {b.text()}')
+            b.setStyleSheet('min-width: 0px; padding: 0 4px;')     # five short labels share the panel width
+            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.f_view.idClicked.connect(self._set_view)
+        v.addWidget(box)
+        self.f_view_hint = label('', 'caption', wrap=True)
+        self.f_view_hint.hide()
+        v.addWidget(self.f_view_hint)
         self.f_rows = {}
         self.f_detail = []
         spec = {s[0]: s for s in SLIDERS}
@@ -691,6 +721,10 @@ class MainWindow(QMainWindow):
             v.addWidget(head)
             if all(spec[k][5] for k in keys):
                 self.f_detail.append(head)
+            if gname == 'Ha và RGB':
+                v.addWidget(label('Ha là phần đỏ của khí hydro phát sáng. RGB là phần còn lại của đối tượng: bụi, '
+                                  'tinh vân phản xạ, thân thiên hà. Hai lớp tách theo màu sao trong chính ảnh.',
+                                  'caption', wrap=True))
             if gname == 'Màu tinh vân':
                 self.f_bands = HueBands()
                 self.f_bands.bandChanged.connect(self._band_changed)
@@ -705,7 +739,7 @@ class MainWindow(QMainWindow):
                 v.addWidget(r)
                 if det:
                     self.f_detail.append(r)
-            if gname == 'Tách nền':
+            if gname == 'Nền trời':
                 self.f_flatten = QCheckBox('Làm phẳng nền')
                 self.f_flatten.toggled.connect(lambda on: self._slider_changed('flatten', on))
                 v.addWidget(self.f_flatten)
@@ -1595,6 +1629,19 @@ class MainWindow(QMainWindow):
         self._set_ui(ui)
         self._debounce.start()
 
+    VIEWS = ('final', 'ha', 'rgb', 'sky', 'stars')
+    VIEW_HINT = ('Ảnh hoàn chỉnh',
+                 'Lớp Ha: phần đỏ dư sau khi trừ ánh sáng cùng màu với sao. Đã áp thanh Ha.',
+                 'Lớp RGB: bụi, tinh vân phản xạ, OIII, thân thiên hà. Đã áp thanh RGB.',
+                 'Nền trời: vùng các thanh Nền trời chỉnh. Đối tượng được làm tối đi để dễ thấy nền.',
+                 'Lớp sao, sau các thanh Sao.')
+
+    def _set_view(self, idx):
+        self.f_view_hint.setText(self.VIEW_HINT[idx])
+        self.f_view_hint.setVisible(idx > 0)
+        self.f_status.setText('Đang cập nhật…')
+        self._request_preview()
+
     def _set_mode(self, idx):
         for w in self.f_detail:
             w.setVisible(idx == 1)
@@ -1629,7 +1676,7 @@ class MainWindow(QMainWindow):
 
     def _request_preview(self):
         if self.preview and self.preview.prev is not None:
-            self.preview.request(params_from_ui(self.ui_vals))
+            self.preview.request(params_from_ui(self.ui_vals), self.VIEWS[max(0, self.f_view.checkedId())])
 
     def _preview_ready(self, final, before, ms):
         self._last_final = final
@@ -1637,7 +1684,9 @@ class MainWindow(QMainWindow):
         self.viewer.set_images(img, getattr(self, '_before', None))
         self.viewer.set_split(self.b_split.isChecked())
         self.hist.set_image(final)
-        self.v_caption.setText(f'Xem trước {img.width()}×{img.height()} · {ms} ms')
+        vi = max(0, self.f_view.checkedId())
+        what = 'Xem trước' if vi == 0 else f"Lớp {self.f_view.button(vi).text()}"
+        self.v_caption.setText(f'{what} {img.width()}×{img.height()} · {ms} ms')
         self.f_status.setText('Bản xem trước thu nhỏ. Bấm "Render đầy đủ" để áp dụng lên ảnh gốc.')
 
     def _stop_preview(self):
