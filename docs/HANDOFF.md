@@ -144,9 +144,14 @@ VERIFIED (ảnh nửa cỡ 4140 × 2760):
   pano cân bằng). Ảnh ghép thử: bản căn theo sao có sao nét, sống núi bị nhân đôi; bản căn theo đất (bù 15,04°/giờ × hiệu
   giờ) có sống núi nét, sao thành vệt ngắn. Đúng như thiết kế trong thẻ nhớ pano-khong-dung-gps.
 
+- Tách trời / đất tự động: ở chỗ các tấm chồng nhau, đo chúng lệch nhau bao nhiêu khi căn theo sao và khi căn theo đất
+  (sao khớp khi căn theo sao, sống núi và đèn khớp khi căn theo đất). Một đường ranh chạy ngang cả pano, rồi bám vào mép
+  trời sáng / núi tối, đèn bản làng luôn ở dưới đường. Ảnh 0,05°/điểm ảnh: sao tròn, sống núi nét, không chỉnh tay.
+
 PENDING:
-- Mặt nạ trời / đất rồi hoà hai bản (ý tưởng: so độ lệch giữa các tấm chồng nhau dưới hai cách căn, chọn cách lệch ít hơn).
-- Trừ mức đen và cân màu (ảnh thử còn ám xanh vì chưa làm), cân độ sáng giữa các tấm, cỡ thật, đường chân trời
+- Tiền cảnh rất gần (đất dưới chân) bị nhoè vì thị sai: máy không xoay quanh tâm ống kính. Cần nắn cục bộ hoặc chọn một tấm.
+- Đỉnh vài ngọn núi xa còn hơi bóng đôi ở sát đường ranh.
+- Trừ mức đen và cân màu, cân độ sáng giữa các tấm, cỡ thật, đường chân trời
   (trục trung bình mới là đoán đầu, cần thanh chỉnh tay).
 - Bước pipeline và màn Nhập (nhận ra bộ pano: nhiều RAW ống rộng, phơi ngắn, khung xoay đều).
 - Ảnh nửa cỡ đang ở thư mục tạm của phiên (`scratchpad/pano/b2`); làm lại bằng `convert -debayer` của Siril rồi thu nửa.
