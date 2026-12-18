@@ -1,0 +1,199 @@
+"""Blind plate solve of very wide frames (14-24 mm lenses, 60-110 deg fields) that Siril's solver cannot do.
+
+Star-tracker style: a scale-free index of bright-star triangles (side ratios, so the focal length need only be
+known within ~12 %), image triangles from the brightest detections, a vote by how many of the 60 brightest
+detections land on a catalogue star, then a least-squares fit of rotation, focal length and radial distortion.
+No starting coordinates. Catalogue: the named-star list that ships with Siril (stars.csv, ~3600 stars to mag ~6.5).
+
+Status: research prototype for the panorama feature (feature 1); not wired into a pipeline stage yet.
+Verified on 14 frames of a Nikon Z 8 + 14 mm pano: 10 solve blind (90-120 stars, 66-106" on 8.7 um pixels,
+f 14.40 mm, about 1.5 s each); the 4 frames with bright town lights solve when guided by their neighbours
+(pano.py)."""
+import json
+import os
+import sys
+import time
+import numpy as np
+import cv2
+from scipy.spatial import cKDTree
+from scipy.optimize import least_squares
+from scipy.spatial.transform import Rotation
+
+sys.stdout.reconfigure(encoding='utf-8')
+
+
+def stars_csv():
+    """Siril's bundled named-star list, found next to siril-cli (no fixed path here)."""
+    from pathlib import Path
+    from . import tools
+    cfg = tools.load()
+    if cfg.get('siril_stars'):
+        return Path(cfg['siril_stars'])
+    cli = cfg.get('siril_cli')
+    if not cli:
+        raise RuntimeError('siril-cli not found: the bright-star list ships with Siril')
+    return Path(cli).resolve().parents[1] / 'share' / 'siril' / 'catalogue' / 'stars.csv'
+
+
+def catalogue():
+    import csv
+    with open(stars_csv(), encoding='utf-8') as fh:
+        rows = list(csv.DictReader(fh))
+    ra = np.radians([float(r['ra']) for r in rows])
+    dec = np.radians([float(r['dec']) for r in rows])
+    v = np.stack([np.cos(dec) * np.cos(ra), np.cos(dec) * np.sin(ra), np.sin(dec)], 1)
+    return v, np.array([float(r['mag']) for r in rows]), [r['name'] for r in rows]
+
+
+def detect(lum, n=150):
+    small = cv2.resize(lum, None, fx=1 / 8, fy=1 / 8, interpolation=cv2.INTER_AREA)
+    bg = cv2.resize(cv2.medianBlur(small.astype(np.float32), 5), lum.shape[::-1], interpolation=cv2.INTER_LINEAR)
+    d = lum - cv2.GaussianBlur(bg, (0, 0), 8)
+    sd = 1.4826 * np.median(np.abs(d - np.median(d)))
+    sm = cv2.GaussianBlur(d, (0, 0), 1.2)
+    peak = (sm == cv2.dilate(sm, np.ones((9, 9), np.uint8))) & (sm > 8 * sd)
+    peak[:6], peak[-7:], peak[:, :6], peak[:, -7:] = False, False, False, False
+    ys, xs = np.nonzero(peak)
+    gy, gx = np.mgrid[-4:5, -4:5]
+    win = np.stack([d[y - 4:y + 5, x - 4:x + 5] for y, x in zip(ys, xs)]).clip(0)
+    f = win.sum((1, 2)) + 1e-9
+    cx, cy = (win * gx).sum((1, 2)) / f, (win * gy).sum((1, 2)) / f
+    sxx = (win * (gx - cx[:, None, None]) ** 2).sum((1, 2)) / f
+    syy = (win * (gy - cy[:, None, None]) ** 2).sum((1, 2)) / f
+    rnd = np.maximum(sxx, syy) / np.maximum(1e-6, np.minimum(sxx, syy))
+    out = np.stack([xs + cx, ys + cy, f], 1)[rnd < 3]
+    return out[np.argsort(-out[:, 2])][:n]
+
+
+def pix2vec(xy, w, h, f, k1=0.0, k2=0.0, parity=1):
+    x, y = (xy[:, 0] - (w - 1) / 2) / f, (xy[:, 1] - (h - 1) / 2) / f
+    r2 = x * x + y * y
+    s = 1 + k1 * r2 + k2 * r2 * r2
+    v = np.stack([parity * x / s, -y / s, np.ones_like(x)], 1)     # camera: x right, y up, z forward
+    return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+
+def vec2pix(v, w, h, f, k1=0.0, k2=0.0, parity=1):
+    """inverse of pix2vec (distortion inverted by fixed-point iteration); v in camera frame, z > 0"""
+    z = np.maximum(v[:, 2], 1e-6)
+    x, y = np.clip(parity * v[:, 0] / z, -3, 3), np.clip(-v[:, 1] / z, -3, 3)
+    xd, yd = x.copy(), y.copy()
+    for _ in range(8):
+        r2 = np.minimum(xd * xd + yd * yd, 4.0)
+        s = 1 + k1 * r2 + k2 * r2 * r2
+        xd, yd = x * s, y * s
+    return np.stack([xd * f + (w - 1) / 2, yd * f + (h - 1) / 2], 1)
+
+
+def kabsch(a, b):
+    u, s, vt = np.linalg.svd(a.T @ b)
+    d = np.sign(np.linalg.det(vt.T @ u.T))
+    return vt.T @ np.diag([1, 1, d]) @ u.T
+
+
+def ang(a, b):
+    return np.arccos(np.clip((a * b).sum(-1), -1, 1))
+
+
+def sorted_tri(v, i, j, k):
+    s = np.stack([ang(v[j], v[k]), ang(v[i], v[k]), ang(v[i], v[j])], 1)     # side opposite i, j, k
+    opp = np.stack([i, j, k], 1)
+    o = np.argsort(s, 1)
+    return np.take_along_axis(s, o, 1), np.take_along_axis(opp, o, 1)
+
+
+def tri_index(cv_, max_side, min_side):
+    tree = cKDTree(cv_)
+    nbrs = tree.query_ball_point(cv_, 2 * np.sin(max_side / 2))
+    S, V = [], []
+    for i in range(len(cv_)):
+        nb = np.array([j for j in nbrs[i] if j > i], int)
+        if len(nb) < 2:
+            continue
+        a, b = np.triu_indices(len(nb), 1)
+        s, o = sorted_tri(cv_, np.full(len(a), i), nb[a], nb[b])
+        keep = (s[:, 2] <= max_side) & (s[:, 0] >= min_side)
+        S.append(s[keep])
+        V.append(o[keep])
+    S, V = np.concatenate(S), np.concatenate(V)
+    return cKDTree(np.stack([S[:, 0] / S[:, 2], S[:, 1] / S[:, 2]], 1)), S, V
+
+
+def solve_frame(xy, w, h, f0, cat, index, parities=(-1, 1), n_img=16):
+    cv_, cmag, _ = cat
+    tidx, TS, TV = index
+    full = cKDTree(cv_[cmag < 6.0])
+    fullv = cv_[cmag < 6.0]
+    best = None
+    t = time.time()
+    for parity in parities:
+        iv = pix2vec(xy, w, h, f0, parity=parity)
+        top = iv[:n_img]
+        a, b, c = np.array([(a, b, c) for a in range(n_img) for b in range(a + 1, n_img) for c in range(b + 1, n_img)]).T
+        s, o = sorted_tri(top, a, b, c)
+        ok = (s[:, 0] > np.radians(5)) & (s[:, 2] < np.radians(50)) & (np.diff(s, axis=1).min(1) > 0.03 * s[:, 2])
+        for si, oi in zip(s[ok], o[ok]):
+            key = [si[0] / si[2], si[1] / si[2]]
+            for q in tidx.query_ball_point(key, 0.008):
+                if abs(TS[q, 2] / si[2] - 1) > 0.12:          # focal length within 12 % of EXIF
+                    continue
+                R = kabsch(top[oi] * 1.0, cv_[TV[q]])
+                dd, _ = full.query(iv[:60] @ R.T, distance_upper_bound=np.radians(0.6))
+                n = int(np.isfinite(dd).sum())
+                if best is None or n > best[0]:
+                    best = (n, parity, R)
+            if best and best[0] >= 30:
+                break
+        if best and best[0] >= 30:
+            break
+    if not best:
+        return None
+    n, parity, R = best
+    # refine rotation, focal, radial distortion on all matches
+    f, k1, k2 = f0 * TS[0, 2] / TS[0, 2], 0.0, 0.0
+    for it, rad in enumerate((0.6, 0.3, 0.15, 0.08, 0.06)):
+        dd, ii = full.query(pix2vec(xy, w, h, f, k1, k2, parity) @ R.T, distance_upper_bound=np.radians(rad))
+        m = np.isfinite(dd)
+        src, dst = xy[m], fullv[ii[m]]
+
+        def res(p):
+            Rm = Rotation.from_rotvec(p[:3]).as_matrix() @ R
+            return (pix2vec(src, w, h, p[3], p[4], p[5], parity) @ Rm.T - dst).ravel()
+
+        sol = least_squares(res, [0, 0, 0, f, k1, k2], loss='soft_l1', f_scale=np.radians(0.03))
+        R = Rotation.from_rotvec(sol.x[:3]).as_matrix() @ R
+        f, k1, k2 = sol.x[3:]
+    r = np.degrees(np.linalg.norm(res(np.r_[0, 0, 0, f, k1, k2]).reshape(-1, 3), axis=1)) * 3600
+    c = R @ np.array([0, 0, 1.0])
+    return {'R': R.tolist(), 'f': float(f), 'k1': float(k1), 'k2': float(k2), 'parity': parity, 'stars': int(m.sum()),
+            'resid_arcsec': float(np.median(r)), 'ra': float(np.degrees(np.arctan2(c[1], c[0])) % 360),
+            'dec': float(np.degrees(np.arcsin(c[2]))), 'votes': n, 'seconds': round(time.time() - t, 1)}
+
+
+def build_index():
+    cat = catalogue()
+    br = cat[1] < 3.5
+    tree, S, V = tri_index(cat[0][br], np.radians(50), np.radians(5))
+    return cat, (tree, S, np.nonzero(br)[0][V])       # triangle vertices as full-catalogue indices
+
+
+if __name__ == '__main__':
+    # python -m astrostudio.widesolve <folder of half-size .npy frames> [names...] -> <folder>/solve.json
+    d = sys.argv[1]
+    names = sorted(x[:-4] for x in os.listdir(d) if x.endswith('.npy'))
+    if len(sys.argv) > 2:
+        names = [n for n in names if n in sys.argv[2:]]
+    t = time.time()
+    cat, index = build_index()
+    print(f'index: {len(index[1])} triangles in {time.time() - t:.1f}s', flush=True)
+    out = {}
+    for name in names:
+        a = np.load(os.path.join(d, name + '.npy')).astype(np.float32)
+        lum = a.mean(2)
+        h, w = lum.shape
+        xy = detect(lum)
+        sol = solve_frame(xy[:, :2], w, h, 14.0 / (4.35e-3 * 2), cat, index)
+        out[name] = sol
+        print(name, 'no solution' if not sol else
+              f"RA {sol['ra']:.1f} Dec {sol['dec']:+.1f}, {sol['stars']} stars, {sol['resid_arcsec']:.0f}\"", flush=True)
+    json.dump(out, open(os.path.join(d, 'solve.json'), 'w'), indent=1)

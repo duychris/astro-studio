@@ -62,6 +62,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `project.py` | `project.json`, cache từng bước, chạy tiếp. Khoá cache = khoá bước trước + tên bước + tham số + `version` |
 | `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `sharpen`, `denoise`, `starnet`, `flatten_bg`, `finish`, `export` |
 | `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có |
+| `widesolve.py`, `pano.py` | Pano Milky Way (đang làm, chưa vào pipeline): định vị sao khung rất rộng không cần toạ độ, tách lượt chụp, ghép trời theo sao và đất theo hiệu giờ chụp |
 | `stages_wcs.py`, `wcsalign.py` | Bước `combine` với `align: wcs`: ghép stack từ mọi máy, mọi đêm theo plate solve. Chiếu lên một lưới pixel, độ sáng và màu cân theo sao, chênh lệch nền khớp trên vùng trời trống |
 | `camera.py`, `scan.py` | Đọc EXIF, nhận loại frame, quét thư mục nhập |
 | `background.py` | Gỡ nền tự viết, cách `astro` của bước `bge` (thay GraXpert; dự án cũ dùng GraXpert vẫn chạy) |

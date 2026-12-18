@@ -129,3 +129,24 @@ VERIFIED:
 PENDING:
 - Ảnh chụp kính lọc dual-band (Ha + OIII) chưa thử: khi đó nên tách thẳng theo kênh thay vì R − k·G.
 - Có thể thêm: xuất từng lớp ra TIF riêng để chỉnh trong Photoshop.
+
+## Nhánh `feature/pano`: pano Milky Way (tính năng 1, đang làm)
+
+Làm ở worktree `.claude/worktrees/pano`. Chưa gộp, chưa đẩy. Bộ thử của chủ dự án:
+`C:\Users\admin\Downloads\TX-20261218T111133Z-1-001\TX` (14 NEF, Nikon Z 8, 14 mm f/2.8, 20 s, ISO 6400, máy dựng dọc,
+2 lượt × 7 tấm, bước xoay 15°, chụp 6,5 phút, hướng đông nam → nam, sống lưng núi và biển mây).
+
+VERIFIED (ảnh nửa cỡ 4140 × 2760):
+- Siril `platesolve` không giải được khung 14 mm (trường nhìn hơn 100°), kể cả khi đoán toạ độ. `widesolve.py` tự giải
+  không cần toạ độ: 10/14 tấm trong khoảng 1,5 s mỗi tấm (90–120 sao, sai số 66–106″ trên pixel 128″, tiêu cự 14,40 mm,
+  ảnh bị lật gương so với trời). 4 tấm có đèn bản làng sáng giải được khi đoán hướng theo hai tấm cạnh trong cùng lượt.
+- `pano.py`: hai lượt tách theo khoảng nghỉ; trục xoay của từng lượt đo được (hai trục lệch nhau 16°, nên không phải đầu
+  pano cân bằng). Ảnh ghép thử: bản căn theo sao có sao nét, sống núi bị nhân đôi; bản căn theo đất (bù 15,04°/giờ × hiệu
+  giờ) có sống núi nét, sao thành vệt ngắn. Đúng như thiết kế trong thẻ nhớ pano-khong-dung-gps.
+
+PENDING:
+- Mặt nạ trời / đất rồi hoà hai bản (ý tưởng: so độ lệch giữa các tấm chồng nhau dưới hai cách căn, chọn cách lệch ít hơn).
+- Trừ mức đen và cân màu (ảnh thử còn ám xanh vì chưa làm), cân độ sáng giữa các tấm, cỡ thật, đường chân trời
+  (trục trung bình mới là đoán đầu, cần thanh chỉnh tay).
+- Bước pipeline và màn Nhập (nhận ra bộ pano: nhiều RAW ống rộng, phơi ngắn, khung xoay đều).
+- Ảnh nửa cỡ đang ở thư mục tạm của phiên (`scratchpad/pano/b2`); làm lại bằng `convert -debayer` của Siril rồi thu nửa.
