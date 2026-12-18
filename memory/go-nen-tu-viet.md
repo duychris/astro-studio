@@ -9,7 +9,8 @@ metadata:
 ---
 
 Chủ dự án bảo (2026-12-18): "Làm gỡ nền tự viết thay GraXpert". Code ở `astrostudio/background.py`, gọi qua `bge` với
-`method: astro`. Mặc định của dự án mới vẫn là `subsky` cho tới khi chủ dự án chọn khác.
+`method: astro`. Chủ dự án chốt (2026-12-18): dự án mới **giữ mặc định `subsky`**; `astro` chỉ là lựa chọn ở trang
+Màu & nền. Không tự đổi mặc định khi chưa hỏi lại.
 
 **Why:** bớt một công cụ ngoài (GraXpert chưa kiểm giấy phép để đóng vào bộ cài), chạy vài giây thay vì vài phút,
 và gỡ được tối góc + nền cong mà `subsky` bậc 1 bỏ sót (ảnh máy ảnh không có flat).

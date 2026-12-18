@@ -48,8 +48,8 @@ PENDING:
   - Ảnh chụp offscreen trang Màu & nền đúng ở cả hai cách. `gate/run_gate.py` nhanh PASS.
 - Lưu ý: ảnh Orion A7 còn một quầng mờ quanh M42 mà GraXpert xoá. Chưa rõ đó là bụi thật hay nền sót; nếu chủ dự án
   thấy là nền sót thì cần mặt nền theo sát hơn ở vùng vật thể lớn.
-- PENDING: hỏi chủ dự án có đổi mặc định dự án mới sang `astro` không (`presets.linear_chain` đang do phiên khác sửa);
-  chủ dự án xem ảnh so sánh và nói quầng quanh M42 trên Orion A7 là bụi thật hay nền sót.
+- Chủ dự án chốt: dự án mới giữ mặc định `subsky`, không đổi `presets.linear_chain`.
+- PENDING: chủ dự án xem ảnh so sánh và nói quầng quanh M42 trên Orion A7 là bụi thật hay nền sót.
 
 ## Chưa kiểm
 
