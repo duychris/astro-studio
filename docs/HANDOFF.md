@@ -34,7 +34,7 @@ PENDING:
 - Hỏi chủ dự án: có tải OpenVINO cho Intel không (cần tải, **hỏi trước**); có viết lại bằng Rust không
   (khuyên không: suy luận ONNX chiếm 99,5 % thời gian, phần Python chỉ khoảng 2 giây).
 
-## Đang dở: gỡ nền tự viết thay GraXpert (Claude, phiên "Tự phát triển Pixinsight", chưa commit)
+## Đang dở: gỡ nền tự viết thay GraXpert (Claude, phiên "Tự phát triển Pixinsight", commit 27340e4)
 
 - Đã làm: `astrostudio/background.py` (mới; cách làm và bẫy ở [memory/go-nen-tu-viet.md](../memory/go-nen-tu-viet.md));
   `stages.py` chỉ phần `_bge_astro` và `st_bge` (method `astro`); `gui/app.py` chỉ ô chọn cách gỡ nền ở trang Màu & nền
@@ -48,9 +48,8 @@ PENDING:
   - Ảnh chụp offscreen trang Màu & nền đúng ở cả hai cách. `gate/run_gate.py` nhanh PASS.
 - Lưu ý: ảnh Orion A7 còn một quầng mờ quanh M42 mà GraXpert xoá. Chưa rõ đó là bụi thật hay nền sót; nếu chủ dự án
   thấy là nền sót thì cần mặt nền theo sát hơn ở vùng vật thể lớn.
-- PENDING: commit (cây làm việc giờ chỉ còn phần của phiên này). Dòng mục lục của thẻ đã vào commit daf72f5 của
-  phiên khác, nên phải commit kèm `memory/go-nen-tu-viet.md` để link không gãy;
-  hỏi chủ dự án có đổi mặc định dự án mới sang `astro` không (`presets.linear_chain` đang do phiên khác sửa).
+- PENDING: hỏi chủ dự án có đổi mặc định dự án mới sang `astro` không (`presets.linear_chain` đang do phiên khác sửa);
+  chủ dự án xem ảnh so sánh và nói quầng quanh M42 trên Orion A7 là bụi thật hay nền sót.
 
 ## Chưa kiểm
 
