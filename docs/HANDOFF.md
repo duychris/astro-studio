@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-18, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Đang dở: tăng tốc làm nét / khử nhiễu (Claude, đã commit 2026-12-18, còn vài việc đo)
+## Tăng tốc làm nét / khử nhiễu (Claude, 2026-12-18: xong, còn chờ chủ dự án quyết hai việc)
 
 Đã làm (chi tiết xem [memory/ai-cpu-hay-card.md](../memory/ai-cpu-hay-card.md)):
 - Tham số `device` cho `sharpen` và `denoise`. Không có khoá thì là `auto` (cũ: dùng card, tức Intel UHD qua DirectML).
@@ -10,27 +10,32 @@ Cập nhật: 2026-12-18, Claude. Ghi đè file này khi trạng thái đổi; l
   `astrostudio_device.json` trong thư mục model. Dự án mới dùng `fastest`; dự án cũ và gate giữ `auto`.
   Đổi sang CPU thì M31 lệch tối đa 324/65535 ở vài điểm nhiễu nền (mắt không thấy), nên không đổi mặc định của dự án cũ.
 - `lite: true` (nút Đẹp/Nhanh) dùng bản AI nhẹ. Model đơn sắc nhẹ được tự xuất sang ONNX ở lần chạy đầu.
+  Chủ dự án chốt 2026-12-18: "dùng Nhanh là đủ", nên dự án mới mặc định `lite: true`. Dự án cũ không có khoá nên vẫn
+  dùng bản đầy đủ; muốn đổi thì bấm Nhanh ở trang Chạy.
 - `off: true` tắt hẳn bước AI: ảnh đi thẳng sang bước sau.
 - Trang Chạy: ô bật/tắt "Làm nét AI" / "Khử nhiễu AI", cảnh báo thời gian dự kiến theo phần cứng
   (`astrostudio/aispeed.py`: đọc tên CPU/card, số luồng, thời gian đo một ô, cỡ ảnh lấy từ FITS của bước trước).
-- Gate có 3 luật mới (`device` của dự án mới, `auto` giữ như cũ, `off` cho ảnh đi qua). Patch vendor đã tạo lại và kiểm.
+- Gate có 4 luật mới (`device` và `lite` của dự án mới, `auto` giữ như cũ, `off` cho ảnh đi qua). Patch vendor đã tạo
+  lại và kiểm. Chuỗi trong gate lấy từ `gate/*.json` cố định, nên đổi mẫu dự án mới không đụng ảnh đã duyệt.
 
 VERIFIED: gate nhanh PASS (M31 và Orion lệch 0); M31 chạy với card cho kết quả trùng ảnh đã duyệt (lệch 0);
-ảnh chụp offscreen trang Chạy (bật, tắt, Nhanh) đúng; 3 luật gate PASS sau khi thêm `off`.
+ảnh chụp offscreen trang Chạy (bật, tắt, Nhanh) đúng; 4 luật gate mới PASS.
 
 Số đo (i9-10880H, 16 luồng, Intel UHD):
 
 | Bước | M42 Dwarf 8 MP: card → CPU | D600 24 MP: CPU |
 |---|---|---|
 | Làm nét | 231 → 187 giây | 546 giây |
-| Khử nhiễu | 636 → 437 giây (bản nhẹ: khoảng 2,5 lần nhanh hơn) | 1577 giây* |
-| Cả chuỗi D600 | | 2467 giây, ra `M42_D600\output\final*` |
+| Khử nhiễu Đẹp | 636 → 437 giây | 1577 giây* |
+| Khử nhiễu Nhanh (`lite`) | | 524 giây (app báo trước khoảng 9 phút) |
+| Cả chuỗi D600 | | Đẹp 2467 giây; Nhanh 2467 − 1577 + 524 ≈ 1414 giây |
 
 \* Hai phiên khác chạy việc nặng từ 18:15 đến 18:28 trong lúc đo, nên con số thật có thể nhỏ hơn.
 
+D600 Đẹp và Nhanh (VERIFIED 2026-12-18): xem 100 % ở lõi M42, vùng tinh vân mờ và nền trời thì như nhau; lệch trung bình
+0,4/255, 0,07 % số điểm lệch quá 5/255. Ảnh ở `M42_D600\output\final.jpg` và `final_nhanh.jpg`; dự án đã trả về bản Đẹp.
+
 PENDING:
-- Đo chế độ Nhanh trên D600: đặt `lite: true` cho denoise và đổi tên xuất thành `final_nhanh` để không ghi đè, rồi chạy từ denoise.
-- Chạy lại `gate/run_gate.py --full` với code cuối (dự kiến PASS vì gate dùng `auto`).
 - Hỏi chủ dự án: có tải OpenVINO cho Intel không (cần tải, **hỏi trước**); có viết lại bằng Rust không
   (khuyên không: suy luận ONNX chiếm 99,5 % thời gian, phần Python chỉ khoảng 2 giây).
 
@@ -62,7 +67,7 @@ PENDING:
 - Chạy trọn bộ RAW máy ảnh có bước `flatten_bg`: VERIFIED 2026-12-18. 7 file NEF (Nikon D600, M42) ở
   `C:\Users\admin\SynologyDrive\Pictures\drive-download-20261217T105230Z-1-001` chạy hết 11 bước, 2467 giây, ra
   `C:\Users\admin\Pictures\AstroStudio\M42_D600\output\final*`. Chủ dự án chưa xem ảnh.
-- `gate/run_gate.py --full` ở thư mục mới: chưa chạy. Bản nhanh: VERIFIED, M31 và Orion khớp 100 %.
+- `gate/run_gate.py --full`: VERIFIED 2026-12-18 trên main 363d90e (cộng phần chưa commit lúc đó): m31_fast, Orion, m31_full đều lệch 0/65535.
 - Chờ chủ dự án chấm ảnh: `M42_Astro_v2` và `Orion_A7_v2` trong `C:\Users\admin\Pictures\AstroStudio\<dự án>\output`.
 
 ## Đã xong (VERIFIED)

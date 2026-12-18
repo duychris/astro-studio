@@ -20,7 +20,9 @@ như ảnh đã duyệt); mẫu dự án mới ghi `fastest`. Bản nhẹ (`lite
 
 Lựa chọn của `fastest` được nhớ trong `%LOCALAPPDATA%\siril\cosmic_clarity\astrostudio_device.json`. Xoá file để đo lại.
 File này cũng là nguồn số cho cảnh báo thời gian ở trang Chạy (`aispeed.estimate`: giây mỗi ô × 2 lượt × số ô × 1,15).
-`off: true` tắt hẳn bước AI. `off` và `lite` chỉ ghi khoá khi bật, nên bỏ đi thì cache cũ dùng lại được.
+Bản nhẹ trên ảnh 24 MP (D600, CPU): 524 giây so với 1577 giây của bản đầy đủ, xem 100 % không khác; ước tính của app
+(9 phút) khớp số đo. Chủ dự án chốt 2026-12-18 "dùng Nhanh là đủ": dự án mới mặc định `lite: true`, dự án cũ
+giữ bản đầy đủ. `off: true` tắt hẳn bước AI. `off` và `lite` chỉ ghi khoá khi bật, nên bỏ đi thì cache cũ dùng lại được.
 
 **Why:** gate `--full` chỉ cho lệch 2/65535, và luật là ảnh đã duyệt không đổi.
 **How to apply:** muốn tăng tốc AI thì đo trên cả ảnh, chạy một mình. Số cũ 457/1098 giây của M42 bị đội gấp đôi vì

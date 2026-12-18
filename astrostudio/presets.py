@@ -52,9 +52,11 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset='nebula'):
         {'stage': 'bge', 'params': {'method': bge}},
         {'stage': 'solve', 'params': {}},
         {'stage': 'spcc', 'params': spcc},
-        # 'fastest': CPU or GPU, whichever is quicker here (see stages._cc_device); old projects keep 'auto'
+        # 'fastest': CPU or GPU, whichever is quicker here (see stages._cc_device); old projects keep 'auto'.
+        # 'lite' ("Nhanh"): the light denoise network; the owner chose it for new projects (24 MP: 524 s instead of
+        # 1577 s, no visible difference at 100 %). Old projects have no key and keep the full network.
         {'stage': 'sharpen', 'params': {'stellar': 0.4, 'nonstellar': 0.55, 'device': 'fastest'}},
-        {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full', 'device': 'fastest'}},
+        {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full', 'device': 'fastest', 'lite': True}},
         {'stage': 'starnet', 'params': {}},
         {'stage': 'finish', 'params': {'preset': preset}},
         {'stage': 'export', 'params': {'name': 'final'}},

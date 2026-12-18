@@ -50,6 +50,8 @@ def rules():
     ai = [s for s in t('linear', linear='x') if s['stage'] in ('sharpen', 'denoise')]
     check('new projects take the faster AI device', len(ai) == 2 and all(s['params'].get('device') == 'fastest' for s in ai))
     check('AI steps without "device" run as before (GPU when there is one)', stages._cc_device('auto') == '')
+    check('new projects denoise with the light network ("Nhanh")',
+          any(s['stage'] == 'denoise' and s['params'].get('lite') is True for s in ai))
     ctx = stages.Context(root=None, work=None, tools={}, siril=None, log=lambda *_: None)
     check('a switched-off AI step passes the image on unchanged',
           all(stages.REGISTRY[s](ctx, {'off': True}, {'linear': 'x.fits'}) == {} for s in ('sharpen', 'denoise')))
