@@ -79,4 +79,6 @@ nếu chỉ ảnh hưởng nửa sau thì thêm cả vào `POST_KEYS` để xem 
 - `git pull` và xem `git status` trước khi sửa. Thấy thay đổi không phải của mình thì để yên và báo.
 - Xong một đợt: cập nhật `docs/CHANGELOG.md` và `docs/HANDOFF.md`. Bài học dùng lại được thì ghi thẻ trong `memory/`
   kèm một dòng trong `memory/MEMORY.md`. Kho nhớ duy nhất của dự án là `memory/` trong repo này.
+  Trên PC Windows của chủ dự án, bộ nhớ tự động của Claude đã nối (junction) vào đúng thư mục này; máy khác xem cách nối ở
+  README của repo `skyradar-memory`. Không xoá hay dời thư mục repo khi đang nối.
 - Đẩy code lên GitHub không phải phát hành. Làm bộ cài, đưa công khai hay đổi repo sang public đều cần chủ dự án đồng ý.

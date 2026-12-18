@@ -32,7 +32,8 @@ class Siril:
         pfile.unlink(missing_ok=True)
         env = dict(os.environ, ASTROSTUDIO_PROGRESS=str(pfile))
         p = subprocess.Popen([self.exe, '-d', str(workdir), '-s', name], stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', env=env)
+                             stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', env=env,
+                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))  # no black window under pythonw
         last = [None, -10]
         stop = threading.Event()
 
