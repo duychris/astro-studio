@@ -11,6 +11,10 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
 - [Gate và cache](gate-va-cache.md) — ảnh đã duyệt không đổi, khi nào tăng version
 - [Bẫy Siril và AI](bay-siril-va-ai.md) — tiến trình, 16-bit, đường dẫn dài, tiến trình con
+- [Pano không dùng GPS](pano-khong-dung-gps.md) — ghép bằng plate solve và hiệu giờ chụp
+- [Ghép stack khác máy](ghep-stack-khac-may.md) — gain theo sao, nền theo trời trống
+- [Tách Ha và RGB](tach-ha-rgb.md) — Ha = đỏ dư so với màu sao; thiên hà so với màu quanh nó
 - [Miễn phí, mở mã nguồn](mien-phi-ma-nguon-mo.md) — GPL-3.0-or-later, thư viện mới phải hợp GPL
 - [Nhập hai chế độ](nhap-hai-che-do.md) — Mở ảnh (FITS đã stack) và Stack (ảnh thô)
 - [AI chạy CPU hay card](ai-cpu-hay-card.md) — CPU nhanh hơn Intel UHD; đổi máy chạy là đổi ảnh M31, nên dự án cũ giữ auto
+- [Gỡ nền tự viết](go-nen-tu-viet.md) — cách astro thay GraXpert; ngưỡng đo một lần, không lặp với mặt nền mềm
