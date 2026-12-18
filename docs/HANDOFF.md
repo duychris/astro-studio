@@ -155,3 +155,20 @@ PENDING:
   (trục trung bình mới là đoán đầu, cần thanh chỉnh tay).
 - Bước pipeline và màn Nhập (nhận ra bộ pano: nhiều RAW ống rộng, phơi ngắn, khung xoay đều).
 - Ảnh nửa cỡ đang ở thư mục tạm của phiên (`scratchpad/pano/b2`); làm lại bằng `convert -debayer` của Siril rồi thu nửa.
+
+### Đưa pano vào app (chủ dự án chốt 2026-12-18, CHƯA LÀM: hết lượt dùng giữa chừng)
+
+Kế hoạch đã chốt sau khi đọc code, phiên sau làm theo:
+1. `pano.py` thành thư viện (bỏ `sys.argv`): giải từng tấm + giải theo tấm cạnh, tách lượt, trục xoay, lưới az/alt,
+   lượt thô 0,1°/px (đường ranh trời/đất như hiện tại), lượt mịn từ FITS cỡ thật theo khối hàng, chỉ trong khung từng tấm.
+2. `stages_pano.py`: bước `pano` (Siril `convert -debayer` với `bits=16`, giờ chụp lấy từ EXIF, tiêu cự từ EXIF +
+   `camera.pixel_size`; tham số `res` = 0,6 độ phân giải gốc, `crop` = 'fill' hình chữ nhật phủ kín; ghi `pano.fits`,
+   `sky_mask.fits`, `pano_info.json`; log `%% NN` cho thanh tiến trình; xoá FITS tạm khi xong). Thêm `sky_mask` vào
+   `FILE_KEYS`. Bước `pano_finish` dùng module mới `nightscape.py` (cân trắng theo sao, nền trời trung tính, giảm quầng,
+   sáng trời / sáng đất riêng, tông trời lạnh theo gu). Mẫu `presets.template('pano')` = pano → denoise (lite) → pano_finish → export.
+3. Quét thư mục: `scan` đánh dấu bộ pano khi tiêu cự ≤ 35 mm và ảnh xem trước nhúng của các tấm liền nhau lệch nhau (> 8 % chiều ngang).
+4. Màn Nhập (Stack): ô "Ghép pano" tự tích khi nhận ra; tích thì ẩn đối tượng / pixel / loại ảnh. `STAGE_NAMES`, `STAGE_WEIGHT`,
+   thanh bước (QC = `pano`, Màu & nền tắt, Hoàn thiện = `pano_finish`).
+5. Hoàn thiện: bảng thanh riêng cho pano (sáng trời, sáng đất, tương phản, điểm đen, nhiệt độ, sắc, bão hoà, tông lạnh,
+   giảm quầng) + xem "Đường chân trời"; `PreviewThread` nhận `PanoPreview`. QC: bảng từng tấm (lượt, số sao, sai số).
+6. Chạy thử 14 NEF trong app, gate, chụp màn hình thật, CHANGELOG, commit trên `feature/pano`.
