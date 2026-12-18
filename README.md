@@ -60,3 +60,7 @@ tham chiếu được dùng lại.
 ## Kiểm trước khi commit
 
 `& $py -s gate/run_gate.py` dựng lại M31 và Orion đã duyệt rồi so từng pixel. Chi tiết: [gate/README.md](gate/README.md).
+
+## Giấy phép
+
+Astro Studio miễn phí và mở mã nguồn theo [GPL-3.0-or-later](LICENSE). Phần mềm của bên khác: [THIRD_PARTY.md](THIRD_PARTY.md).

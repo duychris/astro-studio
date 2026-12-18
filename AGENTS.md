@@ -34,6 +34,8 @@ Người dùng cuối không cần biết các công cụ đó.
 8. Nói đúng trạng thái: VERIFIED (đã chạy và xem), COMPLETED_UNVERIFIED, PENDING, ASSUMPTION.
 9. Giao diện: theo `docs/design-v0.2.md`, chữ tiếng Việt, và phải xem ảnh chụp màn hình thật trước khi báo xong.
    App chỉ có giao diện tối (chủ ý: nền xám trung tính để chấm màu ảnh), nên không kiểm bản sáng.
+10. **Code theo GPL-3.0-or-later** (`LICENSE`). Thư viện mới phải hợp GPL-3 (MIT, BSD, Apache-2.0, LGPL, GPL);
+    gặp giấy phép khác hoặc "cấm thương mại" thì hỏi trước. Ghi vào `THIRD_PARTY.md`.
 
 ## 3. Chạy
 

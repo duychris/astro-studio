@@ -11,3 +11,4 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
 - [Gate và cache](gate-va-cache.md) — ảnh đã duyệt không đổi, khi nào tăng version
 - [Bẫy Siril và AI](bay-siril-va-ai.md) — tiến trình, 16-bit, đường dẫn dài, tiến trình con
+- [Miễn phí, mở mã nguồn](mien-phi-ma-nguon-mo.md) — GPL-3.0-or-later, thư viện mới phải hợp GPL
