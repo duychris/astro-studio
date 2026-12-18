@@ -1,0 +1,26 @@
+__pycache__/
+*.pyc
+.venv/
+# dữ liệu và kết quả nặng: chỉ ở máy chủ dự án
+runs/
+gate/data/
+gate/shots/
+*.fit
+*.fits
+*.fts
+*.tif
+*.tiff
+*.nef
+*.arw
+*.cr2
+*.cr3
+*.dng
+*.onnx
+*.pth
+*.dat
+*.bz2
+*.log
+# bí mật
+.env
+*.key
+*.pem

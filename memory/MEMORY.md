@@ -1,0 +1,13 @@
+# Mục lục trí nhớ — Astro Studio
+
+Kho nhớ chính thức của dự án, dùng chung cho mọi agent. Mỗi thẻ một ý; thêm thẻ thì thêm một dòng ở đây.
+Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi ở đây.
+
+- [Tự làm hết trừ đăng nhập](do-it-yourself-except-login.md) — kể cả bấm GUI
+- [Gu ảnh của chủ dự án](gu-anh-cua-chu-du-an.md) — nền sáng xanh lạnh, ít sao nhỏ, SPCC
+- [Máy ảnh trước](camera-first.md) — Dwarf/Seestar chỉ là tuỳ chọn
+- [File trên máy trước](local-files-first.md) — không tối ưu cho NAS, không dùng ổ Z:
+- [Bộ cài kèm công cụ](phat-hanh-bo-cai.md) — đích phát hành, test trên công cụ đã cài trước
+- [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
+- [Gate và cache](gate-va-cache.md) — ảnh đã duyệt không đổi, khi nào tăng version
+- [Bẫy Siril và AI](bay-siril-va-ai.md) — tiến trình, 16-bit, đường dẫn dài, tiến trình con

@@ -1,0 +1,82 @@
+# AGENTS.md — Astro Studio
+
+> Nguồn sự thật cho mọi agent (Claude, Codex, Gemini). Đổi kiến trúc hay quy trình thì sửa file này luôn.
+> Cập nhật: 2026-12-18.
+
+## 0. Đây là gì
+
+App Windows (Python + PyQt6) xử lý ảnh thiên văn từ RAW đến ảnh hoàn thiện. App tự gọi Siril, Cosmic Clarity,
+StarNet2 và GraXpert; phần hoàn thiện (kéo giãn, màu, nền trời, sao) là code Python riêng.
+Người dùng cuối không cần biết các công cụ đó.
+
+**Chủ dự án** chụp ảnh thiên văn, quyết định sản phẩm và gu ảnh; agent lo toàn bộ kỹ thuật.
+- Trả lời bằng **tiếng Việt**, ngắn, dễ hiểu, không bắt đọc code.
+- **Tự làm mọi bước, kể cả bấm GUI.** Chỉ nhờ chủ dự án khi cần đăng nhập.
+
+## 1. Đọc gì trước
+
+1. File này.
+2. [docs/HANDOFF.md](docs/HANDOFF.md): việc đang dở, đã kiểm gì, chưa kiểm gì.
+3. [memory/MEMORY.md](memory/MEMORY.md): mục lục quyết định, gu ảnh, bẫy đã gặp. Chỉ mở thẻ liên quan.
+4. Khi sửa giao diện: [docs/design-v0.2.md](docs/design-v0.2.md). Khi bàn hướng đi: [docs/roadmap.md](docs/roadmap.md).
+
+## 2. Luật cứng
+
+1. **Không di chuyển, đổi tên hay ghi đè file ảnh gốc.** Xuất bản mới thì đặt tên `_v2`, `_v3`, giữ bản cũ.
+2. **Ảnh đã duyệt không được đổi.** Sửa engine xong phải chạy `gate/run_gate.py`. M31 phải khớp từng pixel.
+   Tham số mới phải có mặc định = không đổi gì.
+3. **Không tăng `version` của một bước nếu kết quả mặc định không đổi.** Tăng `version` làm mọi dự án cũ phải chạy
+   lại từ bước đó; riêng làm nét + khử nhiễu mất 20–60 phút. Ngược lại, nếu kết quả đổi thì bắt buộc tăng.
+4. **Xin phép trước khi tải bất cứ thứ gì**: nêu tên file, nguồn, dung lượng.
+5. **Không ghi cứng đường dẫn công cụ.** Mọi đường dẫn đi qua `tools.py`, để sau này thay bằng bản đi kèm bộ cài.
+6. **Chỉ dừng tiến trình do mình mở.** Agent khác có thể đang chạy Python/Siril trên cùng máy.
+7. **Không commit** ảnh, FITS, model AI, log, mật khẩu hay khoá. `git add` từng file; cấm `git add -A`, reset cứng, force-push.
+8. Nói đúng trạng thái: VERIFIED (đã chạy và xem), COMPLETED_UNVERIFIED, PENDING, ASSUMPTION.
+9. Giao diện: theo `docs/design-v0.2.md`, chữ tiếng Việt, và phải xem ảnh chụp màn hình thật trước khi báo xong.
+   App chỉ có giao diện tối (chủ ý: nền xám trung tính để chấm màu ảnh), nên không kiểm bản sáng.
+
+## 3. Chạy
+
+```powershell
+$py = "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe"
+& $py -s -m astrostudio tools          # kiểm công cụ
+& $py -s -m astrostudio gui            # mở app (hoặc nhấp đúp "Astro Studio.cmd")
+& $py -s gate/run_gate.py              # kiểm trước khi commit, khoảng 2 phút
+& $py -s gate/run_gate.py --full       # thêm cả chuỗi M31 có AI, hơn 12 phút
+```
+
+Chạy từ thư mục gốc của repo. Phải có `-s` để không dính gói Python của người dùng.
+Không có `gate/data/` (máy khác) thì gate chỉ chạy phần luật; xem [gate/README.md](gate/README.md).
+Cài máy mới: [setup/README.md](setup/README.md).
+
+## 4. Kiến trúc
+
+Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py` → công cụ ngoài qua `siril.py`.
+
+| File | Vai trò |
+|---|---|
+| `cli.py` | Lệnh `new`, `run`, `status`, `finish`, `gui`, `tools` |
+| `project.py` | `project.json`, cache từng bước, chạy tiếp. Khoá cache = khoá bước trước + tên bước + tham số + `version` |
+| `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `sharpen`, `denoise`, `starnet`, `flatten_bg`, `finish`, `export` |
+| `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có |
+| `camera.py`, `scan.py` | Đọc EXIF, nhận loại frame, quét thư mục nhập |
+| `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |
+| `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`) và mẫu chuỗi bước |
+| `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu |
+| `siril.py` | Chạy siril-cli, đọc % tiến trình qua file `progress.txt` |
+| `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là Siril/AI dừng theo |
+| `gui/` | `app.py` (cửa sổ), `widgets.py`, `theme.py` (màu, chữ) |
+| `vendor/` | Cosmic Clarity bản vá (GPL-3.0); chỗ vá nằm trong `vendor/astrostudio.patch` |
+
+**Thêm một bước:** viết hàm có `@stage('ten')` trong `stages.py`, thêm vào mẫu ở `presets.py`, rồi vào
+`STAGE_NAMES`, `STAGE_WEIGHT` và nhóm trạng thái trong `gui/app.py`.
+**Thêm một thanh trượt:** thêm vào `finishing.DEFAULTS` (mặc định = không đổi gì), thêm `SliderRow` trong `gui/app.py`;
+nếu chỉ ảnh hưởng nửa sau thì thêm cả vào `POST_KEYS` để xem trước nhanh.
+
+## 5. Làm chung nhiều agent
+
+- Commit có tiền tố `[Claude]`, `[Codex]` hoặc `[Gemini]`. Nhánh `main` phải luôn qua gate; việc lớn làm nhánh riêng.
+- `git pull` và xem `git status` trước khi sửa. Thấy thay đổi không phải của mình thì để yên và báo.
+- Xong một đợt: cập nhật `docs/CHANGELOG.md` và `docs/HANDOFF.md`. Bài học dùng lại được thì ghi thẻ trong `memory/`
+  kèm một dòng trong `memory/MEMORY.md`. Kho nhớ duy nhất của dự án là `memory/` trong repo này.
+- Đẩy code lên GitHub không phải phát hành. Làm bộ cài, đưa công khai hay đổi repo sang public đều cần chủ dự án đồng ý.

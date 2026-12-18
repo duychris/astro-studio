@@ -1,0 +1,81 @@
+"""Finishing presets (values the user approved) and pipeline templates."""
+
+# new projects: weigh thin stack borders by their real depth and crop them away
+COMBINE = {'edge_depth': True, 'coverage': 0.65}
+
+COOL_SKY = [1.04, 0.97, 1.18]    # user taste: bright, cool blue-magenta sky
+
+FINISH = {
+    # approved Orion (Nikon D600): emission nebula, bright cool sky, big stars kept
+    'nebula': {'neb_k': 0.25, 'star_k': 0.08, 'sat': 1.9, 'star_scale': 0.9, 'small_keep': 0.3,
+               'bg_keep': 0.45, 'tint': COOL_SKY},
+    # approved M31 (Dwarf 3): galaxy, local contrast for dust lanes, core HDR
+    'galaxy': {'neb_k': 0.32, 'star_k': 0.08, 'sat': 3.2, 'star_scale': 0.9, 'small_keep': 0.3,
+               'bg_keep': 0.45, 'tint': COOL_SKY, 'flatten': False, 'mask_blur': 30, 'mask_pow': 2.5,
+               'lc': 1.0, 'lc_sigma': 20, 'hdr': 0.5, 'gal_neutral': 0.7, 'lc_presmooth': 2.5,
+               'sky_target': 0.17, 'chroma_in': 4},
+}
+
+
+# finishing values that suit a flattened sky: its noise is tiny, so the normal black point would clip dark clouds
+FLAT_SKY_FINISH = {'black_sigma': 8, 'faint_smooth': 0.8, 'bg_smooth': 0.5, 'sky_target': 0.17}
+
+
+def set_flatten(pipeline, on):
+    """Add or remove the 'flatten_bg' step (curved sky removal for data without flats), in place."""
+    names = [s['stage'] for s in pipeline]
+    if on == ('flatten_bg' in names) or 'finish' not in names or 'starnet' not in names:
+        return pipeline
+    fin = pipeline[names.index('finish')].setdefault('params', {})
+    if on:
+        pipeline.insert(names.index('starnet') + 1, {'stage': 'flatten_bg', 'params': {}})
+        for k, v in FLAT_SKY_FINISH.items():
+            fin.setdefault(k, v)
+    else:
+        pipeline.pop(names.index('flatten_bg'))
+        for k, v in FLAT_SKY_FINISH.items():
+            if fin.get(k) == v:
+                fin.pop(k)
+    return pipeline
+
+
+def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset='nebula'):
+    spcc = {}
+    if sensor:
+        spcc['sensor'] = sensor
+    if spcc_filter:
+        spcc['filter'] = spcc_filter
+    return [
+        {'stage': 'bge', 'params': {'method': bge}},
+        {'stage': 'solve', 'params': {}},
+        {'stage': 'spcc', 'params': spcc},
+        {'stage': 'sharpen', 'params': {'stellar': 0.4, 'nonstellar': 0.55}},
+        {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full'}},
+        {'stage': 'starnet', 'params': {}},
+        {'stage': 'finish', 'params': {'preset': preset}},
+        {'stage': 'export', 'params': {'name': 'final'}},
+    ]
+
+
+def template(kind, **kw):
+    """kind: camera (DSLR/mirrorless RAW, the main path) | dwarf (raw Dwarf 3 sessions) | stacks (batch stacks) | linear (one stacked FITS)."""
+    preset = kw.get('preset', 'nebula')
+    if kind == 'dwarf':
+        head = [{'stage': 'stack_dwarf', 'params': {'sessions': kw['sessions'], 'calib_dir': kw['calib_dir']}},
+                {'stage': 'combine', 'params': dict(COMBINE)}]
+        return head + linear_chain(kw.get('bge', 'subsky'), preset=preset)
+    if kind == 'camera':
+        sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'bias', 'darkflats', 'target', 'ra', 'dec', 'pixelsize',
+                                 'focal', 'camera', 'sensor') if kw.get(k) not in (None, '', [])}
+        pl = [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE)}] + \
+            linear_chain(kw.get('bge', 'subsky'), preset=preset)
+        auto = not sp.get('flats')               # no flats: vignetting stays in the stack, so flatten the sky
+        return set_flatten(pl, auto if kw.get('flatten') is None else bool(kw['flatten']))
+    if kind == 'stacks':
+        return [{'stage': 'load', 'params': {'stacks': kw['stacks'], 'meta': kw.get('meta', {})}},
+                {'stage': 'combine', 'params': dict(COMBINE)}] + linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'),
+                                                                   kw.get('spcc_filter'), preset)
+    if kind == 'linear':
+        return [{'stage': 'load', 'params': {'linear': kw['linear'], 'meta': kw.get('meta', {})}}] + \
+            linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'), kw.get('spcc_filter'), preset)
+    raise KeyError(kind)

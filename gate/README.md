@@ -1,0 +1,26 @@
+# Gate — kiểm ảnh đã duyệt không bị đổi
+
+`run_gate.py` chạy lại bước hoàn thiện của M31 và Orion rồi so với bản đã duyệt. M31 phải khớp từng pixel, Orion lệch tối đa 2/65535.
+`--full` chạy cả chuỗi M31 từ 4 stack (có AI). Trên máy khác, kết quả AI có thể lệch nhẹ vì khác phần cứng.
+
+`gate/data/` (khoảng 1,2 GB) chỉ nằm trên PC Windows của chủ dự án, không lên git:
+
+```
+data/m31/      a04_dn.fits  starless_a04_dn.fits  stack_b1..b4.fits
+data/orion/    s04_dn.fit   starless_s04_dn.fit
+data/approved/ M31_16bit.tif  Orion_16bit.tif
+```
+
+Đừng xoá thư mục này: đó là bản chuẩn duy nhất. Không có nó thì gate chỉ kiểm phần luật.
+
+| File | Dùng để |
+|---|---|
+| `m31_fast.json`, `orion.json`, `m31_full.json` | Chuỗi bước đã duyệt, `run_gate.py` dùng |
+| `dwarf_smoke.json`, `m42_astro.json` | Thử stack Dwarf 3 từ frame gốc (cần file trong Synology Drive, phải tải về trước) |
+| `compare.py a b` | So hai ảnh bất kỳ, in PSNR |
+| `gui_shots.py <dự án> <thư mục ra>` | Mở app ẩn, chụp cả 7 trang |
+| `gui_finish.py <dự án> <thư mục ra>` | Thử thanh trượt |
+| `gui_import.py <thư mục RAW> <file.png>` | Thử trang Nhập |
+| `gui_progress.py <dự án> <thư mục ra>` | Thử thanh tiến trình; dự án phải có `01_sharpen`, và bước đó sẽ chạy lại |
+
+Các script `gui_*` cần `$env:PYTHONPATH='.'` và `$env:PYTHONIOENCODING='utf-8'`.

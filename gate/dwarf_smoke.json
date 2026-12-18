@@ -1,0 +1,5 @@
+[
+ {"stage": "stack_dwarf", "params": {"sessions": ["C:/Users/admin/SynologyDrive/Pictures/Astronomy/DWARF_RAW_TELE_M 31_EXP_15_GAIN_60_2026-09-11-20-58-05-251"],
+                                     "calib_dir": "C:/Users/admin/SynologyDrive/Pictures/Astronomy/CALI_FRAME", "max_frames": 8, "include_failed": false}},
+ {"stage": "combine", "params": {}}
+]

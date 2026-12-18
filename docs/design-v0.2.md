@@ -1,0 +1,158 @@
+# Astro Studio v0.2 — design spec
+
+Làm theo skill `apple-design` (HIG, chế độ cải thiện thiết kế), dịch sang Windows + PyQt6.
+Trích dẫn dạng `trang.md › mục` là lời Apple; chỗ ghi **(đề xuất)** là lựa chọn của thiết kế này.
+
+## Luận điểm
+
+**Ảnh là nguồn sáng duy nhất trong phòng tối.** Màn hình có một việc: biến dữ liệu thô thành tấm ảnh
+mày ưng. Giao diện xám trung tính, lùi về sau; chỉ ảnh có màu.
+
+Lý do gốc từ chính sản phẩm: người dùng chấm màu nền trời (xanh lạnh, không đỏ) bằng mắt. UI nhuộm màu
+sẽ làm lệch cảm nhận màu của ảnh, nên mọi bề mặt là xám **không ám màu** (R = G = B). HIG cho phép:
+app xem media có thể dùng giao diện tối cố định (`dark-mode.md › Best practices`: "consider using only
+a dark appearance"), nên app chỉ có giao diện tối, không có nút đổi sáng/tối.
+
+**Dấu ấn duy nhất:** dải histogram RGB sống dưới ảnh, nằm ngay trên thanh trượt và cập nhật khi kéo
+thanh trượt. Dân chụp thiên văn đọc ảnh qua histogram, nên đây là thứ của riêng loại app này, không
+phải trang trí. Mọi thứ còn lại im lặng.
+
+## Màu (token)
+
+| Token | Hex | Vai trò | Tương phản (tính toán) |
+|---|---|---|---|
+| `bg.window` | `#1F1F1F` | Nền cửa sổ, thanh bước | — |
+| `bg.panel` | `#262626` | Bảng điều khiển, log | — |
+| `bg.viewer` | `#181818` | Nền quanh ảnh (xám trung tính, không đen tuyền) | — |
+| `bg.control` | `#323232` | Ô nhập, nút thường, rãnh slider | — |
+| `bg.hover` | `#3A3A3A` | Hover / hàng chọn | — |
+| `line` | `#3A3A3A` | Đường chia | — |
+| `label` | `#F2F2F2` | Chữ chính | 13,5:1 trên panel |
+| `label2` | `#B3B3B3` | Chữ phụ, giá trị, gợi ý trong ô | 7,2:1 panel; 6,1:1 control |
+| `label3` | `#8F8F8F` | Chú thích nhỏ — **chỉ trên window/panel** | 4,7:1 panel (4,0:1 trên control: cấm) |
+| `accent` | `#9AA8FF` | Nhấn: viền focus, phần đã kéo của slider, bước đang chạy | 6,8:1 panel |
+| `accent.fill` | `#4A58C8` | Nền nút chính ("Chạy tất cả", "Xuất") | chữ trắng 6,0:1 |
+| `ok` | `#6CD49A` | Bước xong | 8,3:1 panel |
+| `warn` | `#E8B84A` | Cần chạy lại / cảnh báo | 8,2:1 panel |
+| `err` | `#FF8A80` | Lỗi | 6,6:1 panel |
+
+- Màu nhấn lấy từ tông nền trời xanh-tím mà người dùng đã duyệt (tint 1,04/0,97/1,18) **(đề xuất)**.
+  Mỗi màu chỉ một nghĩa (`color.md › Best practices`: "Avoid using the same color to mean different
+  things").
+- Trạng thái luôn có **biểu tượng + chữ**, không chỉ màu (`feedback.md › Best practices`).
+- Ngưỡng: chữ ≥ 4,5:1; chữ nhỏ tự chọn màu nhắm 7:1 (`dark-mode.md › Dark Mode colors`).
+
+## Chữ
+
+Font hệ thống: **Segoe UI Variable** (fallback Segoe UI), hỗ trợ dấu tiếng Việt tốt. Không nhúng font.
+Thang chữ quy từ bảng macOS của HIG (`typography.md › macOS built-in text styles`, body 13 pt, tối thiểu
+10 pt), đổi ra px cho Windows:
+
+| Kiểu | Cỡ / đậm | Dùng cho |
+|---|---|---|
+| Title | 20 px semibold | Tiêu đề màn hình trong bảng điều khiển |
+| Headline | 13 px semibold | Tên nhóm ("Ánh sáng", "Màu", "Sao") |
+| Body | 13 px regular | Nhãn slider, nội dung |
+| Callout | 12 px regular, số dạng bảng | Giá trị slider, thời gian |
+| Caption | 11 px regular | Gợi ý, chú thích (tối thiểu) |
+| Mono | 11 px Cascadia Mono / Consolas | Log |
+
+Không dùng weight Light/Thin cho chữ nhỏ (`typography.md › Ensuring legibility`).
+
+## Khoảng cách, kích thước, bo góc
+
+- Lưới 4: 4 · 8 · 12 · 16 · 24 · 32 **(đề xuất — Apple không có thang)**.
+- Control cao **28 px**, tối thiểu 20 px (`accessibility.md › Mobility`, macOS 28×28 mặc định).
+- Bo góc theo Windows 11: control 4 px, panel/nhóm 8 px **(đề xuất, theo nền tảng Windows)**.
+- Lề trong panel 16 px; khoảng cách giữa các slider 12 px; giữa các nhóm 24 px.
+
+## Bố cục
+
+```
+┌ Tệp  Xem  Chạy  Trợ giúp ───────────────────────────────────────────────┐
+│ M42 Dwarf 3 · ● Đang chạy: Stack (2/10) · 34 phút còn lại [Dừng] [Chạy tất cả]│
+├──────────┬────────────────────────────────────────────┬────────────────┤
+│ ① Dự án ✓│                                            │ Hoàn thiện     │
+│ ② Nhập  ✓│        ẢNH (nền #181818)                   │ [Tinh vân|Thiên hà]
+│ ③ QC   — │        ◀ trước │ sau ▶  (kéo vạch chia)     │ Ánh sáng       │
+│ ④ Chạy  ◐│                                            │  Độ sáng đối tượng
+│ ⑤ Màu   ○│                                            │  ───●──── 0,25 │
+│ ⑥ Hoàn  ○│ ▁▂▅█▆▃▁ histogram RGB (56 px)  100% Vừa ⤢ │ …              │
+│ ⑦ Xuất  ○│                                            │ [Tự động|Chi tiết]
+├──────────┴────────────────────────────────────────────┴────────────────┤
+│ ▸ Log: [13:12:59] downloading 259 frames…            (bấm để mở rộng)   │
+└────────────────────────────────────────────────────────────────────────┘
+   200 px                  co giãn                            320 px
+```
+
+- Thanh bước bên trái là sidebar 1 cấp (`sidebars.md › Best practices`: tối đa hai cấp, cho ẩn được,
+  không để hành động quan trọng ở đáy). Ẩn/hiện bằng menu Xem → Thanh bước (Ctrl+B).
+- Cửa sổ hẹp (< 1100 px): thanh bước thu còn biểu tượng 56 px; bảng phải thu được (Ctrl+I).
+- Mọi lệnh có trong menu, có phím tắt: Ctrl+N dự án mới, Ctrl+O mở, F5 chạy tất cả, Shift+F5 dừng,
+  Ctrl+E xuất, Ctrl+0 vừa khung, Ctrl+1 xem 100%, \\ giữ để xem "trước" (`designing-for-macos.md ›
+  Best practices`: dùng menu và phím tắt cho mọi lệnh).
+
+## Màn Nhập: máy ảnh trước
+
+Luồng chính là máy ảnh RAW. Kéo một thư mục vào: app đọc EXIF, gom nhóm theo thư mục · máy · thời gian phơi · ISO
+và đoán loại (light / dark / flat / bias / dark-flat) từ tên thư mục rồi từ thời gian phơi. Mỗi nhóm có một
+menu Loại để sửa khi đoán sai (chọn thay vì gõ). Dwarf 3 và Seestar được nhận tự động, không cần chế độ riêng.
+Ô Đối tượng tra offline (catalogue Messier/NGC/IC/Sh2 của Siril) và báo ngay ✓ toạ độ hoặc lý do; pixel tự điền
+với máy phổ biến. Khung giữa hiện ảnh xem trước nhúng trong RAW của light đầu tiên.
+
+## Hoàn thiện: thanh trượt quen thuộc
+
+Nhóm theo thứ tự của Lightroom để người dùng ảnh thường không phải học lại:
+**Ánh sáng** (Phơi sáng, Tương phản, Vùng sáng, Vùng tối; Chi tiết: Điểm trắng/đen, Kéo giãn, Độ sáng nền) ·
+**Màu** (Nhiệt độ màu, Sắc, Rực màu, Bão hoà, Tông nền lạnh) · **Tách nền** (Làm nổi đối tượng, Độ tối nền,
+Làm mịn nền) · **Sao** (Thu nhỏ sao, Giữ sao nhỏ, Độ sáng sao) · **Màu tinh vân** (8 ô màu chọn dải như Color
+Mixer, mỗi dải có Sắc độ / Bão hoà / Độ sáng; ô đang chọn có vòng + tên dải và gợi ý ý nghĩa thiên văn, ô đã sửa
+có chấm, đổi dải bằng phím mũi tên) · **Chi tiết** (tương phản cục bộ, HDR, chống quầng).
+Mọi thanh mới mặc định 0 = không đổi gì, nên ảnh đã duyệt giữ nguyên từng pixel. Xem trước lưu đệm nửa đầu
+(kéo giãn, mask, màu nền) nên các thanh này chỉ chạy lại nửa sau.
+
+## Thành phần và trạng thái
+
+**Bước trong sidebar** (biểu tượng + chữ, không chỉ màu):
+
+| Trạng thái | Ký hiệu | Màu | Chữ phụ |
+|---|---|---|---|
+| Chưa chạy | ○ | label3 | — |
+| Đang chạy | ◐ (xoay) | accent | "đang chạy · 3 phút" |
+| Xong | ✓ | ok | thời gian chạy |
+| Cần chạy lại | ● | warn | "tham số đã đổi" |
+| Lỗi | ✕ | err | "lỗi — xem log" |
+
+**Slider** (`sliders.md`): nhãn ở trên (sentence case), ô số bên phải để gõ giá trị chính xác
+("supplementing a slider with a corresponding text field"); trái = nhỏ, phải = lớn; một vạch nhỏ
+đánh dấu giá trị mặc định của preset, nhấp đúp để về mặc định **(đề xuất)**; tooltip hiện giá trị;
+phản hồi tức thì (preview ~1 s, `sliders.md › Desktop`: "giving live feedback").
+
+**Tiến trình** (`progress-indicators.md`): thanh xác định khi biết số frame/batch, kèm mô tả cụ thể
+("Đang tải 120/259 frame"), không dùng chữ chung chung như "Đang xử lý"; luôn có nút Dừng; dừng không
+mất phần đã xong (cache) nên không cần hộp xác nhận.
+
+**Lỗi** (`feedback.md`): hiện ngay tại bước lỗi trong sidebar + dải báo trong bảng phải, lời thường
+kèm cách sửa ("Siril không đọc được light_00033 — file tải dở, bấm Chạy để tải lại"); không popup.
+
+**Trước/sau**: vạch chia dọc kéo được trên ảnh; giữ phím \\ để xem nguyên bản "trước".
+
+## Chữ trong giao diện
+
+Tiếng Việt, viết hoa kiểu câu (chỉ chữ đầu). Nhãn nói rõ việc sẽ xảy ra: "Chạy tất cả", "Xuất ảnh",
+"Render đầy đủ". Không dùng thuật ngữ nội bộ (stage, artifact) — dùng "bước", "ảnh".
+
+## Tự phản biện
+
+- Nếu đổi đề bài sang app khác, phương án này có còn y hệt? Không: màu nền trung tính là vì chấm màu
+  ảnh thiên văn, màu nhấn lấy từ tông trời người dùng đã duyệt, dấu ấn là histogram — đều gắn với
+  sản phẩm.
+- Bỏ một thứ: bỏ đánh số ①–⑦ có ổn không? Không bỏ — đây đúng là chuỗi bước tuần tự (APP dùng tab
+  đánh số), số có nghĩa thật.
+- Đã bỏ: gradient/kính mờ (không có lớp nổi trên nội dung), bóng đổ, màu nhấn thứ hai.
+
+## San nền (flatten_bg)
+- Tự thêm sau `starnet` khi dự án máy ảnh không có flat (`presets.set_flatten`); dự án có flat, Dwarf, Seestar, FITS/stack nạp sẵn thì không.
+- Bật/tắt: ô "San nền" ở trang Màu & nền, hoặc `astrostudio new ... --flatten / --no-flatten`.
+- Khi bật, finish nhận thêm `FLAT_SKY_FINISH` (điểm đen xa hơn, mịn vùng mờ) để nền không loang đen.
+- Rủi ro: tinh vân phủ gần kín khung có thể bị ăn bớt phần mờ.

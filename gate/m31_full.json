@@ -1,0 +1,12 @@
+[
+ {"stage": "load", "params": {"stacks": ["{GATE_DATA}/m31/stack_b*.fits"]}},
+ {"stage": "combine", "params": {"fwhm": [4.13, 3.37, 5.35, 6.95], "coverage": 0.45}},
+ {"stage": "bge", "params": {"method": "subsky", "degree": 1, "samples": 20, "tolerance": 1.0}},
+ {"stage": "solve", "params": {"coords": "00:42:44,+41:16:09", "focal": 150, "pixelsize": 2.0}},
+ {"stage": "spcc", "params": {"sensor": "Sony IMX678", "filter": "Dwarf Mini Astro"}},
+ {"stage": "sharpen", "params": {"stellar": 0.4, "nonstellar": 0.55}},
+ {"stage": "denoise", "params": {"strength": 0.6, "mode": "full"}},
+ {"stage": "starnet", "params": {}},
+ {"stage": "finish", "params": {"preset": "galaxy"}},
+ {"stage": "export", "params": {"name": "M31"}}
+]

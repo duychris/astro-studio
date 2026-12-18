@@ -1,0 +1,78 @@
+"""Regression gate: run before every commit that touches the engine.
+
+    & $py -s gate/run_gate.py            # quick: rules + approved M31 and Orion finishing (about 2 min)
+    & $py -s gate/run_gate.py --full     # also the whole M31 chain from the batch stacks (AI steps, 12+ min)
+
+The approved images must come out unchanged when new parameters are at their defaults.
+Large inputs live in gate/data/ on the owner's PC only (see gate/README.md); without them only the rules run.
+"""
+import json
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+GATE = Path(__file__).resolve().parent
+ROOT = GATE.parent
+DATA = GATE / 'data'
+sys.path.insert(0, str(ROOT))
+
+from astrostudio import finishing, presets  # noqa: E402
+from astrostudio.project import Project  # noqa: E402
+
+fails = []
+
+
+def check(name, ok, note=''):
+    print(f"{'PASS' if ok else 'FAIL'}  {name}  {note}", flush=True)
+    if not ok:
+        fails.append(name)
+
+
+def rules():
+    def names(pl):
+        return [s['stage'] for s in pl]
+    t = presets.template
+    check('camera without flats gets flatten_bg', 'flatten_bg' in names(t('camera', lights=['a'])))
+    check('camera with flats does not', 'flatten_bg' not in names(t('camera', lights=['a'], flats=['f'])))
+    check('explicit off wins', 'flatten_bg' not in names(t('camera', lights=['a'], flatten=False)))
+    check('dwarf / linear do not', 'flatten_bg' not in names(t('dwarf', sessions=['x'], calib_dir='c'))
+          + names(t('linear', linear='x')))
+    off = presets.set_flatten(t('camera', lights=['a']), False)
+    check('switching flatten_bg off restores the pipeline', off == t('camera', lights=['a'], flatten=False))
+    missing = finishing.POST_KEYS - set(finishing.DEFAULTS)
+    check('POST_KEYS are all in DEFAULTS', not missing, str(missing or ''))
+
+
+def chain(tmp, name, ref, limit):
+    """Run gate/<name>.json and compare its 16-bit TIF with the approved one (limit in 1/65535 steps)."""
+    text = (GATE / f'{name}.json').read_text(encoding='utf-8').replace('{GATE_DATA}', DATA.as_posix())
+    p = Project.create(tmp / name, name, json.loads(text))
+    p.run()
+    out = next((tmp / name / 'output').glob('*_16bit.tif'))
+    a = cv2.imread(str(out), cv2.IMREAD_UNCHANGED).astype(np.int32)
+    b = cv2.imread(str(DATA / 'approved' / ref), cv2.IMREAD_UNCHANGED).astype(np.int32)
+    if a.shape != b.shape:
+        return check(name, False, f'shape {a.shape} vs {b.shape}')
+    d = int(np.abs(a - b).max())
+    check(f'{name} = approved image', d <= limit, f'max difference {d}/65535 (limit {limit})')
+
+
+if __name__ == '__main__':
+    rules()
+    if not (DATA / 'approved').exists():
+        print('SKIP  image checks: gate/data/ is not on this computer')
+    else:
+        tmp = Path(tempfile.mkdtemp(prefix='gate_'))          # short path: Windows tools fail past 260 characters
+        try:
+            chain(tmp, 'm31_fast', 'M31_16bit.tif', 0)
+            chain(tmp, 'orion', 'Orion_16bit.tif', 2)
+            if '--full' in sys.argv:
+                chain(tmp, 'm31_full', 'M31_16bit.tif', 2)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    print(f'\n{len(fails)} failed' if fails else '\nall passed')
+    sys.exit(1 if fails else 0)

@@ -1,0 +1,13 @@
+[
+ {"stage": "stack_dwarf", "params": {"sessions": ["C:/Users/admin/SynologyDrive/Pictures/Astronomy/DWARF_RAW_TELE_M 42_EXP_30_GAIN_60_2026-09-12-01-41-36-419"],
+                                     "calib_dir": "C:/Users/admin/SynologyDrive/Pictures/Astronomy/CALI_FRAME", "include_failed": true, "ref_filter": "Astro"}},
+ {"stage": "combine", "params": {}},
+ {"stage": "bge", "params": {"method": "subsky", "degree": 1}},
+ {"stage": "solve", "params": {}},
+ {"stage": "spcc", "params": {}},
+ {"stage": "sharpen", "params": {"stellar": 0.4, "nonstellar": 0.55}},
+ {"stage": "denoise", "params": {"strength": 0.6, "mode": "full"}},
+ {"stage": "starnet", "params": {}},
+ {"stage": "finish", "params": {"preset": "nebula"}},
+ {"stage": "export", "params": {"name": "M42_Astro"}}
+]

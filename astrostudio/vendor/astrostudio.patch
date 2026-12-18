@@ -1,0 +1,19 @@
+--- upstream/CosmicClarity_Native.py
++++ vendor/CosmicClarity_Native.py
+@@ -5388,8 +5388,15 @@
+ 
+ def _cli_progress(done: int, total: int, label: str) -> None:
+     pct = int(done * 100 / max(total, 1))
++    _pf = os.environ.get("ASTROSTUDIO_PROGRESS")      # Astro Studio: siril-cli buffers stdout, so report via a file
++    if _pf:
++        try:
++            with open(_pf, "w", encoding="utf-8") as fh:
++                fh.write(f"{pct} {label}")
++        except OSError:
++            pass
+     bar = "#" * (pct // 5) + "-" * (20 - pct // 5)
+-    print(f"\r  [{bar}] {pct:3d}%  {label}          ", end="", flush=True)
++    if done == 1 or done >= total or (done * 20 // max(total, 1)) != ((done - 1) * 20 // max(total, 1)): print(f"  [{bar}] {pct:3d}%  {label}", flush=True)
+     if done >= total:
+         print()
+ 

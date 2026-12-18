@@ -1,0 +1,5 @@
+[
+ {"stage": "load", "params": {"linear": "{GATE_DATA}/m31/a04_dn.fits", "starless": "{GATE_DATA}/m31/starless_a04_dn.fits"}},
+ {"stage": "finish", "params": {"preset": "galaxy"}},
+ {"stage": "export", "params": {"name": "M31"}}
+]

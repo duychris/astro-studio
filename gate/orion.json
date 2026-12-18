@@ -1,0 +1,9 @@
+[
+ {"stage": "load", "params": {"linear": "{GATE_DATA}/orion/s04_dn.fit", "starless": "{GATE_DATA}/orion/starless_s04_dn.fit"}},
+ {"stage": "finish", "params": {"preset": "nebula"}},
+ {"stage": "crop", "params": {"top": 0.02, "bottom": 0.02, "left": 0.02, "right": 0.02}},
+ {"stage": "dustfix", "params": {"spots": [[4845, 2933, 70]]}},
+ {"stage": "devignette", "params": {"tile": 120}},
+ {"stage": "crop", "params": {"top": 0.05, "bottom": 0.05, "right": 0.10}},
+ {"stage": "export", "params": {"name": "Orion"}}
+]

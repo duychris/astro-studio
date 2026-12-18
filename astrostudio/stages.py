@@ -1,0 +1,760 @@
+"""Pipeline stages. Each stage: fn(ctx, params, art) -> dict of new/changed artifacts.
+
+Artifacts: 'stacks' (list of FITS), 'linear' (FITS), 'starless' (FITS), 'image' (16-bit TIFF),
+'meta' (dict: ra/dec in degrees, focal, pixelsize, sensor, spcc_filter, filter), 'outputs' (list)."""
+import glob
+import json
+import os
+import re
+import shutil
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import cv2
+from astropy.io import fits
+
+from . import finishing, post
+from .imageio import load_fits_rgb, read_tif16, write_tif16, write_jpg
+from .siril import parse_fwhm, path_arg
+
+REGISTRY = {}
+FILE_KEYS = ('linear', 'starless', 'image')
+LIST_KEYS = ('stacks', 'outputs')
+
+
+def stage(name, version=1):
+    def deco(fn):
+        fn.version = version
+        fn.stage_name = name
+        REGISTRY[name] = fn
+        return fn
+    return deco
+
+
+def artifact_files(art):
+    out = [art[k] for k in FILE_KEYS if art.get(k)]
+    for k in LIST_KEYS:
+        out += list(art.get(k) or [])
+    return out
+
+
+@dataclass
+class Context:
+    root: Path
+    work: Path
+    tools: dict
+    siril: object
+    log: object
+
+
+def _need(art, key, stage_name):
+    if not art.get(key):
+        raise RuntimeError(f'{stage_name} needs "{key}" from an earlier stage')
+    return art[key]
+
+
+def _siril_image(ctx, src, cmds, out_name, ext='fits'):
+    """load src -> cmds -> save out_name in the stage folder; returns the saved path."""
+    out = ctx.work / f'{out_name}.{ext}'
+    if out.exists():
+        out.unlink()
+    ctx.siril.run(ctx.work, [f'load {path_arg(src)}'] + list(cmds) + [f'save {out_name}'], ext=ext)
+    if not out.exists():
+        raise RuntimeError(f'siril did not write {out}')
+    return str(out)
+
+
+def _link_or_copy(src, dst):
+    dst = Path(dst)
+    if dst.exists():
+        dst.unlink()
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+
+
+def _long(p):
+    """Windows long-path form, so deep project folders do not hit the 260-character limit."""
+    s = os.path.abspath(str(p))
+    return '\\\\?\\' + s if os.name == 'nt' and len(s) > 240 and not s.startswith('\\\\') else s
+
+
+def _copy_retry(src, dst, log, tries=8):
+    """Copy from a NAS share that may drop: retry with back-off, skip when already complete."""
+    if Path(dst).exists() and Path(dst).stat().st_size == Path(src).stat().st_size:
+        return
+    tmp = Path(str(dst) + '.part')                      # never leave a truncated file under the final name
+    for r in range(1, tries + 1):
+        try:
+            shutil.copyfile(_long(src), _long(tmp))
+            os.replace(_long(tmp), _long(dst))
+            return
+        except OSError as e:
+            log(f'   copy retry {r} for {Path(src).name}: {e}')
+            time.sleep(5 * r)
+    raise OSError(f'cannot copy {src} after {tries} tries')
+
+
+# ---------------------------------------------------------------- input
+@stage('load', version=2)
+def st_load(ctx, p, art):
+    """Start from existing files: linear / starless FITS, batch stacks or a stretched TIFF."""
+    out = {}
+    for k in ('linear', 'starless', 'image'):
+        if p.get(k):
+            f = Path(p[k])
+            if not f.is_absolute():
+                f = ctx.root / f
+            if not f.exists():
+                raise FileNotFoundError(f)
+            out[k] = str(f)
+    if p.get('stacks'):
+        files = []
+        for g in p['stacks']:
+            files += sorted(glob.glob(g if os.path.isabs(g) else str(ctx.root / g)))
+        if not files:
+            raise FileNotFoundError(f'no stacks match {p["stacks"]}')
+        out['stacks'] = files
+        out['stacks_aligned'] = bool(p.get('aligned', False))
+    hdr = {}
+    if out.get('linear'):
+        # camera facts from the stack's FITS header (Siril keeps them when stacking camera RAW)
+        try:
+            from astropy.io import fits
+            h = fits.getheader(out['linear'])
+            for key, name in (('XPIXSZ', 'pixelsize'), ('FOCALLEN', 'focal'), ('INSTRUME', 'camera')):
+                if h.get(key):
+                    hdr[name] = float(h[key]) if name != 'camera' else str(h[key]).strip()
+        except Exception as e:  # noqa: BLE001
+            ctx.log(f'   ! could not read FITS header: {e}')
+    out['meta'] = {**hdr, **art.get('meta', {}), **p.get('meta', {})}
+    if hdr:
+        ctx.log('   header: ' + ', '.join(f'{k} {v}' for k, v in hdr.items()))
+    ctx.log(f'   loaded {", ".join(k for k in out if k != "meta")}')
+    return out
+
+
+# ---------------------------------------------------------------- Dwarf stacking
+DWARF_FILTER_FLAT = {'astro': 1, 'duo': 2, 'dual': 2, 'vis': 0}
+DWARF_SPCC_FILTER = {'astro': 'Dwarf Mini Astro'}
+
+
+def _dwarf_session(folder, include_failed):
+    folder = Path(folder)
+    info = json.loads((folder / 'shotsInfo.json').read_text(encoding='utf-8'))
+    tgt = re.escape(info['target'])
+    pat = re.compile(rf'^({"failed_" if include_failed else "(?!)"})?{tgt}_.*\.fits$')
+    files = sorted((f for f in folder.iterdir() if pat.match(f.name)), key=lambda f: f.name.replace('failed_', ''))
+    return info, files
+
+
+def _frame_temp(f, info):
+    m = re.search(r'_(\d+)C\.fits$', f.name)
+    if m:
+        return int(m.group(1))
+    return (int(info.get('minTemp', 30)) + int(info.get('maxTemp', 30))) // 2
+
+
+def _dark_list(calib):
+    out = []
+    for f in sorted(Path(calib, 'dark', 'cam_0').glob('dark_exp_*.fits')):
+        m = re.match(r'dark_exp_([\d.]+)_gain_(\d+)_bin_1_(\d+)C_stack_(\d+)', f.name)
+        if m:
+            out.append({'file': f, 'exp': float(m.group(1)), 'gain': int(m.group(2)), 'temp': int(m.group(3)),
+                        'n': int(m.group(4))})
+    return out
+
+
+def _chunk(files, size):
+    n = max(1, -(-len(files) // size))
+    per = -(-len(files) // n)
+    return [files[i * per:(i + 1) * per] for i in range(n) if files[i * per:(i + 1) * per]]
+
+
+@stage('stack_dwarf', version=5)
+def st_stack_dwarf(ctx, p, art):
+    """Calibrate + register every frame onto ONE shared reference + stack per batch.
+    Darks are matched per frame by exposure, gain and nearest temperature; flats by filter."""
+    calib = Path(p['calib_dir'])
+    include_failed = p.get('include_failed', True)
+    size = int(p.get('batch_size', 160))
+    max_frames = int(p.get('max_frames', 0))           # >0 only for quick tests
+    filt = p.get('stack_filter', '-filter-wfwhm=90% -filter-round=90%')
+    ref_filter = str(p.get('ref_filter', 'Astro')).lower()   # reference + first batches from this filter
+    is_ref = lambda name: ref_filter in str(name).lower()
+    cdir = ctx.work / 'calib'
+    cdir.mkdir(exist_ok=True)
+    bias = calib / 'bias' / 'cam_0' / 'bias_gain_2_bin_1.fits'
+    darks = _dark_list(calib)
+
+    groups = {}          # (dark name, flat ir, filter) -> files
+    dsrc = {}            # short dark name -> source file
+    meta = {}
+    for folder in p['sessions']:
+        info, files = _dwarf_session(folder, include_failed)
+        if max_frames:
+            files = files[:max_frames]
+        fname = str(info.get('ir', 'Astro'))
+        ir = next((v for k, v in DWARF_FILTER_FLAT.items() if k in fname.lower()), 0)
+        exp, gain = float(info['exp']), int(info['gain'])
+        cands = [d for d in darks if abs(d['exp'] - exp) < 1e-3 and d['gain'] == gain]
+        if not cands:
+            ctx.log(f'   ! no master dark for {exp:g}s gain {gain}: bias only for {Path(folder).name}')
+        for f in files:
+            if cands:
+                t = _frame_temp(f, info)
+                d = min(cands, key=lambda d: (abs(d['temp'] - t), -d['n']))
+                dk = f"dark_{d['exp']:g}s_g{d['gain']}_{d['temp']}C.fits"
+                dsrc[dk] = d['file']
+            else:
+                dk = None
+            groups.setdefault((dk, ir, fname), []).append(f)
+        if not meta or (is_ref(fname) and not is_ref(meta.get('filter'))):
+            meta = {'ra': float(info['RA']) * 15.0, 'dec': float(info['DEC']), 'focal': 150.0, 'pixelsize': 2.0,
+                    'sensor': 'Sony IMX678', 'target': info.get('target'), 'filter': fname,
+                    'spcc_filter': next((v for k, v in DWARF_SPCC_FILTER.items() if k in fname.lower()), None)}
+    if not groups:
+        raise RuntimeError('no frames found')
+
+    # calibration masters into the stage folder (no spaces in paths for Siril)
+    for (dk, ir, _), _f in groups.items():
+        if dk and not (cdir / dk).exists():
+            _copy_retry(dsrc[dk], cdir / dk, ctx.log)
+        mf = cdir / f'master_flat_ir{ir}.fits'
+        if not mf.exists():
+            flat = fits.getdata(calib / 'flat' / 'cam_0' / f'flat_gain_2_bin_1_ir_{ir}.fits').astype(np.int32)
+            b = fits.getdata(bias).astype(np.int32)
+            fits.writeto(mf, np.clip(flat - b, 0, 65535).astype(np.uint16), overwrite=True)
+            ctx.log(f'   master flat ir_{ir} = flat - bias')
+    if not (cdir / 'bias.fits').exists():
+        _copy_retry(bias, cdir / 'bias.fits', ctx.log)
+
+    def cal_cmd(dk, ir):
+        d = f'-dark=../calib/{dk}' if dk else '-bias=../calib/bias.fits'
+        return f'calibrate light {d} -flat=../calib/master_flat_ir{ir}.fits -cc=dark 3 3 -cfa -equalize_cfa -debayer -prefix=pp_'
+
+    # raws fetched for the reference pick are kept and reused by their batch (slow NAS: never fetch twice)
+    rawc = ctx.work / 'rawcache'
+    rawc.mkdir(exist_ok=True)
+
+    def fetch(src, dst, keep=True):
+        c = rawc / re.sub(r'[^\w.-]', '_', Path(src).name)
+        if c.exists() and c.stat().st_size != Path(src).stat().st_size:
+            c.unlink()                                  # truncated leftover from an interrupted run
+        if not c.exists() and keep:
+            _copy_retry(src, c, ctx.log)
+        if c.exists():
+            _link_or_copy(c, dst)
+        else:
+            _copy_retry(src, dst, ctx.log)
+
+    def drop(src):
+        (rawc / re.sub(r'[^\w.-]', '_', Path(src).name)).unlink(missing_ok=True)
+
+    plan = []
+    for (dk, ir, fname), files in sorted(groups.items(), key=lambda kv: (not is_ref(kv[0][2]), -len(kv[1]))):
+        tag = re.sub(r'[^A-Za-z]', '', fname)[:5] or 'F'
+        dshort = dk[5:-5] if dk else 'bias'
+        for j, c in enumerate(_chunk(files, size), 1):     # names depend only on the group, so adding sessions keeps them
+            plan.append({'name': f'{tag}{ir}_{dshort}_{j:02d}', 'files': c, 'dark': dk, 'ir': ir, 'filter': fname})
+    for b in plan:
+        ctx.log(f"   plan {b['name']}: {len(b['files'])} frames, dark {b['dark']}, flat ir_{b['ir']}")
+
+    # shared reference: best of up to 40 frames spread over the largest group
+    ref = ctx.work / 'ref.fits'
+    big = max(groups.items(), key=lambda kv: (is_ref(kv[0][2]), len(kv[1])))
+    (dk, ir, _), files = big
+    k = min(40, len(files))
+    sample = [files[int(i * (len(files) - 1) / max(1, k - 1))] for i in range(k)]
+
+    # cloud-synced folders (Synology Drive / OneDrive): download frames in parallel ahead of use,
+    # so batch N is calibrated while batch N+1 is still downloading
+    order = ([] if ref.exists() else sample) + [f for b in plan if not (ctx.work / f"stk_{b['name']}.fits").exists()
+                                                 for f in b['files']]
+    pool = _prefetch(order, int(p.get('prefetch_workers', 6)), rawc, ctx.log)
+    try:
+        return _stack_batches(ctx, p, art, plan, ref, sample, k, dk, ir, cal_cmd, fetch, drop, filt, meta)
+    finally:
+        if pool:
+            pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _is_placeholder(f):
+    try:
+        return bool(os.stat(f).st_file_attributes & 0x400000)    # FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
+    except (OSError, AttributeError):
+        return False
+
+
+def _prefetch(files, workers, rawc, log):
+    todo = [f for f in dict.fromkeys(files) if _is_placeholder(f)
+            and not (rawc / re.sub(r'[^\w.-]', '_', Path(f).name)).exists()]
+    if not todo or workers <= 0:
+        return None
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+    done = [0]
+    lock = threading.Lock()
+    t0 = time.time()
+
+    def hydrate(f):
+        for r in range(1, 9):
+            try:
+                with open(f, 'rb') as fh:                # reading the whole file makes the sync client download it
+                    while fh.read(4 << 20):
+                        pass
+                break
+            except OSError as e:
+                if r == 8:
+                    log(f'   ! download failed {Path(f).name}: {e}')
+                time.sleep(5 * r)
+        with lock:
+            done[0] += 1
+            if done[0] % 20 == 0 or done[0] == len(todo):
+                el = time.time() - t0
+                log(f'   downloaded {done[0]}/{len(todo)} frames, ~{(len(todo) - done[0]) * el / done[0] / 60:.0f} min left')
+
+    log(f'   downloading {len(todo)} frames from the sync folder ({workers} at a time)')
+    pool = ThreadPoolExecutor(max_workers=workers)
+    for f in todo:
+        pool.submit(hydrate, f)
+    return pool
+
+
+def _stack_batches(ctx, p, art, plan, ref, sample, k, dk, ir, cal_cmd, fetch, drop, filt, meta):
+    if not ref.exists():
+        d = ctx.work / 'refpick'
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir()
+        for i, f in enumerate(sample, 1):
+            fetch(f, d / f'light_{i:05d}.fits')
+        ctx.siril.run(d, [cal_cmd(dk, ir), 'register pp_light -2pass'], bits=16)
+        line = next(l for l in (d / 'pp_light_.seq').read_text().splitlines() if l.startswith("S '"))
+        idx = int(line.split()[6]) + 1
+        src = sorted(d.glob('pp_light_*.fits'))[idx - 1]
+        shutil.copyfile(src, ref)
+        ctx.log(f'   reference: sample frame {idx} of {k} ({sample[idx - 1].name})')
+        shutil.rmtree(d, ignore_errors=True)
+
+    stacks, info_out = [], []
+    for b in plan:
+        out = ctx.work / f"stk_{b['name']}.fits"
+        if out.exists():
+            ctx.log(f"   {b['name']} already stacked")
+        else:
+            d = ctx.work / f"b_{b['name']}"
+            shutil.rmtree(d, ignore_errors=True)
+            d.mkdir()
+            ctx.log(f"   {b['name']}: copying {len(b['files'])} frames")
+            for i, f in enumerate(b['files'], 2):          # slot 1 is the shared reference
+                fetch(f, d / f'light_{i:05d}.fits', keep=False)
+            ctx.siril.run(d, [cal_cmd(b['dark'], b['ir'])], bits=16)   # 16-bit frames: half the disk, as for M31
+            for f in list(d.glob('light_*')):
+                f.unlink()
+            for f in b['files']:
+                drop(f)
+            shutil.copyfile(ref, d / 'pp_light_00001.fits')
+            (d / 'pp_light_.seq').unlink(missing_ok=True)
+            ctx.siril.run(d, ['setref pp_light 1', 'register pp_light -interp=lanczos4'], bits=16)
+            for f in list(d.glob('pp_light_*')):
+                f.unlink()
+            ctx.siril.run(d, ['unselect r_pp_light 1 1',
+                              f'stack r_pp_light rej w 3 3 -norm=addscale -output_norm -rgb_equal -weight=wfwhm -32b '
+                              f'-filter-included {filt} -out=../stk_{b["name"]}'], bits=16)
+            shutil.rmtree(d, ignore_errors=True)
+            if not out.exists():
+                raise RuntimeError(f'stack {out.name} not written')
+        stacks.append(str(out))
+        info_out.append({'file': str(out), 'filter': b['filter'], 'frames': len(b['files']), 'dark': b['dark']})
+    return {'stacks': stacks, 'stacks_aligned': True, 'stacks_info': info_out, 'meta': {**art.get('meta', {}), **meta}}
+
+
+# ---------------------------------------------------------------- combine batch stacks
+def _seq_fwhm(seq):
+    out = []
+    for l in Path(seq).read_text().splitlines():
+        if l.startswith('R1 ') or l.startswith('R0 '):
+            out.append(float(l.split()[1]))
+    return out
+
+
+def _edge_depth(img, valid):
+    """0..1 map of how deep a stack is near its borders, from local noise: (central noise / local noise)^2.
+    A batch's outer strip may hold only a few frames (field rotation) yet looks valid. Only areas touching
+    the border are reduced, so nebula texture in the middle is never taken for noise."""
+    a = img.mean(0).astype(np.float32)
+    H, W = a.shape
+    hp = np.abs(a - cv2.medianBlur(a, 5))
+    med = np.median(a[valid])
+    mad = np.median(np.abs(a[valid] - med)) * 1.4826
+    use = valid & ~(cv2.dilate((a > med + 8 * mad).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0)
+    w = use.astype(np.float32)
+    cnt = cv2.blur(w, (41, 41))
+    n = cv2.blur(hp * w, (41, 41)) / np.maximum(cnt, 1e-3)
+    good = cnt > 0.1
+    mid = np.zeros_like(valid)
+    mid[H // 4:3 * H // 4, W // 4:3 * W // 4] = True
+    if (good & mid).sum() < 1000:
+        return valid.astype(np.float32)
+    base = np.median(n[good & mid])
+    d = np.where(good, np.clip((base / np.maximum(n, 1e-12)) ** 2, 0, 1), 1).astype(np.float32)
+    low = ((d < 0.8) | ~valid).astype(np.uint8)
+    _, lab = cv2.connectedComponents(low)
+    rim = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    edge = np.isin(lab, rim[rim > 0])
+    d = np.where(edge, d, 1).astype(np.float32)
+    return cv2.GaussianBlur(d, (0, 0), 10) * valid
+
+
+@stage('combine', version=2)
+def st_combine(ctx, p, art):
+    """Weighted combine (n / FWHM^2) of batch stacks with feathered valid masks, then crop to
+    the area where coverage weight >= `coverage` of max."""
+    stacks = list(_need(art, 'stacks', 'combine'))
+    sel = p.get('filter') or (art.get('meta') or {}).get('filter')   # never mix filters by default
+    if sel and art.get('stacks_info'):
+        stacks = [s['file'] for s in art['stacks_info'] if s['filter'] == sel]
+    d = ctx.work
+    for f in d.glob('*stk_*'):
+        f.unlink()
+    for i, s in enumerate(stacks, 1):
+        _link_or_copy(s, d / f'stk_{i:05d}.fits')
+    if len(stacks) == 1 or (art.get('stacks_aligned') and not p.get('register')):
+        ps = [str(d / f'stk_{i:05d}.fits') for i in range(1, len(stacks) + 1)]
+        ctx.log('   stacks share one reference: no re-registration')
+        fw_auto = None
+        if not p.get('fwhm'):
+            fw_auto = []
+            for i in range(1, len(stacks) + 1):      # star FWHM measured on each batch stack (as for M31)
+                logtxt = ctx.siril.run(d, [f'load stk_{i:05d}', 'findstar'], name='fwhm.ssf', quiet=True)
+                fw_auto.append(parse_fwhm(logtxt) or 1.0)
+    else:
+        ctx.siril.run(d, ['register stk -2pass', 'seqapplyreg stk'])
+        ps = sorted(glob.glob(str(d / 'r_stk_*.fits')))
+        fw_auto = _seq_fwhm(d / 'r_stk_.seq')
+    fw = p.get('fwhm') or fw_auto
+    if not fw or len(fw) != len(ps):
+        fw = [1.0] * len(ps)
+    st = [fits.getdata(q).astype(np.float32) for q in ps]
+    hd = [fits.getheader(q) for q in ps]
+    cnt = [int(h.get('STACKCNT', 1)) for h in hd]
+    val = [np.all(s > 0, 0) for s in st]
+    common = np.logical_and.reduce(val)
+    ref = int(np.argmax(cnt))
+    out = np.zeros_like(st[0])
+    wsum = np.zeros(st[0].shape[1:], np.float32)
+    cinfo = []
+    for i, s in enumerate(st):
+        n = s.copy()
+        for c in range(3):
+            a, r = s[c][common], st[ref][c][common]
+            ma, mr = np.median(a), np.median(r)
+            sa, sr = np.median(np.abs(a - ma)), np.median(np.abs(r - mr))
+            n[c] = (s[c] - ma) * (sr / sa) + mr
+        wgt = cnt[i] / fw[i] ** 2
+        m = cv2.erode(val[i].astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32)
+        m = cv2.GaussianBlur(m, (0, 0), 6) * m
+        if p.get('edge_depth'):
+            m = m * _edge_depth(s, val[i])
+        out += n * m * wgt
+        wsum += m * wgt
+        ctx.log(f'   {Path(ps[i]).name}: {cnt[i]} frames, FWHM {fw[i]:.2f}, weight {wgt:.2f}')
+        cinfo.append({'name': Path(ps[i]).stem.replace('r_stk_', '').replace('stk_', ''), 'frames': cnt[i],
+                      'fwhm': float(fw[i]), 'weight': float(wgt)})
+    good = wsum > 0
+    out[:, good] /= wsum[good]
+    frac = wsum / wsum.max()
+    ok = frac >= float(p.get('coverage', 0.45))
+    H, W = ok.shape
+    y0, y1, x0, x1 = 0, H, 0, W
+    while True:
+        sub = ok[y0:y1, x0:x1]
+        bad = {'t': 1 - sub[0].mean(), 'b': 1 - sub[-1].mean(), 'l': 1 - sub[:, 0].mean(), 'r': 1 - sub[:, -1].mean()}
+        k, v = max(bad.items(), key=lambda kv: kv[1])
+        if v == 0:
+            break
+        if k == 't':
+            y0 += 1
+        elif k == 'b':
+            y1 -= 1
+        elif k == 'l':
+            x0 += 1
+        else:
+            x1 -= 1
+    ctx.log(f'   crop {x1 - x0} x {y1 - y0} at ({x0}, {y0})')
+    h0 = hd[ref]
+    h0['STACKCNT'] = sum(cnt)
+    dst = d / 'combined.fits'
+    fits.writeto(dst, out[:, y0:y1, x0:x1].astype(np.float32), h0, overwrite=True)
+    cv2.imwrite(str(d / 'coverage.png'), (frac * 255).astype(np.uint8)[::4, ::4])
+    for f in list(d.glob('stk_*')) + list(d.glob('r_stk_*')):
+        f.unlink()
+    return {'linear': str(dst), 'combine_info': cinfo}
+
+
+# ---------------------------------------------------------------- linear processing (Siril)
+@stage('bge', version=1)
+def st_bge(ctx, p, art):
+    """Gradient removal. subsky (polynomial; safe for big objects) or graxpert (AI; small objects)."""
+    src = _need(art, 'linear', 'bge')
+    method = p.get('method', 'subsky')
+    if method == 'graxpert':
+        cmd = f"pyscript {ctx.tools.get('graxpert_script') or 'GraXpert-AI.py'} -bge -correction subtraction -smoothing {p.get('smoothing', 0.5)}"
+    else:
+        cmd = f"subsky {p.get('degree', 1)} -samples={p.get('samples', 20)} -tolerance={p.get('tolerance', 1.0)}"
+    out = _siril_image(ctx, src, [cmd], 'bge')
+    a, b = fits.getdata(src).astype(np.float32), fits.getdata(out).astype(np.float32)
+    model = (a - b).mean(0)[::-1]
+    mm = (model - model.min()) / (np.ptp(model) + 1e-12)
+    cv2.imwrite(str(ctx.work / 'removed_model.png'),
+                cv2.applyColorMap((mm * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS)[::4, ::4])
+    ctx.log(f'   {method}: removed model range {np.ptp(model):.2e} (see removed_model.png)')
+    return {'linear': out}
+
+
+def _hms(deg):
+    h = deg / 15.0
+    hh = int(h)
+    mm = int((h - hh) * 60)
+    ss = (h - hh - mm / 60) * 3600
+    return f'{hh:02d}:{mm:02d}:{ss:02.0f}'
+
+
+def _dms(deg):
+    s = '+' if deg >= 0 else '-'
+    d = abs(deg)
+    dd = int(d)
+    mm = int((d - dd) * 60)
+    ss = (d - dd - mm / 60) * 3600
+    return f'{s}{dd:02d}:{mm:02d}:{ss:02.0f}'
+
+
+@stage('solve', version=1)
+def st_solve(ctx, p, art):
+    src = _need(art, 'linear', 'solve')
+    meta = {**art.get('meta', {}), **{k: p[k] for k in ('ra', 'dec', 'focal', 'pixelsize') if k in p}}
+    if 'ra' not in meta and (p.get('target') or meta.get('target')):
+        from . import camera
+        hit = camera.lookup(p.get('target') or meta.get('target'))
+        if hit:
+            meta['ra'], meta['dec'] = hit[0], hit[1]
+    args = []
+    if p.get('coords'):
+        args.append(p['coords'])
+    elif 'ra' in meta and 'dec' in meta:
+        args.append(f"{_hms(float(meta['ra']))},{_dms(float(meta['dec']))}")
+    if meta.get('focal'):
+        args.append(f"-focal={meta['focal']}")
+    if meta.get('pixelsize'):
+        args.append(f"-pixelsize={meta['pixelsize']}")
+    if not args:
+        raise RuntimeError('cần toạ độ hoặc tên đối tượng (vd. M42) để định vị sao — nhập ở màn Nhập hoặc tham số "target"')
+    if not meta.get('pixelsize'):
+        ctx.log('   ! pixel size unknown: plate solving may fail (set "pixelsize" in µm)')
+    args.append(f"-catalog={p.get('catalog', 'localgaia')}")
+    out = _siril_image(ctx, src, ['platesolve ' + ' '.join(args)], 'solved')
+    h = fits.getheader(out)
+    if 'CRVAL1' not in h and 'PC1_1' not in h and 'CD1_1' not in h:
+        raise RuntimeError('plate solve wrote no WCS')
+    return {'linear': out, 'meta': meta}
+
+
+@stage('spcc', version=1)
+def st_spcc(ctx, p, art):
+    src = _need(art, 'linear', 'spcc')
+    meta = art.get('meta', {})
+    sensor = p.get('sensor') or meta.get('sensor')
+    if not sensor:
+        # camera not in Siril's SPCC sensor list: photometric calibration against Gaia star colours instead
+        ctx.log(f"   no SPCC sensor profile for {meta.get('camera') or 'this camera'}: using PCC")
+        return {'linear': _siril_image(ctx, src, [f"pcc -catalog={p.get('catalog', 'localgaia')}"], 'pcc')}
+    cmd = f'spcc "-oscsensor={sensor}"'
+    flt = p.get('filter', meta.get('spcc_filter'))
+    if flt:
+        cmd += f' "-oscfilter={flt}"'
+    cmd += f" -catalog={p.get('catalog', 'localgaia')}"
+    return {'linear': _siril_image(ctx, src, [cmd], 'spcc')}
+
+
+@stage('sharpen', version=1)
+def st_sharpen(ctx, p, art):
+    src = _need(art, 'linear', 'sharpen')
+    cc = path_arg(ctx.tools['cosmic_clarity_script'])
+    cmd = (f"pyscript {cc} --mode sharpen --sharpening-mode {p.get('mode', 'Both')} "
+           f"--stellar-amount {p.get('stellar', 0.4)} --nonstellar-amount {p.get('nonstellar', 0.55)}")
+    return {'linear': _siril_image(ctx, src, [cmd], 'sharp')}
+
+
+@stage('denoise', version=1)
+def st_denoise(ctx, p, art):
+    src = _need(art, 'linear', 'denoise')
+    cc = path_arg(ctx.tools['cosmic_clarity_script'])
+    cmd = f"pyscript {cc} --mode denoise --denoise-strength {p.get('strength', 0.6)} --denoise-mode {p.get('mode', 'full')}"
+    return {'linear': _siril_image(ctx, src, [cmd], 'dn')}
+
+
+@stage('starnet', version=1)
+def st_starnet(ctx, p, art):
+    src = _need(art, 'linear', 'starnet')
+    full = ctx.work / 'full.fits'
+    _link_or_copy(src, full)
+    for f in ctx.work.glob('star*_full.fits'):
+        f.unlink()
+    ctx.siril.run(ctx.work, ['load full', 'starnet -stretch' if p.get('stretch', True) else 'starnet'])
+    sl = ctx.work / 'starless_full.fits'
+    if not sl.exists():
+        raise RuntimeError('StarNet wrote no starless image')
+    return {'linear': str(full), 'starless': str(sl)}
+
+
+def fit_background(sl, degree=5, grid=96, protect=2.5):
+    """Smooth sky surface per channel, fitted on the starless image: tiles brighter than the surface
+    (nebulae, star residue) are rejected over several rounds. Meant for data shot without flats."""
+    H, W = sl.shape[:2]
+    gh, gw = max(12, int(round(grid * H / W))), grid
+    ys, xs = np.linspace(0, H, gh + 1).astype(int), np.linspace(0, W, gw + 1).astype(int)
+    t = np.array([[np.median(sl[ys[j]:ys[j + 1], xs[i]:xs[i + 1]][::3, ::3], (0, 1)) for i in range(gw)]
+                  for j in range(gh)], np.float64)
+    cy, cx = (ys[:-1] + ys[1:]) / 2 / H * 2 - 1, (xs[:-1] + xs[1:]) / 2 / W * 2 - 1
+
+    def basis(x, y):
+        return np.stack([x ** i * y ** j for i in range(degree + 1) for j in range(degree + 1 - i)], -1)
+    X, Y = np.meshgrid(cx, cy)
+    A, L = basis(X, Y).reshape(gh * gw, -1), t.mean(2).ravel()
+    keep = L < np.percentile(L, 97)
+    for _ in range(12):
+        c, *_r = np.linalg.lstsq(A[keep], L[keep], rcond=None)
+        r = L - A @ c
+        sd = 1.4826 * np.median(np.abs(r[keep] - np.median(r[keep]))) + 1e-12
+        # never drop more than 30 % as "object": otherwise a vignetted centre is mistaken for a nebula
+        lim = max(protect * sd, float(np.percentile(r, 70)))
+        bad = (r > lim).reshape(gh, gw).astype(np.uint8)
+        new = ~(bad > 0).ravel() & (r > -8 * sd)
+        if new.sum() < 4 * A.shape[1] or (new == keep).all():
+            break
+        keep = new
+    coef = np.linalg.lstsq(A[keep], t.reshape(-1, 3)[keep], rcond=None)[0]
+    h, w = H // 8, W // 8
+    Xs, Ys = np.meshgrid(np.linspace(-1, 1, w), np.linspace(-1, 1, h))
+    m = (basis(Xs, Ys) @ coef).astype(np.float32)
+    return cv2.resize(m, (W, H), interpolation=cv2.INTER_CUBIC), keep.reshape(gh, gw)
+
+
+def _dust_shadow(a, cx, cy, r, log=print):
+    """(Negative) depth map of one dust shadow: the smoothed image minus what its surroundings predict."""
+    H, W = a.shape[:2]
+    out = np.zeros_like(a)
+    R = int(r * 2.2)
+    cx, cy = int(cx), int(cy)
+    y0, y1, x0, x1 = max(cy - R, 0), min(cy + R, H), max(cx - R, 0), min(cx + R, W)
+    t = a[y0:y1, x0:x1]
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    d = np.hypot(xx - cx, yy - cy)
+    ring = (d > 1.35 * r) & (d < 2.1 * r)
+    u, v = (xx - cx) / r, (yy - cy) / r
+    A = np.stack([np.ones_like(u), u, v], -1)
+    fade = np.clip((1.45 * r - d) / (0.2 * r), 0, 1)
+    for c in range(3):
+        q = t[..., c]
+        k = ring & (q < np.percentile(q[ring], 90))
+        coef = np.linalg.lstsq(A[k], q[k], rcond=None)[0]
+        lo = cv2.GaussianBlur(np.minimum(q, np.median(q[ring]) * 1.0 + 3 * q[ring].std()).astype(np.float32), (0, 0), r * 0.06)
+        out[y0:y1, x0:x1, c] = np.minimum(lo - A @ coef, 0) * fade
+    log(f'   dust at ({cx}, {cy}) r {r:.0f}: depth {-out[y0:y1, x0:x1].mean(2).min():.2e}')
+    return out
+
+
+@stage('flatten_bg', version=2)
+def st_flatten_bg(ctx, p, art):
+    """Subtract the remaining sky surface (vignetting without flats, light pollution) from the image and its starless layer."""
+    f_full, f_sl = _need(art, 'linear', 'flatten_bg'), _need(art, 'starless', 'flatten_bg')
+    sl = load_fits_rgb(f_sl)
+    model, keep = fit_background(sl, int(p.get('degree', 5)), protect=float(p.get('protect', 2.5)))
+    ped = float(np.median(model))
+    for cx, cy, r in p.get('dust', []):          # sensor dust shadows: [x, y, radius] in image pixels
+        model += _dust_shadow(sl - model, cx, cy, r, ctx.log)
+    ctx.log(f'   sky surface range {np.ptp(model.mean(2)):.2e}, {keep.mean() * 100:.0f} % of tiles used as sky')
+    out = {}
+    d = (model - ped).transpose(2, 0, 1)
+    for key, src in (('linear', f_full), ('starless', f_sl)):
+        with fits.open(src) as hd:
+            raw, hdr = hd[0].data.astype(np.float32), hd[0].header
+        ref = load_fits_rgb(src)
+        flip = not np.array_equal(raw.transpose(1, 2, 0)[0, :50], ref[0, :50])
+        dst = ctx.work / f'{key}.fits'
+        fits.writeto(dst, np.clip(raw - (d[:, ::-1] if flip else d), 0, None).astype(np.float32), hdr, overwrite=True)
+        out[key] = str(dst)
+    mm = model.mean(2)[::4, ::4]
+    cv2.imwrite(str(ctx.work / 'removed_model.png'),
+                cv2.applyColorMap(((mm - mm.min()) / (np.ptp(mm) + 1e-12) * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS))
+    cv2.imwrite(str(ctx.work / 'sky_tiles.png'), keep.astype(np.uint8) * 255)
+    return out
+
+
+# ---------------------------------------------------------------- finishing
+@stage('finish', version=1)
+def st_finish(ctx, p, art):
+    from .presets import FINISH
+    full = load_fits_rgb(_need(art, 'linear', 'finish'))
+    sl = load_fits_rgb(_need(art, 'starless', 'finish'))
+    params = dict(FINISH.get(p.get('preset', ''), {}))
+    params.update({k: v for k, v in p.items() if k != 'preset'})
+    final, neb = finishing.finish(full, sl, params, log=ctx.log)
+    out = ctx.work / 'finish.tif'
+    write_tif16(out, final)
+    write_jpg(ctx.work / 'preview.jpg', final, 90, 1400)
+    write_jpg(ctx.work / 'starless_preview.jpg', neb, 90, 1400)
+    return {'image': str(out)}
+
+
+def _tif_stage(ctx, art, fn, name):
+    a = read_tif16(_need(art, 'image', name))
+    b = fn(a)
+    out = ctx.work / f'{name}.tif'
+    write_tif16(out, b)
+    write_jpg(ctx.work / 'preview.jpg', b, 90, 1600)
+    return {'image': str(out)}
+
+
+@stage('crop')
+def st_crop(ctx, p, art):
+    """Fractions of height/width cut from each side."""
+    return _tif_stage(ctx, art, lambda a: post.crop_frac(a, p.get('top', 0), p.get('bottom', 0),
+                                                          p.get('left', 0), p.get('right', 0)), 'crop')
+
+
+@stage('dustfix')
+def st_dustfix(ctx, p, art):
+    def fn(a):
+        for cx, cy, r in p['spots']:
+            a = post.dustfix(a, int(cx), int(cy), int(r), log=ctx.log)
+        return a
+    return _tif_stage(ctx, art, fn, 'dustfix')
+
+
+@stage('devignette')
+def st_devignette(ctx, p, art):
+    return _tif_stage(ctx, art, lambda a: post.devignette(a, int(p.get('tile', 120)), log=ctx.log), 'devignette')
+
+
+@stage('export')
+def st_export(ctx, p, art):
+    src = _need(art, 'image', 'export')
+    outdir = Path(p.get('dir', 'output'))
+    if not outdir.is_absolute():
+        outdir = ctx.root / outdir
+    outdir.mkdir(parents=True, exist_ok=True)
+    name = p.get('name', 'final')
+    a = read_tif16(src)
+    tif = outdir / f'{name}_16bit.tif'
+    shutil.copyfile(src, tif)
+    write_jpg(outdir / f'{name}.jpg', a, int(p.get('quality', 95)))
+    write_jpg(outdir / f'{name}_preview.jpg', a, 92, 1600)
+    ctx.log(f'   -> {tif}')
+    return {'outputs': [str(tif), str(outdir / f'{name}.jpg'), str(outdir / f'{name}_preview.jpg')]}
+
+
+from . import stages_camera  # noqa: E402,F401  (registers stack_camera)

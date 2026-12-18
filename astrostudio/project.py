@@ -1,0 +1,203 @@
+"""Project = project.json (pipeline + per-stage state) + cache/ (one folder per stage) + output/.
+
+Each stage's cache key chains the previous key with the stage name, its params and its code version,
+so changing one slider re-runs only that stage and the ones after it. A failed stage leaves the
+earlier ones intact; `run` resumes from the first stage whose key or files are missing."""
+import hashlib
+import json
+import os
+import time
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+from . import stages as S
+from . import tools
+from .siril import Siril
+
+
+class Project:
+    def __init__(self, root):
+        self.root = Path(root).resolve()
+        self.file = self.root / 'project.json'
+        self.data = json.loads(self.file.read_text(encoding='utf-8'))
+        self.data.setdefault('state', {})
+        self._logf = None
+
+    # ---------- creation / persistence
+    @classmethod
+    def create(cls, root, name, pipeline, overwrite=False):
+        root = Path(root).resolve()
+        root.mkdir(parents=True, exist_ok=True)
+        f = root / 'project.json'
+        if f.exists() and not overwrite:
+            raise FileExistsError(f'{f} exists')
+        for st in pipeline:
+            if st['stage'] not in S.REGISTRY:
+                raise KeyError(f"unknown stage {st['stage']}")
+        data = {'name': name, 'engine': '0.1', 'created': datetime.now().isoformat(timespec='seconds'),
+                'pipeline': pipeline, 'state': {}}
+        f.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding='utf-8')
+        return cls(root)
+
+    def save(self):
+        tmp = self.file.with_suffix('.tmp')
+        tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False), encoding='utf-8')
+        # Windows refuses the replace while another process (the GUI refreshing its step list, an antivirus,
+        # Synology Drive) has project.json open; that lasts milliseconds, so retry instead of failing the run
+        for i in range(50):
+            try:
+                os.replace(tmp, self.file)
+                return
+            except PermissionError:
+                if i == 49:
+                    raise
+                time.sleep(0.05 + 0.01 * i)
+
+    def log(self, msg):
+        line = f'[{datetime.now():%H:%M:%S}] {msg}'
+        print(line, flush=True)
+        if self._logf is None:
+            self._logf = open(self.root / 'run.log', 'a', encoding='utf-8')
+        self._logf.write(line + '\n')
+        self._logf.flush()
+
+    # ---------- helpers
+    def stage_id(self, i):
+        return f"{i:02d}_{self.data['pipeline'][i]['stage']}"
+
+    def index_of(self, name):
+        for i, st in enumerate(self.data['pipeline']):
+            if name in (st['stage'], self.stage_id(i), str(i)):
+                return i
+        raise KeyError(f'no stage {name}')
+
+    def keys(self):
+        prev, out = '', []
+        for st in self.data['pipeline']:
+            fn = S.REGISTRY[st['stage']]
+            h = hashlib.sha1(json.dumps([prev, st['stage'], st.get('params', {}), fn.version],
+                                        sort_keys=True).encode()).hexdigest()[:12]
+            out.append(h)
+            prev = h
+        return out
+
+    def _valid(self, sid, key):
+        rec = self.data['state'].get(sid)
+        if not rec or rec.get('status') != 'done' or rec.get('key') != key:
+            return False
+        return all(Path(p).exists() for p in S.artifact_files(rec.get('art', {})))
+
+    # ---------- run
+    def run(self, start=None, until=None, force=False):
+        cfg = tools.load()
+        siril = Siril(cfg.get('siril_cli'), log=self.log)
+        keys = self.keys()
+        pl = self.data['pipeline']
+        i0 = self.index_of(start) if start is not None else 0
+        i1 = self.index_of(until) if until is not None else len(pl) - 1
+        art = {}
+        # artifacts flowing into the first stage that will run
+        if i0 > 0:
+            prev = self.data['state'].get(self.stage_id(i0 - 1))
+            if not self._valid(self.stage_id(i0 - 1), keys[i0 - 1]):
+                raise RuntimeError(f'stage {self.stage_id(i0 - 1)} is not up to date; run without --from')
+            art = dict(prev['art'])
+        self.log(f"== {self.data['name']}: stages {i0}..{i1} of {len(pl) - 1}")
+        if len(str(self.root)) > 150:
+            self.log(f'   ! project folder path is {len(str(self.root))} characters; Windows tools (Siril) may fail '
+                     f'past 260 - prefer a short folder such as D:\\astro\\<name>')
+        t_all = time.time()
+        for i in range(i0, i1 + 1):
+            st = pl[i]
+            sid = self.stage_id(i)
+            if not force and self._valid(sid, keys[i]):
+                art = dict(self.data['state'][sid]['art'])
+                self.log(f'-- {sid}: cached, skip')
+                continue
+            work = self.root / 'cache' / sid
+            work.mkdir(parents=True, exist_ok=True)
+            ctx = S.Context(root=self.root, work=work, tools=cfg, siril=siril, log=self.log)
+            self.log(f'-- {sid} {json.dumps(st.get("params", {}), ensure_ascii=False)[:300]}')
+            t0 = time.time()
+            self.data['state'][sid] = {'status': 'running', 'key': keys[i], 'started': datetime.now().isoformat(timespec='seconds')}
+            self.save()
+            try:
+                out = S.REGISTRY[st['stage']](ctx, dict(st.get('params', {})), dict(art))
+            except Exception as e:
+                self.data['state'][sid] = {'status': 'failed', 'key': keys[i], 'error': f'{type(e).__name__}: {e}',
+                                           'trace': traceback.format_exc()[-3000:]}
+                self.save()
+                self.log(f'!! {sid} failed: {type(e).__name__}: {e}')
+                self.log(f'   fix the cause, then run again: finished stages are kept and it resumes at {sid}')
+                return False
+            art = {**art, **out}
+            self.data['state'][sid] = {'status': 'done', 'key': keys[i], 'seconds': round(time.time() - t0, 1),
+                                       'finished': datetime.now().isoformat(timespec='seconds'),
+                                       'art': {k: v for k, v in art.items()}}
+            self.save()
+            _write_preview(work, out, self.log)
+            self.log(f'   done in {time.time() - t0:.1f}s')
+        self.log(f'== finished in {time.time() - t_all:.1f}s')
+        return True
+
+    def status(self):
+        keys = self.keys()
+        rows = []
+        for i, st in enumerate(self.data['pipeline']):
+            sid = self.stage_id(i)
+            rec = self.data['state'].get(sid, {})
+            if self._valid(sid, keys[i]):
+                s = 'done'
+            elif rec.get('status') == 'failed' and rec.get('key') == keys[i]:
+                s = 'FAILED'
+            elif rec:
+                s = 'stale'
+            else:
+                s = 'todo'
+            rows.append((sid, s, rec.get('seconds', ''), rec.get('error', '')))
+        return rows
+
+    def set_param(self, stage, key, value):
+        i = self.index_of(stage)
+        self.data['pipeline'][i].setdefault('params', {})[key] = value
+        self.save()
+
+
+def _write_preview(work, out, log, width=1600):
+    """Small JPG of what this stage produced, so the app can show every step as it finishes."""
+    try:
+        import cv2
+        import numpy as np
+        from .imageio import load_fits_rgb, read_tif16
+        src = out.get('image') or out.get('linear')
+        if not src and out.get('stacks'):
+            src = out['stacks'][0]
+        if not src or not Path(src).exists():
+            return
+        if str(src).lower().endswith(('.tif', '.tiff')):
+            a = read_tif16(src)
+        else:
+            a = load_fits_rgb(src)
+        h, w = a.shape[:2]
+        step = max(1, w // width)
+        a = cv2.resize(a, (w // step, h // step), interpolation=cv2.INTER_AREA).astype(np.float32)
+        if out.get('linear') and not out.get('image'):
+            # linked auto-stretch: one black point and scale for all channels, so colour casts stay visible
+            lum = a.mean(2)
+            med = float(np.median(lum))
+            mad = float(np.median(np.abs(lum - med))) * 1.4826
+            bp = med - 2.8 * mad
+            y = np.clip((a - bp) / max(1e-6, 1 - bp), 0, 1)
+            m = float(np.median(np.clip((lum - bp) / max(1e-6, 1 - bp), 0, 1)))
+            k = 1.0
+            if 0 < m < 0.2:   # pick k so the sky median lands near 0.2
+                lo, hi = 1.0, 1e5
+                for _ in range(50):
+                    k = (lo * hi) ** 0.5
+                    lo, hi = (k, hi) if np.arcsinh(k * m) / np.arcsinh(k) < 0.2 else (lo, k)
+            a = np.arcsinh(k * y) / np.arcsinh(k)
+        cv2.imwrite(str(work / 'preview.jpg'), cv2.cvtColor((np.clip(a, 0, 1) * 255).astype(np.uint8),
+                                                             cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
+    except Exception as e:  # noqa: BLE001 - a preview must never fail the run
+        log(f'   (no preview: {type(e).__name__}: {e})')

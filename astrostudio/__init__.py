@@ -1,0 +1,2 @@
+"""Astro Studio engine (v0.1): stacking, colour, AI and finishing pipeline with per-stage cache and resume."""
+__version__ = '0.2.0'
