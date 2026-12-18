@@ -42,6 +42,7 @@ hoặc `--pipeline <file.json>` để tự viết chuỗi bước.
 | `preview.py` | Xem trước bước hoàn thiện trên ảnh thu nhỏ (~1 s / lần kéo thanh trượt). |
 | `gui/` | Giao diện PyQt6 7 bước (spec: `docs/design-v0.2.md`). |
 | `stages.py` | Các bước: `load`, `stack_dwarf`, `combine`, `bge`, `solve`, `spcc`, `sharpen`, `denoise`, `starnet`, `flatten_bg` (san nền khi không có flat), `finish`, `crop`, `dustfix`, `devignette`, `export`. |
+| `background.py` | Gỡ nền tự viết (`bge` cách `astro`): tự tìm vùng vật thể, khớp mặt nền cong kể cả tối góc, vài giây, không cần công cụ ngoài. |
 | `finishing.py` | Kéo giãn starless + sao riêng, màu, nền trời xanh lạnh, ghép screen. |
 | `post.py` | Cắt viền, xoá vết bụi, làm phẳng tối góc. |
 | `presets.py` | Preset `nebula` (Orion đã duyệt) và `galaxy` (M31 đã duyệt); mẫu chuỗi bước. |

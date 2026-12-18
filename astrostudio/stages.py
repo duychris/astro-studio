@@ -496,11 +496,41 @@ def st_combine(ctx, p, art):
 
 
 # ---------------------------------------------------------------- linear processing (Siril)
+def _bge_astro(ctx, p, src):
+    """'astro' gradient removal: Astro Studio's own (background.py), no outside tool, a few seconds."""
+    from . import background
+    with fits.open(src) as hd:
+        raw, hdr = hd[0].data, hd[0].header.copy()
+    img = raw.astype(np.float32)
+    if np.issubdtype(raw.dtype, np.integer) or img.max() > 2.0:      # 16-bit FITS -> [0, 1], as load_fits_rgb
+        img /= 65535.0
+    for k in ('BZERO', 'BSCALE'):
+        hdr.remove(k, ignore_missing=True)
+    mono = img.ndim == 2
+    if mono:
+        img = img[None]
+    kw = {k: type(v)(p[k]) for k, v in background.DEFAULTS.items() if k in p}
+    surf, keep = background.fit(img, log=ctx.log, **kw)
+    out = ctx.work / 'bge.fits'
+    res = background.remove(img, surf)
+    fits.writeto(out, res[0] if mono else res, hdr, overwrite=True)
+    model = surf.mean(0)[::-1]
+    mm = (model - model.min()) / (np.ptp(model) + 1e-12)
+    cv2.imwrite(str(ctx.work / 'removed_model.png'),
+                cv2.applyColorMap((mm * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS)[::4, ::4])
+    cv2.imwrite(str(ctx.work / 'sky_tiles.png'), np.kron(keep[::-1], np.ones((8, 8))).astype(np.uint8) * 255)
+    return {'linear': str(out)}
+
+
 @stage('bge', version=1)
 def st_bge(ctx, p, art):
-    """Gradient removal. subsky (polynomial; safe for big objects) or graxpert (AI; small objects)."""
+    """Gradient removal: subsky (Siril, polynomial; safe for big objects), astro (Astro Studio's own, no
+    outside tool: finds the object, removes curved gradients and vignetting) or graxpert (AI through Siril;
+    kept for older projects)."""
     src = _need(art, 'linear', 'bge')
     method = p.get('method', 'subsky')
+    if method == 'astro':
+        return _bge_astro(ctx, p, src)
     if method == 'graxpert':
         cmd = f"pyscript {ctx.tools.get('graxpert_script') or 'GraXpert-AI.py'} -bge -correction subtraction -smoothing {p.get('smoothing', 0.5)}"
     else:

@@ -60,7 +60,9 @@ def main(argv=None):
     n.add_argument('--filter')
     n.add_argument('--flatten', action=argparse.BooleanOptionalAction, default=None,
                    help='curved sky removal after StarNet (default: on for --camera without --flats)')
-    n.add_argument('--bge', default='subsky', choices=['subsky', 'graxpert'])
+    n.add_argument('--bge', default='subsky', choices=['subsky', 'astro', 'graxpert'],
+                   help="gradient removal: subsky (Siril polynomial), astro (Astro Studio's own: finds the object, "
+                        "removes curved gradients and vignetting), graxpert (AI, needs GraXpert)")
     n.add_argument('--preset', default='nebula', choices=sorted(presets.FINISH))
     n.add_argument('--force', action='store_true')
     r = sub.add_parser('run')

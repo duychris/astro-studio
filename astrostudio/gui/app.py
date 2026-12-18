@@ -680,20 +680,34 @@ class MainWindow(QMainWindow):
 
     def _p_color(self):
         sc, v = page('Màu & nền', 'Ảnh giữa là phần nền sáng (ô nhiễm ánh sáng, gradient) đã bị gỡ. Nếu thấy hình '
-                     'tinh vân/thiên hà trong đó, nghĩa là gỡ quá tay — giảm bậc hoặc đổi cách gỡ.')
+                     'tinh vân/thiên hà trong đó, nghĩa là gỡ quá tay — tăng độ mượt, giảm bậc hoặc đổi cách gỡ.')
         g = QGridLayout()
         g.setHorizontalSpacing(8)
         g.setVerticalSpacing(8)
         g.addWidget(label('Cách gỡ nền:'), 0, 0)
         self.c_method = QComboBox()
-        self.c_method.addItems(['Đa thức (Siril subsky)', 'AI (GraXpert)'])
+        self.c_method.addItem('Đa thức (Siril subsky)', 'subsky')
+        self.c_method.addItem('Tự động (Astro Studio)', 'astro')
         g.addWidget(self.c_method, 0, 1)
-        g.addWidget(label('Bậc đa thức:'), 1, 0)
+        self.c_degree_lbl = label('Bậc đa thức:')
+        g.addWidget(self.c_degree_lbl, 1, 0)
         self.c_degree = QSpinBox()
         self.c_degree.setRange(1, 4)
         self.c_degree.setValue(1)
         g.addWidget(self.c_degree, 1, 1)
+        self.c_smooth_lbl = label('Độ mượt:')
+        g.addWidget(self.c_smooth_lbl, 2, 0)
+        self.c_smooth = QSpinBox()
+        self.c_smooth.setRange(0, 100)
+        self.c_smooth.setSingleStep(10)
+        self.c_smooth.setSuffix(' %')
+        self.c_smooth.setValue(50)
+        g.addWidget(self.c_smooth, 2, 1)
         v.addLayout(g)
+        self.c_method_help = label('', 'secondary', wrap=True)
+        v.addWidget(self.c_method_help)
+        self.c_method.currentIndexChanged.connect(self._bge_method_changed)
+        self._bge_method_changed()
         self.c_flat = QCheckBox('San nền (ảnh chụp không có flat)')
         v.addWidget(self.c_flat)
         v.addWidget(label('Khử tối góc còn sót. App tự bật khi dự án máy ảnh không có flat. Tắt đi nếu tinh vân '
@@ -1538,8 +1552,16 @@ class MainWindow(QMainWindow):
         self._show(img, 'Phần nền đã gỡ (phóng đại độ tương phản)' if img else 'Chưa chạy bước gỡ nền')
         try:
             p = self.proj.data['pipeline'][self.proj.index_of('bge')].get('params', {})
-            self.c_method.setCurrentIndex(1 if p.get('method') == 'graxpert' else 0)
-            self.c_degree.setValue(int(p.get('degree', 1)))
+            m = p.get('method', 'subsky')
+            gi = self.c_method.findData('graxpert')
+            if m == 'graxpert' and gi < 0:          # older projects only: new ones are offered our own method
+                self.c_method.addItem('AI (GraXpert, dự án cũ)', 'graxpert')
+            elif m != 'graxpert' and gi >= 0:
+                self.c_method.removeItem(gi)
+            self.c_method.setCurrentIndex(max(0, self.c_method.findData(m)))
+            self.c_degree.setValue(int(p.get('degree', 1)) if m == 'subsky' else 1)
+            self.c_smooth.setValue(int(round(float(p.get('smoothing', 0.5)) * 100)) if m == 'astro' else 50)
+            self._bge_method_changed()
         except KeyError:
             pass
         art = self._art('spcc') or self._art('solve') or {}
@@ -1554,14 +1576,38 @@ class MainWindow(QMainWindow):
         bits.append('Cân màu SPCC: ' + {'done': '✓ đã áp dụng', 'FAILED': '✕ lỗi'}.get(st.get('spcc'), '○ chưa chạy'))
         self.c_info.setText('\n'.join(bits))
 
+    def _bge_method_changed(self, _=None):
+        m = self.c_method.currentData()
+        for w in (self.c_degree_lbl, self.c_degree):
+            w.setVisible(m == 'subsky')
+        for w in (self.c_smooth_lbl, self.c_smooth):
+            w.setVisible(m == 'astro')
+        self.c_method_help.setText({
+            'astro': 'Tự tìm vùng tinh vân, thiên hà rồi gỡ ánh sáng đô thị và tối góc quanh nó, kể cả nền cong. '
+                     'Chạy vài giây, không cần công cụ ngoài. Tinh vân phủ gần kín khung: tăng độ mượt.',
+            'subsky': 'Một mặt phẳng hoặc đa thức bậc thấp: an toàn khi vật thể phủ gần kín khung, '
+                      'nhưng không gỡ được tối góc hay nền cong.',
+            'graxpert': 'Dự án này đang dùng GraXpert. Chọn cách khác thì không cần GraXpert nữa.',
+        }.get(m, ''))
+
     def _apply_bge(self):
         if not self.proj or self.proc:
             return
         i = self.proj.index_of('bge')
         p = self.proj.data['pipeline'][i].setdefault('params', {})
-        p['method'] = 'graxpert' if self.c_method.currentIndex() == 1 else 'subsky'
+        old = p.get('method', 'subsky')
+        p['method'] = self.c_method.currentData() or 'subsky'
         if p['method'] == 'subsky':
             p['degree'] = self.c_degree.value()
+        elif p['method'] == 'astro':
+            # 'degree' and 'smoothing' mean other things to subsky and GraXpert: never carry them over
+            if old != 'astro':
+                p.pop('degree', None)
+            s = self.c_smooth.value() / 100
+            if s == 0.5:
+                p.pop('smoothing', None)        # default: no key, so the cache key does not change
+            else:
+                p['smoothing'] = s
         presets.set_flatten(self.proj.data['pipeline'], self.c_flat.isChecked())
         self.proj.save()
         self.start_run()

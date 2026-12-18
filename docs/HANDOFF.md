@@ -34,6 +34,24 @@ PENDING:
 - Hỏi chủ dự án: có tải OpenVINO cho Intel không (cần tải, **hỏi trước**); có viết lại bằng Rust không
   (khuyên không: suy luận ONNX chiếm 99,5 % thời gian, phần Python chỉ khoảng 2 giây).
 
+## Đang dở: gỡ nền tự viết thay GraXpert (Claude, phiên "Tự phát triển Pixinsight", chưa commit)
+
+- Đã làm: `astrostudio/background.py` (mới; cách làm và bẫy ở [memory/go-nen-tu-viet.md](../memory/go-nen-tu-viet.md));
+  `stages.py` chỉ phần `_bge_astro` và `st_bge` (method `astro`); `gui/app.py` chỉ ô chọn cách gỡ nền ở trang Màu & nền
+  (`c_method`, `c_smooth`, `_bge_method_changed`, `_fill_color`, `_apply_bge`); `cli.py` thêm `--bge astro`.
+  Mặc định vẫn là `subsky`, `version` của `bge` không đổi. Dòng GraXpert chỉ hiện ở dự án cũ đang dùng nó.
+- VERIFIED:
+  - Chạy thật bước `bge` cách `astro` trên M42 Dwarf: 7 giây, ra FITS 32-bit đúng. FITS 16-bit đơn sắc cũng chạy đúng.
+  - So với GraXpert trên 4 ảnh (M42 Dwarf, M31, D600 và Orion A7 không flat): nền phẳng bằng hoặc hơn
+    (độ lệch ô nền 0,18 so với 0,19; 0,08 so với 0,16; 0,70 so với 0,84; 0,52 so với 0,58).
+    Ảnh thử có đáp án: còn sót 3 % gradient, giữ 95 % tinh vân lớn. Script so sánh ở scratchpad, không nằm trong repo.
+  - Ảnh chụp offscreen trang Màu & nền đúng ở cả hai cách. `gate/run_gate.py` nhanh PASS.
+- Lưu ý: ảnh Orion A7 còn một quầng mờ quanh M42 mà GraXpert xoá. Chưa rõ đó là bụi thật hay nền sót; nếu chủ dự án
+  thấy là nền sót thì cần mặt nền theo sát hơn ở vùng vật thể lớn.
+- PENDING: commit (cây làm việc giờ chỉ còn phần của phiên này). Dòng mục lục của thẻ đã vào commit daf72f5 của
+  phiên khác, nên phải commit kèm `memory/go-nen-tu-viet.md` để link không gãy;
+  hỏi chủ dự án có đổi mặc định dự án mới sang `astro` không (`presets.linear_chain` đang do phiên khác sửa).
+
 ## Chưa kiểm
 
 - Màn Nhập hai chế độ Mở ảnh / Stack (2026-12-18, commit 79912e0): VERIFIED bằng ảnh chụp offscreen và chạy load + bge trên

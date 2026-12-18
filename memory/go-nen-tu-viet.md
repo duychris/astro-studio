@@ -1,0 +1,28 @@
+---
+name: go-nen-tu-viet
+description: "Gỡ nền tự viết (bge cách astro) thay GraXpert: cách tìm vật thể và các bẫy đã gặp khi chỉnh"
+metadata:
+  type: project
+  status: active
+  agent: Claude
+  last_verified: 2026-12-18
+---
+
+Chủ dự án bảo (2026-12-18): "Làm gỡ nền tự viết thay GraXpert". Code ở `astrostudio/background.py`, gọi qua `bge` với
+`method: astro`. Mặc định của dự án mới vẫn là `subsky` cho tới khi chủ dự án chọn khác.
+
+**Why:** bớt một công cụ ngoài (GraXpert chưa kiểm giấy phép để đóng vào bộ cài), chạy vài giây thay vì vài phút,
+và gỡ được tối góc + nền cong mà `subsky` bậc 1 bỏ sót (ảnh máy ảnh không có flat).
+
+**How to apply** (bẫy đã gặp khi chỉnh, đừng làm lại):
+- Ngưỡng "vật thể" phải đo độ nhiễu **một lần** rồi giữ. Đo lại mỗi vòng từ tập ô nền đang co dần thì ngưỡng nhỏ dần,
+  vùng vật thể loang tới 70 % khung.
+- Không lặp với mặt nền mềm: lặp thì mặt nền trượt dưới gradient ánh sáng đô thị, nửa khung thành "vật thể". Lặp với mặt
+  nền cứng (sigma gấp đôi), rồi kiểm một lần với mặt nền mềm.
+- Không loại ô tối hơn mặt nền: đó là góc tối do ống kính.
+- Dải mờ chạy hết bề ngang/dọc khung, không có kết cấu, nổi dưới 3 × ngưỡng = ánh sáng trời, vẫn gỡ (D600 có dải này).
+  Thiên hà/tinh vân thật nổi mạnh hơn nhiều (M31 khoảng 42, M42 khoảng 216 lần độ nhiễu, dải D600 khoảng 4,5).
+- Mặt nền có thêm số hạng r⁴, r⁶ quanh tâm khung cho tối góc; phần hiệu chỉnh khớp tuyến tính cục bộ để không lệch ở mép.
+- Đa thức bậc 3 (mặc định) hơn bậc 2 trên cả 4 ảnh; ở ảnh thử có đáp án, bậc 2 còn sót 36 % gradient, bậc 3 còn 3 %.
+  Ảnh thử có đáp án và script so với GraXpert nằm ở scratchpad của phiên, không trong repo: muốn chỉnh tiếp thì dựng lại.
+- Thử trên 4 ảnh: M42 Dwarf, M31 (`gate/data/m31/stack_b1.fits`), D600 và Orion A7 (không flat). Liên quan [[san-nen-tu-dong]], [[gate-va-cache]].
