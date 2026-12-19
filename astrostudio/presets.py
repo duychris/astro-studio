@@ -22,6 +22,10 @@ FINISH = {
               'bg_keep': 0.25, 'tint': [1.02, 0.985, 1.09]},
 }
 
+# the look of new projects, unless the target is a galaxy (the owner chose it 2026-12-19). Saved projects name their
+# own preset; one without a name is older and means 'nebula'.
+DEFAULT = 'clean'
+
 
 # finishing values that suit a flattened sky: its noise is tiny, so the normal black point would clip dark clouds
 FLAT_SKY_FINISH = {'black_sigma': 8, 'faint_smooth': 0.8, 'bg_smooth': 0.5, 'sky_target': 0.17}
@@ -45,7 +49,7 @@ def set_flatten(pipeline, on):
     return pipeline
 
 
-def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset='nebula'):
+def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
     spcc = {}
     if sensor:
         spcc['sensor'] = sensor
@@ -68,7 +72,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset='nebula'):
 
 def template(kind, **kw):
     """kind: camera (DSLR/mirrorless RAW, the main path) | pano (Milky Way panorama) | dwarf (raw Dwarf 3 sessions) | stacks (batch stacks) | linear (one stacked FITS)."""
-    preset = kw.get('preset', 'nebula')
+    preset = kw.get('preset', DEFAULT)
     if kind == 'dwarf':
         head = [{'stage': 'stack_dwarf', 'params': {'sessions': kw['sessions'], 'calib_dir': kw['calib_dir']}},
                 {'stage': 'combine', 'params': dict(COMBINE)}]

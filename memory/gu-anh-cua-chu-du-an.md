@@ -11,7 +11,7 @@ metadata:
 - Nền trời **sáng**, tông **blue/magenta, xanh lạnh**. Không để nền đỏ hay nâu: chủ dự án thấy AI hay làm nền bị đỏ.
 - Dọn bớt sao thừa nhỏ cho trời sạch, ưu tiên giữ sao lớn.
 - Cân màu bằng SPCC.
-- **Cập nhật 2026-12-19:** chủ dự án chê `M42_Astro_v2`, `Orion_A7_v2`, `M42_D600` "nát" hơn bản làm tay và gửi ảnh mẫu (M42 Dwarf HOORGB): nền **tối, mịn** (khoảng 16–34/255), màu tinh vân đậm, sao lớn còn nguyên quầng. Kiểu `clean` ("Nền tối") làm theo mẫu đó. Nền sáng vẫn đúng cho Orion và M31 đã duyệt; chưa rõ chủ dự án muốn kiểu nào làm mặc định.
+- **Cập nhật 2026-12-19:** chủ dự án chê `M42_Astro_v2`, `Orion_A7_v2`, `M42_D600` "nát" hơn bản làm tay và gửi ảnh mẫu (M42 Dwarf HOORGB): nền **tối, mịn** (khoảng 16–34/255), màu tinh vân đậm, sao lớn còn nguyên quầng. Kiểu `clean` ("Nền tối") làm theo mẫu đó. Nền sáng vẫn đúng cho Orion và M31 đã duyệt; chủ dự án chốt Nền tối làm mặc định cho dự án tinh vân mới (2026-12-19).
 - Nhiễu loang cỡ 8–16 điểm ảnh là thứ làm ảnh trông nát. Đo nó, và luôn đặt cạnh bản làm tay ở mức 100 % trước khi khen ảnh đẹp.
 - Viền xấu hay góc tối thì cắt đi, đừng cố cứu.
 

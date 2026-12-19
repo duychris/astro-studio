@@ -1,4 +1,6 @@
-# Astro Studio — v0.2
+# SkyRadar Astro Studio — v0.2
+
+*Đồng hành cùng nhiếp ảnh gia*
 
 ![Trang Hoàn thiện](docs/screens/hoan-thien.jpg)
 
@@ -10,7 +12,7 @@ Dwarf 3 và Seestar là tuỳ chọn.
 
 ## Chạy
 
-Nhấp đúp `Astro Studio.cmd`, hoặc dùng lệnh bên dưới. Máy mới: [setup/README.md](setup/README.md).
+Nhấp đúp `SkyRadar Astro Studio.cmd`, hoặc dùng lệnh bên dưới. Máy mới: [setup/README.md](setup/README.md).
 
 Dùng Python của Siril (đã có numpy, opencv, astropy):
 
@@ -47,7 +49,7 @@ hoặc `--pipeline <file.json>` để tự viết chuỗi bước.
 | `nightscape.py` | Hoàn thiện pano: chỉnh trời và đất riêng. |
 | `finishing.py` | Kéo giãn starless + sao riêng, màu, nền trời xanh lạnh, ghép screen. |
 | `post.py` | Cắt viền, xoá vết bụi, làm phẳng tối góc. |
-| `presets.py` | Preset `nebula` (Orion đã duyệt) và `galaxy` (M31 đã duyệt); mẫu chuỗi bước. |
+| `presets.py` | Preset `clean` ("Nền tối", mặc định cho dự án mới), `nebula` (Orion đã duyệt) và `galaxy` (M31 đã duyệt); mẫu chuỗi bước. |
 | `winjob.py` | Dừng app thì Siril và AI dừng theo. |
 | `vendor/CosmicClarity_Native.py` | Cosmic Clarity (GPL-3.0) đã vá lỗi treo và thêm % tiến trình; xem [THIRD_PARTY.md](THIRD_PARTY.md). |
 

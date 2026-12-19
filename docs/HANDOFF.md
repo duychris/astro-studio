@@ -14,7 +14,9 @@ VERIFIED:
   Gate nhanh đạt sau thay đổi này. Ảnh: `M42_Astro_v3`, `Orion_A7_v3`, `M42_D600_v2`; tham số cũ ở `project_truoc_nen_toi.json`.
 
 PENDING:
-- Chủ dự án chấm ba ảnh mới, và chọn có đặt Nền tối làm mặc định cho dự án mới không.
+- Chủ dự án chấm ba ảnh mới. (Nền tối đã là mặc định cho dự án tinh vân mới, chủ dự án chốt 2026-12-19: `presets.DEFAULT`.)
+- Tên SkyRadar Astro Studio, logo, slogan: đã gắn và xem ảnh chụp. Logo lấy từ `sky_radar/branding/icon.png` (repo khác, chỉ đọc).
+  Trước khi phát hành: hỏi chủ dự án logo và tên SkyRadar có theo GPL như code không.
 - Chưa thử Nền tối trên thiên hà. Bản làm tay của Dwarf pha thêm Ha/OIII từ khung dual-band nên màu đậm hơn; app chưa có bước đó.
 
 ## Tăng tốc làm nét / khử nhiễu (Claude, 2026-12-18: xong, còn chờ chủ dự án quyết hai việc)

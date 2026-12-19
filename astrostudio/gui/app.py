@@ -1,4 +1,4 @@
-"""Astro Studio main window: step rail | image viewer + histogram | step panel, with a collapsible log.
+"""SkyRadar Astro Studio main window: step rail | image viewer + histogram | step panel, with a collapsible log.
 Layout, colours and states follow docs/design-v0.2.md."""
 import json
 import math
@@ -11,14 +11,14 @@ import time
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QDesktopServices, QImage, QKeySequence
+from PyQt6.QtGui import QAction, QDesktopServices, QIcon, QImage, QKeySequence, QPixmap
 from PyQt6.QtCore import QUrl
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
-                             QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
+                             QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
                              QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import cleanlook, nightscape, presets, scan
+from .. import APP_NAME, SLOGAN, cleanlook, nightscape, presets, scan
 from ..project import Project
 from . import theme
 from .theme import C
@@ -29,6 +29,7 @@ TOOL_NAMES = {'siril_cli': 'Siril', 'cosmic_clarity_script': 'Cosmic Clarity (l�
               'gaia_astro_catalog': 'Danh mục sao Gaia (định vị, PCC)', 'gaia_photo_catalog': 'Phổ sao Gaia (SPCC)',
               'starnet_exe': 'StarNet2 (tách sao)', 'starnet_weights': 'Trọng số StarNet riêng',
               'graxpert_exe': 'GraXpert (dự án cũ)', 'siril_scripts': 'Thư mục script của Siril'}
+LOGO = str(Path(__file__).with_name('logo.png'))
 STEPS = ['Dự án', 'Nhập & kiểm dữ liệu', 'QC khung', 'Chạy', 'Màu & nền', 'Hoàn thiện', 'Xuất']
 PKG_ROOT = Path(__file__).resolve().parents[2]       # folder that holds the astrostudio package
 # typical relative duration of a step on a 24 MP image (first run, before real timings exist)
@@ -296,7 +297,7 @@ def preset_params(name):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('Astro Studio')
+        self.setWindowTitle(APP_NAME)
         self.resize(1440, 900)
         self.setMinimumSize(960, 600)
         self.proj = None
@@ -333,6 +334,8 @@ class MainWindow(QMainWindow):
         cv.setContentsMargins(0, 0, 0, 0)
         cv.setSpacing(0)
         self.viewer = ImageViewer()
+        self.viewer.brand = (QPixmap(LOGO), APP_NAME, SLOGAN)
+        self.viewer.setAccessibleDescription(f'{APP_NAME}. {SLOGAN}')
         cv.addWidget(self.viewer, 1)
         cv.addWidget(self._view_bar())
         self.hist = Histogram()
@@ -359,6 +362,13 @@ class MainWindow(QMainWindow):
         h = QHBoxLayout(w)
         h.setContentsMargins(16, 8, 12, 8)
         h.setSpacing(12)
+        logo = QLabel()
+        pix = QPixmap(LOGO).scaled(112, 112, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        pix.setDevicePixelRatio(4)                  # 28 px, sharp on high-density screens
+        logo.setPixmap(pix)
+        logo.setToolTip(f'{APP_NAME}\n{SLOGAN}')
+        logo.setAccessibleName(APP_NAME)
+        h.addWidget(logo)
         self.h_name = label('Chưa mở dự án', 'headline')
         self.h_name.setStyleSheet('padding-top:0')
         h.addWidget(self.h_name)
@@ -476,6 +486,18 @@ class MainWindow(QMainWindow):
         act(m, 'Render hoàn thiện đầy đủ', self.apply_finish, 'Ctrl+R')
         m = mb.addMenu('Trợ &giúp')
         act(m, 'Kiểm tra công cụ (Siril, StarNet, GraXpert…)', self.check_tools)
+        m.addSeparator()
+        act(m, f'Giới thiệu {APP_NAME}', self.about)
+
+    def about(self):
+        m = QMessageBox(self)
+        m.setWindowTitle(f'Giới thiệu {APP_NAME}')
+        m.setIconPixmap(QPixmap(LOGO).scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio,
+                                             Qt.TransformationMode.SmoothTransformation))
+        m.setText(f'<b>{APP_NAME}</b><br>{SLOGAN}')
+        m.setInformativeText('Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.')
+        m.addButton('Đóng', QMessageBox.ButtonRole.AcceptRole)
+        m.exec()
 
     # ---------- pages
     def _p_project(self):
@@ -654,7 +676,8 @@ class MainWindow(QMainWindow):
         self.i_preset_lbl = label('Loại ảnh:')
         g.addWidget(self.i_preset_lbl, 4, 0)
         self.i_preset = QComboBox()
-        self.i_preset.addItems(['Tinh vân', 'Thiên hà', 'Tinh vân, nền tối'])
+        self.i_preset.addItems(['Tinh vân, nền sáng', 'Thiên hà', 'Tinh vân, nền tối'])
+        self.i_preset.setCurrentIndex(PRESETS.index(presets.DEFAULT))
         g.addWidget(self.i_preset, 4, 1)
         g.addWidget(label('Lưu dự án tại:'), 5, 0)
         self.i_dest = QLineEdit()
@@ -1127,7 +1150,8 @@ class MainWindow(QMainWindow):
         if i == 0:
             self._fill_recent()
             img = self._latest_preview() if self.proj else None
-            self._show(img, self._preview_caption('Ảnh mới nhất của dự án') if img else 'Chưa có ảnh')
+            self._show(img, self._preview_caption('Ảnh mới nhất của dự án') if img else
+                       'Chưa có ảnh' if self.proj else 'Mở hoặc tạo dự án để bắt đầu')
             if self.proj:
                 rows = self.proj.status()
                 done = sum(r[1] == 'done' for r in rows)
@@ -1209,6 +1233,8 @@ class MainWindow(QMainWindow):
             self.say(f'Không mở được dự án: {e}. Chọn thư mục có tệp project.json.', error=True)
             return
         remember_project(self.proj.root)
+        self.viewer.brand = None
+        self.setWindowTitle(f"{self.proj.data['name']} – {APP_NAME}")
         self._stop_preview()
         self.h_name.setText(self.proj.data['name'])
         self.b_runall.setEnabled(self.proc is None)
@@ -1625,7 +1651,7 @@ class MainWindow(QMainWindow):
             self.i_target_hint.setText(f'✓ {hit[2]} · RA {hit[0]:.2f}°, Dec {hit[1]:+.2f}°')
             galaxy = re.match(r'^(M(31|33|51|63|64|65|66|74|77|81|82|83|101|104|106|108|109|110)|NGC\s?(891|253|4565|7331|2403))$',
                               hit[2].replace(' ', ''), re.I)
-            self.i_preset.setCurrentIndex(1 if galaxy else 0)
+            self.i_preset.setCurrentIndex(PRESETS.index('galaxy' if galaxy else presets.DEFAULT))
         elif text.strip():
             self.i_target_hint.setText('Không có trong danh mục Messier/NGC/IC. Vẫn chạy được, nhưng bước định vị sao '
                                        'sẽ báo lỗi nếu ảnh không có toạ độ.')
@@ -2208,7 +2234,10 @@ class MainWindow(QMainWindow):
 
     def _load_preset(self, idx):
         name = PRESETS[idx]
-        ui = ui_from_params(preset_params(name))
+        p = preset_params(name)
+        if name != 'clean' and self.proj and any(s['stage'] == 'flatten_bg' for s in self.proj.data['pipeline']):
+            p.update(presets.FLAT_SKY_FINISH)            # as set_flatten() does for a new project
+        ui = ui_from_params(p)
         for k, r in self.f_rows.items():
             if k in ui:
                 r.set_default(ui[k])
@@ -2476,7 +2505,11 @@ def main(argv=None, run=False):
     argv = sys.argv if argv is None else argv
     os.environ.setdefault('QT_ENABLE_HIGHDPI_SCALING', '1')
     app = QApplication(argv)
-    app.setApplicationName('Astro Studio')
+    app.setApplicationName(APP_NAME)
+    app.setWindowIcon(QIcon(LOGO))
+    if sys.platform == 'win32':         # its own taskbar button and icon instead of Python's
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('SkyRadar.AstroStudio')
     theme.apply(app)
     w = MainWindow()
     if len(argv) > 1 and Path(argv[1], 'project.json').exists():

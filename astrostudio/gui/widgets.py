@@ -1,7 +1,7 @@
 """Reusable widgets: before/after image viewer, RGB histogram strip, labelled slider, step rail."""
 import numpy as np
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
+from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (QDoubleSpinBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget)
 
 from .theme import C, font
@@ -28,6 +28,7 @@ class ImageViewer(QWidget):
         self._drag = None
         self._hold_before = False
         self.empty_text = 'Chưa có ảnh'
+        self.brand = None         # (QPixmap, name, slogan): start screen, until a project is open
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMinimumSize(320, 240)
@@ -69,6 +70,8 @@ class ImageViewer(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.fillRect(self.rect(), QColor(C['bg.viewer']))
+        if self.after is None and self.brand:
+            return self._paint_brand(p)
         if self.after is None:
             p.setPen(QColor(C['label3']))
             p.setFont(font(13))
@@ -97,6 +100,22 @@ class ImageViewer(QWidget):
         p.setFont(font(11))
         p.setPen(QColor(C['label3']))
         p.drawText(QRectF(8, self.height() - 22, 200, 18), Qt.AlignmentFlag.AlignLeft, f'{s * 100:.0f}%')
+
+    def _paint_brand(self, p):
+        logo, name, slogan = self.brand
+        w, size = self.width(), 144
+        y = max(16, self.height() // 2 - 150)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.drawPixmap(QRectF((w - size) / 2, y, size, size), logo, QRectF(logo.rect()))
+        y += size + 20
+        for text, px, weight, colour, h in ((name, 24, 600, 'label', 34), (slogan, 14, 400, 'label2', 24),
+                                            (self.empty_text, 13, 400, 'label3', 72)):
+            f = font(px)
+            f.setWeight(QFont.Weight(weight))
+            p.setFont(f)
+            p.setPen(QColor(C[colour]))
+            p.drawText(QRectF(16, y, w - 32, h), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, text)
+            y += h
 
     def _near_split(self, x):
         return self.show_split and abs(x - self.width() * self.split) < 10

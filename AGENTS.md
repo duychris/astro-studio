@@ -1,4 +1,4 @@
-# AGENTS.md — Astro Studio
+# AGENTS.md — SkyRadar Astro Studio
 
 > Nguồn sự thật cho mọi agent (Claude, Codex, Gemini). Đổi kiến trúc hay quy trình thì sửa file này luôn.
 > Cập nhật: 2026-12-18.
@@ -42,7 +42,7 @@ Người dùng cuối không cần biết các công cụ đó.
 ```powershell
 $py = "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe"
 & $py -s -m astrostudio tools          # kiểm công cụ
-& $py -s -m astrostudio gui            # mở app (hoặc nhấp đúp "Astro Studio.cmd")
+& $py -s -m astrostudio gui            # mở app (hoặc nhấp đúp "SkyRadar Astro Studio.cmd")
 & $py -s gate/run_gate.py              # kiểm trước khi commit, khoảng 2 phút
 & $py -s gate/run_gate.py --full       # thêm cả chuỗi M31 có AI, hơn 12 phút
 ```
@@ -71,7 +71,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |
 | `cleanlook.py` | Kiểu ảnh "Nền tối" (`look: clean`): thay nửa đầu của bước hoàn thiện, đo theo nhiễu nền nên dùng chung cho mọi máy |
 | `components.py` | Tách ảnh không sao thành Ha (phần đỏ dư so với màu sao), RGB (phần còn lại của đối tượng) và nền, cho các thanh "Ha và RGB". Mọi thanh = 0 thì không chạy |
-| `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`) và mẫu chuỗi bước |
+| `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`), `clean` là mặc định (`DEFAULT`) và mẫu chuỗi bước |
 | `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu |
 | `siril.py` | Chạy siril-cli bằng tệp cấu hình riêng (`-i siril.ini`), đọc % tiến trình qua file `progress.txt` |
 | `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là Siril/AI dừng theo |

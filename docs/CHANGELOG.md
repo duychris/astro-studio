@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-19 (Claude, tên mới và kiểu mặc định)
+
+- App tên là **SkyRadar Astro Studio**, có logo SkyRadar và slogan "Đồng hành cùng nhiếp ảnh gia": màn hình mở đầu, thanh trên,
+  biểu tượng cửa sổ, mục Trợ giúp → Giới thiệu. File mở app đổi tên thành `SkyRadar Astro Studio.cmd`.
+  Thư mục dự án và nơi lưu thiết lập vẫn tên `AstroStudio`, để dự án và thiết lập cũ còn dùng được.
+- Dự án tinh vân mới mặc định kiểu **Nền tối**; thiên hà có trong danh sách nhận diện vẫn dùng kiểu Thiên hà. Dự án đã tạo không đổi.
+- Đổi sang kiểu Tinh vân trên dự án có bước San nền: dùng đúng bộ giá trị cho nền đã san (trước đây bị mất).
+
 ## 2026-12-19 (Claude, kiểu ảnh "Nền tối")
 
 - Trang Hoàn thiện có thêm kiểu **Nền tối** (CLI `--preset clean`, code `cleanlook.py`): trời tối và mịn, màu đậm, sao lớn

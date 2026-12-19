@@ -43,6 +43,10 @@ def rules():
     check('explicit off wins', 'flatten_bg' not in names(t('camera', lights=['a'], flatten=False)))
     check('dwarf / linear do not', 'flatten_bg' not in names(t('dwarf', sessions=['x'], calib_dir='c'))
           + names(t('linear', linear='x')))
+    fin = {k: next(s['params'] for s in t('camera', lights=['a'], **kw) if s['stage'] == 'finish')
+           for k, kw in (('new', {}), ('nebula', {'preset': 'nebula'}))}
+    check('new projects take the dark-sky look; the bright one keeps its flat-sky values',
+          fin == {'new': {'preset': 'clean'}, 'nebula': {'preset': 'nebula', **presets.FLAT_SKY_FINISH}}, fin)
     off = presets.set_flatten(t('camera', lights=['a']), False)
     check('switching flatten_bg off restores the pipeline', off == t('camera', lights=['a'], flatten=False))
     missing = finishing.POST_KEYS - set(finishing.DEFAULTS)

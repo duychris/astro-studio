@@ -1,6 +1,6 @@
 """Command line:
   python -m astrostudio tools [--set name=path]
-  python -m astrostudio new <dir> --dwarf <session folder>... --calib <CALI_FRAME> [--preset galaxy|nebula]
+  python -m astrostudio new <dir> --dwarf <session folder>... --calib <CALI_FRAME> [--preset clean|galaxy|nebula]
   python -m astrostudio new <dir> --linear <stacked.fits> [--sensor NAME] [--filter NAME] [--preset ...]
   python -m astrostudio new <dir> --stacks <a.fits> <b.fits>... --align wcs [--frame ref|union] [--ref N] [--target M42]
         (stacks from any camera, lens or night, put on one pixel grid by their plate solve)
@@ -37,7 +37,7 @@ def main(argv=None):
             stream.reconfigure(encoding='utf-8', errors='replace')
         except (AttributeError, ValueError):
             pass
-    ap = argparse.ArgumentParser(prog='astrostudio', description='Astro Studio engine v0.2')
+    ap = argparse.ArgumentParser(prog='astrostudio', description='SkyRadar Astro Studio engine v0.2')
     sub = ap.add_subparsers(dest='cmd', required=True)
     g = sub.add_parser('gui')
     g.add_argument('dir', nargs='?', help='project to open')
@@ -72,7 +72,7 @@ def main(argv=None):
     n.add_argument('--bge', default='subsky', choices=['subsky', 'astro', 'graxpert'],
                    help="gradient removal: subsky (Siril polynomial), astro (Astro Studio's own: finds the object, "
                         "removes curved gradients and vignetting), graxpert (AI, needs GraXpert)")
-    n.add_argument('--preset', default='nebula', choices=sorted(presets.FINISH))
+    n.add_argument('--preset', default=presets.DEFAULT, choices=sorted(presets.FINISH))
     n.add_argument('--force', action='store_true')
     r = sub.add_parser('run')
     r.add_argument('dir')
