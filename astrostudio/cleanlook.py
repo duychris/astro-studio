@@ -1,0 +1,133 @@
+"""Finishing look 'clean': dark smooth sky, deep colour, whole stars. Made after the owner's hand-finished pictures
+(2026-12-19), which the older look lost to: it lifts the sky, so noise shows as blotches and the object turns pale.
+
+core() is a drop-in for the first half of finishing.finish_core(); the sliders of finishing.post() work on it as before.
+Everything is measured against the sky noise, so one set of values suits any camera.
+
+Sliders of finishing.DEFAULTS read here, with a meaning close to the older look:
+  neb_k    sky level of the stretch before the toe; more = fainter light comes up, with its noise
+  sat      colour of the object (1 = as calibrated);   bg_keep  colour kept where there is no signal
+  star_k   stretch of the star layer;                  tint, flatten  as before"""
+import cv2
+import numpy as np
+
+TOE = 0.575                 # share of the stretched sky level taken off again: sets how dark the sky ends
+CONTRAST = 0.15
+# sliders with nothing to do in this look; the app hides them
+UNUSED = ('black_sigma', 'gal_neutral', 'chroma_in', 'faint_smooth', 'mask_blur', 'mask_pow', 'lc', 'lc_sigma', 'hdr',
+          'halo')
+
+
+def _blur(a, s):
+    return cv2.GaussianBlur(a, (0, 0), float(max(s, 0.3)))
+
+
+def _step(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _asinh(y, k):
+    return np.arcsinh(k * np.clip(y, 0, None)) / np.arcsinh(k)
+
+
+def _solve_k(target, level):
+    lo, hi = 1.0, 1e7
+    for _ in range(80):
+        k = (lo * hi) ** 0.5
+        if _asinh(level, k) < target:
+            lo = k
+        else:
+            hi = k
+    return float(k)
+
+
+def _tint_back(rgb, Y, Yn):
+    """Give rgb the brightness Yn and keep its colour ratios; what gets too bright for the screen fades to white."""
+    r = rgb * (Yn / np.maximum(Y, 1e-7))[..., None]
+    top = r.max(2)
+    w = np.clip(np.maximum(top - 1, 0) / np.maximum(top - Yn, 1e-6), 0, 1)[..., None]
+    return np.clip(r + (Yn[..., None] - r) * w, 0, 1)
+
+
+def _noise(a):
+    a = a[::2, ::2]
+    return float(np.median(np.abs(a - np.median(a)))) * 1.4826 + 1e-9
+
+
+def _red(d, s):
+    """light that is red against both other channels: hydrogen; brown sky glow is not"""
+    c = _blur(d, 8 * s)
+    return np.minimum(c[..., 0] - c[..., 1], c[..., 0] - c[..., 2])
+
+
+def measure(full, sl):
+    """Sky level and noise of the full-size pair; the small preview must stretch with these, not with its own."""
+    med = np.median(sl[::3, ::3], (0, 1))
+    d = sl - med
+    Y = d.mean(2)
+    red = _red(d, 1.0)
+    return {'med': [float(x) for x in med], 'mad': _noise(Y), 'nz': _noise(_blur(Y, 4)),
+            'red': [float(np.median(red[::2, ::2])), _noise(red)],
+            'top': [float(np.percentile(full[..., c], 99.998)) for c in range(3)]}
+
+
+def core(full, sl, p, an, log=print):
+    """an: measure() of the full-size pair, before any slider touched it"""
+    s = float(p.get('scale') or 1.0)
+    med, mad, nz = np.array(an['med'], np.float32), an['mad'], an['nz']
+
+    # clipped pixels have no colour left and show the sensor's pixel grid: even them out, fade them to white
+    hot = np.max([full[..., c] / max(t, 1e-6) for c, t in enumerate(an['top'])], 0)
+
+    def white(x, a, b):
+        w = np.clip(_blur(_step(hot, a, b).astype(np.float32), 1.5 * s) * 1.4, 0, 1)[..., None]
+        return x + (_blur(x, 1.6 * s).max(2, keepdims=True) - x) * w
+
+    grid = np.clip(_blur(_step(hot, 0.25, 0.5).astype(np.float32), 1.5 * s), 0, 1)[..., None]
+
+    # --- starless: the weaker the signal, the more smoothing and the less colour
+    d = (sl - med).astype(np.float32)
+    snr = _blur(d.mean(2), 4 * s) / nz
+    q = _step(snr, 8, 60)[..., None]
+    e = _blur(d, 6 * s)
+    e = e + (_blur(d, 2.2 * s) - e) * _step(snr, 1, 12)[..., None]
+    e = e + (d - e) * q
+    Y = e.mean(2)
+    C = e - Y[..., None]
+    m = _blur(_step(snr, 2, 12).astype(np.float32), 25 * s)
+    red = _step((_red(d, s) - an['red'][0]) / an['red'][1], 1.5, 5)          # faint hydrogen keeps its colour
+    mc = np.maximum(m, _blur(red.astype(np.float32), 12 * s))
+    C = _blur(C, 3 * s) * (1 - q) + C * q
+    if p.get('flatten', True):                                               # wide uneven sky left without flats
+        H, W = Y.shape
+        div = max(2, int(round(32 * s)))
+        size = (W // div, H // div)
+        w = np.clip(1 - 1.5 * mc, 0.02, 1).astype(np.float32)
+        lim = np.clip(Y, -6 * nz, 6 * nz)
+        num, den = (cv2.resize(x, size, interpolation=cv2.INTER_AREA) for x in ((lim * w).astype(np.float32), w))
+        bg = _blur(num, 5) / _blur(den, 5)
+        Y = Y - cv2.resize(bg, (W, H), interpolation=cv2.INTER_CUBIC) * (1 - m)
+    off = 6 * mad                                                            # black point: this far below the sky
+    k = _solve_k(float(np.clip(p['neb_k'], 0.02, 0.9)), off)
+    toe = TOE * float(np.clip(p['neb_k'], 0.02, 0.9))
+    sat = float(p['sat']) * mc + float(p['bg_keep']) * (1 - mc)
+    rgb = np.clip(np.clip(Y + off, 1e-7, None)[..., None] + C * sat[..., None], 0, None)
+    rgb = white(rgb + (_blur(rgb, 1.3 * s) - rgb) * grid, 0.75, 1.0)
+    L = rgb.mean(2)
+    Yn = np.clip((_asinh(L, k) - toe) / (1 - toe), 0, 1)
+    per = np.clip((_asinh(rgb, k) - toe) / (1 - toe), 0, 1)
+    neb = 0.7 * _tint_back(rgb, L, Yn) + 0.3 * per
+    x, t, c = neb.mean(2), 0.12, CONTRAST
+    y = np.where(x < t, x * (np.maximum(x, 1e-6) / t) ** c, 1 - (1 - x) * ((1 - x) / (1 - t)) ** (1.3 * c))
+    neb = np.clip(neb * (y / np.maximum(x, 1e-5))[..., None], 0, 1)
+    tint = np.array([float(x) for x in p['tint']], np.float32)
+    neb = np.clip(neb * (1 + (tint / tint.mean() - 1) * (1 - mc)[..., None]), 0, 1)
+
+    # --- stars: what StarNet took out, on a curve of its own
+    st = np.clip(np.clip(white(full, 0.45, 0.8) - white(sl, 0.45, 0.8), 0, None) - 4 * mad, 0, None)
+    top = st.max(2)
+    stars = _tint_back(st, top, _asinh(top, max(2000 * float(p['star_k']), 1.0)) ** 1.1)
+    log(f'   clean look: k {k:.0f}, object {float((m > 0.5).mean()) * 100:.1f} % of the frame')
+    return {'neb': neb.astype(np.float32), 'stars': stars.astype(np.float32), 'm': m, 'bp': float(med.mean()) - off,
+            'neb_k': k}

@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, Q
                              QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import nightscape, presets, scan
+from .. import cleanlook, nightscape, presets, scan
 from ..project import Project
 from . import theme
 from .theme import C
@@ -245,6 +245,7 @@ PANO_SLIDERS = [
                   ('temp', 'Nhiệt độ màu', -1.0, 1.0, 2, 'Trái: lạnh (lam) · Phải: ấm (vàng)'),
                   ('tint_gm', 'Sắc', -1.0, 1.0, 2, 'Trái: lục · Phải: hồng tím'),
                   ('saturation', 'Bão hoà', -1.0, 1.0, 2, '')])]
+PRESETS = ('nebula', 'galaxy', 'clean')          # order of the buttons and of the list on the import page
 UI_ONLY = ('cool', 'halo', 'flatten', 'hsl_h', 'hsl_s', 'hsl_l')
 
 
@@ -256,6 +257,7 @@ def ui_from_params(p):
     ui['flatten'] = bool(p.get('flatten', True))
     ui['hsl'] = {k: list(v) for k, v in (p.get('hsl') or {}).items()}
     ui['ha_local'] = bool(p.get('ha_local', False))     # not a slider: galaxies split Ha by the light around
+    ui['look'] = p.get('look', '')
     return ui
 
 
@@ -281,7 +283,7 @@ BASE = {'neb_k': 0.25, 'sky_target': 0.0, 'sat': 1.6, 'small_keep': 1.0, 'star_s
         'lc_eps': 1e-3, 'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0,
         'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'vibrance': 0.0, 'saturation': 0.0, 'obj_lift': 0.0,
         'bg_dark': 0.0, 'bg_smooth': 0.0, 'faint_smooth': 0.0, 'black_sigma': 2.0, 'star_reduce': 0.0, 'star_color': 1.1, 'hsl': None,
-        'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_cut': 1.0, 'ha_local': False}
+        'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_cut': 1.0, 'ha_local': False, 'look': ''}
 
 
 def preset_params(name):
@@ -652,7 +654,7 @@ class MainWindow(QMainWindow):
         self.i_preset_lbl = label('Loại ảnh:')
         g.addWidget(self.i_preset_lbl, 4, 0)
         self.i_preset = QComboBox()
-        self.i_preset.addItems(['Tinh vân', 'Thiên hà'])
+        self.i_preset.addItems(['Tinh vân', 'Thiên hà', 'Tinh vân, nền tối'])
         g.addWidget(self.i_preset, 4, 1)
         g.addWidget(label('Lưu dự án tại:'), 5, 0)
         self.i_dest = QLineEdit()
@@ -995,7 +997,12 @@ class MainWindow(QMainWindow):
     def _p_finish_deep(self):
         sc, v = page('Hoàn thiện')
         v.addWidget(label('Kiểu ảnh', 'headline'))
-        box, self.f_preset = seg(['Tinh vân', 'Thiên hà'])
+        box, self.f_preset = seg(['Tinh vân', 'Thiên hà', 'Nền tối'])
+        for b, tip in zip(self.f_preset.buttons(), ('Nền trời sáng, xanh lạnh', 'Nền trời sáng, nổi dải bụi và nhánh xoắn',
+                                                    'Nền trời tối và mịn, màu đậm, sao lớn còn nguyên')):
+            b.setToolTip(tip)
+            b.setStyleSheet('min-width: 0px; padding: 0 4px;')
+            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.f_preset.idClicked.connect(self._load_preset)
         v.addWidget(box)
         box, self.f_mode = seg(['Tự động', 'Chi tiết'])
@@ -1015,12 +1022,15 @@ class MainWindow(QMainWindow):
         v.addWidget(self.f_view_hint)
         self.f_rows = {}
         self.f_detail = []
+        self.f_unused = []                       # rows the 'Nền tối' look does not read
         spec = {s[0]: s for s in SLIDERS}
         for gname, keys in GROUPS:
             head = label(gname, 'headline')
             v.addWidget(head)
             if all(spec[k][5] for k in keys):
                 self.f_detail.append(head)
+                if all(k in cleanlook.UNUSED for k in keys):
+                    self.f_unused.append(head)
             if gname == 'Ha và RGB':
                 v.addWidget(label('Ha là phần đỏ của khí hydro phát sáng. RGB là phần còn lại của đối tượng: bụi, '
                                   'tinh vân phản xạ, thân thiên hà. Hai lớp tách theo màu sao trong chính ảnh.',
@@ -1039,6 +1049,8 @@ class MainWindow(QMainWindow):
                 v.addWidget(r)
                 if det:
                     self.f_detail.append(r)
+                if key in cleanlook.UNUSED:
+                    self.f_unused.append(r)
             if gname == 'Nền trời':
                 self.f_flatten = QCheckBox('Làm phẳng nền')
                 self.f_flatten.toggled.connect(lambda on: self._slider_changed('flatten', on))
@@ -1420,7 +1432,7 @@ class MainWindow(QMainWindow):
         pl = presets.template('stacks', stacks=[i['file'].replace('\\', '/') for i in infos],
                               meta={'target': target} if target else {},
                               sensor=camera.spcc_sensor(cam) if cam else None,
-                              preset=['nebula', 'galaxy'][self.i_preset.currentIndex()],
+                              preset=PRESETS[self.i_preset.currentIndex()],
                               align='wcs', frame=['ref', 'union'][max(0, self.s_frame.checkedId())], ref=ri)
         pl[-1]['params']['name'] = name
         try:
@@ -1674,7 +1686,7 @@ class MainWindow(QMainWindow):
         if Path(dest, 'project.json').exists():
             self.i_status.setText('Thư mục này đã có dự án — mở dự án đó, hoặc chọn thư mục khác.')
             return
-        preset = ['nebula', 'galaxy'][self.i_preset.currentIndex()]
+        preset = PRESETS[self.i_preset.currentIndex()]
         target = self.i_target.text().strip()
         pix = self.i_pix.value() or None
         name = Path(dest).name
@@ -2146,7 +2158,7 @@ class MainWindow(QMainWindow):
             return
         st = self.proj.data['pipeline'][fi].get('params', {})
         preset = st.get('preset', 'nebula')
-        self.f_preset.button(1 if preset == 'galaxy' else 0).setChecked(True)
+        self.f_preset.button(PRESETS.index(preset) if preset in PRESETS else 0).setChecked(True)
         p = preset_params(preset)
         p.update({k: v for k, v in st.items() if k != 'preset'})
         self._set_ui(ui_from_params(p))
@@ -2192,9 +2204,10 @@ class MainWindow(QMainWindow):
         self.f_flatten.blockSignals(True)
         self.f_flatten.setChecked(ui.get('flatten', True))
         self.f_flatten.blockSignals(False)
+        self._show_rows()
 
     def _load_preset(self, idx):
-        name = ['nebula', 'galaxy'][idx]
+        name = PRESETS[idx]
         ui = ui_from_params(preset_params(name))
         for k, r in self.f_rows.items():
             if k in ui:
@@ -2217,8 +2230,13 @@ class MainWindow(QMainWindow):
         self._request_preview()
 
     def _set_mode(self, idx):
-        for w in self.f_detail:
-            w.setVisible(idx == 1)
+        self._show_rows()
+
+    def _show_rows(self):
+        """detail rows only in 'Chi tiết'; rows the chosen look does not read, never"""
+        detail, clean = self.f_mode.checkedId() == 1, self.ui_vals.get('look') == 'clean'
+        for w in {*self.f_detail, *self.f_unused}:
+            w.setVisible((detail or w not in self.f_detail) and not (clean and w in self.f_unused))
 
     BAND_HINT = {'red': 'H-alpha, vùng phát xạ', 'orange': 'lõi thiên hà, bụi ấm', 'yellow': 'lõi thiên hà, sao già',
                  'green': 'thường là nhiễu màu, nên giảm', 'teal': 'OIII, lõi tinh vân hành tinh',
@@ -2288,7 +2306,7 @@ class MainWindow(QMainWindow):
             self.proj.save()
             return self.start_run()
         fi = self.proj.index_of('finish')
-        preset = ['nebula', 'galaxy'][self.f_preset.checkedId()]
+        preset = PRESETS[self.f_preset.checkedId()]
         base = preset_params(preset)
         p = params_from_ui(self.ui_vals) if self.ui_vals else {}
         diff = {k: v for k, v in p.items() if base.get(k) != v}

@@ -2,6 +2,21 @@
 
 Cập nhật: 2026-12-19, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Nhánh fix/do-ben: sửa độ bền và kiểu "Nền tối" (Claude, 2026-12-19, chưa gộp vào main, chưa đẩy)
+
+VERIFIED:
+- Siril chạy bằng cấu hình riêng: `gate/run_gate.py --full` đạt (m31_full lệch 0); stack lại 7 RAW D600 và cân màu M42 Dwarf
+  trùng từng điểm ảnh với bản cũ; tệp cấu hình của người dùng không đổi sau khi chạy.
+- Thiếu phổ sao (thử toạ độ NGC 7000, M8 trên ảnh M42): chuyển sang PCC. Đây là thử đường chạy, chưa chấm màu trên ảnh thật.
+- Kiểm tra công cụ, trang Xuất, trang Màu & nền, ảnh xem trước về muộn: đã chạy và xem ảnh chụp offscreen.
+- Kiểu Nền tối: so ba cặp cùng dữ liệu với bản làm tay (`dwarf_m42_hoorgb_work`, `result_edit_work`, `orion70_edit_work`
+  trong SynologyDrive/Pictures). Lốm đốm 8 điểm ảnh ở nền Dwarf: 0,89 (bản cũ) → 0,24; làm tay 0,31. Xem trước lệch ảnh thật 0,003.
+  Gate nhanh đạt sau thay đổi này. Ảnh: `M42_Astro_v3`, `Orion_A7_v3`, `M42_D600_v2`; tham số cũ ở `project_truoc_nen_toi.json`.
+
+PENDING:
+- Chủ dự án chấm ba ảnh mới, và chọn có đặt Nền tối làm mặc định cho dự án mới không.
+- Chưa thử Nền tối trên thiên hà. Bản làm tay của Dwarf pha thêm Ha/OIII từ khung dual-band nên màu đậm hơn; app chưa có bước đó.
+
 ## Tăng tốc làm nét / khử nhiễu (Claude, 2026-12-18: xong, còn chờ chủ dự án quyết hai việc)
 
 Đã làm (chi tiết xem [memory/ai-cpu-hay-card.md](../memory/ai-cpu-hay-card.md)):

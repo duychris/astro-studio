@@ -17,6 +17,9 @@ FINISH = {
                # Ha sliders: compare with the galaxy's own light (yellow core), so only HII knots count as Ha.
                # Read only when a Ha / RGB slider moves, so the approved look is untouched.
                'ha_local': True},
+    # after the owner's hand-finished M42 (2026-12-19): dark smooth sky, deep colour (cleanlook.py)
+    'clean': {'look': 'clean', 'neb_k': 0.20, 'star_k': 0.10, 'sat': 1.2, 'star_scale': 1.0, 'small_keep': 0.45,
+              'bg_keep': 0.25, 'tint': [1.02, 0.985, 1.09]},
 }
 
 
@@ -32,7 +35,7 @@ def set_flatten(pipeline, on):
     fin = pipeline[names.index('finish')].setdefault('params', {})
     if on:
         pipeline.insert(names.index('starnet') + 1, {'stage': 'flatten_bg', 'params': {}})
-        for k, v in FLAT_SKY_FINISH.items():
+        for k, v in FLAT_SKY_FINISH.items() if fin.get('preset') != 'clean' else ():      # that look measures the noise itself
             fin.setdefault(k, v)
     else:
         pipeline.pop(names.index('flatten_bg'))

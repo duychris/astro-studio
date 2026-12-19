@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-19 (Claude, kiểu ảnh "Nền tối")
+
+- Trang Hoàn thiện có thêm kiểu **Nền tối** (CLI `--preset clean`, code `cleanlook.py`): trời tối và mịn, màu đậm, sao lớn
+  còn nguyên. Làm theo ảnh chủ dự án tự xử lý, vì kiểu cũ nâng nền sáng nên lộ nhiễu loang và tinh vân bị bợt.
+  Kiểu Tinh vân, Thiên hà và các ảnh đã duyệt không đổi. Mặc định của dự án mới vẫn là Tinh vân.
+- Gate kiểm thêm kiểu này trên ảnh giả lập.
+
 ## 2026-12-19 (Claude, sửa độ bền)
 
 - App chạy Siril bằng tệp cấu hình riêng, tạo mới mỗi lần chạy. Cấu hình Siril của người dùng chỉ được đọc (lấy đường dẫn

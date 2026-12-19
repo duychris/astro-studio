@@ -79,6 +79,23 @@ def rules():
                 return 'error'
     check('no star spectra for this sky region: PCC instead', colour('log: Chunk file not found: x_13.dat') == 'pcc')
     check('any other colour failure is still reported', colour('log: not enough stars') == 'error')
+    # the 'clean' look on a synthetic noisy sky with a red nebula and stars
+    rng = np.random.default_rng(1)
+    yy, xx = np.mgrid[:600, :900]
+    sky = 0.01 + 4e-4 * cv2.GaussianBlur(rng.normal(size=(600, 900, 3)), (0, 0), 1.5) * 5
+    neb = np.exp(-((xx - 450) ** 2 + (yy - 300) ** 2) / (2 * 60 ** 2))[..., None] * np.array([0.06, 0.02, 0.03])
+    sl = (sky + neb).astype(np.float32)
+    st = np.zeros((600, 900), np.float32)
+    st[40::80, 40::80] = 12
+    full = np.clip(sl + cv2.GaussianBlur(st, (0, 0), 1.6)[..., None], 0, 1)
+    out = {k: finishing.finish(full, sl, {**finishing.DEFAULTS, **presets.FINISH[k]}, log=lambda *_: None)[0]
+           for k in ('nebula', 'clean')}
+    a, b = (out[k][60:100, 60:100].std() / out[k][280:320, 430:470].mean() for k in ('nebula', 'clean'))
+    c = out['clean']
+    check('clean look: dark sky, far less blotchy', np.median(c[60:100, 60:100]) < 0.12 and b < 0.5 * a, f'{b:.4f} against {a:.4f}')
+    core, star = c[280:320, 430:470].mean((0, 1)), c[40, 40]
+    check('clean look: the nebula keeps its colour, bright stars stay white', core[0] > 1.5 * core[1] and star.min() > 0.8,
+          f'nebula {core.round(2)}, star {star.round(2)}')
     # matching stacks by plate solve: synthetic cameras, no data files needed
     import wcs_synthetic
     r = wcs_synthetic.run()

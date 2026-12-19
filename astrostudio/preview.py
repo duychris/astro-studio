@@ -6,7 +6,7 @@ import time
 import cv2
 import numpy as np
 
-from . import components, finishing, nightscape, post
+from . import cleanlook, components, finishing, nightscape, post
 from .imageio import load_fits_rgb
 
 
@@ -31,6 +31,7 @@ class FinishPreview:
         self.sl, _ = _shrink(sl, width)
         self._big = (full, sl)        # kept until the Ha / RGB reference is measured on the full-size pair
         self.ha_ref = None
+        self._clean = None
         self.width = width
         self.last_ms = 0
 
@@ -38,9 +39,20 @@ class FinishPreview:
         """Star colour, sky pedestal and noise for the Ha / RGB split: measured on the full-size images, like the
         full render, then the big arrays are let go. A few seconds; the preview thread runs it while idle."""
         if self.ha_ref is None:
+            self._clean_pair()
             self.ha_ref = components.reference(*self._big, log=lambda *_: None)
             self._big = None
         return self.ha_ref
+
+    def _clean_pair(self):
+        """The small pair for the 'clean' look: averaged, since that look has no noise-based clip and point sampling
+        would show noise the full render smooths away. Its noise figures come from the full-size pair."""
+        if self._clean is None:
+            full, sl = self._big
+            size = self.full.shape[1::-1]
+            self._clean = [cv2.resize(x, size, interpolation=cv2.INTER_AREA) for x in (full, sl)]
+            self.anchor['clean'] = cleanlook.measure(full, sl)
+        return self._clean
 
     VIEWS = ('final', 'ha', 'rgb', 'sky', 'stars')
 
@@ -49,13 +61,14 @@ class FinishPreview:
         t0 = time.time()
         p = dict(params)
         p['scale'] = self.scale
+        pair = self._clean_pair() if p.get('look') == 'clean' else (self.full, self.sl)
         p['anchor'] = self.anchor
         p['layers'] = view in ('ha', 'rgb')
         if components.active(p) or p['layers']:
             p['ha_ref'] = self.ensure_ref()
-        key = json.dumps({k: v for k, v in p.items() if k not in finishing.POST_KEYS}, sort_keys=True, default=str)
+        key = json.dumps({k: v for k, v in p.items() if k not in finishing.POST_KEYS and k != 'anchor'}, sort_keys=True, default=str)
         if key != getattr(self, '_core_key', None):
-            self._core = finishing.finish_core(self.full, self.sl, p, log=lambda *_: None)
+            self._core = finishing.finish_core(*pair, p, log=lambda *_: None)
             self._core_key = key
         lay = {}
         final, neb = finishing.post(self._core, p, log=lambda *_: None, layers=lay)

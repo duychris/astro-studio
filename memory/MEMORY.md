@@ -4,7 +4,7 @@ Kho nhớ chính thức của dự án, dùng chung cho mọi agent. Mỗi thẻ
 Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi ở đây.
 
 - [Tự làm hết trừ đăng nhập](do-it-yourself-except-login.md) — kể cả bấm GUI
-- [Gu ảnh của chủ dự án](gu-anh-cua-chu-du-an.md) — nền sáng xanh lạnh, ít sao nhỏ, SPCC
+- [Gu ảnh của chủ dự án](gu-anh-cua-chu-du-an.md) — hai kiểu: nền sáng xanh lạnh (đã duyệt) và nền tối mịn (mẫu 2026-12-19); ít sao nhỏ, SPCC
 - [Máy ảnh trước](camera-first.md) — Dwarf/Seestar chỉ là tuỳ chọn
 - [File trên máy trước](local-files-first.md) — không tối ưu cho NAS, không dùng ổ Z:
 - [Bộ cài kèm công cụ](phat-hanh-bo-cai.md) — đích phát hành, test trên công cụ đã cài trước

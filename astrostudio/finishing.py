@@ -3,7 +3,7 @@ Port of the script that produced the approved M31 and Orion finals; defaults rep
 import numpy as np
 import cv2
 
-from . import components
+from . import cleanlook, components
 
 DEFAULTS = {
     'neb_k': 60.0,          # starless stretch: k (>= 1) or target median (< 1)
@@ -54,6 +54,7 @@ DEFAULTS = {
     'ha_cut': 1.0,          # > 1: only redder light counts as Ha (when dust or a galaxy core leaks in)
     'ha_local': False,      # galaxies: compare with the colour of the light around, not the stars
     'ha_ref': None,         # preview: components.reference() measured on the full-size pair
+    'look': '',             # 'clean' = dark smooth sky, deep colour (cleanlook.py)
     'layers': False,        # preview: keep the Ha and RGB layers for display
 }
 
@@ -116,7 +117,11 @@ def finish_core(full, sl, params=None, log=print):
     m_rel = (med - bp) / (1 - bp)
     neb_k = _solve_k(neb_k, m_rel) if neb_k < 1 else neb_k
     star_k = _solve_k(star_k, m_rel) if star_k < 1 else star_k
-    log(f'   black point {bp:.5f}, k nebula {neb_k:.0f}, k stars {star_k:.0f}')
+    if p.get('look') != 'clean':
+        log(f'   black point {bp:.5f}, k nebula {neb_k:.0f}, k stars {star_k:.0f}')
+    clean = p.get('look') == 'clean'
+    if clean:
+        an = (p.get('anchor') or {}).get('clean') or cleanlook.measure(full, sl)
     parts = None
     if components.active(p) or p.get('layers'):
         # after the black point, which stays that of the original image, so the sky does not move
@@ -125,6 +130,10 @@ def finish_core(full, sl, params=None, log=print):
         f2, s2 = components.apply(full, sl, p, ref, scale=s, parts=parts)
         if components.active(p):
             full, sl = f2, s2
+
+    if clean:
+        out = cleanlook.core(full, sl, p, an, log)
+        return {**out, 'parts': parts, 'w_rgb': parts.get('w_rgb') if parts else None}
 
     # --- starless: stretch + curve
     fs = float(p['faint_smooth'])
