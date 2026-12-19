@@ -593,12 +593,59 @@ def _dms(deg):
 @stage('solve', version=1)
 def st_solve(ctx, p, art):
     src = _need(art, 'linear', 'solve')
-    meta = {**art.get('meta', {}), **{k: p[k] for k in ('ra', 'dec', 'focal', 'pixelsize') if k in p}}
-    out = _siril_image(ctx, src, ['platesolve ' + ' '.join(platesolve_args(ctx, p, meta))], 'solved')
+    meta = dict(art.get('meta', {}))
+    if p.get('target') and p['target'] != meta.get('target'):       # named after a failed solve: that name wins
+        meta = {k: v for k, v in meta.items() if k not in ('ra', 'dec')}
+        meta['target'] = p['target']
+    meta.update({k: p[k] for k in ('ra', 'dec', 'focal', 'pixelsize') if k in p})
+    out = solve_image(ctx, src, p, meta, 'solved')
     h = fits.getheader(out)
     if 'CRVAL1' not in h and 'PC1_1' not in h and 'CD1_1' not in h:
         raise RuntimeError('plate solve wrote no WCS')
     return {'linear': out, 'meta': meta}
+
+
+def solve_image(ctx, src, p, meta, out_name):
+    """Siril's plate solve; returns the solved file. Siril needs to know roughly where the picture points: that comes
+    from the target name, the file, or else blindsolve.py. Fills meta ra/dec (and a focal length that was off)."""
+    args = platesolve_args(ctx, p, meta)
+    h = fits.getheader(src)
+    known = 'ra' in meta or p.get('coords') or any(h.get(k) is not None for k in ('RA', 'OBJCTRA', 'CRVAL1'))
+    if known:
+        try:
+            return _siril_image(ctx, src, ['platesolve ' + ' '.join(args)], out_name)
+        except SirilError as e:
+            err = e
+            ctx.log('   ! không định vị được quanh toạ độ đã cho (tên đối tượng có thể không đúng): app tự dò')
+    else:
+        err = None
+        ctx.log('   ảnh không ghi toạ độ và chưa có tên đối tượng: app tự dò vị trí trên trời')
+    hit = _find_position(ctx, src, meta)
+    if not hit:
+        if err:
+            raise err
+        raise RuntimeError('cần tên đối tượng: ảnh không ghi toạ độ và app không tự dò ra vị trí. Nhập tên (vd. M42) '
+                           'vào ô bên dưới rồi bấm Định vị lại')
+    meta['ra'], meta['dec'] = hit['ra'], hit['dec']
+    if abs(hit['focal'] / float(meta['focal']) - 1) > 0.03:
+        meta['focal'] = round(hit['focal'], 1)
+    return _siril_image(ctx, src, ['platesolve ' + ' '.join(platesolve_args(ctx, {k: v for k, v in p.items()
+                                                                                  if k != 'coords'}, meta))], out_name)
+
+
+def _find_position(ctx, src, meta):
+    from . import blindsolve
+    cat = ctx.tools.get('gaia_astro_catalog')
+    if not (meta.get('focal') and meta.get('pixelsize') and cat and Path(cat).exists()):
+        ctx.log('   ! tự dò vị trí cần tiêu cự, kích thước pixel và danh mục sao Gaia của Siril')
+        return None
+    d = fits.getdata(src).astype(np.float32)
+    try:
+        return blindsolve.find(np.moveaxis(d, 0, -1) if d.ndim == 3 else d, float(meta['focal']),
+                               float(meta['pixelsize']), cat, ctx.log)
+    except ValueError as e:
+        ctx.log(f'   ! tự dò vị trí: {e}')
+        return None
 
 
 def platesolve_args(ctx, p, meta):

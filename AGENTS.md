@@ -70,6 +70,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `background.py` | Gỡ nền tự viết, cách `astro` của bước `bge` (thay GraXpert; dự án cũ dùng GraXpert vẫn chạy) |
 | `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |
 | `cleanlook.py` | Kiểu ảnh "Nền tối" (`look: clean`): thay nửa đầu của bước hoàn thiện, đo theo nhiễu nền nên dùng chung cho mọi máy |
+| `blindsolve.py` | Tự dò ảnh chụp vùng trời nào khi thiếu toạ độ và tên; `stages.solve_image` gọi nó trước Siril |
 | `components.py` | Tách ảnh không sao thành Ha (phần đỏ dư so với màu sao), RGB (phần còn lại của đối tượng) và nền, cho các thanh "Ha và RGB". Mọi thanh = 0 thì không chạy |
 | `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`), `clean` là mặc định (`DEFAULT`) và mẫu chuỗi bước |
 | `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu |

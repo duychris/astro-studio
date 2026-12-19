@@ -22,7 +22,7 @@ ROOT = GATE.parent
 DATA = Path(os.environ.get('ASTRO_GATE_DATA') or GATE / 'data')
 sys.path.insert(0, str(ROOT))
 
-from astrostudio import finishing, presets, siril, stages, tools  # noqa: E402
+from astrostudio import blindsolve, finishing, presets, siril, stages, tools  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 fails = []
@@ -100,6 +100,22 @@ def rules():
     core, star = c[280:320, 430:470].mean((0, 1)), c[40, 40]
     check('clean look: the nebula keeps its colour, bright stars stay white', core[0] > 1.5 * core[1] and star.min() > 0.8,
           f'nebula {core.round(2)}, star {star.round(2)}')
+    # a picture that says nothing about where it points: found by its stars alone, and noise is not "found"
+    cat = tools.load().get('gaia_astro_catalog')
+    if cat and Path(cat).exists():
+        w, h, f = 1800, 1200, 900 / np.tan(np.radians(15))
+        stars = blindsolve.star_list(cat, 600)
+        c = blindsolve._unit(np.array([1.9]), np.array([-0.6]))[0]
+        u = np.cross(c, [0.3, 0.1, 1.0]) / np.linalg.norm(np.cross(c, [0.3, 0.1, 1.0]))
+        q = stars[0] @ np.stack([u, np.cross(c, u), c], 1)
+        front = q[:, 2] > 0.5
+        xy = np.stack([q[front, 0] / q[front, 2] * f + 899.5, 599.5 - q[front, 1] / q[front, 2] * f], 1)
+        xy = xy[np.argsort(~stars[1][front], kind='stable')]
+        xy = xy[((xy > 0) & (xy < [w, h])).all(1)] + rng.normal(0, .3, (int(((xy > 0) & (xy < [w, h])).all(1).sum()), 2))
+        r = blindsolve.locate(xy[rng.random(len(xy)) > .2], w, h, f * 1.04, stars) or {'ra': 0, 'dec': 0}
+        check('a picture without coordinates is found by its stars', abs(r['ra'] - np.degrees(1.9)) < 0.3 and
+              abs(r['dec'] + np.degrees(0.6)) < 0.3, r)
+        check('random dots are not "found"', blindsolve.locate(rng.random((150, 2)) * [w, h], w, h, f, stars) is None)
     # matching stacks by plate solve: synthetic cameras, no data files needed
     import wcs_synthetic
     r = wcs_synthetic.run()

@@ -60,11 +60,10 @@ def default_ref(infos):
 
 def _solve(ctx, i, path, h, art, p):
     """Plate solve one stack that has no WCS yet; returns the solved copy's path."""
-    from .stages import platesolve_args, _siril_image
+    from .stages import solve_image
     meta = {**(art.get('meta') or {}), **_header_meta(h)}
-    args = platesolve_args(ctx, {k: p[k] for k in ('catalog',) if k in p}, meta)
-    ctx.log(f'   {Path(path).name}: not plate solved yet, solving ({" ".join(args)})')
-    return _siril_image(ctx, path, ['platesolve ' + ' '.join(args)], f'ps_{i:02d}')
+    ctx.log(f'   {Path(path).name}: not plate solved yet, solving')
+    return solve_image(ctx, path, {k: p[k] for k in ('catalog',) if k in p}, meta, f'ps_{i:02d}')
 
 
 def _full_rect(ok):

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-19 (Claude, tự dò vị trí trên trời)
+
+- Ảnh không ghi toạ độ và không nhập tên đối tượng: app tự dò vị trí theo các sao trong ảnh (`blindsolve.py`, dùng danh mục
+  Gaia sẵn có của Siril) rồi để Siril định vị chính xác. Nhập sai tên đối tượng cũng được cứu bằng cách này. Trước đây báo
+  "invalid input image".
+- Nếu vẫn không dò ra: ô báo lỗi ở trang Chạy có chỗ nhập tên đối tượng và nút **Định vị lại**.
+- Trang bên phải không còn bị cắt mép khi màn hình phóng chữ; báo lỗi Siril gọn hơn; hết dòng "Chạy bị ngắt" sai sau khi một bước lỗi.
+
 ## 2026-12-19 (Claude, tên mới và kiểu mặc định)
 
 - App tên là **SkyRadar Astro Studio**, có logo SkyRadar và slogan "Đồng hành cùng nhiếp ảnh gia": màn hình mở đầu, thanh trên,

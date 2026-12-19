@@ -871,6 +871,8 @@ class MainWindow(QMainWindow):
         self.r_list.setHorizontalHeaderLabels(['Bước', 'Trạng thái', 'Thời gian'])
         self.r_list.verticalHeader().hide()
         self.r_list.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for k in (1, 2):
+            self.r_list.horizontalHeader().setSectionResizeMode(k, QHeaderView.ResizeMode.ResizeToContents)
         self.r_list.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.r_list.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.r_list.setMinimumHeight(330)
@@ -880,7 +882,21 @@ class MainWindow(QMainWindow):
         eh = QVBoxLayout(self.r_err)
         eh.setContentsMargins(12, 8, 12, 8)
         self.r_err_text = label('', 'bannerText', wrap=True)
+        self.r_err_text.setMinimumWidth(1)          # one long word must not push the page out of the panel
         eh.addWidget(self.r_err_text)
+        self.r_fix = QWidget()                      # only when the star-finding step failed
+        self.r_fix.setObjectName('plain')
+        rh = QHBoxLayout(self.r_fix)
+        rh.setContentsMargins(0, 4, 0, 0)
+        self.r_target = QLineEdit()
+        self.r_target.setPlaceholderText('Đối tượng, vd. M42')
+        self.r_target.setAccessibleName('Tên đối tượng để định vị sao')
+        self.r_target.returnPressed.connect(self._solve_again)
+        rh.addWidget(self.r_target, 1)
+        b = QPushButton('Định vị lại')
+        b.clicked.connect(self._solve_again)
+        rh.addWidget(b)
+        eh.addWidget(self.r_fix)
         self.r_err.hide()
         v.addWidget(self.r_err)
         # AI steps: on/off switches, and while on a warning with the time they will take on this computer
@@ -1137,10 +1153,18 @@ class MainWindow(QMainWindow):
         # the import table needs more room; minimum widths keep the splitter from squeezing the step rail
         self.stack.setMinimumWidth(440 if i == 1 else 300)
         self.stack.setCurrentIndex(i)
+        QTimer.singleShot(0, self._fit_panel)
         self.b_split.setEnabled(i == 5)
         if i != 5:
             self.b_split.setChecked(False)
         self.refresh_step(i)
+
+    def _fit_panel(self):
+        """Widen the panel to what the page needs at this computer's font size; pages do not scroll sideways."""
+        page = self.stack.currentWidget()
+        if self.stack.currentIndex() != 1 and isinstance(page, QScrollArea):
+            need = page.widget().minimumSizeHint().width() + page.verticalScrollBar().sizeHint().width()
+            self.stack.setMinimumWidth(min(max(300, need), 460))
 
     def refresh_step(self, i=None):
         i = self.rail.current if i is None else i
@@ -1448,9 +1472,6 @@ class MainWindow(QMainWindow):
             self.s_status.setText('Thư mục này đã có dự án — mở dự án đó, hoặc chọn thư mục khác.')
             return
         target = self.i_target.text().strip()
-        if not target and not all(i['solved'] or i['has_coords'] for i in infos):
-            self.s_status.setText('Có ảnh chưa có toạ độ: nhập tên đối tượng (vd. M42) để app định vị sao.')
-            return
         ri = self.s_ref.currentIndex() - 1
         ri = ri if 0 <= ri < len(infos) else default_ref(infos)
         cam = infos[ri]['camera']
@@ -1653,10 +1674,10 @@ class MainWindow(QMainWindow):
                               hit[2].replace(' ', ''), re.I)
             self.i_preset.setCurrentIndex(PRESETS.index('galaxy' if galaxy else presets.DEFAULT))
         elif text.strip():
-            self.i_target_hint.setText('Không có trong danh mục Messier/NGC/IC. Vẫn chạy được, nhưng bước định vị sao '
-                                       'sẽ báo lỗi nếu ảnh không có toạ độ.')
+            self.i_target_hint.setText('Không có trong danh mục Messier/NGC/IC. Vẫn chạy được: app tự dò vị trí theo các sao '
+                                       'trong ảnh.')
         else:
-            self.i_target_hint.setText('Nên nhập: dùng để định vị sao và cân màu chính xác.')
+            self.i_target_hint.setText('Có thể để trống: app tự dò vị trí theo các sao trong ảnh.')
         for r, info in enumerate(getattr(self, 's_infos', [])):
             it = self.s_table.item(r, 3)
             if it:
@@ -1809,7 +1830,7 @@ class MainWindow(QMainWindow):
         rows = self.proj.status()
         self.r_list.setRowCount(0)
         self._run_row = None
-        err = ''
+        err, solve = '', False
         for sid, s, sec, e in rows:
             r = self.r_list.rowCount()
             self.r_list.insertRow(r)
@@ -1825,11 +1846,26 @@ class MainWindow(QMainWindow):
             self.r_list.setItem(r, 1, it)
             self.r_list.setItem(r, 2, QTableWidgetItem(_dur(float(sec)) if sec not in ('', None) else ''))
             if s == 'FAILED':
-                err = f'{STAGE_NAMES.get(sid[3:], sid)} bị lỗi: {_plain_error(e)}\nSửa nguyên nhân rồi bấm "Chạy tất cả": ' \
-                      f'các bước đã xong được giữ, app chạy tiếp từ bước lỗi.'
+                solve = sid[3:] == 'solve'
+                err = f'{STAGE_NAMES.get(sid[3:], sid)} bị lỗi: {_plain_error(e)}' + ('' if solve else
+                      '\nSửa nguyên nhân rồi bấm "Chạy tất cả": các bước đã xong được giữ, app chạy tiếp từ bước lỗi.')
         self.r_err_text.setText(err)
+        self.r_fix.setVisible(solve)
+        QTimer.singleShot(0, self._fit_panel)
         self.r_err.setVisible(bool(err))
         self._fill_ai()
+
+    def _solve_again(self):
+        from .. import camera
+        name = self.r_target.text().strip()
+        if not self.proj or self.proc or not name:
+            return
+        if not camera.lookup(name):
+            self.r_err_text.setText(f'Không có "{name}" trong danh mục Messier/NGC/IC. Thử tên khác, vd. M42 hay NGC 7000.')
+            return
+        self.proj.data['pipeline'][self.proj.index_of('solve')].setdefault('params', {})['target'] = name
+        self.proj.save()
+        self.start_run()
 
     # ---------- AI steps: switches and time warning
     def _ai_params(self, step):
@@ -2081,6 +2117,8 @@ class MainWindow(QMainWindow):
         if hasattr(self, '_tick'):
             self._tick.stop()
         ok = code == 0
+        if self.proj:
+            self.proj = Project(self.proj.root)     # the run wrote its results from another process
         rows = self.proj.status() if self.proj else []
         failed = any(r[1] == 'FAILED' for r in rows)
         if ok and not failed:
@@ -2450,7 +2488,7 @@ class MainWindow(QMainWindow):
 def _solve_state(info, has_target):
     if info['solved']:
         return 'Có sẵn'
-    return 'App sẽ định vị' if info['has_coords'] or has_target else 'Cần tên đối tượng'
+    return 'App sẽ định vị' if info['has_coords'] or has_target else 'App tự dò'
 
 
 def _fits_thumb(path, width=1600):
@@ -2496,9 +2534,10 @@ def _plain_error(e):
         return 'không đọc được một tệp ảnh (có thể tải dở). ' + e[:160]
     if 'No such file' in e or 'FileNotFound' in e:
         return 'thiếu tệp. ' + e[:160]
-    if 'siril' in e.lower():
-        return 'Siril báo lỗi. ' + e[:160]
-    return e[:200]
+    if 'SirilError' in e:
+        why = [x.split(':', 1)[-1].strip() for x in e.splitlines()[1:] if 'Script execution' not in x]
+        return 'Siril báo: ' + ('; '.join(why)[:200] or 'không rõ nguyên nhân, xem Nhật ký')
+    return re.sub(r'^\w*(Error|Exception): ', '', e)[:240]
 
 
 def main(argv=None, run=False):
