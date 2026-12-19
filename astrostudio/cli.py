@@ -16,7 +16,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import presets, tools
+from . import presets, scan, tools
 from .project import Project
 
 
@@ -127,6 +127,9 @@ def main(argv=None):
         elif a.linear:
             pl = presets.template('linear', linear=a.linear, sensor=a.sensor, spcc_filter=a.filter, bge=a.bge,
                                   preset=a.preset)
+            info = scan.fits_info(a.linear) if Path(a.linear).suffix.lower() in scan.FITS_EXT else None
+            if info and scan.needs_flatten(info):
+                presets.set_flatten(pl, True)
         else:
             ap.error('give --camera, --pano, --dwarf, --stacks, --linear or --pipeline')
         if a.flatten is not None:

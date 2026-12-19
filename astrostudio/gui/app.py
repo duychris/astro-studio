@@ -1617,6 +1617,8 @@ class MainWindow(QMainWindow):
                 msg += ' File còn ở dạng CFA (chưa debayer) nên ảnh sẽ ra đen trắng; nên stack lại từ ảnh thô.'
             elif f['type'] == 'fits' and not f['stacked']:
                 msg += ' File không ghi số frame: nếu đây là một frame đơn thì nên dùng Stack.'
+            elif scan.needs_flatten(f):
+                msg += ' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở trang Màu & nền.'
             pix = f['pixelsize'] or (camera.pixel_size(f['camera']) if f['camera'] else None)
             if not (pix and f['focal']):
                 msg += ' File không ghi tiêu cự hoặc kích thước pixel: điền bên dưới để bước định vị sao chạy được.'
@@ -1744,8 +1746,8 @@ class MainWindow(QMainWindow):
                                       ('camera', f['camera'])) if v}
             pl = presets.template('linear', linear=f['file'].replace('\\', '/'), meta=meta, preset=preset,
                                   sensor=camera.spcc_sensor(f['camera']) if f['camera'] else None)
-            if f['type'] == 'raw':
-                presets.set_flatten(pl, True)   # one camera frame has no flat: same rule as the Stack path
+            if scan.needs_flatten(f):
+                presets.set_flatten(pl, True)   # same rule as the Stack path: a camera picture without flats
         elif r['kind'] == 'dwarf':
             ch = self._chosen()
             if not ch:

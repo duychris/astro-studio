@@ -5,10 +5,10 @@ metadata:
   type: project
   status: active
   agent: Claude
-  last_verified: 2026-12-18
+  last_verified: 2026-12-19
 ---
 
-Chủ dự án chọn "Tự bật" (2026-12-18). Dự án máy ảnh không có flat: tự bật. Có flat, Dwarf, Seestar, hoặc FITS nạp sẵn: tắt. Có công tắc ở trang Màu & nền.
+Chủ dự án chọn "Tự bật" (2026-12-18). Dự án máy ảnh không có flat: tự bật. Có flat, Dwarf, Seestar: tắt. Ảnh FITS đã stack mở vào: tự bật nếu chụp bằng máy ảnh (file có ISO) và không ghi đã dùng flat (chủ dự án chốt 2026-12-19, `scan.needs_flatten`). Ghép nhiều stack: vẫn tắt. Có công tắc ở trang Màu & nền.
 
 **Why:** Orion chụp Sony A7 không có flat bị tối góc và loang nâu/xanh; gỡ nền bậc thấp không đủ.
 

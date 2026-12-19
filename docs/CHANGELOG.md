@@ -5,6 +5,7 @@
 - Ảnh không ghi toạ độ và không nhập tên đối tượng: app tự dò vị trí theo các sao trong ảnh (`blindsolve.py`, dùng danh mục
   Gaia sẵn có của Siril) rồi để Siril định vị chính xác. Nhập sai tên đối tượng cũng được cứu bằng cách này. Trước đây báo
   "invalid input image".
+- Mở ảnh FITS đã stack từ máy ảnh thường (file có ghi ISO): app tự bật **San nền**, trừ khi file ghi đã dùng flat.
 - Nếu vẫn không dò ra: ô báo lỗi ở trang Chạy có chỗ nhập tên đối tượng và nút **Định vị lại**.
 - Trang bên phải không còn bị cắt mép khi màn hình phóng chữ; báo lỗi Siril gọn hơn; hết dòng "Chạy bị ngắt" sai sau khi một bước lỗi.
 

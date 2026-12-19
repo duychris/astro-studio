@@ -121,8 +121,15 @@ def fits_info(path):
             'program': str(h.get('PROGRAM') or h.get('SWCREATE') or h.get('CREATOR') or '').strip(),
             'cfa': bool(str(h.get('BAYERPAT') or '').strip()) and ch == 1,
             'stacked': frames > 1 or ch == 3, 'mb': p.stat().st_size / 1e6, 'mtime': p.stat().st_mtime,
-            'type': 'fits', 'bits': abs(int(h.get('BITPIX') or 0)), 'exp': num('EXPTIME') or 0, 'iso': 0,
+            'type': 'fits', 'bits': abs(int(h.get('BITPIX') or 0)), 'exp': num('EXPTIME') or 0,
+            'iso': int(num('ISOSPEED') or 0), 'flat_used': any('flat' in str(x).lower() for x in h.get('HISTORY', [])),
             'stretched': False}
+
+
+def needs_flatten(info):
+    """One opened picture: switch 'flatten_bg' on? Yes for an ordinary camera (only those have an ISO speed; Dwarf, Seestar
+    and astro cameras do not) unless the file says a flat was used. The owner chose this on 2026-12-19."""
+    return info['type'] == 'raw' or bool(info['type'] == 'fits' and info.get('iso') and not info.get('flat_used'))
 
 
 def stacked_fits(folder, limit=400):

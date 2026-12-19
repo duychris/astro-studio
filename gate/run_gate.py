@@ -22,7 +22,7 @@ ROOT = GATE.parent
 DATA = Path(os.environ.get('ASTRO_GATE_DATA') or GATE / 'data')
 sys.path.insert(0, str(ROOT))
 
-from astrostudio import blindsolve, finishing, presets, siril, stages, tools  # noqa: E402
+from astrostudio import blindsolve, finishing, presets, scan, siril, stages, tools  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 fails = []
@@ -47,6 +47,10 @@ def rules():
            for k, kw in (('new', {}), ('nebula', {'preset': 'nebula'}))}
     check('new projects take the dark-sky look; the bright one keeps its flat-sky values',
           fin == {'new': {'preset': 'clean'}, 'nebula': {'preset': 'nebula', **presets.FLAT_SKY_FINISH}}, fin)
+    fi = {'type': 'fits', 'iso': 1600, 'flat_used': False}
+    check('an opened camera stack gets flatten_bg; smart telescopes, flats and TIFF do not',
+          [scan.needs_flatten({**fi, **x}) for x in ({}, {'iso': 0}, {'flat_used': True}, {'type': 'tiff'})] ==
+          [True, False, False, False])
     off = presets.set_flatten(t('camera', lights=['a']), False)
     check('switching flatten_bg off restores the pipeline', off == t('camera', lights=['a'], flatten=False))
     missing = finishing.POST_KEYS - set(finishing.DEFAULTS)

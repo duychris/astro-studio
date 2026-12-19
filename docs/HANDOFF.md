@@ -6,8 +6,8 @@ Cập nhật: 2026-12-19, Claude. Ghi đè file này khi trạng thái đổi; l
 
 VERIFIED: đúng trên A7 200 mm, D600 70 mm, Dwarf M42 và M31 (lệch dưới 0,03°, 5–16 giây); ảnh giả 1,2–30° đúng 20/20, sao ngẫu
 nhiên không bao giờ "tìm ra". Dự án `result` của chủ dự án qua được bước định vị. Gate nhanh đạt.
-PENDING: ảnh hẹp hơn 1° chưa thử (giới hạn 2 phút rồi app hỏi tên). `result` mở từ FITS nên không có San nền, ảnh cuối sẽ kém
-`Orion_A7`: đã hỏi chủ dự án có tự bật San nền cho FITS chụp bằng máy ảnh không.
+PENDING: ảnh hẹp hơn 1° chưa thử (giới hạn 2 phút rồi app hỏi tên). Dự án `result` tạo trước khi app
+tự bật San nền cho FITS máy ảnh (`scan.needs_flatten`), nên phải tick San nền ở trang Màu & nền.
 
 ## Sửa độ bền, kiểu "Nền tối", tên SkyRadar Astro Studio (Claude, 2026-12-19, đã gộp vào main từ fix/do-ben, chưa đẩy lên GitHub)
 
