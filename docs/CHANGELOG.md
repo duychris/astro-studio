@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-19 (Claude, sửa độ bền)
+
+- App chạy Siril bằng tệp cấu hình riêng, tạo mới mỗi lần chạy. Cấu hình Siril của người dùng chỉ được đọc (lấy đường dẫn
+  StarNet, GraXpert, danh mục sao), không bị ghi nữa. Đường dẫn đã tìm thấy được nhớ ở `%APPDATA%\AstroStudio\tools_seen.json`.
+- Cân màu: vùng trời chưa có dữ liệu phổ sao (SPCC) thì tự chuyển sang màu sao (PCC), không dừng nữa. Nhật ký và trang
+  Màu & nền ghi đúng cách đã dùng.
+- Menu Kiểm tra công cụ chạy được, kết quả bằng tiếng Việt, có ghi số vùng trời đã có phổ sao.
+- Trang Xuất không còn tràn ngang; danh sách tệp hiện tên, đường dẫn đầy đủ ở chú thích khi rê chuột.
+- Ảnh xem trước về muộn không còn hiện nhầm sang dự án hay trang khác.
+
 ## 2026-12-19 (Claude, gộp tính năng 1 vào main)
 
 - Pano Dải Ngân Hà từ ảnh RAW chụp trên chân máy cố định, xoay máy giữa các khung. Trang Nhập → Stack: app tự nhận bộ

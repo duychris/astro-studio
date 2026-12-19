@@ -72,7 +72,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `components.py` | Tách ảnh không sao thành Ha (phần đỏ dư so với màu sao), RGB (phần còn lại của đối tượng) và nền, cho các thanh "Ha và RGB". Mọi thanh = 0 thì không chạy |
 | `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`) và mẫu chuỗi bước |
 | `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu |
-| `siril.py` | Chạy siril-cli, đọc % tiến trình qua file `progress.txt` |
+| `siril.py` | Chạy siril-cli bằng tệp cấu hình riêng (`-i siril.ini`), đọc % tiến trình qua file `progress.txt` |
 | `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là Siril/AI dừng theo |
 | `gui/` | `app.py` (cửa sổ), `widgets.py`, `theme.py` (màu, chữ) |
 | `vendor/` | Cosmic Clarity bản vá (GPL-3.0); chỗ vá nằm trong `vendor/astrostudio.patch` |

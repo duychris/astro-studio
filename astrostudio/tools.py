@@ -8,6 +8,7 @@ from pathlib import Path
 PKG_DIR = Path(__file__).resolve().parent
 CONFIG_DIR = Path(os.environ.get('APPDATA', Path.home())) / 'AstroStudio'
 CONFIG_FILE = CONFIG_DIR / 'tools.json'
+SEEN_FILE = CONFIG_DIR / 'tools_seen.json'          # paths last found in the user's Siril, in case it forgets them
 
 _LOCAL = Path(os.environ.get('LOCALAPPDATA', Path.home()))
 DEFAULTS = {
@@ -21,7 +22,17 @@ DEFAULTS = {
     'graxpert_script': ['GraXpert-AI.py'],
     'gaia_astro_catalog': [str(_LOCAL / 'siril' / 'siril_cat_dr4_healpix8_astro.dat')],
     'gaia_photo_catalog': [str(_LOCAL / 'siril' / 'siril_cat1_healpix8_xpsamp')],
+    # no default place: taken from the user's own Siril settings (USER_SIRIL) unless tools.json says otherwise
+    'starnet_exe': [],
+    'starnet_weights': [],
+    'graxpert_exe': [],
+    'siril_scripts': [],
 }
+OPTIONAL = ('starnet_weights', 'graxpert_exe', 'siril_scripts', 'graxpert_script')     # fine to be without
+# the same facts in the configuration of the Siril the user runs by hand (read only)
+USER_SIRIL = {'gaia_astro_catalog': 'catalogue_gaia_astro', 'gaia_photo_catalog': 'catalogue_gaia_photo',
+              'starnet_exe': 'starnet_exe', 'starnet_weights': 'starnet_weights', 'graxpert_exe': 'graxpert_path',
+              'siril_scripts': 'script_path'}
 
 
 def _first_existing(cands):
@@ -38,13 +49,44 @@ def _first_existing(cands):
     return None
 
 
+def user_siril():
+    """Paths set in the user's own Siril, newest 1.x configuration first; {} when Siril was never opened."""
+    out = {}
+    for f in sorted((_LOCAL / 'siril').glob('config.*.ini'), reverse=True):
+        try:
+            rows = dict(l.split('=', 1) for l in f.read_text(encoding='utf-8', errors='replace').splitlines() if '=' in l)
+        except OSError:
+            continue
+        for k, name in USER_SIRIL.items():
+            v = rows.get(name, '').strip().replace('\\\\', '\\')
+            if v and k not in out and (k == 'siril_scripts' or os.path.exists(v)):
+                out[k] = v
+    return out
+
+
+def _remember(found):
+    """Add what was found before and still exists; keep the result for next time."""
+    try:
+        old = json.loads(SEEN_FILE.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        old = {}
+    new = {**{k: v for k, v in old.items() if k == 'siril_scripts' or os.path.exists(v)}, **found}
+    if new != old:
+        try:
+            CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            SEEN_FILE.write_text(json.dumps(new, indent=2), encoding='utf-8')
+        except OSError:
+            pass
+    return new
+
+
 def load():
     cfg = {}
     if CONFIG_FILE.exists():
         cfg = json.loads(CONFIG_FILE.read_text(encoding='utf-8'))
-    out = {}
+    out, mine = {}, _remember(user_siril())
     for k, cands in DEFAULTS.items():
-        out[k] = cfg.get(k) or _first_existing(cands)
+        out[k] = cfg.get(k) or _first_existing(cands) or mine.get(k)
     return out
 
 
@@ -58,9 +100,14 @@ def check(cfg):
     rows = []
     for k, v in cfg.items():
         if v is None:
-            rows.append((k, None, False, 'not found'))
+            rows.append((k, None, k in OPTIONAL, 'not set (optional)' if k in OPTIONAL else 'not found'))
+        elif k == 'siril_scripts':
+            rows.append((k, v, True, ''))
         elif os.path.isabs(v):
-            rows.append((k, v, os.path.exists(v), '' if os.path.exists(v) else 'missing'))
+            note = '' if os.path.exists(v) else 'missing'
+            if k == 'gaia_photo_catalog' and not note:
+                note = f"{len(list(Path(v).glob('*_xpsamp_*.dat')))}/48 sky regions (PCC is used for the rest)"
+            rows.append((k, v, os.path.exists(v), note))
         else:
             rows.append((k, v, True, 'resolved by Siril'))
     return rows

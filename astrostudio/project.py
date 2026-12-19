@@ -91,7 +91,7 @@ class Project:
     # ---------- run
     def run(self, start=None, until=None, force=False):
         cfg = tools.load()
-        siril = Siril(cfg.get('siril_cli'), log=self.log)
+        siril = Siril(cfg.get('siril_cli'), log=self.log, cfg=cfg)
         keys = self.keys()
         pl = self.data['pipeline']
         i0 = self.index_of(start) if start is not None else 0

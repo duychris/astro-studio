@@ -24,6 +24,11 @@ from . import theme
 from .theme import C
 from .widgets import HueBands, Histogram, ImageViewer, SliderRow, StepRail, to_qimage
 
+TOOL_NAMES = {'siril_cli': 'Siril', 'cosmic_clarity_script': 'Cosmic Clarity (làm nét, khử nhiễu)',
+              'cosmic_clarity_models': 'Mô hình AI của Cosmic Clarity', 'graxpert_script': 'Script GraXpert (dự án cũ)',
+              'gaia_astro_catalog': 'Danh mục sao Gaia (định vị, PCC)', 'gaia_photo_catalog': 'Phổ sao Gaia (SPCC)',
+              'starnet_exe': 'StarNet2 (tách sao)', 'starnet_weights': 'Trọng số StarNet riêng',
+              'graxpert_exe': 'GraXpert (dự án cũ)', 'siril_scripts': 'Thư mục script của Siril'}
 STEPS = ['Dự án', 'Nhập & kiểm dữ liệu', 'QC khung', 'Chạy', 'Màu & nền', 'Hoàn thiện', 'Xuất']
 PKG_ROOT = Path(__file__).resolve().parents[2]       # folder that holds the astrostudio package
 # typical relative duration of a step on a 24 MP image (first run, before real timings exist)
@@ -31,7 +36,7 @@ STAGE_WEIGHT = {'load': 0.2, 'stack_dwarf': 600, 'stack_camera': 300, 'combine':
                 'spcc': 40, 'sharpen': 800, 'denoise': 800, 'starnet': 300, 'finish': 20, 'crop': 5,
                 'flatten_bg': 10, 'dustfix': 10, 'devignette': 10, 'export': 10, 'pano': 400, 'pano_finish': 40}
 STAGE_NAMES = {'load': 'Nạp ảnh', 'stack_dwarf': 'Stack Dwarf', 'combine': 'Ghép các lô', 'bge': 'Gỡ nền sáng',
-               'solve': 'Định vị sao', 'spcc': 'Cân màu SPCC', 'sharpen': 'Làm nét', 'denoise': 'Khử nhiễu',
+               'solve': 'Định vị sao', 'spcc': 'Cân màu theo sao', 'sharpen': 'Làm nét', 'denoise': 'Khử nhiễu',
                'starnet': 'Tách sao', 'flatten_bg': 'San nền', 'finish': 'Hoàn thiện', 'crop': 'Cắt viền', 'dustfix': 'Xoá bụi',
                'devignette': 'Khử tối góc', 'export': 'Xuất ảnh', 'pano': 'Ghép pano', 'pano_finish': 'Hoàn thiện'}
 
@@ -1086,6 +1091,7 @@ class MainWindow(QMainWindow):
         v.addLayout(row)
         v.addWidget(label('Tệp đã xuất', 'headline'))
         self.e_files = label('Chưa có.', 'secondary', wrap=True)
+        self.e_files.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)   # a long name must not widen the page
         self.e_files.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         v.addWidget(self.e_files)
         v.addStretch()
@@ -2085,7 +2091,8 @@ class MainWindow(QMainWindow):
             bits.append(f"Cảm biến {meta['sensor']}, bộ lọc {meta.get('spcc_filter') or meta.get('filter') or '—'}")
         st = {sid[3:]: s for sid, s, *_ in self.proj.status()}
         bits.append('Định vị sao: ' + {'done': '✓ thành công', 'FAILED': '✕ lỗi'}.get(st.get('solve'), '○ chưa chạy'))
-        bits.append('Cân màu SPCC: ' + {'done': '✓ đã áp dụng', 'FAILED': '✕ lỗi'}.get(st.get('spcc'), '○ chưa chạy'))
+        pcc = meta.get('color_method', 'spcc' if meta.get('sensor') else 'pcc') == 'pcc'
+        bits.append(f"Cân màu theo {'màu sao (PCC)' if pcc else 'phổ sao (SPCC)'}: " + {'done': '✓ đã áp dụng', 'FAILED': '✕ lỗi'}.get(st.get('spcc'), '○ chưa chạy'))
         self.c_info.setText('\n'.join(bits))
 
     def _bge_method_changed(self, _=None):
@@ -2249,6 +2256,8 @@ class MainWindow(QMainWindow):
 
     def _preview_ready(self, final, shown, ms):
         self._last_final = final
+        if self.rail.current != 5:                       # finished after the user moved on; step 6 asks again when opened
+            return
         img = to_qimage(final)
         self.viewer.set_images(img, getattr(self, '_before', None))
         self.viewer.set_split(self.b_split.isChecked())
@@ -2260,10 +2269,15 @@ class MainWindow(QMainWindow):
         self._finish_note('Bản xem trước thu nhỏ. Bấm "Render đầy đủ" để áp dụng lên ảnh gốc.')
 
     def _stop_preview(self):
-        if self.preview:
-            self.preview.stop()
-            self.preview.wait(3000)
-            self.preview = None
+        t, self.preview = self.preview, None
+        if t is None:
+            return
+        for sig in (t.loaded, t.ready, t.failed):        # a picture finished late must not land in the next project
+            sig.disconnect()
+        t.stop()
+        if not t.wait(3000):                             # still rendering: keep the object until the thread has ended
+            self._workers.append(t)
+            t.finished.connect(lambda: self._workers.remove(t) if t in self._workers else None)
 
     def apply_finish(self):
         if not self.proj or self.proc:
@@ -2302,7 +2316,8 @@ class MainWindow(QMainWindow):
         rec = self.proj.data['state'].get(self.proj.stage_id(ei), {})
         outs = (rec.get('art') or {}).get('outputs') or []
         ok = rec.get('status') == 'done'
-        self.e_files.setText('\n'.join(outs) if ok and outs else 'Chưa có.')
+        self.e_files.setText('\n'.join(Path(o).name for o in outs) if ok and outs else 'Chưa có.')
+        self.e_files.setToolTip('\n'.join(outs) if ok else '')
         prev = next((o for o in outs if o.endswith('_preview.jpg')), None)
         img = load_qimage(prev) if ok else None
         self._show(img, 'Ảnh đã xuất' if img else 'Chưa xuất ảnh')
@@ -2327,10 +2342,23 @@ class MainWindow(QMainWindow):
     # ---------- misc
     def check_tools(self):
         from .. import tools
-        rows = tools.check()
-        self.log.appendPlainText('\n'.join(str(r) for r in rows))
+        cfg = tools.load()
+        bad = []
+        self.log.appendPlainText('Kiểm tra công cụ:')
+        for k, v, ok, _ in tools.check(cfg):
+            name = TOOL_NAMES.get(k, k)
+            if not ok:
+                bad.append(name)
+            elif k == 'gaia_photo_catalog':
+                n = len(list(Path(v).glob('*_xpsamp_*.dat')))
+                name += f' (có {n}/48 vùng trời, vùng khác cân màu bằng PCC)'
+            elif v is None:
+                name += ' (không có, không bắt buộc)'
+            self.log.appendPlainText(f"  {'✓' if ok else '✕ THIẾU'}  {name}" + (f'  —  {v}' if v else ''))
+        self.say('Thiếu công cụ: ' + ', '.join(bad) if bad else 'Đủ công cụ, sẵn sàng chạy', error=bool(bad))
         if not self.b_log.isChecked():
             self.b_log.toggle()
+        QTimer.singleShot(0, lambda: self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum()))
 
     def say(self, msg, error=False):
         self.h_status.setText(msg)

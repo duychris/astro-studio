@@ -17,7 +17,7 @@ from astropy.io import fits
 
 from . import finishing, post
 from .imageio import load_fits_rgb, read_tif16, write_tif16, write_jpg
-from .siril import parse_fwhm, path_arg
+from .siril import SirilError, parse_fwhm, path_arg
 
 REGISTRY = {}
 FILE_KEYS = ('linear', 'starless', 'image', 'sky_mask')
@@ -634,13 +634,25 @@ def st_spcc(ctx, p, art):
     if not sensor:
         # camera not in Siril's SPCC sensor list: photometric calibration against Gaia star colours instead
         ctx.log(f"   no SPCC sensor profile for {meta.get('camera') or 'this camera'}: using PCC")
-        return {'linear': _siril_image(ctx, src, [f"pcc -catalog={p.get('catalog', 'localgaia')}"], 'pcc')}
+        return _pcc(ctx, src, p, meta)
     cmd = f'spcc "-oscsensor={sensor}"'
     flt = p.get('filter', meta.get('spcc_filter'))
     if flt:
         cmd += f' "-oscfilter={flt}"'
     cmd += f" -catalog={p.get('catalog', 'localgaia')}"
-    return {'linear': _siril_image(ctx, src, [cmd], 'spcc')}
+    try:
+        return {'linear': _siril_image(ctx, src, [cmd], 'spcc'), 'meta': {**meta, 'color_method': 'spcc'}}
+    except SirilError as e:
+        # the star spectra come in 48 sky regions, often only partly installed; the star colours cover the whole sky
+        if 'Chunk file not found' not in str(e):
+            raise
+        ctx.log('   ! máy chưa có dữ liệu phổ sao (SPCC) cho vùng trời này: cân màu bằng màu sao (PCC)')
+        return _pcc(ctx, src, p, meta)
+
+
+def _pcc(ctx, src, p, meta):
+    return {'linear': _siril_image(ctx, src, [f"pcc -catalog={p.get('catalog', 'localgaia')}"], 'pcc'),
+            'meta': {**meta, 'color_method': 'pcc'}}
 
 
 def _cc_device(device):

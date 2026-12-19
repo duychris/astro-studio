@@ -11,12 +11,31 @@ class SirilError(RuntimeError):
     pass
 
 
+# tools.py key -> (section, key) in Siril's configuration file
+INIT_KEYS = {'gaia_astro_catalog': ('core', 'catalogue_gaia_astro'), 'gaia_photo_catalog': ('core', 'catalogue_gaia_photo'),
+             'starnet_exe': ('core', 'starnet_exe'), 'starnet_weights': ('core', 'starnet_weights'),
+             'graxpert_exe': ('core', 'graxpert_path'), 'siril_scripts': ('gui', 'script_path')}
+
+
+def init_text(cfg):
+    """A Siril configuration holding only what the app needs; every other setting is Siril's own default."""
+    out = {}
+    for k, (sec, name) in INIT_KEYS.items():
+        if cfg.get(k):
+            out.setdefault(sec, []).append(f"{name}={str(cfg[k])}".replace('\\', '\\\\'))
+    return '\n'.join(f'[{sec}]\n' + '\n'.join(rows) + '\n' for sec, rows in out.items())
+
+
 class Siril:
-    def __init__(self, exe, log=print):
+    def __init__(self, exe, log=print, cfg=None):
+        """cfg: tools.load(). Siril then runs on a configuration file of its own, never on the user's: Siril
+        rewrites that one at every start, and during a run of ours on 2026-12-18 it fell back to defaults (no StarNet,
+        no star catalogues)."""
         if not exe:
             raise SirilError('siril-cli not configured (python -m astrostudio tools)')
         self.exe = exe
         self.log = log
+        self.cfg = cfg
 
     def run(self, workdir, commands, bits=32, ext='fits', name='step.ssf', quiet=False):
         """Run commands in workdir. Always pins requires/bit depth/extension: Siril persists set16bits
@@ -31,7 +50,12 @@ class Siril:
         pfile = workdir / 'progress.txt'
         pfile.unlink(missing_ok=True)
         env = dict(os.environ, ASTROSTUDIO_PROGRESS=str(pfile))
-        p = subprocess.Popen([self.exe, '-d', str(workdir), '-s', name], stdout=subprocess.PIPE,
+        cmd = [self.exe, '-d', str(workdir), '-s', name]
+        ini = workdir / 'siril.ini'
+        if self.cfg is not None:
+            ini.write_text(init_text(self.cfg), encoding='utf-8')       # fresh every time: nothing leaks between runs
+            cmd += ['-i', str(ini)]
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', env=env,
                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))  # no black window under pythonw
         last = [None, -10]
@@ -63,6 +87,7 @@ class Siril:
         p.wait()
         stop.set()
         th.join(2)
+        ini.unlink(missing_ok=True)
         (workdir / (name + '.log')).write_text(out, encoding='utf-8')
         errs = [l for l in out.splitlines() if re.search(r'\berror\b|failed|not found|Unknown command', l, re.I)
                 and 'Reading sequence failed' not in l]

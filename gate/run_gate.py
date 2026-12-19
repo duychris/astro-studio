@@ -22,7 +22,7 @@ ROOT = GATE.parent
 DATA = Path(os.environ.get('ASTRO_GATE_DATA') or GATE / 'data')
 sys.path.insert(0, str(ROOT))
 
-from astrostudio import finishing, presets, stages  # noqa: E402
+from astrostudio import finishing, presets, siril, stages, tools  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 fails = []
@@ -55,6 +55,30 @@ def rules():
     ctx = stages.Context(root=None, work=None, tools={}, siril=None, log=lambda *_: None)
     check('a switched-off AI step passes the image on unchanged',
           all(stages.REGISTRY[s](ctx, {'off': True}, {'linear': 'x.fits'}) == {} for s in ('sharpen', 'denoise')))
+    # Siril runs on the app's own settings, and a sky region without star spectra falls back to star colours
+    ini = siril.init_text({'starnet_exe': r'C:\x\s.exe', 'siril_scripts': r'C:\p', 'siril_cli': 'c', 'starnet_weights': None})
+    check('Siril gets a settings file of its own', ini.split() ==
+          ['[core]', r'starnet_exe=C:\\x\\s.exe', '[gui]', r'script_path=C:\\p'], repr(ini))
+    check('the tool check lists every tool', len(tools.check(tools.load())) == len(tools.DEFAULTS))
+
+    class NoSpectra:
+        def __init__(self, why):
+            self.why = why
+
+        def run(self, work, cmds, **_):
+            if cmds[1].startswith('spcc'):
+                raise siril.SirilError(self.why)
+            (Path(work) / 'pcc.fits').write_bytes(b'')
+
+    def colour(why):
+        with tempfile.TemporaryDirectory() as d:
+            c = stages.Context(root=Path(d), work=Path(d), tools={}, siril=NoSpectra(why), log=lambda *_: None)
+            try:
+                return stages.st_spcc(c, {}, {'linear': 'x.fits', 'meta': {'sensor': 's'}})['meta']['color_method']
+            except siril.SirilError:
+                return 'error'
+    check('no star spectra for this sky region: PCC instead', colour('log: Chunk file not found: x_13.dat') == 'pcc')
+    check('any other colour failure is still reported', colour('log: not enough stars') == 'error')
     # matching stacks by plate solve: synthetic cameras, no data files needed
     import wcs_synthetic
     r = wcs_synthetic.run()
