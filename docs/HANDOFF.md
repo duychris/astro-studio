@@ -81,7 +81,7 @@ Theo [roadmap.md](roadmap.md). Bộ cài kèm mọi công cụ là đích của 
 
 ## Khớp pixel mọi máy, mọi đêm (tính năng 3, đã gộp vào main)
 
-Làm trên nhánh `feature/khop-pixel-wcs`, đã gộp vào main 2026-12-18, chưa đẩy lên GitHub. Thứ tự chủ dự án chốt: 3 → 1 (pano), 2 sau.
+Làm trên nhánh `feature/khop-pixel-wcs`, đã gộp vào main 2026-12-18, đã đẩy lên GitHub 2026-12-19. Thứ tự chủ dự án chốt: 3 → 1 (pano), 2 sau.
 
 Dùng: trang Nhập → Mở ảnh, chọn từ hai FITS trở lên (hoặc "Thêm ảnh để ghép…"), hoặc `new <dir> --stacks a.fits b.fits --align wcs [--frame union] [--ref N]`.
 Bước `combine` với `align: wcs` (code ở `stages_wcs.py`, `wcsalign.py`). Không có `align` thì bước Ghép chạy y như cũ.
@@ -110,7 +110,7 @@ chất lượng dữ liệu, không phải lỗi khớp. Có thể thêm thanh t
 
 ## Tách Ha / RGB / nền để chỉnh riêng (tính năng 2, đã gộp vào main)
 
-Làm trên nhánh `feature/tach-vung`, đã gộp vào main 2026-12-18, chưa đẩy lên GitHub. Chủ dự án đã xem ảnh tách lớp
+Làm trên nhánh `feature/tach-vung`, đã gộp vào main 2026-12-18, đã đẩy lên GitHub 2026-12-19. Chủ dự án đã xem ảnh tách lớp
 M42 / M31 và chốt "đúng ý".
 
 Dùng: trang Hoàn thiện → ô "Xem lớp" (Ảnh / Ha / RGB / Nền / Sao) và nhóm thanh "Ha và RGB". Code ở `components.py`,
@@ -132,7 +132,7 @@ PENDING:
 
 ## Pano Dải Ngân Hà (tính năng 1, đã gộp vào main)
 
-Làm trên nhánh `feature/pano`, đã gộp vào main 2026-12-19 theo lời chủ dự án, chưa đẩy lên GitHub.
+Làm trên nhánh `feature/pano`, đã gộp vào main 2026-12-19 theo lời chủ dự án, đã đẩy lên GitHub 2026-12-19.
 
 Dùng: trang Nhập → Stack → chọn thư mục RAW; ô "Ghép pano Dải Ngân Hà" tự tích. Chuỗi bước: `pano` → `denoise` (Nhanh) →
 `pano_finish` → `export`. Vai trò từng file ở bảng trong AGENTS.md; bẫy ở
