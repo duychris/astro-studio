@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-19 (Claude, nhánh `feature/pano`)
+## 2026-12-19 (Claude, gộp tính năng 1 vào main)
 
 - Pano Dải Ngân Hà từ ảnh RAW chụp trên chân máy cố định, xoay máy giữa các khung. Trang Nhập → Stack: app tự nhận bộ
   pano và tích sẵn "Ghép pano Dải Ngân Hà". Không cần GPS, dark, flat hay nhập đối tượng. CLI: `new <thư mục> --pano <RAW>`.

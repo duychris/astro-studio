@@ -130,9 +130,9 @@ PENDING:
 - Ảnh chụp kính lọc dual-band (Ha + OIII) chưa thử: khi đó nên tách thẳng theo kênh thay vì R − k·G.
 - Có thể thêm: xuất từng lớp ra TIF riêng để chỉnh trong Photoshop.
 
-## Nhánh `feature/pano`: pano Dải Ngân Hà (tính năng 1, đã vào app, chờ chủ dự án duyệt)
+## Pano Dải Ngân Hà (tính năng 1, đã gộp vào main)
 
-Làm ở worktree `.claude/worktrees/pano`. Chưa gộp vào main, chưa đẩy.
+Làm trên nhánh `feature/pano`, đã gộp vào main 2026-12-19 theo lời chủ dự án, chưa đẩy lên GitHub.
 
 Dùng: trang Nhập → Stack → chọn thư mục RAW; ô "Ghép pano Dải Ngân Hà" tự tích. Chuỗi bước: `pano` → `denoise` (Nhanh) →
 `pano_finish` → `export`. Vai trò từng file ở bảng trong AGENTS.md; bẫy ở
@@ -158,7 +158,7 @@ VERIFIED:
 - Nút Render đầy đủ và Ghép lại chạy đúng trong app (thử trên bản sao bộ 2, tắt khử nhiễu: 15 giây và 172 giây).
 
 PENDING:
-- Chủ dự án xem hai ảnh trong `output\` của hai dự án trên, chấm độ sáng trời, màu đất, rồi quyết gộp vào main.
+- Chủ dự án chưa chấm độ sáng trời và màu đất của hai ảnh; nếu có ý kiến thì chỉnh mặc định trong `nightscape.py`.
 - Chưa thử trên máy Canon, Sony hay ống kính không ghi tiêu cự (khi đó màn Nhập hỏi tiêu cự). Chưa thử tiêu cự trên 14 mm.
 - Trục xoay hai lượt của bộ 1 lệch nhau 16° (đầu máy không cân bằng), nên chân trời là ước lượng từ trung bình hai trục.
 - Đường chân trời ở chỗ mây hoà vào trời có bậc đứng (bộ 1, bên trái). Trong ảnh không thấy vì phần này được hoà mềm.
