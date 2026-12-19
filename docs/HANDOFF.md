@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-19, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Nhánh fix/do-ben: sửa độ bền và kiểu "Nền tối" (Claude, 2026-12-19, chưa gộp vào main, chưa đẩy)
+## Sửa độ bền, kiểu "Nền tối", tên SkyRadar Astro Studio (Claude, 2026-12-19, đã gộp vào main từ fix/do-ben, chưa đẩy lên GitHub)
 
 VERIFIED:
 - Siril chạy bằng cấu hình riêng: `gate/run_gate.py --full` đạt (m31_full lệch 0); stack lại 7 RAW D600 và cân màu M42 Dwarf
