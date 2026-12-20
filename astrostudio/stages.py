@@ -873,7 +873,19 @@ def st_starnet(ctx, p, art):
 
 def fit_background(sl, degree=5, grid=96, protect=2.5):
     """Smooth sky surface per channel, fitted on the starless image: tiles brighter than the surface
-    (nebulae, star residue) are rejected over several rounds. Meant for data shot without flats."""
+    (nebulae, star residue) are rejected over several rounds. Meant for data shot without flats.
+
+    A surface too stiff for this sky gives up the corners: they are rejected like a nebula, and with no tiles there it
+    dips and leaves them brighter still. When such a corner turns out to be plain sky, the fit is done again two degrees
+    softer; in every other case the result is that of the given degree."""
+    m, keep, stiff = _fit_surface(sl, degree, grid, protect)
+    if stiff:
+        m, keep, _ = _fit_surface(sl, degree + 2, grid, protect)
+    return m, keep
+
+
+def _fit_surface(sl, degree, grid, protect):
+    """(surface, tiles used as sky, whether a rejected corner was really sky)"""
     H, W = sl.shape[:2]
     gh, gw = max(12, int(round(grid * H / W))), grid
     ys, xs = np.linspace(0, H, gh + 1).astype(int), np.linspace(0, W, gw + 1).astype(int)
@@ -885,23 +897,38 @@ def fit_background(sl, degree=5, grid=96, protect=2.5):
         return np.stack([x ** i * y ** j for i in range(degree + 1) for j in range(degree + 1 - i)], -1)
     X, Y = np.meshgrid(cx, cy)
     A, L = basis(X, Y).reshape(gh * gw, -1), t.mean(2).ravel()
-    keep = L < np.percentile(L, 97)
-    for _ in range(12):
-        c, *_r = np.linalg.lstsq(A[keep], L[keep], rcond=None)
-        r = L - A @ c
-        sd = 1.4826 * np.median(np.abs(r[keep] - np.median(r[keep]))) + 1e-12
-        # never drop more than 30 % as "object": otherwise a vignetted centre is mistaken for a nebula
-        lim = max(protect * sd, float(np.percentile(r, 70)))
-        bad = (r > lim).reshape(gh, gw).astype(np.uint8)
-        new = ~(bad > 0).ravel() & (r > -8 * sd)
-        if new.sum() < 4 * A.shape[1] or (new == keep).all():
-            break
-        keep = new
+
+    def clip(keep, sky=False):
+        """drop the tiles above the surface, round by round, but never those in 'sky'"""
+        for _ in range(12):
+            c, *_r = np.linalg.lstsq(A[keep], L[keep], rcond=None)
+            r = L - A @ c
+            sd = 1.4826 * np.median(np.abs(r[keep] - np.median(r[keep]))) + 1e-12
+            # never drop more than 30 % as "object": otherwise a vignetted centre is mistaken for a nebula
+            lim = max(protect * sd, float(np.percentile(r, 70)))
+            new = (~(r > lim) | sky) & (r > -8 * sd)
+            if new.sum() < 4 * A.shape[1] or (new == keep).all():
+                break
+            keep = new
+        return keep, r, sd
+    keep, r, sd = clip(L < np.percentile(L, 97))
+    # is a rejected area on the border sky after all? Then, taken back, a smooth surface follows it down to the noise and
+    # the rest fits as well as before. A nebula has structure: it stays far above.
+    n, lab = cv2.connectedComponents((~keep).reshape(gh, gw).astype(np.uint8), connectivity=4)
+    rim = np.ones((gh, gw), bool)
+    rim[1:-1, 1:-1] = False
+    stiff = False
+    for q in range(1, n):
+        a = (lab == q).ravel()
+        if (a & rim.ravel()).sum() < 3 or np.median(r[a]) < 3 * sd:
+            continue
+        _, r2, sd2 = clip(keep | a, a)
+        stiff |= bool(np.median(np.abs(r2[a])) < 1.5 * sd and sd2 < 1.2 * sd)
     coef = np.linalg.lstsq(A[keep], t.reshape(-1, 3)[keep], rcond=None)[0]
     h, w = H // 8, W // 8
     Xs, Ys = np.meshgrid(np.linspace(-1, 1, w), np.linspace(-1, 1, h))
     m = (basis(Xs, Ys) @ coef).astype(np.float32)
-    return cv2.resize(m, (W, H), interpolation=cv2.INTER_CUBIC), keep.reshape(gh, gw)
+    return cv2.resize(m, (W, H), interpolation=cv2.INTER_CUBIC), keep.reshape(gh, gw), stiff
 
 
 def _dust_shadow(a, cx, cy, r, log=print):

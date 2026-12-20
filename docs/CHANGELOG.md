@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-20 (Claude, San nền không còn làm sáng góc ảnh)
+
+- San nền: góc trời sáng bị coi là tinh vân, không được tính vào mặt nền, nên trừ xong còn hằn sáng hơn. Nay app thử coi góc đó là
+  trời; nếu một mặt nền mềm hơn đi sát được tới mức nhiễu thì dùng mặt đó (bậc 7 thay vì 5). Tinh vân thật ở mép vẫn được chừa ra.
+- Ảnh không có lỗi này cho kết quả giống hệt trước, nên không tăng version của bước. Gate thêm 2 mục kiểm trên trời giả.
+
 ## 2026-12-20 (Claude, rà soát giao diện: thanh trượt theo lớp)
 
 - Trang Hoàn thiện: chọn lớp (Ảnh / Ha / RGB / Nền / Sao) thì ngay dưới chỉ còn các thanh của lớp đó, ảnh hiện riêng lớp đó.

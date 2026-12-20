@@ -236,6 +236,34 @@ def sliders(tmp):
           f'star light left: {a:.2f} full, {b:.2f} preview')
 
 
+def flatten():
+    """The sky surface on made-up skies: corners end level, nebulae stay."""
+    H, W = 900, 1350
+    y, x = np.mgrid[0:H, 0:W]
+    u, v = x / W * 2 - 1, y / H * 2 - 1
+    rng = np.random.default_rng(1)
+    noise = rng.normal(0, 0.0008, (H, W))
+    tex = cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 16)
+    tex = 1 + 0.5 * tex / tex.std()
+    skies = {'flat': 0 * u, 'dark corners': -0.006 * (u * u + v * v) ** 1.5,
+             'bright corners': 0.004 * (1 - np.exp(-((u + 0.1) ** 2 + v ** 2) / 0.25))}
+    nebula = {'no nebula': 0 * u, 'nebula in the frame': 0.01 * np.exp(-((u + 0.4) ** 2 + (v - 0.1) ** 2) / 0.02) * tex}
+    edge = {'nebula on the edge': 0.004 * np.exp(-((u + 1) ** 2 / 0.06 + (v - 0.1) ** 2 / 0.1)) * tex}
+    worst, kept = 0.0, 1.0
+    for sn, s in skies.items():
+        for o in {**nebula, **(edge if sn != 'bright corners' else {})}.values():
+            img = np.repeat((0.06 + s + o + noise)[..., None], 3, 2).astype(np.float32)
+            e = stages.fit_background(img)[0].mean(2) - s
+            e -= np.median(e)
+            a, b = H // 6, W // 6
+            worst = max([worst] + [abs(e[q].mean()) for q in (np.s_[:a, :b], np.s_[:a, -b:], np.s_[-a:, :b], np.s_[-a:, -b:])])
+            if o.any():
+                big = o > 0.3 * o.max()
+                kept = min(kept, 1 - (e[big] / o[big]).mean())
+    check('flatten_bg: bright and dark corners end level', worst < 5e-4, f'worst corner {worst:.1e}')
+    check('flatten_bg: nebulae stay', kept > 0.8, f'{kept * 100:.0f} % of the light left')
+
+
 def chain(tmp, name, ref, limit):
     """Run gate/<name>.json and compare its 16-bit TIF with the approved one (limit in 1/65535 steps)."""
     text = (GATE / f'{name}.json').read_text(encoding='utf-8').replace('{GATE_DATA}', DATA.as_posix())
@@ -252,6 +280,7 @@ def chain(tmp, name, ref, limit):
 
 if __name__ == '__main__':
     rules()
+    flatten()
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         sliders(Path(d))
     if not (DATA / 'approved').exists():

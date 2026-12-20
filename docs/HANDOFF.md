@@ -2,6 +2,21 @@
 
 Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## San nền làm sáng góc (Claude, 2026-12-20, nhánh fix/san-nen-goc, CHƯA gộp vào main)
+
+`stages.fit_background` gọi `_fit_surface`; khi một vùng bị loại ở mép hoá ra là trời thì khớp lại với bậc cao hơn 2.
+
+VERIFIED:
+- 006 ép bật San nền, ảnh hoàn thiện kiểu Nền tối: góc so với giữa ảnh từ 17974 và 15489 còn 812 và 839 (đơn vị 1e-5; tắt San nền là
+  714 và 570). Đã xem ảnh.
+- M42_D600, Orion_A7, M42, 024, 076 và dữ liệu gate M31, Orion: mặt nền giống hệt code cũ từng điểm. Gate nhanh đạt; code cũ trượt
+  mục kiểm góc mới.
+
+PENDING:
+- Còn sót: góc sáng dính liền với tinh vân ở mép thì app không nhận ra, kết quả như cũ. Tinh vân mờ nằm đúng góc sáng có thể bị trừ bớt.
+- Ở 006, khoảng 60 px ngoài cùng của bốn chóp góc hơi tối.
+- Chưa chạy qua giao diện app và chưa thử trên ảnh 009.
+
 ## Rà soát giao diện, thanh trượt theo lớp (Claude, 2026-12-20, nhánh fix/ra-soat-giao-dien, đã gộp vào main 2026-12-20)
 
 Chủ dự án yêu cầu: gộp thanh trượt vào phần xem lớp cho gọn. Bảng lớp ở `gui/app.py`: `LAYERS`, `GROUPS`.
@@ -14,8 +29,6 @@ VERIFIED:
 - Code cũ và mới ra cùng ảnh từng điểm trên ảnh 006 ở ba kiểu, kể cả khi kéo Ha, RGB, nhiệt độ màu. Gate nhanh đạt.
 
 PENDING:
-- Bước San nền làm hai góc trái của 006 sáng thêm thay vì phẳng (chênh so với giữa ảnh 1041 -> 1468, đơn vị 1e-5), khi ép bật trên TIFF
-  này. Ảnh 006 của chủ dự án không bật San nền nên không bị. Chưa sửa.
 - Chủ dự án chưa dùng thử bản mới.
 
 ## Định vị sao (Claude, 2026-12-20, nhánh fix/dinh-vi-chac, đã gộp vào main 2026-12-20)

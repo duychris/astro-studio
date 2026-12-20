@@ -174,4 +174,5 @@ Tiếng Việt, viết hoa kiểu câu (chỉ chữ đầu). Nhãn nói rõ vi�
 - Tự thêm sau `starnet` khi dự án máy ảnh không có flat (`presets.set_flatten`); dự án có flat, Dwarf, Seestar, FITS/stack nạp sẵn thì không.
 - Bật/tắt: ô "San nền" ở trang Màu & nền, hoặc `astrostudio new ... --flatten / --no-flatten`.
 - Khi bật, finish nhận thêm `FLAT_SKY_FINISH` (điểm đen xa hơn, mịn vùng mờ) để nền không loang đen.
+- Góc trời sáng: mặt nền tự mềm hơn một nấc khi góc bị loại hoá ra là trời.
 - Rủi ro: tinh vân phủ gần kín khung có thể bị ăn bớt phần mờ.
