@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-20 (Claude, loại ảnh mới: Dải Ngân Hà có tiền cảnh; nhánh feature/milkyway-tien-canh)
+## 2026-12-20 (Claude, loại ảnh mới: Dải Ngân Hà có tiền cảnh)
 
 - Trang Nhập ảnh, "Mở ảnh", ô Loại ảnh có thêm "Dải Ngân Hà có tiền cảnh" cho một ảnh góc rộng có trời và đất. App tự chọn loại này khi
   file ghi tiêu cự từ 35 mm trở xuống và không có tên đối tượng. Dòng lệnh: `new <dir> --milkyway <file>`.

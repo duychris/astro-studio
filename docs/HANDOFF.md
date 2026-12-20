@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Milky Way có tiền cảnh (Claude, 2026-12-20, nhánh feature/milkyway-tien-canh, CHƯA gộp vào main)
+## Milky Way có tiền cảnh (Claude, 2026-12-20, nhánh feature/milkyway-tien-canh, đã gộp vào main 2026-12-20)
 
 Đã vào app với ba kiểu A13, A7, A8. Chủ dự án nhắn "bỏ cái cuối đi"; Claude hiểu là bỏ A10 (ASSUMPTION). Cách làm, số đo và chỗ hỏng:
 [nghien-cuu/milkyway-tien-canh.md](nghien-cuu/milkyway-tien-canh.md).
@@ -13,7 +13,7 @@ VERIFIED:
 - Mọi thanh trượt làm đổi ảnh, hoàn tác và đổi kiểu đúng (`gate/gui_milkyway.py`, offscreen). Trang và ảnh pano giống hệt trước. Gate đạt.
 
 PENDING:
-- Chủ dự án chưa dùng thử trong app; chưa gộp vào main.
+- Chủ dự án chưa dùng thử trong app.
 - Đường chân trời sai khi có biển mây hoặc đèn sát núi (cắt Tà Xùa TX2: núi bị gãy bậc). Cần cho kéo điểm bằng tay.
 - Chưa thử: RAW đơn, TIFF, ảnh dọc, ảnh không có đất.
 - Cần một bộ RAW chụp chân máy cố định để làm phần stack trời và đất riêng.
