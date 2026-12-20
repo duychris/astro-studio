@@ -54,7 +54,7 @@ Bài học:
 Các ảnh trên phần lớn là pano hoặc ghép nhiều khung, nhiều tấm chụp bằng máy theo sao, nên `result1` (67 giây tổng cộng theo header) không thể
 đạt cùng độ chi tiết. Bản B bị chủ dự án chê "Chưa được"; xem bản D ở dưới.
 
-## Bản D: dựng lại từ dữ liệu tuyến tính (2026-12-20, CHỜ chủ dự án duyệt)
+## Bản D: dựng lại từ dữ liệu tuyến tính (2026-12-20, chủ dự án chê "Vẫn chưa được")
 
 Bản B hỏng vì nâng sáng theo vùng sau khi đã kéo sáng: dải phát quang như sương, khe bụi bị lấp, nền loang nâu. Số đo trung vị gần ảnh đoạt
 giải vẫn có thể xấu, nên phải soi bằng mắt ở cỡ thật. Cách mới, làm ở bề ngang 2400 px:
@@ -64,8 +64,18 @@ giải vẫn có thể xấu, nên phải soi bằng mắt ở cỡ thật. Các
 3. Tăng tương phản ba cỡ chi tiết (3, 9, 28 px) chỉ ở chỗ có tín hiệu. Màu làm mượt riêng; nền nhuộm xanh lạnh.
 4. Đất: bỏ gần hết màu riêng, nhuộm xanh lạnh. Vệt nhoè trên sống núi tính là đất. Núi xa hoà vào sương.
 
-Nền trời 50/51/68, lõi 156/133/126, lõi gấp nền 2,5 lần. Tham số: bộ đầu tiên trong `V` của `milkyway_look_prototype.py`.
+Nền trời 50/51/68, lõi 156/133/126, lõi gấp nền 2,5 lần. Mã của bản D nằm ở commit 20c25c6.
 Còn nợ: đường mặt phẳng Ngân Hà đang vạch tay (vào app phải lấy từ định vị sao); mới thử một ảnh; mới dựng ở 2400 px.
+
+## Ba hướng giữ bụi sao (2026-12-20, CHỜ chủ dự án chọn)
+
+Chủ dự án không nói bản D hỏng ở đâu. Claude tự soi ở cỡ thật và cho rằng (ASSUMPTION): lọc sao và khử nhiễu quá tay làm dải Ngân Hà mất
+hạt sao li ti, trông như mây vẽ bằng cọ. Cách sửa, vẫn trừ ánh sáng nền như bản D:
+- Khử nhiễu độ sáng nhẹ, chỉ làm mượt thêm ở chỗ ít tín hiệu và sát chân trời.
+- Sao cộng lại thành ánh sáng: sao nhỏ trong dải còn khoảng một nửa, ngoài dải ép mạnh hơn, sao lớn để nguyên.
+- Tương phản chi tiết chỉ ở cỡ lớn (12 và 45 px), bỏ cỡ 3 px.
+
+Ba bộ tham số trong `V` của `milkyway_look_prototype.py`: 1 tự nhiên (nền xám trung tính), 2 xanh lạnh, 3 ấm và tương phản mạnh.
 
 ## Nguồn tham khảo
 
