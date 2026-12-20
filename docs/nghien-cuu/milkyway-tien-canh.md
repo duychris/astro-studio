@@ -77,7 +77,7 @@ hạt sao li ti, trông như mây vẽ bằng cọ. Cách sửa, vẫn trừ án
 
 Ba bộ tham số (mã ở commit 75e5a29): 1 tự nhiên (nền xám trung tính), 2 xanh lạnh, 3 ấm và tương phản mạnh.
 
-## Bản theo mẫu A13 (2026-12-20, CHỜ chủ dự án duyệt)
+## Bản theo mẫu A13 (2026-12-20, đã vào app: kiểu "Xám đá")
 
 Chủ dự án chọn ảnh mẫu: "Milky Way over Tatra mountains" của Lukasz Remkowicz (Popular Science, ảnh 13 trong bảng đo), và chê cả bốn thứ ở ba
 hướng trước: màu, dải Ngân Hà, sao, đất. Số đo trung vị R/G/B:
@@ -101,7 +101,7 @@ Cách làm:
 Tham số: `STYLES['A13']` trong `milkyway_look_prototype.py`. Không đạt được như mẫu: tinh vân đỏ và độ chi tiết của dải và tiền cảnh.
 Còn nợ như bản D: mặt phẳng Ngân Hà vạch tay, góc đèn bên phải chọn theo vị trí, mới thử một ảnh ở 2400 px.
 
-## Thêm ba kiểu theo A7, A8, A10 (2026-12-20, CHỜ chủ dự án duyệt)
+## Thêm ba kiểu theo A7, A8, A10 (2026-12-20; A7 "Xanh lam" và A8 "Ấm" đã vào app, A10 bị bỏ)
 
 Chủ dự án nhắn "thêm 7 8 10 đi". Claude hiểu là bảng A, mỗi tấm một kiểu riêng (ASSUMPTION). Cùng một cách dựng với A13, chỉ khác bảng số
 trong `STYLES`: màu nền trời ở đỉnh, giữa và chân trời; hệ số màu và độ sáng của dải; màu và độ sáng của đất.
@@ -116,6 +116,15 @@ Màu nền trời ở bốn kiểu là **màu nhuộm theo mẫu**, không phả
 người dùng tự chọn, không phải mặc định âm thầm. Sửa thêm: khe bụi chỉ làm tối ở trước dải, vì chỗ khác trũng xuống là nền trừ chưa phẳng và
 thành vệt bẩn khi trời sáng; đường chân trời ở đoạn sương được làm mượt để hết răng cưa.
 
+## Khi đưa vào app (2026-12-20)
+
+- Mức sáng trời, dải và sao của mỗi ảnh được quy về mức của result1 trước, nên bảng số của kiểu dùng chung. result1 ra hệ số 1,01 / 1,00 / 0,98.
+- Hướng dải lấy từ định vị sao; đường vẽ tay trong bản thử lệch khoảng 5 độ. Nghiệm đúng có từ 20 sao khớp, nghiệm sai dừng ở 6.
+- Đường chân trời so với mặt nạ của hai pano (10 vị trí cắt 3:2): Mù Cang Chải lệch quá 1,5 % chiều cao ở 0-11 % bề ngang, Tà Xùa ở
+  22-32 % (biển mây, đèn). Thử 16 bộ trọng số, bộ cũ tốt nhất.
+- Lỗi tìm ra nhờ ảnh khác result1: mặt nền trời bị khớp trúng cây nên dải chìm hẳn; độ cao tính theo từng cột làm vệt dọc trên chỗ núi gãy.
+- Ba ảnh thử này cắt từ pano, không phải ảnh chụp đơn thật.
+
 ## Nguồn tham khảo
 
 - Siril (pixls.us, "Processing a nightscape in Siril"): stack hai lần, một lần canh sao, một lần không canh, rồi ghép bằng mặt nạ.
@@ -128,7 +137,7 @@ thành vệt bẩn khi trời sáng; đường chân trời ở đoạn sương 
 
 ## Kế hoạch đưa vào app
 
-1. **Mở ảnh đã stack hoặc ảnh đơn:** loại ảnh mới "Milky Way có tiền cảnh". Bước: mở ảnh → tìm chân trời → định vị góc rộng → cân màu theo sao →
+1. (ĐÃ LÀM) **Mở ảnh đã stack hoặc ảnh đơn:** loại ảnh mới "Milky Way có tiền cảnh". Bước: mở ảnh → tìm chân trời → định vị góc rộng → cân màu theo sao →
    hoàn thiện trời/đất. Dùng lại bảng thanh trượt Bầu trời · Mặt đất · Cả ảnh. App tự gợi ý khi tiêu cự ngắn và thấy đất.
 2. **Sửa đường chân trời bằng tay:** kéo vài điểm trên ảnh ở trang Kiểm tra khung.
 3. **Stack từ RAW:** trời canh theo sao (che phần đất trước khi canh), đất không canh, ghép bằng mặt nạ. Đây là cách có núi nét.

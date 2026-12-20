@@ -4,8 +4,19 @@ Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; l
 
 ## Milky Way có tiền cảnh (Claude, 2026-12-20, nhánh feature/milkyway-tien-canh, CHƯA gộp vào main)
 
-Mới là nghiên cứu, app chưa đổi gì. Kết quả đo, chỗ hỏng và kế hoạch: [nghien-cuu/milkyway-tien-canh.md](nghien-cuu/milkyway-tien-canh.md).
-PENDING: chờ chủ dự án đồng ý mới đưa vào app; cần một bộ RAW chụp chân máy cố định để làm phần stack.
+Đã vào app với ba kiểu A13, A7, A8. Chủ dự án nhắn "bỏ cái cuối đi"; Claude hiểu là bỏ A10 (ASSUMPTION). Cách làm, số đo và chỗ hỏng:
+[nghien-cuu/milkyway-tien-canh.md](nghien-cuu/milkyway-tien-canh.md).
+
+VERIFIED:
+- result1 chạy trọn từ file gốc tới ảnh xuất 4871x3236 ở ba kiểu: khớp bản chủ dự án đã xem (lệch trung bình khoảng 1/255, 99 % dưới 6/255).
+- Ba ảnh cắt từ pano Tà Xùa và Mù Cang Chải, không định vị được sao: vẫn ra ảnh. Mù Cang Chải đẹp, giữ được cây và ruộng bậc thang.
+- Mọi thanh trượt làm đổi ảnh, hoàn tác và đổi kiểu đúng (`gate/gui_milkyway.py`, offscreen). Trang và ảnh pano giống hệt trước. Gate đạt.
+
+PENDING:
+- Chủ dự án chưa dùng thử trong app; chưa gộp vào main.
+- Đường chân trời sai khi có biển mây hoặc đèn sát núi (cắt Tà Xùa TX2: núi bị gãy bậc). Cần cho kéo điểm bằng tay.
+- Chưa thử: RAW đơn, TIFF, ảnh dọc, ảnh không có đất.
+- Cần một bộ RAW chụp chân máy cố định để làm phần stack trời và đất riêng.
 
 ## Thanh trượt đúng nghĩa, câu chữ (Claude, 2026-12-20, nhánh fix/thanh-truot-cau-chu, đã gộp vào main 2026-12-20)
 

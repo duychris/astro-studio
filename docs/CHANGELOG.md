@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-20 (Claude, loại ảnh mới: Dải Ngân Hà có tiền cảnh; nhánh feature/milkyway-tien-canh)
+
+- Trang Nhập ảnh, "Mở ảnh", ô Loại ảnh có thêm "Dải Ngân Hà có tiền cảnh" cho một ảnh góc rộng có trời và đất. App tự chọn loại này khi
+  file ghi tiêu cự từ 35 mm trở xuống và không có tên đối tượng. Dòng lệnh: `new <dir> --milkyway <file>`.
+- Ba kiểu ảnh đổi bằng một nút ở trang Hoàn thiện: Xám đá, Xanh lam, Ấm. Thanh "Độ đậm màu trời" về 0 thì trời xám, không nhuộm.
+- Trang Kiểm tra khung vẽ đường chân trời app tìm được. Không định vị được sao thì app tìm dải theo độ sáng và vẫn ra ảnh.
+- Cây mọc cao hơn đường chân trời được giữ là đất. Đất quá tối được nâng sáng tới 4 lần; mây và đèn gần như không đổi.
+- Gate thêm 6 mục kiểm trên cảnh giả; `gate/gui_milkyway.py` chụp và thử các trang mới.
+
 ## 2026-12-20 (Claude, thanh trượt gọn và đúng nghĩa hơn, viết lại câu chữ)
 
 - Trang Hoàn thiện còn 31 thanh (trước 41). Bỏ các thanh trùng việc hoặc là thông số nội bộ: Độ sáng nền trời (trùng Độ tối nền), Khoảng

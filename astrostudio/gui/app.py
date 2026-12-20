@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 from PyQt6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QDesktopServices, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap
@@ -19,7 +20,7 @@ from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, Q
                              QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, SLOGAN, cleanlook, nightscape, presets, scan
+from .. import APP_NAME, SLOGAN, cleanlook, milkyway, nightscape, presets, scan
 from ..project import Project
 from . import theme
 from .theme import C
@@ -36,11 +37,13 @@ PKG_ROOT = Path(__file__).resolve().parents[2]       # folder that holds the ast
 # typical relative duration of a step on a 24 MP image (first run, before real timings exist)
 STAGE_WEIGHT = {'load': 0.2, 'stack_dwarf': 600, 'stack_camera': 300, 'combine': 30, 'bge': 10, 'solve': 20,
                 'spcc': 40, 'sharpen': 800, 'denoise': 800, 'starnet': 300, 'finish': 20, 'crop': 5,
-                'flatten_bg': 10, 'dustfix': 10, 'devignette': 10, 'export': 10, 'pano': 400, 'pano_finish': 40}
+                'flatten_bg': 10, 'dustfix': 10, 'devignette': 10, 'export': 10, 'pano': 400, 'pano_finish': 40,
+                'mw_split': 10, 'mw_finish': 40}
 STAGE_NAMES = {'load': 'Mở ảnh', 'stack_dwarf': 'Stack Dwarf', 'combine': 'Ghép các stack', 'bge': 'Gỡ nền sáng',
                'solve': 'Định vị sao', 'spcc': 'Cân màu theo sao', 'sharpen': 'Làm nét', 'denoise': 'Khử nhiễu',
                'starnet': 'Tách sao', 'flatten_bg': 'San nền', 'finish': 'Hoàn thiện', 'crop': 'Cắt viền', 'dustfix': 'Xoá bụi',
-               'devignette': 'Khử tối góc', 'export': 'Xuất ảnh', 'pano': 'Ghép pano', 'pano_finish': 'Hoàn thiện'}
+               'devignette': 'Khử tối góc', 'export': 'Xuất ảnh', 'pano': 'Ghép pano', 'pano_finish': 'Hoàn thiện',
+               'mw_split': 'Tách trời và đất', 'mw_finish': 'Hoàn thiện'}
 
 
 def label(text, kind=None, wrap=False):
@@ -181,10 +184,10 @@ class PreviewThread(QThread):
     loaded = pyqtSignal(object)                  # before image
     failed = pyqtSignal(str)
 
-    def __init__(self, linear, starless, crops=(), pano=False):
+    def __init__(self, paths, crops=(), stage='finish'):
         super().__init__()
-        self.paths = (linear, starless)          # a pano has its sky mask in place of the starless image
-        self.pano = pano
+        self.paths = tuple(paths)                # what they are depends on the stage: see _enter_finish and LAND
+        self.stage = stage
         self.crops = crops                       # crop steps that follow 'finish', so the preview shows the final frame
         self._params = None
         self._ev = threading.Event()
@@ -201,9 +204,10 @@ class PreviewThread(QThread):
         self._ev.set()
 
     def run(self):
-        from ..preview import FinishPreview, PanoPreview
+        from ..preview import FinishPreview, MilkyWayPreview, PanoPreview
         try:
-            self.prev = (PanoPreview if self.pano else FinishPreview)(*self.paths, crops=self.crops)
+            kind = {'pano_finish': PanoPreview, 'mw_finish': MilkyWayPreview}.get(self.stage, FinishPreview)
+            self.prev = kind(*self.paths, crops=self.crops)
             before = self.prev.linear_view()
             self.loaded.emit(before)
         except Exception as e:  # noqa: BLE001
@@ -211,7 +215,7 @@ class PreviewThread(QThread):
             return
         while not self._stop:
             if not self._ev.wait(timeout=1.5):
-                if not self.pano and self.prev.ha_ref is None:          # idle: measure the Ha / RGB reference now, not on first use
+                if self.stage == 'finish' and self.prev.ha_ref is None:          # idle: measure the Ha / RGB reference now, not on first use
                     try:
                         self.prev.ensure_ref()
                     except Exception as e:  # noqa: BLE001
@@ -314,6 +318,22 @@ PANO_SLIDERS = [
                 ('temp', 'Nhiệt độ màu', -1.0, 1.0, 0, 'Trái: xanh lạnh · Phải: vàng ấm', PCT, 'Temperature'),
                 ('tint_gm', 'Cân lục – hồng', -1.0, 1.0, 0, 'Trái: ngả lục · Phải: ngả hồng', PCT, 'Tint'),
                 ('saturation', 'Độ bão hoà', -1.0, 1.0, 0, 'Tăng hoặc giảm đều mọi màu', PCT, 'Saturation')])]
+# one picture of the Milky Way with land in it ('mw_finish'): keys and defaults of milkyway.py
+MW_SLIDERS = [
+    ('Bầu trời', [('sky_ev', 'Độ sáng bầu trời', -2.0, 2.0, 2, 'Đơn vị EV: +1 là sáng gấp đôi', EV, 'Exposure'),
+                  ('mw', 'Làm nổi Dải Ngân Hà', 0.0, 2.0, 0, '100: như kiểu ảnh · Phải: dải sáng và rõ hơn', PCT, ''),
+                  ('tint', 'Độ đậm màu trời', 0.0, 1.0, 0, '0: trời xám, không nhuộm · 100: đủ màu của kiểu ảnh', PCT, ''),
+                  ('small_stars', 'Sao nhỏ', 0.0, 1.0, 0, 'Độ sáng của các sao nhỏ. 0: bỏ hết · 100: như kiểu ảnh', PCT, ''),
+                  ('stars', 'Độ sáng sao', 0.0, 2.0, 0, 'Độ sáng của mọi ngôi sao. 100: như kiểu ảnh', PCT, '')]),
+    *PANO_SLIDERS[1:]]
+MW_STYLES = [('slate', 'Xám đá', 'Trời tối xám xanh, dải màu kem, đất tối.'),
+             ('blue', 'Xanh lam', 'Trời xanh sáng, dải hồng tím, đất xám.'),
+             ('warm', 'Ấm', 'Đỉnh trời tối, chân trời ngả vàng và cam hồng, đất nâu.')]
+MW_NAME = 'Dải Ngân Hà có tiền cảnh'
+# finish stages with separate sky and land: (slider table, default values, files the preview opens)
+LAND = {'pano_finish': (PANO_SLIDERS, nightscape.DEFAULTS, ('linear', 'sky_mask')),
+        'mw_finish': (MW_SLIDERS, {'style': milkyway.DEFAULT_STYLE, **milkyway.DEFAULTS},
+                      ('linear', 'starless', 'sky_mask', 'sky_info'))}
 PRESETS = ('nebula', 'galaxy', 'clean')          # order of the buttons and of the list on the import page
 UI_ONLY = ('cool', 'halo', 'flatten', 'hsl_h', 'hsl_s', 'hsl_l')
 
@@ -761,10 +781,14 @@ class MainWindow(QMainWindow):
         self.i_preset = QComboBox()
         self.i_preset.addItems(['Tinh vân, nền sáng', 'Thiên hà', 'Tinh vân, nền tối'])
         self.i_preset.setCurrentIndex(PRESETS.index(presets.DEFAULT))
+        self.i_preset.currentIndexChanged.connect(lambda *_: self._stacks_ui())
         g.addWidget(self.i_preset, 4, 1)
-        g.addWidget(label('Lưu dự án tại:'), 5, 0)
+        self.i_mw_hint = label('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
+                               'Không biết tiêu cự thì để trống.', 'caption', wrap=True)
+        g.addWidget(self.i_mw_hint, 5, 1)
+        g.addWidget(label('Lưu dự án tại:'), 6, 0)
         self.i_dest = QLineEdit()
-        g.addWidget(self.i_dest, 5, 1)
+        g.addWidget(self.i_dest, 6, 1)
         v.addLayout(g)
         self.b_create = QPushButton('Tạo dự án')
         self.b_create.setObjectName('primary')
@@ -815,10 +839,17 @@ class MainWindow(QMainWindow):
         r = self.scan_result or {}
         camera_set = not opening and r.get('kind') == 'camera'
         pano = self._pano_import()
+        self._offer_mw(opening and not many and r.get('kind') == 'linear')
+        mw = self._mw_import()
+        self.i_mw_hint.setVisible(mw)
+        if r.get('status_mw'):
+            self.i_status.setText(r['status_mw' if mw else 'status'])
         self.i_pano.setVisible(camera_set)
         self.i_pano_help.setVisible(pano)
         # a pano needs no object; pixel size and focal length are asked only when the frames do not tell
-        for x in (self.i_target_lbl, self.i_target, self.i_target_hint, self.i_preset_lbl, self.i_preset):
+        for x in (self.i_target_lbl, self.i_target, self.i_target_hint):
+            x.setVisible(not pano and not mw)
+        for x in (self.i_preset_lbl, self.i_preset):
             x.setVisible(not pano)
         no_focal = pano and not all(gr.get('focal') for gr in r['groups'])
         pix = not many and not (pano and r.get('pixel_known'))   # each stack carries its own scale in the FITS header
@@ -826,6 +857,23 @@ class MainWindow(QMainWindow):
         self.i_pix.setVisible(pix)
         self.i_focal_lbl.setVisible(opening and not many or no_focal)
         self.i_focal.setVisible(opening and not many or no_focal)
+
+    def _offer_mw(self, on):
+        """the last choice of 'Loại ảnh' is only for one opened picture"""
+        n, box = len(PRESETS), self.i_preset
+        if on == (box.count() > n):
+            return
+        box.blockSignals(True)
+        if on:
+            box.addItem(MW_NAME)
+        else:
+            if box.currentIndex() == n:
+                box.setCurrentIndex(PRESETS.index(presets.DEFAULT))
+            box.removeItem(n)
+        box.blockSignals(False)
+
+    def _mw_import(self):
+        return self.i_preset.currentIndex() == len(PRESETS)
 
     def _pano_import(self):
         """'Stack' with the pano box ticked on a set of camera RAW frames."""
@@ -863,7 +911,8 @@ class MainWindow(QMainWindow):
         e.acceptProposedAction()
 
     QC_HELP = ('Các stack và trọng số khi ghép. Stack có sao to, mờ (FWHM cao) thì trọng số thấp hơn.',
-               'Từng khung của pano: số sao dùng để định vị và sai số. Khung ít sao vẫn ghép được nhờ khung bên cạnh.')
+               'Từng khung của pano: số sao dùng để định vị và sai số. Khung ít sao vẫn ghép được nhờ khung bên cạnh.',
+               'Vạch cam trên ảnh là ranh giới app dùng để tách trời và đất.')
 
     def _p_qc(self):
         sc, v = page('Kiểm tra khung')
@@ -902,8 +951,18 @@ class MainWindow(QMainWindow):
         v.addStretch()
         return sc
 
+    def _has(self, stage):
+        return bool(self.proj) and any(x['stage'] == stage for x in self.proj.data['pipeline'])
+
     def _is_pano(self):
-        return bool(self.proj) and any(x['stage'] == 'pano' for x in self.proj.data['pipeline'])
+        return self._has('pano')
+
+    def _land(self):
+        """the finish stage of this project when it develops sky and land apart, else None"""
+        return next((k for k in LAND if self._has(k)), None)
+
+    def _finish_stage(self):
+        return self._land() or 'finish'
 
     def _apply_pano(self):
         if not self.proj or self.proc:
@@ -938,13 +997,27 @@ class MainWindow(QMainWindow):
             return self._show(None, 'Chưa có ảnh pano')
         self.q_note.setText('Sai số tính bằng phút cung, càng nhỏ càng khớp. Vạch cam trên ảnh giữa là ranh giới app '
                             'dùng để tách trời và đất.')
-        f = self._stage_dir('pano') / 'preview.jpg'
-        if f.exists():
+        self._show_line('pano', art, 'Pano đã ghép, chưa chỉnh màu')
+
+    def _fill_qc_mw(self):
+        self.q_table.hide()
+        art = self._art('mw_split') or {}
+        if not art.get('sky_mask'):
+            self.q_note.setText('Chưa tách trời và đất. Bấm "Chạy tất cả" trước.')
+            img = load_qimage(self._stage_dir('load') / 'preview.jpg')
+            return self._show(img, 'Ảnh đã mở (kéo sáng tự động, chưa xử lý)' if img else 'Chưa mở ảnh')
+        self.q_note.setText('App đã định vị được sao nên biết Dải Ngân Hà nằm ở đâu.' if art.get('meta', {}).get('solved') else
+                            'App không định vị được sao nên tìm Dải Ngân Hà theo độ sáng. Ảnh vẫn chỉnh được bình thường.')
+        self._show_line('mw_split', art, 'Ảnh đã mở, chưa chỉnh màu')
+
+    def _show_line(self, stage, art, caption):
+        f = self._stage_dir(stage) / 'preview.jpg'
+        if f.exists() and Path(art['sky_mask']).exists():
             import cv2
             import numpy as np
             rgb = cv2.imdecode(np.fromfile(str(f), np.uint8), cv2.IMREAD_COLOR)[..., ::-1].astype(np.float32) / 255
             rgb = nightscape.draw_line(rgb, nightscape.load_mask(art['sky_mask']))
-            return self._show(to_qimage(rgb), 'Pano đã ghép, chưa chỉnh màu', rgb=rgb)
+            return self._show(to_qimage(rgb), caption, rgb=rgb)
         self._show(None, 'Không có ảnh xem nhanh')
 
     def _p_run(self):
@@ -1069,28 +1142,41 @@ class MainWindow(QMainWindow):
         """Two panels on one step: deep-sky sliders, or sky / land sliders for a pano project."""
         self.f_pages = QStackedWidget()
         self.f_pages.addWidget(self._p_finish_deep())
-        self.f_pages.addWidget(self._p_finish_pano())
+        self.land = {k: self._p_finish_land(k) for k in LAND}
+        for q in self.land.values():
+            self.f_pages.addWidget(q.page)
         return self.f_pages
 
-    def _p_finish_pano(self):
+    def _p_finish_land(self, stage):
+        """-> the page and the parts of it that change"""
+        q = SimpleNamespace(rows={}, style=None)
         sc, v = page('Hoàn thiện')
+        if stage == 'mw_finish':
+            v.addWidget(label('Kiểu ảnh', 'headline'))
+            box, q.style = seg([x[1] for x in MW_STYLES])
+            q.style.idClicked.connect(self._set_style)
+            v.addWidget(box)
+            q.style_hint = label('', 'caption', wrap=True)
+            q.style_hint.setMinimumHeight(48)                       # room for the longest text, so nothing jumps
+            q.style_hint.setAlignment(Qt.AlignmentFlag.AlignTop)
+            v.addWidget(q.style_hint)
         v.addWidget(label('Xem', 'headline'))
-        box, self.n_view = seg(['Ảnh', 'Đường chân trời'])
-        self.n_view.buttons()[1].setToolTip('Vẽ ranh giới app dùng để tách trời và đất')
-        self.n_view.idClicked.connect(self._set_view)
+        box, q.view = seg(['Ảnh', 'Đường chân trời'])
+        q.view.buttons()[1].setToolTip('Vẽ ranh giới app dùng để tách trời và đất')
+        q.view.idClicked.connect(self._set_view)
         v.addWidget(box)
-        self.n_rows = {}
-        for gname, rows in PANO_SLIDERS:
+        sliders, defaults, _ = LAND[stage]
+        for gname, rows in sliders:
             v.addWidget(label(gname, 'headline'))
             for key, lab, lo, hi, dec, hint, show, en in rows:
-                w = SliderRow(key, lab, lo, hi, nightscape.DEFAULTS[key], decimals=dec, hint=hint, show=show, en=en)
+                w = SliderRow(key, lab, lo, hi, defaults[key], decimals=dec, hint=hint, show=show, en=en)
                 w.valueChanged.connect(self._slider_changed)
-                self.n_rows[key] = w
+                q.rows[key] = w
                 v.addWidget(w)
         v.addStretch()
-        self.n_body = sc.widget()
-        w, self.n_miss, self.n_miss_text, self.n_status = with_footer(sc, *self._finish_buttons())
-        return w
+        q.body = sc.widget()
+        q.page, q.miss, q.miss_text, q.status = with_footer(sc, *self._finish_buttons())
+        return q
 
     def _finish_buttons(self):
         out = []
@@ -1107,19 +1193,33 @@ class MainWindow(QMainWindow):
         self._apply_btns.append(out[-1])
         return out
 
-    def _set_pano_ui(self, p):
-        self.ui_vals = {**nightscape.DEFAULTS, **{k: x for k, x in p.items() if k in nightscape.DEFAULTS}}
-        for k, w in self.n_rows.items():
+    def _set_land_ui(self, p):
+        stage = self._land()
+        q, defaults = self.land[stage], LAND[stage][1]
+        self.ui_vals = {**defaults, **{k: x for k, x in p.items() if k in defaults}}
+        for k, w in q.rows.items():
             w.set_value(self.ui_vals[k])
+        if q.style:
+            i = [x[0] for x in MW_STYLES].index(milkyway.style_of(self.ui_vals))
+            q.style.button(i).setChecked(True)
+            q.style_hint.setText(f'{MW_STYLES[i][2]} Màu trời là màu của kiểu ảnh, không phải màu máy ghi được.')
 
-    def _enter_finish_pano(self):
-        fi = self.proj.index_of('pano_finish')
+    def _set_style(self, i):
+        if self._mine() and self.ui_vals.get('style') != MW_STYLES[i][0]:
+            self._before_edit('style')
+            self._set_land_ui({**self.ui_vals, 'style': MW_STYLES[i][0]})      # the sliders stay as they are
+            self._finish_busy()
+            self._debounce.start()
+
+    def _enter_finish_land(self, stage):
+        fi = self.proj.index_of(stage)
         if not self._mine():
-            self._set_pano_ui(self.proj.data['pipeline'][fi].get('params', {}))
+            self._set_land_ui(self.proj.data['pipeline'][fi].get('params', {}))
             self._reset_edits(self.proj.root)
         rec = self.proj.data['state'].get(self.proj.stage_id(fi - 1), {})
-        if self._finish_ready(rec, ('linear', 'sky_mask')):
-            self._start_preview((rec['art']['linear'], rec['art']['sky_mask']), 'pano_finish')
+        need = LAND[stage][2]
+        if self._finish_ready(rec, need):
+            self._start_preview(tuple(rec['art'][k] for k in need), stage)
 
     def _p_finish_deep(self):
         """On top, and always in sight: the look and the layer. Under them only the sliders of that layer."""
@@ -1431,7 +1531,7 @@ class MainWindow(QMainWindow):
             return 'todo', ''
         self.rail.set_state(0, 'done', self.proj.data['name'][:28])
         self.rail.set_state(1, 'done' if stages[0] in ('stack_dwarf', 'stack_camera', 'pano', 'load') else 'todo', 'đã nhập')
-        self.rail.set_state(2, *agg({'stack_dwarf', 'combine', 'load', 'pano'}))
+        self.rail.set_state(2, *agg({'stack_dwarf', 'combine', 'load', 'pano', 'mw_split'}))
         allst = [r[0] for r in rows.values()]
         if running_sid:
             self.rail.set_state(3, 'running', f'{self._run_done}/{self._run_total} bước')
@@ -1443,7 +1543,7 @@ class MainWindow(QMainWindow):
             n = sum(x == 'done' for x in allst)
             self.rail.set_state(3, 'todo', f'{n}/{len(allst)} bước xong')
         self.rail.set_state(4, *agg({'bge', 'solve', 'spcc', 'flatten_bg'}))
-        self.rail.set_state(5, *agg({'finish', 'pano_finish'}))
+        self.rail.set_state(5, *agg({'finish', *LAND}))
         self.rail.set_state(6, *agg({'export'}))
 
     # ---------- import
@@ -1742,6 +1842,7 @@ class MainWindow(QMainWindow):
             else:
                 facts = [size, colour, f"{f['frames']} khung" if f['frames'] > 1 else '', f['camera'], f['program']]
             msg = f"{self._import_note}{f['name']}: {' · '.join(x for x in facts if x)}."
+            r['status_mw'] = msg
             self._import_note = ''
             if f['type'] == 'raw':
                 msg += (' Chỉ có một khung nên nhiều nhiễu hơn ảnh stack. Không có flat nên tối góc được xử lý ở '
@@ -1760,6 +1861,7 @@ class MainWindow(QMainWindow):
             if not (pix and f['focal']):
                 msg += (' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới '
                         'để bước định vị sao nhanh hơn.')
+            r['status'] = msg
             self.i_status.setText(msg)
             self.i_pix.setValue(pix or 0)
             self.i_focal.setValue(f['focal'] or 0)
@@ -1779,6 +1881,8 @@ class MainWindow(QMainWindow):
         self.i_dest.setText(str(Path.home() / 'Pictures' / 'AstroStudio' / name))
         self.b_create.setEnabled(kind != 'none')
         self._stacks_ui()
+        if kind == 'linear' and not tgt and 0 < (r['file']['focal'] or 0) <= scan.PANO_FOCAL and r['file']['channels'] == 3:
+            self.i_preset.setCurrentIndex(len(PRESETS))      # a wide lens and no object: most likely a landscape
         self._update_estimate()
 
     def _import_hint(self):
@@ -1873,11 +1977,19 @@ class MainWindow(QMainWindow):
         if Path(dest, 'project.json').exists():
             self.i_status.setText('Thư mục này đã có dự án. Mở dự án đó, hoặc chọn thư mục khác.')
             return
-        preset = PRESETS[self.i_preset.currentIndex()]
+        mw = self._mw_import()
+        preset = presets.DEFAULT if mw else PRESETS[self.i_preset.currentIndex()]
         target = self.i_target.text().strip()
         pix = self.i_pix.value() or None
         name = Path(dest).name
-        if r['kind'] == 'linear':
+        if mw:
+            f = r['file']
+            if f['channels'] != 3 and f['type'] != 'raw':
+                self.i_status.setText(f'Ảnh đơn sắc không dùng được loại "{MW_NAME}". Chọn loại ảnh khác.')
+                return
+            meta = {k: v for k, v in (('pixelsize', pix), ('focal', self.i_focal.value() or None), ('camera', f['camera'])) if v}
+            pl = presets.template('milkyway', linear=f['file'].replace('\\', '/'), meta=meta)
+        elif r['kind'] == 'linear':
             from .. import camera
             f = r['file']
             meta = {k: v for k, v in (('target', target), ('pixelsize', pix), ('focal', self.i_focal.value() or None),
@@ -1929,9 +2041,13 @@ class MainWindow(QMainWindow):
     def _fill_qc(self):
         self.q_table.setRowCount(0)
         pano = self._is_pano()
-        self.q_sub.setText(self.QC_HELP[pano])
+        mw = self._has('mw_split')
+        self.q_sub.setText(self.QC_HELP[2 if mw else int(pano)])
         self.q_pano.setVisible(pano)
+        if mw:
+            return self._fill_qc_mw()
         if pano:
+            self.q_table.show()
             return self._fill_qc_pano()
         self.q_table.setHorizontalHeaderLabels(['Stack', 'Frame', 'FWHM', 'Trọng số'])
         art = self._art('combine') or self._art('stack_dwarf') or {}
@@ -2301,7 +2417,11 @@ class MainWindow(QMainWindow):
     def _fill_color(self):
         names = [s['stage'] for s in self.proj.data['pipeline']]
         self.stack.widget(4).setEnabled('bge' in names)
-        self.stack.widget(4).widget().setVisible(not self._is_pano())       # nothing here applies to a pano
+        self.stack.widget(4).widget().setVisible(not self._land())       # nothing here applies to a landscape
+        if self._has('mw_finish'):
+            self.c_info.setText('')
+            return self._show(load_qimage(self._stage_dir('mw_split') / 'preview.jpg'),
+                              'Ảnh này đã cân màu theo sao lúc tách trời và đất; màu chỉnh ở trang Hoàn thiện.')
         if self._is_pano():
             self.c_info.setText('')
             return self._show(None, 'Dự án pano cân màu theo sao lúc ghép; quầng sáng chỉnh ở trang Hoàn thiện.')
@@ -2381,10 +2501,10 @@ class MainWindow(QMainWindow):
     def _enter_finish(self):
         if not self.proj:
             return
-        pano = self._is_pano()
-        self.f_pages.setCurrentIndex(int(pano))
-        if pano:
-            return self._enter_finish_pano()
+        stage = self._land()
+        self.f_pages.setCurrentWidget(self.land[stage].page if stage else self.f_pages.widget(0))
+        if stage:
+            return self._enter_finish_land(stage)
         try:
             fi = self.proj.index_of('finish')
         except KeyError:
@@ -2423,8 +2543,10 @@ class MainWindow(QMainWindow):
 
     def _finish_params(self):
         """the slider values as they are stored in the project: only what differs from the preset"""
-        if self._is_pano():
-            return {k: round(x, 4) for k, x in self.ui_vals.items() if abs(x - nightscape.DEFAULTS[k]) > 1e-9}
+        if self._land():
+            base = LAND[self._land()][1]
+            return {**({'style': self.ui_vals['style']} if 'style' in base else {}),
+                    **{k: round(x, 4) for k, x in self.ui_vals.items() if k != 'style' and abs(x - base[k]) > 1e-9}}
         preset = PRESETS[self.f_preset.checkedId()]
         base = preset_params(preset)
         return {'preset': preset, **{k: v for k, v in params_from_ui(self.ui_vals).items() if base.get(k) != v}}
@@ -2435,7 +2557,7 @@ class MainWindow(QMainWindow):
             return
         self._dirty = False
         self.proj = Project(self.proj.root)
-        step = self.proj.data['pipeline'][self.proj.index_of('pano_finish' if self._is_pano() else 'finish')]
+        step = self.proj.data['pipeline'][self.proj.index_of(self._finish_stage())]
         new = self._finish_params()
         if step.get('params', {}) != new:
             step['params'] = new
@@ -2455,20 +2577,20 @@ class MainWindow(QMainWindow):
         art = rec.get('art') or {}
         done = rec.get('status') == 'done' and all(k in art for k in need)
         ok = done and all(Path(art[k]).exists() for k in need)
-        pano = self._is_pano()
-        (self.n_body if pano else self.f_body).setEnabled(ok)
+        q = self.land.get(self._land())
+        (q.body if q else self.f_body).setEnabled(ok)
         for b in self._apply_btns:
             b.setEnabled(ok and self.proc is None)
         for b in self._reset_btns:
             b.setEnabled(ok)
-        (self.n_miss if pano else self.f_miss).setVisible(not ok)
+        (q.miss if q else self.f_miss).setVisible(not ok)
         if ok:
             return True
         self._stop_preview()
         text = self._gone_text() if done else 'Chưa có ảnh để chỉnh. Bấm "Chạy tất cả" trước.'
         if self.proc:
             text = 'App đang chạy các bước trước. Xong là chỉnh được.'
-        (self.n_miss_text if pano else self.f_miss_text).setText(text)
+        (q.miss_text if q else self.f_miss_text).setText(text)
         self._finish_note('')
         img = self._latest_preview()
         self._show(img, self._preview_caption('') if img else 'Chưa có ảnh để chỉnh')
@@ -2498,8 +2620,8 @@ class MainWindow(QMainWindow):
         dst.append(self._snap())
         preset, vals, view = src.pop()
         self._settle.stop()
-        if self._is_pano():
-            self._set_pano_ui(vals)
+        if self._land():
+            self._set_land_ui(vals)
         else:
             self.f_preset.button(preset).setChecked(True)
             self._set_defaults(PRESETS[preset])
@@ -2518,16 +2640,17 @@ class MainWindow(QMainWindow):
     def _defaults(self):
         if self.rail.current != 5 or not self._mine():
             return
-        if self._is_pano():
+        if self._land():
             self._before_edit('defaults')
-            self._set_pano_ui({})
+            self._set_land_ui({k: self.ui_vals[k] for k in ('style',) if k in self.ui_vals})
             self._debounce.start()
         else:
             self._load_preset(self.f_preset.checkedId())
 
     def _finish_note(self, text):
         self._busy.stop()
-        (self.n_status if self._is_pano() else self.f_status).setText(text)
+        q = self.land.get(self._land())
+        (q.status if q else self.f_status).setText(text)
 
     def _finish_busy(self):
         """say so only when it takes a while: a line that flickers at every step of a drag is noise"""
@@ -2540,8 +2663,8 @@ class MainWindow(QMainWindow):
             self._finish_note('Đang mở ảnh để xem trước…')
             img = load_qimage(self._stage_dir(stage) / 'preview.jpg')
             self._show(img, 'Đang mở bản xem trước…' if img else 'Đang mở ảnh để xem trước…')
-            self.preview = PreviewThread(*key, crops=[s.get('params', {}) for s in self.proj.data['pipeline']
-                                                      if s['stage'] == 'crop'], pano=stage == 'pano_finish')
+            self.preview = PreviewThread(key, crops=[s.get('params', {}) for s in self.proj.data['pipeline']
+                                                      if s['stage'] == 'crop'], stage=stage)
             self.preview.loaded.connect(self._preview_loaded)
             self.preview.ready.connect(self._preview_ready)
             self.preview.failed.connect(lambda m: self._finish_note(f'Không tạo được ảnh xem trước: {_plain_error(m)}'))
@@ -2609,7 +2732,7 @@ class MainWindow(QMainWindow):
         return self.VIEWS[i if self.f_solo.isChecked() else 0]
 
     def _set_view(self, idx):
-        if not self._is_pano():
+        if not self._land():
             self._show_rows()
             self.f_scroll.verticalScrollBar().setValue(0)
             self._depends()
@@ -2675,15 +2798,15 @@ class MainWindow(QMainWindow):
             val = None
         else:
             self.ui_vals[key] = val
-        if not self._is_pano():
+        if not self._land():
             self._depends()
         self._finish_busy()
         if not self._debounce.isActive():
             self._debounce.start()
 
     def _request_preview(self):
-        if self.preview and self.preview.prev is not None and self.preview.pano:
-            self.preview.request(dict(self.ui_vals), ('final', 'line')[max(0, self.n_view.checkedId())])
+        if self.preview and self.preview.prev is not None and self.preview.stage in LAND:
+            self.preview.request(dict(self.ui_vals), ('final', 'line')[max(0, self.land[self.preview.stage].view.checkedId())])
         elif self.preview and self.preview.prev is not None:
             self.preview.request(params_from_ui(self.ui_vals), self._view())
 
@@ -2695,9 +2818,10 @@ class MainWindow(QMainWindow):
         self.viewer.set_images(img, getattr(self, '_before', None), unit=self._preview_unit(final))
         self.viewer.set_split(self.b_split.isChecked())
         self.hist.set_image(final)
-        view = self.n_view if self._is_pano() else self.f_view
-        vi = (('final', 'line') if self._is_pano() else self.VIEWS).index(shown)       # what was drawn, not what is ticked now
-        what = 'Xem trước' if vi == 0 else view.button(vi).text() if self._is_pano() else f'Lớp {LAYERS[vi][0]}'
+        q = self.land.get(self._land())
+        view = q.view if q else self.f_view
+        vi = (('final', 'line') if q else self.VIEWS).index(shown)       # what was drawn, not what is ticked now
+        what = 'Xem trước' if vi == 0 else view.button(vi).text() if q else f'Lớp {LAYERS[vi][0]}'
         self.v_caption.setText(f'{what}, bản thu nhỏ')
         self._finish_note('App đang chạy. Chờ xong mới xuất được.' if self.proc else
                           'Đây là bản xem trước thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.')
@@ -2726,7 +2850,7 @@ class MainWindow(QMainWindow):
 
     def view_actual(self):
         if self.rail.current in (5, 6) and self.proj:
-            d = self._stage_dir('pano_finish' if self._is_pano() else 'finish')
+            d = self._stage_dir(self._finish_stage())
             img, when = None, 'lần xuất gần nhất'
             if self.rail.current == 5 and d and (d / 'finish.tif').exists():
                 from ..imageio import read_tif16

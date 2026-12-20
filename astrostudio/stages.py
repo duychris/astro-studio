@@ -1045,4 +1045,4 @@ def st_export(ctx, p, art):
     return {'outputs': [str(tif), str(outdir / f'{name}.jpg'), str(outdir / f'{name}_preview.jpg')]}
 
 
-from . import stages_camera, stages_pano  # noqa: E402,F401  (registers stack_camera, pano, pano_finish)
+from . import stages_camera, stages_milkyway, stages_pano  # noqa: E402,F401  (registers stack_camera, mw_*, pano*)

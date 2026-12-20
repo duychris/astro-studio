@@ -216,9 +216,11 @@ def develop(core, params):
         tint = (tint / tint.mean() - 1) * p['cool'] if p['cool'] > 0 else np.array([-0.08, 0, 0.14], np.float32) * p['cool']
         wt = air[..., None] * (1 - 0.75 * _smooth(L, 0.25, 0.6))          # the Milky Way core keeps its warm light
         y = y * (1 + tint * wt)
-    y = np.clip(y, 0, None)
+    return grade(np.clip(y, 0, None), p)
 
-    # whole picture
+
+def grade(y, p):
+    """Sliders for the whole picture, on a developed one."""
     if p['temp'] or p['tint_gm']:
         y = y * np.array([1 + 0.25 * p['temp'] + 0.08 * p['tint_gm'], 1 - 0.16 * p['tint_gm'],
                           1 - 0.25 * p['temp'] + 0.08 * p['tint_gm']], np.float32)

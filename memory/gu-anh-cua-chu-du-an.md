@@ -17,6 +17,7 @@ metadata:
   màu nhạt; số đo ở docs/nghien-cuu/milkyway-tien-canh.md. Đừng dùng kiểu `galaxy` cho Milky Way.
 - Ảnh mẫu Milky Way chủ dự án tự chọn (2026-12-20): "Milky Way over Tatra mountains" của Lukasz Remkowicz. Trời tối xám xanh đá, sáng dần
   xuống chân trời; lõi kem vàng; sao li ti; đất tối trung tính. Đã chê: nền tím hay xanh nhuộm, dải loang mảng, mây vẽ cọ.
+  Sau đó chủ dự án bảo thêm kiểu theo A7 (Jason Rice, trời xanh lam) và A8 (Evan McKay, chân trời ấm), bỏ A10 (Anastasia Gulova).
   Khi chủ dự án chỉ nói "chưa được", đừng đoán quá một lần: gửi bảng ảnh mẫu có số cho chọn.
 - Viền xấu hay góc tối thì cắt đi, đừng cố cứu.
 

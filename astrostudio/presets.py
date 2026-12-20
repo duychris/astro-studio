@@ -71,7 +71,8 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
 
 
 def template(kind, **kw):
-    """kind: camera (DSLR/mirrorless RAW, the main path) | pano (Milky Way panorama) | dwarf (raw Dwarf 3 sessions) | stacks (batch stacks) | linear (one stacked FITS)."""
+    """kind: camera (DSLR/mirrorless RAW, the main path) | pano (Milky Way panorama) | dwarf (raw Dwarf 3 sessions) | stacks (batch stacks) | linear (one stacked FITS) |
+    milkyway (one picture of the Milky Way above a landscape)."""
     preset = kw.get('preset', DEFAULT)
     if kind == 'dwarf':
         head = [{'stage': 'stack_dwarf', 'params': {'sessions': kw['sessions'], 'calib_dir': kw['calib_dir']}},
@@ -89,6 +90,12 @@ def template(kind, **kw):
         return [{'stage': 'pano', 'params': sp},
                 {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full', 'device': 'fastest', 'lite': True}},
                 {'stage': 'pano_finish', 'params': {}},
+                {'stage': 'export', 'params': {'name': 'final'}}]
+    if kind == 'milkyway':                       # no AI sharpening or denoising: it made the star clouds look painted
+        return [{'stage': 'load', 'params': {'linear': kw['linear'], 'meta': kw.get('meta', {})}},
+                {'stage': 'mw_split', 'params': {}},
+                {'stage': 'starnet', 'params': {}},
+                {'stage': 'mw_finish', 'params': {'style': kw.get('style', 'slate')}},
                 {'stage': 'export', 'params': {'name': 'final'}}]
     if kind == 'stacks':
         comb = dict(COMBINE)

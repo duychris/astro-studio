@@ -274,6 +274,46 @@ def flatten():
     check('flatten_bg: nebulae stay', kept > 0.8, f'{kept * 100:.0f} % of the light left')
 
 
+def milkyway_scene():
+    """One picture of the Milky Way with land: a made-up scene with a ridge, a tree and a band whose places are known."""
+    from astrostudio import milkyway as M
+    rng = np.random.default_rng(5)
+    w, h = 1500, 1000
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    ridge = 720 + 60 * np.sin(x[0] / 170) + 25 * np.sin(x[0] / 61)
+    sky = .10 + .08 * (y / h) ** 2 + .05 * np.exp(-((y - .5 * x - 60) / 90) ** 2)
+    land = y > ridge
+    tree = (np.abs(x - 1000) < 22) & (y > ridge[1000] - 150) & ~land
+    sl = np.where(land | tree, .006, sky)[..., None] * np.array([1, .97, .95], np.float32)
+    sl = np.repeat(sl.mean(2)[..., None], 3, 2) * np.array([1, .97, .95], np.float32) + rng.normal(0, .002, (h, w, 3)) + M.PEDESTAL
+    stars = np.zeros((h, w), np.float32)
+    pt = (rng.random((900, 2)) * [w, h]).astype(int)
+    pt = pt[~(land | tree)[pt[:, 1], pt[:, 0]]]
+    stars[pt[:, 1], pt[:, 0]] = 10 ** rng.uniform(0, 1.3, len(pt))
+    rgb = (sl + cv2.GaussianBlur(stars, (0, 0), 1.2)[..., None]).astype(np.float32)
+    sl = np.maximum(sl, 0).astype(np.float32)
+    row, clear = M.skyline(rgb, pt[:400] / [w, h])
+    col = np.abs(np.arange(M.COLS) / M.COLS * w - 1000) > 60                # the line need not follow the tree
+    off = np.abs(row * h - np.interp(np.arange(M.COLS) / M.COLS * w, x[0], ridge))[col]
+    check('milky way: the skyline is found', np.percentile(off, 95) < 12, f'95 % within {np.percentile(off, 95):.1f} px of {h}')
+    mask = M.line_mask(row, clear, w, h)
+    core = M.prepare(rgb, sl, mask)
+    q = {k: M.develop(core, {'style': k}) for k in M.STYLES}
+    s = q['slate'].mean(2)
+    cut = np.s_[int(ridge[1000]) - 120:int(ridge[1000]) - 60]
+    check('milky way: a tree on the ridge stays dark', s[cut][:, 995:1005].mean() < .6 * s[cut][:, 900:950].mean(),
+          f'{s[cut][:, 995:1005].mean():.3f} against {s[cut][:, 900:950].mean():.3f}')
+    r = {k: np.median(v[:200, 900:], (0, 1)) for k, v in q.items()}
+    check('milky way: the looks differ and none has a red sky', r['blue'][2] > 1.3 * r['blue'][0] and
+          all(v[0] <= v[2] + .01 for v in r.values()), {k: np.round(v, 2).tolist() for k, v in r.items()})
+    g = np.median(M.develop(core, {'style': 'blue', 'tint': 0})[:200, 900:], (0, 1))
+    check('milky way: without tint the sky is grey', np.ptp(g) < .02, np.round(g, 3).tolist())
+    full = M.develop(core, {'style': 'slate'}, (rgb, sl))
+    check('milky way: the preview shows what the full render gives', np.abs(cv2.blur(full, (9, 9)) - cv2.blur(q['slate'], (9, 9))).mean() < .01)
+    check('milky way template', [x['stage'] for x in presets.template('milkyway', linear='a')] ==
+          ['load', 'mw_split', 'starnet', 'mw_finish', 'export'])
+
+
 def chain(tmp, name, ref, limit):
     """Run gate/<name>.json and compare its 16-bit TIF with the approved one (limit in 1/65535 steps)."""
     text = (GATE / f'{name}.json').read_text(encoding='utf-8').replace('{GATE_DATA}', DATA.as_posix())
@@ -291,6 +331,7 @@ def chain(tmp, name, ref, limit):
 if __name__ == '__main__':
     rules()
     flatten()
+    milkyway_scene()
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         sliders(Path(d))
     if not (DATA / 'approved').exists():

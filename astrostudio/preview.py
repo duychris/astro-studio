@@ -7,7 +7,7 @@ import time
 import cv2
 import numpy as np
 
-from . import cleanlook, components, finishing, nightscape, post
+from . import cleanlook, components, finishing, milkyway, nightscape, post
 from .imageio import load_fits_rgb
 
 
@@ -200,3 +200,50 @@ class PanoPreview:
         self.last_ms = int((time.time() - t0) * 1000)
         y = self._crop(y)
         return y, y
+
+
+class MilkyWayPreview:
+    """One picture of the Milky Way above a landscape ('mw_finish'). Worked out at milkyway.WORK, the size the full
+    render uses for everything smooth. That takes seconds, so a small copy answers first."""
+    QUICK = 1000
+    VIEWS = ('final', 'line')
+
+    def __init__(self, linear, starless, mask, info, crops=()):
+        from .stages_milkyway import load_inputs
+        self.crops = crops
+        self._inputs = load_inputs(linear, starless, mask, info)
+        rgb, _, m, _ = self._inputs
+        h, w = m.shape
+        self.full_shape = rgb.shape
+        self.scale = min(1.0, milkyway.WORK / w)
+        size = (min(milkyway.WORK, w), int(round(min(milkyway.WORK, w) * h / w)))
+        self.full = cv2.resize(rgb, size, interpolation=cv2.INTER_AREA)
+        self.mask = cv2.resize(m, size, interpolation=cv2.INTER_AREA)
+        self._small = milkyway.prepare(*self._inputs, work=self.QUICK)
+        self._core = None
+        self.last_ms = 0
+
+    ensure_ref = staticmethod(lambda: None)
+    _crop = FinishPreview._crop
+    linear_view = FinishPreview.linear_view
+
+    def slow(self, params, view='final'):
+        return self._core is None or not milkyway.ready(self._core, params)
+
+    def _draw(self, core, params, view):
+        t0 = time.time()
+        y = milkyway.develop(core, params)
+        if view == 'line':
+            y = nightscape.draw_line(y, self.mask)
+        self.last_ms = int((time.time() - t0) * 1000)
+        y = self._crop(y)
+        return y, y
+
+    def quick(self, params, view='final'):
+        return self._draw(self._small, params, view)
+
+    def render(self, params, view='final'):
+        if self._core is None:
+            self._core = milkyway.prepare(*self._inputs)
+            self._inputs = None                          # the full-size pictures are not needed any more
+        return self._draw(self._core, params, view)
