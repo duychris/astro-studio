@@ -98,8 +98,23 @@ Cách làm:
 5. Bỏ quầng xanh lục và đỏ ở tín hiệu yếu, sát chân trời và góc có đèn.
 6. Sao thu nhỏ, gần trắng, chỉ sao lớn giữ màu và quầng. Đất trung tính, tối; biển mây có khối.
 
-Tham số: bộ thứ hai trong `V` của `milkyway_look_prototype.py`. Không đạt được như mẫu: tinh vân đỏ và độ chi tiết của dải và tiền cảnh.
+Tham số: `STYLES['A13']` trong `milkyway_look_prototype.py`. Không đạt được như mẫu: tinh vân đỏ và độ chi tiết của dải và tiền cảnh.
 Còn nợ như bản D: mặt phẳng Ngân Hà vạch tay, góc đèn bên phải chọn theo vị trí, mới thử một ảnh ở 2400 px.
+
+## Thêm ba kiểu theo A7, A8, A10 (2026-12-20, CHỜ chủ dự án duyệt)
+
+Chủ dự án nhắn "thêm 7 8 10 đi". Claude hiểu là bảng A, mỗi tấm một kiểu riêng (ASSUMPTION). Cùng một cách dựng với A13, chỉ khác bảng số
+trong `STYLES`: màu nền trời ở đỉnh, giữa và chân trời; hệ số màu và độ sáng của dải; màu và độ sáng của đất.
+
+| Kiểu | Ảnh mẫu | Trời, đỉnh tới chân trời | Dải | Đất |
+|---|---|---|---|---|
+| A7 | "Fireball in Paradise", Jason Rice | xanh lam 42/56/81 tới xám tím 106/103/120 | hồng tím | xám, nâng sáng |
+| A8 | "Galactic Gandalf", Evan McKay | xám đá 29/33/38 tới ô liu, bên phải cam hồng | hồng cam | nâu đỏ |
+| A10 | "Galaxy on the Rise", Anastasia Gulova | xanh tím 64/66/85 tới be 135/125/118 | kem vàng | gần đen, ngả ấm |
+
+Màu nền trời ở bốn kiểu là **màu nhuộm theo mẫu**, không phải màu đo từ ảnh gốc; A8 là kiểu nhuộm nhiều nhất. Khi vào app phải là kiểu màu
+người dùng tự chọn, không phải mặc định âm thầm. Sửa thêm: khe bụi chỉ làm tối ở trước dải, vì chỗ khác trũng xuống là nền trừ chưa phẳng và
+thành vệt bẩn khi trời sáng; đường chân trời ở đoạn sương được làm mượt để hết răng cưa.
 
 ## Nguồn tham khảo
 
