@@ -218,6 +218,16 @@ def sliders(tmp):
     check('sliders: every preset value is inside its slider and survives it', not out, out or '')
     check('sliders: no end of any slider breaks the picture', not crash, crash or '')
     check('sliders: each one belongs to a layer', set(sum(gui.GROUPS.values(), [])) == set(rows))
+    # right is brighter: the number on screen may run against the engine's own value (a < 0)
+    wrong = []
+    for name in gui.PRESETS:
+        base = gui.ui_from_params(gui.preset_params(name))
+        for k in ('exposure', 'shadows', 'whites', 'blacks', 'bg_dark', 'obj_lift', 'star_scale', 'small_keep'):
+            lo, hi = sorted(rows[k][2:4], key=lambda v, a=rows[k][7][0]: a * v)
+            dim, bright = (finishing.finish(full[::2, ::2], sl[::2, ::2], gui.params_from_ui({**base, k: v}), **quiet)[0].mean()
+                           for v in (lo, hi))
+            wrong += [] if bright > dim else [(name, k)]
+    check('sliders: right is brighter for every light slider', not wrong, wrong or '')
     hue = np.arange(0, 360, 0.5)
     total = sum(finishing._band_weight(hue, b) for b in finishing.HSL_BANDS)
     check('sliders: no hue is left between two colour bands', np.abs(total - 1).max() < 1e-6)

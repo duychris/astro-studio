@@ -2,6 +2,18 @@
 
 Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Thanh trượt đúng nghĩa, câu chữ (Claude, 2026-12-20, nhánh fix/thanh-truot-cau-chu, CHƯA gộp vào main)
+
+Chủ dự án: thanh trượt chưa khoa học và đơn giản, vd. "Tông nền lạnh", và dịch kém. Bảng `SLIDERS` trong `gui/app.py` có thêm cột
+(a, b): số hiện ra = a * giá trị engine + b; `SliderRow` tự đổi, engine và `project.json` không biết gì. Giá trị không có thanh nằm ở `_rest`.
+
+VERIFIED:
+- 13 lần lưu bước hoàn thiện trong các dự án thật và 300 bộ số ngẫu nhiên: bản cũ và mới gửi cùng tham số tới engine.
+- Đo hai đầu của mọi thanh ở cả ba kiểu trên 006: đúng chiều như tên gọi. Đã xem ảnh chụp mọi trang, pano và cửa sổ 1100x640. Gate đạt.
+
+PENDING:
+- Chủ dự án chưa xem tên mới. Nửa phải của "Màu nền" (vàng ấm) là phần mới, chưa ai duyệt về gu.
+
 ## San nền làm sáng góc (Claude, 2026-12-20, nhánh fix/san-nen-goc, đã gộp vào main 2026-12-20)
 
 `stages.fit_background` gọi `_fit_surface`; khi một vùng bị loại ở mép hoá ra là trời thì khớp lại với bậc cao hơn 2.

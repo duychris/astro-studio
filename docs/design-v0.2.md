@@ -96,9 +96,9 @@ Không dùng weight Light/Thin cho chữ nhỏ (`typography.md › Ensuring legi
 
 Đầu màn có segmented control **Mở ảnh | Stack** (`segmented-controls.md`: một lựa chọn, các ô rộng bằng nhau, nhớ lựa
 chọn lần trước). Mở ảnh nhận một FITS đã stack: hiện kích thước, số frame, phần mềm tạo, ảnh xem nhanh kéo giãn tự động,
-thêm ô Tiêu cự; dự án bắt đầu từ bước Nạp ảnh. Chọn (hoặc kéo vào) từ hai FITS trở lên, hay bấm "Thêm ảnh để ghép…"
+thêm ô Tiêu cự; dự án bắt đầu từ bước Mở ảnh. Chọn (hoặc kéo vào) từ hai FITS trở lên, hay bấm "Thêm ảnh để ghép…"
 sau khi mở một ảnh, thì phần thông tin một ảnh nhường chỗ cho bảng ảnh (Ảnh · Máy · Tỉ lệ ″/px · Định vị sao), ô
-Khung ảnh theo và Kiểu ghép (Theo khung mốc | Gộp hết); app ghép theo plate solve. Bỏ bớt còn một ảnh thì về lại Mở
+Khung ảnh theo và Kiểu ghép (Theo ảnh mốc | Phủ hết); app ghép theo plate solve. Bỏ bớt còn một ảnh thì về lại Mở
 ảnh thường. Không tách thành chế độ thứ ba vì với người dùng đây vẫn là "mở ảnh đã stack" (`segmented-controls.md`:
 giữ ít ô). Stack là luồng dưới đây. Kéo file vào cửa sổ thì sang Mở ảnh, kéo thư mục thì sang Stack.
 
@@ -111,23 +111,27 @@ với máy phổ biến. Khung giữa hiện ảnh xem trước nhúng trong RAW
 ## Hoàn thiện: thanh trượt quen thuộc
 
 Chọn lớp là chọn thứ để chỉnh: hàng nút **Ảnh · Ha · RGB · Nền · Sao** đứng yên phía trên, bên dưới chỉ có thanh của lớp đó.
-**Ảnh**: Ánh sáng (Phơi sáng, Tương phản, Vùng sáng, Vùng tối, Làm nổi đối tượng), Màu (Nhiệt độ màu, Sắc, Rực màu, Bão hoà),
-Màu tinh vân (8 ô màu chọn dải như Color Mixer, mỗi dải có Sắc độ / Bão hoà / Độ sáng; ô đang chọn có vòng + tên dải, ô đã sửa có
-chấm, đổi dải bằng phím mũi tên), Chi tiết · **Ha**: Độ mạnh, Màu · **RGB**: Độ sáng, Bão hoà · **Nền**: Độ tối, Làm mịn, Tông lạnh ·
-**Sao**: Thu nhỏ, Giữ sao nhỏ, Độ sáng. Nút **Gọn / Đủ** ẩn hay hiện các thanh ít dùng. Lớp đã chỉnh có dấu chấm sau tên.
+**Ảnh**: Ánh sáng (Phơi sáng, Tương phản, Vùng sáng, Vùng tối, Làm nổi đối tượng), Màu (Nhiệt độ màu, Cân lục – hồng, Độ tươi màu, Độ
+bão hoà), Màu từng dải (8 ô màu chọn dải như Color Mixer, mỗi dải có Sắc màu / Độ bão hoà / Độ sáng; ô đang chọn có vòng + tên dải, ô đã
+sửa có chấm, đổi dải bằng phím mũi tên), Chi tiết · **Ha**: Độ sáng, Sắc đỏ · **RGB**: Độ sáng, Độ bão hoà · **Nền**: Độ sáng, Màu, Khử
+nhiễu · **Sao**: Thu nhỏ, Sao nhỏ, Độ sáng. Nút **Cơ bản / Nâng cao** ẩn hay hiện các thanh ít dùng. Lớp đã chỉnh có dấu chấm sau tên.
+
+Quy ước cho mọi thanh: (1) kéo phải là sáng hơn hoặc nhiều hơn; (2) thanh hai chiều có 0 ở giữa là trung tính; (3) mỗi việc một thanh;
+(4) tên nói cái nhìn thấy trên ảnh, không nói cách tính; (5) số -100..100 hoặc 0..100, riêng phơi sáng là EV; (6) tên tiếng Anh nằm ở
+chú thích khi rê chuột. Thông số nội bộ không có thanh: để trong kiểu ảnh.
 Mọi thanh mới mặc định 0 = không đổi gì, nên ảnh đã duyệt giữ nguyên từng pixel. Xem trước lưu đệm nửa đầu
 (kéo giãn, mask, màu nền) nên các thanh này chỉ chạy lại nửa sau. Riêng các thanh Ha và RGB đổi ảnh tuyến tính
 trước khi kéo giãn, nên chạy lại cả hai nửa (khoảng 1 s trên ảnh xem trước).
 
-**Chỉ hiện lớp này** (ô tích, mặc định bật, không có ở lớp Ảnh): ảnh giữa hiện riêng lớp đang chỉnh. Ha và RGB hiện trên nền đen; Nền hiện
+**Chỉ xem lớp này** (ô tích, mặc định bật, không có ở lớp Ảnh): ảnh giữa hiện riêng lớp đang chỉnh. Ha và RGB hiện trên nền đen; Nền hiện
 ảnh hoàn chỉnh với đối tượng bị làm tối 60 %; Sao là lớp sao. Bỏ tích thì thấy cả ảnh. Một control chỉ chọn trạng thái, tối đa 5–7 ô
-(`segmented-controls.md › Best practices`). Hoàn tác đưa về đúng lớp có thay đổi. Ba nút Hoàn tác · Về mặc định · Render đầy đủ và dòng
+(`segmented-controls.md › Best practices`). Hoàn tác đưa về đúng lớp có thay đổi. Ba nút Hoàn tác · Về mặc định · Lưu và xuất và dòng
 trạng thái nằm ở thanh đáy, không cuộn mất.
 
 **Dự án pano** dùng cùng 7 bước, đổi nội dung: Nhập (Stack) có ô tích "Ghép pano Dải Ngân Hà", app tự tích khi nhận ra
-và ẩn Đối tượng / Kích thước pixel / Loại ảnh; QC là bảng từng khung (lượt, số sao, sai số) cùng hai thanh Xoay ngang,
-Cong chân trời và nút Ghép lại; Màu & nền không dùng; Hoàn thiện có bảng thanh riêng **Bầu trời · Mặt đất · Toàn ảnh**
-và ô Xem (Ảnh · Đường chân trời). Tông trời lạnh giữ đúng nghĩa của Tông nền lạnh ở ảnh thường (1 = đã duyệt).
+và ẩn Đối tượng / Kích thước pixel / Loại ảnh; Kiểm tra khung là bảng từng khung (lượt, số sao, sai số) cùng hai thanh Nghiêng chân trời,
+Cong chân trời và nút Ghép lại; Màu & nền không dùng; Hoàn thiện có bảng thanh riêng **Bầu trời · Mặt đất · Cả ảnh**
+và ô Xem (Ảnh · Đường chân trời). Màu bầu trời cùng nghĩa với Màu nền ở ảnh thường (-50 = tông đã duyệt).
 
 ## Thành phần và trạng thái
 
@@ -159,7 +163,7 @@ kèm cách sửa ("Siril không đọc được light_00033 — file tải dở,
 ## Chữ trong giao diện
 
 Tiếng Việt, viết hoa kiểu câu (chỉ chữ đầu). Nhãn nói rõ việc sẽ xảy ra: "Chạy tất cả", "Xuất ảnh",
-"Render đầy đủ". Không dùng thuật ngữ nội bộ (stage, artifact) — dùng "bước", "ảnh".
+"Lưu và xuất". Không dùng thuật ngữ nội bộ (stage, artifact) — dùng "bước", "ảnh".
 
 ## Tự phản biện
 

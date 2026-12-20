@@ -16,7 +16,7 @@ DEFAULTS = {
     'haze': 0.6,            # 0 = leave light pollution and horizon glow, 1 = take all of it out
     'mw': 0.5,              # Milky Way structure: local contrast of the sky
     'small_stars': 0.4,     # 0 = keep every star, 1 = only the bright ones stay
-    'cool': 1.0,            # 1 = the approved cool sky tone (presets.COOL_SKY), 0 = neutral
+    'cool': 1.0,            # 1 = the approved cool sky tone (presets.COOL_SKY), 0 = neutral, below 0 = warm
     'contrast': 0.0, 'blacks': 0.0, 'highlights': 0.0,
     'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
 }
@@ -213,7 +213,7 @@ def develop(core, params):
     y = L + c * (1.1 + 0.4 * air[..., None])
     if p['cool']:
         tint = np.array(COOL_SKY, np.float32)
-        tint = (tint / tint.mean() - 1) * p['cool']
+        tint = (tint / tint.mean() - 1) * p['cool'] if p['cool'] > 0 else np.array([-0.08, 0, 0.14], np.float32) * p['cool']
         wt = air[..., None] * (1 - 0.75 * _smooth(L, 0.25, 0.6))          # the Milky Way core keeps its warm light
         y = y * (1 + tint * wt)
     y = np.clip(y, 0, None)

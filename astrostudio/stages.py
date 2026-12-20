@@ -756,7 +756,7 @@ def platesolve_args(ctx, p, meta):
     if meta.get('pixelsize'):
         args.append(f"-pixelsize={meta['pixelsize']}")
     if not args:
-        raise RuntimeError('cần toạ độ hoặc tên đối tượng (vd. M42) để định vị sao — nhập ở màn Nhập hoặc tham số "target"')
+        raise RuntimeError('cần toạ độ hoặc tên đối tượng (vd. M42) để định vị sao: nhập ở trang Nhập ảnh hoặc tham số "target"')
     if not meta.get('pixelsize'):
         ctx.log('   ! pixel size unknown: plate solving may fail (set "pixelsize" in µm)')
     args.append(f"-catalog={p.get('catalog', 'localgaia')}")

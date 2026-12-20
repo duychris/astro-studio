@@ -134,7 +134,7 @@ def st_pano(ctx, p, art):
     H, spread = panosolve.horizon_frame(frames, t_ref, ctx.log)
     if spread > 2:
         ctx.log(f'   ! trục xoay các lượt lệch nhau {2 * spread:.0f}°: chân trời chỉ là ước lượng, chỉnh bằng '
-                f'"Xoay ngang" và "Cong chân trời" ở trang QC nếu cần')
+                f'"Nghiêng chân trời" và "Cong chân trời" ở trang Kiểm tra khung nếu cần')
     H = panosolve.tilt(H, frames, t_ref, float(p.get('roll', 0)), float(p.get('pitch', 0)))
 
     def load(f, small=None):

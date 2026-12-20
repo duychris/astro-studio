@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-20 (Claude, thanh trượt gọn và đúng nghĩa hơn, viết lại câu chữ)
+
+- Trang Hoàn thiện còn 31 thanh (trước 41). Bỏ các thanh trùng việc hoặc là thông số nội bộ: Độ sáng nền trời (trùng Độ tối nền), Khoảng
+  điểm đen, Bão hoà vùng đối tượng, Trung hoà màu thiên hà, Khử nhiễu màu trong đối tượng, Làm mịn vùng mờ, Độ mềm và Độ cứng vùng đối
+  tượng, Bán kính tương phản cục bộ, Chống quầng. Dự án cũ có chỉnh các giá trị này thì vẫn giữ.
+- Một quy ước cho mọi thanh: kéo phải là sáng hơn hoặc nhiều hơn. "Độ tối nền" thành "Độ sáng nền", "Điểm đen" thành "Vùng đen".
+- "Tông nền lạnh" thành "Màu nền": trái xanh lạnh, 0 xám trung tính, phải vàng ấm (mới). Trang pano cũng vậy.
+- Số hiện từ -100 tới 100 như Lightroom, riêng phơi sáng là EV. Rê chuột thấy thêm tên tiếng Anh. Số lưu trong dự án không đổi.
+- Kiểu Thiên hà ẩn "Kéo sáng vùng mờ": kiểu này giữ cố định độ sáng nền nên thanh đó làm thiên hà tối đi.
+- Viết lại tên trang, nút và câu giải thích. Gate thêm mục kiểm "kéo phải là sáng hơn".
+
 ## 2026-12-20 (Claude, San nền không còn làm sáng góc ảnh)
 
 - San nền: góc trời sáng bị coi là tinh vân, không được tính vào mặt nền, nên trừ xong còn hằn sáng hơn. Nay app thử coi góc đó là

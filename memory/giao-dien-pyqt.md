@@ -11,6 +11,8 @@ metadata:
 - Chủ dự án muốn gọn: chọn lớp thì chỉ hiện thanh của lớp đó và kéo thấy ngay. Thêm thanh mới thì xếp vào một lớp trong `GROUPS`.
 - **Why:** danh sách hơn 30 thanh làm chủ dự án thấy rối; thanh kéo mà ảnh không đổi bị coi là hỏng.
 - **How to apply:** thanh mới phải làm đổi ảnh xem trước của lớp chứa nó. Bán kính nhỏ dưới 1 điểm ảnh ở bản thu nhỏ sẽ không thấy gì.
+- Chủ dự án chê tên kiểu "Tông nền lạnh" và câu dịch gượng (2026-12-20). Tên thanh phải nói cái thấy trên ảnh, kéo phải luôn là sáng
+  hơn hoặc nhiều hơn, mỗi việc một thanh; quy ước đầy đủ ở docs/design-v0.2.md. Đổi cách hiện thì dùng cột (a, b), không đổi số lưu.
 - PyQt6: lỗi Python trong hàm xử lý nút làm cả app tắt, không báo; `catch_errors` chặn việc đó. Slider, ô số, danh sách chọn ăn mất
   lăn chuột: ô mới tạo sau khi mở cửa sổ phải qua `WheelGuard.protect`.
 - Chủ dự án dùng touchpad: vuốt ngang chỉnh thanh, vuốt dọc cuộn. Windows gửi phần ngang và dọc thành hai sự kiện riêng. Sự kiện cuộn tự

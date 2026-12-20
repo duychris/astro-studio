@@ -284,15 +284,19 @@ _swipe = Swipe()
 
 class SliderRow(QWidget):
     """Label and number on one line, slider under them. A slider that has a zero in the middle fills from that zero, the
-    others from the left; a small notch marks the default, and double-click goes back to it."""
+    others from the left; a small notch marks the default, and double-click goes back to it.
+    show (a, b): the person sees a * value + b, so 0.25 can read 25, and a value that grows the wrong way can be turned
+    round; value(), set_value() and the signal keep to the engine's own value."""
     valueChanged = pyqtSignal(str, float)
 
-    def __init__(self, key, label, lo, hi, value, default=None, decimals=2, hint=''):
+    def __init__(self, key, label, lo, hi, value, default=None, decimals=2, hint='', show=(1, 0), en=''):
         super().__init__()
+        self.show_as = show
+        lo, hi = sorted((self._shown(lo), self._shown(hi)))
         self.key, self.lo, self.hi, self.decimals = key, lo, hi, decimals
         self.default = value if default is None else default
         self.steps = 1000
-        self.hint = hint
+        self.hint = f'{en}. {hint}' if en and hint else en or hint
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
@@ -324,45 +328,53 @@ class SliderRow(QWidget):
         self.set_value(value)
         self.set_default(self.default)
 
+    def _shown(self, x):
+        a, b = self.show_as
+        return round(a * float(x) + b, 6) + 0.0          # + 0.0: never "-0"
+
+    def _stored(self, y):
+        a, b = self.show_as
+        return round((y - b) / a, 6) + 0.0
+
     def _to_pos(self, x):
         return int(round((x - self.lo) / (self.hi - self.lo) * self.steps))
 
     def _from_slider(self, pos):
-        x = self.default if pos == self.sl.tick else self.lo + (self.hi - self.lo) * pos / self.steps
+        x = self._shown(self.default) if pos == self.sl.tick else self.lo + (self.hi - self.lo) * pos / self.steps
         self.box.blockSignals(True)
         self.box.setValue(x)
         self.box.blockSignals(False)
         self._mark()
-        self.valueChanged.emit(self.key, self.box.value())
+        self.valueChanged.emit(self.key, self.value())
 
     def _from_box(self, x):
         self.sl.blockSignals(True)
         self.sl.setValue(self._to_pos(x))
         self.sl.blockSignals(False)
         self._mark()
-        self.valueChanged.emit(self.key, x)
+        self.valueChanged.emit(self.key, self.value())
 
     def set_value(self, x, emit=False):
         for w in (self.sl, self.box):
             w.blockSignals(True)
-        self.box.setValue(float(x))
-        self.sl.setValue(self._to_pos(float(x)))
+        self.box.setValue(self._shown(x))
+        self.sl.setValue(self._to_pos(self._shown(x)))
         for w in (self.sl, self.box):
             w.blockSignals(False)
         self._mark()
         if emit:
-            self.valueChanged.emit(self.key, self.box.value())
+            self.valueChanged.emit(self.key, self.value())
 
     def set_default(self, d):
         self.default = float(d)
-        self.sl.tick = self._to_pos(d)
-        tip = f'Mặc định {d:.{self.decimals}f}. Nhấp đúp vào thanh để về mặc định.'
+        self.sl.tick = self._to_pos(self._shown(d))
+        tip = f'Mặc định: {self._shown(d):.{self.decimals}f}. Nhấp đúp vào thanh để trả về.'
         self.sl.setToolTip(f'{self.hint}\n{tip}' if self.hint else tip)
         self.lab.setToolTip(self.sl.toolTip())
         self._mark()
 
     def is_default(self):
-        return abs(self.box.value() - round(self.default, self.decimals)) < 0.5 * 10 ** -self.decimals
+        return abs(self.box.value() - round(self._shown(self.default), self.decimals)) < 0.5 * 10 ** -self.decimals
 
     def _mark(self):
         """A changed value stands out, so one look down the panel tells what has been moved."""
@@ -374,7 +386,7 @@ class SliderRow(QWidget):
         self.sl.update()
 
     def value(self):
-        return self.box.value()
+        return self._stored(self.box.value())
 
     def wheelEvent(self, e):
         e.setAccepted(_swipe.step(self, e))             # not taken: the page behind scrolls
