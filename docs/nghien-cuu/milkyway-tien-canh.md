@@ -52,7 +52,20 @@ Bài học:
 4. Đất tối hơn lõi (đa số 20 tới 60) để mắt đi vào dải Ngân Hà.
 
 Các ảnh trên phần lớn là pano hoặc ghép nhiều khung, nhiều tấm chụp bằng máy theo sao, nên `result1` (67 giây tổng cộng theo header) không thể
-đạt cùng độ chi tiết. Prototype: `milkyway_look_prototype.py`, bản B là `lift=.95, lane=.5, ground=-.6, small=.65`.
+đạt cùng độ chi tiết. Bản B bị chủ dự án chê "Chưa được"; xem bản D ở dưới.
+
+## Bản D: dựng lại từ dữ liệu tuyến tính (2026-12-20, CHỜ chủ dự án duyệt)
+
+Bản B hỏng vì nâng sáng theo vùng sau khi đã kéo sáng: dải phát quang như sương, khe bụi bị lấp, nền loang nâu. Số đo trung vị gần ảnh đoạt
+giải vẫn có thể xấu, nên phải soi bằng mắt ở cỡ thật. Cách mới, làm ở bề ngang 2400 px:
+1. Trừ ánh sáng nền **cộng thêm** khi ảnh còn tuyến tính: mặt cong mượt đi qua các ô tối nhất, riêng từng kênh. Trời ở `result1` sáng 0,22 còn
+   lõi chỉ hơn nền 0,04 tới 0,13, nên đây là bước quyết định: trừ xong khe bụi hiện ra ngay.
+2. Khử lệch màu diện rộng theo phần trời xa mặt phẳng Ngân Hà, rồi kéo sáng bằng một đường asinh.
+3. Tăng tương phản ba cỡ chi tiết (3, 9, 28 px) chỉ ở chỗ có tín hiệu. Màu làm mượt riêng; nền nhuộm xanh lạnh.
+4. Đất: bỏ gần hết màu riêng, nhuộm xanh lạnh. Vệt nhoè trên sống núi tính là đất. Núi xa hoà vào sương.
+
+Nền trời 50/51/68, lõi 156/133/126, lõi gấp nền 2,5 lần. Tham số: bộ đầu tiên trong `V` của `milkyway_look_prototype.py`.
+Còn nợ: đường mặt phẳng Ngân Hà đang vạch tay (vào app phải lấy từ định vị sao); mới thử một ảnh; mới dựng ở 2400 px.
 
 ## Nguồn tham khảo
 
