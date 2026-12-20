@@ -6,6 +6,9 @@
   Bỏ tích "Chỉ hiện lớp này" để thấy cả ảnh trong lúc kéo. Lớp đã chỉnh có dấu chấm. Nút Hoàn tác, Về mặc định, Render luôn nằm ở đáy.
 - Thanh trượt viết lại: bấm đâu tới đó, ảnh đổi theo ngay khi đang kéo, lăn chuột chỉ cuộn trang, thanh hai chiều tô màu từ giữa,
   giá trị đã đổi có màu nhấn, vạch mặc định và nhấp đúp về đúng giá trị của kiểu ảnh (trước đây 13 thanh về số nhỏ nhất).
+- Touchpad: vuốt hai ngón sang ngang trên một thanh thì chỉnh thanh đó, vuốt lên xuống thì cuộn trang. Phóng ảnh bằng touchpad không còn
+  nhảy quá nhanh.
+- Bố cục đứng yên khi kéo: dòng chú thích dưới cùng luôn chừa đủ hai dòng (trước đây đổi 1 và 2 dòng làm cả menu rung).
 - Hoàn tác / Làm lại (Ctrl+Z, Ctrl+Y). Rời trang hay xuất ảnh không còn mất chỉnh sửa; Ctrl+R từ trang khác không còn ghi đè kiểu ảnh.
 - Lớp Ha và RGB phản hồi khoảng 0,2 giây (trước 2,4). Thanh chậm hiện bản nhanh khi đang kéo, dừng tay thì dựng bản nét.
 - Thu nhỏ sao: nay thấy được ở bản xem trước, co theo cỡ ảnh, nên kết quả khác trước nếu đang dùng thanh này. Tương phản âm nhẹ tay

@@ -1,4 +1,6 @@
 """Reusable widgets: before/after image viewer, RGB histogram strip, labelled slider, step rail."""
+import time
+
 import numpy as np
 from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
@@ -159,7 +161,7 @@ class ImageViewer(QWidget):
         if self.after is None or not e.angleDelta().y():
             return
         r, s = self._geom()
-        f = 1.25 if e.angleDelta().y() > 0 else 0.8
+        f = 1.25 ** (e.angleDelta().y() / 120)           # a touchpad sends many small steps, a wheel one of 120
         ns = min(max(s * f, 0.05), 8.0)
         pos = e.position()
         # keep the image point under the pointer fixed
@@ -227,6 +229,57 @@ class Histogram(QWidget):
             c2.setAlpha(200)
             p.setPen(QPen(c2, 1))
             p.drawPath(path)
+
+
+def _swipe_sign():
+    """+1 when two fingers moving right come in as a positive wheel step (the Windows default), -1 when the user has
+    reversed the touchpad direction in Settings: the handle must follow the fingers either way"""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad') as k:
+            return -1 if winreg.QueryValueEx(k, 'ScrollDirection')[0] else 1
+    except (ImportError, OSError):
+        return 1
+
+
+class Swipe:
+    """Two fingers on a touchpad: sideways moves the slider under the pointer, up and down scrolls the page. The
+    start of the movement decides, and it stays decided until the fingers rest: a swipe is never perfectly straight.
+    Windows sends the sideways and the up-down part as separate events, so the first one alone says nothing."""
+    GAP = 0.25              # seconds without a step: a new swipe
+    SURE = 12               # units moved before the direction counts (a wheel notch is 120)
+    PX = 0.4                # pixels of the handle for one unit
+
+    def __init__(self):
+        self.last, self.row, self.sideways = 0.0, None, None
+        self.dx = self.dy = 0
+
+    def step(self, row, e):
+        """True when the step belongs to the slider"""
+        d, now = e.angleDelta(), time.monotonic()
+        if now - self.last > self.GAP:
+            self.row, self.sideways, self.dx, self.dy = row, None, 0, 0
+        self.last = now
+        dx = d.x()
+        if self.sideways is None:
+            self.dx, self.dy = self.dx + dx, self.dy + d.y()
+            if max(abs(self.dx), abs(self.dy)) < self.SURE:
+                return False
+            self.sideways = abs(self.dx) > abs(self.dy)
+            if self.sideways:
+                tilt = self.dx % 120 == 0                # a mouse wheel pushed sideways: right is negative
+                self.sign = -1 if tilt else _swipe_sign()
+                self.x, dx = row.sl._x(row.sl.value()), self.dx
+        if not self.sideways:
+            return False
+        if self.row is row and row.isEnabled():
+            sl = row.sl
+            self.x = min(max(self.x + self.sign * dx * self.PX, sl.EDGE), sl.width() - sl.EDGE)
+            sl.setValue(sl._pos(self.x))
+        return True
+
+
+_swipe = Swipe()
 
 
 class SliderRow(QWidget):
@@ -322,6 +375,9 @@ class SliderRow(QWidget):
 
     def value(self):
         return self.box.value()
+
+    def wheelEvent(self, e):
+        e.setAccepted(_swipe.step(self, e))             # not taken: the page behind scrolls
 
 
 class _Slider(QSlider):

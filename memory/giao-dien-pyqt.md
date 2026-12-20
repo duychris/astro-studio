@@ -13,4 +13,7 @@ metadata:
 - **How to apply:** thanh mới phải làm đổi ảnh xem trước của lớp chứa nó. Bán kính nhỏ dưới 1 điểm ảnh ở bản thu nhỏ sẽ không thấy gì.
 - PyQt6: lỗi Python trong hàm xử lý nút làm cả app tắt, không báo; `catch_errors` chặn việc đó. Slider, ô số, danh sách chọn ăn mất
   lăn chuột: ô mới tạo sau khi mở cửa sổ phải qua `WheelGuard.protect`.
+- Chủ dự án dùng touchpad: vuốt ngang chỉnh thanh, vuốt dọc cuộn. Windows gửi phần ngang và dọc thành hai sự kiện riêng. Sự kiện cuộn tự
+  tạo trong Qt không truyền lên widget cha; muốn thử thật thì gửi WM_MOUSEHWHEEL vào cửa sổ thật.
+- Chữ trạng thái đổi trong lúc kéo phải nằm trong ô cao cố định, nếu không cả menu rung (chủ dự án đã phàn nàn).
 - Chụp offscreen: phông "Segoe UI Variable Text" không nhận, thay bằng "Segoe UI" để ảnh chụp đúng. Xem thêm [[gate-va-cache]].

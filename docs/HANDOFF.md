@@ -9,6 +9,8 @@ Chủ dự án yêu cầu: gộp thanh trượt vào phần xem lớp cho gọn.
 VERIFIED:
 - Cửa sổ thật vẽ offscreen, giả lập chuột: bấm, kéo, lăn, nhấp đúp, hoàn tác, đổi trang, đổi dự án, Ctrl+R. Mọi thanh đều làm đổi
   ảnh của lớp chứa nó, ở cả ba kiểu. Đã xem ảnh chụp mọi trang, cả pano, cửa sổ 1100x640 và dự án mất tệp trung gian.
+- Touchpad: gửi đúng thông điệp cuộn ngang và dọc của Windows vào cửa sổ thật. Kéo trong lúc theo dõi vị trí mọi thành phần: không gì
+  xê dịch, ở 1536x816, 1100x640 và trang pano. Chưa thử bằng ngón tay thật (quán tính của touchpad sau khi nhấc tay: ASSUMPTION là ổn).
 - Code cũ và mới ra cùng ảnh từng điểm trên ảnh 006 ở ba kiểu, kể cả khi kéo Ha, RGB, nhiệt độ màu. Gate nhanh đạt.
 
 PENDING:

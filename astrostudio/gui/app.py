@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QDesktopServices, QIcon, QImage, QKeySequence, QPixmap
+from PyQt6.QtGui import QAction, QDesktopServices, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap
 from PyQt6.QtCore import QUrl
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
                              QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
@@ -65,8 +65,19 @@ def seg(options, checked=0):
         b.setCheckable(True)
         b.setChecked(i == checked)
         g.addButton(b, i)
-        h.addWidget(b)
+        h.addWidget(b, 1)
     return box, g
+
+
+def steady(sc, v):
+    """Keep the rows in place when the scroll bar comes and goes: it takes its width from the right margin."""
+    bar = sc.verticalScrollBar()
+    m = v.contentsMargins()
+
+    def fit(*_):
+        w = bar.sizeHint().width() if bar.maximum() > 0 else 0
+        v.setContentsMargins(m.left(), m.top(), max(0, m.right() - w), m.bottom())
+    bar.rangeChanged.connect(fit)
 
 
 def page(title, subtitle=''):
@@ -83,6 +94,7 @@ def page(title, subtitle=''):
     sc.setWidget(body)
     sc.setFrameShape(QFrame.Shape.NoFrame)
     sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    steady(sc, v)
     return sc, v
 
 
@@ -114,6 +126,9 @@ def with_footer(sc, *buttons):
     fv.setContentsMargins(16, 8, 16, 12)
     fv.setSpacing(8)
     note = label('', 'caption', wrap=True)
+    note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+    note.ensurePolished()
+    note.setMinimumHeight(2 * QFontMetrics(theme.font(11)).lineSpacing() + 2)      # the buttons must not move when it changes
     fv.addWidget(note)
     row = QHBoxLayout()
     row.setSpacing(8)
@@ -1124,7 +1139,7 @@ class MainWindow(QMainWindow):
             for b, tip in zip(group.buttons(), tips):        # short labels share the panel width
                 b.setToolTip(tip)
                 b.setStyleSheet('min-width: 0px; padding: 0 4px;')
-                b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+                b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)    # equal, with or without the dot
 
         row = QHBoxLayout()
         row.addWidget(label('Hoàn thiện', 'title'), 1)
@@ -1159,6 +1174,7 @@ class MainWindow(QMainWindow):
         v = QVBoxLayout(inner)
         v.setContentsMargins(16, 0, 16, 16)
         v.setSpacing(8)
+        steady(sc, v)
         self.f_solo = QCheckBox('Chỉ hiện lớp này')
         self.f_solo.setToolTip('Bỏ tích để thấy cả ảnh trong lúc kéo thanh của lớp')
         self.f_solo.setChecked(True)
@@ -1173,7 +1189,9 @@ class MainWindow(QMainWindow):
             if gname == 'Màu tinh vân':
                 self.f_bands = HueBands()
                 self.f_bands.bandChanged.connect(self._band_changed)
-                self.f_band_name = label('Dải đang chọn: Đỏ · H-alpha, vùng phát xạ', 'caption')
+                self.f_band_name = label('Dải đang chọn: Đỏ · H-alpha, vùng phát xạ', 'caption', wrap=True)
+                self.f_band_name.setMinimumHeight(2 * QFontMetrics(theme.font(11)).lineSpacing() + 2)
+                self.f_band_name.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
                 heads += [self.f_bands, self.f_band_name]
             for w in heads:
                 v.addWidget(w)
@@ -1194,6 +1212,10 @@ class MainWindow(QMainWindow):
         self._debounce.setSingleShot(True)
         self._debounce.setInterval(40)
         self._debounce.timeout.connect(self._request_preview)
+        self._busy = QTimer(self)
+        self._busy.setSingleShot(True)
+        self._busy.setInterval(700)
+        self._busy.timeout.connect(lambda: self._finish_note('Đang cập nhật…'))
         self._settle = QTimer(self)             # moves less than this apart are one step for undo
         self._settle.setSingleShot(True)
         self._settle.setInterval(700)
@@ -2506,7 +2528,13 @@ class MainWindow(QMainWindow):
             self._load_preset(self.f_preset.checkedId())
 
     def _finish_note(self, text):
+        self._busy.stop()
         (self.n_status if self._is_pano() else self.f_status).setText(text)
+
+    def _finish_busy(self):
+        """say so only when it takes a while: a line that flickers at every step of a drag is noise"""
+        if not self._busy.isActive():
+            self._busy.start()
 
     def _start_preview(self, key, stage):
         if self.preview is None or self.preview.paths != key:
@@ -2560,7 +2588,7 @@ class MainWindow(QMainWindow):
         self._before_edit('preset')
         self._set_defaults(PRESETS[idx])
         self._set_ui(self._default_ui(PRESETS[idx]))
-        self._finish_note('Đang cập nhật…')
+        self._finish_busy()
         self._debounce.start()
 
     def _depends(self):
@@ -2590,7 +2618,7 @@ class MainWindow(QMainWindow):
             self._show_rows()
             self.f_scroll.verticalScrollBar().setValue(0)
             self._depends()
-        self._finish_note('Đang cập nhật…')
+        self._finish_busy()
         self._request_preview()
 
     def _set_mode(self, idx):
@@ -2651,7 +2679,7 @@ class MainWindow(QMainWindow):
             self.ui_vals[key] = val
         if not self._is_pano():
             self._depends()
-        self._finish_note('Đang cập nhật…')
+        self._finish_busy()
         if not self._debounce.isActive():
             self._debounce.start()
 
@@ -2674,7 +2702,7 @@ class MainWindow(QMainWindow):
         what = 'Xem trước' if vi == 0 else view.button(vi).text() if self._is_pano() else f'Lớp {LAYERS[vi][0]}'
         self.v_caption.setText(f'{what}, bản thu nhỏ')
         self._finish_note('App đang chạy. Render được khi chạy xong.' if self.proc else
-                          'Đang xem bản thu nhỏ. Bấm "Render đầy đủ" để áp dụng lên ảnh gốc rồi xuất.')
+                          'Đang xem bản thu nhỏ. "Render đầy đủ" áp dụng lên ảnh gốc rồi xuất.')
 
     def _preview_unit(self, a):
         """size of this preview against the full picture, for the % under the picture"""
@@ -2683,6 +2711,7 @@ class MainWindow(QMainWindow):
 
     def _stop_preview(self):
         t, self.preview = self.preview, None
+        self._busy.stop()
         if t is None:
             return
         for sig in (t.loaded, t.ready, t.failed):        # a picture finished late must not land in the next project

@@ -145,7 +145,7 @@ và ô Xem (Ảnh · Đường chân trời). Tông trời lạnh giữ đúng n
 ("supplementing a slider with a corresponding text field"); trái = nhỏ, phải = lớn; một vạch nhỏ
 đánh dấu giá trị mặc định của preset, nhấp đúp để về mặc định **(đề xuất)**; tooltip hiện giá trị;
 phản hồi tức thì khi đang kéo (`sliders.md › Desktop`: "giving live feedback"). Bấm vào rãnh là tới đó;
-lăn chuột chỉ cuộn trang; thanh có số 0 ở giữa thì tô từ 0; giá trị khác mặc định có màu nhấn.
+lăn chuột và vuốt dọc chỉ cuộn trang, vuốt ngang hai ngón thì chỉnh thanh; chữ đổi khi kéo không được làm bố cục xê dịch; thanh có số 0 ở giữa thì tô từ 0; giá trị khác mặc định có màu nhấn.
 
 **Tiến trình** (`progress-indicators.md`): thanh xác định khi biết số frame/batch, kèm mô tả cụ thể
 ("Đang tải 120/259 frame"), không dùng chữ chung chung như "Đang xử lý"; luôn có nút Dừng; dừng không
