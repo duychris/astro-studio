@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Thanh trượt đúng nghĩa, câu chữ (Claude, 2026-12-20, nhánh fix/thanh-truot-cau-chu, CHƯA gộp vào main)
+## Thanh trượt đúng nghĩa, câu chữ (Claude, 2026-12-20, nhánh fix/thanh-truot-cau-chu, đã gộp vào main 2026-12-20)
 
 Chủ dự án: thanh trượt chưa khoa học và đơn giản, vd. "Tông nền lạnh", và dịch kém. Bảng `SLIDERS` trong `gui/app.py` có thêm cột
 (a, b): số hiện ra = a * giá trị engine + b; `SliderRow` tự đổi, engine và `project.json` không biết gì. Giá trị không có thanh nằm ở `_rest`.
