@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Rà soát giao diện, thanh trượt theo lớp (Claude, 2026-12-20, nhánh fix/ra-soat-giao-dien, CHƯA gộp vào main)
+## Rà soát giao diện, thanh trượt theo lớp (Claude, 2026-12-20, nhánh fix/ra-soat-giao-dien, đã gộp vào main 2026-12-20)
 
 Chủ dự án yêu cầu: gộp thanh trượt vào phần xem lớp cho gọn. Bảng lớp ở `gui/app.py`: `LAYERS`, `GROUPS`.
 
