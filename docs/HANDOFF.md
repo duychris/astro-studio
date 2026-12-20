@@ -2,6 +2,11 @@
 
 Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Milky Way có tiền cảnh (Claude, 2026-12-20, nhánh feature/milkyway-tien-canh, CHƯA gộp vào main)
+
+Mới là nghiên cứu, app chưa đổi gì. Kết quả đo, chỗ hỏng và kế hoạch: [nghien-cuu/milkyway-tien-canh.md](nghien-cuu/milkyway-tien-canh.md).
+PENDING: chờ chủ dự án đồng ý mới đưa vào app; cần một bộ RAW chụp chân máy cố định để làm phần stack.
+
 ## Thanh trượt đúng nghĩa, câu chữ (Claude, 2026-12-20, nhánh fix/thanh-truot-cau-chu, đã gộp vào main 2026-12-20)
 
 Chủ dự án: thanh trượt chưa khoa học và đơn giản, vd. "Tông nền lạnh", và dịch kém. Bảng `SLIDERS` trong `gui/app.py` có thêm cột
