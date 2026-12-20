@@ -1,7 +1,7 @@
 """How robust and how fast is blindsolve.find? Takes solved FITS files (any project's *_solve/solved.fits) as the truth,
 spoils them the ways real pictures are spoiled, and counts the right answers.
 
-  python -s gate/bench_solve.py <cache dir> <solved.fits>... [--only crop2,trail] [--base name] [--known]
+  python -s gate/bench_solve.py <cache dir> <solved.fits>... [--only crop2,trail] [--known]
 
 Not part of the gate: it needs real pictures and takes minutes."""
 import argparse

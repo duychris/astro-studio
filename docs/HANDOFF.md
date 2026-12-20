@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Định vị sao (Claude, 2026-12-20, nhánh fix/dinh-vi-chac)
+## Định vị sao (Claude, 2026-12-20, nhánh fix/dinh-vi-chac, đã gộp vào main 2026-12-20)
 
 Nguyên tắc chủ dự án chốt: bước này hỏng thì app vẫn phải ra ảnh. `st_solve` không bao giờ làm dừng dự án (chỉ thiếu file đầu
 vào mới là lỗi); `meta.solved = False` báo cho bước cân màu dùng `starcolor.py` và cho trang Chạy hiện ô nhắc màu vàng.
