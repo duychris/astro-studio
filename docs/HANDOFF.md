@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## San nền làm sáng góc (Claude, 2026-12-20, nhánh fix/san-nen-goc, CHƯA gộp vào main)
+## San nền làm sáng góc (Claude, 2026-12-20, nhánh fix/san-nen-goc, đã gộp vào main 2026-12-20)
 
 `stages.fit_background` gọi `_fit_surface`; khi một vùng bị loại ở mép hoá ra là trời thì khớp lại với bậc cao hơn 2.
 
