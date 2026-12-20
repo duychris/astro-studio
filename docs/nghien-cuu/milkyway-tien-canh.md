@@ -31,10 +31,36 @@ Bản thử của `nightscape.develop` giữ lõi ở 18 %, nhưng sao xanh còn
 hạn mềm (phần vượt 22 % chỉ giữ 35 %) thì còn 34 %, mây cũng dịu hơn. Đề xuất dùng mức này làm mặc định cho loại ảnh mới, chờ chủ dự án
 chọn. Không đổi `galaxy`: M31 đã duyệt với kiểu đó. Không đổi mặc định của pano khi chưa hỏi.
 
+## Học từ ảnh của các nhiếp ảnh gia (2026-12-20)
+
+Đo 19 ảnh của Milky Way Photographer of the Year 2026 đăng trên Popular Science, ngay trong trình duyệt, không lưu ảnh nào về. Xem bằng mắt
+thêm 16 ảnh ở bài PhotoPills (15 nhiếp ảnh gia) và lưới công khai của Giulio Cobianchi trên Instagram. Instagram đòi đăng nhập nên chỉ xem
+được vài ảnh. Cách đo: thu về rộng 300 px, làm mờ nhẹ; nền = phần trời từ 35 tới 50 % độ sáng, lõi = từ 97,5 tới 99,5 %.
+
+| Trung vị, thang 0-255 | Ảnh đoạt giải | Mức màu "Thử 2" | Bản B |
+|---|---|---|---|
+| Nền trời | 58 | 58 | 61 |
+| Lõi Ngân Hà | 166 | 93 | 151 |
+| Lõi gấp nền | 2,8 | 1,6 | 2,5 |
+| Độ bão hoà lõi | 21 % | 17 % | 18 % |
+| Độ bão hoà nền | 16 % | 15 % | 12 % |
+
+Bài học:
+1. Dải Ngân Hà nổi nhờ **độ sáng**, không nhờ bão hoà. Lõi ngả trắng ấm, nền gần như xám.
+2. Nâng cả dải theo vùng rộng rồi tăng tương phản bên trong để khe bụi tối. Nâng theo từng điểm thì ra hình bông dán (đã thử, hỏng).
+3. Sao nhỏ bị ép mạnh, nên phải tách sao (StarNet, 115 giây) rồi dựng lại riêng.
+4. Đất tối hơn lõi (đa số 20 tới 60) để mắt đi vào dải Ngân Hà.
+
+Các ảnh trên phần lớn là pano hoặc ghép nhiều khung, nhiều tấm chụp bằng máy theo sao, nên `result1` (67 giây tổng cộng theo header) không thể
+đạt cùng độ chi tiết. Prototype: `milkyway_look_prototype.py`, bản B là `lift=.95, lane=.5, ground=-.6, small=.65`.
+
 ## Nguồn tham khảo
 
 - Siril (pixls.us, "Processing a nightscape in Siril"): stack hai lần, một lần canh sao, một lần không canh, rồi ghép bằng mặt nạ.
 - Sequator ("Freeze ground"): cùng ý, stack riêng phần di chuyển và phần đứng yên; cần chân máy cố định, từ 4 khung.
+- Popular Science, "19 breathtaking images from the Milky Way Photographer of the Year 2026 awards"; PhotoPills, "15 Stunning Milky Way
+  photographers you need to follow". Hướng dẫn chỉnh màu: NatureTTL (nhiệt độ màu 4500-5000 K cho trời tối không trăng, bão hoà chỉ tăng nhẹ),
+  Lonely Speck (giữ Saturation và Vibrance dưới +50).
 - Mô hình AI tìm trời (xiongzhu666/Sky-Segmentation-and-Post-processing, trang GitHub ghi MIT): chưa tải, chưa thử trên ảnh đêm. Chỉ cần tới nếu
   đường tự tìm cộng kéo tay vẫn chưa đủ.
 
