@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Tự dò vị trí khi thiếu toạ độ và tiêu cự (Claude, 2026-12-20, nhánh fix/tu-do-vi-tri, chưa gộp)
+## Tự dò vị trí khi thiếu toạ độ và tiêu cự (Claude, 2026-12-20, đã gộp vào main từ fix/tu-do-vi-tri)
 
 VERIFIED:
 - Bốn TIFF DeepSkyStacker của chủ dự án (Autosave006, 009, 024, 076; khung 6,8–39°), không nhập gì: qua định vị và cân màu,
@@ -17,7 +17,7 @@ PENDING:
 - `siril` báo cân màu của ảnh 024 và 009 "imprecise" (nền còn lệch màu); chưa chấm màu trên ảnh hoàn thiện.
 - Mở cùng một dự án trong app khi dòng lệnh đang chạy nó: hai bên ghi đè nhau và báo lỗi giả (gặp ở 076 lúc 09:58). App chưa khoá.
 
-## Sửa độ bền, kiểu "Nền tối", tên SkyRadar Astro Studio (Claude, 2026-12-19, đã gộp vào main từ fix/do-ben, chưa đẩy lên GitHub)
+## Sửa độ bền, kiểu "Nền tối", tên SkyRadar Astro Studio (Claude, 2026-12-19, đã gộp vào main từ fix/do-ben)
 
 VERIFIED:
 - Siril chạy bằng cấu hình riêng: `gate/run_gate.py --full` đạt (m31_full lệch 0); stack lại 7 RAW D600 và cân màu M42 Dwarf
