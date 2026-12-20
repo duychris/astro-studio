@@ -63,7 +63,7 @@ def _solve(ctx, i, path, h, art, p):
     from .stages import solve_image
     meta = {**(art.get('meta') or {}), **_header_meta(h)}
     ctx.log(f'   {Path(path).name}: not plate solved yet, solving')
-    return solve_image(ctx, path, {k: p[k] for k in ('catalog',) if k in p}, meta, f'ps_{i:02d}')
+    return solve_image(ctx, path, {k: p[k] for k in ('catalog',) if k in p}, meta, f'ps_{i:02d}', exact=True)
 
 
 def _full_rect(ok):

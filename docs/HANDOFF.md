@@ -2,20 +2,27 @@
 
 Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Tự dò vị trí khi thiếu toạ độ và tiêu cự (Claude, 2026-12-20, đã gộp vào main từ fix/tu-do-vi-tri)
+## Định vị sao (Claude, 2026-12-20, nhánh fix/dinh-vi-chac)
+
+Nguyên tắc chủ dự án chốt: bước này hỏng thì app vẫn phải ra ảnh. `st_solve` không bao giờ làm dừng dự án (chỉ thiếu file đầu
+vào mới là lỗi); `meta.solved = False` báo cho bước cân màu dùng `starcolor.py` và cho trang Chạy hiện ô nhắc màu vàng.
 
 VERIFIED:
-- Bốn TIFF DeepSkyStacker của chủ dự án (Autosave006, 009, 024, 076; khung 6,8–39°), không nhập gì: qua định vị và cân màu,
-  dò mất 18–67 giây. Sao sáng có tên lệch trung vị 0,6–2,8 px so với vị trí tính ra.
-- Nhập sai tên (M42 cho ảnh Cygnus) vẫn ra đúng và có ghi cảnh báo; nhập đúng tên thì dò còn 6 giây.
-- Ảnh cũ, coi như không biết tiêu cự: A7 200 mm, D600 70 mm, `result` đúng; Dwarf M42 (khung 2,9°) đúng nhưng mất 206 giây.
-  Ảnh cắt còn 3° và 2° đúng, 195–248 giây khi không có tên, 63–79 giây khi có tên gần đó.
-- Gate nhanh đạt (M31, Orion lệch 0), có thêm mục kiểm: không biết tiêu cự, sao ngẫu nhiên, TIFF có NaN.
+- Bốn TIFF DeepSkyStacker của chủ dự án (006, 009, 024, 076), từ file gốc, không nhập gì: định vị 10–16 giây, cân màu PCC chạy.
+  076 với tên, tiêu cự và cỡ pixel đều sai vẫn ra đúng (81 giây).
+- 41 khung và stack Dwarf thật (có cả khung máy đã loại, hai khung nhìn 3° và 45°): 32 đúng, mỗi khung 10–18 giây; 9 khung còn
+  lại không có trời sao để dò (mây, mái nhà, trời cháy trắng; đã mở cả 9 ra xem), app trả lời "không tìm ra".
+- `gate/bench_solve.py`, ảnh thật bị làm hỏng: 6 ảnh, 102/102 đúng (mất nét, kéo vệt, nhiễu, lật gương, kéo sáng, điểm nóng,
+  viền đen, đèn phố, cắt còn 5° tới 1°; sao ngẫu nhiên không lần nào "tìm ra"). Khung từ 2° trở lên 6–36 giây, khung 1–1,5° 44–88 giây.
+- Không có vị trí: cân màu theo sao trong ảnh 006 ra R 0,49 G 0,90 B 1 (theo danh mục: 0,47 0,87 1). Ảnh giả không định vị được chạy
+  tới bước xuất; đã xem trang Chạy và Màu & nền. Siril bị ép lỗi: app tự ghi toạ độ, PCC của Siril nhận.
+- Gate nhanh đạt, có mục kiểm "không có vị trí thì dự án vẫn đi tiếp".
 
 PENDING:
-- Khung hẹp hơn 1,3° khi không biết tiêu cự: chưa thử. Giới hạn 120 giây tính cho từng cỡ khung, không phải cả lượt dò.
-- `siril` báo cân màu của ảnh 024 và 009 "imprecise" (nền còn lệch màu); chưa chấm màu trên ảnh hoàn thiện.
-- Mở cùng một dự án trong app khi dòng lệnh đang chạy nó: hai bên ghi đè nhau và báo lỗi giả (gặp ở 076 lúc 09:58). App chưa khoá.
+- Màu mốc `starcolor.REF` lấy từ 7 stack; có thể lệch khoảng 10–15 % so với danh mục ở vùng nhiều bụi.
+- Khung hẹp dưới 1° khi không biết gì: có thử trong code nhưng chưa có ảnh thật để kiểm. Máy không có danh mục Gaia của Siril
+  thì không tự dò được, đi thẳng sang cân màu theo sao trong ảnh.
+- Siril báo cân màu của 024 và 009 "imprecise"; chưa chấm màu trên ảnh hoàn thiện.
 
 ## Sửa độ bền, kiểu "Nền tối", tên SkyRadar Astro Studio (Claude, 2026-12-19, đã gộp vào main từ fix/do-ben)
 

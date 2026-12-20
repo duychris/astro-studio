@@ -884,7 +884,7 @@ class MainWindow(QMainWindow):
         self.r_err_text = label('', 'bannerText', wrap=True)
         self.r_err_text.setMinimumWidth(1)          # one long word must not push the page out of the panel
         eh.addWidget(self.r_err_text)
-        self.r_fix = QWidget()                      # only when the star-finding step failed
+        self.r_fix = QWidget()                      # only when the star-finding step found nothing
         self.r_fix.setObjectName('plain')
         rh = QHBoxLayout(self.r_fix)
         rh.setContentsMargins(0, 4, 0, 0)
@@ -1834,6 +1834,7 @@ class MainWindow(QMainWindow):
         self.r_list.setRowCount(0)
         self._run_row = None
         err, solve = '', False
+        lost = (self._art('solve') or {}).get('meta', {}).get('solved') is False     # the run went on without the position
         for sid, s, sec, e in rows:
             r = self.r_list.rowCount()
             self.r_list.insertRow(r)
@@ -1841,6 +1842,8 @@ class MainWindow(QMainWindow):
             word = {'done': '✓ xong', 'FAILED': '✕ lỗi', 'stale': '● cần chạy lại', 'todo': '○ chưa chạy'}[s]
             if s == 'done' and self.proj.data['pipeline'][r].get('params', {}).get('off'):
                 word = '– đã tắt'
+            if s == 'done' and lost and sid[3:] == 'solve':
+                s, word = 'stale', '! bỏ qua'
             if self.proc and sid == getattr(self, '_running_sid', None):
                 word = '◐ đang chạy'
                 self._run_row = r
@@ -1852,6 +1855,12 @@ class MainWindow(QMainWindow):
                 solve = sid[3:] == 'solve'
                 err = f'{STAGE_NAMES.get(sid[3:], sid)} bị lỗi: {_plain_error(e)}' + ('' if solve else
                       '\nSửa nguyên nhân rồi bấm "Chạy tất cả": các bước đã xong được giữ, app chạy tiếp từ bước lỗi.')
+        _set_prop(self.r_err, 'mild', lost and not err)
+        _set_prop(self.r_err_text, 'mild', lost and not err)
+        if lost and not err:
+            solve = True
+            err = ('Chưa định vị được sao trong ảnh này. App vẫn chạy tiếp và cân màu theo các sao trong ảnh. '
+                   'Muốn màu chuẩn hơn: nhập tên đối tượng rồi bấm "Định vị lại".')
         self.r_err_text.setText(err)
         self.r_fix.setVisible(solve)
         QTimer.singleShot(0, self._fit_panel)
@@ -2164,14 +2173,17 @@ class MainWindow(QMainWindow):
         art = self._art('spcc') or self._art('solve') or {}
         meta = art.get('meta') or {}
         bits = []
-        if meta.get('ra') is not None:
+        if meta.get('ra') is not None and meta.get('solved') is not False:
             bits.append(f"Tâm ảnh RA {meta['ra']:.3f}°, Dec {meta['dec']:.3f}°")
         if meta.get('sensor'):
             bits.append(f"Cảm biến {meta['sensor']}, bộ lọc {meta.get('spcc_filter') or meta.get('filter') or '—'}")
         st = {sid[3:]: s for sid, s, *_ in self.proj.status()}
-        bits.append('Định vị sao: ' + {'done': '✓ thành công', 'FAILED': '✕ lỗi'}.get(st.get('solve'), '○ chưa chạy'))
-        pcc = meta.get('color_method', 'spcc' if meta.get('sensor') else 'pcc') == 'pcc'
-        bits.append(f"Cân màu theo {'màu sao (PCC)' if pcc else 'phổ sao (SPCC)'}: " + {'done': '✓ đã áp dụng', 'FAILED': '✕ lỗi'}.get(st.get('spcc'), '○ chưa chạy'))
+        lost = meta.get('solved') is False
+        bits.append('Định vị sao: ' + {'done': '! không định vị được, đã bỏ qua' if lost else '✓ thành công', 'FAILED': '✕ lỗi'}.get(st.get('solve'), '○ chưa chạy'))
+        how = meta.get('color_method', 'stars' if lost else 'spcc' if meta.get('sensor') else 'pcc')
+        bits.append({'pcc': 'Cân màu theo màu sao (PCC): ', 'stars': 'Cân màu theo sao trong ảnh: ',
+                     'sky': 'Cân màu theo nền trời: ', 'none': 'Ảnh đơn sắc, không cân màu: '}.get(
+                         how, 'Cân màu theo phổ sao (SPCC): ') + {'done': '✓ đã áp dụng', 'FAILED': '✕ lỗi'}.get(st.get('spcc'), '○ chưa chạy'))
         self.c_info.setText('\n'.join(bits))
 
     def _bge_method_changed(self, _=None):
@@ -2529,6 +2541,13 @@ def _qimage_rgb(img):
     ptr.setsize(im.sizeInBytes())
     a = np.frombuffer(ptr, np.uint8).reshape(im.height(), im.bytesPerLine())[:, :im.width() * 3]
     return a.reshape(im.height(), im.width(), 3).astype(np.float32) / 255
+
+
+def _set_prop(w, name, value):
+    """A property the stylesheet looks at; Qt re-reads the style only when told to"""
+    w.setProperty(name, bool(value))
+    w.style().unpolish(w)
+    w.style().polish(w)
 
 
 def _plain_error(e):

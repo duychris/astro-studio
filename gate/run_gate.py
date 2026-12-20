@@ -15,6 +15,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from astropy.io import fits
 
 GATE = Path(__file__).resolve().parent
 ROOT = GATE.parent
@@ -70,11 +71,11 @@ def rules():
     check('the tool check lists every tool', len(tools.check(tools.load())) == len(tools.DEFAULTS))
 
     class NoSpectra:
-        def __init__(self, why):
-            self.why = why
+        def __init__(self, why, refuse='spcc'):
+            self.why, self.refuse = why, refuse
 
         def run(self, work, cmds, **_):
-            if cmds[1].startswith('spcc'):
+            if cmds[1].startswith(self.refuse):
                 raise siril.SirilError(self.why)
             (Path(work) / 'pcc.fits').write_bytes(b'')
 
@@ -86,7 +87,26 @@ def rules():
             except siril.SirilError:
                 return 'error'
     check('no star spectra for this sky region: PCC instead', colour('log: Chunk file not found: x_13.dat') == 'pcc')
-    check('any other colour failure is still reported', colour('log: not enough stars') == 'error')
+    # finding the place in the sky may fail, the project may not: colours then come from the picture's own stars
+    with tempfile.TemporaryDirectory() as d:
+        c = stages.Context(root=Path(d), work=Path(d), tools={}, siril=NoSpectra('log: failed', ('spcc', 'pcc', 'platesolve')),
+                           log=lambda *_: None)
+        g = np.random.default_rng(3)
+        for name, n_star in (('stars', 60), ('empty', 0)):
+            im = np.zeros((700, 1000), np.float32)
+            im[g.integers(20, 680, n_star), g.integers(20, 980, n_star)] = g.uniform(1, 8, n_star)
+            im = cv2.GaussianBlur(im, (0, 0), 1.6)[None] * np.array([1.8, 1.0, 0.6], np.float32)[:, None, None]
+            im = im + np.array([.03, .02, .025])[:, None, None] + g.normal(0, 3e-4, (3, 700, 1000))
+            fits.writeto(Path(d) / f'{name}.fits', im.astype(np.float32), overwrite=True)
+            a = stages.st_solve(c, {}, {'linear': str(Path(d) / f'{name}.fits'), 'meta': {}})
+            b = stages.st_spcc(c, {}, a)
+            o = fits.getdata(b['linear'], memmap=False)
+            sky = np.median(o, (1, 2))
+            ok = a['meta']['solved'] is False and np.ptp(sky) < 1e-3 * sky.mean() + 1e-5
+            if n_star:
+                q = (o - sky[:, None, None])[:, im.sum(0) > 0.3].mean(1)
+                ok = ok and abs(q[0] / q[1] / 1.07 - 1) < 0.06 and abs(q[2] / q[1] / 0.9 - 1) < 0.06
+            check(f'no position in the sky ({name}): the project goes on, with neutral colours', ok, b['meta'].get('color_method'))
     # the 'clean' look on a synthetic noisy sky with a red nebula and stars
     rng = np.random.default_rng(1)
     yy, xx = np.mgrid[:600, :900]
@@ -108,13 +128,14 @@ def rules():
     cat = tools.load().get('gaia_astro_catalog')
     if cat and Path(cat).exists():
         w, h, f = 1800, 1200, 900 / np.tan(np.radians(15))
-        stars = blindsolve.star_list(cat, 600)
+        sky_ = blindsolve.Sky(cat)
+        stars = sky_.stars(600)
         c = blindsolve._unit(np.array([1.9]), np.array([-0.6]))[0]
         u = np.cross(c, [0.3, 0.1, 1.0]) / np.linalg.norm(np.cross(c, [0.3, 0.1, 1.0]))
-        q = stars[0] @ np.stack([u, np.cross(c, u), c], 1)
+        q = stars.v @ np.stack([u, np.cross(c, u), c], 1)
         front = q[:, 2] > 0.5
         xy = np.stack([q[front, 0] / q[front, 2] * f + 899.5, 599.5 - q[front, 1] / q[front, 2] * f], 1)
-        xy = xy[np.argsort(~stars[1][front], kind='stable')]
+        xy = xy[np.argsort(stars.rank[front], kind='stable')]
         xy = xy[((xy > 0) & (xy < [w, h])).all(1)] + rng.normal(0, .3, (int(((xy > 0) & (xy < [w, h])).all(1).sum()), 2))
         r = blindsolve.locate(xy[rng.random(len(xy)) > .2], w, h, f * 1.04, stars) or {'ra': 0, 'dec': 0}
         check('a picture without coordinates is found by its stars', abs(r['ra'] - np.degrees(1.9)) < 0.3 and

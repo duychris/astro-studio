@@ -45,6 +45,8 @@ QMainWindow, #stepRail {{ background: {C['bg.window']}; }}
 #value {{ color: {C['label2']}; font-size: 12px; }}
 #banner {{ background: #3A2624; border: 1px solid {C['err']}; border-radius: 8px; padding: 8px 12px; }}
 #bannerText {{ color: {C['err']}; }}
+#banner[mild="true"] {{ background: #332D1E; border-color: {C['warn']}; }}
+#bannerText[mild="true"] {{ color: {C['warn']}; }}
 QPushButton {{ background: {C['bg.control']}; border: 1px solid #4A4A4A; border-radius: 4px;
               min-height: 26px; padding: 0 12px; }}
 QPushButton:hover {{ background: {C['bg.hover']}; }}

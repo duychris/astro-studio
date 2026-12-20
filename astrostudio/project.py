@@ -16,6 +16,21 @@ from . import tools
 from .siril import Siril
 
 
+def _lock(fh):
+    """Takes the lock of an open file; Windows and Linux free it when the process ends, however it ends."""
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
 class Project:
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -90,6 +105,15 @@ class Project:
 
     # ---------- run
     def run(self, start=None, until=None, force=False):
+        """False when a stage failed, or when another window or command is running this project: two runs at once would
+        overwrite each other's files and report errors that are none."""
+        with open(self.root / 'run.lock', 'a+') as fh:
+            if not _lock(fh):
+                self.log('!! Dự án này đang chạy ở cửa sổ khác. Chờ nó xong rồi chạy lại.')
+                return False
+            return self._run(start, until, force)
+
+    def _run(self, start, until, force):
         cfg = tools.load()
         siril = Siril(cfg.get('siril_cli'), log=self.log, cfg=cfg)
         keys = self.keys()

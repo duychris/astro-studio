@@ -593,22 +593,31 @@ def _dms(deg):
 @stage('solve', version=1)
 def st_solve(ctx, p, art):
     src = _need(art, 'linear', 'solve')
+    fits.getheader(src)                                # a missing or broken input is an error of its own
     meta = dict(art.get('meta', {}))
     if p.get('target') and p['target'] != meta.get('target'):       # named after a failed solve: that name wins
         meta = {k: v for k, v in meta.items() if k not in ('ra', 'dec')}
         meta['target'] = p['target']
     meta.update({k: p[k] for k in ('ra', 'dec', 'focal', 'pixelsize') if k in p})
-    out = solve_image(ctx, src, p, meta, 'solved')
-    h = fits.getheader(out)
-    if 'CRVAL1' not in h and 'PC1_1' not in h and 'CD1_1' not in h:
-        raise RuntimeError('plate solve wrote no WCS')
-    return {'linear': out, 'meta': meta}
+    meta.pop('solved', None)
+    found = dict(meta)
+    try:
+        out = solve_image(ctx, src, p, found, 'solved')
+        h = fits.getheader(out)
+        if 'CRVAL1' not in h and 'PC1_1' not in h and 'CD1_1' not in h:
+            raise RuntimeError('plate solve wrote no WCS')
+        return {'linear': out, 'meta': found}
+    except Exception as e:  # noqa: BLE001 - only the colour step wants the position, and it has another way: never stop here
+        ctx.log(f'   ! không định vị được sao: {e}')
+        ctx.log('   app vẫn chạy tiếp: bước cân màu sẽ dựa vào các sao trong ảnh, không cần vị trí')
+        return {'linear': src, 'meta': {**meta, 'solved': False, 'solve_error': str(e)[:600]}}
 
 
-def solve_image(ctx, src, p, meta, out_name):
+def solve_image(ctx, src, p, meta, out_name, exact=False):
     """Siril's plate solve; returns the solved file. Siril needs to know roughly where the picture points and its scale:
     from the target name, the file, or else blindsolve.py. Fills meta ra/dec, and focal / pixelsize when they were
-    missing or off."""
+    missing or off. When Siril cannot finish the job, the coordinates blindsolve.py measured are written instead (about
+    a pixel or two), unless `exact` is asked for: good enough for the colours, not for stacking."""
     h = fits.getheader(src)
     scaled = bool(meta.get('focal') and meta.get('pixelsize'))
     _place_of_target(p, meta)
@@ -628,8 +637,7 @@ def solve_image(ctx, src, p, meta, out_name):
     if not hit:
         if err:
             raise err
-        raise RuntimeError('app không tự dò ra ảnh chụp vùng trời nào. Nhập tên đối tượng (vd. M42) vào ô bên dưới rồi bấm '
-                           'Định vị lại. Nếu vẫn không được: ảnh có thể quá ít sao, hoặc sao bị kéo vệt')
+        raise RuntimeError('app không tự dò ra ảnh chụp vùng trời nào: ảnh có thể quá ít sao, hoặc sao bị kéo vệt dài')
     if 'ra' in meta:
         a, b = (_vec(x['ra'], x['dec']) for x in (meta, hit))
         off = float(np.degrees(np.arccos(np.clip(a @ b, -1, 1))))
@@ -639,11 +647,53 @@ def solve_image(ctx, src, p, meta, out_name):
     meta['ra'], meta['dec'] = hit['ra'], hit['dec']
     _scale_from_stars(ctx, meta, hit['f'], max(h['NAXIS1'], h['NAXIS2']))
     cmd = 'platesolve ' + ' '.join(platesolve_args(ctx, {k: v for k, v in p.items() if k != 'coords'}, meta))
-    if hit['fov'] > 12:
-        # wide lens: Siril's default distortion model (order 3) bent the 39 deg Cygnus frame 26 px off its stars, order 2
-        # stays within about 2 px. Orders 4 and 5 are no better: Siril may drop the model and still write a SIP header
-        cmd += ' -order=2'
-    return _siril_image(ctx, src, [cmd], out_name)
+    # wide lens: Siril's default distortion model (order 3) bent the 39 deg Cygnus frame 26 px off its stars, order 2 stays
+    # within about 2 px. Orders 4 and 5 are no better: Siril may drop the model and still write a SIP header
+    tries = [' -order=2', ' -order=1'] if hit['fov'] > 12 else ['', ' -order=1']
+    for extra in tries:
+        try:
+            out = _siril_image(ctx, src, [cmd + extra], out_name)
+        except (SirilError, RuntimeError) as e:
+            err = e
+            continue
+        off = _centre_off(out, hit)
+        if off < 0.1 * hit['fov']:
+            return out
+        ctx.log(f'   ! Siril đặt tâm ảnh lệch {off:.1f}° so với hình sao: bỏ kết quả đó')
+    if exact or 'wcs' not in hit:
+        raise err or RuntimeError('Siril không định vị được ảnh này')
+    ctx.log(f"   Siril không định vị được: app ghi toạ độ tự đo ({hit['matched']} sao, sai số {hit['rms']:.1f} px)")
+    return _write_wcs(ctx, src, hit['wcs'], out_name)
+
+
+_WCS_KEYS = re.compile(r'(WCSAXES|CTYPE\d|CUNIT\d|CRPIX\d|CRVAL\d|CDELT\d|CROTA\d|CD\d_\d|PC\d_\d|PV\d_\d+|LONPOLE|LATPOLE|'
+                       r'(A|B|AP|BP)_(ORDER|DMAX|\d_\d)|RADESYS|EQUINOX|PLTSOLVD)$')
+
+
+def _centre_off(path, hit):
+    """Degrees between a solved file's centre and the one measured on the stars"""
+    from astropy.wcs import WCS
+    h = fits.getheader(path)
+    h = fits.Header([c for c in h.cards if not re.match(r'(A|B|AP|BP)_', c.keyword)])
+    for k in ('CTYPE1', 'CTYPE2'):
+        h[k] = str(h[k]).replace('-SIP', '')
+    ra, dec = WCS(h, naxis=2).all_pix2world([[(h['NAXIS1'] - 1) / 2, (h['NAXIS2'] - 1) / 2]], 0)[0]
+    return float(np.degrees(np.arccos(np.clip(_vec(ra, dec) @ _vec(hit['ra'], hit['dec']), -1, 1))))
+
+
+def _write_wcs(ctx, src, w, out_name):
+    out = ctx.work / f'{out_name}.fits'
+    with fits.open(src) as f:
+        h, d = f[0].header.copy(), f[0].data
+        for k in [k for k in h if _WCS_KEYS.match(k)]:
+            del h[k]
+        h['CTYPE1'], h['CTYPE2'], h['CUNIT1'], h['CUNIT2'] = 'RA---TAN', 'DEC--TAN', 'deg', 'deg'
+        h['CRVAL1'], h['CRVAL2'] = w['crval']
+        h['CRPIX1'], h['CRPIX2'] = w['crpix'][0] + 1, w['crpix'][1] + 1
+        (h['CD1_1'], h['CD1_2']), (h['CD2_1'], h['CD2_2']) = w['cd']
+        h['RADESYS'], h['EQUINOX'] = 'ICRS', 2000.0
+        fits.writeto(out, d, h, overwrite=True)
+    return str(out)
 
 
 def _vec(ra, dec):
@@ -717,6 +767,9 @@ def platesolve_args(ctx, p, meta):
 def st_spcc(ctx, p, art):
     src = _need(art, 'linear', 'spcc')
     meta = art.get('meta', {})
+    if meta.get('solved') is False:
+        ctx.log('   ảnh chưa định vị được: cân màu theo các sao trong ảnh, không dùng danh mục')
+        return _star_balance(ctx, src, meta)
     sensor = p.get('sensor') or meta.get('sensor')
     if not sensor:
         # camera not in Siril's SPCC sensor list: photometric calibration against Gaia star colours instead
@@ -731,15 +784,32 @@ def st_spcc(ctx, p, art):
         return {'linear': _siril_image(ctx, src, [cmd], 'spcc'), 'meta': {**meta, 'color_method': 'spcc'}}
     except SirilError as e:
         # the star spectra come in 48 sky regions, often only partly installed; the star colours cover the whole sky
-        if 'Chunk file not found' not in str(e):
-            raise
-        ctx.log('   ! máy chưa có dữ liệu phổ sao (SPCC) cho vùng trời này: cân màu bằng màu sao (PCC)')
+        ctx.log('   ! máy chưa có dữ liệu phổ sao (SPCC) cho vùng trời này: cân màu bằng màu sao (PCC)'
+                if 'Chunk file not found' in str(e) else f'   ! cân màu theo phổ sao (SPCC) không chạy được, thử màu sao (PCC): {e}')
         return _pcc(ctx, src, p, meta)
 
 
 def _pcc(ctx, src, p, meta):
-    return {'linear': _siril_image(ctx, src, [f"pcc -catalog={p.get('catalog', 'localgaia')}"], 'pcc'),
-            'meta': {**meta, 'color_method': 'pcc'}}
+    try:
+        return {'linear': _siril_image(ctx, src, [f"pcc -catalog={p.get('catalog', 'localgaia')}"], 'pcc'),
+                'meta': {**meta, 'color_method': 'pcc'}}
+    except SirilError as e:
+        ctx.log(f'   ! cân màu theo danh mục không chạy được: {e}')
+        ctx.log('   app cân màu theo các sao trong ảnh')
+        return _star_balance(ctx, src, meta)
+
+
+def _star_balance(ctx, src, meta):
+    """The way out that needs neither position nor catalogue (starcolor.py)"""
+    from . import starcolor
+    with fits.open(src) as f:
+        d, h = np.nan_to_num(f[0].data.astype(np.float32)), f[0].header.copy()
+    if d.ndim != 3 or d.shape[0] != 3:
+        return {'linear': src, 'meta': {**meta, 'color_method': 'none'}}
+    img, gains = starcolor.balance(np.moveaxis(d, 0, -1), ctx.log)
+    out = ctx.work / 'stars.fits'
+    fits.writeto(out, np.moveaxis(img, -1, 0), h, overwrite=True)
+    return {'linear': str(out), 'meta': {**meta, 'color_method': 'stars' if gains is not None else 'sky'}}
 
 
 def _cc_device(device):

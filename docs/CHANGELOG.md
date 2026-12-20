@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-20 (Claude, định vị sao chắc hơn; hỏng bước này app vẫn chạy tiếp)
+
+- Không định vị được sao thì dự án không dừng nữa: app cân màu theo chính các sao trong ảnh (`starcolor.py`) rồi chạy tới ảnh
+  hoàn thiện. Trang Chạy nhắc bằng ô màu vàng, có chỗ nhập tên đối tượng để định vị lại. SPCC và PCC cùng hỏng cũng đi lối này.
+- Siril chịu thua dù app đã biết vị trí: app tự ghi toạ độ đo được. Siril đặt tâm lệch hẳn so với hình sao: bỏ kết quả đó.
+- `blindsolve.py` viết lại: nhanh hơn khoảng 10 lần ở khung hẹp; nhận được sao mờ nét, sao kéo vệt, ảnh đã kéo sáng, ảnh lật gương,
+  điểm nóng, viền đen; thử khung từ 0,5° tới 50°; dừng hẳn sau khoảng 2,5 phút.
+- Một dự án chỉ chạy được ở một nơi tại một lúc (`run.lock`); trước đây hai nơi chạy chung thì ghi đè nhau và báo lỗi giả.
+- Thêm `gate/bench_solve.py`: làm hỏng ảnh thật theo nhiều kiểu rồi đếm số lần định vị đúng.
+
 ## 2026-12-20 (Claude, định vị sao khi ảnh không ghi tiêu cự)
 
 - TIFF từ DeepSkyStacker không ghi tiêu cự, kích thước pixel hay toạ độ nên bước định vị luôn lỗi, kể cả khi đã nhập tên đối
