@@ -165,6 +165,12 @@ class Project:
         self.log(f'== finished in {time.time() - t_all:.1f}s')
         return True
 
+    def missing(self):
+        """Stages that were finished with these very params, but whose files are gone (cache folder emptied)."""
+        return {self.stage_id(i) for i, k in enumerate(self.keys())
+                if (r := self.data['state'].get(self.stage_id(i), {})).get('status') == 'done' and r.get('key') == k
+                and not self._valid(self.stage_id(i), k)}
+
     def status(self):
         keys = self.keys()
         rows = []

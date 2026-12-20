@@ -114,17 +114,22 @@ def ha_colour(hue):
     return c
 
 
+def adjust_ha(ha, p):
+    return ha[..., None] * (gain(p.get('ha_gain')) * ha_colour(p.get('ha_hue')))
+
+
+def adjust_rgb(rgb, p):
+    return rgb * gain(p.get('rgb_gain'), top=2.0)        # RGB is the whole object: x2 is plenty
+
+
 def apply(full, sl, p, ref, scale=1.0, parts=None):
     """Rebuild full and starless with the Ha and RGB parts changed; the star layer (full - starless) is kept.
-    parts: dict to receive the changed layers for display."""
+    parts: dict to receive the weight of the RGB part."""
     ha, rgb = split(sl, ref, local=bool(p.get('ha_local')), scale=scale, cut=float(p.get('ha_cut') or 1.0))
-    gh, gc = gain(p.get('ha_gain')), gain(p.get('rgb_gain'), top=2.0)   # RGB is the whole object: x2 is plenty
-    ha_new = ha[..., None] * (gh * ha_colour(p.get('ha_hue')))
-    rgb_new = rgb * gc
+    ha_new, rgb_new = adjust_ha(ha, p), adjust_rgb(rgb, p)
     delta = (ha_new - ha[..., None] * H_ALPHA) + (rgb_new - rgb)
     if parts is not None:
-        parts.update(ha=ha_new, rgb=rgb_new, b=np.asarray(ref['b'], np.float32),
-                     w_rgb=rgb_share(rgb_new, ha_new, ref, scale))
+        parts['w_rgb'] = rgb_share(rgb_new, ha_new, ref, scale)
     return full + delta, sl + delta
 
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-20 (Claude, rà soát giao diện: thanh trượt theo lớp)
+
+- Trang Hoàn thiện: chọn lớp (Ảnh / Ha / RGB / Nền / Sao) thì ngay dưới chỉ còn các thanh của lớp đó, ảnh hiện riêng lớp đó.
+  Bỏ tích "Chỉ hiện lớp này" để thấy cả ảnh trong lúc kéo. Lớp đã chỉnh có dấu chấm. Nút Hoàn tác, Về mặc định, Render luôn nằm ở đáy.
+- Thanh trượt viết lại: bấm đâu tới đó, ảnh đổi theo ngay khi đang kéo, lăn chuột chỉ cuộn trang, thanh hai chiều tô màu từ giữa,
+  giá trị đã đổi có màu nhấn, vạch mặc định và nhấp đúp về đúng giá trị của kiểu ảnh (trước đây 13 thanh về số nhỏ nhất).
+- Hoàn tác / Làm lại (Ctrl+Z, Ctrl+Y). Rời trang hay xuất ảnh không còn mất chỉnh sửa; Ctrl+R từ trang khác không còn ghi đè kiểu ảnh.
+- Lớp Ha và RGB phản hồi khoảng 0,2 giây (trước 2,4). Thanh chậm hiện bản nhanh khi đang kéo, dừng tay thì dựng bản nét.
+- Thu nhỏ sao: nay thấy được ở bản xem trước, co theo cỡ ảnh, nên kết quả khác trước nếu đang dùng thanh này. Tương phản âm nhẹ tay
+  hơn; màu nằm giữa hai dải màu tinh vân không còn bị bỏ sót; Kéo giãn đối tượng chỉ tới 0,6 (cao hơn làm hỏng hoặc sập bước).
+- Mất tệp trung gian: app nói rõ, hiện ảnh đã xuất và khoá thanh trượt, thay vì để kéo mà ảnh không đổi.
+- Lỗi lặt vặt trong giao diện không còn làm app tắt ngang: ghi vào Nhật ký rồi chạy tiếp. Đóng app khi đang chạy thì hỏi lại.
+- Ảnh ở giá trị mặc định không đổi (M31, Orion lệch 0). Gate thêm 5 mục kiểm thanh trượt.
+
 ## 2026-12-20 (Claude, định vị sao chắc hơn; hỏng bước này app vẫn chạy tiếp)
 
 - Không định vị được sao thì dự án không dừng nữa: app cân màu theo chính các sao trong ảnh (`starcolor.py`) rồi chạy tới ảnh

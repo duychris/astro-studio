@@ -1,5 +1,6 @@
 """Fast finishing preview: the finish step on a downsized copy, with pixel radii scaled and the black
 point taken from the full-size image, so slider moves render in about a second."""
+import copy
 import json
 import time
 
@@ -30,10 +31,34 @@ class FinishPreview:
         self.full, self.scale = _shrink(full, width)
         self.sl, _ = _shrink(sl, width)
         self._big = (full, sl)        # kept until the Ha / RGB reference is measured on the full-size pair
+        self._stars = self._star_pixels(full, sl)
         self.ha_ref = None
-        self._clean = None
+        self._clean = self._quick = self._core_key = self._split_key = self._big_last = None
         self.width = width
         self.last_ms = 0
+
+    @staticmethod
+    def _star_pixels(full, sl):
+        """The pixels StarNet took a star from (a few % of the image), to tell big stars from small ones at full size:
+        on the small copy both are one pixel wide."""
+        d = (full - sl).max(2)
+        x = d[::4, ::4]
+        med = float(np.median(x))
+        idx = np.flatnonzero(d > med + 8 * float(np.median(np.abs(x - med))) + 1e-6)
+        return d.shape, idx, full.reshape(-1, 3)[idx], sl.reshape(-1, 3)[idx]
+
+    def _big_stars(self, core):
+        shape, idx, f, b = self._stars
+        if 'star_off' in core:                             # the 'clean' look
+            ls = finishing._asinh((f - b).max(1) - core['star_off'], core['star_k'], 0.0) ** 1.1
+        else:
+            fs, ss = (finishing._asinh(x, core['star_k'], core['bp']) for x in (f, b))
+            ls = np.clip(1 - (1 - fs) / np.clip(1 - ss, 1e-4, None), 0, 1).max(1)
+            ls = (ls - core['star_toe']) / (1 - core['star_toe'])
+        on = np.zeros(shape[0] * shape[1], np.uint8)
+        on[idx] = ls > 0.25
+        big = finishing.big_stars(on.reshape(shape))
+        return (cv2.resize(big.astype(np.float32), self.full.shape[1::-1], interpolation=cv2.INTER_AREA) > 0.02).astype(np.uint8)
 
     def ensure_ref(self):
         """Star colour, sky pedestal and noise for the Ha / RGB split: measured on the full-size images, like the
@@ -63,23 +88,68 @@ class FinishPreview:
         p['scale'] = self.scale
         pair = self._clean_pair() if p.get('look') == 'clean' else (self.full, self.sl)
         p['anchor'] = self.anchor
-        p['layers'] = view in ('ha', 'rgb')
-        if components.active(p) or p['layers']:
+        if view in ('ha', 'rgb'):
+            y = self._crop(self._layer(p, view, pair[1]))
+            self.last_ms = int((time.time() - t0) * 1000)
+            return y, y
+        if components.active(p):
             p['ha_ref'] = self.ensure_ref()
-        key = json.dumps({k: v for k, v in p.items() if k not in finishing.POST_KEYS and k != 'anchor'}, sort_keys=True, default=str)
-        if key != getattr(self, '_core_key', None):
+        key = self._key(p)
+        if key != self._core_key:
             self._core = finishing.finish_core(*pair, p, log=lambda *_: None)
             self._core_key = key
+            if self._stars is None:                        # the quick copy: same stars as on the main one
+                if self._big_last is not None:
+                    self._core['big_stars'] = self._big_last
+            elif self.scale < 1:
+                self._core['big_stars'] = self._big_last = self._big_stars(self._core)
         lay = {}
         final, neb = finishing.post(self._core, p, log=lambda *_: None, layers=lay)
-        if view in ('ha', 'rgb'):
-            final = finishing.part_view(self._core, view)
-        elif view == 'sky':
+        if view == 'sky':
             final = finishing.sky_view(final, self._core)
         elif view == 'stars':
             final = lay['stars']
         self.last_ms = int((time.time() - t0) * 1000)
         return self._crop(final), self._crop(neb)
+
+    @staticmethod
+    def _key(p):
+        return json.dumps({k: v for k, v in p.items() if k not in finishing.POST_KEYS and k != 'anchor'}, sort_keys=True, default=str)
+
+    def _layer(self, p, view, sl):
+        """The Ha or RGB part alone. The split is kept, so its sliders only scale it."""
+        ref = self.ensure_ref()
+        key = (p.get('look') == 'clean', bool(p.get('ha_local')), float(p.get('ha_cut') or 1.0))
+        if key != self._split_key:
+            self._split = components.split(sl, ref, local=key[1], scale=self.scale, cut=key[2])
+            self._split_key = key
+        part = components.adjust_ha(self._split[0], p) if view == 'ha' else components.adjust_rgb(self._split[1], p)
+        return finishing.part_view(part, ref, p, self.anchor, float(p.get('rgb_sat') or 0) if view == 'rgb' else 0.0)
+
+    def slow(self, params, view='final'):
+        """does this need the first half again (about 2 s)?"""
+        if view in ('ha', 'rgb'):
+            return False
+        p = {**params, 'scale': self.scale}
+        if components.active(p):
+            p['ha_ref'] = self.ha_ref
+        return self._key(p) != self._core_key
+
+    def quick(self, params, view='final'):
+        """The same picture at half the size, a quarter of the work: shown while a slow slider is moving."""
+        if self._quick is None:
+            q = self._quick = copy.copy(self)
+            size = (max(1, self.full.shape[1] // 2), max(1, self.full.shape[0] // 2))
+            q.full, q.sl = (cv2.resize(x, size, interpolation=cv2.INTER_NEAREST) for x in (self.full, self.sl))
+            q._clean = [cv2.resize(x, size, interpolation=cv2.INTER_AREA) for x in self._clean_pair()]
+            q.scale, q._stars, q._big, q._quick = self.scale / 2, None, None, None
+            q._core_key = q._split_key = None
+        q = self._quick
+        q.ha_ref = self.ensure_ref() if components.active(params) else self.ha_ref
+        q._big_last = None if self._big_last is None else cv2.resize(self._big_last, q.full.shape[1::-1], interpolation=cv2.INTER_NEAREST)
+        out = q.render(params, view)
+        self.last_ms = q.last_ms
+        return out
 
     def _crop(self, a):
         for c in self.crops:
@@ -114,6 +184,7 @@ class PanoPreview:
         self.last_ms = 0
 
     ensure_ref = staticmethod(lambda: None)          # nothing to measure ahead of time
+    slow = staticmethod(lambda *_: False)            # fast enough to need no quick copy
     _crop = FinishPreview._crop
     linear_view = FinishPreview.linear_view
 

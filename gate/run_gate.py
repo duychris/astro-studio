@@ -185,6 +185,57 @@ def rules():
     check('pano template', names(t('pano', lights=['a'])) == ['pano', 'denoise', 'pano_finish', 'export'])
 
 
+def sliders(tmp):
+    """The finishing sliders: defaults, extremes, and the preview telling the truth."""
+    from astrostudio.gui import app as gui
+    from astrostudio.preview import FinishPreview
+    rng = np.random.default_rng(3)
+    h, w = 1000, 3000
+    yy, xx = np.mgrid[:h, :w].astype(np.float32)
+    blob = np.exp(-((xx - 1500) ** 2 + (yy - 500) ** 2) / (2 * 160 ** 2))[..., None]
+    sl = (0.01 + blob * np.array([0.05, 0.02, 0.03]) + rng.normal(0, 3e-4, (h, w, 3))).astype(np.float32)
+    dots = np.zeros((h, w), np.float32)
+    dots[rng.integers(10, h - 10, 900), rng.integers(10, w - 10, 900)] = rng.uniform(1, 30, 900)
+    full = sl + cv2.GaussianBlur(dots, (0, 0), 1.8)[..., None] * 0.9
+    quiet = {'log': lambda *_: None}
+    rows = {s[0]: s for s in gui.SLIDERS}
+    out, crash = [], []
+    f2, s2 = full[300:700:2, 1300:1700:2], sl[300:700:2, 1300:1700:2]
+    for name in gui.PRESETS:
+        base = gui.ui_from_params(gui.preset_params(name))
+        out += [(name, k) for k, r in rows.items() if base.get(k) is not None and not r[2] <= base[k] <= r[3]]
+        same = gui.params_from_ui(base)
+        out += [(name, k, 'changed') for k, v in gui.preset_params(name).items() if same.get(k) != v]
+        for k, r in rows.items():
+            for v in r[2:4]:
+                ui = {**base, 'hsl': {'red': [v, v, v]}} if k.startswith('hsl') else {**base, k: v}
+                try:
+                    ok = np.isfinite(finishing.finish(f2, s2, gui.params_from_ui(ui), **quiet)[0]).all()
+                except Exception:  # noqa: BLE001
+                    ok = False
+                if not ok:
+                    crash.append((name, k, v))
+    check('sliders: every preset value is inside its slider and survives it', not out, out or '')
+    check('sliders: no end of any slider breaks the picture', not crash, crash or '')
+    check('sliders: each one belongs to a layer', set(sum(gui.GROUPS.values(), [])) == set(rows))
+    hue = np.arange(0, 360, 0.5)
+    total = sum(finishing._band_weight(hue, b) for b in finishing.HSL_BANDS)
+    check('sliders: no hue is left between two colour bands', np.abs(total - 1).max() < 1e-6)
+    paths = [str(tmp / f'{n}.fits') for n in ('full', 'starless')]
+    for p, a in zip(paths, (full, sl)):
+        imageio.write_fits_rgb(p, a)
+    prev, light = FinishPreview(*paths), {}
+    for v in (0.0, 1.0):
+        p = {**gui.preset_params('clean'), 'star_reduce': v}
+        big = finishing.finish_core(full, sl, p, **quiet)
+        lay = {}
+        finishing.post(big, p, layers=lay, **quiet)
+        light[v] = lay['stars'].mean(), prev.render(p, 'stars')[0].mean()
+    a, b = (light[1.0][i] / light[0.0][i] for i in (0, 1))
+    check('sliders: shrinking stars shows in the preview as in the full render', a < 0.8 and b < 0.8 and abs(a - b) < 0.25,
+          f'star light left: {a:.2f} full, {b:.2f} preview')
+
+
 def chain(tmp, name, ref, limit):
     """Run gate/<name>.json and compare its 16-bit TIF with the approved one (limit in 1/65535 steps)."""
     text = (GATE / f'{name}.json').read_text(encoding='utf-8').replace('{GATE_DATA}', DATA.as_posix())
@@ -201,6 +252,8 @@ def chain(tmp, name, ref, limit):
 
 if __name__ == '__main__':
     rules()
+    with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
+        sliders(Path(d))
     if not (DATA / 'approved').exists():
         print('SKIP  image checks: gate/data/ is not on this computer')
     else:

@@ -14,7 +14,7 @@ import numpy as np
 TOE = 0.575                 # share of the stretched sky level taken off again: sets how dark the sky ends
 CONTRAST = 0.15
 # sliders with nothing to do in this look; the app hides them
-UNUSED = ('black_sigma', 'gal_neutral', 'chroma_in', 'faint_smooth', 'mask_blur', 'mask_pow', 'lc', 'lc_sigma', 'hdr',
+UNUSED = ('black_sigma', 'gal_neutral', 'chroma_in', 'faint_smooth', 'bg_smooth', 'mask_blur', 'mask_pow', 'lc', 'lc_sigma', 'hdr',
           'halo')
 
 
@@ -72,6 +72,12 @@ def measure(full, sl):
             'top': [float(np.percentile(full[..., c], 99.998)) for c in range(3)]}
 
 
+def levels(p, an):
+    """black point below the sky, and the stretch that goes with it"""
+    off = 6 * an['mad']
+    return off, _solve_k(float(np.clip(p['neb_k'], 0.02, 0.9)), off)
+
+
 def core(full, sl, p, an, log=print):
     """an: measure() of the full-size pair, before any slider touched it"""
     s = float(p.get('scale') or 1.0)
@@ -108,8 +114,7 @@ def core(full, sl, p, an, log=print):
         num, den = (cv2.resize(x, size, interpolation=cv2.INTER_AREA) for x in ((lim * w).astype(np.float32), w))
         bg = _blur(num, 5) / _blur(den, 5)
         Y = Y - cv2.resize(bg, (W, H), interpolation=cv2.INTER_CUBIC) * (1 - m)
-    off = 6 * mad                                                            # black point: this far below the sky
-    k = _solve_k(float(np.clip(p['neb_k'], 0.02, 0.9)), off)
+    off, k = levels(p, an)
     toe = TOE * float(np.clip(p['neb_k'], 0.02, 0.9))
     sat = float(p['sat']) * mc + float(p['bg_keep']) * (1 - mc)
     rgb = np.clip(np.clip(Y + off, 1e-7, None)[..., None] + C * sat[..., None], 0, None)
@@ -130,4 +135,4 @@ def core(full, sl, p, an, log=print):
     stars = _tint_back(st, top, _asinh(top, max(2000 * float(p['star_k']), 1.0)) ** 1.1)
     log(f'   clean look: k {k:.0f}, object {float((m > 0.5).mean()) * 100:.1f} % of the frame')
     return {'neb': neb.astype(np.float32), 'stars': stars.astype(np.float32), 'm': m, 'bp': float(med.mean()) - off,
-            'neb_k': k}
+            'neb_k': k, 'star_k': max(2000 * float(p['star_k']), 1.0), 'star_off': 4 * mad}

@@ -1,4 +1,6 @@
 """Design tokens (docs/design-v0.2.md) and the Qt style sheet built from them."""
+from pathlib import Path
+
 from PyQt6.QtGui import QColor, QFont, QPalette
 
 C = {
@@ -9,6 +11,7 @@ C = {
 }
 FONT = 'Segoe UI Variable Text'
 MONO = 'Cascadia Mono'
+ART = Path(__file__).parent.as_posix()        # small arrow and check pictures
 
 
 def font(px=13, weight=QFont.Weight.Normal, family=FONT):
@@ -35,7 +38,7 @@ def apply(app):
 
 QSS = f"""
 QWidget {{ color: {C['label']}; }}
-QMainWindow, #stepRail {{ background: {C['bg.window']}; }}
+QMainWindow, #stepRail, #pane {{ background: {C['bg.window']}; }}
 #panel, #logPanel {{ background: {C['bg.panel']}; }}
 #header {{ background: {C['bg.window']}; border-bottom: 1px solid {C['line']}; }}
 #title {{ font-size: 20px; font-weight: 600; }}
@@ -56,22 +59,32 @@ QPushButton:focus {{ border: 1px solid {C['accent']}; }}
 QPushButton#primary {{ background: {C['accent.fill']}; border: 1px solid {C['accent.fill']}; color: #FFFFFF;
                       font-weight: 600; }}
 QPushButton#primary:hover {{ background: {C['accent.fill.hover']}; }}
-QPushButton#primary:disabled {{ background: #34385A; color: {C['label2']}; }}
+QPushButton#primary:disabled {{ background: #34385A; color: {C['label2']}; border-color: #34385A; }}
 QPushButton#seg {{ border-radius: 0; min-width: 72px; }}
 QPushButton#seg:checked {{ background: {C['bg.hover']}; border-color: {C['accent']}; color: {C['label']}; }}
 QPushButton#seg:!checked {{ color: {C['label2']}; }}
 QLineEdit, QDoubleSpinBox, QSpinBox, QComboBox {{ background: {C['bg.control']}; border: 1px solid #4A4A4A;
               border-radius: 4px; min-height: 26px; padding: 0 6px; selection-background-color: {C['accent.fill']}; }}
 QLineEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus, QComboBox:focus {{ border: 1px solid {C['accent']}; }}
-QDoubleSpinBox {{ font-size: 12px; }}
-QSlider {{ background: transparent; border: none; }}
-QSlider::groove:horizontal {{ height: 4px; background: {C['track']}; border: none; border-radius: 2px; }}
-QSlider::sub-page:horizontal {{ height: 4px; background: {C['accent']}; border: none; border-radius: 2px; }}
-QSlider::add-page:horizontal {{ height: 4px; background: {C['track']}; border: none; border-radius: 2px; }}
-QSlider::handle:horizontal {{ background: {C['label']}; width: 12px; height: 16px; margin: -6px 0; border-radius: 4px; }}
-QSlider::handle:horizontal:hover {{ background: #FFFFFF; }}
-QSlider::handle:horizontal:focus {{ border: 2px solid {C['accent']}; }}
-QCheckBox {{ spacing: 8px; }}
+QDoubleSpinBox[changed="true"] {{ color: {C['accent']}; }}
+QDoubleSpinBox[changed="false"] {{ color: {C['label2']}; }}
+QLineEdit:disabled, QDoubleSpinBox:disabled, QSpinBox:disabled, QComboBox:disabled, QLabel:disabled, QCheckBox:disabled
+              {{ color: {C['label3']}; }}
+QAbstractSpinBox::up-button {{ subcontrol-position: top right; width: 22px; border: none; margin: 2px 2px 0 0; }}
+QAbstractSpinBox::down-button {{ subcontrol-position: bottom right; width: 22px; border: none; margin: 0 2px 2px 0; }}
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {{ background: #4A4A4A; border-radius: 2px; }}
+QAbstractSpinBox::up-arrow {{ image: url("{ART}/arrow_up.png"); width: 9px; height: 9px; }}
+QAbstractSpinBox::down-arrow, QComboBox::down-arrow {{ image: url("{ART}/arrow_down.png"); width: 9px; height: 9px; }}
+QComboBox::drop-down {{ border: none; width: 24px; }}
+QComboBox QAbstractItemView {{ background: {C['bg.control']}; border: 1px solid #4A4A4A; selection-background-color: {C['accent.fill']}; }}
+QCheckBox {{ spacing: 8px; min-height: 24px; }}
+QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid #7A7A7A; border-radius: 3px; background: {C['bg.control']}; }}
+QCheckBox::indicator:hover, QCheckBox::indicator:focus {{ border-color: {C['accent']}; }}
+QCheckBox::indicator:checked {{ background: {C['accent.fill']}; border-color: {C['accent.fill']}; image: url("{ART}/check.png"); }}
+QCheckBox::indicator:disabled {{ border-color: #4A4A4A; }}
+#footer {{ background: {C['bg.window']}; border-top: 1px solid {C['line']}; }}
+QListWidget::item {{ padding: 6px 8px; border-radius: 4px; }}
+QListWidget::item:hover, QListWidget::item:selected {{ background: {C['bg.hover']}; color: {C['label']}; }}
 QTableWidget, QListWidget, QPlainTextEdit {{ background: {C['bg.panel']}; border: none; }}
 QHeaderView::section {{ background: {C['bg.panel']}; color: {C['label2']}; border: none;
               border-bottom: 1px solid {C['line']}; padding: 4px 6px; font-weight: 600; }}
@@ -87,6 +100,9 @@ QMenu::separator {{ height: 1px; background: {C['line']}; margin: 4px 8px; }}
 QToolTip {{ background: {C['bg.control']}; color: {C['label']}; border: 1px solid {C['line']}; padding: 4px; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; }}
 QScrollBar::handle:vertical {{ background: #4A4A4A; border-radius: 4px; min-height: 24px; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; }}
+QScrollBar::handle:horizontal {{ background: #4A4A4A; border-radius: 4px; min-width: 24px; }}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
 QScrollArea {{ border: none; background: transparent; }}
 """

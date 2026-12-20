@@ -1,8 +1,9 @@
 """Reusable widgets: before/after image viewer, RGB histogram strip, labelled slider, step rail."""
 import numpy as np
-from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import (QDoubleSpinBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout,
+                             QWidget)
 
 from .theme import C, font
 
@@ -27,6 +28,7 @@ class ImageViewer(QWidget):
         self.offset = QPointF(0, 0)
         self._drag = None
         self._hold_before = False
+        self.unit = None
         self.empty_text = 'Chưa có ảnh'
         self.brand = None         # (QPixmap, name, slogan): start screen, until a project is open
         self.setMouseTracking(True)
@@ -34,12 +36,17 @@ class ImageViewer(QWidget):
         self.setMinimumSize(320, 240)
         self.setAccessibleName('Ảnh xem trước')
 
-    def set_images(self, after=None, before=None, keep_view=True):
+    def set_images(self, after=None, before=None, keep_view=True, unit=None):
+        """unit: size of this picture / size of the real one; None when it is not known (no % is shown then)"""
+        if keep_view and self.zoom is not None and self.after is not None and after is not None:
+            self.zoom *= self.after.width() / after.width()       # same part, same size, when the full render comes in
+        self.unit = unit
         self.after = after
         self.before = before
         self.show_split = before is not None and self.show_split
         if not keep_view:
             self.zoom = None
+            self.offset = QPointF(0, 0)
         self.update()
 
     def set_split(self, on):
@@ -97,9 +104,10 @@ class ImageViewer(QWidget):
             p.setPen(QColor(C['label2']))
             p.drawText(QRectF(x - 80, 8, 72, 20), Qt.AlignmentFlag.AlignRight, 'Trước')
             p.drawText(QRectF(x + 8, 8, 72, 20), Qt.AlignmentFlag.AlignLeft, 'Sau')
-        p.setFont(font(11))
-        p.setPen(QColor(C['label3']))
-        p.drawText(QRectF(8, self.height() - 22, 200, 18), Qt.AlignmentFlag.AlignLeft, f'{s * 100:.0f}%')
+        if self.unit:
+            p.setFont(font(11))
+            p.setPen(QColor(C['label2']))
+            p.drawText(QRectF(8, self.height() - 22, 200, 18), Qt.AlignmentFlag.AlignLeft, f'{s * self.unit * 100:.0f}%')
 
     def _paint_brand(self, p):
         logo, name, slogan = self.brand
@@ -148,7 +156,7 @@ class ImageViewer(QWidget):
         self.fit()
 
     def wheelEvent(self, e):
-        if self.after is None:
+        if self.after is None or not e.angleDelta().y():
             return
         r, s = self._geom()
         f = 1.25 if e.angleDelta().y() > 0 else 0.8
@@ -222,35 +230,40 @@ class Histogram(QWidget):
 
 
 class SliderRow(QWidget):
-    """Label on top, slider with a tick at the preset default, numeric field on the right.
-    Double-click the slider to return to the default."""
+    """Label and number on one line, slider under them. A slider that has a zero in the middle fills from that zero, the
+    others from the left; a small notch marks the default, and double-click goes back to it."""
     valueChanged = pyqtSignal(str, float)
 
     def __init__(self, key, label, lo, hi, value, default=None, decimals=2, hint=''):
         super().__init__()
-        self.key, self.lo, self.hi = key, lo, hi
+        self.key, self.lo, self.hi, self.decimals = key, lo, hi, decimals
         self.default = value if default is None else default
         self.steps = 1000
+        self.hint = hint
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(2)
+        v.setSpacing(0)
         top = QHBoxLayout()
-        self.lab = QLabel(label + ':')
+        self.lab = QLabel(label)
         top.addWidget(self.lab)
         top.addStretch()
         self.box = QDoubleSpinBox()
         self.box.setRange(lo, hi)
         self.box.setDecimals(decimals)
-        self.box.setSingleStep((hi - lo) / 100)
-        self.box.setFixedWidth(76)
+        self.box.setSingleStep(max((hi - lo) / 100, 10 ** -decimals))
+        self.box.setFixedWidth(64)
+        self.box.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.box.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+        self.box.setKeyboardTracking(False)              # a typed number counts when it is complete (Enter, Tab)
         self.box.setAccessibleName(label)
         top.addWidget(self.box)
         v.addLayout(top)
-        self.sl = _TickSlider(Qt.Orientation.Horizontal)
+        self.sl = _Slider(origin=self._to_pos(0.0) if lo < 0 < hi else 0)
         self.sl.setRange(0, self.steps)
+        self.sl.setSingleStep(self.steps // 100)
+        self.sl.setPageStep(self.steps // 10)
         self.sl.setAccessibleName(label)
-        self.sl.setToolTip(hint or label)
+        self.lab.setBuddy(self.box)
         v.addWidget(self.sl)
         self.sl.valueChanged.connect(self._from_slider)
         self.box.valueChanged.connect(self._from_box)
@@ -262,16 +275,18 @@ class SliderRow(QWidget):
         return int(round((x - self.lo) / (self.hi - self.lo) * self.steps))
 
     def _from_slider(self, pos):
-        x = self.lo + (self.hi - self.lo) * pos / self.steps
+        x = self.default if pos == self.sl.tick else self.lo + (self.hi - self.lo) * pos / self.steps
         self.box.blockSignals(True)
         self.box.setValue(x)
         self.box.blockSignals(False)
+        self._mark()
         self.valueChanged.emit(self.key, self.box.value())
 
     def _from_box(self, x):
         self.sl.blockSignals(True)
         self.sl.setValue(self._to_pos(x))
         self.sl.blockSignals(False)
+        self._mark()
         self.valueChanged.emit(self.key, x)
 
     def set_value(self, x, emit=False):
@@ -281,37 +296,115 @@ class SliderRow(QWidget):
         self.sl.setValue(self._to_pos(float(x)))
         for w in (self.sl, self.box):
             w.blockSignals(False)
+        self._mark()
         if emit:
             self.valueChanged.emit(self.key, self.box.value())
 
     def set_default(self, d):
-        self.default = d
-        self.sl.tick = self._to_pos(d) / self.steps
+        self.default = float(d)
+        self.sl.tick = self._to_pos(d)
+        tip = f'Mặc định {d:.{self.decimals}f}. Nhấp đúp vào thanh để về mặc định.'
+        self.sl.setToolTip(f'{self.hint}\n{tip}' if self.hint else tip)
+        self.lab.setToolTip(self.sl.toolTip())
+        self._mark()
+
+    def is_default(self):
+        return abs(self.box.value() - round(self.default, self.decimals)) < 0.5 * 10 ** -self.decimals
+
+    def _mark(self):
+        """A changed value stands out, so one look down the panel tells what has been moved."""
+        on = not self.is_default()
+        if self.box.property('changed') != on:
+            self.box.setProperty('changed', on)
+            self.box.style().unpolish(self.box)
+            self.box.style().polish(self.box)
         self.sl.update()
 
     def value(self):
         return self.box.value()
 
 
-class _TickSlider(QSlider):
+class _Slider(QSlider):
+    """Press anywhere on the line and the handle goes there and follows; near the default it catches."""
     reset = pyqtSignal()
+    EDGE = 8                                             # half a handle: the line ends where the handle can go
 
-    def __init__(self, o):
-        super().__init__(o)
-        self.tick = None
-        self.setMinimumHeight(20)
+    def __init__(self, origin=0):
+        super().__init__(Qt.Orientation.Horizontal)
+        self.origin, self.tick, self._grab = origin, None, None
+        self.setFixedHeight(22)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
 
-    def paintEvent(self, e):
-        super().paintEvent(e)
-        if self.tick is None:
-            return
+    def _x(self, pos):
+        return self.EDGE + (self.width() - 2 * self.EDGE) * pos / max(1, self.maximum())
+
+    def _pos(self, x):
+        p = int(round((x - self.EDGE) / max(1, self.width() - 2 * self.EDGE) * self.maximum()))
+        if self.tick is not None and abs(self._x(p) - self._x(self.tick)) < 3:
+            return self.tick
+        return min(max(p, 0), self.maximum())
+
+    def paintEvent(self, _):
         p = QPainter(self)
-        p.setPen(QPen(QColor(C['label2']), 1))
-        x = 6 + self.tick * (self.width() - 12)
-        p.drawLine(QPointF(x, self.height() - 4), QPointF(x, self.height()))
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        on, y = self.isEnabled(), self.height() / 2
+        if self.tick is not None:
+            p.setPen(QPen(QColor(C['label3' if on else 'track']), 1))
+            x = round(self._x(self.tick)) + 0.5
+            p.drawLine(QPointF(x, y - 7), QPointF(x, y + 7))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(C['track' if on else 'line']))
+        p.drawRoundedRect(QRectF(self.EDGE - 2, y - 2, self.width() - 2 * self.EDGE + 4, 4), 2, 2)
+        x, x0 = self._x(self.value()), self._x(self.origin)
+        if on and abs(x - x0) > 0.5:
+            p.setBrush(QColor(C['accent']))
+            p.drawRect(QRectF(min(x, x0), y - 2, abs(x - x0), 4))
+        if self.hasFocus() and on:
+            p.setBrush(QColor(C['bg.window']))
+            p.setPen(QPen(QColor(C['accent']), 2))
+            p.drawEllipse(QPointF(x, y), 9.0, 9.0)
+            p.setPen(Qt.PenStyle.NoPen)
+        hot = self.underMouse() or self._grab is not None
+        p.setBrush(QColor(C['label3'] if not on else '#FFFFFF' if hot else C['label']))
+        p.drawEllipse(QPointF(x, y), 6.5 if hot and on else 6.0, 6.5 if hot and on else 6.0)
+
+    def mousePressEvent(self, e):
+        if e.button() != Qt.MouseButton.LeftButton:
+            return
+        x = e.position().x()
+        h = self._x(self.value())
+        self._grab = x - h if abs(x - h) <= self.EDGE else 0.0       # taken by the handle: it must not jump
+        self.setSliderDown(True)
+        if not self._grab:
+            self.setValue(self._pos(x))
+
+    def mouseMoveEvent(self, e):
+        if self._grab is not None:
+            self.setValue(self._pos(e.position().x() - self._grab))
+
+    def mouseReleaseEvent(self, _):
+        self._grab = None
+        self.setSliderDown(False)
+        self.update()
 
     def mouseDoubleClickEvent(self, e):
-        self.reset.emit()
+        if e.button() == Qt.MouseButton.LeftButton:
+            self.reset.emit()
+
+
+class WheelGuard(QObject):
+    """The wheel scrolls the panel. Without this it changes whatever slider, number or list is under the pointer."""
+
+    def eventFilter(self, w, e):
+        if e.type() == QEvent.Type.Wheel:
+            e.ignore()                                   # not for this widget: Qt hands it to the page behind
+            return True
+        return False
+
+    def protect(self, root):
+        for kind in (QSlider, QAbstractSpinBox, QComboBox):
+            for w in root.findChildren(kind) + ([root] if isinstance(root, kind) else []):
+                w.installEventFilter(self)
 
 
 STATE_STYLE = {  # icon, colour, accessible word
@@ -371,12 +464,13 @@ class StepRail(QWidget):
                 continue
             p.setFont(font(13, 600 if i == self.current else 400))
             p.setPen(QColor(C['label']))
-            p.drawText(QRectF(r.x() + 36, r.y() + 5, r.width() - 40, 20), Qt.AlignmentFlag.AlignLeft,
-                       f'{i + 1}  {name}')
+            note = self.notes[i] or word
+            p.drawText(QRectF(r.x() + 36, r.y() + 5 if note else r.y(), r.width() - 40, 20 if note else r.height()),
+                       Qt.AlignmentFlag.AlignLeft if note else Qt.AlignmentFlag.AlignVCenter, f'{i + 1}  {name}')
             p.setFont(font(11))
             p.setPen(QColor(C[col] if self.states[i] in ('failed', 'stale') else C['label3']))
             p.drawText(QRectF(r.x() + 36 + 14, r.y() + 25, r.width() - 54, 16), Qt.AlignmentFlag.AlignLeft,
-                       self.notes[i] or word)
+                       p.fontMetrics().elidedText(note, Qt.TextElideMode.ElideRight, int(r.width() - 54)))
 
     def mousePressEvent(self, e):
         for i in range(len(self.names)):

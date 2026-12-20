@@ -55,7 +55,6 @@ DEFAULTS = {
     'ha_local': False,      # galaxies: compare with the colour of the light around, not the stars
     'ha_ref': None,         # preview: components.reference() measured on the full-size pair
     'look': '',             # 'clean' = dark smooth sky, deep colour (cleanlook.py)
-    'layers': False,        # preview: keep the Ha and RGB layers for display
 }
 
 
@@ -98,11 +97,18 @@ def finish(full, sl, params=None, log=print):
     return post(finish_core(full, sl, params, log), params, log)
 
 
+def _levels(p, med, mad):
+    """black point, k of the starless stretch, k of the star stretch"""
+    neb_k, star_k = float(p['neb_k']), float(p['star_k'])
+    bp = med - float(p['black_sigma']) * mad
+    m_rel = (med - bp) / (1 - bp)
+    return bp, _solve_k(neb_k, m_rel) if neb_k < 1 else neb_k, _solve_k(star_k, m_rel) if star_k < 1 else star_k
+
+
 def finish_core(full, sl, params=None, log=print):
     p = dict(DEFAULTS)
     p.update(params or {})
-    neb_k, star_k, sat = float(p['neb_k']), float(p['star_k']), float(p['sat'])
-
+    sat = float(p['sat'])
     s = float(p.get('scale') or 1.0)
     sg = lambda v: float(v) * s                                   # pixel radius at this size
     odd = lambda k: max(1, int(round(k * s)) | 1)                 # odd kernel size at this size
@@ -113,27 +119,21 @@ def finish_core(full, sl, params=None, log=print):
         lum = sl.mean(2)
         med = np.median(lum)
         mad = np.median(np.abs(lum - med)) * 1.4826
-    bp = med - float(p['black_sigma']) * mad
-    m_rel = (med - bp) / (1 - bp)
-    neb_k = _solve_k(neb_k, m_rel) if neb_k < 1 else neb_k
-    star_k = _solve_k(star_k, m_rel) if star_k < 1 else star_k
+    bp, neb_k, star_k = _levels(p, med, mad)
     if p.get('look') != 'clean':
         log(f'   black point {bp:.5f}, k nebula {neb_k:.0f}, k stars {star_k:.0f}')
     clean = p.get('look') == 'clean'
     if clean:
         an = (p.get('anchor') or {}).get('clean') or cleanlook.measure(full, sl)
-    parts = None
-    if components.active(p) or p.get('layers'):
+    parts = {}
+    if components.active(p):
         # after the black point, which stays that of the original image, so the sky does not move
         ref = p.get('ha_ref') or components.reference(full, sl, log)
-        parts = {}
-        f2, s2 = components.apply(full, sl, p, ref, scale=s, parts=parts)
-        if components.active(p):
-            full, sl = f2, s2
+        full, sl = components.apply(full, sl, p, ref, scale=s, parts=parts)
 
     if clean:
         out = cleanlook.core(full, sl, p, an, log)
-        return {**out, 'parts': parts, 'w_rgb': parts.get('w_rgb') if parts else None}
+        return {**out, 'w_rgb': parts.get('w_rgb')}
 
     # --- starless: stretch + curve
     fs = float(p['faint_smooth'])
@@ -157,8 +157,8 @@ def finish_core(full, sl, params=None, log=print):
     m = m ** float(p['mask_pow'])
     log(f'   object mask covers {(m > 0.5).mean() * 100:.1f} % of frame')
     gn = float(p['gal_neutral'])
-    if gn > 0:
-        core_m = m > 0.5
+    core_m = m > 0.5
+    if gn > 0 and core_m.any():
         ga, gb = float(np.median(lab[..., 1][core_m])), float(np.median(lab[..., 2][core_m]))
         lab[..., 1] -= gn * ga * m
         lab[..., 2] -= gn * gb * m
@@ -177,7 +177,7 @@ def finish_core(full, sl, params=None, log=print):
     # brightness-dependent sky neutralisation (10 bands)
     Ln = neb.mean(2)
     sky = m < 0.2
-    edges = np.percentile(Ln[sky], np.linspace(0, 97, 11))
+    edges = np.percentile(Ln[sky], np.linspace(0, 97, 11)) if sky.any() else np.zeros(0)
     cent, offs = [], []
     for lo, hi in zip(edges[:-1], edges[1:]):
         sel = sky & (Ln >= lo) & (Ln < hi)
@@ -186,12 +186,13 @@ def finish_core(full, sl, params=None, log=print):
         mm = np.array([np.median(neb[..., c][sel]) for c in range(3)])
         cent.append(float(np.median(Ln[sel])))
         offs.append(mm - mm.mean())
-    cent = np.array(cent)
-    offs = np.array(offs)
-    corr = np.dstack([np.interp(Ln, cent, offs[:, c]) for c in range(3)])
-    neb = np.clip(neb - corr * (1 - m[..., None]), 0, 1)
+    if cent:                                        # none when the object fills the frame, or the sky is all one value
+        cent = np.array(cent)
+        offs = np.array(offs)
+        corr = np.dstack([np.interp(Ln, cent, offs[:, c]) for c in range(3)])
+        neb = np.clip(neb - corr * (1 - m[..., None]), 0, 1)
     # flatten residual sky vignetting
-    if p['flatten']:
+    if p['flatten'] and (m < 0.2).any():
         Ln = neb.mean(2)
         sky_med = float(np.median(Ln[m < 0.2]))
         fill = np.where(m < 0.2, Ln, sky_med).astype(np.float32)
@@ -202,7 +203,7 @@ def finish_core(full, sl, params=None, log=print):
         neb = np.clip(neb + (sky_med - bgL)[..., None], 0, 1)
     # local contrast + HDR inside the mask
     lc = float(p['lc'])
-    if lc > 0:
+    if lc > 0 or float(p['hdr']) > 0:
         labc = cv2.cvtColor(neb.astype(np.float32), cv2.COLOR_RGB2Lab)
         Lc = labc[..., 0] / 100.0
         sig = sg(p['lc_sigma'])
@@ -234,8 +235,8 @@ def finish_core(full, sl, params=None, log=print):
     stars = np.clip(1 - (1 - fs) / np.clip(1 - ss, 1e-4, None), 0, 1)
     toe = float(np.percentile(stars.max(2), 75)) * 1.6
     stars = np.clip((stars - toe) / (1 - toe), 0, 1)
-    return {'neb': neb, 'stars': stars, 'm': m, 'bp': bp, 'neb_k': neb_k, 'parts': parts,
-            'w_rgb': parts.get('w_rgb') if parts else None}
+    return {'neb': neb, 'stars': stars, 'm': m, 'bp': bp, 'neb_k': neb_k, 'star_k': star_k, 'star_toe': toe,
+            'w_rgb': parts.get('w_rgb')}
 
 
 def post(core, params=None, log=print, layers=None):
@@ -258,22 +259,16 @@ def post(core, params=None, log=print, layers=None):
         neb = _hsl(neb, p['hsl'])
     small_keep = float(p['small_keep'])
     if small_keep < 1.0:
-        ls = stars.max(2)
-        core = (ls > 0.25).astype(np.uint8)
-        k_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (odd(5), odd(5)))
-        big = cv2.morphologyEx(core, cv2.MORPH_OPEN, k_open)
+        big = core.get('big_stars')                    # preview: found on the full-size image, see big_stars()
+        if big is None:
+            big = big_stars(stars.max(2) > 0.25, s)
         big = cv2.dilate(big, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (odd(21), odd(21))))
         w_big = cv2.GaussianBlur(big.astype(np.float32), (0, 0), sg(3.0))[..., None]
         stars = stars * (w_big + (1 - w_big) * small_keep)
     sr = float(p['star_reduce'])
     if sr > 0:
-        # shrink: blend toward an eroded star layer (one or two passes of a 3 px disk)
-        ke = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (odd(3), odd(3)))
-        er = cv2.erode(stars.astype(np.float32), ke)
-        if sr > 0.5:
-            er2 = cv2.erode(er, ke)
-            er = er + (er2 - er) * ((sr - 0.5) * 2)
-        stars = stars + (er - stars) * min(sr * 2, 1.0)
+        # less than a pixel on the small preview, where a star is already blurred by its size: measured against the full render
+        stars = shrink_stars(stars, sr * STAR_SHRINK * stars.shape[1] * (1 + 0.7 * (1 - min(s, 1.0))))
     stars = stars * float(p['star_scale'])
     sl_lab = cv2.cvtColor(stars.astype(np.float32), cv2.COLOR_RGB2Lab)
     sl_lab[..., 1:] *= float(p['star_color'])
@@ -283,7 +278,7 @@ def post(core, params=None, log=print, layers=None):
 
     final = np.clip(1 - (1 - neb) * (1 - stars), 0, 1)
     sky_t = float(p['sky_target'])
-    if sky_t > 0:
+    if sky_t > 0 and (m < 0.1).any():
         s_now = float(np.median(final.mean(2)[m < 0.1]))
         g = np.log(sky_t) / np.log(max(s_now, 1e-4))
         final = np.clip(final, 0, 1) ** g
@@ -291,6 +286,28 @@ def post(core, params=None, log=print, layers=None):
     final = _bg_level(final, m, p, sg)
     final = _develop(final, p, m)
     return final, neb
+
+
+# ---------------------------------------------------------------- stars
+STAR_SHRINK = 0.0004        # full slider: this share of the image width comes off the radius (2.4 px on 6000)
+
+
+def big_stars(bright, s=1.0):
+    """bright: where the star layer is above 0.25. Keeps the discs at least 5 px wide on the full-size image."""
+    k = max(1, int(round(5 * s)) | 1)
+    return cv2.morphologyEx(np.asarray(bright, np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+
+
+def shrink_stars(stars, r):
+    """Take r pixels off the radius of every star. r may be a fraction, so the small preview shows the same as the full
+    picture; a cross and a square are averaged to keep the discs round."""
+    out = stars.astype(np.float32)
+    kernels = [cv2.getStructuringElement(x, (3, 3)) for x in (cv2.MORPH_CROSS, cv2.MORPH_RECT)]
+    while r > 1e-3:
+        er = (cv2.erode(out, kernels[0]) + cv2.erode(out, kernels[1])) / 2
+        out = out + (er - out) * min(r, 1.0)
+        r -= 1
+    return out
 
 
 # ---------------------------------------------------------------- familiar controls
@@ -319,7 +336,7 @@ def tone_lut(p, pivot=0.2, n=4096):
     c = float(p.get('contrast', 0))
     if c:
         pv = float(np.clip(pivot, 0.05, 0.6))
-        sexp = 1 + c * 0.8
+        sexp = 1 + c * (0.8 if c > 0 else 0.45)             # the same strength both ways; -0.8 flattened the stars away
         lo = pv * (np.clip(y, 0, pv) / pv) ** sexp
         hi = 1 - (1 - pv) * ((1 - np.clip(y, pv, 1)) / (1 - pv)) ** sexp
         y = np.where(y < pv, lo, hi)
@@ -402,9 +419,18 @@ def _bg_level(img, m, p, sg):
     return np.clip(img + (tgt - img) * sky, 0, 1)
 
 
-# hue bands for nebula colours (HSV hue, degrees): centre, half width
-HSL_BANDS = {'red': (0, 30), 'orange': (35, 25), 'yellow': (60, 25), 'green': (120, 45), 'teal': (180, 30),
-             'blue': (225, 35), 'purple': (275, 30), 'magenta': (320, 30)}
+# hue bands for nebula colours: centre (HSV hue, degrees), in order round the circle
+HSL_BANDS = {'red': 0, 'orange': 35, 'yellow': 60, 'green': 120, 'teal': 180, 'blue': 225, 'purple': 275, 'magenta': 320}
+
+
+def _band_weight(H, band):
+    """1 at the band's centre, 0 at the centres on either side; the bands add up to 1 at every hue, so no colour is
+    left between two sliders"""
+    cs = list(HSL_BANDS.values())
+    i = list(HSL_BANDS).index(band)
+    lo, hi = (cs[i] - cs[i - 1]) % 360, (cs[(i + 1) % len(cs)] - cs[i]) % 360
+    d = (H - cs[i] + 180) % 360 - 180
+    return _smooth(0.0, 1.0, 1 - np.where(d < 0, -d / lo, d / hi))
 
 
 def _hsl(img, hsl):
@@ -421,9 +447,7 @@ def _hsl(img, hsl):
     ds = np.zeros_like(H)
     dl = np.zeros_like(H)
     for k, (hue, sat, lum) in ((k, [float(x) for x in v]) for k, v in bands.items()):
-        c, w = HSL_BANDS[k]
-        d = np.abs(((H - c) + 180) % 360 - 180)
-        wt = np.clip(np.cos(np.clip(d / w, 0, 1) * np.pi / 2), 0, 1) ** 2 * cw
+        wt = _band_weight(H, k) * cw
         dh += wt * hue * 30.0
         ds += wt * sat
         dl += wt * lum
@@ -438,13 +462,25 @@ def _hsl(img, hsl):
 
 
 # ---------------------------------------------------------------- layer views (preview)
-def part_view(core, name):
-    """The Ha or RGB layer alone, stretched like the image, on a black sky."""
-    pr = core['parts']
-    x = pr['b'] + pr[name]
-    y = _asinh(x, core['neb_k'], core['bp'])
-    sky = _asinh(pr['b'][None, None, :], core['neb_k'], core['bp'])
-    return np.clip((y - sky) / np.maximum(1 - sky, 1e-6), 0, 1)
+def part_view(part, ref, params, anchor, sat=0.0):
+    """The Ha or RGB layer (linear) alone, stretched like the picture, on a black sky. It does not need the picture
+    itself, so it follows a slider at once. sat: the colour slider of the RGB layer."""
+    p = {**DEFAULTS, **params}
+    if p.get('look') == 'clean':
+        an = anchor['clean']
+        off, k = cleanlook.levels(p, an)
+        bp = float(np.array(an['med'], np.float32).mean()) - off
+    else:
+        bp, k, _ = _levels(p, anchor['med'], anchor['mad'])
+    b = np.asarray(ref['b'], np.float32)
+    y = _asinh(b + part, k, bp)
+    sky = _asinh(b[None, None, :], k, bp)
+    y = np.clip((y - sky) / np.maximum(1 - sky, 1e-6), 0, 1)
+    if sat:
+        lab = cv2.cvtColor(y.astype(np.float32), cv2.COLOR_RGB2Lab)
+        lab[..., 1:] *= max(0.0, 1 + sat)
+        y = np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2RGB), 0, 1)
+    return y
 
 
 def sky_view(final, core):

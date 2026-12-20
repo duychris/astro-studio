@@ -2,6 +2,20 @@
 
 Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Rà soát giao diện, thanh trượt theo lớp (Claude, 2026-12-20, nhánh fix/ra-soat-giao-dien, CHƯA gộp vào main)
+
+Chủ dự án yêu cầu: gộp thanh trượt vào phần xem lớp cho gọn. Bảng lớp ở `gui/app.py`: `LAYERS`, `GROUPS`.
+
+VERIFIED:
+- Cửa sổ thật vẽ offscreen, giả lập chuột: bấm, kéo, lăn, nhấp đúp, hoàn tác, đổi trang, đổi dự án, Ctrl+R. Mọi thanh đều làm đổi
+  ảnh của lớp chứa nó, ở cả ba kiểu. Đã xem ảnh chụp mọi trang, cả pano, cửa sổ 1100x640 và dự án mất tệp trung gian.
+- Code cũ và mới ra cùng ảnh từng điểm trên ảnh 006 ở ba kiểu, kể cả khi kéo Ha, RGB, nhiệt độ màu. Gate nhanh đạt.
+
+PENDING:
+- Bước San nền làm hai góc trái của 006 sáng thêm thay vì phẳng (chênh so với giữa ảnh 1041 -> 1468, đơn vị 1e-5), khi ép bật trên TIFF
+  này. Ảnh 006 của chủ dự án không bật San nền nên không bị. Chưa sửa.
+- Chủ dự án chưa dùng thử bản mới.
+
 ## Định vị sao (Claude, 2026-12-20, nhánh fix/dinh-vi-chac, đã gộp vào main 2026-12-20)
 
 Nguyên tắc chủ dự án chốt: bước này hỏng thì app vẫn phải ra ảnh. `st_solve` không bao giờ làm dừng dự án (chỉ thiếu file đầu

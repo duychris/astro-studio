@@ -19,3 +19,4 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [AI chạy CPU hay card](ai-cpu-hay-card.md) — CPU nhanh hơn Intel UHD; đổi máy chạy là đổi ảnh M31, nên dự án cũ giữ auto
 - [Gỡ nền tự viết](go-nen-tu-viet.md) — cách astro thay GraXpert; ngưỡng đo một lần, không lặp với mặt nền mềm
 - [Định vị sao](dinh-vi-sao.md) — hỏng bước này app vẫn phải ra ảnh; đo bằng gate/bench_solve.py
+- [Giao diện PyQt](giao-dien-pyqt.md) — thanh trượt theo lớp; bẫy lăn chuột, lỗi làm tắt app

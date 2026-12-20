@@ -110,22 +110,19 @@ với máy phổ biến. Khung giữa hiện ảnh xem trước nhúng trong RAW
 
 ## Hoàn thiện: thanh trượt quen thuộc
 
-Nhóm theo thứ tự của Lightroom để người dùng ảnh thường không phải học lại:
-**Ánh sáng** (Phơi sáng, Tương phản, Vùng sáng, Vùng tối; Chi tiết: Điểm trắng/đen, Kéo giãn, Độ sáng nền) ·
-**Màu** (Nhiệt độ màu, Sắc, Rực màu, Bão hoà) · **Ha và RGB** (Độ mạnh Ha, Màu Ha, Độ sáng RGB, Bão hoà RGB;
-Chi tiết: Ngưỡng tách Ha) · **Nền trời** (Làm nổi đối tượng, Độ tối nền, Làm mịn nền, Làm mịn vùng mờ, Tông nền
-lạnh) · **Sao** (Thu nhỏ sao, Giữ sao nhỏ, Độ sáng sao) · **Màu tinh vân** (8 ô màu chọn dải như Color
-Mixer, mỗi dải có Sắc độ / Bão hoà / Độ sáng; ô đang chọn có vòng + tên dải và gợi ý ý nghĩa thiên văn, ô đã sửa
-có chấm, đổi dải bằng phím mũi tên) · **Chi tiết** (tương phản cục bộ, HDR, chống quầng).
+Chọn lớp là chọn thứ để chỉnh: hàng nút **Ảnh · Ha · RGB · Nền · Sao** đứng yên phía trên, bên dưới chỉ có thanh của lớp đó.
+**Ảnh**: Ánh sáng (Phơi sáng, Tương phản, Vùng sáng, Vùng tối, Làm nổi đối tượng), Màu (Nhiệt độ màu, Sắc, Rực màu, Bão hoà),
+Màu tinh vân (8 ô màu chọn dải như Color Mixer, mỗi dải có Sắc độ / Bão hoà / Độ sáng; ô đang chọn có vòng + tên dải, ô đã sửa có
+chấm, đổi dải bằng phím mũi tên), Chi tiết · **Ha**: Độ mạnh, Màu · **RGB**: Độ sáng, Bão hoà · **Nền**: Độ tối, Làm mịn, Tông lạnh ·
+**Sao**: Thu nhỏ, Giữ sao nhỏ, Độ sáng. Nút **Gọn / Đủ** ẩn hay hiện các thanh ít dùng. Lớp đã chỉnh có dấu chấm sau tên.
 Mọi thanh mới mặc định 0 = không đổi gì, nên ảnh đã duyệt giữ nguyên từng pixel. Xem trước lưu đệm nửa đầu
 (kéo giãn, mask, màu nền) nên các thanh này chỉ chạy lại nửa sau. Riêng các thanh Ha và RGB đổi ảnh tuyến tính
 trước khi kéo giãn, nên chạy lại cả hai nửa (khoảng 1 s trên ảnh xem trước).
 
-**Xem lớp** (segmented control dưới Tự động/Chi tiết: Ảnh · Ha · RGB · Nền · Sao): xem riêng một thành phần, đã
-áp thanh chỉnh của nó. Ha và RGB hiện trên nền đen; Nền hiện ảnh hoàn chỉnh với đối tượng bị làm tối 60 % để thấy
-vùng các thanh Nền trời tác động; Sao là lớp sao. Đây là lựa chọn cách xem, không phải hành động
-(`segmented-controls.md › Best practices`: một control chỉ chọn trạng thái, tối đa 5–7 ô). Mỗi ô có tooltip và
-một dòng chú thích dưới control khi không ở "Ảnh".
+**Chỉ hiện lớp này** (ô tích, mặc định bật, không có ở lớp Ảnh): ảnh giữa hiện riêng lớp đang chỉnh. Ha và RGB hiện trên nền đen; Nền hiện
+ảnh hoàn chỉnh với đối tượng bị làm tối 60 %; Sao là lớp sao. Bỏ tích thì thấy cả ảnh. Một control chỉ chọn trạng thái, tối đa 5–7 ô
+(`segmented-controls.md › Best practices`). Hoàn tác đưa về đúng lớp có thay đổi. Ba nút Hoàn tác · Về mặc định · Render đầy đủ và dòng
+trạng thái nằm ở thanh đáy, không cuộn mất.
 
 **Dự án pano** dùng cùng 7 bước, đổi nội dung: Nhập (Stack) có ô tích "Ghép pano Dải Ngân Hà", app tự tích khi nhận ra
 và ẩn Đối tượng / Kích thước pixel / Loại ảnh; QC là bảng từng khung (lượt, số sao, sai số) cùng hai thanh Xoay ngang,
@@ -147,7 +144,8 @@ và ô Xem (Ảnh · Đường chân trời). Tông trời lạnh giữ đúng n
 **Slider** (`sliders.md`): nhãn ở trên (sentence case), ô số bên phải để gõ giá trị chính xác
 ("supplementing a slider with a corresponding text field"); trái = nhỏ, phải = lớn; một vạch nhỏ
 đánh dấu giá trị mặc định của preset, nhấp đúp để về mặc định **(đề xuất)**; tooltip hiện giá trị;
-phản hồi tức thì (preview ~1 s, `sliders.md › Desktop`: "giving live feedback").
+phản hồi tức thì khi đang kéo (`sliders.md › Desktop`: "giving live feedback"). Bấm vào rãnh là tới đó;
+lăn chuột chỉ cuộn trang; thanh có số 0 ở giữa thì tô từ 0; giá trị khác mặc định có màu nhấn.
 
 **Tiến trình** (`progress-indicators.md`): thanh xác định khi biết số frame/batch, kèm mô tả cụ thể
 ("Đang tải 120/259 frame"), không dùng chữ chung chung như "Đang xử lý"; luôn có nút Dừng; dừng không
