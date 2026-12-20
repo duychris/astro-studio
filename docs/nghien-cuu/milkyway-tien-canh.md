@@ -67,7 +67,7 @@ giải vẫn có thể xấu, nên phải soi bằng mắt ở cỡ thật. Các
 Nền trời 50/51/68, lõi 156/133/126, lõi gấp nền 2,5 lần. Mã của bản D nằm ở commit 20c25c6.
 Còn nợ: đường mặt phẳng Ngân Hà đang vạch tay (vào app phải lấy từ định vị sao); mới thử một ảnh; mới dựng ở 2400 px.
 
-## Ba hướng giữ bụi sao (2026-12-20, CHỜ chủ dự án chọn)
+## Ba hướng giữ bụi sao (2026-12-20, chủ dự án: "Không hướng nào")
 
 Chủ dự án không nói bản D hỏng ở đâu. Claude tự soi ở cỡ thật và cho rằng (ASSUMPTION): lọc sao và khử nhiễu quá tay làm dải Ngân Hà mất
 hạt sao li ti, trông như mây vẽ bằng cọ. Cách sửa, vẫn trừ ánh sáng nền như bản D:
@@ -75,7 +75,31 @@ hạt sao li ti, trông như mây vẽ bằng cọ. Cách sửa, vẫn trừ án
 - Sao cộng lại thành ánh sáng: sao nhỏ trong dải còn khoảng một nửa, ngoài dải ép mạnh hơn, sao lớn để nguyên.
 - Tương phản chi tiết chỉ ở cỡ lớn (12 và 45 px), bỏ cỡ 3 px.
 
-Ba bộ tham số trong `V` của `milkyway_look_prototype.py`: 1 tự nhiên (nền xám trung tính), 2 xanh lạnh, 3 ấm và tương phản mạnh.
+Ba bộ tham số (mã ở commit 75e5a29): 1 tự nhiên (nền xám trung tính), 2 xanh lạnh, 3 ấm và tương phản mạnh.
+
+## Bản theo mẫu A13 (2026-12-20, CHỜ chủ dự án duyệt)
+
+Chủ dự án chọn ảnh mẫu: "Milky Way over Tatra mountains" của Lukasz Remkowicz (Popular Science, ảnh 13 trong bảng đo), và chê cả bốn thứ ở ba
+hướng trước: màu, dải Ngân Hà, sao, đất. Số đo trung vị R/G/B:
+
+| Vùng | Ảnh mẫu | result1 |
+|---|---|---|
+| Đỉnh trời | 12/16/21 | 15/19/24 |
+| Sát chân trời | 55/60/64 | 42/46/49 |
+| Chỗ sáng nhất của lõi | 247/214/168 | 239/229/209 |
+| Mặt sông / biển mây | 86/92/102 | 81/86/94 |
+
+Cách làm:
+1. Nền trời là một dải chuyển mượt, tối ở đỉnh, sáng dần xuống chân trời, tông xám xanh đá. Không nhuộm tím.
+2. Dải Ngân Hà cộng lên nền đó bằng **một đường cong liên tục cho cả ba kênh**, chỉ nén ở vùng sáng. Màu tự đi từ xám lạnh sang kem. Bật
+   giữa hai tông lạnh và nóng như các bản trước thì ra mảng.
+3. Tín hiệu yếu bị ép theo độ sáng vùng rộng, không theo từng điểm, nên nền sạch mà dải vẫn liền.
+4. Khe bụi chỉ tối hơn nền trời một chút, không đen.
+5. Bỏ quầng xanh lục và đỏ ở tín hiệu yếu, sát chân trời và góc có đèn.
+6. Sao thu nhỏ, gần trắng, chỉ sao lớn giữ màu và quầng. Đất trung tính, tối; biển mây có khối.
+
+Tham số: bộ thứ hai trong `V` của `milkyway_look_prototype.py`. Không đạt được như mẫu: tinh vân đỏ và độ chi tiết của dải và tiền cảnh.
+Còn nợ như bản D: mặt phẳng Ngân Hà vạch tay, góc đèn bên phải chọn theo vị trí, mới thử một ảnh ở 2400 px.
 
 ## Nguồn tham khảo
 

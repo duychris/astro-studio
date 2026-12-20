@@ -15,6 +15,9 @@ metadata:
 - Nhiễu loang cỡ 8–16 điểm ảnh là thứ làm ảnh trông nát. Đo nó, và luôn đặt cạnh bản làm tay ở mức 100 % trước khi khen ảnh đẹp.
 - Ảnh Milky Way: chủ dự án chê màu quá đậm và bảo học theo các nhiếp ảnh gia thiên văn (2026-12-20). Dải Ngân Hà phải nổi nhờ độ sáng,
   màu nhạt; số đo ở docs/nghien-cuu/milkyway-tien-canh.md. Đừng dùng kiểu `galaxy` cho Milky Way.
+- Ảnh mẫu Milky Way chủ dự án tự chọn (2026-12-20): "Milky Way over Tatra mountains" của Lukasz Remkowicz. Trời tối xám xanh đá, sáng dần
+  xuống chân trời; lõi kem vàng; sao li ti; đất tối trung tính. Đã chê: nền tím hay xanh nhuộm, dải loang mảng, mây vẽ cọ.
+  Khi chủ dự án chỉ nói "chưa được", đừng đoán quá một lần: gửi bảng ảnh mẫu có số cho chọn.
 - Viền xấu hay góc tối thì cắt đi, đừng cố cứu.
 
 **Why:** chủ dự án nói từng ý khi chấm ảnh Orion và M31, rồi duyệt hai bản đó.
