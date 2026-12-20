@@ -671,7 +671,7 @@ class MainWindow(QMainWindow):
         self.i_focal.setDecimals(0)
         self.i_focal.setSuffix(' mm')
         self.i_focal.setSpecialValueText('chưa biết')
-        self.i_focal.setToolTip('Tiêu cự ống kính hoặc kính thiên văn. Dùng để định vị sao khi file không ghi sẵn.')
+        self.i_focal.setToolTip('Tiêu cự ống kính hoặc kính thiên văn. Không biết thì để trống: app tìm theo hình sao (riêng ghép pano thì cần điền).')
         g.addWidget(self.i_focal, 3, 1)
         self.i_preset_lbl = label('Loại ảnh:')
         g.addWidget(self.i_preset_lbl, 4, 0)
@@ -1621,7 +1621,8 @@ class MainWindow(QMainWindow):
                 msg += ' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở trang Màu & nền.'
             pix = f['pixelsize'] or (camera.pixel_size(f['camera']) if f['camera'] else None)
             if not (pix and f['focal']):
-                msg += ' File không ghi tiêu cự hoặc kích thước pixel: điền bên dưới để bước định vị sao chạy được.'
+                msg += (' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới '
+                        'để bước định vị sao nhanh hơn.')
             self.i_status.setText(msg)
             self.i_pix.setValue(pix or 0)
             self.i_focal.setValue(f['focal'] or 0)

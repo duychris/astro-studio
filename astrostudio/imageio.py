@@ -49,9 +49,22 @@ def read_tiff_any(path):
         a /= 255.0
     elif bits == 16:
         a /= 65535.0
-    elif a.max() > 1.5:                                        # float TIFF written on a 0..65535 scale
+    elif np.nanmax(a) > 1.5:                                        # float TIFF written on a 0..65535 scale
         a /= 65535.0
-    return np.ascontiguousarray(a), bits
+    return fill_bad(np.ascontiguousarray(a)), bits
+
+
+def fill_bad(a):
+    """NaN / infinite pixels (DeepSkyStacker leaves some where no frame had data) -> the level around them, in place."""
+    for c in range(a.shape[2]) if not np.isfinite(a).all() else ():
+        ok = np.isfinite(a[..., c])
+        if ok.all() or not ok.any():
+            continue
+        near = cv2.blur(np.where(ok, a[..., c], 0).astype(np.float32), (31, 31))
+        w = cv2.blur(ok.astype(np.float32), (31, 31))
+        mid = float(np.median(a[..., c][ok]))
+        a[..., c][~ok] = np.where(w > 0.02, near / np.maximum(w, 1e-6), mid)[~ok]
+    return a
 
 
 def write_fits_rgb(path, rgb, header=None):

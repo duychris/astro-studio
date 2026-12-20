@@ -606,56 +606,96 @@ def st_solve(ctx, p, art):
 
 
 def solve_image(ctx, src, p, meta, out_name):
-    """Siril's plate solve; returns the solved file. Siril needs to know roughly where the picture points: that comes
-    from the target name, the file, or else blindsolve.py. Fills meta ra/dec (and a focal length that was off)."""
-    args = platesolve_args(ctx, p, meta)
+    """Siril's plate solve; returns the solved file. Siril needs to know roughly where the picture points and its scale:
+    from the target name, the file, or else blindsolve.py. Fills meta ra/dec, and focal / pixelsize when they were
+    missing or off."""
     h = fits.getheader(src)
+    scaled = bool(meta.get('focal') and meta.get('pixelsize'))
+    _place_of_target(p, meta)
     known = 'ra' in meta or p.get('coords') or any(h.get(k) is not None for k in ('RA', 'OBJCTRA', 'CRVAL1'))
-    if known:
+    err = None
+    if known and (scaled or h.get('CRVAL1') is not None):
         try:
-            return _siril_image(ctx, src, ['platesolve ' + ' '.join(args)], out_name)
+            return _siril_image(ctx, src, ['platesolve ' + ' '.join(platesolve_args(ctx, p, meta))], out_name)
         except SirilError as e:
             err = e
             ctx.log('   ! không định vị được quanh toạ độ đã cho (tên đối tượng có thể không đúng): app tự dò')
+    elif known:
+        ctx.log('   ảnh không ghi tiêu cự hoặc kích thước pixel: app tự dò theo hình sao')
     else:
-        err = None
         ctx.log('   ảnh không ghi toạ độ và chưa có tên đối tượng: app tự dò vị trí trên trời')
     hit = _find_position(ctx, src, meta)
     if not hit:
         if err:
             raise err
-        raise RuntimeError('cần tên đối tượng: ảnh không ghi toạ độ và app không tự dò ra vị trí. Nhập tên (vd. M42) '
-                           'vào ô bên dưới rồi bấm Định vị lại')
+        raise RuntimeError('app không tự dò ra ảnh chụp vùng trời nào. Nhập tên đối tượng (vd. M42) vào ô bên dưới rồi bấm '
+                           'Định vị lại. Nếu vẫn không được: ảnh có thể quá ít sao, hoặc sao bị kéo vệt')
+    if 'ra' in meta:
+        a, b = (_vec(x['ra'], x['dec']) for x in (meta, hit))
+        off = float(np.degrees(np.arccos(np.clip(a @ b, -1, 1))))
+        if off > hit['fov']:
+            ctx.log(f"   ! ảnh không chụp {p.get('target') or meta.get('target') or 'toạ độ đã cho'}: "
+                    f'tâm ảnh cách đó {off:.0f}°. App dùng vị trí dò được')
     meta['ra'], meta['dec'] = hit['ra'], hit['dec']
-    if abs(hit['focal'] / float(meta['focal']) - 1) > 0.03:
-        meta['focal'] = round(hit['focal'], 1)
-    return _siril_image(ctx, src, ['platesolve ' + ' '.join(platesolve_args(ctx, {k: v for k, v in p.items()
-                                                                                  if k != 'coords'}, meta))], out_name)
+    _scale_from_stars(ctx, meta, hit['f'], max(h['NAXIS1'], h['NAXIS2']))
+    cmd = 'platesolve ' + ' '.join(platesolve_args(ctx, {k: v for k, v in p.items() if k != 'coords'}, meta))
+    if hit['fov'] > 12:
+        # wide lens: Siril's default distortion model (order 3) bent the 39 deg Cygnus frame 26 px off its stars, order 2
+        # stays within about 2 px. Orders 4 and 5 are no better: Siril may drop the model and still write a SIP header
+        cmd += ' -order=2'
+    return _siril_image(ctx, src, [cmd], out_name)
+
+
+def _vec(ra, dec):
+    ra, dec = np.radians(float(ra)), np.radians(float(dec))
+    return np.array([np.cos(dec) * np.cos(ra), np.cos(dec) * np.sin(ra), np.sin(dec)])
+
+
+def _scale_from_stars(ctx, meta, f, long_side):
+    """Focal length (mm) and pixel size (um) that agree with f, the focal length in pixels measured on the stars. Only
+    their ratio matters to the plate solver; with neither known, a 36 mm wide sensor is assumed."""
+    foc, pix = float(meta.get('focal') or 0), float(meta.get('pixelsize') or 0)
+    if foc and pix and abs(f * pix / 1000 / foc - 1) <= 0.03:
+        return
+    if foc and not pix:
+        meta['pixelsize'] = round(foc * 1000 / f, 3)
+        return
+    if not pix:
+        pix = meta['pixelsize'] = round(36000 / long_side, 3)
+        meta['scale_assumed'] = True
+    meta['focal'] = round(f * pix / 1000, 1)
+    ctx.log(f"   tiêu cự theo hình sao: {meta['focal']:g} mm" + (' (quy về cảm biến full-frame)'
+                                                                  if meta.get('scale_assumed') else ''))
 
 
 def _find_position(ctx, src, meta):
     from . import blindsolve
     cat = ctx.tools.get('gaia_astro_catalog')
-    if not (meta.get('focal') and meta.get('pixelsize') and cat and Path(cat).exists()):
-        ctx.log('   ! tự dò vị trí cần tiêu cự, kích thước pixel và danh mục sao Gaia của Siril')
+    if not (cat and Path(cat).exists()):
+        ctx.log('   ! tự dò vị trí cần danh mục sao Gaia của Siril')
         return None
     d = fits.getdata(src).astype(np.float32)
+    scale = float(meta['focal']) * 1000 / float(meta['pixelsize']) if meta.get('focal') and meta.get('pixelsize') else None
+    near = (float(meta['ra']), float(meta['dec'])) if 'ra' in meta and 'dec' in meta else None
     try:
-        return blindsolve.find(np.moveaxis(d, 0, -1) if d.ndim == 3 else d, float(meta['focal']),
-                               float(meta['pixelsize']), cat, ctx.log)
+        return blindsolve.find(np.moveaxis(d, 0, -1) if d.ndim == 3 else d, scale, cat, ctx.log, near)
     except ValueError as e:
         ctx.log(f'   ! tự dò vị trí: {e}')
         return None
 
 
-def platesolve_args(ctx, p, meta):
-    """Arguments of Siril's platesolve from the step params and the project facts; fills meta ra/dec from
-    the target name when needed (in place)."""
+def _place_of_target(p, meta):
     if 'ra' not in meta and (p.get('target') or meta.get('target')):
         from . import camera
         hit = camera.lookup(p.get('target') or meta.get('target'))
         if hit:
             meta['ra'], meta['dec'] = hit[0], hit[1]
+
+
+def platesolve_args(ctx, p, meta):
+    """Arguments of Siril's platesolve from the step params and the project facts; fills meta ra/dec from
+    the target name when needed (in place)."""
+    _place_of_target(p, meta)
     args = []
     if p.get('coords'):
         args.append(p['coords'])

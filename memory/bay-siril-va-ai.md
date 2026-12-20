@@ -5,7 +5,7 @@ metadata:
   type: reference
   status: active
   agent: Claude
-  last_verified: 2026-12-19
+  last_verified: 2026-12-20
 ---
 
 - `siril-cli` giữ stdout tới khi xong nếu bị nối ống, nên % tiến trình phải đi qua file: biến `ASTROSTUDIO_PROGRESS`, Cosmic Clarity ghi, `siril.py` đọc mỗi 0,7 giây.
@@ -18,3 +18,6 @@ metadata:
 - Ứng dụng Claude trên máy tự cập nhật có thể giết tiến trình con đang chạy dài. Chạy lại dự án là tiếp từ bước dở.
 - Chỉ có một stack thì bỏ qua bước căn chỉnh, vì `register` của Siril báo lỗi.
 - Siril không stack trực tiếp được khung bị xoay: phải `seqapplyreg` trước.
+- TIFF của DeepSkyStacker không ghi tiêu cự, pixel, toạ độ, và có thể chứa NaN. Chỉ vài nghìn điểm NaN là Siril báo "not enough stars picked". `imageio.fill_bad` lấp lúc mở ảnh.
+- Siril chỉ cần tỉ lệ tiêu cự / pixel, nên thiếu cả hai thì đặt cảm biến rộng 36 mm rồi suy ra tiêu cự.
+- `platesolve` bậc 3 (mặc định) báo thành công nhưng lệch 26 px ở khung 39°. Bậc 4–5 có lúc Siril bỏ hệ số mà header vẫn ghi SIP. Khung rộng dùng `-order=2`; muốn biết đúng hay không phải đo với sao có tên.

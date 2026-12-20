@@ -1,13 +1,21 @@
 # Bàn giao
 
-Cập nhật: 2026-12-19, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Tự dò vị trí khi thiếu toạ độ (Claude, 2026-12-19, nhánh fix/tu-do-vi-tri, chưa gộp)
+## Tự dò vị trí khi thiếu toạ độ và tiêu cự (Claude, 2026-12-20, nhánh fix/tu-do-vi-tri, chưa gộp)
 
-VERIFIED: đúng trên A7 200 mm, D600 70 mm, Dwarf M42 và M31 (lệch dưới 0,03°, 5–16 giây); ảnh giả 1,2–30° đúng 20/20, sao ngẫu
-nhiên không bao giờ "tìm ra". Dự án `result` của chủ dự án qua được bước định vị. Gate nhanh đạt.
-PENDING: ảnh hẹp hơn 1° chưa thử (giới hạn 2 phút rồi app hỏi tên). Dự án `result` tạo trước khi app
-tự bật San nền cho FITS máy ảnh (`scan.needs_flatten`), nên phải tick San nền ở trang Màu & nền.
+VERIFIED:
+- Bốn TIFF DeepSkyStacker của chủ dự án (Autosave006, 009, 024, 076; khung 6,8–39°), không nhập gì: qua định vị và cân màu,
+  dò mất 18–67 giây. Sao sáng có tên lệch trung vị 0,6–2,8 px so với vị trí tính ra.
+- Nhập sai tên (M42 cho ảnh Cygnus) vẫn ra đúng và có ghi cảnh báo; nhập đúng tên thì dò còn 6 giây.
+- Ảnh cũ, coi như không biết tiêu cự: A7 200 mm, D600 70 mm, `result` đúng; Dwarf M42 (khung 2,9°) đúng nhưng mất 206 giây.
+  Ảnh cắt còn 3° và 2° đúng, 195–248 giây khi không có tên, 63–79 giây khi có tên gần đó.
+- Gate nhanh đạt (M31, Orion lệch 0), có thêm mục kiểm: không biết tiêu cự, sao ngẫu nhiên, TIFF có NaN.
+
+PENDING:
+- Khung hẹp hơn 1,3° khi không biết tiêu cự: chưa thử. Giới hạn 120 giây tính cho từng cỡ khung, không phải cả lượt dò.
+- `siril` báo cân màu của ảnh 024 và 009 "imprecise" (nền còn lệch màu); chưa chấm màu trên ảnh hoàn thiện.
+- Mở cùng một dự án trong app khi dòng lệnh đang chạy nó: hai bên ghi đè nhau và báo lỗi giả (gặp ở 076 lúc 09:58). App chưa khoá.
 
 ## Sửa độ bền, kiểu "Nền tối", tên SkyRadar Astro Studio (Claude, 2026-12-19, đã gộp vào main từ fix/do-ben, chưa đẩy lên GitHub)
 

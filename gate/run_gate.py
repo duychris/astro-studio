@@ -22,7 +22,7 @@ ROOT = GATE.parent
 DATA = Path(os.environ.get('ASTRO_GATE_DATA') or GATE / 'data')
 sys.path.insert(0, str(ROOT))
 
-from astrostudio import blindsolve, finishing, presets, scan, siril, stages, tools  # noqa: E402
+from astrostudio import blindsolve, finishing, imageio, presets, scan, siril, stages, tools  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 fails = []
@@ -120,6 +120,15 @@ def rules():
         check('a picture without coordinates is found by its stars', abs(r['ra'] - np.degrees(1.9)) < 0.3 and
               abs(r['dec'] + np.degrees(0.6)) < 0.3, r)
         check('random dots are not "found"', blindsolve.locate(rng.random((150, 2)) * [w, h], w, h, f, stars) is None)
+        # nor its focal length (TIFFs record nothing): the same stars, focal length guessed 22 % off, wide tolerance
+        g = blindsolve.locate(xy[rng.random(len(xy)) > .2], w, h, f * 1.22, stars, tol=blindsolve.WIDE_TOL) or {'ra': 0, 'f': 0}
+        check('an unknown focal length is found too', abs(g['ra'] - np.degrees(1.9)) < 0.3 and abs(g['f'] / f - 1) < 0.02, g)
+        check('random dots are not "found" without a focal length either',
+              blindsolve.locate(rng.random((150, 2)) * [w, h], w, h, f, stars, tol=blindsolve.WIDE_TOL) is None)
+    bad = np.full((80, 80, 3), 0.1, np.float32)
+    bad[20:24, 20:24] = np.nan
+    bad[60, 60, 1] = np.inf
+    check('broken (NaN) pixels are filled from around them', np.allclose(imageio.fill_bad(bad), 0.1, atol=1e-4))
     # matching stacks by plate solve: synthetic cameras, no data files needed
     import wcs_synthetic
     r = wcs_synthetic.run()

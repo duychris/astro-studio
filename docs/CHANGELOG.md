@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-20 (Claude, định vị sao khi ảnh không ghi tiêu cự)
+
+- TIFF từ DeepSkyStacker không ghi tiêu cự, kích thước pixel hay toạ độ nên bước định vị luôn lỗi, kể cả khi đã nhập tên đối
+  tượng. Giờ app tự tìm cả vị trí lẫn tiêu cự theo hình sao: thử lần lượt các cỡ khung 1,25–50°. Có tên đối tượng thì tìm
+  quanh đó trước. Tiêu cự nhập sai cũng được cứu.
+- TIFF có điểm ảnh hỏng (NaN) làm Siril không thấy sao: app lấp bằng mức sáng xung quanh khi mở ảnh. Dự án đã tạo từ
+  trước với ảnh như vậy: chạy lại từ bước đầu.
+- Khung rộng trên 12° mà app tự dò: Siril dùng mô hình méo ống kính bậc 2, vì bậc 3 làm lệch 26 px ở khung 39°.
+
 ## 2026-12-19 (Claude, tự dò vị trí trên trời)
 
 - Ảnh không ghi toạ độ và không nhập tên đối tượng: app tự dò vị trí theo các sao trong ảnh (`blindsolve.py`, dùng danh mục

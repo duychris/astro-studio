@@ -1,8 +1,9 @@
 """Where in the sky is this picture? Finds the centre of a stack when neither the file nor the user says what it shows,
 so that Siril's plate solver (which needs a starting point) can do the exact job.
 
-Needs the pixel scale (focal length and pixel size), right within about 8 %. Catalogue: Siril's own Gaia extract (the
-file its plate solver uses) plus Siril's list of named stars for the few that are too bright for Gaia.
+The pixel scale (focal length and pixel size) helps but is not needed: without it, or when it turns out wrong, the field
+widths of LADDER are tried one by one (many TIFFs, e.g. DeepSkyStacker's, record nothing). Catalogue: Siril's own Gaia
+extract (the file its plate solver uses) plus Siril's list of named stars for the few that are too bright for Gaia.
 
 1. The brightest stars of every patch of sky, as many per picture area as the picture has bright detections.
 2. Triangles of neighbouring stars, compared by side ratios and size, sky region by sky region.
@@ -20,6 +21,9 @@ from .widesolve import catalogue, detect, pix2vec
 HEAD, NPIX = 128, 786432             # Siril's 'astrometric extract': 128 bytes, star count index, then 16-byte records
 REC = np.dtype([('ra', '<i4'), ('dec', '<i4'), ('pm', '<i4'), ('teff', '<u2'), ('mag', '<i2')])
 SCALE_TOL, RATIO_TOL = 0.08, 0.004
+WIDE_TOL = 0.25                      # natural log; neighbours in LADDER overlap with it
+LADDER = (8, 12.5, 20, 32, 50, 5, 3.1, 2, 1.25)      # picture widths in degrees: usual and quick ones first
+CONE = 12                            # degrees around a named object searched first
 PER_FIELD, DEEP = 30, 70             # catalogue stars per picture area: for the triangles / for the check
 MIN_VOTES = 14
 LIMIT = 120                          # seconds; only fields below about 2 degrees ever take that long
@@ -99,10 +103,12 @@ def _rotations(a, b):
     return np.einsum('nji,nkj->nik', vt, u)
 
 
-def locate(xy, w, h, f, stars, log=print):
-    """xy: detections, brightest first. Returns {'ra', 'dec', 'f', 'votes', 'of'} or None."""
+def locate(xy, w, h, f, stars, log=print, tol=SCALE_TOL):
+    """xy: detections, brightest first; f: focal length in pixels, right within `tol`. Returns {'ra', 'dec', 'f', 'votes', 'of'} or None."""
     v, few = stars
     cat_v = v[few]
+    if len(cat_v) < 3:
+        return None
     full = cKDTree(v)
     diag = np.hypot(w, h) / f                          # picture diagonal, radians (small-angle; only sets limits)
     tri_xy, check = xy[:30], xy[:40]
@@ -112,15 +118,15 @@ def locate(xy, w, h, f, stars, log=print):
     img = []
     for parity in (1, -1):
         iv = pix2vec(tri_xy, w, h, f, parity=parity)
-        T, S, hand = _triangles(iv, reach * (1 + SCALE_TOL), 14)
+        T, S, hand = _triangles(iv, reach * (1 + tol), 14)
         img.append((parity, iv, T, S, hand))
     for c in np.array_split(order, max(1, len(order) // 20000)):
         T, S, hand = _triangles(cat_v, reach, 10, c)
-        key = np.stack([S[:, 0] / S[:, 2], S[:, 1] / S[:, 2], np.log(S[:, 2]) * RATIO_TOL / SCALE_TOL, hand], 1)
+        key = np.stack([S[:, 0] / S[:, 2], S[:, 1] / S[:, 2], np.log(S[:, 2]) * RATIO_TOL / tol, hand], 1)
         for parity, iv, iT, iS, ih in img:
             if not len(iT):
                 continue
-            ik = np.stack([iS[:, 0] / iS[:, 2], iS[:, 1] / iS[:, 2], np.log(iS[:, 2]) * RATIO_TOL / SCALE_TOL, ih], 1)
+            ik = np.stack([iS[:, 0] / iS[:, 2], iS[:, 1] / iS[:, 2], np.log(iS[:, 2]) * RATIO_TOL / tol, ih], 1)
             near = cKDTree(ik).query(key, k=4, distance_upper_bound=RATIO_TOL, p=np.inf, workers=-1)[1]
             ci, kk = np.nonzero(near < len(ik))
             if not len(ci):
@@ -153,8 +159,15 @@ def _cam(xy, w, h, f, parity):
     return v / np.linalg.norm(v, axis=-1, keepdims=True)
 
 
-def find(img, focal_mm, pixel_um, catalogue_file, log=print):
-    """Centre of a linear picture (H x W or H x W x 3): {'ra', 'dec', 'focal', ...} or None."""
+def _cone(stars, near, fov):
+    c = _unit(np.radians([near[0]]), np.radians([near[1]]))[0]
+    m = stars[0] @ c > np.cos(np.radians(CONE + fov))
+    return stars[0][m], stars[1][m]
+
+
+def find(img, scale, catalogue_file, log=print, near=None):
+    """Centre of a linear picture (H x W or H x W x 3): {'ra', 'dec', 'f' (focal length in pixels), 'fov', ...} or None.
+    scale: the focal length in pixels as far as known, or None. near: (ra, dec) the picture is thought to show."""
     t0 = time.time()
     lum = np.nan_to_num(img.mean(2) if img.ndim == 3 else img).astype(np.float32)
     k = max(1, int(round(max(lum.shape) / 3000)))
@@ -168,12 +181,32 @@ def find(img, focal_mm, pixel_um, catalogue_file, log=print):
     if len(xy) < 12:
         log(f'   tự dò vị trí: chỉ thấy {len(xy)} sao, không đủ')
         return None
-    f = focal_mm * 1000 / pixel_um / k
-    area = np.degrees(2 * np.arctan(w / 2 / f)) * np.degrees(2 * np.arctan(h / 2 / f))
-    r = locate(xy, w, h, f, star_list(catalogue_file, area), log)
+    lists = {}
+
+    def attempt(f, tol, cone):
+        fov = np.degrees(2 * np.arctan(w / 2 / f))
+        if f not in lists:
+            lists[f] = star_list(catalogue_file, fov * np.degrees(2 * np.arctan(h / 2 / f)))
+        return locate(xy, w, h, f, _cone(lists[f], near, fov) if cone else lists[f], log, tol)
+
+    tries = [(scale / k, SCALE_TOL)] if scale else []
+    ladder = [(w / 2 / np.tan(np.radians(a / 2)), WIDE_TOL) for a in LADDER]
+    r = None
+    for cone in ((True, False) if near else (False,)):
+        for i, (f, tol) in enumerate(tries + ladder):
+            if i == len(tries):
+                log('   tự dò vị trí: ' + ('tiêu cự / kích thước pixel đã cho không khớp hình sao, ' if scale else
+                                           'chưa biết tiêu cự, ') + 'thử lần lượt các cỡ khung'
+                    + (' quanh đối tượng đã nhập' if cone else ' trên cả bầu trời'))
+            r = attempt(f, tol, cone)
+            if r:
+                break
+        if r:
+            break
     if r:
-        r['focal'] = focal_mm * r['f'] / f
+        r['f'] *= k
+        r['fov'] = float(np.degrees(2 * np.arctan(w * k / 2 / r['f'])))
     log(f"   tự dò vị trí trong {time.time() - t0:.0f} giây: " +
-        (f"RA {r['ra']:.2f}°, Dec {r['dec']:+.2f}° ({r['votes']}/{r['of']} sao sáng khớp, tiêu cự {r['focal']:.1f} mm)"
+        (f"RA {r['ra']:.2f}°, Dec {r['dec']:+.2f}° ({r['votes']}/{r['of']} sao sáng khớp, khung rộng {r['fov']:.1f}°)"
          if r else 'không tìm ra'))
     return r
