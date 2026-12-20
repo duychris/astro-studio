@@ -20,7 +20,16 @@ Thử trên `result1` (22 khung, 20 mm, stack sẵn bằng Siril, canh theo sao)
 2. **Hoàn thiện trời và đất riêng**: dùng nguyên `nightscape.finish` của pano, khoảng 12 giây ở cỡ đầy đủ. Mép núi không viền, mây giữ màu.
    Mức đen là ước lượng từ chỗ tối nhất ảnh, vì file đã stack không ghi.
 
-Còn xấu: trời sát chân trời hơi đỏ, sao xanh quá đậm. Núi nhoè là do tệp gốc, không cứu được từ tệp đã stack.
+Còn xấu: trời sát chân trời hơi đỏ. Núi nhoè là do tệp gốc, không cứu được từ tệp đã stack.
+
+## Màu quá đậm (chủ dự án phản ánh 2026-12-20)
+
+`result1` dùng kiểu `galaxy`, có `sat` 3,2 (chỉnh cho M31) áp lên mọi thứ app coi là đối tượng, kể cả lõi Ngân Hà và biển mây. Độ bão hoà
+(max - min) / max đo được: lõi từ 14 % trước bước hoàn thiện lên 35 %, mây bên phải từ 28 % lên 48 %.
+
+Bản thử của `nightscape.develop` giữ lõi ở 18 %, nhưng sao xanh còn gắt (10 % sao đậm nhất: 54 %). Hạ `saturation` xuống -0,2 và thêm giới
+hạn mềm (phần vượt 22 % chỉ giữ 35 %) thì còn 34 %, mây cũng dịu hơn. Đề xuất dùng mức này làm mặc định cho loại ảnh mới, chờ chủ dự án
+chọn. Không đổi `galaxy`: M31 đã duyệt với kiểu đó. Không đổi mặc định của pano khi chưa hỏi.
 
 ## Nguồn tham khảo
 
