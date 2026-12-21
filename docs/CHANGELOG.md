@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-21 (Claude, bộ D600 Dải Ngân Hà: cắt khung, ảnh dọc, chế độ Stack)
+
+- Cắt khung: cây hay đất ở mép ảnh không còn bị coi là viền stack mỏng. Bộ D600 trước bị cắt còn 6034x1803, nay giữ nguyên khung.
+  Ảnh tinh vân không đổi (bốn stack M31 cho bản đồ độ sâu giống hệt code cũ).
+- Ảnh chụp dọc hay chụp ngược (EXIF Orientation 3, 6, 8) được xoay cho đứng đúng như lúc cầm máy: ở stack, ở RAW mở một file và ở
+  ảnh xem trước trang Nhập ảnh. Chỉ áp cho dự án mới.
+- Chế độ Stack có thêm loại "Dải Ngân Hà có tiền cảnh" (không tích Ghép pano). App tự chọn khi ống kính từ 35 mm trở xuống và không
+  có tên đối tượng. Trước đây bộ này đi đường tinh vân nên ra trời nâu đỏ. Dòng lệnh: `new <dir> --camera <thư mục> --preset milkyway`.
+- Gate thêm 5 mục: xoay ba hướng, cây ở mép không bị cắt, mẫu dự án.
+
 ## 2026-12-20 (Claude, loại ảnh mới: Dải Ngân Hà có tiền cảnh)
 
 - Trang Nhập ảnh, "Mở ảnh", ô Loại ảnh có thêm "Dải Ngân Hà có tiền cảnh" cho một ảnh góc rộng có trời và đất. App tự chọn loại này khi

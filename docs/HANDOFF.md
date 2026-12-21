@@ -1,6 +1,22 @@
 # Bàn giao
 
-Cập nhật: 2026-12-20, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-21, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+
+## Bộ D600 Dải Ngân Hà: cắt khung, ảnh dọc, chế độ Stack (Claude, 2026-12-21, nhánh fix/d600-milkyway)
+
+Chủ dự án thử 11 NEF Nikon D600 (20 mm, chụp dọc, có bám sao) bằng chế độ Stack: ảnh bị cắt hỏng và sai màu. Ba nguyên nhân:
+`stages._edge_depth` coi thân cây là viền stack mỏng nên cắt còn một dải; app bỏ qua EXIF Orientation; chế độ Stack không có loại
+Dải Ngân Hà nên ảnh đi đường tinh vân (kiểu "clean") và trời nâu đỏ.
+
+VERIFIED:
+- Bản sao dự án chạy trọn từ NEF tới ảnh xuất 4028x6020 (đứng), ở ba kiểu: đất ở dưới, không bị cắt, trời không đỏ. Đã xem ảnh.
+- Bốn stack M31 của gate: bản đồ độ sâu giống hệt code cũ. Gate đạt (63 mục). Trang Nhập ảnh chụp offscreen: tự chọn đúng loại,
+  ảnh xem trước đứng đúng chiều.
+
+PENDING:
+- Chủ dự án chưa xem. Dự án D600 của chủ dự án làm trước bản sửa nên vẫn hỏng: phải tạo lại dự án.
+- Máy bám sao nên cây và cỏ nhoè thành bóng mờ (11 khung x 3 phút). Kiểu Xám đá làm vùng bóng cây bên trái sáng lên. Muốn đất nét
+  thì cần stack đất riêng, không căn theo sao, rồi ghép theo đường chân trời.
 
 ## Milky Way có tiền cảnh (Claude, 2026-12-20, nhánh feature/milkyway-tien-canh, đã gộp vào main 2026-12-20)
 

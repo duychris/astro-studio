@@ -99,7 +99,7 @@ def _copy_retry(src, dst, log, tries=8):
 
 
 # ---------------------------------------------------------------- input
-def _open_single(ctx, src):
+def _open_single(ctx, src, orient=None):
     """One image opened with 'Mở ảnh' that is not FITS -> 32-bit FITS in the stage folder; the source is only read.
     Camera RAW: Siril reads it as CFA and debayers it (no calibration frames). TIFF: read as is, as linear data."""
     from .camera import RAW_EXT
@@ -112,6 +112,8 @@ def _open_single(ctx, src):
             raise RuntimeError(f'siril did not debayer {src.name}')
         (ctx.work / 'cfa.fits').unlink(missing_ok=True)
         ctx.log(f'   RAW {src.name}: debayered by Siril, no calibration frames')
+        from .camera import upright_fits
+        upright_fits(out, orient, ctx.log)
         return str(out)
     if ext in TIFF_EXT:
         rgb, bits = read_tiff_any(src)
@@ -135,7 +137,7 @@ def st_load(ctx, p, art):
                 raise FileNotFoundError(f)
             out[k] = str(f)
     if out.get('linear') and Path(out['linear']).suffix.lower() not in ('.fit', '.fits', '.fts'):
-        out['linear'] = _open_single(ctx, Path(out['linear']))
+        out['linear'] = _open_single(ctx, Path(out['linear']), p.get('orient'))
     if p.get('stacks'):
         files = []
         for g in p['stacks']:
@@ -416,6 +418,12 @@ def _edge_depth(img, valid):
     med = np.median(a[valid])
     mad = np.median(np.abs(a[valid] - med)) * 1.4826
     use = valid & ~(cv2.dilate((a > med + 8 * mad).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0)
+    # land or a tree in front of the sky is darker than any sky and full of edges: not a shallow strip of the stack
+    inner = cv2.erode(valid.astype(np.uint8), np.ones((31, 31), np.uint8)) > 0
+    land = cv2.morphologyEx(((cv2.GaussianBlur(a, (0, 0), 4) < .6 * med) & inner).astype(np.uint8), cv2.MORPH_OPEN,
+                            np.ones((9, 9), np.uint8))
+    if land.mean() > .002:
+        use &= ~(cv2.dilate(land, np.ones((61, 61), np.uint8)) > 0)
     w = use.astype(np.float32)
     cnt = cv2.blur(w, (41, 41))
     n = cv2.blur(hp * w, (41, 41)) / np.maximum(cnt, 1e-3)
@@ -427,9 +435,12 @@ def _edge_depth(img, valid):
     base = np.median(n[good & mid])
     d = np.where(good, np.clip((base / np.maximum(n, 1e-12)) ** 2, 0, 1), 1).astype(np.float32)
     low = ((d < 0.8) | ~valid).astype(np.uint8)
-    _, lab = cv2.connectedComponents(low)
+    _, lab, stat, _ = cv2.connectedComponentsWithStats(low)
     rim = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
-    edge = np.isin(lab, rim[rim > 0])
+    rim = rim[rim > 0]
+    if land.mean() > .002:          # a shallow strip runs along the border; a few blotches by a tree are not one
+        rim = rim[stat[rim, cv2.CC_STAT_AREA] > 5e-4 * H * W]
+    edge = np.isin(lab, rim)
     d = np.where(edge, d, 1).astype(np.float32)
     return cv2.GaussianBlur(d, (0, 0), 10) * valid
 

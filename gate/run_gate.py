@@ -314,6 +314,29 @@ def milkyway_scene():
           ['load', 'mw_split', 'starnet', 'mw_finish', 'export'])
 
 
+def camera_landscape(tmp):
+    """Camera RAW of the Milky Way above land: a portrait shot stands upright, a tree does not crop the frame."""
+    from astropy.io import fits
+    from astrostudio import camera
+    d = np.arange(2 * 3 * 4, dtype=np.float32).reshape(2, 3, 4)            # FITS: channels, rows bottom-up, columns
+    f = tmp / 'turn.fits'
+    seen = np.flipud(d[0])                                                  # as the picture is seen
+    for o, want in ((8, np.rot90(seen, 1)), (6, np.rot90(seen, -1)), (3, np.rot90(seen, 2))):
+        fits.writeto(f, d, overwrite=True)
+        camera.upright_fits(f, o)
+        camera.upright_fits(f, o)                                           # a second call must not turn it again
+        check(f'portrait / upside-down shot stands upright (EXIF {o})', np.array_equal(np.flipud(fits.getdata(f)[0]), want))
+    rng = np.random.default_rng(3)
+    H, W = 600, 900
+    img = .04 + rng.normal(0, .002, (3, H, W)).astype(np.float32)
+    img[:, :, :120] = .004 + rng.normal(0, .004, (3, H, 120))               # a dark, rough tree trunk on one side
+    img[:, :25, 150:600:40] = .01                                            # blurred twigs touching the top
+    dd = stages._edge_depth(img, np.ones((H, W), bool))
+    check('a tree at the edge is not taken for a thin stack border', dd[50:-50, 60:-50].min() > .65, f'{dd[50:-50, 60:-50].min():.2f}')
+    pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
+    check('camera RAW as a Milky Way landscape', [s['stage'] for s in pl] == ['stack_camera', 'combine', 'mw_split', 'starnet', 'mw_finish', 'export'])
+
+
 def chain(tmp, name, ref, limit):
     """Run gate/<name>.json and compare its 16-bit TIF with the approved one (limit in 1/65535 steps)."""
     text = (GATE / f'{name}.json').read_text(encoding='utf-8').replace('{GATE_DATA}', DATA.as_posix())
@@ -334,6 +357,7 @@ if __name__ == '__main__':
     milkyway_scene()
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         sliders(Path(d))
+        camera_landscape(Path(d))
     if not (DATA / 'approved').exists():
         print('SKIP  image checks: gate/data/ is not on this computer')
     else:

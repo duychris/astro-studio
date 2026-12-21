@@ -75,7 +75,8 @@ def main(argv=None):
     n.add_argument('--bge', default='subsky', choices=['subsky', 'astro', 'graxpert'],
                    help="gradient removal: subsky (Siril polynomial), astro (Astro Studio's own: finds the object, "
                         "removes curved gradients and vignetting), graxpert (AI, needs GraXpert)")
-    n.add_argument('--preset', default=presets.DEFAULT, choices=sorted(presets.FINISH))
+    n.add_argument('--preset', default=presets.DEFAULT, choices=sorted(presets.FINISH) + ['milkyway'],
+                   help='with --camera: milkyway = the Milky Way above a landscape (one picture, not a pano)')
     n.add_argument('--force', action='store_true')
     r = sub.add_parser('run')
     r.add_argument('dir')

@@ -1,5 +1,5 @@
 """Offscreen check of the 'Dải Ngân Hà có tiền cảnh' screens. Usage (from the repo root), on a COPY of a project:
-  python gate/gui_milkyway.py <wide colour FITS> <finished milkyway project> <out dir>"""
+  python gate/gui_milkyway.py <wide colour FITS> <finished milkyway project> <out dir> [<folder of wide camera RAW>]"""
 import os, sys, time
 from pathlib import Path
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
@@ -56,7 +56,17 @@ try:
     print(w.i_status.text())
     shot('import')
     w._set_import_mode(1, rescan=False)
-    assert w.i_preset.count() == n and w.i_preset.currentIndex() < n, 'the choice must go away in Stack mode'
+    assert w.i_preset.count() == n and w.i_preset.currentIndex() < n, 'no choice before a scan'
+    if len(sys.argv) > 4:                                       # camera RAW frames in Stack mode
+        w.import_path(sys.argv[4])
+        pump(120, lambda: w.scan_result is not None)
+        print('Stack: offered', w.i_preset.count() == n + 1, '| chosen by itself:', w.i_preset.currentIndex() == n)
+        shot('import_stack')
+        w.i_pano.setChecked(True)
+        w._stacks_ui()
+        print('pano ticked: offered', w.i_preset.count() == n + 1)
+        w.i_pano.setChecked(False)
+        w._stacks_ui()
 
     w.open_project(proj)
     for i, name in ((2, 'qc'), (3, 'run'), (4, 'color')):

@@ -222,7 +222,8 @@ def preview_rgb(path, width=1600):
         if img is None:
             return None
         s = max(1, img.shape[1] // width)
-        return np.ascontiguousarray(img[::s, ::s, ::-1], dtype=np.float32) / 255.0
+        img = np.rot90(img[::s, ::s], {3: 2, 6: -1, 8: 1}.get(camera.read_exif(p).get('orientation'), 0))   # as the camera was held
+        return np.ascontiguousarray(img[..., ::-1], dtype=np.float32) / 255.0
     if ext in TIFF_EXT:
         from .imageio import read_tiff_any
         rgb, bits = read_tiff_any(p)

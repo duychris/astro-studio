@@ -12,7 +12,7 @@ FITS_EXT = ('.fits', '.fit', '.fts')
 
 # ---------------------------------------------------------------- EXIF
 _TAGS = {0x010F: 'make', 0x0110: 'model', 0x829A: 'exposure', 0x8827: 'iso', 0x920A: 'focal', 0x9003: 'date',
-         0x8769: '_exif', 0x829D: 'fnumber'}
+         0x8769: '_exif', 0x829D: 'fnumber', 0x0112: 'orientation'}
 
 
 def _ifd(buf, base, off, end, out, depth=0):
@@ -210,6 +210,35 @@ NIKON_BLACK600 = ('D750', 'D780', 'D810', 'D850', 'D500', 'D7500', 'D5600', 'Z '
 
 def _norm(cam):
     return re.sub(r'\s+', ' ', (cam or '').strip())
+
+
+def orientation(files):
+    """EXIF orientation of the first RAW that has one, when the camera was turned: 3 (upside down), 6 or 8 (portrait).
+    -> that number, or None"""
+    for f in files or []:
+        if Path(f).is_dir():
+            f = next((g for g in sorted(Path(f).iterdir()) if g.suffix.lower() in RAW_EXT), f)
+        if Path(f).suffix.lower() in RAW_EXT:
+            o = read_exif(f).get('orientation')
+            return int(o) if o in (3, 6, 8) else None
+    return None
+
+
+def upright_fits(path, orient, log=lambda *_: None):
+    """Turn a FITS written by Siril so that it stands as the camera held it (once: the header remembers)."""
+    import numpy as np
+    from astropy.io import fits
+    if orient not in (3, 6, 8):
+        return
+    with fits.open(path, memmap=False) as hl:                # Windows cannot replace a file that is still mapped
+        h, d = hl[0].header.copy(), np.array(hl[0].data)
+    if h.get('ASUPRIGH'):
+        return
+    k = {3: 2, 6: -1, 8: 1}[orient]                         # turns, counter-clockwise, of the picture as seen
+    d = np.flip(np.rot90(np.flip(d, -2), k, axes=(-2, -1)), -2)         # FITS rows run bottom-up
+    h['ASUPRIGH'] = (orient, 'turned upright from EXIF')
+    fits.writeto(path, np.ascontiguousarray(d), h, overwrite=True)
+    log(f'   ảnh chụp {"ngược" if orient == 3 else "dọc"}: đã xoay cho đứng như lúc cầm máy')
 
 
 def pixel_size(camera):

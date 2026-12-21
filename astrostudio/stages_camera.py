@@ -205,6 +205,8 @@ def st_stack_camera(ctx, p, art):
             stacks.append(str(out))
             info.append({'file': str(out), 'filter': '', 'frames': len(files)})
 
+    for s in stacks:
+        camera.upright_fits(s, p.get('orient'), ctx.log)
     meta = {'camera': cam, 'focal': p.get('focal') or ex.get('focal'),
             'pixelsize': p.get('pixelsize') or camera.pixel_size(cam), 'sensor': p.get('sensor') or camera.spcc_sensor(cam),
             'exposure': ex.get('exposure'), 'iso': ex.get('iso'), 'target': p.get('target')}

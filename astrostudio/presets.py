@@ -1,4 +1,5 @@
 """Finishing presets (values the user approved) and pipeline templates."""
+import copy
 
 # new projects: weigh thin stack borders by their real depth and crop them away
 COMBINE = {'edge_depth': True, 'coverage': 0.65}
@@ -70,6 +71,20 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
     ]
 
 
+MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'starnet', 'params': {}},
+           {'stage': 'mw_finish', 'params': {'style': 'slate'}}, {'stage': 'export', 'params': {'name': 'final'}}]
+
+
+def _orient(files):
+    """a camera held upright or upside down: the stack is turned to match (new projects only, so old caches stay)"""
+    from .camera import orientation
+    try:
+        o = orientation(files)
+    except OSError:
+        o = None
+    return {'orient': o} if o else {}
+
+
 def template(kind, **kw):
     """kind: camera (DSLR/mirrorless RAW, the main path) | pano (Milky Way panorama) | dwarf (raw Dwarf 3 sessions) | stacks (batch stacks) | linear (one stacked FITS) |
     milkyway (one picture of the Milky Way above a landscape)."""
@@ -81,6 +96,9 @@ def template(kind, **kw):
     if kind == 'camera':
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'bias', 'darkflats', 'target', 'ra', 'dec', 'pixelsize',
                                  'focal', 'camera', 'sensor') if kw.get(k) not in (None, '', [])}
+        sp.update(_orient(kw['lights']))
+        if preset == 'milkyway':                 # the Milky Way above a landscape: the stack goes to mw_split
+            return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE)}] + MW_TAIL
         pl = [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE)}] + \
             linear_chain(kw.get('bge', 'subsky'), preset=preset)
         auto = not sp.get('flats')               # no flats: vignetting stays in the stack, so flatten the sky
@@ -91,12 +109,12 @@ def template(kind, **kw):
                 {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full', 'device': 'fastest', 'lite': True}},
                 {'stage': 'pano_finish', 'params': {}},
                 {'stage': 'export', 'params': {'name': 'final'}}]
+    if kind in ('milkyway', 'linear'):
+        load = {'linear': kw['linear'], 'meta': kw.get('meta', {}), **_orient([kw['linear']])}
     if kind == 'milkyway':                       # no AI sharpening or denoising: it made the star clouds look painted
-        return [{'stage': 'load', 'params': {'linear': kw['linear'], 'meta': kw.get('meta', {})}},
-                {'stage': 'mw_split', 'params': {}},
-                {'stage': 'starnet', 'params': {}},
-                {'stage': 'mw_finish', 'params': {'style': kw.get('style', 'slate')}},
-                {'stage': 'export', 'params': {'name': 'final'}}]
+        tail = copy.deepcopy(MW_TAIL)
+        tail[2]['params']['style'] = kw.get('style', 'slate')
+        return [{'stage': 'load', 'params': load}] + tail
     if kind == 'stacks':
         comb = dict(COMBINE)
         if kw.get('align'):                     # 'wcs': stacks from any camera / night, matched by plate solve
@@ -106,6 +124,6 @@ def template(kind, **kw):
                 {'stage': 'combine', 'params': comb}] + linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'),
                                                                    kw.get('spcc_filter'), preset)
     if kind == 'linear':
-        return [{'stage': 'load', 'params': {'linear': kw['linear'], 'meta': kw.get('meta', {})}}] + \
+        return [{'stage': 'load', 'params': load}] + \
             linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'), kw.get('spcc_filter'), preset)
     raise KeyError(kind)

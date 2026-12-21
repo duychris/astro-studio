@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from PyQt6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QDesktopServices, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap
+from PyQt6.QtGui import QAction, QDesktopServices, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap, QTransform
 from PyQt6.QtCore import QUrl
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
                              QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
@@ -839,9 +839,13 @@ class MainWindow(QMainWindow):
         r = self.scan_result or {}
         camera_set = not opening and r.get('kind') == 'camera'
         pano = self._pano_import()
-        self._offer_mw(opening and not many and r.get('kind') == 'linear')
+        self._offer_mw((opening and not many and r.get('kind') == 'linear') or (camera_set and not pano))
         mw = self._mw_import()
         self.i_mw_hint.setVisible(mw)
+        self.i_mw_hint.setText('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
+                               'Không biết tiêu cự thì để trống.' if opening else
+                               'Cho các ảnh RAW chụp góc rộng có cả trời và đất, chụp cùng một hướng. App stack theo sao, '
+                               'tách trời và đất rồi chỉnh riêng từng phần. Nhiều hướng ghép lại thì tích Ghép pano.')
         if r.get('status_mw'):
             self.i_status.setText(r['status_mw' if mw else 'status'])
         self.i_pano.setVisible(camera_set)
@@ -859,7 +863,7 @@ class MainWindow(QMainWindow):
         self.i_focal.setVisible(opening and not many or no_focal)
 
     def _offer_mw(self, on):
-        """the last choice of 'Loại ảnh' is only for one opened picture"""
+        """the last choice of 'Loại ảnh' is for one opened picture or one set of camera RAW frames (not a pano)"""
         n, box = len(PRESETS), self.i_preset
         if on == (box.count() > n):
             return
@@ -1883,6 +1887,10 @@ class MainWindow(QMainWindow):
         self._stacks_ui()
         if kind == 'linear' and not tgt and 0 < (r['file']['focal'] or 0) <= scan.PANO_FOCAL and r['file']['channels'] == 3:
             self.i_preset.setCurrentIndex(len(PRESETS))      # a wide lens and no object: most likely a landscape
+        lights = [g for g in r.get('groups') or [] if g.get('role') == 'light']
+        if kind == 'camera' and not tgt and not self._pano_import() and lights and \
+                all(0 < (g.get('focal') or 0) <= scan.PANO_FOCAL for g in lights):
+            self.i_preset.setCurrentIndex(len(PRESETS))
         self._update_estimate()
 
     def _import_hint(self):
@@ -1902,6 +1910,9 @@ class MainWindow(QMainWindow):
         if first and r.get('kind') != 'dwarf':
             jpg = camera.embedded_jpeg(first)
             img = QImage.fromData(jpg) if jpg else None
+            turn = {3: 180, 6: 90, 8: 270}.get(camera.read_exif(first).get('orientation'))      # as the camera was held
+            if turn and img is not None and not img.isNull():
+                img = img.transformed(QTransform().rotate(turn))
             self._import_view = (img, f'Ảnh light đầu tiên: {Path(first).name} (ảnh xem trước của máy, chưa xử lý)', None) \
                 if img is not None and not img.isNull() else (None, f'{Path(first).name}: không có ảnh xem trước nhúng', None)
         if self._import_view:
@@ -2024,8 +2035,9 @@ class MainWindow(QMainWindow):
                                       focal=self.i_focal.value() if not self.i_focal.isHidden() else None)
             else:
                 pl = presets.template('camera', lights=by['light'], darks=by.get('dark'), flats=by.get('flat'),
-                                      bias=by.get('bias'), darkflats=by.get('darkflat'), target=target, pixelsize=pix,
-                                      preset=preset, flatten=False if r['kind'] == 'seestar' else None)
+                                      bias=by.get('bias'), darkflats=by.get('darkflat'), target=None if mw else target,
+                                      pixelsize=pix, preset='milkyway' if mw else preset,
+                                      flatten=False if r['kind'] == 'seestar' else None)
             if r['kind'] == 'seestar':
                 pl[0]['params'].update({'camera': 'Seestar', 'focal': 250 if pix and pix < 2.5 else 150})
         pl[-1]['params']['name'] = name
