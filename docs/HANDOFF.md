@@ -13,7 +13,7 @@ VERIFIED:
   (ảnh mẫu 10). Đã xem ảnh.
 
 PENDING:
-- Chủ dự án đang chọn tông trời: 1 trung tính (mặc định hiện tại), 2 hơi ấm `skytone=(1.04,.98,.92)`, 3 tím mận nhẹ `(1.03,.93,1.)`.
+- Chủ dự án đã chọn tông trời 1 trung tính (`skytone=(1,1,1)`, mặc định) trong bảng 3 tông, 2026-12-21. Dải còn tối hơn mẫu (182 so với 213).
 - Bộ D600 11 ảnh cũ: kiểu này cháy trắng (quầng sáng chân trời mạnh), lộ mép vùng stack bên phải, bóng cây xám bên trái. Cần tự
   đo độ sáng (`bright`) theo ảnh và che vùng ngoài dữ liệu như các kiểu cũ.
 - Thử Cosmic Clarity sau bước tách trời đất (bản sao `lc_cc` trong scratch) đã chạy xong, chưa so.

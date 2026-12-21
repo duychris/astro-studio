@@ -30,7 +30,8 @@ metadata:
   vùng black chết dữ liệu". Vậy với Milky Way: **không nhuộm trời lạnh** (luật nền xanh lạnh ở trên chỉ cho ảnh deep-sky), khử ám màu
   lan rộng trên trời (`decast`), không cắt đen (`lift`), bớt sao nhỏ (`smin`), nền trời mịn (`quiet`). Đo 7 ảnh Milky Way trên APOD
   2024-2026: trời giữa luôn có G thấp nhất hoặc gần trung tính (R≈B), không ảnh nào trời xanh lam đậm. Nhuộm "màu đêm" theo trung vị
-  vùng trời tối (`night`) dễ hỏng: nó lật ảnh sang hồng hoặc xanh ngọc, đừng bật lại.
+  vùng trời tối (`night`) dễ hỏng: nó lật ảnh sang hồng hoặc xanh ngọc, đừng bật lại. Bảng 3 tông trời (trung tính, hơi ấm, tím mận
+  nhẹ): chủ dự án chọn **trung tính** (2026-12-21).
 
 **Why:** chủ dự án nói từng ý khi chấm ảnh Orion và M31, rồi duyệt hai bản đó.
 
