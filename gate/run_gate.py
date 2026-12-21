@@ -312,6 +312,10 @@ def milkyway_scene():
     check('milky way: the preview shows what the full render gives', np.abs(cv2.blur(full, (9, 9)) - cv2.blur(q['slate'], (9, 9))).mean() < .01)
     check('milky way template', [x['stage'] for x in presets.template('milkyway', linear='a')] ==
           ['load', 'mw_split', 'starnet', 'mw_finish', 'export'])
+    fn = M.develop(core, {'style': 'natural'}, (rgb, sl))
+    check('milky way, natural colour: the preview shows what the full render gives',
+          np.abs(cv2.resize(fn, q['natural'].shape[1::-1], interpolation=cv2.INTER_AREA) - q['natural']).mean() < .01)
+    check('new milky way projects get the natural colour', presets.template('milkyway', linear='a')[3]['params']['style'] == 'natural')
 
 
 def camera_landscape(tmp):

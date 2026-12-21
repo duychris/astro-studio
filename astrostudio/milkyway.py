@@ -29,7 +29,8 @@ DEFAULTS = {
     'ground_ev': 0.0,
     'contrast': 0.0, 'blacks': 0.0, 'highlights': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
 }
-DEFAULT_STYLE = 'slate'
+DEFAULT_STYLE = 'slate'          # projects that name no look were made with this one
+NEW_STYLE = 'natural'            # what a new project gets
 # sky: top / middle / horizon colours 0-255 ('stops'), or a brightness at the top and at the horizon ('top', 'hor')
 STYLES = {
     # after "Milky Way over Tatra mountains", Lukasz Remkowicz
@@ -40,6 +41,11 @@ STYLES = {
                          lane=.22, stops=((36, 50, 74), (62, 74, 106), (96, 96, 116), (112, 108, 122))),
              'land': dict(white=.86, contrast=.9, own=.10, tint=(.99, .97, 1.04), dark_tint=(1.03, .99, .98), lift=.10)},
     # after "Galactic Gandalf", Evan McKay
+    # the colour the camera recorded (an astro-modified camera shows its red nebulae), stretched softly, at full size: after
+    # Vietnamese Milky Way pictures the owner sent (2026-12-21). Not a painted sky: 'nat' below, not 'sky', is what draws it.
+    'natural': {'nat': dict(b=30., sat=1.5, bgt=0., bright=2.5, scol=1.6, star=.9, ha=1.2, lc=.45, smin=.22, dn=2., quiet=.5,
+                            night_k=0., lift=.01, decast=.6), 'sky': dict(star=.7),
+                'land': dict(white=.80, contrast=1.0, own=.45, tint=(1.0, 1.0, 1.02), dark_tint=(1.02, 1.0, .97), lift=.035)},
     'warm': {'sky': dict(gain=6.8, toe=.005, star=.7, wb=(1.0, .90, 1.0), sat=.95, wide=4., wide_tint=(1.16, .92, .98), red=.1,
                          lane=.25, stops=((24, 29, 34), (44, 46, 52), (92, 88, 80), (142, 134, 108)), side=(150, 108, 98)),
              'land': dict(white=.80, contrast=1.1, own=.10, tint=(1.04, .98, 1.0), dark_tint=(1.36, .92, .74), lift=.055)},
@@ -345,7 +351,81 @@ def prepare(rgb, starless, mask, sol=None, log=lambda *_: None, work=WORK):
     core['land'] = (LL, lg - _g(lg, 60 * u), _g(np.clip(q, 0, 1) / np.maximum(q.mean(2, keepdims=True), 1e-3), 18 * u))
     core['haze'] = _sm(soft, 40, 130)
     core['land_gain'] = (f_sky, lift)
+    # 'natural': the sky's own light measured away from the band, so the glow around the band stays
+    gb = np.abs(galactic_latitude(sol, W, H)) if sol is not None else None
+    far_n = S * (gb > NAT_LAT) if gb is not None and (S * (gb > NAT_LAT) > .99).mean() > .04 else S
+    bg_n = sky_light(sl, far_n, u)
+    core['nat'] = dict(sl=sl, st=np.maximum(a - sl, 0).astype(np.float32), bg=bg_n, m=S, u=u, **nat_levels(sl - bg_n, S, u))
     return core
+
+
+NAT_LAT = 16                    # degrees off the galactic plane: sky that shows its own light, not the band's
+
+
+def nat_levels(res, S, u):
+    """black point of each channel (the emptiest sky) and the level that reaches the top of the curve"""
+    sm = _g(res, 3 * u)
+    sky = S > .99
+    L = sm.mean(2)
+    zero = np.median(sm[sky & (L < np.percentile(L[sky], 15))], 0).astype(np.float32)
+    top = float(np.percentile(_g(L - zero.mean(), 4 * u)[sky], 99.9))
+    return {'zero': zero, 'top': max(top, 1e-4)}
+
+
+def _natural(n, ev=0., mw=1., tint=1., stars=1., small=1., b=12., sat=1.25, ha=1.5, bgt=.11, cool=(.98, .97, 1.06),
+             lc=.35, dust=.25, star=.7, smin=.04, scol=.8, gamma=1., navy=0., bright=1., night=(1., .96, 1.03), night_k=.6, night_band=1., black=0., dn=1.2, quiet=0., lift=0., decast=0., skytone=(1., 1., 1.), sl=None, st=None, bg=None, m=None, u=None):
+    """The sky with its stars as the camera saw it: black point per channel, one soft curve per channel (colours settle
+    as the eye sees them and the band's edge fades into the sky), local contrast only where there is signal."""
+    sl = n['sl'] if sl is None else sl
+    st = n['st'] if st is None else st
+    bg = n['bg'] if bg is None else bg
+    m = n['m'] if m is None else m
+    u = n['u'] if u is None else u
+    top = n['top'] / 2. ** ev / bright
+    res = sl - bg - n['zero'] + lift * top                                     # lift: the darkest sky keeps a little light, no dead black
+    L = res.mean(2)
+    sky = m > .99
+    noise = float(np.median(np.abs(L - _g(L, 1.5))[sky]) * 1.48) if sky.any() else 1e-3
+    lo, hi = -6 * noise, top * 1.5
+    v = (np.clip((L - lo) / (hi - lo), 0, 1) * 65535).astype(np.uint16)
+    d = cv2.fastNlMeansDenoising(v, h=[max(noise / (hi - lo) * 65535 * dn, 1.)], templateWindowSize=5, searchWindowSize=15,
+                                 normType=cv2.NORM_L1).astype(np.float32) / 65535 * (hi - lo) + lo
+    C = res - L[..., None]
+    sig = np.clip((_g(d, 3.6 * u) - 2 * noise) / (top * .3), 0, 1)
+    s3 = sig[..., None]
+    C = _g(C, 1.5 * u) * s3 + _g(C, 5 * u) * (1 - s3)
+    if decast:                                     # a cool cast spread over the sky (air glow, light dome) goes; the warm band keeps its colour
+        Cl = _g(C, 40 * u)
+        cast = np.clip((np.maximum(Cl[..., 1], Cl[..., 2]) - Cl[..., 0]) / (.01 * top), 0, 1)[..., None]
+        C = C - Cl * cast * decast
+    d = d * (1 - quiet * (1 - sig)) + _g(d, 3 * u) * quiet * (1 - sig)          # the empty sky is smooth, like the pictures we follow
+    d = d + mw * sig * (lc * (d - _g(d, 6 * u)) + dust * (d - _g(d, 24 * u)))
+    f = lambda x: np.arcsinh(b * np.maximum(x, 0)) / np.arcsinh(b)  # noqa: E731
+    y = f((d[..., None] + C) / top) ** gamma
+    Y = y.mean(2, keepdims=True)
+    y = Y + (y - Y) * sat * tint
+    # hydrogen clouds: redder than the star clouds around them, and only they get pink
+    R, G, B = y[..., 0], y[..., 1], y[..., 2]
+    yb = _g(y, 30 * u)
+    brighter = _sm(Y[..., 0] - yb.mean(2), .0, .04) * _sm(Y[..., 0], .25, .45)                  # a cloud is brighter than what is around it, a lane is not
+    ex = np.maximum((R - G) - (yb[..., 0] - yb[..., 1]) - .015, 0) * ha * tint * brighter
+    y = np.dstack([R + ex, (G - .3 * ex) * (1 - navy * (1 - sig)), B + .25 * ex])      # faint sky: navy, not teal
+    y = bgt * np.array(cool, np.float32) + (1 - bgt) * y
+    # the faint sky takes one colour, whatever cast the air left in it; the band and its clouds keep theirs
+    faint = (sig < .1) & sky
+    if faint.sum() > 500:
+        c = np.median(y[faint], 0)
+        want = c.mean() * np.array(night, np.float32) / np.mean(night)
+        y = y * (1 + np.clip(want / np.maximum(c, 1e-4) - 1, -.4, .4) * night_k * (1 - night_band * s3))
+    y = y * (1 + (np.array(skytone, np.float32) - 1) * (1 - s3))                # the empty sky's tone; the band keeps its colour
+    # stars: the same curve on the picture with its stars; the small ones fade
+    Ys, Y0 = f((d + st.mean(2)) / top) ** gamma, f(d / top) ** gamma
+    z = np.clip((Ys - Y0) * star * stars, 0, 1)
+    z = z * np.clip((_g(z, 1.5 * max(u, .5)) - smin) / smin, 0, 1) ** (.7 / max(small, .05))   # same stars kept at any size
+    col = _g(st, 1) / np.maximum(_g(st.mean(2), 1), 1e-6)[..., None]
+    col = np.clip(1 + (col - 1) * scol, .4, 1.8)
+    y = 1 - (1 - np.clip(y, 0, 1)) * (1 - np.clip(z[..., None] * col, 0, 1))
+    return np.clip((y - black) / (1 - black), 0, 1).astype(np.float32)
 
 
 LAMP = (3.0, 5.0)               # red / green of a wide patch of light: the core of the Milky Way is near 2, street light above 3
@@ -428,6 +508,9 @@ def style_of(params):
 
 def _keys(p):
     name = style_of(p)
+    if 'nat' in STYLES[name]:                    # stars are part of that sky
+        return {'sky': (name, p['sky_ev'], p['mw'], p['tint'], p['stars'], p['small_stars']), 'stars': (name, 0),
+                'land': (name, p['ground_ev'])}
     return {'sky': (name, p['sky_ev'], p['mw'], p['tint']), 'stars': (name, p['stars'], p['small_stars']),
             'land': (name, p['ground_ev'])}
 
@@ -443,10 +526,13 @@ def develop(core, params, full=None):
     p = {**DEFAULTS, **{k: v for k, v in params.items() if v is not None}}
     name, keys = style_of(p), _keys(p)
     st, W, H, u, dep = STYLES[name], core['W'], core['H'], core['u'], core['dep']
+    nat = 'nat' in st
+    look = dict(ev=p['sky_ev'], mw=p['mw'], tint=p['tint'], stars=p['stars'], small=p['small_stars'], **st['nat']) if nat else None
     s = _cached(core, 'sky', keys['sky'],
-                lambda: _sky(core, p['sky_ev'], p['mw'], p['tint'], **st['sky']))
+                lambda: _natural(core['nat'], **look) if nat else _sky(core, p['sky_ev'], p['mw'], p['tint'], **st['sky']))
     z, halo = _cached(core, 'stars', keys['stars'],
-                      lambda: _stars(core, st['sky']['star'] * p['stars'], p['small_stars']))
+                      lambda: (np.zeros((H, W), np.float32),) * 2 if nat else
+                      _stars(core, st['sky']['star'] * p['stars'], p['small_stars']))
     g = _cached(core, 'land', keys['land'], lambda: _land(core, p['ground_ev'], **st['land']))
 
     def join():
@@ -470,7 +556,14 @@ def develop(core, params, full=None):
         big = cv2.bilateralFilter(_lifted((full[0].mean(2) - PEDESTAL) * core['land_gain'][0], core['land_gain'][1]).astype(np.float32), 5, .05, 2)
         LL = up(core['land'][0])
         fine = np.clip(np.maximum(big, .01) / np.maximum(LL, .01), .6, 1.6)
-        s, land, k, c, halo = up(s), up(land), up(k)[..., None], up(c), up(halo)
+        if nat:                                  # that sky is drawn again at full size, for its detail
+            fs, fsl = (full[0] - PEDESTAL) * core['land_gain'][0], (full[1] - PEDESTAL) * core['land_gain'][0]
+            n = core['nat']
+            s = _natural(n, sl=fsl, st=np.maximum(fs - fsl, 0), bg=up(n['bg']), m=up(n['m']), u=n['u'] * fw / W, **look)
+            z = z * 0
+        else:
+            s = up(s)
+        land, k, c, halo = up(land), up(k)[..., None], up(c), up(halo)
         land = land * (1 + (fine - 1) * _sm(LL, .06, .2) * _sm(up(dep), 26, 60))[..., None]
     sky = 1 - (1 - np.clip(s, 0, 1)) * (1 - np.clip(z[..., None] * c, 0, 1)) * (1 - np.clip(halo[..., None] * c, 0, .5))
     k = np.clip(k, 0, 1)

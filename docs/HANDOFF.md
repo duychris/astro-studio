@@ -2,6 +2,22 @@
 
 Cập nhật: 2026-12-21, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Dải Ngân Hà kiểu "Màu thật" (Claude, 2026-12-21, nhánh feat/mw-mau-that, CHƯA gộp main)
+
+Chủ dự án chê màu Milky Way ("tối hù + xám xịt", rồi "trời xanh tím quá, bỏ luật nền trời lạnh", "nhiều sao nhỏ gây rác",
+"nhiều vùng black chết dữ liệu"). Thêm kiểu `natural` trong `milkyway.py`, mặc định cho dự án Dải Ngân Hà mới. Sửa lỗi KeyError 'file'
+khi tạo dự án Stack + Dải Ngân Hà (`gui/app.py`). Số đo ảnh mẫu và luật mới: thẻ nhớ `memory/gu-anh-cua-chu-du-an.md`.
+
+VERIFIED:
+- Gate đạt 65 mục. Trên bộ d600a lc (6 NEF): trời trung tính, không đen chết, sao nhỏ còn khoảng 14 điểm sáng trên 1000 px
+  (ảnh mẫu 10). Đã xem ảnh.
+
+PENDING:
+- Chủ dự án đang chọn tông trời: 1 trung tính (mặc định hiện tại), 2 hơi ấm `skytone=(1.04,.98,.92)`, 3 tím mận nhẹ `(1.03,.93,1.)`.
+- Bộ D600 11 ảnh cũ: kiểu này cháy trắng (quầng sáng chân trời mạnh), lộ mép vùng stack bên phải, bóng cây xám bên trái. Cần tự
+  đo độ sáng (`bright`) theo ảnh và che vùng ngoài dữ liệu như các kiểu cũ.
+- Thử Cosmic Clarity sau bước tách trời đất (bản sao `lc_cc` trong scratch) đã chạy xong, chưa so.
+
 ## Bộ D600 Dải Ngân Hà: cắt khung, ảnh dọc, chế độ Stack (Claude, 2026-12-21, nhánh fix/d600-milkyway, đã gộp vào main 2026-12-21)
 
 Chủ dự án thử 11 NEF Nikon D600 (20 mm, chụp dọc, có bám sao) bằng chế độ Stack: ảnh bị cắt hỏng và sai màu. Ba nguyên nhân:

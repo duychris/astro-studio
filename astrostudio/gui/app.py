@@ -326,7 +326,8 @@ MW_SLIDERS = [
                   ('small_stars', 'Sao nhỏ', 0.0, 1.0, 0, 'Độ sáng của các sao nhỏ. 0: bỏ hết · 100: như kiểu ảnh', PCT, ''),
                   ('stars', 'Độ sáng sao', 0.0, 2.0, 0, 'Độ sáng của mọi ngôi sao. 100: như kiểu ảnh', PCT, '')]),
     *PANO_SLIDERS[1:]]
-MW_STYLES = [('slate', 'Xám đá', 'Trời tối xám xanh, dải màu kem, đất tối.'),
+MW_STYLES = [('natural', 'Màu thật', 'Màu máy ghi được, kéo sáng mềm: lõi kem, bụi nâu, tinh vân đỏ hồng nếu máy đã độ (astro mod).'),
+             ('slate', 'Xám đá', 'Trời tối xám xanh, dải màu kem, đất tối.'),
              ('blue', 'Xanh lam', 'Trời xanh sáng, dải hồng tím, đất xám.'),
              ('warm', 'Ấm', 'Đỉnh trời tối, chân trời ngả vàng và cam hồng, đất nâu.')]
 MW_NAME = 'Dải Ngân Hà có tiền cảnh'
@@ -1008,8 +1009,9 @@ class MainWindow(QMainWindow):
         art = self._art('mw_split') or {}
         if not art.get('sky_mask'):
             self.q_note.setText('Chưa tách trời và đất. Bấm "Chạy tất cả" trước.')
-            img = load_qimage(self._stage_dir('load') / 'preview.jpg')
-            return self._show(img, 'Ảnh đã mở (kéo sáng tự động, chưa xử lý)' if img else 'Chưa mở ảnh')
+            first = self._stage_dir('load') or self._stage_dir('combine')       # one opened picture, or a camera stack
+            img = load_qimage(first / 'preview.jpg') if first else None
+            return self._show(img, 'Ảnh chưa chỉnh (kéo sáng tự động)' if img else 'Chưa có ảnh: bấm "Chạy tất cả"')
         self.q_note.setText('App đã định vị được sao nên biết Dải Ngân Hà nằm ở đâu.' if art.get('meta', {}).get('solved') else
                             'App không định vị được sao nên tìm Dải Ngân Hà theo độ sáng. Ảnh vẫn chỉnh được bình thường.')
         self._show_line('mw_split', art, 'Ảnh đã mở, chưa chỉnh màu')
@@ -1206,7 +1208,8 @@ class MainWindow(QMainWindow):
         if q.style:
             i = [x[0] for x in MW_STYLES].index(milkyway.style_of(self.ui_vals))
             q.style.button(i).setChecked(True)
-            q.style_hint.setText(f'{MW_STYLES[i][2]} Màu trời là màu của kiểu ảnh, không phải màu máy ghi được.')
+            q.style_hint.setText(MW_STYLES[i][2] + ('' if MW_STYLES[i][0] == 'natural' else
+                                                   ' Màu trời là màu của kiểu ảnh, không phải màu máy ghi được.'))
 
     def _set_style(self, i):
         if self._mine() and self.ui_vals.get('style') != MW_STYLES[i][0]:
@@ -1993,7 +1996,7 @@ class MainWindow(QMainWindow):
         target = self.i_target.text().strip()
         pix = self.i_pix.value() or None
         name = Path(dest).name
-        if mw:
+        if mw and r['kind'] == 'linear':
             f = r['file']
             if f['channels'] != 3 and f['type'] != 'raw':
                 self.i_status.setText(f'Ảnh đơn sắc không dùng được loại "{MW_NAME}". Chọn loại ảnh khác.')

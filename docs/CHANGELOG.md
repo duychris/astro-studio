@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-21 (Claude, Dải Ngân Hà: kiểu "Màu thật", sửa lỗi tạo dự án Stack)
+
+- Sửa lỗi `KeyError: 'file'` khi bấm Tạo dự án ở chế độ Stack với loại Dải Ngân Hà có tiền cảnh. Trang Kiểm tra khung của dự án đó
+  không còn lỗi khi chưa chạy.
+- Kiểu mới "Màu thật" (`natural`), mặc định cho dự án Dải Ngân Hà mới: giữ màu máy ghi được (máy astro mod hiện tinh vân đỏ hồng),
+  gỡ nền đo xa mặt phẳng Ngân Hà nên quầng quanh dải được giữ, kéo sáng mềm từng kênh, nền trời mờ về một màu tím than, tinh vân
+  chỉ hồng ở đám sáng hơn xung quanh. Trời được vẽ lại ở cỡ đầy đủ khi xuất nên giữ chi tiết. Ba kiểu cũ giữ nguyên.
+- Theo góp ý cùng ngày: kiểu "Màu thật" không nhuộm trời lạnh nữa (khử ám màu lan trên trời, giữ màu dải), không cắt đen
+  (vùng tối nhất giữ chút sáng), bớt sao nhỏ đúng ở mọi cỡ ảnh, nền trời mịn hơn. Có thêm tham số tông trời (`skytone`).
+- Còn dở: bộ D600 11 ảnh có quầng sáng chân trời mạnh thì kiểu này bị cháy trắng và lộ mép vùng stack; cần tự đo độ sáng theo ảnh.
+- Gate thêm 2 mục cho kiểu này; `gate/gui_milkyway.py` tạo thử dự án Stack Dải Ngân Hà.
+
 ## 2026-12-21 (Claude, bộ D600 Dải Ngân Hà: cắt khung, ảnh dọc, chế độ Stack)
 
 - Cắt khung: cây hay đất ở mép ảnh không còn bị coi là viền stack mỏng. Bộ D600 trước bị cắt còn 6034x1803, nay giữ nguyên khung.

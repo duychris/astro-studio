@@ -67,6 +67,14 @@ try:
         print('pano ticked: offered', w.i_preset.count() == n + 1)
         w.i_pano.setChecked(False)
         w._stacks_ui()
+        w.i_preset.setCurrentIndex(n)                           # 'Tạo dự án' with this choice once raised KeyError 'file'
+        w.i_dest.setText(str(out / 'stack_mw_project'))
+        w._create_project()
+        made = (out / 'stack_mw_project' / 'project.json').exists()
+        print('Stack + Milky Way: project made', made)
+        assert made, w.i_status.text()
+        w.rail.select(2)
+        shot('qc_stack_before_run')
 
     w.open_project(proj)
     for i, name in ((2, 'qc'), (3, 'run'), (4, 'color')):
@@ -92,6 +100,9 @@ try:
         s = next(s for g in A.MW_SLIDERS for s in g[1] if s[0] == key)
         row.set_value(s[2] if w.ui_vals[key] != s[2] else s[3], emit=True)
         y = drawn(lambda: None)
+        if y.shape != base.shape:                       # a big picture: the full core came after the quick one
+            import cv2
+            y = cv2.resize(y, base.shape[1::-1], interpolation=cv2.INTER_AREA)
         d = abs(y - base).mean() * 255
         print(f'{key:12s} {d:.2f}', '' if d > 0.05 else '!! nothing changed')
         w.undo()
