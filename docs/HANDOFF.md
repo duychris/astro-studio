@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-21, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Bộ D600 Dải Ngân Hà: cắt khung, ảnh dọc, chế độ Stack (Claude, 2026-12-21, nhánh fix/d600-milkyway)
+## Bộ D600 Dải Ngân Hà: cắt khung, ảnh dọc, chế độ Stack (Claude, 2026-12-21, nhánh fix/d600-milkyway, đã gộp vào main 2026-12-21)
 
 Chủ dự án thử 11 NEF Nikon D600 (20 mm, chụp dọc, có bám sao) bằng chế độ Stack: ảnh bị cắt hỏng và sai màu. Ba nguyên nhân:
 `stages._edge_depth` coi thân cây là viền stack mỏng nên cắt còn một dải; app bỏ qua EXIF Orientation; chế độ Stack không có loại
