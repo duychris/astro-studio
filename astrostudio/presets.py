@@ -98,7 +98,13 @@ def template(kind, **kw):
                                  'focal', 'camera', 'sensor') if kw.get(k) not in (None, '', [])}
         sp.update(_orient(kw['lights']))
         if preset == 'milkyway':                 # the Milky Way above a landscape: the stack goes to mw_split
-            return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE)}] + MW_TAIL
+            sp['land'] = True                    # and the same frames stacked as shot, for a sharp land
+            sp['land_mean'] = True               # a plain mean of them: drifting cloud stays smooth
+            # no edge depth: the land hidden for the star alignment and lit cloud fool it; the land stack fills the land
+            tail = copy.deepcopy(MW_TAIL)
+            # burnt lamps white, not pink; no flats: vignetting and light pollution divided out before the look
+            tail[0]['params'] = {'lamps': True, **({} if sp.get('flats') else {'flatten': True})}
+            return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE, edge_depth=False)}] + tail
         pl = [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE)}] + \
             linear_chain(kw.get('bge', 'subsky'), preset=preset)
         auto = not sp.get('flats')               # no flats: vignetting stays in the stack, so flatten the sky

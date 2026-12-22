@@ -20,3 +20,4 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Gỡ nền tự viết](go-nen-tu-viet.md) — cách astro thay GraXpert; ngưỡng đo một lần, không lặp với mặt nền mềm
 - [Định vị sao](dinh-vi-sao.md) — hỏng bước này app vẫn phải ra ảnh; đo bằng gate/bench_solve.py
 - [Giao diện PyQt](giao-dien-pyqt.md) — thanh trượt theo lớp; bẫy lăn chuột, lỗi làm tắt app
+- [Dải Ngân Hà: file sạch trước kéo sáng](milkyway-pre-stretch.md) — app dựng file kiểu Sequator; gu ảnh để thanh trượt; land_mean, lamps, flatten

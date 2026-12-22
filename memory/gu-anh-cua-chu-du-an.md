@@ -36,3 +36,6 @@ metadata:
 **Why:** chủ dự án nói từng ý khi chấm ảnh Orion và M31, rồi duyệt hai bản đó.
 
 **How to apply:** giá trị nằm trong `presets.py` (`COOL_SKY`, `nebula`, `galaxy`). Đổi preset là đổi gu, phải hỏi. Bản đã duyệt do gate canh, xem [[gate-va-cache]].
+
+**Ghép tiền cảnh vào trời đêm (2026-12-21):** chủ dự án chê bản ghép D4 vì núi xa sáng như ban ngày ("ban đêm mà núi sáng thế"). Khung tiền cảnh chụp giờ xanh phải hạ xuống mức đêm: đất, nhất là núi xa, luôn tối hơn trời ngay trên nó (đúng luật §5 của skill). Tự soi luật này trước khi gửi. Chủ dự án hỏi có nên tin Claude ở việc thẩm mỹ: Claude tự nhận mắt thẩm mỹ của mình chưa đáng tin, chủ dự án là người chấm.
+Kết quả (2026-12-21): chủ dự án dừng việc làm tay D4, chê thẩm mỹ của Claude. Từ đó trở đi, với việc chỉnh màu và độ sáng ảnh, Claude chỉ làm phần kỹ thuật và đưa bảng đánh số để chủ dự án chọn ngay từ đầu, không tự chọn một bản rồi gửi.

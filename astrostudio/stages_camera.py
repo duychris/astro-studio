@@ -6,6 +6,7 @@ Recipe follows the case matrix in the astro skill (references/stacking.md)."""
 import shutil
 from pathlib import Path
 
+import cv2
 import numpy as np
 from astropy.io import fits
 
@@ -160,14 +161,69 @@ def st_stack_camera(ctx, p, art):
         _clean(d, 'light_*', 'c_light_*', 'cc_c_light_*')
         return seq
 
+    def land_stack(d, seq, j, hide=False):
+        """a fixed tripod: the same frames stacked without following the stars keep the land sharp; then the land is
+        hidden in every frame, so that lamps on the ground, which do not move, are not taken for stars when they are aligned"""
+        if not p.get('land'):
+            return []
+        out = ctx.work / f'land_cam_{j:02d}.fits'
+        # land_mean: a plain mean, like Sequator's frozen ground; clouds drift from frame to frame and a rejection cuts them
+        # into blotches with rainbow edges
+        how = 'rej none -nonorm' if p.get('land_mean') else 'rej 3 3 -norm=addscale'
+        ctx.siril.run(d, [f'stack {seq} {how} -output_norm -32b -out=../{out.stem}'], bits=16, name='land.ssf')
+        return hide_land(d, seq, out) if hide and out.exists() else []
+
+    def hide_land(d, seq, land_file):
+        from scipy.spatial import cKDTree
+
+        from . import milkyway
+        from .imageio import load_fits_rgb
+        from .widesolve import detect
+        frames = sorted(d.glob(f'{seq}_*.fit*'))
+        a = load_fits_rgb(land_file)
+        h, w = a.shape[:2]
+
+        def stars(f):
+            o = load_fits_rgb(f)
+            return detect(cv2.resize(o.mean(2), (w // 2, h // 2), interpolation=cv2.INTER_AREA).astype(np.float32) * 65535,
+                          5000)[:, :2] * 2
+        s0, s1 = stars(frames[len(frames) // 2]), stars(frames[0])
+        moving = s0[cKDTree(s1).query(s0)[0] > 4] if len(s1) else s0           # lamps stand still, stars do not
+        row, clear = milkyway.skyline(a, moving / [w, h])
+        env = milkyway.star_floor(moving, w, h, slack=0)
+        if env is not None:                       # hide too much rather than too little: what is hidden only loses stars
+            row = np.minimum(row, env)
+        x = np.interp(np.arange(w), np.arange(milkyway.COLS) * w / milkyway.COLS, row * h)
+        lift = max(3, int(.012 * h))
+        land = np.flipud(np.arange(h)[:, None] > x[None] - lift)                 # FITS rows bottom-up
+        if land.mean() > .7:
+            ctx.log('   ! không tách được đất trước khi căn sao')
+            return []
+        keep = d / 'with_land'
+        keep.mkdir(exist_ok=True)
+        saved = []
+        for f in frames:
+            with fits.open(f, memmap=False) as hl:
+                hdr, x3 = hl[0].header.copy(), np.array(hl[0].data)
+            f.replace(keep / f.name)
+            saved.append(keep / f.name)
+            for c in range(x3.shape[0] if x3.ndim == 3 else 0):
+                x3[c][land] = np.median(x3[c][~land])
+            fits.writeto(f, x3, hdr, overwrite=True)
+        ctx.log(f'   đất che {100 * land.mean():.0f} % khung khi đo phép căn sao (đèn dưới đất không bị tưởng là sao)')
+        return saved
+
     stacks, info = [], []
     if len(batches) == 1:
         out = ctx.work / 'stk_cam_01.fits'
         if not out.exists():
             d = ctx.work / 'b_cam_01'
             seq = prepare(d, lights, 1)
-            ctx.siril.run(d, [f'register {seq} -2pass', f'seqapplyreg {seq} -interp=lanczos4 {filt}'.strip()],
-                          bits=16, name='register.ssf')
+            saved = land_stack(d, seq, 1, hide=True)
+            ctx.siril.run(d, [f'register {seq} -2pass'], bits=16, name='register.ssf')
+            for f in saved:                          # the alignment was measured on frames without land; it moves the real ones
+                f.replace(d / f.name)
+            ctx.siril.run(d, [f'seqapplyreg {seq} -interp=lanczos4 {filt}'.strip()], bits=16, name='applyreg.ssf')
             _clean(d, f'{seq}_*')
             ctx.siril.run(d, [f'stack r_{seq} {rej} -output_norm -32b -out=../stk_cam_01'], bits=16, name='stack.ssf')
             shutil.rmtree(d, ignore_errors=True)
@@ -192,6 +248,7 @@ def st_stack_camera(ctx, p, art):
                 ctx.log(f'   batch {j}/{len(batches)}: {len(files)} frames')
                 d = ctx.work / f'b_cam_{j:02d}'
                 seq = prepare(d, files, 2)                       # slot 1 = the shared reference
+                land_stack(d, seq, j)                    # one batch at a time is aligned in one pass: the land is not hidden
                 shutil.copyfile(ref, d / f'{seq}_00001.fits')
                 (d / f'{seq}_.seq').unlink(missing_ok=True)
                 ctx.siril.run(d, [f'setref {seq} 1', f'register {seq} -interp=lanczos4'], bits=16, name='register.ssf')
@@ -205,6 +262,20 @@ def st_stack_camera(ctx, p, art):
             stacks.append(str(out))
             info.append({'file': str(out), 'filter': '', 'frames': len(files)})
 
+    land = None
+    if p.get('land'):
+        parts = [(ctx.work / f'land_cam_{j:02d}.fits', len(b)) for j, b in enumerate(batches, 1)]
+        parts = [(f, k) for f, k in parts if f.exists()]
+        if parts:
+            land = ctx.work / 'land_cam.fits'
+            if not land.exists():
+                with fits.open(parts[0][0]) as hd:
+                    hdr = hd[0].header.copy()
+                acc = sum(fits.getdata(f).astype(np.float32) * k for f, k in parts) / sum(k for _, k in parts)
+                fits.writeto(land, acc.astype(np.float32), hdr, overwrite=True)
+            camera.upright_fits(str(land), p.get('orient'), ctx.log)
+        else:
+            ctx.log('   ! the land stack was not made: the land comes from the star-aligned stack')
     for s in stacks:
         camera.upright_fits(s, p.get('orient'), ctx.log)
     meta = {'camera': cam, 'focal': p.get('focal') or ex.get('focal'),
@@ -220,4 +291,7 @@ def st_stack_camera(ctx, p, art):
         else:
             ctx.log(f'   ! target "{p["target"]}" not found in the Messier/NGC/IC catalogues')
     meta = {k: v for k, v in meta.items() if v not in (None, '')}
-    return {'stacks': stacks, 'stacks_aligned': True, 'stacks_info': info, 'meta': {**art.get('meta', {}), **meta}}
+    out = {'stacks': stacks, 'stacks_aligned': True, 'stacks_info': info, 'meta': {**art.get('meta', {}), **meta}}
+    if land is not None:
+        out['land_stack'] = str(land)
+    return out

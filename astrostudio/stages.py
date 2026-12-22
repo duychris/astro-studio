@@ -424,6 +424,10 @@ def _edge_depth(img, valid):
                             np.ones((9, 9), np.uint8))
     if land.mean() > .002:
         use &= ~(cv2.dilate(land, np.ones((61, 61), np.uint8)) > 0)
+    # lit cloud or a light dome is noisier only because it is bright (photon noise), not because fewer frames cover it
+    lit = (cv2.GaussianBlur(a, (0, 0), 8) > 2.5 * med) & inner
+    if lit.mean() > .002:
+        use &= ~(cv2.dilate(lit.astype(np.uint8), np.ones((61, 61), np.uint8)) > 0)
     w = use.astype(np.float32)
     cnt = cv2.blur(w, (41, 41))
     n = cv2.blur(hp * w, (41, 41)) / np.maximum(cnt, 1e-3)
@@ -531,7 +535,17 @@ def st_combine(ctx, p, art):
     cv2.imwrite(str(d / 'coverage.png'), (np.flipud(frac) * 255).astype(np.uint8)[::4, ::4])   # top-down, like the photo
     for f in list(d.glob('stk_*')) + list(d.glob('r_stk_*')):
         f.unlink()
-    return {'linear': str(dst), 'combine_info': cinfo}
+    res = {'linear': str(dst), 'combine_info': cinfo}
+    if art.get('land_stack'):                    # the land of a fixed tripod, cut the same way
+        with fits.open(art['land_stack'], memmap=False) as hl:
+            lh, ld = hl[0].header.copy(), np.array(hl[0].data)
+        if ld.shape[-2:] == (H, W):
+            fits.writeto(d / 'land.fits', ld[..., y0:y1, x0:x1].astype(np.float32), lh, overwrite=True)
+            res['land_stack'] = str(d / 'land.fits')
+        else:
+            ctx.log(f'   ! stack đất {ld.shape[-1]}x{ld.shape[-2]} lệch cỡ stack {W}x{H}: bỏ qua')
+            res['land_stack'] = ''
+    return res
 
 
 # ---------------------------------------------------------------- linear processing (Siril)

@@ -292,3 +292,63 @@ PENDING:
 - Đường chân trời ở chỗ mây hoà vào trời có bậc đứng (bộ 1, bên trái). Trong ảnh không thấy vì phần này được hoà mềm.
 - Khử nhiễu làm đất tối ở tiền cảnh hơi bệt. Có thể thêm độ mạnh khử nhiễu riêng cho đất.
 - Kéo thanh Giảm quầng sáng phải tính lại từ đầu, chậm hơn các thanh khác (vài giây).
+
+## 2026-12-21 — Bộ D4 14mm (CHI_6335–6370 + dark 6437–6468), CHƯA COMMIT (nhánh feat/mw-mau-that)
+- Mã mới chưa commit:
+  - `stages_camera.py`: land_stack/hide_land: chỉ che đất khi đo phép căn sao, rồi trả khung gốc.
+  - `stages.py`: combine cắt land.fits theo cùng khung.
+  - `presets.py`: MW camera `land=True`, `edge_depth=False`.
+  - `stages_milkyway.py`: with_land và land_line, dùng star_floor có cận trên/dưới và nới nơi bị ghim.
+  - `milkyway.py`: star_floor(upper, NaN), skyline ceil, land_knee, _calm cho trời sát núi.
+- Kết quả: căn được 30/36 khung (trước 14). Mép núi trái đúng, hết viền xanh lá.
+- Còn lỗi:
+  - Trời sát chân trời bên phải đen chết, viền đỏ.
+  - Quầng sáng đô thị bên trái rất trắng.
+  - Lõi ở 100 % bị nhòe vì khử nhiễu mạnh.
+  - Biển mây sáng gần trắng.
+- Đã thử và hỏng (đừng lặp lại): chặn bg_n theo mức trời, tính cả trời sát chân trời trong mô hình nền. Cả hai làm lệch mức tự động, trời đỏ nâu.
+- Gate 2026-12-21 18:56: all passed (65 PASS, M31/Orion 0/65535). Code vẫn chưa commit.
+- Dự án thử: scratchpad/d4/p36; ảnh gửi chủ: scratchpad/d4/D4_14mm_v1.jpg.
+
+### D4 làm tay theo skill (2026-12-21, tối)
+- Script nháp ở scratchpad `d4/skill` (s1 kéo giãn, s2 làm trời, s3 ghép đất). Chủ dự án chê bản ghép `D4_skill_v2`: "sao không có màu", "không giống mẫu tí nào", "vứt".
+- Đã sửa: màu sao lấy từ quầng quanh sao; trời chấm theo số đo ảnh mẫu bãi biển (meas2); gỡ quầng đèn theo độ cao; vệt bụi nâu, không xanh.
+- Đã gửi bảng chọn `D4_bang_chon.jpg` (mẫu + 3 bản). PENDING: chủ dự án chọn số; còn nhiễu hạt khi kéo sáng lại, chưa khử.
+- Chủ dự án muốn: làm xong Dải Ngân Hà rồi ghép vào một khung tiền cảnh đẹp (ứng viên giờ xanh CHI_6434/6436, sáng sớm 6498), không cố tách trời đất trên chồng sao.
+- 2026-12-21 khuya: làm lại trời bằng quy trình chuẩn, script ở scratchpad `d4/pro`:
+  - Các bước: p2 (GraXpert BGE, cân trắng theo sao, kéo giãn giữ màu), StarNet và Siril denoise, p3 (màu, độ sáng, sao). Chủ dự án duyệt hướng màu `D4_troi_v3`.
+  - Ghép vào khung tiền cảnh CHI_6434 bằng p4 và p5:
+    - Cân trắng tiền cảnh theo JPEG của máy.
+    - Căn trời theo cạnh núi (ECC euclidean).
+    - Dịch và nghiêng nhẹ trời để trời thật phủ tới mép núi.
+    - Mép ghép dò bằng quy hoạch động, rồi tinh chỉnh từng cột ở điểm nửa sáng.
+  - Đã gửi `D4_ghep_v1`. PENDING: chủ dự án chấm.
+  - Bài học: đừng tự chế script ép màu theo số đo mẫu (vỡ hạt, loang); kéo giãn giữ màu trên dữ liệu đã gỡ nền bằng GraXpert mới ra màu tự nhiên.
+- 2026-12-21 khuya: v1 bị chê vì núi xa sáng, v2 bị chê vì đen sì; bảng 3 mức ở giữa cũng không đạt. Chủ dự án DỪNG việc làm tay bộ D4. Đừng tự mở lại việc này. Các script p2–p5 trong scratchpad chỉ để tham khảo, không đem vào app nếu chủ dự án chưa yêu cầu.
+- 2026-12-22: chủ dự án đưa workflow riêng: Stack → cân màu → gỡ nền → StarNet → kéo giãn ảnh không sao → bão hoà → gộp sao → ghép tiền cảnh. Ghi trong `docs/workflow-milkyway-tien-canh.md`, kèm bảng so với app. Làm tay lại D4 theo workflow này, script ở scratchpad `d4/wf`:
+  - `w1.py`: lấp đất, gỡ nền bằng GraXpert, rồi trừ mô hình nền khỏi stack gốc.
+  - `w2.py`: cân màu theo sao. Siril không plate solve được khung 103°.
+  - StarNet `-stretch` chạy trên ảnh tuyến tính, sau đó Siril denoise.
+  - `w4.py`: kéo giãn arcsinh giữ màu, cùng một đường cong cho mọi lớp; SCNR; trung hoà màu quầng trời ngoài dải; gộp sao.
+  - Tiền cảnh: theo ý chủ dự án, lấy chính khung đêm, không lấy khung giờ xanh. Ảnh nền là trung bình 5 khung CHI_6356–6360 đã trừ dark và khử nhiễu, đi qua đúng các bước như trời. Trời stack đưa vào bằng mask mép mềm 90 px. Phía trên núi dùng ảnh nền đã bỏ sao, sao lấy từ stack.
+  - Bài học: stack đất (không căn sao) cắt biển mây trôi thành mảng loang, nên không dùng làm tiền cảnh khi mây động. Một khung đơn thì nhiều hạt; trung bình vài khung liền nhau là vừa.
+  - Đã gửi `D4_wf_v1` và bảng 3 mức nâng sáng núi. PENDING: chủ dự án chấm. Chưa đưa vào app.
+- 2026-12-22 (tiếp): thử lối Sequator, theo ý chủ dự án. Tải Sequator 1.6.2 r2 (Sequator162r2.zip, 3,9 MB, trang chính chủ, Defender quét sạch) vào scratchpad `sequator_dl`. Chạy trên 36 khung + 32 dark của D4: Align stars + Freeze ground, mask trời tô bằng cọ, bớt ô nhiễm ánh sáng kiểu Uneven, xuất TIFF 16-bit sRGB.
+  - Sequator xử lý mép núi gọn, không có viền. Nhưng biển mây (mây trôi) vỡ thành mảng loang, kể cả khi tắt "Selective".
+  - Bản tự dựng (`d4/sq/sq1.py` + `sq2.py`): biển mây mịn, còn đèn thị trấn. Nhưng mép núi trái vẫn có đường tối mảnh, đèn bị cháy ra hồng.
+  - Đã gửi bảng `D4_bang_sequator.jpg` và bảng phóng to. PENDING: chủ dự án chọn hướng. Sequator không mở mã nguồn và cấm phái sinh, nên chỉ học cách làm, không nhúng vào app.
+  - Lượt 3 (chủ dự án gợi ý): tắt "Reduce light pollution". Sequator không có nút tắt trên giao diện, nên tao lưu dự án ra `.sep` (file XML), sửa `<ReducePollution>false` rồi mở lại. Kết quả: biển mây bớt loang khoảng một nửa (độ gắt mép đo được giảm từ 141 xuống 76), nhưng vẫn còn đốm tối và vệt màu cầu vồng chỗ mây sáng nhất. Mép núi sạch, không viền. Trời giữ nguyên dải sáng ô nhiễm ở chân trời, phải gỡ ở bước chỉnh sau. File: `d4/sq/seq_out/D4_sequator_v3.tif`, bảng `D4_bang_sequator_zoom2.jpg`. PENDING: chủ dự án chọn.
+  - Ghép hai bên (chủ dự án chọn): `d4/sq/mix.py`. Trời và núi lấy từ Sequator v3. Biển mây lấy từ trung bình 36 khung của bản tự dựng: lệch 0,46 px nên dịch cho khớp, màu đưa qua ma trận D4 rồi khớp gain/offset từng kênh bằng IRLS. Mask vùng mây làm mềm σ 12. Đèn hồng có hai nguyên nhân: kênh xanh lá cháy trước, rồi cân trắng nhân R/B. Sửa bằng hai bước trong `sq2.py`: `lamp` lấy mức sáng nhất thật của ảnh Sequator, `demag` bù xanh lá cho điểm sáng trên đất. Kết quả `sq_mix3.jpg` (gửi dưới tên `D4_ghep_5.jpg`): mép núi sạch, mây mịn, đèn trắng ấm.
+  - Còn thiếu: trời chưa gỡ ô nhiễm và tối góc, nên Ngân Hà nhạt. Thử `dehaze=.75 mw=.6` của sq2 thì hỏng (góc đen, dải trắng giả ở núi xa), vì bước đó viết cho ảnh stack của app. Cần bước gỡ nền riêng cho ảnh Sequator. PENDING: chủ dự án duyệt.
+- 2026-12-22 (tiếp): chủ dự án đổi đích. App làm phần trước khi kéo sáng (pre-stretch) để ra file sạch giống file Sequator xuất ra; màu và độ sáng để người dùng kéo thanh trượt ở `mw_finish`. Bỏ việc chỉnh màu tay trên bản ghép. Thử dở dang trong `d4/sq`: `flat.py` (gỡ nền bằng phép chia, bậc 3, giữ mức nền từ 80 px trên sống núi trở xuống), `sq2.py toe=`, `app_mw.py` (đưa bản ghép qua `milkyway.finish`, chưa chạy).
+  - App đã có đủ khung giống Sequator: `stack_camera` với `land=True` (trời căn sao, đất giữ nguyên) → `mw_split.with_land` → `starnet` → `mw_finish`. Còn thiếu so với Sequator: mép núi sạch (bản tự dựng còn đường tối mảnh), đèn cháy ra hồng, chưa có bước gỡ tối góc/ô nhiễm cho máy không có flat. PENDING: chủ dự án duyệt kế hoạch sửa `mw_split`.
+- 2026-12-22 (tiếp): sửa phần trước khi kéo sáng của app cho Dải Ngân Hà (máy ảnh, chân máy cố định). Chưa commit, nhánh `feat/mw-mau-that`.
+  - `stack_camera`: tham số mới `land_mean` (mặc định tắt). Bật thì stack đất là trung bình thường, không loại điểm, giống "Freeze ground" của Sequator. Kết quả: biển mây mịn, hết mảng loang và viền cầu vồng, đèn thị trấn hiện qua mây. Bộ mẫu `milkyway` bật sẵn.
+  - `mw_split`: hai tham số mới (mặc định tắt, bộ mẫu `milkyway` bật):
+    - `lamps`: đưa đèn sát trần về trắng ấm, chạy sau bước chuẩn hoá. Đèn hồng/tím do một kênh chạm trần trước hai kênh kia; có thêm bước nâng xanh lá cho điểm sáng mà xanh lá thấp hơn cả đỏ và xanh dương.
+    - `flatten` (chỉ bật khi không có flat): `flat_sky` chia ảnh cho mô hình nền. Hình dạng lấy theo độ sáng (đa thức bậc 3, đường bao dưới, trong log), màu là tỉ lệ kênh, cũng bậc 3. Dưới đường cách sống núi 1,6 % chiều cao thì mô hình giữ giá trị ở đó, nên đất và trời liền một khối, không loá sống núi.
+  - Thử trên D4: VERIFIED bằng mắt ở 100 % so với Sequator v3. Mép núi sạch, không đường tối. Núi xa xếp lớp giống Sequator. Trời trung tính và phẳng (đo góc/giữa: xanh lá/đỏ 1,01). Script thử ở scratchpad `d4/app` (`run_split.py`, `compare.py`); dự án thử `d4/p37`.
+  - Gate: PASS (M31 và Orion lệch 0). Không tăng `version` stage nào, vì mặc định không đổi.
+  - PENDING:
+    - Chạy `mw_finish` (starnet + thanh trượt) trên `p37` để chủ dự án chấm ảnh cuối.
+    - `flatten` làm góc trên sáng lên khoảng 4 lần, nên nhiễu góc tăng theo. Nếu chủ dự án thấy trời phẳng quá thì thêm mức "gỡ một phần".
