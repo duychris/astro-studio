@@ -13,7 +13,9 @@ Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; l
   dự án cũ D600 (bản thay thế) đổi sang cách mới và chạy trọn trên cửa sổ thật. Đã xem ảnh D600, M42, M31 ở 100 %.
 - Sửa kèm: cửa sổ đọc `project.json` đúng lúc bước chạy đang ghi thì báo lỗi; nay thử lại (`Project._read`), gate có kiểm.
 - Còn kém: M31 góc ảnh ít tấm chồng lốm đốm hơn bản duyệt, vân bụi ngoài rìa mịn hơn; M42 nền gợn hơn một chút.
-- PENDING: chủ dự án chấm ảnh hoàn thiện; dựng lại bản standalone và file setup (nay có luôn khử nhiễu, làm nét); GraXpert còn lại cho dự án cũ.
+- **Setup 0.3.0 (cùng ngày)**: `dist/SkyRadar-Astro-Studio-0.3.0-setup.exe` (176 MB, dựng từ commit 6c9aef4), có vệt sao, khử nhiễu, làm nét. VERIFIED trên máy này:
+  bản dựng chạy trọn M31 (stack) và 8 NEF D4 vệt sao, đã xem ảnh; cài 0.2.0 rồi cài đè 0.3.0, `gate/portable.py` đạt trên bản đã cài, gỡ sạch.
+- PENDING: chủ dự án chấm ảnh hoàn thiện; máy Windows sạch; chưa ký số; GraXpert còn lại cho dự án cũ.
 - Thứ tự thay tiếp theo đã đề xuất: cân màu theo Gaia, định vị sao, đọc RAW. Phần ghép ảnh giữ Siril.
 
 ## Xoá dự án (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
@@ -88,7 +90,7 @@ Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; l
 - **File setup (cùng ngày)**: chủ dự án chọn `.exe`. `setup/build_installer.py` + `setup/installer/` đóng `dist/` thành
   `dist/SkyRadar-Astro-Studio-0.2.0-setup.exe` (176 MB, nén mất 10 phút lúc máy bận). Cài cho người dùng hiện tại, không cần quyền quản trị.
   VERIFIED trên máy này: cài im lặng 85 giây, `gate/portable.py` đạt trên bản đã cài, mở từ menu Start, gỡ sạch, giữ danh mục Gaia. Mới xem ảnh trang đầu của trình cài.
-  PENDING: máy Windows sạch, cài đè bản cũ, chưa ký số (SmartScreen có thể cảnh báo). Gửi người khác thì phải kèm mã nguồn (GPL).
+  PENDING: máy Windows sạch, chưa ký số (SmartScreen có thể cảnh báo). Gửi người khác thì phải kèm mã nguồn (GPL).
 - Milky Way có tiền cảnh (6 NEF D600) đã chạy trọn từ RAW bằng bản dựng, 340 giây; pano 8 tấm 829 giây; đã xem cả hai ảnh.
 - Tải phổ sao theo vùng trời: chủ dự án bỏ 2026-12-22 ("Thế thì thôi, mất công"), vì D4, D600, A7 không có trong danh sách cảm biến SPCC của Siril.
 - Ổ C chỉ còn khoảng 5-7 GB khi nhiều phiên cùng chạy: dọn dự án thử ngay sau khi xong.
