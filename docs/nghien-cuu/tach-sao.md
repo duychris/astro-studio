@@ -3,47 +3,30 @@
 2026-12-22, Claude. Bản thử, app chưa dùng. Code: `star_removal_prototype.py`; phép đo: `star_removal_check.py`.
 Lý do: StarNet2 cấm gói kèm, xem [standalone.md](standalone.md).
 
-## Cách làm
+## Trạng thái (2026-12-22, bản 3)
 
-Không dùng AI, không cần dữ liệu huấn luyện, chỉ cần numpy và OpenCV.
-1. Tìm đỉnh sáng nhọn. Sao có mép dốc giống nhau; lõi tinh vân và nhân thiên hà thoải hơn nên được giữ lại.
-   Cỡ và độ méo của sao đo riêng từng ô khoảng 400 px, vì ống kính góc rộng kéo dài sao ở góc.
-2. Đo quầng từng sao, riêng từng màu với sao sáng (ống kính hay loe màu xanh), rồi khoanh vùng.
-3. Vá vùng đó bằng mặt mượt nhất nối với viền, rồi rắc lại hạt nhiễu lấy ngay bên cạnh.
-4. Hai lượt cuối làm mờ nhẹ để tìm sao chìm trong nhiễu. Chỗ tinh vân gợn nhiều thì nâng ngưỡng (`WAVE`).
+Đã đổi cách: trừ ánh sáng sao thay vì khoét rồi vá. Phần "Cách làm" và số đo của bản 1–2 không còn đúng với code.
+1. Sao sáng: đo độ sáng giảm dần của từng sao rồi trừ, quầng không được vượt quầng chung của các sao cùng ảnh.
+2. Sao còn lại: học hình sao từ chính ảnh, khớp từng sao (vị trí, độ sáng, màu), trừ đi, lặp 4 vòng.
+3. Chỉ vá lõi sao và chỗ trừ xong còn lệch: 2-7 % ảnh, bản 2 là 17-40 %.
 
-Chỉnh và chấm bằng sao giả trên nền biết trước. Giấy phép StarNet2 cấm dùng kết quả của nó để phát triển hay kiểm
-phần mềm khác, nên ảnh đặt cạnh StarNet2 chỉ để chủ dự án xem, không dùng làm chuẩn.
+Chỉnh và chấm bằng sao giả. Giấy phép StarNet2 cấm dùng kết quả của nó để phát triển hay kiểm phần mềm khác, nên ảnh
+đặt cạnh StarNet2 chỉ để chủ dự án xem.
 
-## Kết quả đo (sao giả, 900x900)
-
-| Cảnh | Sao còn sót | Lệch chỗ có sao (trung vị / 95 %) | Lệch chỗ khác |
-|---|---|---|---|
-| 400 sao | 5 / 244 | 0,3 / 3,9 | 0,2 / 0,6 |
-| 2500 sao | 26 / 1712 | 0,5 / 4,0 | 0,2 / 1,4 |
-| 9000 sao (dày hơn mọi vùng ảnh thật đã thử) | 609 / 7214 | 1,4 / 7,3 | 0,6 / 4,5 |
-| 4000 sao, méo dần ra góc | 152 / 3308, riêng góc 89 / 806 | 1,0 / 6,5 | 0,5 / 4,1 |
-| Không có sao | - | - | 0,2 / 0,6 |
-
-Bản đầu, chưa đo theo ô: cảnh méo sót 216 / 3308, riêng góc 132 / 806; cảnh 9000 sao sót 853.
-
-Lệch tính bằng số lần hạt nhiễu. Mẫu số là các sao nổi hơn 12 lần hạt nhiễu.
-
-## Ảnh thật, cỡ đầy đủ
-
-Ảnh xem: `Pictures/AstroStudio/thu-tach-sao-20261222_v2` (bản đầu: `thu-tach-sao-20261222`). Đầu vào của M31 và Orion đã qua làm nét, khử nhiễu.
-
-| Ảnh | Thời gian (chạy chung nhiều việc) | Nhận xét |
+| Cảnh sao giả | Sót, bản 2 | Sót, bản 3 |
 |---|---|---|
-| M31, 5,9 MP | 44–83 giây | Nhân M31, M32, M110 và dải bụi còn nguyên |
-| Milky Way D4, 15,6 MP | 157–219 giây | Cấu trúc bụi còn rõ, đất không bị đụng. Góc còn chấm rất mờ, hết sao rõ |
-| Orion, 23,5 MP | 322–336 giây | M42, Đầu Ngựa, vòng Barnard còn nguyên. Ngọn Lửa mất bớt chi tiết. Còn quầng quanh Betelgeuse và Rigel |
+| 400 sao | 5 / 244 | 0 / 244 |
+| 2500 sao | 26 / 1712 | 13 / 1712 |
+| 9000 sao | 609 / 7214 | 301 / 7214 |
+| 4000 sao méo ở góc | 152 / 3308, góc 89 / 806 | 154 / 3308, góc 109 / 806 |
 
-## Còn thiếu
+Phép đo tổng: **TRƯỢT** ở cảnh méo góc. Nhân thiên hà lệch 7,5 lần hạt nhiễu (ngưỡng 3) vì có sao rất sáng cách 15 px.
+Sau lần đo này còn sửa chỗ nhận nhầm cụm sao; mới đo lại cảnh 2500 sao và cảnh không sao, đều đạt.
 
-- Quầng sao rất sáng: còn vệt tròn mờ. Tia nhiễu xạ dài: còn nét mảnh.
-- Tinh vân nằm ngay dưới sao sáng bị vá phẳng, vd. mảng xám cạnh tinh vân Ngọn Lửa (sao Alnitak).
-- Lượt bắt sao mờ gặm vào nút sáng nhỏ trong tinh vân: Ngọn Lửa mềm hơn bản đầu. `WAVE` chỉ đỡ một phần.
-- Sao kéo vệt chưa thử.
-- Tốc độ: đang chạy một nhân, chia nhiều nhân được.
-- Chưa gắn vào app, chưa có trong gate. Chủ dự án chưa duyệt ảnh.
+Ảnh thật cỡ đầy đủ, `Pictures/AstroStudio/thu-tach-sao-20261222_v3`, máy đang bận: M31 76 giây, D4 307, Orion 458.
+- Orion: Ngọn Lửa và tinh vân cạnh M42 giữ được chi tiết. Còn quầng Rigel, Betelgeuse.
+- M31: nhân M31, M32, M110 nguyên. Nền còn chấm rất mờ.
+- D4: góc hết sao rõ. **Vùng giữa còn lấm tấm và sót hai đốm sáng**, dù cắt riêng vùng đó ra chạy thì sạch.
+  Nghi do tìm sao bằng một cỡ chung cả ảnh (2,8 px) trong khi sao ở giữa chỉ khoảng 2 px. Chưa kiểm chứng.
+
+Việc tiếp: tìm sao theo cỡ từng vùng, bớt lấm tấm, tăng tốc. Chưa gắn vào app, chưa có trong gate, chủ dự án chưa duyệt.

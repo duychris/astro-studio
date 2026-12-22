@@ -3,8 +3,8 @@
     import star_removal_prototype as srp
     starless = srp.remove_stars(rgb_linear)          # float32 H x W x 3, linear
 
-How: find compact peaks, measure each one's own radial profile, mask it out to where the profile meets the sky,
-fill the hole from its rim, put the picture's own grain back. No neural network, no training data. StarNet output must
+How: learn the star shape from the picture, fit and subtract every star, fill only hearts and places that still differ
+from their surroundings, then put the grain back. No neural network, no training data. StarNet output must
 not be used to tune or check this (its licence forbids it): see star_removal_check.py for a check on made-up stars."""
 import os
 import time
@@ -138,6 +138,20 @@ class Shape:
         oval = [np.linalg.cond(m) for m in self.M]
         log(f'   star width {self.fwhm:.1f} px, {self.fw.min():.1f} to {self.fw.max():.1f} over the picture; '
             f'length / width up to {max(oval):.1f}')
+
+    def blur(self, img, k):
+        """Gaussian blur k star widths wide, with the star width of each place."""
+        lo, hi = float(self.fw.min()), float(self.fw.max())
+        n = int(np.ceil(np.log(hi / lo) / np.log(1.3))) + 1
+        if n == 1:
+            return cv2.GaussianBlur(img, (0, 0), k * lo)
+        steps = np.geomspace(lo, hi, n)
+        m = cv2.resize(self.fw.reshape(self.h, self.w).astype(np.float32), (self.W, self.H), interpolation=cv2.INTER_LINEAR)
+        at = np.clip(np.log(m / lo) / np.log(steps[1] / lo), 0, n - 1)
+        out = np.zeros_like(img)
+        for i, s in enumerate(steps):
+            out += np.maximum(1 - np.abs(at - i), 0) * cv2.GaussianBlur(img, (0, 0), k * s)
+        return out
 
     def again(self, left, st, psf):
         """Measure once more with the neighbours gone: in a crowd the first look mixes stars. left: no stars in it."""
@@ -477,8 +491,8 @@ def fit(cur, st, psf, own=False, judge=False, move=True, step=1500):
                 c = _solve(X, w, L)
                 left.append((w * (L - X @ c)[..., 0] ** 2).sum(1))
             odd[i] = left[0] / np.maximum(left[1], 1e-20)
-    with ThreadPoolExecutor(WORKERS) as pool:
-        list(pool.map(part, range(0, len(st), step)))
+    for a in range(0, len(st), step):
+        part(a)
     return odd
 
 
@@ -495,19 +509,17 @@ def light(st, psf, H, W, i=None):
         v = st.amp[j][:, None] * psf(st.rho(gy, gx, j), psf.cls(st.snr[j]), 3)
         at = (yy * W + xx)[ok]
         return at, v[ok]
-    with ThreadPoolExecutor(WORKERS) as pool:
-        for at, v in pool.map(part, range(0, len(i), 1500)):
-            y0, y1 = at.min() // W, at.max() // W + 1
-            for c in range(3):
-                out[y0 * W:y1 * W, c] += np.bincount(at - y0 * W, v[:, c], (y1 - y0) * W).astype(np.float32)
+    for at, v in map(part, range(0, len(i), 1500)):
+        y0, y1 = at.min() // W, at.max() // W + 1
+        for c in range(3):
+            out[y0 * W:y1 * W, c] += np.bincount(at - y0 * W, v[:, c], (y1 - y0) * W).astype(np.float32)
     return out.reshape(H, W, 3)
 
 
 def peaks(cur, shape, k):
     """Places that stand out once the picture is weighed with the star's own shape."""
     L = cur.mean(2)
-    s = .42 * shape.fwhm
-    d = cv2.GaussianBlur(L, (0, 0), s) - cv2.GaussianBlur(L, (0, 0), 2.2 * s)
+    d = shape.blur(L, .42) - shape.blur(L, .92)
     sig = grain(d)
     y, x = np.nonzero((d == cv2.dilate(d, np.ones((3, 3), np.uint8))) & (d > k * sig))
     return y, x, d[y, x] / sig[y, x]
@@ -645,6 +657,74 @@ def big_stars(cur, stars, shape, sig):
     return hole
 
 
+def small_stars(cur, gone0, hole, ban, fine, med, sc, k):
+    """One block of the picture: find and take off all stars that big_stars left; -> (picture, places to fill, count).
+    The star shape is learned here, from this block alone: the corners of a lens draw stars unlike those of the middle.
+    gone0: light big_stars took off."""
+    H, W = cur.shape[:2]
+    hole, ban = hole.copy(), ban.copy()
+    L = (cur + gone0).mean(2)
+    bg = local_sky(L, 20)
+    shape = Shape(L, bg, grain(L - bg), .85 * float(L.max()), lambda s: None)
+    psf, st, one = Psf(), Stars([], [], shape), None
+    flat = lambda a: np.sinh(pull_push(np.arcsinh((a - med) / sc).astype(np.float32), hole)) * sc + med if hole.any() else a
+    for n in range(4):                         # each round sees fainter stars and closer pairs
+        left = flat(cur - light(st, psf, H, W))
+        y, x, snr = peaks(left, shape, k)
+        ok = ~(ban > 0)[y, x] & ~hole[y, x]
+        new = Stars(y[ok], x[ok], shape)
+        new.snr[:] = snr[ok]
+        odd = fit(left, new, psf, judge=True)
+        lum = new.amp.mean(1)
+        l = left.mean(2)                       # how much the nebula itself waves here
+        wide = shape.blur(l, 1.2) - shape.blur(l, 4)
+        wave = cv2.GaussianBlur(np.sqrt(np.abs(wide)), (0, 0), 6 * shape.fwhm) ** 2 / .676
+        clear = lum / np.maximum(wave[new.y, new.x], 1e-12)
+        size = np.maximum(wide[new.y, new.x], 0) / np.maximum(lum, 1e-12)
+        if one is None:                        # light in the wider surroundings per brightness: galaxies have far more
+            i = (odd < 1) & (new.snr > 8)
+            one = float(np.median(size[i])) if i.sum() >= 25 else .13
+        good = (odd < np.where(clear > 6, 4, 1)) & (clear > 2) & ((size < 2.5 * one) | (odd < .7))     # a tight cluster has light around too
+        strong = lum > 100 * fine[new.y, new.x]        # too bright to have been missed before, unless it is no star
+        good &= ~strong | (size < 1.8 * one) | (odd < .7)
+        for i in np.nonzero(strong & (size > 2.5 * one) & (odd > 1))[0]:
+            near = np.hypot(new.y - new.y[i], new.x - new.x[i]) < 8 * new.fw[i]
+            if (near & (lum > .1 * lum[i]) & (lum > 25 * fine[new.y, new.x])).sum() >= 4:
+                good[i] = True                 # several sharp points together: a star cluster, not a galaxy
+                continue
+            cv2.circle(ban, (int(new.x[i]), int(new.y[i])), int(4 * new.fw[i]), 1, -1)
+        good &= ban[new.y, new.x] == 0
+        good &= (lum > 1.5 * fine[new.y, new.x]) & (np.hypot(new.dy, new.dx) < 1.2)
+        new.snr = lum / fine[new.y, new.x]
+        st.join(new.take(np.nonzero(good)[0]))
+        for i in range(3 if n == 0 else 2):    # close pairs share their light out between them
+            left = cur - light(st, psf, H, W)
+            if i == (n == 0):
+                if n in (0, 1):
+                    shape.again(left, st, psf)
+                    st.place(shape)
+                learn(left, st, psf, fine)
+                left = cur - light(st, psf, H, W)
+            fit(left, st, psf, own=True, move=i == 1 + (n == 0))
+            st.amp = np.maximum(st.amp, 0)
+            st.snr = st.amp.mean(1) / fine[st.y, st.x]
+    glow = light(st, psf, H, W)
+    left = cur - glow
+    hole |= hearts(st, psf, H, W)
+    # second look: where star light was taken and the place still differs from its surroundings, both ways, fill it
+    gone = (gone0 + cur - left).mean(2)
+    l = flat(left).mean(2)
+    d = shape.blur(l, .4) - local_sky(l, 8 * shape.fwhm)
+    odd = (np.abs(d) > 3.5 * grain(d)) & (gone > fine) & (np.abs(d) > .02 * gone) & (gone > .5 * np.abs(d))
+    d = cv2.GaussianBlur(l, (0, 0), 1.5 * shape.fwhm) - local_sky(l, 25 * shape.fwhm)
+    odd |= (d < -3 * grain(d, 80)) & (gone > 2 * fine) & (-d > .02 * gone)                       # pits under halos
+    hole |= cv2.dilate(odd.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    return left, hole, len(st)
+
+
+BLOCK, EDGE = 900, 60
+
+
 def remove_stars(rgb, k=4.0, log=print, keep=None):
     """-> (starless, filled places). keep: bool mask of places never touched (the land)."""
     t0 = time.time()
@@ -672,63 +752,32 @@ def remove_stars(rgb, k=4.0, log=print, keep=None):
     fine = grain(cv2.GaussianBlur(L, (0, 0), .5) - cv2.GaussianBlur(L, (0, 0), 2 * shape.fwhm))
     hole = big_stars(cur, big, shape, fine)
     say('bright stars taken off')
-    psf, st, one = Psf(), Stars([], [], shape), None
-    flat = lambda a: np.sinh(pull_push(np.arcsinh((a - med) / sc).astype(np.float32), hole)) * sc + med if hole.any() else a
-    for n in range(4):                         # each round sees fainter stars and closer pairs
-        left = flat(cur - light(st, psf, H, W))
-        y, x, snr = peaks(left, shape, k)
-        ok = ~(ban > 0)[y, x] & ~hole[y, x]
-        new = Stars(y[ok], x[ok], shape)
-        new.snr[:] = snr[ok]
-        odd = fit(left, new, psf, judge=True)
-        lum = new.amp.mean(1)
-        l = left.mean(2)                       # how much the nebula itself waves here
-        wave = cv2.GaussianBlur(l, (0, 0), 1.2 * shape.fwhm) - cv2.GaussianBlur(l, (0, 0), 4 * shape.fwhm)
-        wave = cv2.GaussianBlur(np.sqrt(np.abs(wave)), (0, 0), 6 * shape.fwhm) ** 2 / .676
-        clear = lum / np.maximum(wave[new.y, new.x], 1e-12)
-        size = np.maximum(cv2.GaussianBlur(l, (0, 0), 1.2 * shape.fwhm) - cv2.GaussianBlur(l, (0, 0), 4 * shape.fwhm), 0)
-        f = (new.fw / shape.fwhm) ** 2         # wider stars fill the same surroundings more
-        size = size[new.y, new.x] / np.maximum(lum, 1e-12) / (f / (f + 8) - f / (f + 89)) * (1 / 9 - 1 / 90)
-        if one is None:                        # light in the wider surroundings per brightness: galaxies have far more
-            i = (odd < 1) & (new.snr > 8)
-            one = float(np.median(size[i])) if i.sum() >= 25 else .13
-        good = (odd < np.where(clear > 6, 4, 1)) & (clear > 2) & ((size < 2.5 * one) | (odd < .7))     # a tight cluster has light around too
-        strong = lum > 100 * fine[new.y, new.x]        # too bright to have been missed before, unless it is no star
-        good &= ~strong | (size < 1.8 * one) | (odd < .7)
-        for i in np.nonzero(strong & (size > 2.5 * one) & (odd > 1))[0]:
-            near = np.hypot(new.y - new.y[i], new.x - new.x[i]) < 8 * new.fw[i]
-            if (near & (lum > .1 * lum[i]) & (lum > 25 * fine[new.y, new.x])).sum() >= 4:
-                good[i] = True                 # several sharp points together: a star cluster, not a galaxy
-                continue
-            cv2.circle(ban, (int(new.x[i]), int(new.y[i])), int(4 * new.fw[i]), 1, -1)
-        good &= ban[new.y, new.x] == 0
-        good &= (lum > 1.5 * fine[new.y, new.x]) & (np.hypot(new.dy, new.dx) < 1.2)
-        new.snr = lum / fine[new.y, new.x]
-        st.join(new.take(np.nonzero(good)[0]))
-        for i in range(3):                     # close pairs share their light out between them
-            left = cur - light(st, psf, H, W)
-            if i == 1:
-                if n in (0, 1):
-                    shape.again(left, st, psf)
-                    st.place(shape)
-                learn(left, st, psf, fine)
-                left = cur - light(st, psf, H, W)
-            fit(left, st, psf, own=True, move=i == 2)
-            st.amp = np.maximum(st.amp, 0)
-            st.snr = st.amp.mean(1) / fine[st.y, st.x]
-        say(f'round {n}: {len(new)} new stars, {len(st)} in all')
-    glow = light(st, psf, H, W)
-    left = cur - glow
-    hole |= hearts(st, psf, H, W)
-    # second look: where star light was taken and the place still differs from its surroundings, both ways, fill it
-    gone = rgb.mean(2) - left.mean(2)
-    l = flat(left).mean(2)
-    d = cv2.GaussianBlur(l, (0, 0), .4 * shape.fwhm) - local_sky(l, 8 * shape.fwhm)
-    odd = (np.abs(d) > 3.5 * grain(d)) & (gone > fine) & (np.abs(d) > .02 * gone) & (gone > .5 * np.abs(d))
-    d = cv2.GaussianBlur(l, (0, 0), 1.5 * shape.fwhm) - local_sky(l, 25 * shape.fwhm)
-    odd |= (d < -3 * grain(d, 80)) & (gone > 2 * fine) & (-d > .02 * gone)                       # pits under halos
-    hole |= cv2.dilate(odd.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
-    hole &= ban == 0
+    jobs = []
+    ny, nx = max(1, round(H / BLOCK)), max(1, round(W / BLOCK))
+    for r in range(ny):
+        for c in range(nx):
+            y0, y1 = max(0, r * H // ny - EDGE), min(H, (r + 1) * H // ny + EDGE)
+            x0, x1 = max(0, c * W // nx - EDGE), min(W, (c + 1) * W // nx + EDGE)
+            if not (ban[y0:y1, x0:x1] > 0).all():
+                jobs.append((y0, y1, x0, x1))
+
+    def run(j):
+        s = slice(j[0], j[1]), slice(j[2], j[3])
+        return small_stars(cur[s], rgb[s] - cur[s], hole[s], ban[s], fine[s], med, sc, k)
+    left, weight, more, count = np.zeros_like(cur), np.zeros((H, W), np.float32), np.zeros((H, W), np.float32), 0
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for (y0, y1, x0, x1), (part, fill, n) in zip(jobs, pool.map(run, jobs)):
+            # blocks fade into each other over the shared edge
+            up = lambda a, b, m: np.minimum(1, np.minimum(np.arange(b - a) + 1 if a else m, np.arange(b - a)[::-1] + 1 if b < m else m) / (2 * EDGE))
+            w = (up(y0, y1, H)[:, None] * up(x0, x1, W)[None]).astype(np.float32)
+            left[y0:y1, x0:x1] += part * w[..., None]
+            more[y0:y1, x0:x1] += fill * w
+            weight[y0:y1, x0:x1] += w
+            count += n
+    out = weight < 1e-6
+    left = np.where(out[..., None], cur, left / np.maximum(weight, 1e-6)[..., None])
+    hole = ((hole | (more > .5 * weight)) & ~out | (hole & out)) & (ban == 0)
+    say(f'{count} small stars taken off in {len(jobs)} blocks')
     say(f'{hole.mean() * 100:.1f} % of the picture filled')
     x0 = np.arcsinh((left - med) / sc).astype(np.float32)
     out = np.sinh(add_grain(pull_push(x0, hole), x0, hole)) * sc + med
