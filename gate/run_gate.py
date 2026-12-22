@@ -362,6 +362,16 @@ def regions(rgb, sl, mask):
     found = float(R.prepare(d, dl, mask)['ha'].sum() / max(c['ha'].sum(), 1e-9))
     check('regions: starlight reddened by dust is not taken for hydrogen', found < .1, f'{found:.3f} of the hydrogen cloud')
     S, land = c['S'] == 1, c['S'] == 0
+    # a ridge smeared by a tracking mount: whatever the sliders do, the edge runs evenly from sky to land
+    yy = np.mgrid[0:900, 0:700][0].astype(np.float32)
+    al = np.clip((640 - yy) / 60 + .5, 0, 1)                                                        # sky share, 60 px wide
+    q = (.1 * al + .01 * (1 - al) + .002)[..., None] * np.ones(3, np.float32)
+    e = R.prepare(q, q, (yy < 625).astype(np.float32))
+    rim = 0.
+    for p in ({'ground_ev': 2.}, {'sky_ev': -1.}, {'sky_ev': 1.}):
+        v = R.develop(e, p)[540:760, 100:600].mean((1, 2))
+        rim = max(rim, float(np.maximum(v[1:] - np.minimum.accumulate(v)[:-1], 0).max() / v[0]))
+    check('regions: no bright or dark rim along a smeared ridge', rim < .03, f'{rim:.3f} of the sky')
     H = np.arange(0, 360, .5)
     check('regions: every hue belongs to one colour range', np.abs(sum(R.hue_weight(H, h) for h in R.HUES) - 1).max() < 1e-6)
     chart, L = np.zeros((40, 60, 3), np.float32), np.full((40, 60), .2, np.float32)

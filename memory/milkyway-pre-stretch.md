@@ -25,4 +25,5 @@ Chủ dự án nhắc lại cùng ngày, khi Claude lại đi chỉnh cho đẹp
 - Thêm hàm vào `stages*.py` thì coi chừng chèn giữa `@stage(...)` và hàm của nó. Gate xanh không có nghĩa là chuỗi chạy được: chạy trọn một dự án thật.
 - Chủ dự án muốn thanh màu học theo Color Saturation của Siril (2026-12-22). Số đo từ `satu`: dải 346-20, 20-60, 60-200, 170-200, 200-280, 280-346 độ; nhân (1 + amount); ngưỡng = hệ số x (trung vị + sigma); cả hai đều cắt cứng. App làm mềm.
 - Ha thật có phần sáng dư ngả hồng (lam ≥ lục); ánh sao bị bụi làm đỏ thì hụt lam. Kiểm Ha bằng toạ độ tinh vân, đừng chỉ nhìn mặt nạ.
+- Viền chân trời: đừng làm mềm mặt nạ, hãy tính phần ánh trời ở từng điểm (`_share`). Mức đất phải lấy sâu dưới vùng nhoè, không thì tính thiếu.
 - Liên quan: [[gu-anh-cua-chu-du-an]], [[go-nen-tu-viet]], [[gate-va-cache]].

@@ -42,6 +42,43 @@ def _snug(m, L, r):
     return np.where(far, 1, np.where(deep, 0, _sm(q, .3, .7))).astype(np.float32)
 
 
+def _share(raw, line, S, tree, u):
+    """How much of the light at each point comes from the sky, near the skyline. Land smeared by a tracking mount, leaves
+    and soft ridges are sky and land mixed: given to one side whole, the light of the other is multiplied with it and shows
+    as a rim. Worked out from the sky above and the land below; the sliders then each take their own part, and the edge runs
+    evenly from one to the other whatever they are set to. line: sky mask as drawn; S: that mask on the edges, used where
+    haze leaves no difference to go by, and away from the skyline."""
+    H, W = raw.shape
+    row = (line > .5).sum(0)
+    if row.min() >= H - 2 or row.max() <= 2:
+        return S
+    y = np.arange(H)[:, None]
+    up = (row[None] - y).astype(np.float32)                                      # rows above the line; below it negative
+    L = _g(raw, .8 * u)
+    R = max(4, int(.03 * H))
+    k = np.ones((4 * R + 1, 2 * R + 1), np.uint8)                                # deep enough to get under the smear
+    soft = _g(raw, 5 * u)
+    lo = cv2.erode(np.where(up < 0, soft, 1e9).astype(np.float32), k)            # the land without the sky mixed into it
+    has = (lo < 1e8).astype(np.float32)
+    lo = _gm(np.where(has > 0, lo, 0).astype(np.float32), has, .5 * R)
+    above = ((up > .02 * H) & (up < .12 * H) & (tree < .1)).astype(np.float32)
+    hi = _gm(np.where(above > 0, soft, 0).astype(np.float32), above, 1.2 * R)
+    hi = np.maximum(hi, 1e-6)
+    al = np.clip((L - 1.04 * lo) / np.maximum(hi - 1.04 * lo, .05 * hi), 0, 1)
+    # going up from the line only more sky, going down only less: a dark cloud is not land, a lamp under the ridge not sky
+    bar = np.ones((1, max(3, int(14 * u) | 1)), np.uint8)                        # what a star left behind must not draw a streak
+    a1 = np.maximum.accumulate(cv2.morphologyEx(np.where(up >= 0, al, 0).astype(np.float32), cv2.MORPH_OPEN, bar)[::-1], 0)[::-1]
+    a2 = np.minimum.accumulate(cv2.morphologyEx(np.where(up < 0, al, 1).astype(np.float32), cv2.MORPH_CLOSE, bar), 0)
+    al = _g(np.where(up >= 0, np.maximum(a1, al), np.minimum(a2, al)).astype(np.float32), .8 * u)
+    s = np.where(al > .995, 1, np.clip(al * hi / np.maximum(L, 1e-6), 0, 1))
+    sure = _sm(1 - lo / hi, .12, .35).astype(np.float32)
+    sure = np.minimum(sure, _g(cv2.erode(sure, np.ones((1, 4 * R + 1), np.uint8)), 1.5 * R))      # no step where haze begins
+    s = s * sure + _sm(up / H, -.035, .025) * (1 - sure)                          # haze: no edge to find, a wide fade
+    near = np.where(up >= 0, 1 - _sm(up / H, .05, .08), 1 - _sm(-up / H, .035, .06))
+    q = s * near + S * (1 - near)
+    return np.where(q > .998, 1, np.where(q < .002, 0, q)).astype(np.float32)
+
+
 def _chroma(x, L, s):
     return _g(x - L[..., None], s)
 
@@ -91,10 +128,12 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     a, sl = a - PEDESTAL, sl - PEDESTAL
     if (m > .99).sum() < 2000:
         raise RuntimeError('không thấy phần trời nào đủ rộng trong ảnh')
-    m = m * (1 - trees(sl, m, u)[0])
+    line, tree = m, trees(sl, m, u)[0]
+    m = m * (1 - tree)
     raw = np.maximum(sl.mean(2), 1e-6).astype(np.float32)
     s0 = float(np.median(raw[m > .99]))
     S = _snug(m, np.log(np.maximum(_g(raw, u) / s0, .02)), max(3, int(36 * u)))
+    S = _share(raw, line, S, tree, u)
     sky = S > .99
 
     # the band: around the galactic plane when the stars were recognised, else where the sky is brighter
@@ -108,7 +147,8 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     if (S < .5).any():
         near = near * _sm(up / H, .01, .12 if sol is not None else .25)
     near = (near * S).astype(np.float32)
-    away = S * (1 - near) + .02 * S
+    pure = S * _sm(S, .9, .99) + 1e-3 * S                                         # no land mixed in: it would pull the sky's level down
+    away = pure * (1 - near) + .02 * pure
     if ((away > .9) & sky).sum() > 2000:        # sky off the band; where that is mostly town light, the whole sky is nearer to it
         s0 = min(s0, float(np.median(raw[(away > .9) & sky])))
     around = np.maximum(_gm(raw, away, 170 * u), .2 * s0)                         # the sky the band lies on
@@ -117,7 +157,7 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     alone = _gm(raw, S * (1 - band) + .02 * S, 60 * u)
 
     # hydrogen: red beyond the colour of the light around it. The land is filled with sky, or its lamps would count
-    pick = sl[sky & (raw < np.percentile(raw[sky], 40))]
+    pick = sl[sky & (raw <= np.percentile(raw[sky], 40))]
     fill = pick[np.random.default_rng(2).integers(0, len(pick), (H, W))]
     k = S[..., None]
     x = (sl * k + fill * (1 - k)).astype(np.float32)

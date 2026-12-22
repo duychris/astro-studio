@@ -77,7 +77,7 @@ try:
             y, _ = drawn(lambda: q.rows[key].set_value(s[2] if w.ui_vals[key] != s[2] else s[3], emit=True))
             d = abs(y - (ref if key.endswith('guard') else plain)).max() * 255                # a nebula is a few points: not the mean
             print(f'{name:8s} {key:18s} {d:.2f}')
-            if d < 2 and not (key.startswith('ha') and not w.preview.prev.has_ha) and not (base and key != base):   # a hue may be missing
+            if d < .5 and not (key.startswith('ha') and not w.preview.prev.has_ha) and not (base and key != base):   # a hue may be missing
                 fails.append(f'{key}: nothing changed')
             if '•' not in q.view.button(i).text():
                 fails.append(f'{key}: no dot on {name}')

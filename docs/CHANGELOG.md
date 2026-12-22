@@ -7,7 +7,8 @@
 - Ảnh có mặt đất rất tối không còn bị cắt mất phần dưới. Ảnh bị cắt vẫn định vị được theo sao.
 - Lều hoặc nhà sáng dưới sống núi được tính là đất. Quầng đèn chân trời không còn bị tính là dải Ngân Hà.
 - Vùng Ha nhận đúng tinh vân, bỏ qua mây sáng và ánh sao bị bụi làm đỏ.
-- Gate lên 85 mục.
+- Kéo sáng mặt đất hoặc kéo tối nền trời không còn lộ viền dọc chân trời, kể cả khi đất bị nhoè do giá đỡ bám sao.
+- Gate lên 86 mục.
 
 ## 2026-12-22 (Claude, Dải Ngân Hà: ảnh gốc trung tính, thanh trượt theo vùng)
 

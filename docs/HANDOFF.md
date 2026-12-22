@@ -14,11 +14,12 @@ Chạy từ NEF hai bộ D600 (`d600a lc` 6 ảnh, `D600` 11 ảnh, 20 mm, khôn
 VERIFIED:
 - Hai bộ chạy trọn, định vị được (103 và 123 sao). Ha nằm đúng M8 ở cả hai bộ (đối chiếu toạ độ); d600a có thêm M16, M17, IC4628. D4 vẫn báo không có Ha.
 - Dải màu và ngưỡng của Siril đo bằng cách chạy `satu` trên bảng màu.
-- Gate 85 mục đạt, M31 và Orion lệch 0. `gate/gui_regions.py` trên d600a: ok. Chạy nó một mình: máy bận thì ảnh về trễ và nó báo trượt oan.
+- Gate 86 mục đạt (thêm mục canh viền trên mép nhoè), M31 và Orion lệch 0. `gate/gui_regions.py` trên d600a và D600: ok. Chạy nó một mình: máy bận thì ảnh về trễ và nó báo trượt oan.
 
 PENDING:
 - Chủ dự án chưa dùng thử trong app.
-- Giá đỡ bám sao làm đất nhoè: kéo đất từ +1 EV thì lộ viền sáng dọc chân trời, rõ nhất ở bộ 11 ảnh.
+- Viền chân trời đã sửa (`mwlayers._share`: phần ánh trời ở từng điểm sát mép). Còn sót ở +2 EV: quầng mờ bên trái bộ 11 ảnh, nét sáng mảnh
+  trên sống núi trái D4. Lớp sương D4 sáng hơn trời nên khi kéo đất vẫn sáng lên thành dải, mép chuyển mềm.
 - Ha rất nhỏ ở 20 mm. "Độ sáng Ha" -100 chỉ bớt sắc đỏ quanh M8, chưa tắt hẳn vì phần sáng của tinh vân dính với sao.
 - D4 chưa chạy lại từ NEF với `dark_land`; mới dựng lại bước `mw_layers`.
 
@@ -36,7 +37,6 @@ VERIFIED:
 
 PENDING:
 - Chủ dự án chưa dùng thử trong app. App chỉ có giao diện tối nên chưa xem bản sáng.
-- Kéo mạnh nền trời hoặc mặt đất (từ 1 EV) thì lộ đường chân trời ở chỗ núi xa mờ vào sương (giữa ảnh D4) và chỗ núi xa bên phải bị tính là trời.
 - Đất kéo sáng nhiều thì lộ ám tím, xanh lá trong vùng tối của D4.
 
 ## Dải Ngân Hà: chạy trọn từ NEF tới ảnh cuối (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
