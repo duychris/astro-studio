@@ -53,7 +53,7 @@ try:
         w.import_path(src)
         pump(60, lambda: w.scan_result is not None)
         mw = w._mw_import()
-        check('box offered, not ticked', not w.i_trails.isHidden() and not w.i_trails.isChecked() and w.i_clean.isHidden())
+        check('trails offered, not chosen', w.i_goal.button(2).isEnabled() and not w.i_trails.isChecked() and w.i_clean.isHidden())
         w.i_trails.click()
         check('ticked: no object, no pixel size, no pano', w.i_target.isHidden() and w.i_pix.isHidden() and not w.i_pano.isChecked()
               and not w.i_clean.isHidden() and w.i_preset.isHidden(), w.i_est.text())

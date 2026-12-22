@@ -188,6 +188,19 @@ WINDOW = {
     'Chạy mọi bước chưa xong (F5)': 'Run every step that is not finished (F5)',
     'Trước / sau': 'Before / after',
     'So sánh trước/sau (giữ phím \\ để xem riêng ảnh trước)': 'Compare before/after (hold \\ to see the before image alone)',
+    'Tinh vân, thiên hà, cụm sao: nhiều ảnh thô chụp cùng một vùng trời': 'Nebulae, galaxies, clusters: many raw frames of one part of the sky',
+    'Ngân Hà & Pano': 'Milky Way & pano',
+    'Ảnh góc rộng có trời và đất, một hướng hoặc nhiều hướng ghép pano': 'Wide-angle frames of sky and land, one direction or several for a panorama',
+    'Thư mục ảnh RAW chụp Dải Ngân Hà bằng ống góc rộng. Chụp một hướng thì app stack trời và đất riêng; chụp nhiều hướng '
+    'thì app tự bật Ghép pano.':
+        'A folder of RAW frames of the Milky Way taken with a wide lens. One direction: sky and land are stacked separately. Several '
+        'directions: the panorama box is ticked for you.',
+    'Nhiều ảnh chụp liên tục, máy đứng yên một hướng': 'Many frames in a row from a camera that does not move',
+    'Thư mục ảnh RAW chụp liên tục, máy đứng yên. App nối đường đi của các ngôi sao thành vệt dài.':
+        'A folder of RAW frames taken in a row from a fixed camera. The app joins the paths of the stars into long trails.',
+    'Chọn nơi lưu dự án': 'Choose where to save the project',
+    'Chọn thư mục chứa dự án. App tạo một thư mục con mang tên dự án trong đó.':
+        'Choose the folder that will hold the project. The app makes a subfolder with the project name in it.',
     'Cắt': 'Crop',
     'Kéo khung để cắt ảnh khi xuất. Ảnh gốc không bị cắt, lúc nào cũng mở rộng lại được.':
         'Drag a frame to crop the exported picture. The original is never cropped; you can widen the frame again at any time.',
@@ -578,16 +591,16 @@ WINDOW = {
     'Đang đọc ảnh…': 'Reading the image…',
     'Không đọc được: {m}': 'Could not read: {m}',
     'Loại khung': 'Frame type',
-    'Thư mục không có ảnh thô để stack nên app chuyển sang Mở ảnh. ':
-        'The folder has no raw frames to stack, so the app switched to Open image. ',
+    'Thư mục không có ảnh thô để stack nên app chuyển sang Ảnh đã stack. ':
+        'The folder has no raw frames to stack, so the app switched to Stacked image. ',
     'Loại': 'Type',
     'Nhóm': 'Group',
     'Máy ảnh': 'Camera',
     ' Không có dark: app tự xoá điểm nóng.': ' No darks: the app removes hot pixels itself.',
     ' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.':
         ' No flats: vignetting is handled in the Flatten sky step, but dust spots remain.',
-    ' Bỏ qua {p0} ảnh đã stack ({p1}{p2}); muốn xử lý ảnh đó thì chọn Mở ảnh.':
-        ' Skipped images that are already stacked: {p0} ({p1}{p2}); to process those, choose Open one image.',
+    ' Bỏ qua {p0} ảnh đã stack ({p1}{p2}); muốn xử lý ảnh đó thì chọn Ảnh đã stack.':
+        ' Skipped images that are already stacked: {p0} ({p1}{p2}); to process those, choose Stacked image.',
     'Bộ lọc': 'Filter',
     'Dùng': 'Use',
     'Phiên': 'Session',
@@ -605,8 +618,8 @@ WINDOW = {
     ' App coi file TIFF là ảnh tuyến tính (chưa kéo sáng).': ' The app treats a TIFF file as a linear image (not stretched).',
     ' File còn ở dạng CFA (chưa debayer) nên ảnh sẽ ra đen trắng; nên stack lại từ ảnh thô.':
         ' The file is still CFA data (not debayered), so the result will be black and white; better to stack the raw frames again.',
-    ' File không ghi số khung. Nếu đây chỉ là một khung thì nên dùng Stack.':
-        ' The file does not say how many frames it holds. If this is a single frame, use Stack instead.',
+    ' File không ghi số khung. Nếu đây chỉ là một khung thì nên chọn thư mục ảnh thô.':
+        ' The file does not say how many frames it holds. If this is a single frame, choose the folder of raw frames instead.',
     ' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở menu Xem → Màu & nền.':
         ' Camera stack: the app switches on Flatten sky. If flats were used in stacking, turn it off in View → Color & background.',
     ' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới để bước định vị sao nhanh hơn.':
