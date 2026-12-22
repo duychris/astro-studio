@@ -677,12 +677,13 @@ class MainWindow(QMainWindow):
         self.b_stop.setToolTip(tr('Dừng bước đang chạy (Shift+F5). Các bước đã xong vẫn giữ.'))
         self.b_stop.clicked.connect(self.stop_run)
         self.b_stop.setEnabled(False)
+        self.b_stop.hide()
         h.addWidget(self.b_stop)
         self.b_runall = QPushButton(tr('Chạy tất cả'))
-        self.b_runall.setObjectName('primary')
         self.b_runall.setToolTip(tr('Chạy mọi bước chưa xong (F5)'))
         self.b_runall.clicked.connect(lambda: self.start_run())
         self.b_runall.setEnabled(False)
+        self.b_runall.hide()
         self._run_btns = [self.b_runall]        # the main action until the run is done, then "next" is
         h.addWidget(self.b_runall)
         return w
@@ -1500,7 +1501,8 @@ class MainWindow(QMainWindow):
             view, q = panoview.plan(a.cg, a.covered, a.scene, self._framing(), a.native)
         except (RuntimeError, ValueError):
             self.w_info.setText(tr('Không còn phần ảnh nào trong khung này. Giảm bớt mức nghiêng hoặc mức cắt.'))
-            return self.w_apply.setEnabled(False)
+            self.w_apply.setEnabled(False)
+            return self._show_next()
         if self._alt_auto and self._uses_alt():
             self.w_rows['alt'].set_value(math.degrees(view.alt))
         pic = a.picture
@@ -1518,6 +1520,7 @@ class MainWindow(QMainWindow):
         self.w_info.setText(tr('Ảnh xuất {p0}×{p1}, {p2:.0f} MP. ').format(p0=view.W, p1=view.H, p2=view.W * view.H / 1e6)
                             + (tr('Khung này chưa được dựng.') if new else tr('Đây là khung đang dùng.')))
         self.w_apply.setEnabled(self.proc is None and new)
+        self._show_next()
         import numpy as np
         self._show(to_qimage(rgb.astype(np.float32) / 255), tr('{name}, xem nhanh · nét đứt cam: đường chân trời ngang').format(name=name))
 
@@ -1584,6 +1587,7 @@ class MainWindow(QMainWindow):
         if not rows:
             self.q_view.setEnabled(False)
             self.w_foot.setEnabled(False)
+            self.w_apply.setEnabled(False)
             self.q_note.setText(tr('Chưa ghép pano. Bấm "Chạy tất cả" trước.'))
             return self._show(None, tr('Chưa có ảnh pano'))
         if new:
@@ -1595,6 +1599,7 @@ class MainWindow(QMainWindow):
             if not f.is_file():
                 self.q_view.setEnabled(False)
                 self.w_foot.setEnabled(False)
+                self.w_apply.setEnabled(False)
                 return self._show(None, tr('Tệp trung gian không còn. Bấm "Chạy tất cả" để tạo lại.'))
             key = (str(f), f.stat().st_mtime)
             if self._pano_align[0] != key:
@@ -1767,9 +1772,7 @@ class MainWindow(QMainWindow):
         v.addWidget(self.b_old, 0, Qt.AlignmentFlag.AlignLeft)
         row = QHBoxLayout()
         b = QPushButton(tr('Chạy tất cả'))
-        b.setObjectName('primary')
         b.clicked.connect(lambda: self.start_run())
-        self._run_btns.append(b)
         row.addWidget(b)
         b = self.b_from = QPushButton(tr('Chạy lại từ bước đã chọn'))
         b.setToolTip(tr('Chọn một dòng trong bảng trên trước'))
@@ -2098,7 +2101,7 @@ class MainWindow(QMainWindow):
         g.addWidget(self.e_q, 1, 1)
         v.addLayout(g)
         row = QHBoxLayout()
-        b = QPushButton(tr('Xuất ảnh'))
+        self.b_export = b = QPushButton(tr('Xuất ảnh'))
         b.setObjectName('primary')
         b.clicked.connect(self._export)
         row.addWidget(b)
@@ -2186,12 +2189,19 @@ class MainWindow(QMainWindow):
         self.b_next.setEnabled(open_)
         self.n_note.setText('' if open_ or n is None else tr('Đang chạy, xong thì sang được bước sau.') if self.proc else
                             tr('Chạy xong thì sang được bước sau.'))
-        # one main button at a time: running comes first, then moving on; a page with its own main button keeps it
+        # at most one primary button per screen: the page's own active action wins, else Run all, else Next
         done = bool(self.proj) and self.proc is None and all(r[1] == 'done' for r in self.proj.status())
-        own = self.rail.current in (0, 5) or framing
+        w_main = framing and self.w_apply.isEnabled() and self.proc is None
+        f_main = fin and self.b_apply.isEnabled() and self.proc is None
+        e_main = self.rail.current == 6 and bool(self.proj) and self.proc is None
+        _set_main(self.w_apply, w_main)
+        _set_main(self.b_apply, f_main)
+        self.b_export.setEnabled(bool(self.proj) and self.proc is None)
+        _set_main(self.b_export, e_main)
+        own = self.rail.current in (0, 1) or w_main or f_main or e_main
         _set_main(self.b_next, open_ and ready and done and not own and not back)
         for b in self._run_btns:
-            _set_main(b, not done)
+            _set_main(b, bool(self.proj) and self.proc is None and not done and not own)
 
     def go_next(self):
         n = self._next_step(bool(self.proj) and self._ready_to_edit())
@@ -2335,6 +2345,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{self.proj.data['name']} – {APP_NAME}")
         self._stop_preview()
         self.h_name.setText(self.proj.data['name'])
+        self.b_stop.show()
+        self.b_runall.show()
         self.b_runall.setEnabled(self.proc is None)
         exp = next((s for s in self.proj.data['pipeline'] if s['stage'] == 'export'), None)
         self.e_name.setText((exp or {}).get('params', {}).get('name', 'final'))
@@ -2435,6 +2447,8 @@ class MainWindow(QMainWindow):
         self.h_name.setText(tr('Chưa mở dự án'))
         self.h_status.setText('')
         self.b_runall.setEnabled(False)
+        self.b_stop.hide()
+        self.b_runall.hide()
         self.viewer.brand = (QPixmap(LOGO), APP_NAME, SLOGAN)
         for i in range(len(STEPS)):
             self.rail.set_state(i, 'off', tr('mở hoặc tạo dự án') if i == 0 else '')
@@ -3682,6 +3696,7 @@ class MainWindow(QMainWindow):
             b.setEnabled(ok and self.proc is None)
         for b in self._reset_btns:
             b.setEnabled(ok)
+        self._show_next()
         (q.miss if q else self.f_miss).setVisible(not ok)
         if ok:
             return True
