@@ -198,6 +198,23 @@ WINDOW = {
     '{x}, {y} · R {r} G {g} B {b} (xem trước 8 bit)': '{x}, {y} · R {r} G {g} B {b} (8-bit preview)',
     'Bước tiếp theo': 'Next step',
     'Xoá dự án…': 'Delete project…',
+    'Dọn tệp trung gian…': 'Free up space…',
+    'Xoá ảnh của các bước giữa chừng để ổ đĩa trống thêm. Vẫn chỉnh và xuất ảnh được như thường.':
+        'Deletes the pictures of the steps in between to free disk space. You can still adjust and export as usual.',
+    'Dự án này đang chạy. Dừng hoặc chờ xong rồi mới dọn được.': 'This project is running. Stop it or wait until it is done, then free up space.',
+    'Còn bước chưa chạy xong. Chạy hết rồi mới dọn được.': 'Some steps have not run yet. Run them all first, then free up space.',
+    'Không còn tệp trung gian nào dọn được: các tệp còn lại đều cần để chỉnh và xuất ảnh.':
+        'Nothing left to free up: the remaining files are all needed to adjust and export.',
+    'Đã dọn {p0}.': 'Freed {p0}.',
+    ' {n} tệp đang được chương trình khác mở nên vẫn còn.': ' {n} files stayed because another program has them open.',
+    'Xoá hẳn {p0} tệp trung gian của dự án này?': 'Permanently delete {p0} of this project\'s intermediate files?',
+    'Không lấy lại được từ Thùng rác.\n\nGiữ nguyên: ảnh gốc, ảnh đã ghép, ảnh đã xuất và mọi tệp cần để kéo thanh '
+    'trượt rồi xuất ảnh.\n\nNếu sau này đổi một bước ở giữa (san nền, khử nhiễu, tách sao…), các bước từ sau '
+    'khi ghép sẽ chạy lại. Không phải ghép lại từ ảnh thô.':
+        'They do not go to the Recycle Bin.\n\nKept: your original frames, the stack, exported pictures and everything needed to move the '
+        'sliders and export.\n\nIf you later change a step in between (background, noise reduction, star removal…), the steps after stacking '
+        'run again. The raw frames are not stacked again.',
+    'Dọn': 'Free up',
     'Xoá dự án': 'Delete project',
     'Mở dự án': 'Open project',
     'Huỷ': 'Cancel',

@@ -7,7 +7,7 @@ from PyQt6.QtCore import QFile, QSize, Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton
 
-from ... import APP_NAME, stackfile
+from ... import APP_NAME, cleanup, stackfile
 from ...project import OWN, Project, running, to_remove
 from ..common import (LOGO, SLOGAN, STEPS, _short, _size, app_attr, label, page, recent_projects, remember_project,
                       settings)
@@ -152,7 +152,7 @@ class ProjectPageMixin:
         v.addWidget(DataBox(self.stars))            # first thing seen on a new computer; gone once the catalogue is here
         v.addWidget(label(tr('Gần đây'), 'headline'))
         self.recent = QListWidget()
-        self.recent.setMinimumHeight(360)
+        self.recent.setMinimumHeight(230)
         self.recent.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.recent.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.recent.setIconSize(QSize(*THUMB_SIZE))
@@ -162,11 +162,19 @@ class ProjectPageMixin:
         v.addWidget(self.p_info)
         self.recent.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.recent.customContextMenuRequested.connect(self._recent_menu)
+        self.b_clean = QPushButton(tr('Dọn tệp trung gian…'))
+        self.b_clean.setToolTip(tr('Xoá ảnh của các bước giữa chừng để ổ đĩa trống thêm. Vẫn chỉnh và xuất ảnh được như thường.'))
+        self.b_clean.clicked.connect(self.clean_project)
+        self.b_clean.hide()
         self.b_delete = QPushButton(tr('Xoá dự án…'))
         self.b_delete.setToolTip(tr('Chuyển dự án đang mở vào Thùng rác. Ảnh gốc không bị đụng tới.'))
         self.b_delete.clicked.connect(lambda: self.delete_project())
         self.b_delete.hide()
-        v.addWidget(self.b_delete, 0, Qt.AlignmentFlag.AlignLeft)
+        row = QHBoxLayout()
+        row.addWidget(self.b_clean)
+        row.addWidget(self.b_delete)
+        row.addStretch()
+        v.addLayout(row)
         v.addStretch()
         self._fill_recent()
         return sc
@@ -316,6 +324,51 @@ class ProjectPageMixin:
         m.setEscapeButton(no)
         m.exec()
         return (bool(outs) and keep.isChecked()) if m.clickedButton() is yes else None
+
+    def _clean_plan(self):
+        others = [p for p in app_attr('recent_projects', recent_projects)() if Path(p).resolve() != self.proj.root]
+        text = ''
+        for p in others:
+            try:
+                text += Path(p, 'project.json').read_text(encoding='utf-8')
+            except (OSError, ValueError):
+                pass
+        return cleanup.plan(self.proj, text)
+
+    def clean_project(self):
+        if not self.proj:
+            return
+        busy = tr('Dự án này đang chạy. Dừng hoặc chờ xong rồi mới dọn được.')
+        if self.proc or getattr(self, '_stack_busy', False) or running(self.proj.root):
+            return self.say(busy)
+        if not cleanup.ready(self.proj):
+            return self.say(tr('Còn bước chưa chạy xong. Chạy hết rồi mới dọn được.'))
+        todo = self._clean_plan()
+        if not todo:
+            return self.say(tr('Không còn tệp trung gian nào dọn được: các tệp còn lại đều cần để chỉnh và xuất ảnh.'))
+        if not self._ask_clean(cleanup.size(todo)):
+            return
+        if self.proc or getattr(self, '_stack_busy', False) or running(self.proj.root):         # started while the question was open
+            return self.say(busy)
+        freed, left = cleanup.clean(self.proj, todo)
+        self.refresh_step(0)
+        self.say(tr('Đã dọn {p0}.').format(p0=_size(freed))
+                 + (tr(' {n} tệp đang được chương trình khác mở nên vẫn còn.').format(n=len(left)) if left else ''))
+
+    def _ask_clean(self, size):
+        m = QMessageBox(self)
+        m.setIcon(QMessageBox.Icon.Warning)
+        m.setWindowTitle(APP_NAME)
+        m.setText(tr('Xoá hẳn {p0} tệp trung gian của dự án này?').format(p0=_size(size)))
+        m.setInformativeText(tr('Không lấy lại được từ Thùng rác.\n\nGiữ nguyên: ảnh gốc, ảnh đã ghép, ảnh đã xuất và mọi tệp cần để kéo thanh '
+                                'trượt rồi xuất ảnh.\n\nNếu sau này đổi một bước ở giữa (san nền, khử nhiễu, tách sao…), các bước từ sau '
+                                'khi ghép sẽ chạy lại. Không phải ghép lại từ ảnh thô.'))
+        yes = m.addButton(tr('Dọn'), QMessageBox.ButtonRole.DestructiveRole)
+        no = m.addButton(tr('Huỷ'), QMessageBox.ButtonRole.RejectRole)
+        m.setDefaultButton(no)
+        m.setEscapeButton(no)
+        m.exec()
+        return m.clickedButton() is yes
 
     @staticmethod
     def _uses(other, root):

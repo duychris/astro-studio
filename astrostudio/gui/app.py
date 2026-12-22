@@ -547,6 +547,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         if i == 0:
             self._fill_recent()
             self.b_delete.setVisible(self.proj is not None)
+            self.b_clean.setVisible(self.proj is not None)
             img = self._latest_preview() if self.proj else None
             self._show(img, self._preview_caption(tr('Ảnh mới nhất của dự án')) if img else
                        tr('Chưa có ảnh') if self.proj else tr('Mở hoặc tạo dự án để bắt đầu'))

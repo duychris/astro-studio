@@ -138,6 +138,20 @@ class Project:
             return False
         return all(Path(p).exists() for p in S.artifact_files(rec.get('art', {})))
 
+    def valid(self, keys=None):
+        """One flag per step. A step whose files were cleaned away (cleanup.py) is done only while the step after it is:
+        once that one has to run again it needs those files, so they are made again first."""
+        keys = keys or self.keys()
+        out, after = [False] * len(keys), False
+        for i in reversed(range(len(keys))):
+            sid = self.stage_id(i)
+            rec = self.data['state'].get(sid) or {}
+            after = self._valid(sid, keys[i]) or bool(
+                after and rec.get('cleaned') and rec.get('status') == 'done' and rec.get('key') == keys[i]
+                and {str(Path(p).resolve()) for p in S.artifact_files(rec.get('art', {})) if not Path(p).exists()} <= set(rec['cleaned']))
+            out[i] = after
+        return out
+
     def old_steps(self):
         """steps made with Cosmic Clarity or StarNet2, which the app no longer has"""
         return [i for i, s in enumerate(self.data['pipeline']) if s['stage'] in presets.OWN_STEPS
@@ -148,9 +162,9 @@ class Project:
         -> the step to start from: noise reduction and sharpening change together and trade places"""
         pl = self.data['pipeline']
         for group in (('denoise', 'sharpen'), ('starnet',)):          # new sharpening means new star removal: judged after it
-            keys = self.keys()
+            valid = self.valid()
             if any(pl[i]['stage'] in group and i0 <= i <= (len(pl) - 1 if i1 is None else i1)
-                   and (force or not self._valid(self.stage_id(i), keys[i])) for i in self.old_steps()):
+                   and (force or not valid[i]) for i in self.old_steps()):
                 presets.modernise(pl, group)
                 i0 = min([i0] + [i for i, s in enumerate(pl) if s['stage'] in group])
                 self.save()
@@ -189,10 +203,11 @@ class Project:
             self.log(f'   ! project folder path is {len(str(self.root))} characters; Windows tools (Siril) may fail '
                      f'past 260 - prefer a short folder such as D:\\astro\\<name>')
         t_all = time.time()
+        valid = self.valid(keys)
         for i in range(i0, i1 + 1):
             st = pl[i]
             sid = self.stage_id(i)
-            if not force and self._valid(sid, keys[i]):
+            if not force and valid[i]:
                 art = dict(self.data['state'][sid]['art'])
                 self.log(f'-- {sid}: cached, skip')
                 continue
@@ -235,17 +250,20 @@ class Project:
 
     def missing(self):
         """Stages that were finished with these very params, but whose files are gone (cache folder emptied)."""
-        return {self.stage_id(i) for i, k in enumerate(self.keys())
+        keys = self.keys()
+        valid = self.valid(keys)
+        return {self.stage_id(i) for i, k in enumerate(keys)
                 if (r := self.data['state'].get(self.stage_id(i), {})).get('status') == 'done' and r.get('key') == k
-                and not self._valid(self.stage_id(i), k)}
+                and not valid[i]}
 
     def status(self):
         keys = self.keys()
+        valid = self.valid(keys)
         rows = []
         for i, st in enumerate(self.data['pipeline']):
             sid = self.stage_id(i)
             rec = self.data['state'].get(sid, {})
-            if self._valid(sid, keys[i]):
+            if valid[i]:
                 s = 'done'
             elif rec.get('status') == 'failed' and rec.get('key') == keys[i]:
                 s = 'FAILED'
