@@ -78,9 +78,9 @@ QAbstractSpinBox::down-arrow, QComboBox::down-arrow {{ image: url("{ART}/arrow_d
 QComboBox::drop-down {{ border: none; width: 24px; }}
 QComboBox QAbstractItemView {{ background: {C['bg.control']}; border: 1px solid #4A4A4A; selection-background-color: {C['accent.fill']}; }}
 QCheckBox {{ spacing: 8px; min-height: 24px; }}
-QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid #7A7A7A; border-radius: 3px; background: {C['bg.control']}; }}
+QCheckBox::indicator, QListWidget::indicator {{ width: 16px; height: 16px; border: 1px solid #7A7A7A; border-radius: 3px; background: {C['bg.control']}; }}
 QCheckBox::indicator:hover, QCheckBox::indicator:focus {{ border-color: {C['accent']}; }}
-QCheckBox::indicator:checked {{ background: {C['accent.fill']}; border-color: {C['accent.fill']}; image: url("{ART}/check.png"); }}
+QCheckBox::indicator:checked, QListWidget::indicator:checked {{ background: {C['accent.fill']}; border-color: {C['accent.fill']}; image: url("{ART}/check.png"); }}
 QCheckBox::indicator:disabled {{ border-color: #4A4A4A; }}
 #footer {{ background: {C['bg.window']}; border-top: 1px solid {C['line']}; }}
 QListWidget::item {{ padding: 6px 8px; border-radius: 4px; }}

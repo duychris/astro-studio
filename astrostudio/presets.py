@@ -105,7 +105,14 @@ def template(kind, **kw):
             # burnt lamps white, not pink; no flats: vignetting and light pollution divided out before the look
             tail[0]['params'] = {'lamps': True, 'colour': str(kw['lights'][0]), **({} if sp.get('flats') else {'flatten': True})}
             return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE, edge_depth=False, dark_land=True)}] + tail
-        pl = [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE)}] + \
+        sp['check_frames'] = True                # names frames with a lamp or a lit band in them; changes no pixel
+        if kw.get('skip'):
+            sp['skip'] = list(kw['skip'])
+        comb = dict(COMBINE)
+        if kw.get('mosaic'):                     # several fields: a stack for each, joined by plate solve (mosaic.py)
+            sp['mosaic'] = True
+            comb.update(align='wcs', frame='auto', **({} if sp.get('flats') else {'level_sky': True}))
+        pl = [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': comb}] + \
             linear_chain(kw.get('bge', 'subsky'), preset=preset)
         next(s for s in pl if s['stage'] == 'spcc')['params']['colour'] = str(kw['lights'][0])      # its camera's real colours
         auto = not sp.get('flats')               # no flats: vignetting stays in the stack, so flatten the sky
@@ -122,7 +129,7 @@ def template(kind, **kw):
     if kind == 'stacks':
         comb = dict(COMBINE)
         if kw.get('align'):                     # 'wcs': stacks from any camera / night, matched by plate solve
-            comb.update({k: kw[k] for k in ('align', 'frame', 'ref', 'scale') if kw.get(k) is not None})
+            comb.update({k: kw[k] for k in ('align', 'frame', 'ref', 'scale', 'level_sky') if kw.get(k) is not None})
             comb.pop('coverage', None)          # that mode crops to the reference frame or to the mosaic instead
         return [{'stage': 'load', 'params': {'stacks': kw['stacks'], 'meta': kw.get('meta', {})}},
                 {'stage': 'combine', 'params': comb}] + linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'),

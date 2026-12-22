@@ -429,6 +429,52 @@ def preset_params(name):
 
 
 # ------------------------------------------------------------------ main window
+class BadFrames(QWidget):
+    """Frames with light in them that is not sky, to look at and to leave out: a list with a tick box each."""
+    looked = pyqtSignal(object)              # the entry clicked, for the centre view
+    changed = pyqtSignal()
+    WHY = {'band': 'vạch sáng', 'glow': 'mảng sáng lạ', 'skip': 'đã bỏ'}
+
+    def __init__(self):
+        super().__init__()
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(8)
+        self.title = label('', 'headline')
+        v.addWidget(self.title)
+        self.help = label('', 'caption', wrap=True)
+        v.addWidget(self.help)
+        self.list = QListWidget()
+        self.list.setAccessibleName('Ảnh nghi hỏng')
+        self.list.currentItemChanged.connect(lambda it, _old: it and self.looked.emit(it.data(Qt.ItemDataRole.UserRole)))
+        self.list.itemClicked.connect(lambda it: self.looked.emit(it.data(Qt.ItemDataRole.UserRole)))
+        self.list.itemChanged.connect(lambda _it: self.changed.emit())
+        v.addWidget(self.list)
+        self.hide()
+
+    def fill(self, bad, ticked=()):
+        self.list.blockSignals(True)
+        self.list.clear()
+        for b in bad:
+            it = QListWidgetItem(f"{Path(b['file']).name}  ·  {self.WHY.get(b['why'], '')}")
+            it.setData(Qt.ItemDataRole.UserRole, b)
+            it.setToolTip(b['file'])
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Checked if b['file'] in ticked else Qt.CheckState.Unchecked)
+            self.list.addItem(it)
+        self.list.blockSignals(False)
+        row = self.list.sizeHintForRow(0) if bad else 0
+        self.list.setFixedHeight(min(len(bad), 6) * max(row, 28) + 10)
+        self.title.setText(f'{len(bad)} ảnh nghi hỏng')
+
+    def entries(self):
+        return [self.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.list.count())]
+
+    def ticked(self):
+        return [self.list.item(i).data(Qt.ItemDataRole.UserRole)['file'] for i in range(self.list.count())
+                if self.list.item(i).checkState() == Qt.CheckState.Checked]
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -736,6 +782,21 @@ class MainWindow(QMainWindow):
         self.i_pano_help = label('', 'caption', wrap=True)
         self.i_pano_help.hide()
         v.addWidget(self.i_pano_help)
+        self.i_mosaic = QCheckBox('Ghép mosaic')
+        self.i_mosaic.setToolTip('Ảnh chụp nhiều ô trời cạnh nhau. App chia ảnh theo ô, stack từng ô rồi ghép thành một ảnh lớn.')
+        self.i_mosaic.clicked.connect(self._mosaic_clicked)
+        self.i_mosaic.hide()
+        v.addWidget(self.i_mosaic)
+        self.i_mosaic_help = label('', 'caption', wrap=True)
+        self.i_mosaic_help.hide()
+        v.addWidget(self.i_mosaic_help)
+        self._mosaic_seen = None
+        self._mosaic_busy = False
+        self.i_bad = BadFrames()
+        self.i_bad.help.setText('Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, ví dụ đèn rọi vào ống kính. '
+                                'Bấm vào một ảnh để xem, tích để bỏ khỏi stack.')
+        self.i_bad.looked.connect(self._show_bad)
+        v.addWidget(self.i_bad)
         self.i_failed = QCheckBox('Dùng cả khung Dwarf đánh dấu "failed" (app tự loại khung mờ)')
         self.i_failed.setChecked(True)
         self.i_failed.hide()
@@ -780,11 +841,11 @@ class MainWindow(QMainWindow):
         self.s_ref.setAccessibleName('Ảnh mốc')
         sg.addWidget(self.s_ref, 0, 1)
         sg.addWidget(label('Kiểu ghép:'), 1, 0)
-        self.s_frame_box, self.s_frame = seg(['Theo ảnh mốc', 'Phủ hết (mosaic)'])
+        self.s_frame_box, self.s_frame = seg(['Tự động', 'Ảnh mốc', 'Mosaic'])
         sg.addWidget(self.s_frame_box, 1, 1, Qt.AlignmentFlag.AlignLeft)
-        sg.addWidget(label('Theo ảnh mốc: giữ đúng khung và độ phân giải của ảnh mốc; độ sáng và màu cũng lấy '
-                           'theo nó. Phủ hết: khung mở rộng để chứa mọi ảnh, dùng khi các ảnh chụp những vùng '
-                           'trời cạnh nhau.', 'caption', wrap=True), 2, 1)
+        sg.addWidget(label('Tự động: các ảnh chụp những ô trời cạnh nhau thì ghép mosaic, chụp cùng một vùng thì '
+                           'gộp theo ảnh mốc. Ảnh mốc: giữ đúng khung và độ phân giải của ảnh mốc. Mosaic: khung '
+                           'mở rộng để chứa mọi ô. Độ sáng và màu luôn lấy theo ảnh mốc.', 'caption', wrap=True), 2, 1)
         sg.setColumnStretch(1, 1)
         sv.addLayout(sg)
         self.i_stk.hide()
@@ -894,6 +955,10 @@ class MainWindow(QMainWindow):
             self.i_status.setText(r['status_mw' if mw else 'status'])
         self.i_pano.setVisible(camera_set)
         self.i_pano_help.setVisible(pano)
+        many_ok = not opening and r.get('kind') in ('camera', 'seestar') and not pano and not mw
+        self.i_mosaic.setVisible(many_ok)
+        self.i_mosaic_help.setVisible(many_ok and bool(self.i_mosaic_help.text()))
+        self.i_bad.setVisible(many_ok and self.i_bad.list.count() > 0)
         # a pano needs no object; pixel size and focal length are asked only when the frames do not tell
         for x in (self.i_target_lbl, self.i_target, self.i_target_hint):
             x.setVisible(not pano and not mw)
@@ -927,6 +992,87 @@ class MainWindow(QMainWindow):
         for s in pipeline:
             if self._galaxy and s['stage'] == 'finish':
                 s['params']['ha_local'] = True
+
+    def _look_for_bad(self, r):
+        """after a scan, behind the mosaic check: frames spoilt by a lamp or a lit band. Creating the project need not wait:
+        the stack step looks too and the frame check page shows it"""
+        from .. import badframes
+        self.i_bad.fill([])
+        if r.get('kind') not in ('camera', 'seestar') or r.get('pano') or self._mw_import():
+            return
+        lights = [g for g in r['groups'] if g['role'] == 'light']
+        if any(0 < (g.get('focal') or 0) <= scan.PANO_FOCAL for g in lights):
+            return
+        w = Worker(badframes.check, [f for g in lights for f in g['files']])
+        w.done.connect(lambda bad, r=r: self._bad_found(r, bad))
+        w.failed.connect(lambda _e: None)                      # only advice: the import goes on without it
+        self._keep(w)
+
+    def _bad_found(self, r, bad):
+        if r is self.scan_result:
+            self.i_bad.fill(bad)
+            self._stacks_ui()
+
+    def _show_bad(self, bad):
+        from .. import badframes
+        try:
+            rgb = badframes.picture(bad)
+        except Exception:  # noqa: BLE001 - the file is gone or the disk is unplugged
+            rgb = None
+        name = Path(bad['file']).name
+        self._show(to_qimage(rgb / 255.0) if rgb is not None else None,
+                   f'{name} (kéo sáng để xem{", khung cam là chỗ nghi hỏng" if bad.get("box") else ""})' if rgb is not None
+                   else f'{name}: không mở được ảnh này', hist=False)
+
+    def _look_for_mosaic(self, r):
+        """after a scan: do the lights show several fields? The answer ticks the box; it stays the user's to change"""
+        self._mosaic_seen, self._mosaic_busy = None, False
+        self.i_mosaic.setChecked(False)
+        self.i_mosaic_help.setText('')
+        self.i_bad.fill([])
+        if r.get('kind') not in ('camera', 'seestar') or r.get('pano') or self._mw_import():
+            return
+        self._mosaic_busy = True
+        self.i_mosaic_help.setText('Đang xem ảnh chụp một hay nhiều ô trời…')
+        self.b_create.setEnabled(False)
+        w = Worker(scan.find_mosaic, r['groups'], None, self.i_pix.value() or None)
+        w.done.connect(lambda m, r=r: self._mosaic_found(r, m))
+        w.failed.connect(lambda _e, r=r: self._mosaic_found(r, None))
+        self._keep(w)
+
+    def _mosaic_found(self, r, m):
+        if r is not self.scan_result:
+            return                                             # another folder was scanned meanwhile
+        self._mosaic_busy, self._mosaic_seen = False, m
+        self.b_create.setEnabled(True)
+        self.i_mosaic.setChecked(bool(m and m['mosaic']))
+        self._mosaic_text()
+        self._look_for_bad(r)                                  # one after the other: both read every frame
+
+    def _mosaic_clicked(self, _on):
+        self._mosaic_text()
+
+    def _mosaic_text(self):
+        m, on, n = self._mosaic_seen, self.i_mosaic.isChecked(), 0
+        n = len(m['fields']) if m else 0
+        t = ''
+        if m and m['mosaic']:
+            t = f'App thấy {n} ô trời cạnh nhau' + (' nên đã tự bật. Mỗi ô được stack riêng rồi ghép lại.' if on else
+                                                    '. Không ghép mosaic thì chỉ còn vùng trời của một ô.')
+        elif m and m['unsure']:
+            t = (f'Ảnh chụp {n} hướng khác nhau nhưng app chưa định vị được nên không tự bật. '
+                 'Nếu là các ô cạnh nhau thì tích vào đây.' if not on else
+                 f'Ảnh chụp {n} hướng khác nhau. App stack từng hướng rồi ghép những ô định vị được.')
+        elif on:
+            t = 'App xem lại từng ảnh lúc stack. Nếu mọi ảnh chụp cùng một ô thì stack như thường.'
+        if m and m['apart']:
+            t += (' ' if t else '') + (f"Có {sum(len(g['files']) for g in m['apart'])} ảnh chụp vùng trời khác hẳn: "
+                                       'nên tách ra thư mục riêng.')
+        self.i_mosaic_help.setText(t)
+        self._stacks_ui()
+
+    def _mosaic_import(self):
+        return not self.i_mosaic.isHidden() and self.i_mosaic.isChecked()
 
     def _pano_import(self):
         """'Stack' with the pano box ticked on a set of camera RAW frames."""
@@ -983,6 +1129,15 @@ class MainWindow(QMainWindow):
         v.addWidget(self.q_table)
         self.q_note = label('', 'caption', wrap=True)
         v.addWidget(self.q_note)
+        self.q_bad = BadFrames()
+        self.q_bad.help.setText('Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, nên có thể để lại vạch hay mảng sáng trong ảnh cuối. '
+                                'Bấm vào một ảnh để xem, tích để bỏ. Stack lại chạy từ đầu.')
+        self.q_bad.looked.connect(self._show_bad)
+        self.q_restack = QPushButton('Stack lại')
+        self.q_restack.clicked.connect(self._restack)
+        self.q_bad.changed.connect(self._restack_ui)
+        self.q_bad.layout().addWidget(self.q_restack, 0, Qt.AlignmentFlag.AlignLeft)
+        v.addWidget(self.q_bad)
         self.q_pano = QWidget()
         pv = QVBoxLayout(self.q_pano)
         pv.setContentsMargins(0, 12, 0, 0)
@@ -1976,7 +2131,19 @@ class MainWindow(QMainWindow):
             parts = [f'{n} ảnh', f'{len(cams)} máy ({", ".join(cams)})' if cams else '']
             if todo:
                 parts.append(f'{todo} ảnh chưa định vị sao: app tự định vị, vài giây mỗi ảnh')
-            self.s_status.setText(' · '.join(p for p in parts if p) + '.')
+            seen = ''
+            if n > 1:
+                from ..mosaic import layout_of_stacks
+                lay = layout_of_stacks([i['file'] for i in self.s_infos])
+                if todo:
+                    seen = ' Định vị xong app mới biết các ảnh có phải mosaic không.'
+                elif lay['mosaic']:
+                    seen = f" Thấy {lay['fields']} ô trời cạnh nhau: app sẽ ghép mosaic."
+                elif len(set(lay['field'])) == 1:
+                    seen = ' Các ảnh chụp cùng một vùng trời.'
+                if lay['apart']:
+                    seen += f" {len(lay['apart'])} ảnh chụp vùng trời khác, không chạm các ảnh còn lại nên không ghép vào được."
+            self.s_status.setText(' · '.join(p for p in parts if p) + '.' + seen)
         self.b_stk_remove.setEnabled(n > 0)
         if self._many():
             self.b_create.setEnabled(True)
@@ -1992,6 +2159,14 @@ class MainWindow(QMainWindow):
         w.done.connect(lambda rgb, f=f: self._show(to_qimage(rgb), f'{Path(f).name} (kéo sáng tự động, chưa xử lý)', rgb=rgb))
         w.failed.connect(lambda m, f=f: self._show(None, f'{Path(f).name}: không mở được ({m})'))
         self._keep(w)
+
+    @staticmethod
+    def _no_flats(infos):
+        """camera stacks made without flats: their dark corners would show as a grid in a mosaic"""
+        try:
+            return all(scan.needs_flatten(scan.fits_info(i['file'])) for i in infos)
+        except Exception:  # noqa: BLE001 - only a refinement
+            return False
 
     def _create_stacks_project(self):
         from .. import camera
@@ -2014,7 +2189,8 @@ class MainWindow(QMainWindow):
         pl = presets.template('stacks', stacks=[i['file'].replace('\\', '/') for i in infos],
                               meta={**({'target': target} if target else {}), **({'camera': cam} if cam else {})},
                               sensor=camera.spcc_sensor(cam) if cam else None,
-                              align='wcs', frame=['ref', 'union'][max(0, self.s_frame.checkedId())], ref=ri)
+                              align='wcs', frame=['auto', 'ref', 'mosaic'][max(0, self.s_frame.checkedId())], ref=ri,
+                              level_sky=self._no_flats(infos) or None)
         self._galaxy_ha(pl)
         pl[-1]['params']['name'] = name
         try:
@@ -2187,6 +2363,8 @@ class MainWindow(QMainWindow):
         if kind == 'camera' and not tgt and not self._pano_import() and lights and \
                 all(0 < (g.get('focal') or 0) <= scan.PANO_FOCAL for g in lights):
             self.i_preset.setCurrentIndex(1)
+        self._look_for_mosaic(r)
+        self._stacks_ui()
         self._update_estimate()
 
     def _import_hint(self):
@@ -2333,7 +2511,8 @@ class MainWindow(QMainWindow):
                 pl = presets.template('camera', lights=by['light'], darks=by.get('dark'), flats=by.get('flat'),
                                       bias=by.get('bias'), darkflats=by.get('darkflat'), target=None if mw else target,
                                       pixelsize=pix, preset='milkyway' if mw else presets.DEFAULT,
-                                      flatten=False if r['kind'] == 'seestar' else None)
+                                      flatten=False if r['kind'] == 'seestar' else None, mosaic=self._mosaic_import(),
+                                      skip=[] if self.i_bad.isHidden() else self.i_bad.ticked())
             if r['kind'] == 'seestar':
                 pl[0]['params'].update({'camera': 'Seestar', 'focal': 250 if pix and pix < 2.5 else 150})
         self._galaxy_ha(pl)
@@ -2347,7 +2526,38 @@ class MainWindow(QMainWindow):
         self.rail.select(3)
 
     # ---------- qc
+    def _fill_bad(self):
+        """the frames the stack step found suspicious, and those left out already (ticked)"""
+        self.q_bad.hide()
+        if not self._has('stack_camera'):
+            return
+        p = self.proj.data['pipeline'][self.proj.index_of('stack_camera')].get('params', {})
+        skip = list(p.get('skip') or [])
+        bad = [b for b in (self._art('stack_camera') or {}).get('suspect') or [] if b['file'] not in skip]
+        bad += [{'file': f, 'why': 'skip'} for f in skip]
+        if bad:
+            self.q_bad.fill(sorted(bad, key=lambda b: b['file']), skip)
+            self._skip_now = set(skip)
+            self._restack_ui()
+            self.q_bad.show()
+
+    def _restack_ui(self):
+        """nothing to do until the ticks differ from what was stacked"""
+        self.q_restack.setEnabled(self.proc is None and set(self.q_bad.ticked()) != self._skip_now)
+
+    def _restack(self):
+        if not self.proj or self.proc:
+            return
+        p = self.proj.data['pipeline'][self.proj.index_of('stack_camera')].setdefault('params', {})
+        p['skip'] = self.q_bad.ticked()
+        if not p['skip']:
+            p.pop('skip')
+        self.proj.save()
+        self.rail.select(3)
+        self.start_run()
+
     def _fill_qc(self):
+        self._fill_bad()
         self.q_table.setRowCount(0)
         pano = self._is_pano()
         mw = self._has('mw_split')
@@ -2394,6 +2604,12 @@ class MainWindow(QMainWindow):
             self.q_note.setText(f'Ghép theo toạ độ sao (plate solve): sau khi khớp, sao của các stack lệch nhau '
                                 f'{max(offs):.2f} px (trung vị). Trọng số tính theo nhiễu và độ nét đo bằng giây cung, '
                                 f'nên so được giữa các máy. Ảnh giữa: độ phủ sau khi ghép.')
+            mo = art.get('mosaic') or {}
+            if mo:
+                out = mo['of'] - mo.get('used', 1)
+                self.q_note.setText(f"Mosaic {mo['fields']} ô, giữ {100 * mo.get('kept', 1):.0f} % vùng trời đã chụp sau khi cắt viền trống. "
+                                    f'Sao của các ô lệch nhau nhiều nhất {max(offs):.2f} px. Ảnh giữa: độ phủ sau khi ghép.'
+                                    + (f' {out} stack không ghép vào được, xem lý do ở nhật ký trang Chạy.' if out else ''))
         else:
             self.q_note.setText('Ảnh giữa: độ phủ sau khi ghép (càng sáng càng nhiều khung chồng lên). Viền được cắt ở '
                                 'vùng phủ dưới 45%.' if cov else '')

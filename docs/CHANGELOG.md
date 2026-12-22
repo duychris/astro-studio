@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-22 (Claude, tìm ảnh bị ánh sáng lạ)
+
+- App so nền trời của từng ảnh RAW với các ảnh giống nó nhất chụp gần đó, và nêu tên những ảnh có vạch sáng, vệt đèn hay mảng sáng lạ. Danh sách hiện
+  ở trang Nhập ảnh ngay sau khi quét, và ở trang Kiểm tra khung sau khi stack. Bấm vào ảnh để xem chỗ nghi hỏng, tích để bỏ, rồi "Stack lại".
+- App chỉ báo, không tự bỏ ảnh nào. Không chạy với ống từ 35 mm trở xuống, pano và ảnh có đất. Dự án cũ không đổi.
+- Ghép mosaic: hết vạch dọc và mảng sáng ở chỗ nối các ô.
+
+## 2026-12-22 (Claude, tự nhận diện mosaic)
+
+- Trang Stack: quét xong, app so hình sao giữa các ảnh. Thấy nhiều ô trời cạnh nhau thì tự tích "Ghép mosaic" và báo số ô. Khi chạy, app chia
+  ảnh theo ô, stack từng ô (chung dark, flat), rồi ghép thành một ảnh. Dither, khác đêm, lật máy qua kinh tuyến không bị tính là mosaic.
+- Mở nhiều ảnh đã stack: "Kiểu ghép" có thêm "Tự động", là mặc định. Các ảnh cạnh nhau thì ghép mosaic, cùng vùng trời thì gộp như trước.
+- Cách ghép mosaic mới (`mosaic.py`): chỉnh vị trí từng ô theo sao Gaia kể cả méo ống kính, cân nền mọi ô cùng lúc, mỗi lúc chỉ giữ một
+  stack trong RAM. Mosaic trên 100 triệu điểm ảnh tự thu nhỏ để các bước sau chạy được.
+- Dòng lệnh: `--mosaic` đi với `--camera`; `--frame auto|ref|mosaic` đi với `--stacks --align wcs`. Dự án cũ không đổi.
+
 ## 2026-12-22 (Claude, mở file 32-bit integer)
 
 - TIFF và FITS lưu dạng 32-bit integer (DeepSkyStacker) mở đúng độ sáng. Trước đây app chia theo thang 16-bit nên ảnh sáng gấp khoảng

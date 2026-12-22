@@ -14,6 +14,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Bẫy Siril và AI](bay-siril-va-ai.md) — tiến trình, 16-bit, đường dẫn dài, tiến trình con
 - [Pano không dùng GPS](pano-khong-dung-gps.md) — ghép bằng plate solve và hiệu giờ chụp; khung hình phải chỉnh được; bẫy mức đen, chân trời, trục xoay nhiều hàng
 - [Ghép stack khác máy](ghep-stack-khac-may.md) — gain theo sao, nền theo trời trống
+- [Mosaic DSO](mosaic-dso.md) — chỉnh vị trí theo Gaia trước, cân nền mọi ô cùng lúc; phân biệt với dither và trời trôi
 - [Tách Ha và RGB](tach-ha-rgb.md) — Ha = đỏ dư so với màu sao; thiên hà so với màu quanh nó
 - [Miễn phí, mở mã nguồn](mien-phi-ma-nguon-mo.md) — GPL-3.0-or-later, thư viện mới phải hợp GPL
 - [Nhập hai chế độ](nhap-hai-che-do.md) — Mở ảnh (FITS đã stack) và Stack (ảnh thô)

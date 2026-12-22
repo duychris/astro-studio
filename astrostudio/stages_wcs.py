@@ -4,7 +4,10 @@ The 'combine' step comes here when its params say align='wcs'; without that it i
 
 Params (all optional):
   frame    'ref' (default): the output grid is the reference stack's own grid, so the reference is copied
-           without resampling. 'union': a grid around every stack (mosaic).
+           without resampling. 'union': a grid around every stack (projects made before 2026-12-22).
+           'mosaic': fields side by side joined into one picture (mosaic.py). 'auto': the plate solves tell which
+           of 'mosaic' and 'ref' fits.
+  level_sky  mosaic only: flatten each stack's sky first (stacks made without flats).
   ref      which stack sets the frame, the brightness and the colour: index (0-based) or file name.
            Default: the stack that covers the largest piece of sky.
   scale    output arcsec/px (number) or 'finest'; default the reference's scale.
@@ -99,8 +102,81 @@ def _pick_ref(p, items):
     return int(np.argmax([it['shape'][0] * it['shape'][1] * it['scale'] ** 2 for it in items]))
 
 
+def _combine_fields(ctx, p, art, stacks):
+    """frame 'auto' or 'mosaic': plate solve every stack, look how they lie on the sky, then join them"""
+    from . import mosaic
+    d = ctx.work
+    for f in d.glob('field_*.fits'):
+        f.unlink()
+    known = {i['file']: i for i in art.get('stacks_info') or []}
+    items = []
+    for i, s in enumerate(stacks, 1):
+        h, src = fits.getheader(s), s
+        rec = known.get(s, {})
+        name = rec.get('name') or Path(s).stem
+        if wcsalign.read_wcs(h) is None:
+            from .stages import solve_image
+            meta = {**(art.get('meta') or {}), **_header_meta(h), **{k: rec[k] for k in ('ra', 'dec') if rec.get(k) is not None}}
+            ctx.log(f'   {name}: not plate solved yet, solving')
+            try:
+                src = solve_image(ctx, s, {k: p[k] for k in ('catalog',) if k in p}, meta, f'field_{i:02d}')
+            except Exception as e:  # noqa: BLE001 - one field without a place must not cost the others
+                ctx.log(f'   ! {name}: không định vị được nên không ghép vào ({str(e).splitlines()[0]})')
+                continue
+            h = fits.getheader(src)
+        w = wcsalign.read_wcs(h)
+        if w is None:
+            ctx.log(f'   ! {name}: không có toạ độ sao nên không ghép vào')
+            continue
+        items.append({'file': s, 'src': src, 'header': h, 'wcs': w, 'shape': (h['NAXIS2'], h['NAXIS1']), 'name': name,
+                      'scale': wcsalign.pixel_scale(w), 'frames': int(h.get('STACKCNT', 1) or 1), 'index': i - 1,
+                      'camera': str(h.get('INSTRUME', '') or '').strip()})
+    if not items:
+        if not art.get('stacks_info'):
+            raise RuntimeError('không định vị sao được cho ảnh nào: thiếu toạ độ, tiêu cự hoặc cỡ pixel')
+        s = max(stacks, key=lambda f: int(fits.getheader(f).get('STACKCNT', 1) or 1))
+        ctx.log('   ! không định vị được ô nào nên không ghép được mosaic: dùng ô có nhiều ảnh nhất')
+        return {'linear': str(s), 'mosaic': {'fields': 1, 'of': len(stacks)}}
+    lay = mosaic.layout([mosaic.corners(i['wcs'], i['shape']) for i in items])
+    if not (lay['mosaic'] or p['frame'] == 'mosaic'):
+        ctx.log('   các ảnh chụp cùng một vùng trời: gộp theo ảnh mốc')
+        at = {it['index']: k for k, it in enumerate(items)}
+        q = {**p, 'frame': 'ref', '_solved': {it['file']: it['src'] for it in items}}
+        q['ref'] = at.get(p.get('ref'))
+        return combine_wcs(ctx, q, art, [it['file'] for it in items])
+    for k in lay['apart']:
+        ctx.log(f"   ! {items[k]['name']}: vùng trời không chạm các ô còn lại nên không ghép vào")
+    use = [it for k, it in enumerate(items) if k not in lay['apart']]
+    ctx.log(f"   mosaic: {lay['fields']} ô từ {len(use)} ảnh stack")
+    ref = next((k for k, it in enumerate(use) if it['index'] == p.get('ref')), None)
+    res = mosaic.join(ctx, {**p, 'ref': ref}, use)
+    r = use[res['ref']]
+    h0 = r['header'].copy()
+    for key in list(h0.keys()):
+        if _WCS_KEY.match(key):
+            h0.remove(key, ignore_missing=True, remove_all=True)
+    h0.update(wcsalign.wcs_header(res['wcs']))
+    h0['STACKCNT'] = sum(it['frames'] for it in use)
+    meta = {**_header_meta(r['header']), **(art.get('meta') or {})}
+    coarser = wcsalign.pixel_scale(res['wcs']) / r['scale']
+    if meta.get('pixelsize') and abs(coarser - 1) > 0.01:         # bigger pixels: later steps look the scale up here
+        meta['pixelsize'] = round(float(meta['pixelsize']) * coarser, 3)
+        h0['XPIXSZ'] = h0['YPIXSZ'] = meta['pixelsize']
+    dst = d / 'combined.fits'
+    fits.writeto(dst, res['data'], h0, overwrite=True)
+    c = res['cover'][::4, ::4]
+    cv2.imwrite(str(d / 'coverage.png'), (np.flipud(c / max(float(c.max()), 1e-30)) * 255).astype(np.uint8))
+    (d / 'match.json').write_text(json.dumps(res['info'], indent=2, ensure_ascii=False), encoding='utf-8')
+    for f in d.glob('field_*'):
+        f.unlink()
+    return {'linear': str(dst), 'combine_info': res['info'], 'meta': meta,
+            'mosaic': {'fields': lay['fields'], 'of': len(stacks), 'used': len(res['info']), 'kept': round(res['kept'], 3)}}
+
+
 def combine_wcs(ctx, p, art, stacks):
     from .stages import _edge_depth
+    if p.get('frame') in ('auto', 'mosaic'):
+        return _combine_fields(ctx, p, art, stacks)
     d = ctx.work
     for f in list(d.glob('ps_*.fits')):
         f.unlink()
@@ -111,7 +187,7 @@ def combine_wcs(ctx, p, art, stacks):
         w = wcsalign.read_wcs(h)
         src = s
         if w is None:
-            src = _solve(ctx, i, s, h, art, p)
+            src = (p.get('_solved') or {}).get(s) or _solve(ctx, i, s, h, art, p)
             h = fits.getheader(src)
             w = wcsalign.read_wcs(h)
             if w is None:

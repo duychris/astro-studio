@@ -159,6 +159,21 @@ def rules():
         check(f'plate-solve match {name}', n >= 50 and p95 < 0.05, f'{n} stars, 95 % within {p95:.3f} px')
     check('plate-solve match keeps the reference grid', r['identity'])
     check('plate-solve mosaic frame covers every stack', r['union covers'])
+    # mosaics: which pictures are fields side by side, and joining them; made-up skies, no data files needed
+    import mosaic_synthetic
+    r = mosaic_synthetic.run()
+    note = r.pop('notes')
+    for name, ok in r.items():
+        check(f'mosaic: {name}', ok, note if 'step' in name else '')
+    import badframes_synthetic
+    for name, ok in badframes_synthetic.run().items():
+        check(f'stray light: {name}', ok)
+    cam = t('camera', lights=['a'])
+    check('stray light is only reported, frames are left out when asked', 'skip' not in cam[0]['params'] and
+          t('camera', lights=['a'], skip=['b'])[0]['params']['skip'] == ['b'])
+    check('mosaic is off unless asked for', 'mosaic' not in cam[0]['params'] and 'align' not in cam[1]['params'])
+    cam = t('camera', lights=['a'], mosaic=True)
+    check('mosaic: a stack per field, joined by plate solve', cam[0]['params']['mosaic'] and cam[1]['params']['frame'] == 'auto')
     # Ha / RGB split: synthetic frame, no data files needed
     import components_synthetic
     c = components_synthetic.run()

@@ -2,7 +2,7 @@
   python -m astrostudio tools [--set name=path]
   python -m astrostudio new <dir> --dwarf <session folder>... --calib <CALI_FRAME> [--preset clean|galaxy|nebula]
   python -m astrostudio new <dir> --linear <stacked.fits> [--sensor NAME] [--filter NAME] [--preset ...]
-  python -m astrostudio new <dir> --stacks <a.fits> <b.fits>... --align wcs [--frame ref|union] [--ref N] [--target M42]
+  python -m astrostudio new <dir> --stacks <a.fits> <b.fits>... --align wcs [--frame auto|ref|mosaic] [--ref N] [--target M42]
         (stacks from any camera, lens or night, put on one pixel grid by their plate solve)
   python -m astrostudio new <dir> --pano <RAW folder or files>  (Milky Way panorama from a fixed tripod)
   python -m astrostudio new <dir> --milkyway <picture>  (one wide picture of the Milky Way above a landscape)
@@ -63,8 +63,9 @@ def main(argv=None):
     n.add_argument('--focal', type=float, help='with --milkyway: focal length in mm, if the file does not tell')
     n.add_argument('--stacks', nargs='*')
     n.add_argument('--align', choices=['wcs'], help='--stacks from any camera / night: match them by plate solve')
-    n.add_argument('--frame', choices=['ref', 'union'], help='with --align wcs: the reference stack\'s frame '
-                   '(default) or one frame around every stack (mosaic)')
+    n.add_argument('--frame', choices=['auto', 'ref', 'mosaic', 'union'], help='with --align wcs: "auto" tells from the '
+                   'plate solves, "ref" (default) keeps the reference stack\'s frame, "mosaic" joins fields side by side')
+    n.add_argument('--mosaic', action='store_true', help='with --camera: the lights show several fields; stack each, then join')
     n.add_argument('--ref', type=int, help='with --align wcs: index of the stack that sets frame and colour '
                    '(default: the one covering the most sky)')
     n.add_argument('--pipeline')
@@ -115,7 +116,7 @@ def main(argv=None):
         elif a.camera:
             pl = presets.template('camera', lights=a.camera, darks=a.darks, flats=a.flats, bias=a.bias,
                                   darkflats=a.darkflats, target=a.target, pixelsize=a.pixelsize, sensor=a.sensor,
-                                  bge=a.bge, preset=a.preset, flatten=a.flatten)
+                                  bge=a.bge, preset=a.preset, flatten=a.flatten, mosaic=a.mosaic)
         elif a.pano:
             pl = presets.template('pano', lights=a.pano, pixelsize=a.pixelsize)
         elif a.milkyway:

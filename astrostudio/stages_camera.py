@@ -5,13 +5,14 @@ batches registered onto one shared reference frame (bounded disk use), then `com
 Recipe follows the case matrix in the astro skill (references/stacking.md)."""
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
 import numpy as np
 from astropy.io import fits
 
-from . import camera
+from . import badframes, camera
 from .stages import _chunk, _link_or_copy, stage
 
 ROLE_KEYS = ('lights', 'darks', 'flats', 'bias', 'darkflats')
@@ -52,6 +53,17 @@ def _clean(d, *patterns):
             f.unlink()
 
 
+def _one_frame(src, out):
+    """a calibrated 16-bit frame written the way a stack is: 32-bit, 0..1"""
+    with fits.open(src, memmap=False) as hl:
+        a, hdr = np.array(hl[0].data), hl[0].header.copy()
+    whole = np.issubdtype(a.dtype, np.integer) or a.max() > 2
+    for k in ('BZERO', 'BSCALE'):
+        hdr.remove(k, ignore_missing=True)
+    hdr['STACKCNT'] = 1
+    fits.writeto(out, a.astype(np.float32) / (65535 if whole else 1), hdr, overwrite=True)
+
+
 def _same_batches(ctx, lights, size, land):
     """Free disk decides the batch size, so a run that resumes could cut the frames differently and take the stack of a
     part for the stack of all. The cut is written down: kept while it still fits, else what it made is thrown away."""
@@ -68,6 +80,40 @@ def _same_batches(ctx, lights, size, land):
     return size
 
 
+def _stack_fields(ctx, p, art, lights):
+    """`mosaic`: the frames are sorted by the field they show and each field gets its own stack; `combine` joins them.
+    None when they all show one field: then nothing is different from any other set."""
+    from . import mosaic
+    ctx.log(f'   xem {len(lights)} ảnh chụp mấy ô trời')
+    s = mosaic.split(lights, ctx.tools.get('gaia_astro_catalog'), p.get('focal'), p.get('pixelsize'), log=ctx.log)
+    for g in s['apart']:
+        ctx.log(f"   ! {len(g['files'])} ảnh chụp vùng trời khác, không chạm mosaic ({Path(g['files'][0]).name}…): bỏ qua")
+    if s['lost']:
+        ctx.log(f"   ! {len(s['lost'])} ảnh ít sao, không rõ thuộc ô nào: bỏ qua "
+                f"({', '.join(Path(f).name for f in s['lost'][:3])}{', …' if len(s['lost']) > 3 else ''})")
+    if len(s['fields']) < 2:
+        ctx.log('   mọi ảnh chụp cùng một ô trời: stack như thường')
+        return None
+    ctx.log(f"   {len(s['fields'])} ô: " + ', '.join(str(len(g['files'])) for g in s['fields']) + ' ảnh')
+    stacks, info, meta = [], [], {}
+    q = {k: v for k, v in p.items() if k not in ('mosaic', 'max_frames', 'skip', 'check_frames')}
+    for j, g in enumerate(s['fields'], 1):
+        ctx.log(f"   -- ô {j}/{len(s['fields'])}: {len(g['files'])} ảnh")
+        sub = ctx.work / f'o{j:02d}'
+        (sub / 'masters').mkdir(parents=True, exist_ok=True)
+        first = ctx.work / 'o01' / 'masters'
+        for f in first.glob('*_stacked.fits') if j > 1 else ():      # darks and flats are the same for every field
+            if not (sub / 'masters' / f.name).exists():
+                _link_or_copy(f, sub / 'masters' / f.name)
+        one = st_stack_camera(replace(ctx, work=sub), {**q, 'lights': g['files']}, art)
+        meta = meta or one['meta']
+        many = len(one['stacks']) > 1
+        for i, r in enumerate(one['stacks_info'], 1):
+            info.append({**r, 'name': f'Ô {j}' + (f' mẻ {i}' if many else ''), 'ra': g['ra'], 'dec': g['dec']})
+        stacks += one['stacks']
+    return {'stacks': stacks, 'stacks_aligned': False, 'stacks_info': info, 'meta': meta}
+
+
 @stage('stack_camera', version=2)
 def st_stack_camera(ctx, p, art):
     lights = _files(p['lights'])
@@ -75,6 +121,24 @@ def st_stack_camera(ctx, p, art):
         lights = lights[:int(p['max_frames'])]
     if not lights:
         raise RuntimeError('không thấy ảnh light nào')
+    if p.get('skip'):                                       # frames the user left out
+        out = {badframes.same(f) for f in p['skip']}
+        left = [f for f in lights if badframes.same(f) not in out]
+        if not left:
+            raise RuntimeError('mọi ảnh light đều bị bỏ: giữ lại ít nhất một ảnh')
+        ctx.log(f'   bỏ {len(lights) - len(left)} ảnh theo lựa chọn, còn {len(left)}')
+        lights = left
+    found = {}
+    if p.get('check_frames') and not p.get('land'):         # only reported: leaving them out is the user's call
+        bad = badframes.check(lights, p.get('focal'))
+        found = {'suspect': bad}
+        if bad:
+            ctx.log(f"   ! {len(bad)} ảnh có ánh sáng lạ, nên xem ở trang Kiểm tra khung: "
+                    f"{', '.join(Path(b['file']).name for b in bad[:6])}{', …' if len(bad) > 6 else ''}")
+    if p.get('mosaic'):
+        out = _stack_fields(ctx, p, art, lights)
+        if out:
+            return {**out, **found}
     cal = {k: _files(p.get(k)) for k in ROLE_KEYS[1:]}
     ex = camera.read_exif(lights[0]) if lights[0].suffix.lower() in camera.RAW_EXT else {}
     cam = p.get('camera') or ex.get('camera') or ''
@@ -252,6 +316,11 @@ def st_stack_camera(ctx, p, art):
     stacks, info = [], []
     if len(batches) == 1:
         out = ctx.work / 'stk_cam_01.fits'
+        if n == 1 and not out.exists():              # a field of a mosaic taken with one exposure: nothing to stack
+            d = ctx.work / 'b_cam_01'
+            seq = prepare(d, lights * 2, 1)             # Siril knows no sequence of one frame: the same frame twice
+            _one_frame(d / f'{seq}_00001.fits', out)
+            shutil.rmtree(d, ignore_errors=True)
         if not out.exists():
             d = ctx.work / 'b_cam_01'
             seq = prepare(d, lights, 1)
@@ -339,7 +408,7 @@ def st_stack_camera(ctx, p, art):
         else:
             ctx.log(f'   ! target "{p["target"]}" not found in the Messier/NGC/IC catalogues')
     meta = {k: v for k, v in meta.items() if v not in (None, '')}
-    out = {'stacks': stacks, 'stacks_aligned': True, 'stacks_info': info, 'meta': {**art.get('meta', {}), **meta}}
+    out = {'stacks': stacks, 'stacks_aligned': True, 'stacks_info': info, 'meta': {**art.get('meta', {}), **meta}, **found}
     if land is not None:
         out['land_stack'] = str(land)
     return out

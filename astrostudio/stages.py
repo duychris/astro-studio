@@ -470,7 +470,8 @@ def st_combine(ctx, p, art):
     sel = p.get('filter') or (art.get('meta') or {}).get('filter')   # never mix filters by default
     if sel and art.get('stacks_info'):
         stacks = [s['file'] for s in art['stacks_info'] if s['filter'] == sel]
-    if p.get('align') == 'wcs':                   # any camera / night: match by plate solve (stages_wcs.py)
+    # any camera / night: match by plate solve (stages_wcs.py). 'auto' on batches of one field: they already share a grid
+    if p.get('align') == 'wcs' and not (p.get('frame') == 'auto' and art.get('stacks_aligned')):
         from .stages_wcs import combine_wcs
         return combine_wcs(ctx, p, art, stacks)
     d = ctx.work

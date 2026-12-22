@@ -69,6 +69,8 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `mwlayers.py` | Bước `mw_layers`, mặc định cho dự án Dải Ngân Hà mới: mọi thanh ở 0 thì ảnh chỉ qua một đường cong chung (trung tính như Sequator); thanh trượt riêng cho Ngân Hà, Ha, nền trời, sao, mặt đất. `mw_finish` (bốn kiểu ảnh) chỉ còn cho dự án cũ |
 | `nightscape.py` | Hoàn thiện ảnh phong cảnh đêm (pano): chỉnh trời và đất riêng, sát chân trời thì hai phần chịu cùng một mức để không lộ ranh |
 | `stages_wcs.py`, `wcsalign.py` | Bước `combine` với `align: wcs`: ghép stack từ mọi máy, mọi đêm theo plate solve. Chiếu lên một lưới pixel, độ sáng và màu cân theo sao, chênh lệch nền khớp trên vùng trời trống |
+| `badframes.py` | Tìm ảnh light bị đèn, vạch sáng, mảng sáng lạ; chỉ báo, người dùng chọn bỏ (`skip` của `stack_camera`) |
+| `mosaic.py` | Mosaic DSO: nhận ra các ô trời cạnh nhau (`layout` cho stack, `split` cho ảnh thô), ghép các ô (`join`, gọi từ `stages_wcs.py`) |
 | `camera.py`, `scan.py` | Đọc EXIF, nhận loại frame, quét thư mục nhập |
 | `colour.py` | Ma trận màu máy ảnh → sRGB cho mọi loại file; `camera.true_colour` và `true_sky_colour` áp nó |
 | `background.py` | Gỡ nền tự viết, cách `astro` của bước `bge` (thay GraXpert; dự án cũ dùng GraXpert vẫn chạy) |

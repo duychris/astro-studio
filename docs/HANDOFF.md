@@ -2,6 +2,30 @@
 
 Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Tìm ảnh bị ánh sáng lạ (Claude, 2026-12-22, đã commit, chưa merge)
+
+- `badframes.py`: `check(files)` so bản đồ nền từng ảnh với tối đa 4 ảnh giống nhất trong 8 ảnh trước và sau. `stack_camera` có tham số
+  `check_frames` (chỉ báo, ghi `suspect` vào kết quả) và `skip` (danh sách ảnh bỏ). Giao diện: lớp `BadFrames` dùng cho cả hai trang.
+- VERIFIED: bộ 7 ảnh D600 thật bắt đúng CHI_6411 (vệt đèn) và CHI_6413 (mảng sáng cắt ngang), không báo nhầm; 35 ô pano không báo ảnh nào.
+  Thêm ánh sáng giả vào 5 ảnh thật sạch: mức 6-10 % nền trời thì bắt được 35/40, mức 3 % chỉ 5/20.
+- Giới hạn: ít nhất 3 ảnh. Bộ rất ít ảnh có một ảnh hỏng nặng thì ảnh sạch bên cạnh đôi khi cũng bị nêu tên. Hơn nửa số ảnh bị nghi thì app im lặng.
+- PENDING: chưa thử với Seestar, mây, và bộ hàng trăm ảnh; chủ dự án chưa dùng thử.
+
+## Tự nhận diện mosaic (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
+
+- `mosaic.py`: `layout` (stack đã định vị có cạnh nhau không), `split` (chia ảnh thô theo ô), `join` (ghép). `stack_camera` có tham số
+  `mosaic`, `combine` có `frame: auto | mosaic` và `level_sky` (stack không flat: san nền từng ô trước). Không tăng `version`.
+- VERIFIED: bộ 16 ảnh D600 xoay giả lập thành 4 ô từ ảnh thật, có thêm tối góc: chia đúng 4 × 4, sao ở vùng chồng lệch 0,12-0,18 px, nền lệch ảnh
+  gốc không cắt ô khoảng 0,5 lần nhiễu. Mỗi ô một ảnh, bốn stack có sẵn, hai stack cùng vùng, ô mà Siril không định vị được: đều ra ảnh đúng.
+  Vạch dọc và mảng sáng ở chỗ nối (chủ dự án thấy trong ảnh cuối đầu tiên) đã sửa: bỏ dải rìa chỉ có một phần số ảnh, phần rìa ô nhường phần
+  giữa khi cân nền. Vạch ngang dưới M42 trong bộ thử KHÔNG phải do ghép: nó nằm sẵn trong ảnh RAW thứ 3, vệt chéo nằm trong ảnh RAW thứ 1.
+  Các phần của gate đạt, M31 và Orion lệch 0. `gate/gui_mosaic.py` (offscreen) đạt; đã xem ảnh chụp 1440x900 và 1100x640.
+- PENDING: chưa có bộ mosaic chụp thật nào để thử; chủ dự án chưa dùng thử trong app. Chưa thử ống dài (dưới 3°), Seestar.
+- Còn sót: ống từ 35 mm trở xuống không tự nhận (tránh nhầm với chân máy cố định), phải tích tay. Dwarf chưa có mosaic. Mosaic hình chữ L bị cắt về
+  hình chữ nhật lớn nhất, trang Kiểm tra khung ghi rõ còn bao nhiêu phần trăm.
+
+- Góc ô còn hơi sáng ở bộ thử, chỗ hai góc gặp nhau ở mép mosaic, khoảng 2-3 lần nhiễu: ô thử cắt lệch trục ống kính nên khó san. Chưa rõ với ảnh thật.
+
 ## Mở file 32-bit integer (Claude, 2026-12-22, nhánh feat/mw-mau-that)
 
 - `imageio.int32_to_unit` chia theo cả thang số nguyên; mọi giá trị ≤ 65535 thì coi là 16-bit. Bước `load` đổi FITS 32-bit integer (ảnh đơn và nhiều

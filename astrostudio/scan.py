@@ -297,6 +297,19 @@ def is_pano(files, most=14):
     return bool(told >= 3 and moved >= 0.6 * told)
 
 
+def find_mosaic(groups, focal=None, pixelsize=None):
+    """Do the lights show several fields side by side? A sample of the frames is compared by star pattern (a few seconds).
+    -> mosaic.split's answer, or None where the question does not arise: a wide lens drifts through the sky on a fixed
+    tripod and has the pano box."""
+    from . import mosaic, tools
+    lights = [g for g in groups if g['role'] == 'light']
+    files = [f for g in lights for f in g['files']]
+    if len(files) < 2 or any(0 < (g.get('focal') or 0) <= PANO_FOCAL for g in lights):
+        return None
+    return mosaic.split(files, tools.load().get('gaia_astro_catalog'), focal, pixelsize, sample=mosaic.SAMPLE,
+                        log=lambda m: None)
+
+
 def scan(folder):
     """'Stack': -> {'kind': 'camera'|'seestar'|'dwarf'|'none', 'groups': [...], 'sessions': [...], 'calib', 'target',
     'stacks': already-stacked FITS found (left out of the groups; the Import screen offers them for 'Mở ảnh')}"""

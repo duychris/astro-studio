@@ -16,6 +16,7 @@ again with many stars. Each time with round point-like detections, then blobs of
 burnt-out stars ranked by size (stretched); a list that is nearly the same as an earlier one is left out. gate/bench_solve.py measures all this on real,
 deliberately spoiled pictures: run it after any change here."""
 import time
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
@@ -122,6 +123,12 @@ class Sky:
         d, _ = cKDTree(v).query(nv, distance_upper_bound=np.radians(0.02))
         nv = nv[~np.isfinite(d)]
         return StarList(np.concatenate([nv, v]), np.concatenate([np.zeros(len(nv)), rank]))
+
+
+@lru_cache(1)
+def _sky(path):
+    """one catalogue for all the pictures of a mosaic: reading it takes longer than finding a picture"""
+    return Sky(path)
 
 
 # ---------------------------------------------------------------- picture
@@ -352,7 +359,7 @@ def find(img, scale, catalogue_file, log=print, near=None, budget=BUDGET):
     if max(n.values()) < 6:
         log(f'   tự dò vị trí: chỉ thấy {max(n.values())} sao, không đủ')
         return None
-    sky = Sky(catalogue_file)
+    sky = _sky(str(catalogue_file))
     kinds = []
     for kind in KINDS:
         a = sets[kind][:30, :2]
