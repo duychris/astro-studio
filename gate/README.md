@@ -26,6 +26,9 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `gui_stackfile.py <dự án> <thư mục mới>` | Nút xuất ảnh đã ghép ở trang Chạy, trên bản thay thế của dự án (thêm `window` để mở cửa sổ thật) |
 | `star_removal.py` | Đo tách sao tự viết trên năm cảnh sao giả, khoảng 2 phút. Chạy khi sửa `starless.py` |
 | `gui_older.py <dự án cũ> <thư mục mới>` | Dự án làm bằng Cosmic Clarity, StarNet2: lời báo và nút đổi sang cách của app, rồi chạy tới ảnh xuất (thêm `window` để mở cửa sổ thật, `look` để không chạy) |
+| `run_parallel.py` | Như `run_gate.py` (không có `--full`) nhưng chạy các phần song song, khoảng 4 phút |
+| `robust_synthetic.py` | Đường dẫn có dấu, san nền có viền 0, ghép stack lạ, Dwarf thiếu ảnh hiệu chuẩn, dấu màu của TIF. Gate gọi sẵn |
+| `camera_synthetic.py` | Ảnh bình minh không thành flat, ghép lại đất, `align.npz` không bị giữ, trời không có sao. Gate gọi sẵn |
 | `lens_synthetic.py` | Kiểm `lens.py`, vòng quanh sao, ám màu nền trên cảnh giả có đáp án. `run_gate.py` gọi trong phần luật |
 | `noise_detail.py` | Đo khử nhiễu và làm nét trên ba cảnh trời giả có đáp án, chưa tới 1 phút. Chạy khi sửa `detail.py` |
 | `gui_data.py <thư mục trống>` | Khối tải danh mục sao trong app: mời tải, tiến độ, dừng, tải tiếp, lỗi, xong rồi định vị lại (máy chủ giả, không ra mạng) |

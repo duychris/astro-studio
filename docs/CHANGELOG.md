@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 (Claude và Gemini, sửa lỗi engine qua đêm)
+
+- Sửa: thư mục dự án có dấu tiếng Việt làm mất ảnh xuất mà không báo; Dwarf 3 dừng khi thiếu ảnh hiệu chuẩn; san nền lật ngược ở ảnh có viền đen.
+- Sửa: ảnh bình minh cùng thư mục không còn bị coi là flat; mặt đất không lấy tấm lệch khung; TIF stack màu thật mở lại không bị chỉnh màu hai lần.
+- Trời không có sao, hai stack không chồng nhau: chạy tiếp hoặc báo rõ thay vì dừng với lỗi khó hiểu. Chi tiết ở HANDOFF.
+
 ## 0.3.1, 2026-12-23 (Claude, sửa lỗi người dùng báo ở 0.3.0)
 
 - Sửa: sao bị khoanh tròn. Tách sao không còn nhầm sao to là thiên hà; làm nét không vẽ quầng lốm đốm quanh sao sáng, không làm rỗng lõi sao cháy.

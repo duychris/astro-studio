@@ -2,6 +2,30 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Sửa lỗi engine qua đêm (Claude + Gemini, 2026-12-23, đã gộp vào `feat/mw-mau-that` theo lời chủ dự án, chưa push, chưa vào `main`)
+
+- Chủ dự án giao Claude và Gemini tự bàn, phản biện rồi làm. Gemini đề xuất và viết phần lớn code, Claude chốt phạm vi, rà, thử và sửa thêm. Phiên khác cùng lúc
+  làm giao diện ở `feat/giao-dien-dot1` (giữ `gui/` và `st_export`); bên này chỉ thêm 8 câu dịch cuối `gui/en.py`.
+- Đã sửa:
+  - Thư mục có dấu: `cv2.imwrite` im lặng không ghi. Mọi chỗ đọc, ghi ảnh của engine nay qua `imageio.imread`, `imwrite`. Code mới đừng gọi thẳng `cv2.imread/imwrite`.
+  - `st_flatten_bg` trừ mặt nền lật ngược khi hàng trên và hàng dưới đều là viền 0. `st_combine` báo rõ khi các stack không chồng nhau, không chia cho 0.
+  - Dwarf 3: chạy được khi không có `CALI_FRAME`, thiếu bias, thiếu flat, hoặc không có dark khớp (Siril từ chối `-cc=dark` khi không có dark).
+  - Ảnh phơi ngắn cùng thư mục với light chỉ thành flat khi trông giống flat, nếu không thì "Bỏ qua" (`camera._looks_flat`).
+  - Đất của ảnh Dải Ngân Hà không còn lấy tấm bị loại vì lệch khung (`_rebuild_land`, chỉ khi `lens_align`).
+  - TIF stack đã ở màu thật có thẻ Software `Astro Studio ASTCOLOR`, mở lại không bị áp ma trận màu lần hai. Cố ý không nhúng ICC: nó đổi cách Photoshop hiển thị.
+  - `open_align` không giữ `align.npz` mở. Trời không có sao nào, JPEG nhúng hỏng: chạy tiếp thay vì dừng.
+- Không tăng `version` nào. Dự án cũ từng bị san nền lật ngược vẫn giữ ảnh sai cho tới khi chạy lại từ `flatten_bg`.
+- VERIFIED: gate 217/217, M31 và Orion lệch 0; `i18n_check.py` đạt; chuỗi M31 nhanh trong thư mục "Dải Ngân Hà Tà Xùa" ra đúng ảnh duyệt; Siril thật chạy trong thư mục có dấu,
+  chạy lệnh ghép lại đất và các lệnh calibrate Dwarf trên khung giả.
+  Bộ D4 thật (`129NC_D4`, chỉ quét): mọi nhóm phơi dưới 1 s thành "Bỏ qua", không nhóm nào thành flat. Tấm bình minh từ 1 s trở lên vẫn là light, như trước.
+- PENDING: chưa chạy trên bộ ảnh thật (phiên Dwarf thiếu dark, bộ Dải Ngân Hà có tấm lệch); `gate/gui_regions.py` đã sửa lỗi ghép nhầm ảnh
+  nhưng chưa chạy lại; chưa thử trong cửa sổ app; bộ cài chưa dựng lại. Khung pano không có sao nào: qua được bước dò sao, chưa thử phần định vị sau đó.
+- Đã bàn và không làm: `ref` dạng tên tệp trong `_combine_fields` bị bỏ qua (chưa thấy chỗ nào truyền tên); README, THIRD_PARTY còn thiếu danh sách gói Python và Gaia,
+  để tới lúc phát hành.
+- Phần "CHƯA commit" ở các mục dưới (ảnh trung tính của Claude, pano nhiều ảnh mỗi hướng của Gemini) nay đã commit ở `67ad087`.
+- Giao diện (`feat/giao-dien-dot1`) chưa gộp: `git rebase --onto feat/mw-mau-that 7748510 feat/giao-dien-dot1`; 7748510 là ảnh chụp tạm, không được gộp.
+- `gate/run_parallel.py`: đủ các phần của `run_gate.py` (trừ `--full`), chạy song song, khoảng 4 phút. Thêm phần mới vào `run_gate.py` thì thêm cả ở đó.
+
 ## LỆNH CHO GEMINI: chốt phần dở, rồi nâng giao diện đợt 1 (Claude viết theo lời chủ dự án, 2026-12-23)
 
 Chủ dự án đã đồng ý giao Gemini làm. Claude đã rà góp ý bên dưới: phần lớn đúng. Làm **đúng hai việc sau, theo thứ tự**, trên nhánh `feat/mw-mau-that`.
