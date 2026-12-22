@@ -193,6 +193,37 @@ WINDOW = {
     'Trước / sau': 'Before / after',
     'So sánh trước/sau (giữ phím \\ để xem riêng ảnh trước)': 'Compare before/after (hold \\ to see the before image alone)',
     'Vừa khung': 'Fit',
+    'Bước tiếp theo': 'Next step',
+    'Xoá dự án…': 'Delete project…',
+    'Xoá dự án': 'Delete project',
+    'Mở dự án': 'Open project',
+    'Huỷ': 'Cancel',
+    'Chuyển dự án đang mở vào Thùng rác. Ảnh gốc không bị đụng tới.':
+        'Move the open project to the Recycle Bin. The original frames are not touched.',
+    'Xoá dự án "{name}"?': 'Delete the project "{name}"?',
+    'Các thiết lập, chỉnh sửa và tệp trung gian ({p0}) chuyển vào Thùng rác của Windows. Muốn lấy lại thì khôi phục từ đó; '
+    'dọn Thùng rác rồi ổ đĩa mới trống thêm.\n\nẢnh gốc đã nhập không bị đụng tới.':
+        'Its settings, edits and working files ({p0}) go to the Windows Recycle Bin. Restore them from there if you want them back; '
+        'disk space is freed once the bin is emptied.\n\nThe original frames are not touched.',
+    'Dự án khác đang dùng ảnh trong dự án này và có thể không chạy lại được: {p0}':
+        'Other projects use pictures in this one and may not run again: {p0}',
+    'Giữ lại ảnh đã xuất ({n} tệp)': 'Keep the exported pictures ({n} files)',
+    'Dự án này đang chạy. Dừng hoặc chờ xong rồi mới xoá được.': 'This project is running. Stop it or wait before deleting it.',
+    'Không chuyển được vào Thùng rác: {p0}. Có thể chương trình khác đang mở tệp, hoặc ổ này không có '
+    'Thùng rác. Phần còn lại vẫn giữ nguyên.':
+        'Could not move to the Recycle Bin: {p0}. Another program may have a file open, or this drive has no '
+        'Recycle Bin. The rest is still in place.',
+    'Đã chuyển dự án "{name}" vào Thùng rác.': 'The project "{name}" is in the Recycle Bin.',
+    ' Ảnh đã xuất còn ở {p0}': ' The exported pictures are still in {p0}',
+    'Stack ảnh máy ảnh': 'Stack camera frames',
+    'Về trang Chạy': 'Back to Run',
+    'Xem các ảnh này': 'Look at them',
+    '{n} ảnh có ánh sáng lạ, có thể để lại vạch hay mảng sáng trong ảnh cuối.':
+        '{n} frames have stray light that may leave streaks or bright patches in the final picture.',
+    'Sang bước tiếp theo (Alt+→)': 'Go to the next step (Alt+→)',
+    'Tiếp: {p0}': 'Next: {p0}',
+    'Đang chạy, xong thì sang được bước sau.': 'Running. You can go on when it is done.',
+    'Chạy xong thì sang được bước sau.': 'You can go on once the run is done.',
     'Ctrl+1. Ở trang Hoàn thiện: xem ảnh gốc của lần xuất gần nhất':
         'Ctrl+1. On the Finish page: shows the latest export at full size',
     '▸ Nhật ký': '▸ Log',
@@ -548,8 +579,8 @@ WINDOW = {
         ' The file is still CFA data (not debayered), so the result will be black and white; better to stack the raw frames again.',
     ' File không ghi số khung. Nếu đây chỉ là một khung thì nên dùng Stack.':
         ' The file does not say how many frames it holds. If this is a single frame, use Stack instead.',
-    ' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở trang Màu & nền.':
-        ' Camera stack: the app switches on Flatten sky. If flats were used in stacking, turn it off on the Color & background page.',
+    ' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở menu Xem → Màu & nền.':
+        ' Camera stack: the app switches on Flatten sky. If flats were used in stacking, turn it off in View → Color & background.',
     ' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới để bước định vị sao nhanh hơn.':
         ' The file has no focal length or pixel size: the app works them out from the star pattern. If you know them, fill them in below to speed up plate solving.',
     'Không thấy ảnh RAW, FITS, Dwarf hay Seestar trong thư mục này.': 'No RAW, FITS, Dwarf or Seestar images in this folder.',

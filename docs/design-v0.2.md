@@ -130,7 +130,7 @@ dừng (chủ dự án yêu cầu 2026-12-22). Chọn Chỉ lớp này thì ản
 (`segmented-controls.md › Best practices`). Hoàn tác đưa về đúng lớp có thay đổi. Ba nút Hoàn tác · Về mặc định · Lưu và xuất và dòng
 trạng thái nằm ở thanh đáy, không cuộn mất.
 
-**Dự án pano** dùng cùng 7 bước, đổi nội dung: Nhập (Stack) có ô tích "Ghép pano Dải Ngân Hà", app tự tích khi nhận ra
+**Dự án pano** có 6 bước: Nhập (Stack) có ô tích "Ghép pano Dải Ngân Hà", app tự tích khi nhận ra
 và ẩn Đối tượng / Kích thước pixel / Loại ảnh; Kiểm tra khung là bảng từng khung (lượt, số sao, sai số) cùng hai thanh Nghiêng chân trời,
 Cong chân trời và nút Ghép lại; Màu & nền không dùng; Hoàn thiện có bảng thanh riêng **Bầu trời · Mặt đất · Cả ảnh**
 và ô Xem (Ảnh · Đường chân trời). Màu bầu trời cùng nghĩa với Màu nền ở ảnh thường (-50 = tông đã duyệt).
@@ -160,6 +160,12 @@ mất phần đã xong (cache) nên không cần hộp xác nhận.
 **Ảnh đã stack / Pano đã ghép** (trang Chạy): app tự xuất ngay khi ghép xong, trước các bước chỉnh. Mục này có ba ô chọn loại
 tệp, nơi lưu, tên tệp và nút Mở thư mục;
 nút xuất chỉ hiện khi chưa có tệp hoặc tệp là bản cũ.
+
+**Năm bước** (chủ dự án chốt 2026-12-22): Dự án · Nhập ảnh · Chạy · Hoàn thiện · Xuất ảnh; pano thêm Kiểm tra khung sau Chạy. Chỉ bước mà người dùng
+phải làm gì đó mới có hàng trên thanh. Kiểm tra khung và Màu & nền của dự án khác nằm trong menu Xem, nút dưới là "Về trang Chạy".
+
+**Sang bước tiếp theo**: thanh cố định dưới bảng phải, nút "Tiếp: <tên bước>". Mỗi lúc một nút chính: chưa chạy xong là "Chạy tất cả", xong hết là
+"Tiếp"; trang có nút chính riêng (Hoàn thiện, khung hình pano) thì "Tiếp" là nút thường. Nút bị khoá thì có câu nói lý do ngay cạnh.
 
 **Lỗi** (`feedback.md`): hiện ngay tại bước lỗi trong sidebar + dải báo trong bảng phải, lời thường
 kèm cách sửa ("Siril không đọc được light_00033 — file tải dở, bấm Chạy để tải lại"); không popup.

@@ -31,6 +31,30 @@ def _lock(fh):
         return False
 
 
+# what the app itself makes in a project folder; anything else there is the user's. project.json goes last: while it is
+# there the folder still opens as a project
+OWN = ('cache', 'output', 'run.log', 'run.lock', 'stack_export.json', 'project.json')
+
+
+def running(root):
+    """another window or command is running this project now"""
+    f = Path(root) / 'run.lock'
+    if not f.exists():
+        return False
+    with open(f, 'a+') as fh:
+        return not _lock(fh)
+
+
+def to_remove(root, keep_output):
+    """-> the paths that go when the project is deleted: the folder itself when nothing in it is to stay"""
+    root = Path(root)
+    there = {p.name for p in root.iterdir()}
+    keep = keep_output and (root / 'output').is_dir() and any((root / 'output').iterdir())
+    if there <= set(OWN) and not keep:
+        return [root]
+    return [root / n for n in OWN if n in there and not (keep and n == 'output')]
+
+
 class Project:
     def __init__(self, root):
         self.root = Path(root).resolve()

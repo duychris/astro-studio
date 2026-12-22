@@ -492,6 +492,8 @@ class StepRail(QWidget):
         super().__init__()
         self.setObjectName('stepRail')
         self.names = names
+        self.order = tuple(range(len(names)))       # the pages listed, by index; the others have no row
+        self.home = 3                               # the row lit while one of the others is open
         self.states = ['todo'] * len(names)
         self.notes = [''] * len(names)
         self.current = 0
@@ -513,6 +515,10 @@ class StepRail(QWidget):
         self.update()
         self.selected.emit(i)
 
+    def set_order(self, order):
+        self.order = tuple(order)
+        self.update()
+
     def _row(self, i):
         return QRectF(8, 12 + i * 52, self.width() - 16, 46)
 
@@ -521,9 +527,11 @@ class StepRail(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.fillRect(self.rect(), QColor(C['bg.window']))
         compact = self.width() < 120
-        for i, name in enumerate(self.names):
-            r = self._row(i)
-            if i == self.current:
+        lit = self.current if self.current in self.order else self.home
+        for k, i in enumerate(self.order):
+            name = self.names[i]
+            r = self._row(k)
+            if i == lit:
                 p.setBrush(QColor(C['bg.hover']))
                 p.setPen(Qt.PenStyle.NoPen)
                 p.drawRoundedRect(r, 8, 8)
@@ -533,27 +541,28 @@ class StepRail(QWidget):
             p.drawText(QRectF(r.x() + 6, r.y(), 24, r.height()), Qt.AlignmentFlag.AlignCenter, icon)
             if compact:
                 continue
-            p.setFont(font(13, 600 if i == self.current else 400))
+            p.setFont(font(13, 600 if i == lit else 400))
             p.setPen(QColor(C['label']))
             note = self.notes[i] or word
             p.drawText(QRectF(r.x() + 36, r.y() + 5 if note else r.y(), r.width() - 40, 20 if note else r.height()),
-                       Qt.AlignmentFlag.AlignLeft if note else Qt.AlignmentFlag.AlignVCenter, f'{i + 1}  {name}')
+                       Qt.AlignmentFlag.AlignLeft if note else Qt.AlignmentFlag.AlignVCenter, f'{k + 1}  {name}')
             p.setFont(font(11))
             p.setPen(QColor(C[col] if self.states[i] in ('failed', 'stale') else C['label3']))
             p.drawText(QRectF(r.x() + 36 + 14, r.y() + 25, r.width() - 54, 16), Qt.AlignmentFlag.AlignLeft,
                        p.fontMetrics().elidedText(note, Qt.TextElideMode.ElideRight, int(r.width() - 54)))
 
     def mousePressEvent(self, e):
-        for i in range(len(self.names)):
-            if self._row(i).contains(e.position()):
+        for k, i in enumerate(self.order):
+            if self._row(k).contains(e.position()):
                 self.select(i)
                 return
 
     def keyPressEvent(self, e):
+        k = self.order.index(self.current if self.current in self.order else self.home)
         if e.key() == Qt.Key.Key_Down:
-            self.select(min(self.current + 1, len(self.names) - 1))
+            self.select(self.order[min(k + 1, len(self.order) - 1)])
         elif e.key() == Qt.Key.Key_Up:
-            self.select(max(self.current - 1, 0))
+            self.select(self.order[max(k - 1, 0)])
         else:
             super().keyPressEvent(e)
 

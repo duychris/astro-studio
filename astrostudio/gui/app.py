@@ -12,16 +12,16 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from PyQt6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QFile, QProcess, QProcessEnvironment, QSettings, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QActionGroup, QDesktopServices, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap, QTransform
 from PyQt6.QtCore import QUrl
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
-                             QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
+                             QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
                              QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from .. import APP_NAME, SLOGAN, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile
-from ..project import Project
+from ..project import OWN, Project, running, to_remove
 from . import theme
 from .data import DataBox, StarData
 from . import i18n
@@ -44,7 +44,7 @@ STAGE_WEIGHT = {'load': 0.2, 'stack_dwarf': 600, 'stack_camera': 300, 'combine':
                 'spcc': 40, 'sharpen': 800, 'denoise': 800, 'starnet': 300, 'finish': 20, 'crop': 5,
                 'flatten_bg': 10, 'dustfix': 10, 'devignette': 10, 'export': 10, 'pano': 400, 'pano_finish': 40,
                 'mw_split': 10, 'mw_finish': 40, 'mw_layers': 20, 'pano_align': 300, 'pano_view': 120}
-STAGE_NAMES = {'load': tr('Mở ảnh'), 'stack_dwarf': 'Stack Dwarf', 'combine': tr('Ghép các stack'), 'bge': tr('Gỡ nền sáng'),
+STAGE_NAMES = {'load': tr('Mở ảnh'), 'stack_dwarf': 'Stack Dwarf', 'stack_camera': tr('Stack ảnh máy ảnh'), 'combine': tr('Ghép các stack'), 'bge': tr('Gỡ nền sáng'),
                'solve': tr('Định vị sao'), 'spcc': tr('Cân màu theo sao'), 'sharpen': tr('Làm nét'), 'denoise': tr('Khử nhiễu'),
                'starnet': tr('Tách sao'), 'flatten_bg': tr('San nền'), 'finish': tr('Hoàn thiện'), 'crop': tr('Cắt viền'), 'dustfix': tr('Xoá bụi'),
                'devignette': tr('Khử tối góc'), 'export': tr('Xuất ảnh'), 'pano': tr('Ghép pano'), 'pano_finish': tr('Hoàn thiện'),
@@ -506,6 +506,7 @@ class MainWindow(QMainWindow):
         self.setAcceptDrops(True)       # drop a FITS file (Mở ảnh) or a folder (Stack) anywhere in the window
         for i in range(len(STEPS)):
             self.rail.set_state(i, 'off', tr('mở hoặc tạo dự án') if i == 0 else '')
+        self._show_steps()
         self.rail.select(0)
 
     # ---------- layout
@@ -540,13 +541,35 @@ class MainWindow(QMainWindow):
         for build in (self._p_project, self._p_import, self._p_qc, self._p_run, self._p_color, self._p_finish,
                       self._p_export):
             self.stack.addWidget(build())
-        self.split.addWidget(self.stack)
+        self.side = QWidget()                   # the page and, under it, the way to the next step
+        sv = QVBoxLayout(self.side)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.setSpacing(0)
+        sv.addWidget(self.stack, 1)
+        sv.addWidget(self._next_bar())
+        self.split.addWidget(self.side)
         self.split.setSizes([208, 900, 340])
         self.split.setStretchFactor(1, 1)
         self.split.setCollapsible(1, False)
         v.addWidget(self.split, 1)
         v.addWidget(self._log_panel())
         self.setCentralWidget(root)
+
+    def _next_bar(self):
+        w = self.n_bar = QFrame()
+        w.setObjectName('footer')
+        h = QHBoxLayout(w)
+        h.setContentsMargins(16, 8, 16, 8)
+        h.setSpacing(12)
+        self.n_note = label('', 'secondary', wrap=True)
+        self.n_note.ensurePolished()
+        self.n_note.setMinimumHeight(2 * self.n_note.fontMetrics().lineSpacing() + 2)     # the bar must not move when it changes
+        h.addWidget(self.n_note, 1)
+        self.b_next = QPushButton()
+        self.b_next.clicked.connect(self.go_next)
+        h.addWidget(self.b_next)
+        w.hide()
+        return w
 
     def _header(self):
         w = QWidget()
@@ -586,6 +609,7 @@ class MainWindow(QMainWindow):
         self.b_runall.setToolTip(tr('Chạy mọi bước chưa xong (F5)'))
         self.b_runall.clicked.connect(lambda: self.start_run())
         self.b_runall.setEnabled(False)
+        self._run_btns = [self.b_runall]        # the main action until the run is done, then "next" is
         h.addWidget(self.b_runall)
         return w
 
@@ -658,6 +682,7 @@ class MainWindow(QMainWindow):
         act(m, tr('Dự án mới…'), lambda: self.rail.select(1), 'Ctrl+N')
         act(m, tr('Mở dự án…'), self.open_dialog, 'Ctrl+O')
         act(m, tr('Mở thư mục dự án'), lambda: self.proj and QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.proj.root))))
+        act(m, tr('Xoá dự án…'), lambda: self.delete_project())
         m.addSeparator()
         act(m, tr('Xuất ảnh'), lambda: self.rail.select(6), 'Ctrl+E')
         m.addSeparator()
@@ -667,14 +692,16 @@ class MainWindow(QMainWindow):
         act(m, tr('Làm lại'), self.redo, 'Ctrl+Y')
         act(m, tr('Về mặc định'), self._defaults)
         m = mb.addMenu(tr('&Xem'))
-        for i, s in enumerate(STEPS):
-            act(m, f'{i + 1}  {s}', lambda _=False, i=i: self.rail.select(i), f'Ctrl+Alt+{i + 1}')
+        self._step_acts = {i: act(m, STEPS[i], lambda _=False, i=i: self.rail.select(i)) for i in (0, 1, 3, 2, 5, 6)}
+        act(m, tr('Bước tiếp theo'), self.go_next, 'Alt+Right')
+        m.addSeparator()
+        self._extra_acts = {i: act(m, STEPS[i].replace('&', '&&'), lambda _=False, i=i: self.rail.select(i)) for i in (2, 4)}
         m.addSeparator()
         act(m, tr('Vừa khung'), self.viewer.fit, 'Ctrl+0')
         act(m, tr('Xem 100%'), self.view_actual, 'Ctrl+1')
         act(m, tr('So sánh trước / sau'), lambda: self.b_split.toggle(), 'Ctrl+D')
         act(m, tr('Ẩn/hiện thanh bước'), lambda: self.rail.setVisible(not self.rail.isVisible()), 'Ctrl+B')
-        act(m, tr('Ẩn/hiện bảng điều khiển'), lambda: self.stack.setVisible(not self.stack.isVisible()), 'Ctrl+I')
+        act(m, tr('Ẩn/hiện bảng điều khiển'), lambda: self.side.setVisible(not self.side.isVisible()), 'Ctrl+I')
         act(m, tr('Ẩn/hiện nhật ký'), lambda: self.b_log.toggle(), 'Ctrl+L')
         m = mb.addMenu(tr('&Chạy'))
         act(m, tr('Chạy tất cả'), lambda: self.start_run(), 'F5')
@@ -747,6 +774,13 @@ class MainWindow(QMainWindow):
         v.addWidget(self.recent)
         self.p_info = label('', 'secondary', wrap=True)
         v.addWidget(self.p_info)
+        self.recent.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.recent.customContextMenuRequested.connect(self._recent_menu)
+        self.b_delete = QPushButton(tr('Xoá dự án…'))
+        self.b_delete.setToolTip(tr('Chuyển dự án đang mở vào Thùng rác. Ảnh gốc không bị đụng tới.'))
+        self.b_delete.clicked.connect(lambda: self.delete_project())
+        self.b_delete.hide()
+        v.addWidget(self.b_delete, 0, Qt.AlignmentFlag.AlignLeft)
         v.addStretch()
         self._fill_recent()
         return sc
@@ -1484,6 +1518,19 @@ class MainWindow(QMainWindow):
         eh.addWidget(self.r_fix)
         self.r_err.hide()
         v.addWidget(self.r_err)
+        self.r_bad = QWidget()                      # only when frames deserve a look
+        self.r_bad.setObjectName('banner')
+        bv = QVBoxLayout(self.r_bad)
+        bv.setContentsMargins(12, 8, 12, 8)
+        self.r_bad_text = label('', 'bannerText', wrap=True)
+        bv.addWidget(self.r_bad_text)
+        b = QPushButton(tr('Xem các ảnh này'))
+        b.clicked.connect(lambda: self.rail.select(2))
+        bv.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
+        _set_prop(self.r_bad, 'mild', True)
+        _set_prop(self.r_bad_text, 'mild', True)
+        self.r_bad.hide()
+        v.addWidget(self.r_bad)
         self.r_data = DataBox(self.stars)
         v.addWidget(self.r_data)
         # the stack or panorama as files, there before the editing steps begin
@@ -1569,6 +1616,7 @@ class MainWindow(QMainWindow):
         b = QPushButton(tr('Chạy tất cả'))
         b.setObjectName('primary')
         b.clicked.connect(lambda: self.start_run())
+        self._run_btns.append(b)
         row.addWidget(b)
         b = self.b_from = QPushButton(tr('Chạy lại từ bước đã chọn'))
         b.setToolTip(tr('Chọn một dòng trong bảng trên trước'))
@@ -1912,6 +1960,66 @@ class MainWindow(QMainWindow):
         if i != 5:
             self.b_split.setChecked(False)
         self.refresh_step(i)
+        self._show_next()
+
+    # ---------- the way to the next step
+    def _ready_to_edit(self):
+        """every step before the sliders is done, so the pages after the run page have something to show"""
+        rows = self.proj.status()
+        try:
+            rows = rows[:self.proj.index_of(self._finish_stage())]
+        except KeyError:
+            pass
+        return all(r[1] == 'done' for r in rows)
+
+    def _show_steps(self):
+        """The rail lists only what this project needs; the other pages open from the View menu, or when there is a reason to."""
+        pano = bool(self.proj) and self._is_pano()         # its framing is a choice only the user can make
+        self.rail.set_order((0, 1, 3, 2, 5, 6) if pano else (0, 1, 3, 5, 6))
+        for i, a in self._step_acts.items():
+            k = self.rail.order.index(i) + 1 if i in self.rail.order else 0
+            a.setText((f'{k}  ' if k else '') + STEPS[i].replace('&', '&&'))        # a single & would mark a shortcut letter
+            a.setShortcut(QKeySequence(f'Ctrl+Alt+{k}' if k else ''))
+        for i, a in self._extra_acts.items():
+            a.setVisible(i not in self.rail.order)
+            a.setEnabled(bool(self.proj) and (i != 4 or not (self._land() or self.rail.states[4] == 'off')))
+        self._step_acts[2].setVisible(pano)
+
+    def _next_step(self, ready):
+        """index of the page after this one, or None"""
+        i = self.rail.current
+        if not self.proj or i in (1, 6):            # the import page ends with its own button: it makes the project
+            return None
+        if i not in self.rail.order:                # a page opened from the menu: back to where it belongs
+            return 3
+        if i == 0:
+            return 3
+        n = self.rail.order[self.rail.order.index(i) + 1]
+        return 6 if n == 5 and self.rail.states[5] == 'off' else n
+
+    def _show_next(self):
+        ready = bool(self.proj) and self._ready_to_edit()
+        n = self._next_step(ready)
+        self.n_bar.setVisible(n is not None)
+        back = self.rail.current not in self.rail.order
+        open_ = n is not None and (self.rail.current != 3 or (ready and self.proc is None))
+        if n is not None:
+            self.b_next.setText(tr('Về trang Chạy') if back else tr('Tiếp: {p0}').format(p0=STEPS[n]))
+            self.b_next.setToolTip('' if back else tr('Sang bước tiếp theo (Alt+→)'))
+        self.b_next.setEnabled(open_)
+        self.n_note.setText('' if open_ or n is None else tr('Đang chạy, xong thì sang được bước sau.') if self.proc else
+                            tr('Chạy xong thì sang được bước sau.'))
+        # one main button at a time: running comes first, then moving on; a page with its own main button keeps it
+        done = bool(self.proj) and self.proc is None and all(r[1] == 'done' for r in self.proj.status())
+        own = self.rail.current in (0, 5) or (self.rail.current == 2 and self._has('pano_align'))
+        _set_main(self.b_next, open_ and ready and done and not own and not back)
+        for b in self._run_btns:
+            _set_main(b, not done)
+
+    def go_next(self):
+        n = self._next_step(bool(self.proj) and self._ready_to_edit())
+        if n is not None and self.b_next.isEnabled():
+            self.rail.select(n)
 
     def _fit_panel(self):
         """Widen the panel to what the page needs at this computer's font size; pages do not scroll sideways."""
@@ -1928,6 +2036,7 @@ class MainWindow(QMainWindow):
             return
         if i == 0:
             self._fill_recent()
+            self.b_delete.setVisible(self.proj is not None)
             img = self._latest_preview() if self.proj else None
             self._show(img, self._preview_caption(tr('Ảnh mới nhất của dự án')) if img else
                        tr('Chưa có ảnh') if self.proj else tr('Mở hoặc tạo dự án để bắt đầu'))
@@ -2060,6 +2169,101 @@ class MainWindow(QMainWindow):
         self.update_rail()
         self.rail.select(3 if any(r[1] != 'done' for r in self.proj.status()) else 5)
 
+    # ---------- deleting a project
+    def _recent_menu(self, pos):
+        it = self.recent.itemAt(pos)
+        root = it.data(Qt.ItemDataRole.UserRole) if it else None
+        if root:
+            m = QMenu(self)
+            m.addAction(tr('Mở dự án'), lambda: self.open_project(root))
+            m.addAction(tr('Xoá dự án…'), lambda: self.delete_project(root))
+            m.exec(self.recent.viewport().mapToGlobal(pos))
+
+    def _ask_delete(self, root, name):
+        """-> None to leave it, else whether the exported pictures stay"""
+        files = [f for f in root.rglob('*') if f.is_file()]
+        outs = {f for f in files if f.relative_to(root).parts[0] == 'output'}
+        size = sum(f.stat().st_size for f in files if f.relative_to(root).parts[0] in OWN and f not in outs)
+        users = [Path(p).name for p in recent_projects() if Path(p).resolve() != root and self._uses(p, root)]
+        m = QMessageBox(self)
+        m.setIcon(QMessageBox.Icon.Warning)
+        m.setWindowTitle(APP_NAME)
+        m.setText(tr('Xoá dự án "{name}"?').format(name=name))
+        text = tr('Các thiết lập, chỉnh sửa và tệp trung gian ({p0}) chuyển vào Thùng rác của Windows. Muốn lấy lại thì khôi phục từ đó; '
+                  'dọn Thùng rác rồi ổ đĩa mới trống thêm.\n\nẢnh gốc đã nhập không bị đụng tới.').format(p0=_size(size))
+        if users:
+            text += '\n\n' + tr('Dự án khác đang dùng ảnh trong dự án này và có thể không chạy lại được: {p0}').format(p0=', '.join(users))
+        m.setInformativeText(text + f'\n\n{root}')
+        keep = QCheckBox(tr('Giữ lại ảnh đã xuất ({n} tệp)').format(n=len(outs)))
+        keep.setChecked(True)
+        if outs:
+            m.setCheckBox(keep)
+        yes = m.addButton(tr('Xoá dự án'), QMessageBox.ButtonRole.DestructiveRole)
+        no = m.addButton(tr('Huỷ'), QMessageBox.ButtonRole.RejectRole)
+        m.setDefaultButton(no)
+        m.setEscapeButton(no)
+        m.exec()
+        return (bool(outs) and keep.isChecked()) if m.clickedButton() is yes else None
+
+    @staticmethod
+    def _uses(other, root):
+        """the other project reads files that lie in this one"""
+        try:
+            text = json.dumps(json.loads(Path(other, 'project.json').read_text(encoding='utf-8'))['pipeline'], ensure_ascii=False)
+        except (OSError, ValueError, KeyError):
+            return False
+        return (root.as_posix() + '/').lower() in text.replace('\\\\', '/').lower()
+
+    def delete_project(self, root=None):
+        """To the recycle bin, and only what the app made: a project may lie in the folder of the raw frames."""
+        root = Path(root).resolve() if root else self.proj.root if self.proj else None
+        if root is None or not (root / 'project.json').exists():
+            return
+        mine = bool(self.proj) and self.proj.root == root
+        busy = tr('Dự án này đang chạy. Dừng hoặc chờ xong rồi mới xoá được.')
+        if (mine and (self.proc or getattr(self, '_stack_busy', False))) or running(root):
+            return self.say(busy)
+        try:
+            name = Project(root).data.get('name') or root.name
+        except (OSError, ValueError):
+            name = root.name
+        keep = self._ask_delete(root, name)
+        if keep is None:
+            return
+        if (mine and (self.proc or getattr(self, '_stack_busy', False))) or running(root):      # started while the question was open
+            return self.say(busy)
+        if mine:
+            self._close_project()                  # lets go of its files
+        for p in to_remove(root, keep):
+            if not QFile.moveToTrash(str(p))[0]:
+                self._fill_recent()
+                return self.say(tr('Không chuyển được vào Thùng rác: {p0}. Có thể chương trình khác đang mở tệp, hoặc ổ này không có '
+                                   'Thùng rác. Phần còn lại vẫn giữ nguyên.').format(p0=p), error=True)
+        self._fill_recent()
+        self.say(tr('Đã chuyển dự án "{name}" vào Thùng rác.').format(name=name)
+                 + (tr(' Ảnh đã xuất còn ở {p0}').format(p0=root / 'output') if keep else ''))
+
+    def _close_project(self):
+        """back to the window as it was before a project was opened; unsaved slider moves go with it"""
+        self._stop_preview()
+        self.proj = None
+        self.ui_vals = {}
+        self._reset_edits()
+        self._last_final = self._before = None
+        self.log.clear()
+        self.log_last.setText('')
+        self.p_info.setText('')
+        self.p_info.setToolTip('')
+        self.setWindowTitle(APP_NAME)
+        self.h_name.setText(tr('Chưa mở dự án'))
+        self.h_status.setText('')
+        self.b_runall.setEnabled(False)
+        self.viewer.brand = (QPixmap(LOGO), APP_NAME, SLOGAN)
+        for i in range(len(STEPS)):
+            self.rail.set_state(i, 'off', tr('mở hoặc tạo dự án') if i == 0 else '')
+        self._show_steps()
+        self.rail.select(0)
+
     def update_rail(self, running_sid=None):
         if not self.proj:
             return
@@ -2099,6 +2303,8 @@ class MainWindow(QMainWindow):
         self.rail.set_state(4, *agg({'bge', 'solve', 'spcc', 'flatten_bg'}))
         self.rail.set_state(5, *agg({'finish', *LAND}))
         self.rail.set_state(6, *agg({'export'}))
+        self._show_steps()
+        self._show_next()
 
     # ---------- import
     def _pick_import(self):
@@ -2431,7 +2637,7 @@ class MainWindow(QMainWindow):
             elif f['type'] == 'fits' and not f['stacked']:
                 msg += tr(' File không ghi số khung. Nếu đây chỉ là một khung thì nên dùng Stack.')
             elif scan.needs_flatten(f):
-                msg += tr(' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở trang Màu & nền.')
+                msg += tr(' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở menu Xem → Màu & nền.')
             pix = f['pixelsize'] or (camera.pixel_size(f['camera']) if f['camera'] else None)
             if not (pix and f['focal']):
                 msg += (tr(' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới '
@@ -2628,17 +2834,21 @@ class MainWindow(QMainWindow):
     def _fill_bad(self):
         """the frames the stack step found suspicious, and those left out already (ticked)"""
         self.q_bad.hide()
-        if not self._has('stack_camera'):
-            return
-        p = self.proj.data['pipeline'][self.proj.index_of('stack_camera')].get('params', {})
-        skip = list(p.get('skip') or [])
-        bad = [b for b in (self._art('stack_camera') or {}).get('suspect') or [] if b['file'] not in skip]
-        bad += [{'file': f, 'why': 'skip'} for f in skip]
+        bad, skip = self._bad_frames()
         if bad:
             self.q_bad.fill(sorted(bad, key=lambda b: b['file']), skip)
             self._skip_now = set(skip)
             self._restack_ui()
             self.q_bad.show()
+
+    def _bad_frames(self):
+        """-> the frames to list, and which of them are left out already"""
+        if not self._has('stack_camera'):
+            return [], []
+        p = self.proj.data['pipeline'][self.proj.index_of('stack_camera')].get('params', {})
+        skip = list(p.get('skip') or [])
+        bad = [b for b in (self._art('stack_camera') or {}).get('suspect') or [] if b['file'] not in skip]
+        return bad + [{'file': f, 'why': 'skip'} for f in skip], skip
 
     def _restack_ui(self):
         """nothing to do until the ticks differ from what was stacked"""
@@ -2764,6 +2974,10 @@ class MainWindow(QMainWindow):
         self.r_data.refresh()
         QTimer.singleShot(0, self._fit_panel)
         self.r_err.setVisible(bool(err))
+        bad, skip = self._bad_frames()
+        n = len(bad) - len(skip)
+        self.r_bad_text.setText(tr('{n} ảnh có ánh sáng lạ, có thể để lại vạch hay mảng sáng trong ảnh cuối.').format(n=n))
+        self.r_bad.setVisible(n > 0)
         self._fill_stack()
         self._fill_ai()
 
@@ -3751,6 +3965,10 @@ class MainWindow(QMainWindow):
 
 
 # ------------------------------------------------------------------ small utils
+def _size(n):
+    return f'{n / 1e9:.1f} GB' if n >= 1e9 else f'{max(n / 1e6, 1):.0f} MB'
+
+
 def _short(path):
     """a folder under the user's own one without the long start of its path"""
     try:
@@ -3807,6 +4025,15 @@ def _set_prop(w, name, value):
     w.setProperty(name, bool(value))
     w.style().unpolish(w)
     w.style().polish(w)
+
+
+def _set_main(b, on):
+    """the filled button of the view, or a plain one"""
+    name = 'primary' if on else ''
+    if b.objectName() != name:
+        b.setObjectName(name)
+        b.style().unpolish(b)
+        b.style().polish(b)
 
 
 def _plain_error(e):

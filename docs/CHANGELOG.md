@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-22 (Claude, xoá dự án)
+
+- Trang Dự án có nút "Xoá dự án…" cho dự án đang mở (cũng ở menu Tệp, và chuột phải trong danh sách Gần đây). App hỏi lại, rồi chuyển vào Thùng rác
+  những gì app tạo ra; ảnh gốc và tệp lạ trong thư mục đó ở nguyên chỗ. Mặc định giữ lại ảnh đã xuất. Dự án đang chạy thì không xoá được.
+
+## 2026-12-22 (Claude, thanh bước còn 5, nút sang bước tiếp theo)
+
+- Thanh bước còn Dự án → Nhập ảnh → Chạy → Hoàn thiện → Xuất ảnh. Kiểm tra khung chỉ còn là một bước ở dự án pano, đứng sau Chạy. Ở dự án khác,
+  Kiểm tra khung và Màu & nền mở từ menu Xem; có ảnh nghi dính ánh sáng lạ thì trang Chạy báo và có nút mở.
+- Dưới bảng bên phải có nút "Tiếp: <tên bước>" (Alt+→). Ở trang Chạy, nút mở khi các bước trước Hoàn thiện đã xong; đang chạy thì khoá và nói lý do.
+  Chạy xong hết thì nút này thành nút chính thay "Chạy tất cả".
+- Ctrl+Alt+1..5 (pano: 1..6) theo số trên thanh bước. Bảng ở trang Chạy ghi "Stack ảnh máy ảnh" thay cho tên nội bộ.
+
 ## 2026-12-22 (Claude, file setup)
 
 - Có file setup `.exe`: tiếng Việt và tiếng Anh, không cần quyền quản trị, có gỡ cài đặt. Gỡ app thì dự án và danh mục sao vẫn giữ. Chưa ký số.

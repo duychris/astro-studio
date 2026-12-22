@@ -2,6 +2,21 @@
 
 Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Xoá dự án (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
+
+- `project.OWN`, `running`, `to_remove`; `MainWindow.delete_project`, `_ask_delete`, `_close_project`. App ghi thêm tệp mới ở gốc thư mục dự án thì phải
+  thêm tên vào `OWN`, nếu không nó bị coi là tệp của người dùng và ở lại.
+- VERIFIED: `gate/gui_delete.py` trên dự án giả, cửa sổ thật, có một lần vào Thùng rác thật và một lần tệp đang bị mở. PENDING: chủ dự án chưa dùng thử;
+  chưa thử với dự án vài GB, ổ mạng.
+
+## Thanh bước còn 5, nút sang bước tiếp theo (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
+
+- Chủ dự án: "Rút còn 5 bước", "Bước nào ko cần hiển thị thì bỏ nó đi". Số trang bên trong vẫn 0-6 (`rail.select(2)`, `(4)` vẫn chạy);
+  `StepRail.order` quyết định trang nào có hàng, `MainWindow._show_steps` đặt nó theo dự án. Nút: `_next_step`, `_show_next`.
+- VERIFIED: `gate/gui_next.py` trên cửa sổ thật với D600, result1, Pano_MCC, vệt sao D4 (bản thay thế); đã xem ảnh chụp 1440x900 và 1100x640.
+  Cảnh báo ảnh nghi hỏng mới thử bằng dữ liệu giả.
+- PENDING: chủ dự án chưa dùng thử; bản standalone chưa dựng lại.
+
 ## Vệt sao, mới nghiên cứu (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
 
 - Chỉ có `docs/nghien-cuu/vet-sao.md` và `star_trail_prototype.py`; app chưa đổi gì. Dựng vệt sao từ một pano, xoay quanh thiên cực.

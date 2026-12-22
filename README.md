@@ -42,7 +42,7 @@ hoặc `--pipeline <file.json>` để tự viết chuỗi bước.
 | `stages_camera.py` | `stack_camera`: master bias/dark/dark-flat/flat → calibrate → register → stack; nhiều ảnh thì chia lô theo dung lượng trống, mọi lô về một ảnh tham chiếu chung. |
 | `scan.py` | Quét thư mục cho màn Nhập: máy ảnh, Seestar, Dwarf 3. |
 | `preview.py` | Xem trước bước hoàn thiện trên ảnh thu nhỏ (~1 s / lần kéo thanh trượt). |
-| `gui/` | Giao diện PyQt6 7 bước (spec: `docs/design-v0.2.md`). |
+| `gui/` | Giao diện PyQt6 5 bước (spec: `docs/design-v0.2.md`). |
 | `stages.py` | Các bước: `load`, `stack_dwarf`, `combine`, `bge`, `solve`, `spcc`, `sharpen`, `denoise`, `starnet`, `flatten_bg` (san nền khi không có flat), `finish`, `crop`, `dustfix`, `devignette`, `export`. |
 | `background.py` | Gỡ nền tự viết (`bge` cách `astro`): tự tìm vùng vật thể, khớp mặt nền cong kể cả tối góc, vài giây, không cần công cụ ngoài. |
 | `stages_pano.py`, `panoview.py`, `panosolve.py`, `pano.py`, `widesolve.py` | Pano Milky Way từ RAW chụp trên chân cố định, chọn được kiểu chiếu, hướng nhìn, khung cắt và cỡ ảnh: `new <thư mục> --pano <thư mục RAW>`. |
