@@ -369,8 +369,10 @@ class RunPageMixin:
         args = ['-s', '-u', '-m', 'astrostudio', 'run', str(self.proj.root)]
         if start is not None:
             if force_from:
-                # invalidate this stage so it re-runs; later stages follow from the key chain
-                self.proj.data['state'].pop(start, None)
+                # drop this stage and every stage after it: cache keys do not change, so later stages would otherwise skip
+                i0 = self.proj.index_of(start)
+                for i in range(i0, len(self.proj.data['pipeline'])):
+                    self.proj.data['state'].pop(self.proj.stage_id(i), None)
                 self.proj.save()
         self.proj.modernise()                          # as the engine will do: the step list must show the same steps
         rows = self.proj.status()
@@ -421,6 +423,8 @@ class RunPageMixin:
             self.h_status.setText(tr('Đã dừng. Bước đang chạy dở sẽ chạy lại từ đầu lần sau.'))
 
     def _on_output(self):
+        if self.proc is None:
+            return
         data = bytes(self.proc.readAllStandardOutput()).decode('utf-8', errors='replace')
         for line in data.splitlines():
             if not line.strip():

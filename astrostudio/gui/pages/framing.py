@@ -134,6 +134,17 @@ class FramingPageMixin:
         self._framing_timer.timeout.connect(self._draw_framing)
         return box
 
+    def _release_pano_align(self):
+        if hasattr(self, '_framing_timer'):
+            self._framing_timer.stop()
+        _, a = getattr(self, '_pano_align', (None, None))
+        if a is not None and getattr(a, 'z', None) is not None:
+            try:
+                a.z.close()
+            except Exception:  # noqa: BLE001
+                pass
+        self._pano_align = (None, None)
+
     def _set_framing(self, p):
         from ... import panoview
         d = {**panoview.DEFAULTS, **p}
@@ -282,6 +293,7 @@ class FramingPageMixin:
                 return self._show(None, tr('Tệp trung gian không còn. Bấm "Chạy tất cả" để tạo lại.'))
             key = (str(f), f.stat().st_mtime)
             if self._pano_align[0] != key:
+                self._release_pano_align()
                 self._pano_align = (key, open_align(f.parent))
             self.q_view.setEnabled(True)
             self.w_foot.setEnabled(True)

@@ -750,7 +750,15 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
                 self.proc = None
         self._commit_finish()
         self._stop_preview()
+        self._release_pano_align()
         self.stars.stop(wait=True)              # what was fetched stays, the next start continues it
+        for w in list(self._workers):
+            if hasattr(w, 'stop'):
+                w.stop()
+            if w.isRunning():
+                w.wait(5000)
+            if not w.isRunning() and w in self._workers:
+                self._workers.remove(w)
         super().closeEvent(e)
 
     def showEvent(self, e):

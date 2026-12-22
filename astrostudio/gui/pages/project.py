@@ -97,6 +97,7 @@ class ProjectPageMixin:
         self.viewer.brand = None
         self.setWindowTitle(f"{self.proj.data['name']} – {APP_NAME}")
         self._stop_preview()
+        self._release_pano_align()
         self.h_name.setText(self.proj.data['name'])
         self.b_stop.show()
         self.b_runall.show()
@@ -189,6 +190,7 @@ class ProjectPageMixin:
     def _close_project(self):
         """back to the window as it was before a project was opened; unsaved slider moves go with it"""
         self._stop_preview()
+        self._release_pano_align()
         self.proj = None
         self.ui_vals = {}
         self._reset_edits()
