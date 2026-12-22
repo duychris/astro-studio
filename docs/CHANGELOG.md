@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23 (Claude và Gemini, giao diện đợt 3 và 4)
+
+- Xuất ảnh: chọn thư mục, định dạng (TIF 16-bit, JPG gốc, JPG web), cỡ cạnh dài của JPG web; có ước tính dung lượng. Không đổi gì thì ra đúng ba tệp như cũ. Tệp có sẵn của người dùng ở thư mục khác không bị ghi đè (tên mới thêm `_v2`).
+- Cắt ảnh: nút `Cắt` dưới ảnh ở trang Hoàn thiện, kéo khung với tám tay nắm, chọn tỉ lệ, hoàn tác được. Chỉ cắt lúc xuất, mở rộng lại lúc nào cũng được.
+- Trang Dự án: danh sách Gần đây có ảnh nhỏ, loại dự án, dung lượng. Nút `Dọn tệp trung gian…` xoá ảnh của các bước giữa chừng (dự án DSO thử: 1,7 GB còn 0,7 GB), giữ bản stack và mọi tệp cần để chỉnh, xuất.
+- Trang Nhập ảnh: bốn mục tiêu Deep-sky, Ngân Hà & Pano, Vệt sao, Ảnh đã stack, app tự đoán sau khi quét; chọn được nơi lưu dự án.
+- Thanh bước thu gọn bằng Ctrl+B; Ngôn ngữ nằm trong menu Xem; dòng nhật ký rút gọn dễ đọc; trang Vệt sao chia nhóm thanh trượt; chú thích dưới ảnh có dấu … khi thiếu chỗ.
+- Sửa: chạy lại từ một bước mà các bước sau vẫn giữ ảnh cũ; đóng app lúc còn việc chạy nền; đóng dự án pano mà tệp căn ảnh vẫn bị giữ mở.
+
 ## 2026-12-23 (Gemini, tách `gui/app.py` — giao diện đợt 2)
 
 - Tách `astrostudio/gui/app.py` (4.295 dòng) thành `gui/common.py` (353 dòng), 7 mixin theo trang trong `gui/pages/` (`project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`) và khung cửa sổ `gui/app.py` (824 dòng); mọi tệp đều dưới 1.000 dòng, không đổi hành vi hay giao diện.

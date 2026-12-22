@@ -87,13 +87,20 @@ Không dùng weight Light/Thin cho chữ nhỏ (`typography.md › Ensuring legi
 ```
 
 - Thanh bước bên trái là sidebar 1 cấp (`sidebars.md › Best practices`: tối đa hai cấp, cho ẩn được,
-  không để hành động quan trọng ở đáy). Ẩn/hiện bằng menu Xem → Thanh bước (Ctrl+B).
+  không để hành động quan trọng ở đáy). Thu gọn / mở rộng bằng menu Xem (Ctrl+B); lúc thu gọn, rê chuột thấy tên bước.
 - Cửa sổ hẹp (< 1100 px): thanh bước thu còn biểu tượng 56 px; bảng phải thu được (Ctrl+I).
 - Mọi lệnh có trong menu, có phím tắt: Ctrl+N dự án mới, Ctrl+O mở, F5 chạy tất cả, Shift+F5 dừng,
   Ctrl+E xuất, Ctrl+0 vừa khung, Ctrl+1 xem 100%, \\ giữ để xem "trước" (`designing-for-macos.md ›
   Best practices`: dùng menu và phím tắt cho mọi lệnh).
 
 ## Màn Nhập: máy ảnh trước
+
+**Từ 2026-12-23 (chờ chủ dự án duyệt):** đầu màn là bốn mục tiêu **Deep-sky | Ngân Hà & Pano | Vệt sao | Ảnh đã stack** (`GOALS` trong
+`gui/pages/importing.py`). Chúng chỉ điều khiển các công tắc cũ (Mở ảnh / Stack, Ghép pano, Ghép vệt sao, Loại ảnh), nên dự án tạo ra không đổi.
+App tự đoán sau khi quét; mục tiêu bấm trước khi quét thì được giữ. Đoạn dưới mô tả hai chế độ nằm bên dưới.
+
+**Khung cắt** (trang Hoàn thiện): lúc kéo khung, hàng nút dưới ảnh đổi thành cỡ ảnh · tỉ lệ · Toàn ảnh · Huỷ · Áp dụng (Esc, Enter), và Áp dụng là nút
+xanh duy nhất. Lưu ở tham số `crop` của bước `export`: phần cắt mỗi cạnh [trái, trên, phải, dưới].
 
 Đầu màn có segmented control **Mở ảnh | Stack** (`segmented-controls.md`: một lựa chọn, các ô rộng bằng nhau, nhớ lựa
 chọn lần trước). Mở ảnh nhận một FITS đã stack: hiện kích thước, số frame, phần mềm tạo, ảnh xem nhanh kéo giãn tự động,

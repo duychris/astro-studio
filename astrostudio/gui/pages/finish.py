@@ -624,6 +624,8 @@ class FinishPageMixin:
         if ok:
             return True
         self._stop_preview()
+        self._last_final = None
+        self.b_crop.setEnabled(False)
         text = self._gone_text() if done else tr('Chưa có ảnh để chỉnh. Bấm "Chạy tất cả" trước.')
         if self.proc:
             text = tr('App đang chạy các bước trước. Xong là chỉnh được.')

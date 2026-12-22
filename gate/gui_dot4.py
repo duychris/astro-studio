@@ -112,6 +112,8 @@ w.start_crop(); w._crop_whole(); w.end_crop(True); w._commit_finish()
 check('whole picture = no parameter at all', 'crop' not in export_params())
 w.start_crop(); v.set_crop(QRectF(.1, .2, .5, .6)); w.apply_finish()
 check('Save and export takes the frame on screen', runs and export_params().get('crop') == [.1, .2, .4, .2])
+w._finish_ready({}, ('x',))
+check('no picture to work on: Crop is off', not w.b_crop.isEnabled())
 w.close()
 
 # the export step itself: from a small picture, so that every pixel can be compared
