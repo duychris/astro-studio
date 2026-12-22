@@ -43,7 +43,7 @@ def check(name, ok):
 w.open_project(sys.argv[1]); pump(0.5)
 w.rail.select(5)
 t = time.time()
-while (w.preview is None or w.preview.prev is None) and time.time() - t < 25:
+while (w.preview is None or w.preview.prev is None) and time.time() - t < 40:
     pump(0.1)
 assert w.preview and w.preview.prev, 'no preview: is the project finished?'
 w.preview.ready.connect(lambda final, shown, ms: got.append((np.array(final), shown)))
@@ -67,6 +67,17 @@ for i, (name, view, _) in enumerate(LAYERS[1:], 1):
 act(w.f_show.button(1).click)
 _, shown = act(w.f_view.button(0).click)
 check('Ảnh: always the whole picture', shown == 'final' and not w.f_show_box.isVisible())
+soft, edge = w.f_rows['soft'], w.f_rows['soft_edge']
+check('Độ mềm chi tiết: in sight, off, edge slider waits', soft.isVisible() and soft.value() == 0 and not edge.isEnabled())
+a, _ = act(lambda: soft.set_value(1.0, emit=True))
+check('Độ mềm chi tiết: changes the picture', not np.array_equal(a, whole) and edge.isEnabled())
+b, _ = act(lambda: edge.set_value(0.0, emit=True))
+check('Giữ nét mép: changes the picture', not np.array_equal(a, b))
+check('both are stored', w._finish_params().get('soft') == 1.0 and w._finish_params().get('soft_edge') == 0.0)
+w.f_scroll.ensureWidgetVisible(edge); pump(0.3)
+w.grab().save(f'{out}/soft.png')
+act(w.undo); c, _ = act(w.undo)
+check('Độ mềm chi tiết: undo', np.array_equal(c, whole) and not edge.isEnabled())
 w._dirty = False
 print('FAILED: ' + ', '.join(bad) if bad else 'all ok')
 sys.stdout.flush()

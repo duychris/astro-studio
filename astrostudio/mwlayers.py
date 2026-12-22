@@ -52,6 +52,8 @@ def _share(raw, line, S, tree, u):
     row = (line > .5).sum(0)
     if row.min() >= H - 2 or row.max() <= 2:
         return S
+    if ((line > .5) != (np.arange(H)[:, None] < row[None])).mean() > .01:          # a round or cut-out panorama: sky is not simply on top
+        return S
     y = np.arange(H)[:, None]
     up = (row[None] - y).astype(np.float32)                                      # rows above the line; below it negative
     L = _g(raw, .8 * u)
@@ -154,6 +156,8 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     around = np.maximum(_gm(raw, away, 170 * u), .2 * s0)                         # the sky the band lies on
     D = np.maximum(_gm(raw, S, 2.5 * u), .05 * s0)
     band = near * _sm(_gm(raw, S, 45 * u) / around, .97, 1.14)                    # one piece, with the lanes inside it
+    if sol is not None and 'lat' in sol:
+        band = np.maximum(band, .75 * near)          # a panorama shows the whole arch: its faint stretches belong to it too
     alone = _gm(raw, S * (1 - band) + .02 * S, 60 * u)
 
     # hydrogen: red beyond the colour of the light around it. The land is filled with sky, or its lamps would count
@@ -234,6 +238,21 @@ def curve(x, s0, white=WHITE):
     return np.arcsinh(np.maximum(x, 0) * (SOFT / s0)) / np.arcsinh(SOFT * white)
 
 
+def curve_colour(x, s0, white=WHITE):
+    """curve() on the brightness only: the three channels keep their proportions. curve() pulls each one towards grey by
+    itself, which costs 20 to 30 % of the colour. What would leave the range fades to white, in its own hue"""
+    s0, white = float(s0), float(white)          # plain numbers: a numpy one would turn the picture into float64, twice as slow
+    x = np.maximum(x, 0).astype(np.float32, copy=False)
+    lum = .25 * x[..., 0] + .5 * x[..., 1] + .25 * x[..., 2]
+    g = np.minimum(curve(lum, s0, white), 1)
+    y = x * (g / np.maximum(lum, 1e-3 * s0))[..., None]
+    hot = np.nonzero(np.maximum(np.maximum(y[..., 0], y[..., 1]), y[..., 2]) > 1)
+    if len(hot[0]):
+        v, q = y[hot], g[hot][:, None]
+        y[hot] = q + (v - q) * (1 - q) / np.maximum(v.max(-1, keepdims=True) - q, 1e-6)
+    return y
+
+
 def develop(c, params, full=None, view='final'):
     """Sliders -> picture in [0, 1], at working size, or at full size when full = (picture, starless).
     view: 'final', or a name of REGIONS: that region as it is, the rest of the picture dark"""
@@ -271,7 +290,8 @@ def develop(c, params, full=None, view='final'):
     sky = sky + st
     land = a if addL is None else a + addL
     land = land if GL is None else land * GL
-    y = curve((sky * S + land * (1 - S)) * 2. ** p['exposure'], c['s0'], c['white']).astype(np.float32)
+    draw = curve_colour if p.get('keep_colour') else curve
+    y = draw((sky * S + land * (1 - S)) * 2. ** p['exposure'], c['s0'], c['white']).astype(np.float32)
     y = nightscape.grade(np.minimum(y, 1), p)
     if view in REGIONS:
         w = {'mw': c['band'], 'ha': np.clip(c['ha'] / (.12 * c['s0']), 0, 1), 'sky': bg, 'land': 1 - c['S'],

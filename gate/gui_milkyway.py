@@ -49,7 +49,7 @@ def drawn(fn, sec=40):
 try:
     w.import_path(src)
     pump(60, lambda: w.scan_result is not None)
-    n = len(A.PRESETS)
+    n = 1                                                       # the choice after 'Tinh vân, thiên hà'
     print('offered:', w.i_preset.count() == n + 1, '| chosen by itself:', w.i_preset.currentIndex() == n)
     shot('import_before')
     w.i_preset.setCurrentIndex(n)

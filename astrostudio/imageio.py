@@ -1,4 +1,5 @@
 """Image I/O helpers. FITS from Siril is (C, H, W) stored bottom-up; working arrays are H x W x 3 RGB top-down."""
+from pathlib import Path
 import numpy as np
 import cv2
 from astropy.io import fits
@@ -75,6 +76,22 @@ def read_tiff_any(path):
     elif np.nanmax(a) > 1.5:                                        # float TIFF written on a 0..65535 scale
         a /= 65535.0
     return fill_bad(np.ascontiguousarray(a)), bits
+
+
+def has_profile(path):
+    """Does this TIFF carry a colour profile? Then a photo program has already turned its colours into real ones"""
+    if Path(path).suffix.lower() not in TIFF_EXT:
+        return False
+    import struct
+    try:
+        with open(path, 'rb') as fh:
+            head = fh.read(8)
+            end = {b'II': '<', b'MM': '>'}[head[:2]]
+            fh.seek(struct.unpack(end + 'I', head[4:8])[0])
+            n = struct.unpack(end + 'H', fh.read(2))[0]
+            return any(struct.unpack(end + 'H', fh.read(12)[:2])[0] == 34675 for _ in range(n))
+    except (OSError, KeyError, struct.error):
+        return False
 
 
 def fill_bad(a):

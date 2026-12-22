@@ -254,8 +254,9 @@ class LayersPreview:
     VIEWS = ('final', *mwlayers.REGIONS)
 
     def __init__(self, linear, starless, mask, info, crops=(), width=1600):
-        from .stages_milkyway import load_inputs
+        from .stages_milkyway import keeps_colour, load_inputs
         self.crops = crops
+        self.keep_colour = keeps_colour(info)
         rgb, sl, m, sol, flat = load_inputs(linear, starless, mask, info)
         h, w = m.shape
         self.full_shape = rgb.shape
@@ -272,6 +273,6 @@ class LayersPreview:
 
     def render(self, params, view='final'):
         t0 = time.time()
-        y = self._crop(mwlayers.develop(self._core, params, view=view))
+        y = self._crop(mwlayers.develop(self._core, {**params, 'keep_colour': self.keep_colour}, view=view))
         self.last_ms = int((time.time() - t0) * 1000)
         return y, y

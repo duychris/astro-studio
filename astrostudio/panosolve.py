@@ -33,6 +33,7 @@ class Frame:
         self.name, self.t, self.xy, self.w, self.h = name, t, xy, w, h
         self.sol, self.sweep, self.gain, self.img = None, 0, 1.0, None
         self.exp, self.level, self.short, self.weight = 0.0, 1.0, True, 1.0      # set by stages_pano._prepare
+        self.held = 1                                      # EXIF orientation: which side of the RAW picture was up
 
     def R_sky(self):
         return np.array(self.sol['R'])
@@ -187,21 +188,38 @@ def horizon_frame(frames, t_ref, log=print):
             axes.setdefault(a.sweep, []).append(rv / np.linalg.norm(rv))
     per = []
 
-    def up(sweep):
-        """from the picture centres towards their stars: roughly up, whichever way the camera was held"""
-        out = 0
-        for f in ok:
-            if f.sweep == sweep:
-                v = pix2vec(f.xy, f.w, f.h, **lens_of(f.sol))
-                out = out + f.R_ground(t_ref) @ (v.mean(0) - [0, 0, 1.0])
-        return out
+    def stars_up(f):
+        """from the picture centre towards its stars: roughly up, whichever way the camera was held. Says something only
+        when there is land in the frame"""
+        v = pix2vec(f.xy, f.w, f.h, **lens_of(f.sol))
+        return f.R_ground(t_ref) @ (v.mean(0) - [0, 0, 1.0])
+
+    def picture_up(f):
+        """the side that was up when the photo was taken, from the way the camera says it was held"""
+        side = {3: (0, 1), 6: (-1, 0), 8: (1, 0)}.get(f.held, (0, -1))                # pixels: x right, y down
+        mid = np.array([f.w / 2, f.h / 2])
+        v = pix2vec(np.array([mid + np.array(side) * f.h / 4, mid]), f.w, f.h, **lens_of(f.sol))
+        v = v[0] - v[1]
+        return f.R_ground(t_ref) @ (v / np.linalg.norm(v))
 
     for s, v in sorted(axes.items()):
         v = np.array([x if x @ v[0] > 0 else -x for x in v])
         m = np.median(v, 0)
-        m /= np.linalg.norm(m)
-        per.append(m if m @ up(s) > 0 else -m)
-        log(f'   lượt {s + 1}: trục xoay Dec {deg(np.arcsin(per[-1][2])):+.1f}°')
+        per.append(m / np.linalg.norm(m))
+    if per:
+        # one zenith for the whole set: every axis is turned to the side of the longest sweep, then the set says which end
+        # is up. Decided sweep by sweep, a sweep of pure sky could come out upside down and cancel the others
+        first = per[int(np.argmax([len(axes[s]) for s in sorted(axes)]))]
+        per = [m if m @ first > 0 else -m for m in per]
+        zen = np.mean(per, 0)
+        zen /= np.linalg.norm(zen)
+        top = np.mean([picture_up(f) for f in ok], 0) @ zen
+        if abs(top) < 0.25:                                # the camera did not know (pointed at the zenith): the stars tell
+            top = np.sum([stars_up(f) for f in ok], 0) @ zen
+        if top < 0:
+            per = [-m for m in per]
+    for s, m in zip(sorted(axes), per):
+        log(f'   lượt {s + 1}: trục xoay Dec {deg(np.arcsin(m[2])):+.1f}°')
     if not per:
         raise RuntimeError('không thấy bước xoay nào giữa các tấm: đây có phải bộ ảnh pano không?')
     zen = np.mean(per, 0)
@@ -246,6 +264,14 @@ class Grid:
         return (self.alt1 - np.arcsin(np.clip(v[:, 2], -1, 1))) / self.step, c
 
 
+def reach(fr):
+    """cosine of the angle from the middle of the picture to its corners, with a little to spare"""
+    if not hasattr(fr, '_reach'):
+        c = pix2vec(np.array([[0, 0], [fr.w - 1, 0], [0, fr.h - 1], [fr.w - 1, fr.h - 1]], float), fr.w, fr.h, **lens_of(fr.sol))
+        fr._reach = float(np.cos(min(np.arccos(np.clip(c[:, 2].min(), -1, 1)) + rad(1.5), rad(85))))
+    return fr._reach
+
+
 def make_grid(frames, H, t_ref, step, alt_lo=-35.0, alt_hi=80.0):
     cs = [H @ f.R_ground(t_ref) @ [0, 0, 1.0] for f in frames if f.sol]
     az = np.unwrap([np.arctan2(-c[1], c[0]) for c in cs])
@@ -261,7 +287,7 @@ def project(fr, M, d, img):
     cam = d @ M
     h, w = img.shape[:2]
     pix = np.full((len(cam), 2), -10.0, np.float32)
-    ok = cam[:, 2] > 0.35
+    ok = cam[:, 2] > max(0.35, reach(fr))
     p = vec2pix(cam[ok], fr.w, fr.h, **lens_of(fr.sol))
     pix[ok] = np.nan_to_num((p + 0.5) * [w / fr.w, h / fr.h] - 0.5, nan=-10)
     ex = np.minimum.reduce([pix[:, 0], w - 1 - pix[:, 0], pix[:, 1], h - 1 - pix[:, 1]]) / min(w, h)

@@ -110,15 +110,16 @@ với máy phổ biến. Khung giữa hiện ảnh xem trước nhúng trong RAW
 
 ## Hoàn thiện: thanh trượt quen thuộc
 
+Không có chọn kiểu ảnh: mọi ảnh DSO mở ra cùng một kiểu (`clean`), người dùng tự chỉnh bằng thanh (chủ dự án bỏ 2026-12-22).
 Chọn lớp là chọn thứ để chỉnh: hàng nút **Ảnh · Ha · RGB · Nền · Sao** đứng yên phía trên, bên dưới chỉ có thanh của lớp đó.
 **Ảnh**: Ánh sáng (Phơi sáng, Tương phản, Vùng sáng, Vùng tối, Làm nổi đối tượng), Màu (Nhiệt độ màu, Cân lục – hồng, Độ tươi màu, Độ
 bão hoà), Màu từng dải (8 ô màu chọn dải như Color Mixer, mỗi dải có Sắc màu / Độ bão hoà / Độ sáng; ô đang chọn có vòng + tên dải, ô đã
-sửa có chấm, đổi dải bằng phím mũi tên), Chi tiết · **Ha**: Độ sáng, Sắc đỏ · **RGB**: Độ sáng, Độ bão hoà · **Nền**: Độ sáng, Màu, Khử
+sửa có chấm, đổi dải bằng phím mũi tên), Chi tiết (Độ mềm chi tiết, Giữ nét mép) · **Ha**: Độ sáng, Sắc đỏ · **RGB**: Độ sáng, Độ bão hoà · **Nền**: Độ sáng, Màu, Khử
 nhiễu · **Sao**: Thu nhỏ, Sao nhỏ, Độ sáng. Nút **Cơ bản / Nâng cao** ẩn hay hiện các thanh ít dùng. Lớp đã chỉnh có dấu chấm sau tên.
 
 Quy ước cho mọi thanh: (1) kéo phải là sáng hơn hoặc nhiều hơn; (2) thanh hai chiều có 0 ở giữa là trung tính; (3) mỗi việc một thanh;
 (4) tên nói cái nhìn thấy trên ảnh, không nói cách tính; (5) số -100..100 hoặc 0..100, riêng phơi sáng là EV; (6) tên tiếng Anh nằm ở
-chú thích khi rê chuột. Thông số nội bộ không có thanh: để trong kiểu ảnh.
+chú thích khi rê chuột. Thông số nội bộ không có thanh: để trong `presets.py`.
 Mọi thanh mới mặc định 0 = không đổi gì, nên ảnh đã duyệt giữ nguyên từng pixel. Xem trước lưu đệm nửa đầu
 (kéo giãn, mask, màu nền) nên các thanh này chỉ chạy lại nửa sau. Riêng các thanh Ha và RGB đổi ảnh tuyến tính
 trước khi kéo giãn, nên chạy lại cả hai nửa (khoảng 1 s trên ảnh xem trước).

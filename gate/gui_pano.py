@@ -1,6 +1,7 @@
 """Offscreen check of the pano screens. Usage (from the repo root):
   python gate/gui_pano.py import <RAW folder> <out dir>
-  python gate/gui_pano.py project <finished pano project> <out dir>      (QC, run, colour and finish pages)"""
+  python gate/gui_pano.py project <finished pano project> <out dir>      (older project: QC, run, colour and finish pages)
+  python gate/gui_pano.py framing <new pano project, aligned> <out dir>  (projection, straightening, crop; nothing is saved)"""
 import os, sys, time
 from pathlib import Path
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
@@ -43,6 +44,53 @@ try:
         shot('import_pano')
         w.i_pano.click()
         shot('import_plain')
+    elif what == 'framing':
+        import numpy as np
+        w.open_project(src)
+        w.rail.select(2)
+        pump(20, lambda: w.w_info.text())
+        saved_params = [dict(x.get('params', {})) for x in w.proj.data['pipeline']]
+        shot('framing')
+        seen, bad = {}, []
+
+        def now():
+            pump(0.35)
+            return w._framing(), w.w_info.text(), w.viewer._after.size() if getattr(w.viewer, '_after', None) else None
+        for i, (key, *_r) in enumerate(w.PROJ):
+            w.w_proj.setCurrentIndex(i)
+            w.w_proj.activated.emit(i)
+            seen[key] = now()
+            print(key, *seen[key])
+            shot(f'framing_{key}')
+        if len({x[1] for k, x in seen.items() if k != 'auto'}) != 4:
+            bad.append('projections give the same frame')
+        i = [k for k, *_r in w.PROJ].index('stereo')                    # the only one with every slider
+        w.w_proj.setCurrentIndex(i)
+        w.w_proj.activated.emit(i)
+        now()
+        for key, row in w.w_rows.items():
+            if row.isHidden():
+                bad.append(f'{key} hidden')
+            t = time.time()
+            row.set_value(0.2 if key in ('left', 'right', 'top', 'bottom') else 30.0 if key == 'alt' else 8.0, emit=True)
+            w._draw_framing()
+            print(f'{key}: {1000 * (time.time() - t):.0f} ms', w._framing())
+            if key not in w._framing():
+                bad.append(f'{key} not taken')
+        w._set_framing({})
+        w._framing_changed()
+        if now()[0] != {}:
+            bad.append(f'defaults are not empty: {w._framing()}')
+        w.w_frame.button(1).click()
+        w.w_flat.click()
+        if now()[0] != {'frame': 'all', 'flatten': False}:
+            bad.append(str(w._framing()))
+        shot('framing_all')
+        w.resize(1100, 640)
+        shot('framing_small')
+        if [dict(x.get('params', {})) for x in w.proj.data['pipeline']] != saved_params:
+            bad.append('project changed without asking')
+        print('FAILED: ' + '; '.join(bad) if bad else 'ok')
     else:
         w.open_project(src)
         for i, name in ((2, 'qc'), (3, 'run'), (4, 'color'), (5, 'finish')):

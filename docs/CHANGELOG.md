@@ -5,6 +5,44 @@
 - TIFF và FITS lưu dạng 32-bit integer (DeepSkyStacker) mở đúng độ sáng. Trước đây app chia theo thang 16-bit nên ảnh sáng gấp khoảng
   65 nghìn lần. Dự án đã tạo từ file như vậy: tạo lại hoặc chạy lại từ bước đầu. File 32-bit số thực và 16-bit không đổi.
 
+## 2026-12-22 (Claude, giữ đủ màu máy ảnh ghi được)
+
+- Mọi dự án mới đều áp ma trận màu máy ảnh → sRGB (`colour.py`), cho RAW, FITS, TIFF, Dwarf, Seestar, máy ảnh thiên văn. Nguồn, theo thứ tự:
+  file RAW, tên máy (cả hai tra libraw đi kèm Siril), đường cong cảm biến trong dữ liệu SPCC, rồi ma trận trung bình khi không rõ máy.
+- TIFF có hồ sơ màu (ICC) thì bỏ qua, vì phần mềm khác đã chuyển màu.
+- Pano và Dải Ngân Hà: đường kéo sáng giữ tỉ lệ ba kênh thay vì kéo riêng từng kênh. Đèn cháy vẫn trắng, màu quá đậm nhạt dần đúng sắc.
+- Ảnh deep-sky: phần xanh lục vượt quá màu sao bị hạ xuống, nên thiên hà không ngả xanh. Vùng OIII và sao chổi giữ nguyên.
+- Viền tím quanh sao sáng và đèn không bị đẩy thành lam gắt: màu lam dừng ở mức của sao nóng nhất.
+- Trang Màu & nền có ô "Màu thật của máy ảnh". Dự án cũ giữ ảnh như trước, bật ô này thì mới đổi.
+- Phần trăm ước tính của bước tách sao không còn sai sau khi máy ngủ giữa chừng.
+
+## 2026-12-22 (Claude, Surface Blur cho ảnh DSO)
+
+- Lớp Ảnh, nhóm Chi tiết có thêm "Độ mềm chi tiết" (`soft`, mặc định 0) và "Giữ nét mép" (`soft_edge`, mặc định 50). Làm mịn vân lấm tấm
+  trên lớp đã tách sao; mép rõ, màu và sao giữ nguyên. Tính bằng guided filter trên từng kênh Lab (`finishing.surface_blur`).
+- Đã thử Path Blur vẽ tay rồi bỏ theo ý chủ dự án.
+## 2026-12-22 (Claude, Pano: chọn được khung hình và chỉnh theo vùng)
+
+- Ghép pano tách làm hai bước. "Căn các tấm pano" nặng, chạy một lần. "Dựng khung hình" chạy lại được mà không phải căn lại.
+- Trang Kiểm tra khung có bốn kiểu chiếu (Trải phẳng, Giữ hình dạng, Mắt cá mềm, Tròn cả bầu trời), hướng nhìn, độ cao tâm ảnh, nghiêng và
+  cong chân trời, cắt kín hoặc giữ hết ảnh, cắt bốn cạnh, cỡ ảnh 12 đến 80 MP, san nền trời. Ảnh xem nhanh đổi theo thanh trượt. Để tự chọn: pano thấp
+  dùng Trải phẳng, pano nhiều hàng dùng Giữ hình dạng.
+- Trang Hoàn thiện của pano mới dùng thanh trượt riêng cho Ngân Hà, Ha, nền trời, sao, mặt đất như ảnh Dải Ngân Hà thường.
+- Sửa ảnh bị xoay 90° khi các hàng của pano nhiều hàng cho trục xoay ngược chiều nhau. Đỉnh trời không còn bị cắt ở độ cao 80°.
+- Sửa pano chụp máy dựng dọc bị lộn ngược: app dùng hướng cầm máy ghi trong RAW.
+- Sửa mặt đất hiện hai lần dưới chân núi, và hố vuông trên đường chân trời ở chỗ có đèn.
+- Bước tách sao hiện phần trăm ước tính theo tốc độ của máy. Trước đây bước này đứng im nhiều phút.
+- Sửa vạch sáng và mép núi lặp ngay trên sống núi, ở chỗ bầu trời lúc chụp còn khuất sau núi.
+- DNG xuất từ Lightroom: đọc được tiêu cự, ISO, giờ chụp (khối này nằm ở cuối tệp).
+- Dự án pano cũ giữ nguyên ảnh; nút "Chuyển sang cách mới" căn lại từ RAW và xuất thành bản mới.
+
+## 2026-12-22 (Claude, bỏ chọn Kiểu ảnh cho ảnh DSO)
+
+- Trang Hoàn thiện không còn hàng "Kiểu ảnh". Trang Nhập ảnh không còn chọn nền sáng, thiên hà hay nền tối; "Loại ảnh" chỉ hiện khi phải
+  chọn giữa "Tinh vân, thiên hà" và "Dải Ngân Hà có tiền cảnh". Mọi dự án DSO mới dùng kiểu `clean`.
+- Dự án cũ lưu với hai kiểu kia giữ nguyên ảnh. Bấm "Về mặc định" thì chuyển sang `clean`, hoàn tác được.
+- Dự án thiên hà mới vẫn tách Ha theo màu quanh nó (`ha_local`). Thêm `gate/gui_look.py`.
+
 ## 2026-12-22 (Claude, Hoàn thiện ảnh DSO: chọn lớp vẫn thấy cả ảnh)
 
 - Bấm lớp Ha, RGB, Nền, Sao không còn làm mất ảnh tổng quan. Nút "Xem: Cả ảnh | Chỉ lớp này" thay ô tích cũ; mặc định Cả ảnh.

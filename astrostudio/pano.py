@@ -10,7 +10,7 @@
 import numpy as np
 import cv2
 
-from .panosolve import SID, Rz, deg, make_grid, project, rad
+from .panosolve import SID, Rz, deg, make_grid, project, rad, reach
 
 
 def _smooth(x, lo, hi):
@@ -218,7 +218,7 @@ def find_skyline(renders, cover, sd):
     return path, vg2 / floor, crisp
 
 
-def find_strips(frames, H, t_ref, g, single, path):
+def find_strips(frames, H, t_ref, g, single, path, landed=False):
     """Near ground, one frame per strip: from the sweep that covers the land best (longest exposure among near equals),
     and between each pair of neighbours the column (per row) where they differ least.
     Returns [(frame, left column per row, right column per row)]."""
@@ -235,6 +235,9 @@ def find_strips(frames, H, t_ref, g, single, path):
     expo = {s: max(f.exp for f in ok if f.sweep == s) for s in area}
     pick = max((s for s in area if area[s] > 0.8 * most), key=lambda s: (round(expo[s]), area[s]))
     fr = [f for f in ok if f.sweep == pick]
+    if landed:                                      # several rows of frames: only those that see a good piece of land
+        see = {f.name: int(((single[f.name][1] > 0.02) & land).sum()) for f in ok}
+        fr = [f for f in ok if see[f.name] > 0.25 * max(see.values())]
     cen = {f.name: H @ f.R_ground(t_ref) @ [0, 0, 1.0] for f in fr}
     col = {f.name: float(g.rowcol(cen[f.name][None])[1][0]) for f in fr}
     fr.sort(key=lambda f: col[f.name])
@@ -276,6 +279,30 @@ def biggest_rectangle(ok):
 
 
 # ---------------------------------------------------------------- 3. full-size pass
+def close_pits(path, sd, wide=9.0, wall=0.35):
+    """Pits in the skyline with an upright wall on both sides are no valleys: lamps or a glow on the land looked like sky
+    there. -> the line, drawn straight over them. sd: degrees per pixel; wide, wall: degrees"""
+    y = np.asarray(path, np.float64).copy()
+    k = max(1, int(round(0.2 / sd)))
+    step = (y[k:] - y[:-k]) * sd                                           # down is positive
+    x = 0
+    while x < len(step):
+        if step[x] > wall:
+            a = x
+            far = min(len(step), x + int(wide / sd))
+            up = [q for q in range(x + 1, far) if step[q] < -wall]
+            up = [q for q in up if abs(y[min(q + k, len(y) - 1)] - y[a]) * sd < 1.5]      # back to about the same height
+            if up:
+                b = up[0]
+                while b + 1 < len(step) and step[b + 1] < -wall:
+                    b += 1
+                b = min(b + k, len(y) - 1)
+                y[a:b + 1] = np.minimum(y[a:b + 1], np.linspace(y[a], y[b], b + 1 - a))
+                x = b
+        x += 1
+    return y
+
+
 class Layout:
     """What the coarse pass decided, for the full-size pass to follow."""
 
@@ -322,7 +349,7 @@ def render(frames, H, t_ref, lay, coef, g, load, progress=lambda *_: None, block
             axis = H @ M @ np.array([0, 0, 1.0])
             for y in range(r0, r1, block):
                 y1 = min(y + block, r1)
-                front = (g.dirs(y, y1, 0, g.W) @ axis) > 0.3
+                front = (g.dirs(y, y1, 0, g.W) @ axis) > max(0.3, reach(f))
                 cs = np.nonzero(front.reshape(y1 - y, g.W).any(0))[0]
                 if not len(cs):
                     continue
@@ -373,6 +400,115 @@ def render(frames, H, t_ref, lay, coef, g, load, progress=lambda *_: None, block
     m = np.where(gnd_w > 0, m, 1).astype(np.float32)
     out = sky * m[..., None] + gnd * (1 - m[..., None])
     return out, m, (sky_w > 0) & (m > 0) | (gnd_w > 0)
+
+
+TILE = 512
+
+
+GAP = 3.0                    # degrees over the skyline where the land layer may stand in for sky no frame has seen
+
+
+def render_view(frames, H, t_ref, lay, coef, v, load, progress=lambda *_: None, gap=GAP):
+    """render(), for any View (panoview.py) instead of the azimuth / altitude canvas. Tiles run side by side.
+    gap: 0 leaves sky that no frame has seen as render() does"""
+    import os
+    from concurrent.futures import ThreadPoolExecutor
+
+    from .panoview import coarse_at
+    ok, cg = _solved(frames), lay.g
+    xs = np.arange(cg.W)
+    strip = {f.name: (le, ri) for f, le, ri in lay.strips}
+    fe = 0.2 / deg(cg.step)
+    acc = {m: np.zeros((v.H, v.W, 3), np.float32) for m in ('sky', 'ground', 'one')}
+    wsum = {m: np.zeros((v.H, v.W), np.float32) for m in acc}
+    tiles = []
+    for y in range(0, v.H, TILE):
+        for x in range(0, v.W, TILE):
+            box = y, min(y + TILE, v.H), x, min(x + TILE, v.W)
+            d = v.dirs(*box)
+            see = ~np.isnan(d[..., 0])
+            if not see.any():
+                continue
+            cc, _ = coarse_at(cg, d)
+            alt = deg(np.arcsin(np.clip(d[..., 2], -1, 1)))
+            up, fea = np.interp(cc, xs, lay.alt_line), np.interp(cc, xs, lay.feather)
+            mid = np.nanmean(d.reshape(-1, 3), 0)
+            mid /= max(np.linalg.norm(mid), 1e-9)
+            size = float(np.arccos(np.clip(np.nanmin(d.reshape(-1, 3) @ mid), -1, 1)))
+            tiles.append((box, mid, size, bool((alt > up - fea - .1)[see].any()), bool((alt < up + fea + max(gap, .1))[see].any())))
+
+    def one(f, img, box, mode):
+        y, y1, x, x1 = box
+        shp = (y1 - y, x1 - x)
+        d = v.dirs(*box)
+        M = f.R_sky() if mode == 'sky' else f.R_ground(t_ref)
+        dg = (np.nan_to_num(d.reshape(-1, 3), nan=0.0) @ H).astype(np.float32)
+        pix, ex = project(f, M.astype(np.float32), dg, img)
+        if not (ex > 0).any():
+            return
+        k = vignette(pix, img.shape, coef).reshape(shp)
+        samp = cv2.remap(img, pix[:, 0].reshape(shp), pix[:, 1].reshape(shp), cv2.INTER_CUBIC,
+                         borderMode=cv2.BORDER_REPLICATE) * (f.gain / k)[..., None]
+        ex = ex.reshape(shp)
+        wt = np.where(ex > 0, np.clip(ex / 0.15, 0, 1) ** 2, 0) * k * k * f.weight
+        if mode == 'sky':                            # as in render(): leave out what was land when the frame was taken
+            dl = dg @ Rz(SID * (f.t - t_ref)) @ H.T
+            _, cc = cg.rowcol(dl)
+            a = deg(np.arcsin(np.clip(dl[:, 2], -1, 1))).reshape(shp)
+            lim = np.interp(cc, xs, lay.alt_land).reshape(shp)
+            keep = 1e-3 * np.exp(-((f.t - t_ref) / 40) ** 2) + 1e-7
+            wt = wt * (_smooth(a, lim, lim + 0.2) + keep)
+        wt = wt.astype(np.float32)
+        acc[mode][y:y1, x:x1] += samp * wt[..., None]
+        wsum[mode][y:y1, x:x1] += wt
+        if mode == 'ground' and f.name in strip:
+            cc, rc = coarse_at(cg, d)
+            le, ri = (np.interp(rc, np.arange(cg.H), q) for q in strip[f.name])
+            ws = (_smooth(cc, le - fe, le + fe) * (1 - _smooth(cc, ri - fe, ri + fe)) * _smooth(ex, 0.0, 0.03)).astype(np.float32)
+            acc['one'][y:y1, x:x1] += samp * ws[..., None]
+            wsum['one'][y:y1, x:x1] += ws
+    with ThreadPoolExecutor(max(1, min(8, (os.cpu_count() or 4) - 2))) as pool:
+        for k, f in enumerate(ok):
+            img = load(f)
+            jobs = []
+            for mode in ('sky', 'ground'):
+                if mode == 'sky' and not f.short:
+                    continue
+                axis = H @ (f.R_sky() if mode == 'sky' else f.R_ground(t_ref)) @ np.array([0, 0, 1.0])
+                for box, mid, size, sky, land in tiles:
+                    if (sky if mode == 'sky' else land) and np.arccos(np.clip(axis @ mid, -1, 1)) < size + np.arccos(reach(f)):
+                        jobs.append(pool.submit(one, f, img, box, mode))
+            for j in jobs:
+                j.result()
+            del img
+            progress(k + 1, len(ok))
+    out = np.zeros((v.H, v.W, 3), np.float32)
+    mask, cov = np.zeros((v.H, v.W), np.float32), np.zeros((v.H, v.W), bool)
+    for box, *_ in tiles:
+        y, y1, x, x1 = box
+        sl = np.s_[y:y1, x:x1]
+        d = v.dirs(*box)
+        cc, rc = coarse_at(cg, d)
+        sw, gw, ow = (wsum[m][sl] for m in ('sky', 'ground', 'one'))
+        gnd = acc['ground'][sl] / np.maximum(gw, 1e-9)[..., None]
+        near = cv2.remap(lay.near, cc, rc, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        near = (near * _smooth(ow, 0.3, 0.9)).astype(np.float32)[..., None]
+        gnd += (acc['one'][sl] / np.maximum(ow, 1e-6)[..., None] - gnd) * near
+        sky = acc['sky'][sl] / np.maximum(sw, 1e-12)[..., None]
+        alt = deg(np.arcsin(np.clip(np.nan_to_num(d[..., 2], nan=-1.0), -1, 1)))
+        up, fea = np.interp(cc, xs, lay.alt_line), np.interp(cc, xs, lay.feather)
+        m = np.where(sw > 0, _smooth(alt, up - fea, up + fea), 0)
+        # below the skyline only the land layer counts: the star-aligned one holds the land too, but a little to the side
+        cov[sl] = (gw > 0) | (sw > 0) & (alt > up - fea - 0.3)
+        # just over the ridge there can be sky that was still behind it when its frame was taken: there the star-aligned
+        # layer holds only the ridge itself, out of place. The land layer has the ridge right and real sky over it
+        blind = (1 - _smooth(sw, 1.5e-3, 1e-2)) * (1 - _smooth(alt, up + gap - 1, up + gap)) * (gw > 0) if gap else 0.0
+        m = np.where(gw > 0, m, cov[sl]).astype(np.float32)
+        a = (m * (1.0 - blind)).astype(np.float32)[..., None]
+        out[sl] = sky * a + gnd * (1 - a)
+        mask[sl] = m
+    out[~cov] = 0
+    return out, mask, cov
 
 
 def star_white_balance(rgb, sky, sat, log=print):

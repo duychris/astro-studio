@@ -8,7 +8,7 @@ import json
 import cv2
 import numpy as np
 
-from . import milkyway, mwlayers, nightscape
+from . import camera, colour, milkyway, mwlayers, nightscape
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .pano import star_white_balance
 from .stages import _need, stage
@@ -179,7 +179,8 @@ def flat_sky(a, m, deg=3, above=.016, log=print):
     B = np.stack([BL * np.exp(fit(np.log(np.maximum(small[..., c] / lum, 1e-6)).ravel()[sky.ravel()], terms(deg), False))
                   for c in range(3)], 2).astype(np.float32)
     Bf = cv2.resize(B, (w, h), interpolation=cv2.INTER_CUBIC)
-    ys = np.clip((m > .5).sum(0).astype(np.float32) - 1 - above * h, 0, h - 1)
+    on = m > .5                                                                 # the lowest sky of every column
+    ys = np.clip(np.where(on.any(0), h - 1 - np.argmax(on[::-1], 0), 0).astype(np.float32) - above * h, 0, h - 1)
     ys = cv2.GaussianBlur(ys[None], (0, 0), .005 * w)[0].astype(int)
     idx = np.minimum(np.arange(h)[:, None], ys[None, :])
     Bc = Bf[idx, np.arange(w)[None, :]]
@@ -230,7 +231,13 @@ def st_mw_split(ctx, p, art):
     black = np.percentile(a[::4, ::4].reshape(-1, 3), .05, axis=0).astype(np.float32)
     a = np.maximum(a - black * .95, 0)
     top = max(float(np.percentile(a[::4, ::4], 99.99)), 1e-6)
-    a = a * star_white_balance(a / top, m, .9, ctx.log)
+    wb = star_white_balance(a / top, m, .9, ctx.log)
+    a = a * wb
+    if p.get('colour'):                          # the camera's own colours -> real ones
+        cam = colour.find(p['colour'], meta, getattr(ctx.siril, 'exe', ''), ctx.log)
+        if cam is not None:
+            top *= float(np.min(wb))
+            a = camera.true_colour(np.minimum(a, top), cam, top)     # blown lights stay white, not magenta
     if p.get('flatten'):
         a = flat_sky(a, m, log=ctx.log)
     a /= max(float(np.percentile(a[::3, ::3], 99.9)) * 1.3, 1e-6)
@@ -241,7 +248,7 @@ def st_mw_split(ctx, p, art):
     write_fits_rgb(out, np.clip(a + milkyway.PEDESTAL, 0, 1))
     cv2.imencode('.png', (m * 65535).astype(np.uint16))[1].tofile(str(mask))
     info.write_text(json.dumps({'sol': sol, 'line': [round(float(v), 4) for v in row], 'clear': [round(float(v), 2) for v in clear],
-                                **({'flat': True} if p.get('flatten') else {})}),
+                                **({'flat': True} if p.get('flatten') else {}), **({'colour': True} if p.get('colour') else {})}),
                     encoding='utf-8')
     pct(100, '')
     return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info), 'meta': {**meta, 'solved': sol is not None}}
@@ -257,6 +264,12 @@ def load_inputs(linear, starless, mask, info):
     return rgb, sl, m, d.get('sol'), bool(d.get('flat'))
 
 
+def keeps_colour(info):
+    """was this picture made for the curve that keeps colours? Older projects stay as they were"""
+    with open(info, encoding='utf-8') as fh:
+        return bool(json.load(fh).get('colour'))
+
+
 @stage('mw_finish', version=1)
 def st_mw_finish(ctx, p, art):
     return _finish(ctx, p, art, 'mw_finish', milkyway.finish)
@@ -264,7 +277,7 @@ def st_mw_finish(ctx, p, art):
 
 @stage('mw_layers', version=1)
 def st_mw_layers(ctx, p, art):
-    return _finish(ctx, p, art, 'mw_layers', mwlayers.finish)
+    return _finish(ctx, {**p, 'keep_colour': keeps_colour(_need(art, 'sky_info', 'mw_layers'))}, art, 'mw_layers', mwlayers.finish)
 
 
 def _finish(ctx, p, art, name, make):

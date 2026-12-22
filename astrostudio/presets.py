@@ -23,7 +23,7 @@ FINISH = {
               'bg_keep': 0.25, 'tint': [1.02, 0.985, 1.09]},
 }
 
-# the look of new projects, unless the target is a galaxy (the owner chose it 2026-12-19). Saved projects name their
+# the look of every new project (the owner dropped the choice 2026-12-22; the other two stay for older projects). Saved projects name their
 # own preset; one without a name is older and means 'nebula'.
 DEFAULT = 'clean'
 
@@ -51,7 +51,7 @@ def set_flatten(pipeline, on):
 
 
 def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
-    spcc = {}
+    spcc = {'colour': True}                      # real colours (colour.py); older projects have no key and stay as they are
     if sensor:
         spcc['sensor'] = sensor
     if spcc_filter:
@@ -103,22 +103,21 @@ def template(kind, **kw):
             # no edge depth: the land hidden for the star alignment and lit cloud fool it; the land stack fills the land
             tail = copy.deepcopy(MW_TAIL)
             # burnt lamps white, not pink; no flats: vignetting and light pollution divided out before the look
-            tail[0]['params'] = {'lamps': True, **({} if sp.get('flats') else {'flatten': True})}
+            tail[0]['params'] = {'lamps': True, 'colour': str(kw['lights'][0]), **({} if sp.get('flats') else {'flatten': True})}
             return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE, edge_depth=False, dark_land=True)}] + tail
         pl = [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE)}] + \
             linear_chain(kw.get('bge', 'subsky'), preset=preset)
+        next(s for s in pl if s['stage'] == 'spcc')['params']['colour'] = str(kw['lights'][0])      # its camera's real colours
         auto = not sp.get('flats')               # no flats: vignetting stays in the stack, so flatten the sky
         return set_flatten(pl, auto if kw.get('flatten') is None else bool(kw['flatten']))
     if kind == 'pano':                           # fixed-tripod Milky Way panorama, RAW frames
         sp = {k: kw[k] for k in ('lights', 'pixelsize', 'focal') if kw.get(k) not in (None, '', [])}
-        return [{'stage': 'pano', 'params': sp},
-                {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full', 'device': 'fastest', 'lite': True}},
-                {'stage': 'pano_finish', 'params': {}},
-                {'stage': 'export', 'params': {'name': 'final'}}]
+        return [{'stage': 'pano_align', 'params': sp}, {'stage': 'pano_view', 'params': {}}, *copy.deepcopy(MW_TAIL[1:])]
     if kind in ('milkyway', 'linear'):
         load = {'linear': kw['linear'], 'meta': kw.get('meta', {}), **_orient([kw['linear']])}
     if kind == 'milkyway':                       # no AI sharpening or denoising: it made the star clouds look painted
         tail = copy.deepcopy(MW_TAIL)
+        tail[0]['params'] = {'colour': True}
         return [{'stage': 'load', 'params': load}] + tail
     if kind == 'stacks':
         comb = dict(COMBINE)

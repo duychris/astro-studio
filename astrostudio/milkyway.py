@@ -199,7 +199,10 @@ POLE = np.array([np.cos(np.radians(27.1283)) * np.cos(np.radians(192.8595)),
 
 
 def galactic_latitude(sol, w, h):
-    """Degrees from the plane of the Milky Way for every pixel. sol: widesolve.solve_frame() plus the 'w', 'h' it used."""
+    """Degrees from the plane of the Milky Way for every pixel. sol: widesolve.solve_frame() plus the 'w', 'h' it used,
+    or 'lat': the answer itself on a small grid (a panorama, which no single lens describes)."""
+    if 'lat' in sol:
+        return cv2.resize(np.float32(sol['lat']), (w, h), interpolation=cv2.INTER_CUBIC)
     gw = 96
     gh = max(8, int(round(gw * h / w)))
     y, x = np.mgrid[0:gh, 0:gw].astype(np.float64)

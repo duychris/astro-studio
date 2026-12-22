@@ -24,7 +24,7 @@ ROOT = GATE.parent
 DATA = Path(os.environ.get('ASTRO_GATE_DATA') or GATE / 'data')
 sys.path.insert(0, str(ROOT))
 
-from astrostudio import blindsolve, finishing, imageio, presets, scan, siril, stages, tools  # noqa: E402
+from astrostudio import blindsolve, camera, colour, finishing, imageio, presets, scan, siril, stages, tools  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 fails = []
@@ -183,7 +183,22 @@ def rules():
           f"{c['glow'][0]:.2f} -> {c['glow'][1]:.2f} x the sky")
     check('pano finish: the preview shows what the full render gives', c['preview'] < 0.01, f"{c['preview']:.4f}")
     check('pano finish: the land slider leaves the sky alone', c['land slider'] > 1.2 and c['sky kept'] < 1e-4)
-    check('pano template', names(t('pano', lights=['a'])) == ['pano', 'denoise', 'pano_finish', 'export'])
+    err = max(pano_synthetic.zenith_of_rows(held=h) for h in (1, 6, 8))
+    check('pano: one zenith from rows of pure sky, south of the equator', err < 0.5, f'off by {err:.2f} deg')
+    vs, lev = pano_synthetic.views()
+    for k, x in vs.items():
+        check(f'pano view: {k} fills the frame, is not mirrored, crops and keeps to the size', x['filled'] > 0.99 and x['way'] and
+              x['all'] <= 1 and x['unit'] < 1e-6 and abs(x['cut'] - 0.5) < 0.02 and x['mp'] < 41, str(x))
+    check('pano view: straightening to the right lowers the right side', lev[1] > lev[0] + 3, str(lev))
+    low = pano_synthetic.auto_horizon()
+    check('pano view: the automatic choice keeps the horizon in the picture', max(low) < -5, str([round(x, 1) for x in low]))
+    hi, lo = pano_synthetic.ridge()
+    check('pano: a ridge shows once, also where the sky over it had not risen yet', hi > 0.9 and lo < 0.3, f'{hi:.2f} over, {lo:.2f} under')
+    e = pano_synthetic.pits()
+    check('pano: a square pit in the skyline is closed, valleys and steps stay', e[0] < 0.25 and e[1] == 0 and e[2] == 0, str(e))
+    d, dm, n = pano_synthetic.same_as_before()
+    check('pano view: the plain projection gives what the older step gave', d < 0.002 and dm < 1e-3 and n > 0.5, f'{d:.5f} {dm:.5f} {n:.2f}')
+    check('pano template', names(t('pano', lights=['a'])) == ['pano_align', 'pano_view', 'starnet', 'mw_layers', 'export'])
 
 
 def sliders(tmp):
@@ -229,6 +244,19 @@ def sliders(tmp):
                            for v in (lo, hi))
             wrong += [] if bright > dim else [(name, k)]
     check('sliders: right is brighter for every light slider', not wrong, wrong or '')
+    # surface blur: faint texture goes, a clear edge and its colour stay, stars untouched
+    pic = np.full((600, 1200, 3), 0.12, np.float32)
+    pic[:, 600:] = (0.6, 0.15, 0.2)
+    pic += rng.normal(0, 0.01, (600, 1200, 1)).astype(np.float32)              # light and dark mottling, not coloured
+    soft = finishing.surface_blur(pic, 1.0)
+    check('surface blur: faint texture goes', soft[:, 100:500].std(0).mean() < 0.5 * pic[:, 100:500].std(0).mean())
+    check('surface blur: a clear edge and its colour stay', np.abs(soft[:, 601:604].mean((0, 1)) - (0.6, 0.15, 0.2)).max() < 0.02
+          and np.abs(soft[:, 596:599].mean((0, 1)) - 0.12).max() < 0.02)
+    clean = gui.preset_params('clean')
+    core, lay = finishing.finish_core(f2, s2, clean, **quiet), [{}, {}, {}]
+    pics = [finishing.post(core, {**clean, **x}, layers=y, **quiet)[0] for x, y in zip(({}, {'soft_edge': 1.0}, {'soft': 1.0}), lay)]
+    check('surface blur: off at 0, whatever the edge slider says', np.array_equal(pics[0], pics[1]) and not np.array_equal(pics[0], pics[2]))
+    check('surface blur: stars are left alone', np.array_equal(lay[0]['stars'], lay[2]['stars']))
     hue = np.arange(0, 360, 0.5)
     total = sum(finishing._band_weight(hue, b) for b in finishing.HSL_BANDS)
     check('sliders: no hue is left between two colour bands', np.abs(total - 1).max() < 1e-6)
@@ -355,6 +383,12 @@ def regions(rgb, sl, mask):
     base = R.develop(c, {})
     check('regions: at the defaults the picture is the file under one curve',
           np.abs(base - np.minimum(R.curve(rgb - .002, c['s0'], c['white']), 1)).max() < 1e-5)
+    kept, lin = R.develop(c, {'keep_colour': True}), np.maximum(rgb - .002, 0)
+    lum = lin @ np.array([.25, .5, .25], np.float32)
+    use = (lum > .5 * c['s0']) & (kept.max(2) < .98) & (lin.min(2) > 0)
+    drift = np.abs(kept / kept.sum(2, keepdims=True) - lin / lin.sum(2, keepdims=True))[use].max()
+    check('regions: the curve of new projects keeps the colours and the brightness of a grey', drift < 1e-3 and kept.max() <= 1 + 1e-6 and
+          np.abs(R.curve_colour(np.full((1, 3), .05, np.float32), c['s0'], c['white']) - R.curve(.05, c['s0'], c['white'])).max() < 1e-4, f'{drift:.5f}')
     check('regions: the hydrogen cloud is found', c['has_ha'])
     d, dl = rgb.copy(), sl.copy()
     for a in (d, dl):
@@ -402,6 +436,42 @@ def regions(rgb, sl, mask):
     check('regions: the preview shows what the full render gives', off < .004, f'{off:.4f}')
 
 
+def camera_colours():
+    """colour.py: the matrix of a camera, and what it does to a picture"""
+    m = np.array([[1.6, -.4, -.2], [-.14, 1.5, -.36], [.02, -.41, 1.39]], np.float32)
+    g = camera.true_colour(np.full((4, 4, 3), .3, np.float32), m, .3)
+    check('camera colours: grey stays grey, no matrix without a RAW', np.abs(g - .3).max() < 1e-4 and camera.colour_matrix('a.fits', '') is None and
+          camera.colour_matrix('a.NEF', '') is None)
+    sky = np.random.default_rng(0).normal(.02, .001, (90, 90, 3)).astype(np.float32)
+    sky[::30, ::30] = .9                                                                         # stars
+    sky[40:50, 40:50] += np.array([.02, .005, .005], np.float32)
+    z = camera.true_sky_colour(sky, m)
+    check('camera colours: deep sky keeps its background, a red nebula gets redder', np.abs(np.median(z, (0, 1)) - .02).max() < 2e-4 and
+          np.ptp(z[42:48, 42:48].mean((0, 1))) > 1.3 * np.ptp(sky[42:48, 42:48].mean((0, 1))))
+    dso = next(s['params'] for s in presets.template('camera', lights=['a.NEF']) if s['stage'] == 'spcc')
+    check('camera colours: every kind of new project uses them', dso.get('colour') == 'a.NEF' and
+          all(any(s['params'].get('colour') for s in presets.template(k, **kw)) for k, kw in (
+              ('linear', {'linear': 'x.fits'}), ('milkyway', {'linear': 'x.tif'}), ('stacks', {'stacks': ['x.fits']}),
+              ('dwarf', {'sessions': ['x'], 'calib_dir': 'y'}))))
+    patch = np.full((120, 120, 3), .02, np.float32) + np.random.default_rng(1).normal(0, 1e-4, (120, 120, 3)).astype(np.float32)
+    patch[::40, ::40] = .9
+    old, teal = patch.copy(), patch.copy()
+    old[30:90, 30:90] += np.array([.0101, .01, .0082], np.float32)
+    teal[30:90, 30:90] += np.array([.004, .01, .009], np.float32)
+    f = lambda a: (camera.true_sky_colour(a, m)[50:70, 50:70] - .02).mean((0, 1))  # noqa: E731
+    fringe = camera.true_colour(np.array([[.1, .14, .32]], np.float32), m)[0]
+    check('camera colours: the violet fringe of a star is no bluer than a hot star', fringe[2] < 2.7 * fringe[0], np.round(fringe, 3).tolist())
+    check('camera colours: a galaxy does not turn green, oxygen stays teal', f(old)[0] > f(old)[1] > f(old)[2] and
+          f(teal)[1] > 1.8 * max(f(teal)[0], 1e-9), np.round([f(old), f(teal)], 4).tolist())
+    check('camera colours: unknown camera, finished picture', np.allclose(colour.find(True, {}, ''), colour.TYPICAL) and
+          colour.find(True, {'colour_done': True}, '') is None and np.abs(colour.TYPICAL.sum(1) - 1).max() < 1e-5)
+    check('camera colours: astronomy cameras by name', [colour.chip(n) for n in ('ZWO ASI2600MC Pro', 'Seestar S50', 'Nikon D600', 'Sony ILCE-7')] ==
+          ['Sony IMX571', 'ZWO Seestar S50', None, None])
+    burnt, blue = camera.true_colour(np.array([[1, .9, .8], [.02, .05, .3]], np.float32), m, 1.)
+    check('camera colours: a burnt lamp keeps its colour, a deep blue one does not turn violet', np.abs(burnt - [1, .9, .8]).max() < 1e-4 and
+          blue.min() >= 0 and blue[0] <= blue[1] < blue[2], np.round([burnt, blue], 3).tolist())
+
+
 def milkyway_split(tmp):
     """The mw_split step itself, run the way a project runs it, on a made-up fixed-tripod stack with a pink lamp."""
     from astrostudio import stages_milkyway as SM
@@ -430,7 +500,7 @@ def milkyway_split(tmp):
     imageio.write_fits_rgb(tmp / 'mw.fits', np.clip(a, 0, 1))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     params = next(s['params'] for s in pl if s['stage'] == 'mw_split')
-    check('camera RAW without flats: lamps and flatten are on', params == {'lamps': True, 'flatten': True}, params)
+    check('camera RAW without flats: lamps and flatten are on', params == {'lamps': True, 'flatten': True, 'colour': 'a.NEF'}, params)
     ctx = stages.Context(root=tmp, work=tmp, tools={}, siril=None, log=lambda *_: None)
     f = str(tmp / 'mw.fits')
     solve, SM.solve_frame = SM.solve_frame, lambda *_: None                  # made-up stars match no catalogue: skip the search
@@ -452,7 +522,6 @@ def milkyway_split(tmp):
 def camera_landscape(tmp):
     """Camera RAW of the Milky Way above land: a portrait shot stands upright, a tree does not crop the frame."""
     from astropy.io import fits
-    from astrostudio import camera
     d = np.arange(2 * 3 * 4, dtype=np.float32).reshape(2, 3, 4)            # FITS: channels, rows bottom-up, columns
     f = tmp / 'turn.fits'
     seen = np.flipud(d[0])                                                  # as the picture is seen
@@ -535,6 +604,7 @@ if __name__ == '__main__':
     rules()
     flatten()
     milkyway_scene()
+    camera_colours()
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         wide_files(Path(d))
         sliders(Path(d))

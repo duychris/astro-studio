@@ -33,11 +33,19 @@ def pump(sec, until=lambda: False):
 
 def drawn(fn):
     """do something, wait for the picture that follows"""
-    seen = []
-    on = lambda a, view, ms: seen.append((time.time(), a, view))  # noqa: E731
+    seen, prev = [], w.preview.prev
+    if not hasattr(prev, 'asked'):                          # note what each picture was made from: on a busy computer one takes seconds
+        plain_render, prev.asked = prev.render, []
+
+        def render(p, view='final'):
+            prev.asked.append((dict(p), view))
+            return plain_render(p, view)
+        prev.render = render
+    on = lambda a, view, ms: seen.append((dict(prev.asked[-1][0]), a, view))  # noqa: E731
     w.preview.ready.connect(on)
     fn()
-    pump(20, lambda: seen and time.time() - seen[-1][0] > .6)
+    pump(30, lambda: seen and not w._debounce.isActive() and not w.preview._ev.is_set() and
+         seen[-1][0] == dict(w.ui_vals) and seen[-1][2] == w._land_view())
     w.preview.ready.disconnect(on)
     return seen[-1][1].copy(), seen[-1][2]
 

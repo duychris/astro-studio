@@ -39,3 +39,4 @@ metadata:
 
 **Ghép tiền cảnh vào trời đêm (2026-12-21):** chủ dự án chê bản ghép D4 vì núi xa sáng như ban ngày ("ban đêm mà núi sáng thế"). Khung tiền cảnh chụp giờ xanh phải hạ xuống mức đêm: đất, nhất là núi xa, luôn tối hơn trời ngay trên nó (đúng luật §5 của skill). Tự soi luật này trước khi gửi. Chủ dự án hỏi có nên tin Claude ở việc thẩm mỹ: Claude tự nhận mắt thẩm mỹ của mình chưa đáng tin, chủ dự án là người chấm.
 Kết quả (2026-12-21): chủ dự án dừng việc làm tay D4, chê thẩm mỹ của Claude. Từ đó trở đi, với việc chỉnh màu và độ sáng ảnh, Claude chỉ làm phần kỹ thuật và đưa bảng đánh số để chủ dự án chọn ngay từ đầu, không tự chọn một bản rồi gửi.
+- **Cập nhật 2026-12-22:** chủ dự án nói kiểu nền sáng và Thiên hà "có dùng đc đâu" và bảo bỏ chọn Kiểu ảnh. Giao diện chỉ còn Nền tối; đừng thêm lại nút chọn kiểu cho ảnh DSO.

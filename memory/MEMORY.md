@@ -4,14 +4,15 @@ Kho nhớ chính thức của dự án, dùng chung cho mọi agent. Mỗi thẻ
 Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi ở đây.
 
 - [Tự làm hết trừ đăng nhập](do-it-yourself-except-login.md) — kể cả bấm GUI
-- [Gu ảnh của chủ dự án](gu-anh-cua-chu-du-an.md) — hai kiểu: nền sáng xanh lạnh (đã duyệt) và nền tối mịn (mẫu 2026-12-19); ít sao nhỏ, SPCC; Milky Way màu thật, sáng, mép mượt (mẫu 2026-12-21)
+- [Làm gì cũng mở cho xem](lam-gi-cung-mo-cho-xem.md) — không chạy ẩn; tiến trình ở Terminal, ảnh và app mở ra màn hình
+- [Gu ảnh của chủ dự án](gu-anh-cua-chu-du-an.md) — DSO chỉ còn nền tối mịn (mẫu 2026-12-19; bỏ chọn kiểu 2026-12-22); ít sao nhỏ, SPCC; Milky Way màu thật, sáng, mép mượt (mẫu 2026-12-21)
 - [Máy ảnh trước](camera-first.md) — Dwarf/Seestar chỉ là tuỳ chọn
 - [File trên máy trước](local-files-first.md) — không tối ưu cho NAS, không dùng ổ Z:
 - [Bộ cài kèm công cụ](phat-hanh-bo-cai.md) — đích phát hành, test trên công cụ đã cài trước
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
 - [Gate và cache](gate-va-cache.md) — ảnh đã duyệt không đổi, khi nào tăng version
 - [Bẫy Siril và AI](bay-siril-va-ai.md) — tiến trình, 16-bit, đường dẫn dài, tiến trình con
-- [Pano không dùng GPS](pano-khong-dung-gps.md) — ghép bằng plate solve và hiệu giờ chụp; bẫy mức đen, chân trời, màu sát chân trời
+- [Pano không dùng GPS](pano-khong-dung-gps.md) — ghép bằng plate solve và hiệu giờ chụp; khung hình phải chỉnh được; bẫy mức đen, chân trời, trục xoay nhiều hàng
 - [Ghép stack khác máy](ghep-stack-khac-may.md) — gain theo sao, nền theo trời trống
 - [Tách Ha và RGB](tach-ha-rgb.md) — Ha = đỏ dư so với màu sao; thiên hà so với màu quanh nó
 - [Miễn phí, mở mã nguồn](mien-phi-ma-nguon-mo.md) — GPL-3.0-or-later, thư viện mới phải hợp GPL
@@ -21,3 +22,4 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Định vị sao](dinh-vi-sao.md) — hỏng bước này app vẫn phải ra ảnh; đo bằng gate/bench_solve.py
 - [Giao diện PyQt](giao-dien-pyqt.md) — thanh trượt theo lớp; bẫy lăn chuột, lỗi làm tắt app
 - [Dải Ngân Hà: file sạch trước kéo sáng](milkyway-pre-stretch.md) — app dựng file kiểu Sequator; gu ảnh để thanh trượt; land_mean, lamps, flatten
+- [Màu thật của máy ảnh](mau-that-cua-may-anh.md) — ảnh nhạt là do thiếu ma trận màu, đừng bù bằng bão hoà

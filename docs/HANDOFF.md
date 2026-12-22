@@ -8,6 +8,37 @@ Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; l
   stack) sang bản số thực trong thư mục dự án, file gốc chỉ đọc. Không tăng `version`: file loại khác ra y như cũ.
 - VERIFIED: file giả lập TIFF/FITS, số nguyên và số thực, khớp nhau (`wide_files` trong `gate/run_gate.py`); M31 và Orion lệch 0.
 - PENDING: chưa thử file 32-bit integer thật do DSS lưu.
+- Đã sửa kèm trong `regions()`: đoạn kiểm "camera colours" gán đè biến `glow` làm gate dừng giữa chừng; đổi thành `patch`.
+
+## Surface Blur cho ảnh DSO (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+
+- Hai thanh `soft`, `soft_edge` ở nửa sau của bước hoàn thiện (`POST_KEYS`). `soft` = 0 thì không chạy; không tăng `version`.
+- VERIFIED: các phần của `gate/run_gate.py` chạy song song đều đạt, M31 và Orion lệch 0. `gate/gui_layers.py` đạt trong cửa sổ thật trên bản sao
+  M42_D600. Ở cỡ gốc 6027x4018 mất khoảng 3 giây, bản xem trước khớp bản đầy đủ.
+- PENDING: chủ dự án chưa dùng thử; chưa xem trên ảnh thiên hà. Path Blur vẽ tay đã làm rồi gỡ hết theo ý chủ dự án, đừng ghép lại.
+- Phiên "Vụ Pano + stack" sắp ghép phần pano vào cùng thư mục (`gui/app.py`, `gate/run_gate.py`): giữ cả hai phần.
+## Pano: chọn khung hình, chỉnh theo vùng (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+
+- Chủ dự án: "pano đang fix cứng 1 kết quả, không có tuỳ chọn gì cả". Dự án pano mới: `pano_align` → `pano_view` → `starnet` → `mw_layers` →
+  `export`. Trang Kiểm tra khung chỉnh `pano_view`; đổi khung không phải căn lại. Dự án cũ giữ `pano` / `pano_finish`, có nút chuyển.
+- Sửa kèm: chiều đỉnh trời ở pano nhiều hàng và pano máy dựng dọc, đất lặp dưới chân núi, hố trên đường chân trời, EXIF của DNG Lightroom,
+  bước tách sao hiện phần trăm ước tính (tốc độ máy lưu ở `%APPDATA%/AstroStudio/speed.json`).
+- VERIFIED: bộ 35 tấm 50 mm chạy trọn từ RAW, chân trời ngang, trục Dec -20 / -22 (Atacama -23). Bộ 17 hướng × 1 khung 20 mm dựng dọc:
+  trục Dec -22,7, trọn vòm Ngân Hà. `gate/gui_pano.py framing` (offscreen) đạt trên cả hai bộ; đã xem ảnh chụp ở 1440x900 và 1100x640.
+  Nút chuyển dự án cũ thử trên bản sao: đổi chuỗi bước, xuất thành `_vN`, thiếu RAW thì không đổi gì. Kéo thanh khung khoảng 0,3 giây mỗi nấc.
+- PENDING: chủ dự án chưa dùng thử trong app. Hai bộ Tà Xùa và Mù Cang Chải không còn RAW trên máy nên chưa chạy cách mới.
+- Còn sót: khung nào không định vị được thì để lại khoảng trống; "Không viền đen" khi đó cắt mất nhiều, dùng "Giữ hết ảnh" rồi kéo thanh cắt.
+- Màu nhạt (chủ dự án thấy, 2026-12-22, bảo áp cho mọi loại file): `colour.find` chọn ma trận, `camera.true_colour` (có đất) và
+  `camera.true_sky_colour` (DSO, chặn xanh lục) áp nó, `mwlayers.curve_colour` kéo sáng giữ tỉ lệ kênh. Tham số `colour` ở `spcc`, `mw_split`;
+  cờ `colour` trong `sky.json`. Dự án cũ không có nên giữ ảnh cũ. Đã xem M31 Dwarf, Orion A7, M42 D600, D4, pano 20 mm.
+- Pano + stack (nhiều ảnh mỗi hướng) CHƯA làm: khi xoay mất trên khoảng 10 giây thì tách lượt sai. Bộ để thử: 17 hướng × 4 DNG 20 mm.
+
+## Bỏ chọn Kiểu ảnh cho ảnh DSO (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+
+- Chủ dự án: kiểu nền sáng và thiên hà không dùng được. Giao diện chỉ còn `clean`; `nebula` và `galaxy` còn trong `presets.py` để dự án cũ
+  và ảnh đã duyệt không đổi, dòng lệnh `--preset` vẫn nhận.
+- VERIFIED: `gate/run_gate.py` đạt, M31 và Orion lệch 0. `gate/gui_look.py` đạt; đã xem ảnh chụp trang Nhập ảnh và Hoàn thiện.
+- Đã xem M31 (dữ liệu gate) ở kiểu `clean` trên bản xem trước. PENDING: chưa chạy trọn một dự án thiên hà mới.
 
 ## Hoàn thiện ảnh DSO: chọn lớp giữ ảnh tổng quan (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
 
