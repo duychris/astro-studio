@@ -55,6 +55,29 @@ Chủ dự án đã đồng ý giao Gemini làm. Làm trong worktree này, nhán
 - Cập nhật `docs/design-v0.2.md` nếu quy ước đổi, `docs/CHANGELOG.md`, và ghi kết quả ngay dưới mục này theo VERIFIED / PENDING, kèm chỗ để ảnh chụp.
 - **Không push, không gộp `main`, không dựng bộ cài.** Xong thì dừng, chờ Claude rà và chủ dự án duyệt.
 
+### Kết quả thực hiện đợt 1 (Gemini, 2026-12-23, nhánh `feat/giao-dien-dot1`, đã commit riêng từng nhóm — CHƯA push/gộp)
+
+- **Các commit đã làm (chỉ sửa GUI & gate/docs, không đụng engine hay `version`):**
+  1. `2e04b70` `[Gemini] Gộp thanh đáy Hoàn thiện và Kiểm tra khung, thêm nút Làm lại` — bỏ `with_footer` trùng lặp, dùng một thanh `#footer` duy nhất (`self.n_bar`) cho cả nút thao tác lẫn `Tiếp: …`; thêm nút `Làm lại` gọi `redo()` cạnh `Hoàn tác` ở mọi trang Hoàn thiện (DSO, Dải Ngân Hà, pano, vệt sao).
+  2. `1e00bef` `[Gemini] Tối đa một nút xanh mỗi màn, ẩn Dừng/Chạy tất cả khi chưa mở dự án` — sửa luật `_show_next` đảm bảo tối đa 1 nút `#primary` trên mọi trang và mọi trạng thái (kể cả trang Hoàn thiện khi còn bước chưa chạy hoặc chưa sẵn sàng, Kiểm tra khung `pano_align`, trang Chạy, trang Xuất ảnh); ẩn `Dừng / Chạy tất cả` khi chưa mở dự án.
+  3. `747ef1b` `[Gemini] Bo góc hàng nút phân đoạn trong khung tối, nới khoảng cho dấu chấm` — bọc `seg()` trong `#segTrack` nền tối `#181818` bo góc `7 px`, nút `#seg` bo `5 px`, nới padding và chia tỉ lệ theo phông đậm để dấu chấm `•` không dính chữ hay viền (cả 5 lớp DSO lẫn 6 vùng `mw_layers`).
+  4. `3d8a92d` `[Gemini] Histogram thêm Log/Tuyến tính, ẩn histogram và thanh xem khi chưa có ảnh` + `8894cc0` (nới đủ bề rộng cho nút `Tuyến tính` không bị cắt chữ và thêm `gate/gui_dot1.py`) — thêm `Log | Tuyến tính` ngay cạnh dải histogram dưới ảnh (lưu qua `QSettings`), ẩn `view_bar` và `hist_bar` khi chưa có ảnh (và ẩn `hist_bar` khi `hist=False`).
+  5. `784fee7` `[Gemini] Hiện toạ độ X, Y và R G B (xem trước 8 bit) dưới con trỏ` — `ImageViewer.hovered` đọc điểm ảnh dưới con trỏ (hỗ trợ chia Trước/sau và phím `\`), hiện `{x}, {y} · R {r} G {g} B {b} (xem trước 8 bit)` / `(8-bit preview)` trên thanh dưới ảnh kèm tooltip giải thích.
+  6. Commit tài liệu: cập nhật `docs/design-v0.2.md`, `docs/CHANGELOG.md`, `docs/HANDOFF.md`.
+
+- **VERIFIED:**
+  - `gate/run_gate.py`: `all passed` (M31 lệch `0/65535`, Orion lệch `0/65535`).
+  - `gate/i18n_check.py`: `767 window texts, 198 engine texts`, `ok` (đã chạy cả không tham số lẫn trên `m42`, `pano`, `vetsao` — không sót chữ Việt, không cắt chữ nút).
+  - `gate/gui_dot1.py` (offscreen, mock `MainWindow.start_run`, chạy trên bản sao tạm viết lại đường dẫn nên không mở `Pictures` và không sửa dự án nguồn): `all ok` (43/43 mục đạt cho cả `vi` và `en`), kiểm đủ: màn chào ẩn `Dừng/Chạy tất cả/view_bar/hist_bar/footer`, DSO (`m42` dùng linear/starless từ `ASTRO_GATE_DATA` Orion), pano (`pano_finish` + Kiểm tra khung), vệt sao (`vetsao`), `mw_layers` bật cả 6 dấu chấm `•` cùng lúc, `pano_align` Kiểm tra khung, undo/redo, tối đa 1 nút xanh ở mọi trang/trạng thái, `Log | Tuyến tính`, soi `X, Y · R G B (xem trước 8 bit)`.
+  - Đã mở xem trực tiếp từng ảnh chụp ở cả `1440×900` và `1100×680`, cả tiếng Việt lẫn tiếng Anh, tại:
+    - `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/anh-gemini/vi`
+    - `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/anh-gemini/en`
+    (gồm `01_welcome`, `02_dso_finish_log`, `02_dso_finish_lin`, `03_pano_qc`, `03_pano_finish`, `04_vetsao_finish`, `05_mw_layers_6dots`, `06_pano_framing`).
+- **PENDING:**
+  - Chưa bấm thử tay trên cửa sổ Windows thật (ảnh chụp chạy offscreen với phông `Segoe UI` và mô phỏng `QMouseEvent` để tránh làm phiền màn hình và tránh chạy stack ngoài ý muốn).
+  - Màn `mw_layers` (6 vùng) và Kiểm tra khung `pano_align` mới kiểm trên bản dựng giả lập tối thiểu vì 3 bản sao trong `scratchpad/du-an` dùng `pano_finish` cũ; chưa thử trên dự án `pano_align` thật có ảnh RAW.
+  - Chờ Claude rà soát và chủ dự án duyệt trước khi gộp/push hoặc dựng bộ cài.
+
 ## Góp ý app & bản mẫu giao diện mới (Gemini, 2026-12-23, nhánh feat/mw-mau-that, CHƯA sửa code — chờ Claude duyệt)
 
 - Mục đích: Chủ dự án nhờ góp ý tổng thể app + giao diện và dựng bản mẫu giao diện hiện đại để xem thử; yêu cầu lưu bàn giao cho Claude rà soát và chốt phương án trước khi sửa code thật.

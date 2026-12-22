@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 (Gemini, nâng giao diện đợt 1)
+
+- Gộp thanh đáy ở trang Hoàn thiện (DSO, Dải Ngân Hà, pano, vệt sao) và trang Kiểm tra khung (pano) còn một thanh duy nhất, vẫn giữ nút `Tiếp: …` sang bước sau; thêm nút `Làm lại` cạnh `Hoàn tác`.
+- Mỗi màn tối đa một nút xanh: ở trang Hoàn thiện / Kiểm tra khung pano / Xuất ảnh khi nút hành động của trang đang bật thì `Chạy tất cả` trên thanh đầu về nút thường; ẩn cặp `Dừng / Chạy tất cả` khi chưa mở dự án.
+- Hàng nút phân đoạn (`QPushButton#seg`): bo góc, nằm trong khung tối (`#segTrack`), nới khoảng để dấu chấm `•` không dính mép chữ hay viền (kể cả hàng 6 vùng của `mw_layers`).
+- Histogram RGB giữ nguyên dưới ảnh, thêm công tắc `Log | Tuyến tính` (nhớ lựa chọn); ẩn thanh xem và histogram khi chưa có ảnh.
+- Hiện `X, Y · R G B (xem trước 8 bit)` dưới con trỏ chuột ngay trên thanh dưới ảnh (đọc từ ảnh xem trước 8 bit, có hỗ trợ chia Trước/sau và phím `\`).
+
 ## 2026-12-23 (Claude và Gemini, sửa lỗi engine qua đêm)
 
 - Sửa: thư mục dự án có dấu tiếng Việt làm mất ảnh xuất mà không báo; Dwarf 3 dừng khi thiếu ảnh hiệu chuẩn; san nền lật ngược ở ảnh có viền đen.
