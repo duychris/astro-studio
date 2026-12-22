@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 (Gemini, tách `gui/app.py` — giao diện đợt 2)
+
+- Tách `astrostudio/gui/app.py` (4.295 dòng) thành `gui/common.py` (353 dòng), 7 mixin theo trang trong `gui/pages/` (`project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`) và khung cửa sổ `gui/app.py` (824 dòng); mọi tệp đều dưới 1.000 dòng, không đổi hành vi hay giao diện.
+- Giữ nguyên toàn bộ tên mà `gate/`, `cli.py`, `setup/` nhập từ `astrostudio.gui.app`, đồng thời đảm bảo các tên bị gate gán đè (`QSettings`, `QFile`, `remember_project`, `recent_projects`, `MainWindow.start_run`) có hiệu lực ở mọi trang sau khi tách.
+- Cập nhật `gate/i18n_check.py` quét đệ quy thư mục `astrostudio/gui/` (`rglob('*.py')`) và thêm `gate/gui_dot2.py` kiểm cấu trúc, xuất tên, gán đè, đóng gói và đối chiếu từng pixel (28/28 ảnh trước/sau tách giống hệt 0 pixel lệch).
+
 ## 2026-12-23 (Gemini, nâng giao diện đợt 1)
 
 - Gộp thanh đáy ở trang Hoàn thiện (DSO, Dải Ngân Hà, pano, vệt sao) và trang Kiểm tra khung (pano) còn một thanh duy nhất, vẫn giữ nút `Tiếp: …` sang bước sau; thêm nút `Làm lại` cạnh `Hoàn tác`.

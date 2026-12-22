@@ -1,0 +1,984 @@
+"""Import page: open stacked image(s) or scan a folder of camera/Dwarf/Seestar RAW frames."""
+import re
+from pathlib import Path
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QImage, QTransform
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout,
+                             QHeaderView, QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from ... import presets, scan
+from ...project import Project
+from ..common import (BadFrames, Worker, _dur, _fits_thumb, _plain_error, _solve_state, label, page, seg, settings)
+from ..i18n import engine_text, tr
+from ..widgets import to_qimage
+from .finish import MW_NAME
+
+
+class ImportPageMixin:
+    IMPORT_HELP = (tr('Ảnh FITS hoặc TIFF đã stack sẵn (từ Siril, DSS, PixInsight…), hoặc một file RAW đơn của máy ảnh. App bỏ qua bước stack, bắt đầu từ gỡ nền. Chọn nhiều FITS, khác máy hay khác đêm cũng được, thì app ghép chúng theo vị trí sao. File gốc không bị sửa.'),
+                   tr('Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được nhận tự động; app nhận sai '
+                   'thì đổi loại của nhóm đó. Dwarf 3 và Seestar cũng dùng được.'))
+
+    def _p_import(self):
+        sc, v = page(tr('Nhập ảnh'))
+        mode = int(settings().value('import_mode', 1) or 0)
+        self.i_mode_box, self.i_mode = seg([tr('Mở ảnh'), 'Stack'], checked=1 if mode != 0 else 0)
+        for i, (b, tip) in enumerate(zip(self.i_mode.buttons(), (tr('Mở một ảnh (FITS, TIFF, RAW) hoặc ghép nhiều FITS'),
+                                                                  tr('Stack thư mục ảnh thô')))):
+            b.setToolTip(tip)
+            b.setAccessibleName(tip)
+            b.setMinimumHeight(32)
+            self.i_mode_box.layout().setStretch(i, 1)          # equal-width segments across the panel
+        self.i_mode.idClicked.connect(self._set_import_mode)
+        v.addWidget(self.i_mode_box)
+        self.i_now = label('', 'caption', wrap=True)
+        v.insertWidget(1, self.i_now)
+        self.i_help = label('', 'secondary', wrap=True)
+        v.addWidget(self.i_help)
+        row = QHBoxLayout()
+        self.i_path = QLineEdit()
+        self.i_path.setAcceptDrops(False)       # a dropped file or folder goes to the window's own handler
+        self.i_path.returnPressed.connect(self._scan)
+        row.addWidget(self.i_path, 1)
+        b = QPushButton(tr('Chọn…'))
+        b.clicked.connect(self._pick_import)
+        row.addWidget(b)
+        v.addLayout(row)
+        self.b_scan = QPushButton(tr('Quét'))
+        self.b_scan.clicked.connect(self._scan)
+        v.addWidget(self.b_scan, 0, Qt.AlignmentFlag.AlignLeft)
+        self.i_status = label('', 'secondary', wrap=True)
+        v.addWidget(self.i_status)
+        self.i_table = QTableWidget(0, 4)
+        self.i_table.verticalHeader().hide()
+        self.i_table.setMinimumHeight(180)
+        self.i_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.i_table.itemChanged.connect(lambda *_: self._update_estimate())
+        v.addWidget(self.i_table)
+        self.i_est = label('', 'caption', wrap=True)
+        v.addWidget(self.i_est)
+        self.i_pano = QCheckBox(tr('Ghép pano Dải Ngân Hà'))
+        self.i_pano.setToolTip(tr('Máy đặt trên chân cố định, xoay dần giữa các khung. App ghép trời theo vị trí sao, '
+                               'ghép đất theo giờ chụp.'))
+        self.i_pano.toggled.connect(self._pano_toggled)
+        self.i_pano.hide()
+        v.addWidget(self.i_pano)
+        self.i_pano_help = label('', 'caption', wrap=True)
+        self.i_pano_help.hide()
+        v.addWidget(self.i_pano_help)
+        self.i_trails = QCheckBox(tr('Ghép vệt sao'))
+        self.i_trails.setToolTip(tr('Nhiều ảnh chụp liên tục, máy đứng yên một hướng. App nối đường đi của các ngôi sao thành vệt dài.'))
+        self.i_trails.toggled.connect(self._trails_toggled)
+        self.i_trails.hide()
+        v.addWidget(self.i_trails)
+        self.i_trails_help = label(tr('Nối các ảnh Light theo giờ chụp, càng nhiều ảnh vệt càng dài. Dark và flat có thì dùng, không bắt buộc.'),
+                                   'caption', wrap=True)
+        self.i_trails_help.hide()
+        v.addWidget(self.i_trails_help)
+        self.i_run_lbl = label(tr('Chuỗi ảnh'), 'secondary')
+        self.i_run = QComboBox()
+        self.i_run.setAccessibleName(tr('Chuỗi ảnh'))
+        self.i_run.setToolTip(tr('App tách các đoạn chụp liên tục: giữa hai đoạn có thể máy đã xoay hướng khác, ghép chung sẽ hỏng.'))
+        self.i_run.currentIndexChanged.connect(lambda _: self._update_estimate())
+        for x in (self.i_run_lbl, self.i_run):
+            x.hide()
+            v.addWidget(x)
+        self._runs = (None, [])
+        self.i_clean = QCheckBox(tr('Xoá vệt vệ tinh, máy bay'))
+        self.i_clean.setChecked(True)
+        self.i_clean.hide()
+        v.addWidget(self.i_clean)
+        self.i_mosaic = QCheckBox(tr('Ghép mosaic'))
+        self.i_mosaic.setToolTip(tr('Ảnh chụp nhiều ô trời cạnh nhau. App chia ảnh theo ô, stack từng ô rồi ghép thành một ảnh lớn.'))
+        self.i_mosaic.clicked.connect(self._mosaic_clicked)
+        self.i_mosaic.hide()
+        v.addWidget(self.i_mosaic)
+        self.i_mosaic_help = label('', 'caption', wrap=True)
+        self.i_mosaic_help.hide()
+        v.addWidget(self.i_mosaic_help)
+        self._mosaic_seen = None
+        self._mosaic_busy = False
+        self.i_bad = BadFrames()
+        self.i_bad.help.setText(tr('Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, ví dụ đèn rọi vào ống kính. '
+                                'Bấm vào một ảnh để xem, tích để bỏ khỏi stack.'))
+        self.i_bad.looked.connect(self._show_bad)
+        v.addWidget(self.i_bad)
+        self.i_failed = QCheckBox(tr('Dùng cả khung Dwarf đánh dấu "failed" (app tự loại khung mờ)'))
+        self.i_failed.setChecked(True)
+        self.i_failed.hide()
+        v.addWidget(self.i_failed)
+        self.b_more = QPushButton(tr('Thêm ảnh để ghép…'))
+        self.b_more.setToolTip(tr('Ghép thêm ảnh đã stack từ máy, ống kính hay đêm chụp khác'))
+        self.b_more.clicked.connect(self._add_stacks)
+        self.b_more.hide()
+        v.addWidget(self.b_more, 0, Qt.AlignmentFlag.AlignLeft)
+        # --- stacks from any camera / night, matched by plate solve
+        self.i_stk = QWidget()
+        sv = QVBoxLayout(self.i_stk)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.setSpacing(12)
+        sv.addWidget(label(tr('App định vị sao cho từng ảnh, đặt tất cả lên cùng một lưới pixel, rồi cân độ sáng và màu '
+                           'theo các ngôi sao chung. Máy, ống kính hay đêm chụp khác nhau đều được.'), 'secondary',
+                           wrap=True))
+        row = QHBoxLayout()
+        b = QPushButton(tr('Thêm ảnh…'))
+        b.clicked.connect(self._add_stacks)
+        row.addWidget(b)
+        self.b_stk_remove = QPushButton(tr('Bỏ ảnh đang chọn'))
+        self.b_stk_remove.clicked.connect(self._remove_stacks)
+        row.addWidget(self.b_stk_remove)
+        row.addStretch()
+        sv.addLayout(row)
+        self.s_table = QTableWidget(0, 4)
+        self.s_table.setHorizontalHeaderLabels([tr('Ảnh'), tr('Máy'), tr('Tỉ lệ'), tr('Định vị sao')])
+        self.s_table.verticalHeader().hide()
+        self.s_table.setMinimumHeight(180)
+        self.s_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.s_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.s_table.itemSelectionChanged.connect(self._stack_selected)
+        sv.addWidget(self.s_table)
+        self.s_status = label('', 'caption', wrap=True)
+        sv.addWidget(self.s_status)
+        sg = QGridLayout()
+        sg.setHorizontalSpacing(8)
+        sg.setVerticalSpacing(8)
+        sg.addWidget(label(tr('Khung ảnh theo:')), 0, 0)
+        self.s_ref = QComboBox()
+        self.s_ref.setAccessibleName(tr('Ảnh mốc'))
+        sg.addWidget(self.s_ref, 0, 1)
+        sg.addWidget(label(tr('Kiểu ghép:')), 1, 0)
+        self.s_frame_box, self.s_frame = seg([tr('Tự động'), tr('Ảnh mốc'), 'Mosaic'])
+        sg.addWidget(self.s_frame_box, 1, 1, Qt.AlignmentFlag.AlignLeft)
+        sg.addWidget(label(tr('Tự động: các ảnh chụp những ô trời cạnh nhau thì ghép mosaic, chụp cùng một vùng thì '
+                           'gộp theo ảnh mốc. Ảnh mốc: giữ đúng khung và độ phân giải của ảnh mốc. Mosaic: khung '
+                           'mở rộng để chứa mọi ô. Độ sáng và màu luôn lấy theo ảnh mốc.'), 'caption', wrap=True), 2, 1)
+        sg.setColumnStretch(1, 1)
+        sv.addLayout(sg)
+        self.i_stk.hide()
+        v.addWidget(self.i_stk)
+        self.s_infos = []
+        # --- shared
+        g = QGridLayout()
+        g.setHorizontalSpacing(8)
+        g.setVerticalSpacing(8)
+        self.i_target_lbl = label(tr('Đối tượng:'))
+        g.addWidget(self.i_target_lbl, 0, 0)
+        self.i_target = QLineEdit()
+        self.i_target.setPlaceholderText(tr('vd. M42, Andromeda, NGC 7000'))
+        self.i_target.textChanged.connect(self._target_changed)
+        g.addWidget(self.i_target, 0, 1)
+        self.i_target_hint = label('', 'caption', wrap=True)
+        g.addWidget(self.i_target_hint, 1, 1)
+        self.i_pix_label = label(tr('Kích thước pixel:'))
+        g.addWidget(self.i_pix_label, 2, 0)
+        self.i_pix = QDoubleSpinBox()
+        self.i_pix.setRange(0, 20)
+        self.i_pix.setDecimals(2)
+        self.i_pix.setSuffix(' µm')
+        self.i_pix.setSpecialValueText(tr('chưa biết'))
+        self.i_pix.setToolTip(tr('Dùng để định vị sao. App tự điền với máy ảnh phổ biến.'))
+        g.addWidget(self.i_pix, 2, 1)
+        self.i_focal_lbl = label(tr('Tiêu cự:'))
+        g.addWidget(self.i_focal_lbl, 3, 0)
+        self.i_focal = QDoubleSpinBox()
+        self.i_focal.setRange(0, 5000)
+        self.i_focal.setDecimals(0)
+        self.i_focal.setSuffix(' mm')
+        self.i_focal.setSpecialValueText(tr('chưa biết'))
+        self.i_focal.setToolTip(tr('Tiêu cự ống kính hoặc kính thiên văn. Không biết thì để trống: app tìm theo hình sao (riêng ghép pano thì cần điền).'))
+        g.addWidget(self.i_focal, 3, 1)
+        self.i_preset_lbl = label(tr('Loại ảnh:'))
+        g.addWidget(self.i_preset_lbl, 4, 0)
+        self.i_preset = QComboBox()
+        self.i_preset.addItem(tr('Tinh vân, thiên hà'))          # _offer_mw adds the other one; alone it is not shown
+        self._galaxy = False
+        self.i_preset.currentIndexChanged.connect(lambda *_: self._stacks_ui())
+        g.addWidget(self.i_preset, 4, 1)
+        self.i_mw_hint = label(tr('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
+                               'Không biết tiêu cự thì để trống.'), 'caption', wrap=True)
+        g.addWidget(self.i_mw_hint, 5, 1)
+        g.addWidget(label(tr('Lưu dự án tại:')), 6, 0)
+        self.i_dest = QLineEdit()
+        g.addWidget(self.i_dest, 6, 1)
+        v.addLayout(g)
+        self.b_create = QPushButton(tr('Tạo dự án'))
+        self.b_create.setObjectName('primary')
+        self.b_create.setEnabled(False)
+        self.b_create.clicked.connect(self._create_project)
+        v.addWidget(self.b_create, 0, Qt.AlignmentFlag.AlignLeft)
+        v.addStretch()
+        self._set_import_mode(self.i_mode.checkedId(), rescan=False)
+        return sc
+
+    def _opening(self):
+        return self.i_mode.checkedId() == 0
+
+    def _set_import_mode(self, i, rescan=True):
+        """'Mở ảnh' (0): one stacked FITS file, or several matched by plate solve. 'Stack' (1): a folder of raw frames."""
+        settings().setValue('import_mode', i)
+        self.i_mode.button(i).setChecked(True)
+        opening = i == 0
+        self.i_help.setText(self.IMPORT_HELP[i])
+        self.i_path.setPlaceholderText(tr('File ảnh: FITS, TIFF hoặc RAW…') if opening else tr('Thư mục ảnh…'))
+        self.b_scan.setText(tr('Mở') if opening else tr('Quét'))
+        self.i_table.hide()                     # nothing to list before a scan
+        self.scan_result = None
+        self.s_infos = []
+        self._refresh_stacks()
+        self._import_view = None
+        self.i_table.setRowCount(0)
+        self.i_status.setText('')
+        self.i_est.setText('')
+        self.i_failed.hide()
+        self.b_create.setEnabled(False)
+        self._stacks_ui()
+        if self.rail.current == 1:
+            self.refresh_step(1)
+        if rescan and self.i_path.text().strip():
+            self._scan()
+
+    def _many(self):
+        """'Mở ảnh' with two or more stacked images: they are combined by plate solve."""
+        return self._opening() and len(self.s_infos) > 1
+
+    def _stacks_ui(self):
+        many, opening = self._many(), self._opening()
+        self.i_stk.setVisible(many)
+        f = ((self.scan_result or {}).get('file') or {}).get('file', '')
+        self.b_more.setVisible(opening and not many and Path(f).suffix.lower() in scan.FITS_EXT)   # combine reads FITS
+        self.i_status.setVisible(not many)
+        r = self.scan_result or {}
+        camera_set = not opening and r.get('kind') == 'camera'
+        pano, trails_on = self._pano_import(), self._trails_import()
+        self._offer_mw((opening and not many and r.get('kind') == 'linear') or (camera_set and not pano and not trails_on))
+        mw = self._mw_import()
+        self.i_mw_hint.setVisible(mw)
+        self.i_mw_hint.setText(tr('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
+                               'Không biết tiêu cự thì để trống.') if opening else
+                               tr('Cho các ảnh RAW chụp góc rộng có cả trời và đất, chụp cùng một hướng. App stack theo sao, '
+                               'tách trời và đất rồi chỉnh riêng từng phần. Nhiều hướng ghép lại thì tích Ghép pano.'))
+        if r.get('status_mw'):
+            self.i_status.setText(r['status_mw' if mw else 'status'])
+        self.i_pano.setVisible(camera_set)
+        self.i_pano_help.setVisible(pano)
+        self.i_trails.setVisible(camera_set)
+        self.i_trails_help.setVisible(trails_on)
+        self.i_clean.setVisible(trails_on)
+        for x in (self.i_run_lbl, self.i_run):
+            x.setVisible(trails_on and self.i_run.count() > 0)
+        many_ok = not opening and r.get('kind') in ('camera', 'seestar') and not pano and not mw and not trails_on
+        self.i_mosaic.setVisible(many_ok)
+        self.i_mosaic_help.setVisible(many_ok and bool(self.i_mosaic_help.text()))
+        self.i_bad.setVisible(many_ok and self.i_bad.list.count() > 0)
+        # a pano needs no object; pixel size and focal length are asked only when the frames do not tell
+        for x in (self.i_target_lbl, self.i_target, self.i_target_hint):
+            x.setVisible(not pano and not mw and not trails_on)
+        for x in (self.i_preset_lbl, self.i_preset):
+            x.setVisible(not pano and not trails_on and self.i_preset.count() > 1)
+        no_focal = pano and not all(gr.get('focal') for gr in r['groups'])
+        pix = not many and not trails_on and not (pano and r.get('pixel_known'))   # each stack carries its own scale in the FITS header
+        self.i_pix_label.setVisible(pix)
+        self.i_pix.setVisible(pix)
+        self.i_focal_lbl.setVisible(opening and not many or no_focal)
+        self.i_focal.setVisible(opening and not many or no_focal)
+
+    def _offer_mw(self, on):
+        """the second choice of 'Loại ảnh' is for one opened picture or one set of camera RAW frames (not a pano)"""
+        box = self.i_preset
+        if on == (box.count() > 1):
+            return
+        box.blockSignals(True)
+        if on:
+            box.addItem(MW_NAME)
+        else:
+            box.setCurrentIndex(0)
+            box.removeItem(1)
+        box.blockSignals(False)
+
+    def _mw_import(self):
+        return self.i_preset.currentIndex() == 1
+
+    def _galaxy_ha(self, pipeline):
+        """a galaxy: its Ha is told from the light around it, not from the star colour (yellow core)"""
+        for s in pipeline:
+            if self._galaxy and s['stage'] == 'finish':
+                s['params']['ha_local'] = True
+
+    def _look_for_bad(self, r):
+        """after a scan, behind the mosaic check: frames spoilt by a lamp or a lit band. Creating the project need not wait:
+        the stack step looks too and the frame check page shows it"""
+        from ... import badframes
+        self.i_bad.fill([])
+        if r.get('kind') not in ('camera', 'seestar') or r.get('pano') or self._mw_import():
+            return
+        lights = [g for g in r['groups'] if g['role'] == 'light']
+        if any(0 < (g.get('focal') or 0) <= scan.PANO_FOCAL for g in lights):
+            return
+        w = Worker(badframes.check, [f for g in lights for f in g['files']])
+        w.done.connect(lambda bad, r=r: self._bad_found(r, bad))
+        w.failed.connect(lambda _e: None)                      # only advice: the import goes on without it
+        self._keep(w)
+
+    def _bad_found(self, r, bad):
+        if r is self.scan_result:
+            self.i_bad.fill(bad)
+            self._stacks_ui()
+
+    def _show_bad(self, bad):
+        from ... import badframes
+        try:
+            rgb = badframes.picture(bad)
+        except Exception:  # noqa: BLE001 - the file is gone or the disk is unplugged
+            rgb = None
+        name = Path(bad['file']).name
+        self._show(to_qimage(rgb / 255.0) if rgb is not None else None,
+                   tr('{name} (kéo sáng để xem{p1})').format(name=name, p1=tr(", khung cam là chỗ nghi hỏng") if bad.get("box") else "") if rgb is not None
+                   else tr('{name}: không mở được ảnh này').format(name=name), hist=False)
+
+    def _look_for_mosaic(self, r):
+        """after a scan: do the lights show several fields? The answer ticks the box; it stays the user's to change"""
+        self._mosaic_seen, self._mosaic_busy = None, False
+        self.i_mosaic.setChecked(False)
+        self.i_mosaic_help.setText('')
+        self.i_bad.fill([])
+        if r.get('kind') not in ('camera', 'seestar') or r.get('pano') or self._mw_import():
+            return
+        self._mosaic_busy = True
+        self.i_mosaic_help.setText(tr('Đang xem ảnh chụp một hay nhiều ô trời…'))
+        self.b_create.setEnabled(False)
+        w = Worker(scan.find_mosaic, r['groups'], None, self.i_pix.value() or None)
+        w.done.connect(lambda m, r=r: self._mosaic_found(r, m))
+        w.failed.connect(lambda _e, r=r: self._mosaic_found(r, None))
+        self._keep(w)
+
+    def _mosaic_found(self, r, m):
+        if r is not self.scan_result:
+            return                                             # another folder was scanned meanwhile
+        self._mosaic_busy, self._mosaic_seen = False, m
+        self.b_create.setEnabled(True)
+        self.i_mosaic.setChecked(bool(m and m['mosaic']))
+        self._mosaic_text()
+        self._look_for_bad(r)                                  # one after the other: both read every frame
+
+    def _mosaic_clicked(self, _on):
+        self._mosaic_text()
+
+    def _mosaic_text(self):
+        m, on, n = self._mosaic_seen, self.i_mosaic.isChecked(), 0
+        n = len(m['fields']) if m else 0
+        t = ''
+        if m and m['mosaic']:
+            t = tr('App thấy {n} ô trời cạnh nhau').format(n=n) + (tr(' nên đã tự bật. Mỗi ô được stack riêng rồi ghép lại.') if on else
+                                                    tr('. Không ghép mosaic thì chỉ còn vùng trời của một ô.'))
+        elif m and m['unsure']:
+            t = (tr('Ảnh chụp {n} hướng khác nhau nhưng app chưa định vị được nên không tự bật. '
+                 'Nếu là các ô cạnh nhau thì tích vào đây.').format(n=n) if not on else
+                 tr('Ảnh chụp {n} hướng khác nhau. App stack từng hướng rồi ghép những ô định vị được.').format(n=n))
+        elif on:
+            t = tr('App xem lại từng ảnh lúc stack. Nếu mọi ảnh chụp cùng một ô thì stack như thường.')
+        if m and m['apart']:
+            t += (' ' if t else '') + (tr("Có {p0} ảnh chụp vùng trời khác hẳn: "
+                                       'nên tách ra thư mục riêng.').format(p0=sum(len(g['files']) for g in m['apart'])))
+        self.i_mosaic_help.setText(t)
+        self._stacks_ui()
+
+    def _mosaic_import(self):
+        return not self.i_mosaic.isHidden() and self.i_mosaic.isChecked()
+
+    def _pano_import(self):
+        """'Stack' with the pano box ticked on a set of camera RAW frames."""
+        return not self._opening() and (self.scan_result or {}).get('kind') == 'camera' and self.i_pano.isChecked()
+
+    def _trails_import(self):
+        """'Stack' with the star trail box ticked on a set of camera RAW frames."""
+        return not self._opening() and (self.scan_result or {}).get('kind') == 'camera' and self.i_trails.isChecked()
+
+    def _find_runs(self, lights):
+        """the runs of the frames marked as Light, the longest chosen; no list when there is only one"""
+        if self._runs[0] == lights:
+            return
+        runs = scan.trail_runs(lights)
+        self._runs = (list(lights), runs)
+        self.i_run.blockSignals(True)
+        self.i_run.clear()
+        if runs and len(runs[0]['files']) < len(lights):
+            for r in runs:
+                text = tr('{n} ảnh · {a} đến {b} · {s:g} giây').format(n=len(r['files']), a=f"{r['start']:%d/%m %H:%M}", b=f"{r['end']:%H:%M}", s=r['exp'])
+                self.i_run.addItem(text + (f" · {r['focal']:g} mm" if r['focal'] else ''))
+            self.i_run.addItem(tr('Tất cả {n} ảnh Light').format(n=len(lights)))
+        self.i_run.blockSignals(False)
+        for x in (self.i_run_lbl, self.i_run):
+            x.setVisible(self.i_run.count() > 0)
+
+    def _run_files(self, lights):
+        i = self.i_run.currentIndex()
+        return [f.replace('\\', '/') for f in self._runs[1][i]['files']] if self.i_run.count() and 0 <= i < len(self._runs[1]) else lights
+
+    def _trails_toggled(self, on):
+        r = self.scan_result or {}
+        if on:
+            if not self.i_pano.isChecked():
+                self._mw_before = self._mw_import()             # the kind of picture comes back when the box is cleared
+            self.i_pano.setChecked(False)
+        if r.get('kind') == 'camera':
+            self.i_status.setText(r['status_pano' if on else 'status'])
+        self._stacks_ui()
+        if not on and getattr(self, '_mw_before', False) and self.i_preset.count() > 1:
+            self.i_preset.setCurrentIndex(1)
+        self._update_estimate()
+
+    def _pano_toggled(self, on):
+        r = self.scan_result or {}
+        if on:
+            self.i_trails.setChecked(False)
+        if r.get('kind') == 'camera':
+            self.i_status.setText(r['status_pano' if on else 'status'])      # dark / flat advice is for stacking only
+        self.i_pano_help.setText((tr('App thấy các khung chụp nhiều hướng bằng ống góc rộng nên đã tự bật. ')
+                                  if r.get('pano') else '') + tr('Chỉ dùng các nhóm Light. Không cần dark, flat hay toạ độ GPS.'))
+        self._stacks_ui()
+        self._update_estimate()
+
+    def import_path(self, path):
+        """A dropped (or given) path: a file opens as one stacked image, a folder is scanned for stacking."""
+        p = Path(path)
+        self.rail.select(1)
+        self.i_path.setText(str(p))
+        self._set_import_mode(0 if p.is_file() and p.suffix.lower() in scan.OPEN_EXT else 1)
+
+    def _pick_import(self):
+        cur = Path(self.i_path.text().strip().strip('"') or Path.home())
+        start = str(cur.parent if cur.is_file() else cur)
+        if self._opening():
+            from ... import camera
+            pat = lambda exts: ' '.join('*' + e for e in exts)  # noqa: E731
+            files, _ = QFileDialog.getOpenFileNames(
+                self, tr('Chọn một ảnh, hoặc nhiều FITS để ghép'), start,
+                tr('Ảnh FITS, TIFF, RAW ({p0});;FITS ({p1});;TIFF ({p2});;'
+                'RAW máy ảnh ({p3})').format(p0=pat(scan.OPEN_EXT), p1=pat(scan.FITS_EXT), p2=pat(scan.TIFF_EXT), p3=pat(camera.RAW_EXT)))
+            fits_ = [f for f in files if Path(f).suffix.lower() in scan.FITS_EXT]
+            if len(fits_) > 1:                         # several stacks: combined by plate solve
+                self._open_many(fits_)
+                return
+            d = (fits_ or files or [''])[0]
+        else:
+            d = QFileDialog.getExistingDirectory(self, tr('Chọn thư mục ảnh'), start)
+        if d:
+            self.i_path.setText(str(Path(d)))
+            self._scan()
+
+    @staticmethod
+    def _open_job(path):
+        r = scan.open_image(path)
+        r['preview'] = scan.preview_rgb(r['file']['file'])
+        return r
+
+    # ---------- import: stacks from any camera / night
+    def _open_many(self, files):
+        self.i_path.setText(str(Path(files[0])))
+        self.s_infos = []
+        self.add_stack_files(files)
+
+    def _add_stacks(self):
+        have = [i['file'] for i in self.s_infos]
+        r = self.scan_result or {}
+        if not have and r.get('kind') == 'linear':
+            have = [r['file']['file']]                     # the image already open is the first of the set
+        start = str(Path(have[-1]).parent) if have else str(Path.home())
+        files, _ = QFileDialog.getOpenFileNames(self, tr('Chọn ảnh đã stack để ghép'), start,
+                                                tr('Ảnh FITS (*.fit *.fits *.fts *.FIT *.FITS *.FTS)'))
+        if files:
+            self.add_stack_files(([] if self.s_infos else have) + files)
+
+    def add_stack_files(self, files):
+        from ...stages_wcs import describe_stack
+        have = {i['file'] for i in self.s_infos}
+        bad = []
+        for f in files:
+            f = str(Path(f))
+            if f in have:
+                continue
+            try:
+                self.s_infos.append(describe_stack(f))
+            except Exception as e:  # noqa: BLE001 - shown to the user
+                bad.append(f'{Path(f).name} ({_plain_error(str(e))})')
+        self._refresh_stacks()
+        if bad:
+            self.s_status.setText(tr('Không đọc được: ') + '; '.join(bad))
+        if len(self.s_infos) < 2:                          # one readable image: open it on its own
+            keep = self.s_infos[0]['file'] if self.s_infos else self.i_path.text()
+            self.s_infos = []
+            self.i_path.setText(keep)
+            self._import_note = (tr('Không đọc được: ') + '; '.join(bad) + '. ') if bad else ''
+            self._set_import_mode(0)
+            return
+        self.scan_result = None
+        self._stacks_ui()
+        if self.s_infos:
+            if not self.i_target.text().strip():
+                obj = next((i['object'] for i in self.s_infos if i['object']), '')
+                if obj:
+                    self.i_target.setText(obj)
+            if not self.i_dest.text().strip() or Path(self.i_dest.text()).parent == Path.home() / 'Pictures' / 'AstroStudio':
+                tgt = re.sub(r'[^\w\-]', '', self.i_target.text().replace(' ', ''))
+                self.i_dest.setText(str(Path.home() / 'Pictures' / 'AstroStudio' / ((tgt or tr('Ghep')) + tr('_ghep'))))
+            self.s_table.selectRow(len(self.s_infos) - 1)
+
+    def _remove_stacks(self):
+        rows = sorted({i.row() for i in self.s_table.selectedIndexes()}, reverse=True)
+        for r in rows:
+            self.s_infos.pop(r)
+        if len(self.s_infos) < 2:                          # back to opening one image
+            keep = self.s_infos[0]['file'] if self.s_infos else ''
+            self.s_infos = []
+            self.i_path.setText(keep)
+            self._set_import_mode(0)
+            return
+        self._refresh_stacks()
+
+    def _refresh_stacks(self):
+        from ...stages_wcs import default_ref
+        t = self.s_table
+        t.setRowCount(0)
+        has_target = bool(self.i_target.text().strip())
+        for info in self.s_infos:
+            r = t.rowCount()
+            t.insertRow(r)
+            name = Path(info['file']).name
+            name = name if len(name) <= 34 else '…' + name[-33:]
+            sub = f"{info['width']}×{info['height']}" + (tr(" · {p0} khung").format(p0=info['frames']) if info['frames'] else '')
+            it = QTableWidgetItem(f'{name}\n{sub}')
+            it.setToolTip(info['file'])
+            t.setItem(r, 0, it)
+            t.setItem(r, 1, QTableWidgetItem(info['camera'] or '—'))
+            sc = info['scale']
+            t.setItem(r, 2, QTableWidgetItem('—' if not sc else f'{"" if info["solved"] else "~"}{sc:.2f}″/px'))
+            t.setItem(r, 3, QTableWidgetItem(_solve_state(info, has_target)))
+            t.setRowHeight(r, 44)
+        t.resizeColumnsToContents()
+        t.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        keep = self.s_ref.currentIndex()
+        self.s_ref.blockSignals(True)
+        self.s_ref.clear()
+        if self.s_infos:
+            auto = Path(self.s_infos[default_ref(self.s_infos)]['file']).name
+            self.s_ref.addItem(tr('Tự chọn: phủ rộng nhất ({auto})').format(auto=auto))
+            for info in self.s_infos:
+                self.s_ref.addItem(Path(info['file']).name)
+            self.s_ref.setCurrentIndex(keep if 0 <= keep < self.s_ref.count() else 0)
+        self.s_ref.blockSignals(False)
+        n = len(self.s_infos)
+        cams = sorted({i['camera'] for i in self.s_infos if i['camera']})
+        todo = sum(not i['solved'] for i in self.s_infos)
+        if not n:
+            self.s_status.setText('')
+        else:
+            parts = [tr('{n} ảnh').format(n=n), tr('{p0} máy ({p1})').format(p0=len(cams), p1=", ".join(cams)) if cams else '']
+            if todo:
+                parts.append(tr('{todo} ảnh chưa định vị sao: app tự định vị, vài giây mỗi ảnh').format(todo=todo))
+            seen = ''
+            if n > 1:
+                from ...mosaic import layout_of_stacks
+                lay = layout_of_stacks([i['file'] for i in self.s_infos])
+                if todo:
+                    seen = tr(' Định vị xong app mới biết các ảnh có phải mosaic không.')
+                elif lay['mosaic']:
+                    seen = tr(" Thấy {p0} ô trời cạnh nhau: app sẽ ghép mosaic.").format(p0=lay['fields'])
+                elif len(set(lay['field'])) == 1:
+                    seen = tr(' Các ảnh chụp cùng một vùng trời.')
+                if lay['apart']:
+                    seen += tr(" {p0} ảnh chụp vùng trời khác, không chạm các ảnh còn lại nên không ghép vào được.").format(p0=len(lay['apart']))
+            self.s_status.setText(' · '.join(p for p in parts if p) + '.' + seen)
+        self.b_stk_remove.setEnabled(n > 0)
+        if self._many():
+            self.b_create.setEnabled(True)
+
+    def _stack_selected(self):
+        rows = sorted({i.row() for i in self.s_table.selectedIndexes()})
+        if not rows or rows[0] >= len(self.s_infos):
+            self._show(None, self._import_hint())
+            return
+        f = self.s_infos[rows[0]]['file']
+        self._show(None, tr('Đang mở {p0}…').format(p0=Path(f).name))
+        w = Worker(_fits_thumb, f)
+        w.done.connect(lambda rgb, f=f: self._show(to_qimage(rgb), tr('{p0} (kéo sáng tự động, chưa xử lý)').format(p0=Path(f).name), rgb=rgb))
+        w.failed.connect(lambda m, f=f: self._show(None, tr('{p0}: không mở được ({m})').format(p0=Path(f).name, m=m)))
+        self._keep(w)
+
+    @staticmethod
+    def _no_flats(infos):
+        """camera stacks made without flats: their dark corners would show as a grid in a mosaic"""
+        try:
+            return all(scan.needs_flatten(scan.fits_info(i['file'])) for i in infos)
+        except Exception:  # noqa: BLE001 - only a refinement
+            return False
+
+    def _create_stacks_project(self):
+        from ... import camera
+        from ...stages_wcs import default_ref
+        infos, dest = self.s_infos, self.i_dest.text().strip()
+        if not infos:
+            self.s_status.setText(tr('Chọn ít nhất hai ảnh để ghép.'))
+            return
+        if not dest:
+            self.s_status.setText(tr('Chọn nơi lưu dự án.'))
+            return
+        if Path(dest, 'project.json').exists():
+            self.s_status.setText(tr('Thư mục này đã có dự án. Mở dự án đó, hoặc chọn thư mục khác.'))
+            return
+        target = self.i_target.text().strip()
+        ri = self.s_ref.currentIndex() - 1
+        ri = ri if 0 <= ri < len(infos) else default_ref(infos)
+        cam = infos[ri]['camera']
+        name = Path(dest).name
+        pl = presets.template('stacks', stacks=[i['file'].replace('\\', '/') for i in infos],
+                              meta={**({'target': target} if target else {}), **({'camera': cam} if cam else {})},
+                              sensor=camera.spcc_sensor(cam) if cam else None,
+                              align='wcs', frame=['auto', 'ref', 'mosaic'][max(0, self.s_frame.checkedId())], ref=ri,
+                              level_sky=self._no_flats(infos) or None)
+        self._galaxy_ha(pl)
+        pl[-1]['params']['name'] = name
+        try:
+            Project.create(dest, name, pl)
+        except Exception as e:  # noqa: BLE001
+            self.s_status.setText(tr('Không tạo được dự án: {e}').format(e=engine_text(str(e))))
+            return
+        self.open_project(dest)
+        self.rail.select(3)
+
+    def _scan(self):
+        path = self.i_path.text().strip().strip('"')
+        if not path or not Path(path).exists():
+            self.i_status.setText(tr('Không thấy file hay thư mục này. Kiểm tra lại đường dẫn.'))
+            return
+        opening = self._opening()
+        if self.s_infos:                                   # 'Mở' opens this one image again, on its own
+            self.s_infos = []
+            self._refresh_stacks()
+            self._stacks_ui()
+        self.i_status.setText(tr('Đang đọc ảnh…') if opening else tr('Đang quét…'))
+        self.b_scan.setEnabled(False)
+        w = Worker(self._open_job if opening else scan.scan, path)
+        w.done.connect(self._scan_done)
+        w.failed.connect(lambda m: (self.i_status.setText(m.split(': ', 1)[1] if m.startswith('ValueError: ')
+                                                          else tr('Không đọc được: {m}').format(m=m)), self.b_scan.setEnabled(True)))
+        self._keep(w)
+
+    def _role_box(self, role):
+        from ... import camera
+        cb = QComboBox()
+        for k in camera.ROLES:
+            cb.addItem(engine_text(camera.ROLE_VI[k]), k)
+        cb.setCurrentIndex(camera.ROLES.index(role))
+        cb.currentIndexChanged.connect(lambda *_: self._update_estimate())
+        cb.setAccessibleName(tr('Loại khung'))
+        self._wheel.protect(cb)
+        return cb
+
+    def _scan_done(self, r):
+        self.b_scan.setEnabled(True)
+        if (r['kind'] == 'linear') != self._opening():
+            return                       # the mode was switched while this ran
+        if r['kind'] == 'none' and r.get('stacks'):
+            # nothing to stack, but an already-stacked image is here: open that instead
+            f = r['stacks'][0]
+            self._import_note = tr('Thư mục không có ảnh thô để stack nên app chuyển sang Mở ảnh. ')
+            self.i_path.setText(f['file'])
+            self._set_import_mode(0)
+            return
+        self.scan_result = r
+        t = self.i_table
+        t.setVisible(r['kind'] in ('camera', 'seestar', 'dwarf'))
+        t.blockSignals(True)
+        t.clear()
+        t.setRowCount(0)
+        kind = r['kind']
+        self.i_failed.setVisible(kind == 'dwarf')
+        if kind in ('camera', 'seestar'):
+            t.setColumnCount(3)
+            t.setHorizontalHeaderLabels([tr('Loại'), tr('Nhóm'), 'Frame'])
+            for gr in r['groups']:
+                row = t.rowCount()
+                t.insertRow(row)
+                t.setCellWidget(row, 0, self._role_box(gr['role']))
+                exp = f"{gr['exp']:g}s" if gr['exp'] >= 1 or not gr['exp'] else f"1/{round(1 / gr['exp'])}s"
+                info = ' · '.join(x for x in (gr['camera'], exp, f"ISO {gr['iso']}" if gr['iso'] else '') if x)
+                fn = Path(gr['folder']).name
+                fn = fn if len(fn) <= 30 else '…' + fn[-29:]
+                it = QTableWidgetItem(f"{fn}\n{info}")
+                it.setToolTip(gr['folder'])
+                t.setItem(row, 1, it)
+                t.setItem(row, 2, QTableWidgetItem(str(gr['n'])))
+                t.setRowHeight(row, 44)
+            cams = sorted({gr['camera'] for gr in r['groups'] if gr['camera']})
+            roles = {}
+            for gr in r['groups']:
+                roles[gr['role']] = roles.get(gr['role'], 0) + gr['n']
+            parts = [f"{n} {k}" for k, n in roles.items() if k != 'skip']
+            self.i_status.setText(f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
+                                  + ('' if 'dark' in roles else tr(' Không có dark: app tự xoá điểm nóng.'))
+                                  + ('' if 'flat' in roles else tr(' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.'))
+                                  + (tr(" Bỏ qua {p0} ảnh đã stack ({p1}"
+                                     "{p2}); muốn xử lý ảnh đó thì chọn Mở ảnh.").format(p0=len(r['stacks']), p1=', '.join(s['name'] for s in r['stacks'][:2]), p2=', …' if len(r['stacks']) > 2 else '')
+                                     if r.get('stacks') else ''))
+            r['status'] = self.i_status.text()
+            r['status_pano'] = f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
+            from ... import camera
+            pix = camera.pixel_size(cams[0]) if cams else None
+            self.i_pix.setValue(pix or (2.9 if kind == 'seestar' else 0))
+            r['pixel_known'] = bool(pix)
+            self.i_focal.setValue(0)
+            self._mw_before = False
+            self.i_trails.setChecked(False)
+            self.i_pano.setChecked(bool(r.get('pano')))
+            self._pano_toggled(self.i_pano.isChecked())
+        elif kind == 'dwarf':
+            t.setColumnCount(6)
+            t.setHorizontalHeaderLabels([tr('Dùng'), tr('Phiên'), tr('Bộ lọc'), tr('Phơi / gain'), 'Frame', 'Dark · flat'])
+            cal = tr('Có thư mục hiệu chuẩn CALI_FRAME.') if r['calib'] else tr('Không thấy CALI_FRAME nên stack không có dark và flat.')
+            self.i_status.setText(tr("Dwarf 3: {p0} phiên. {cal}").format(p0=len(r['sessions']), cal=cal))
+            for s in r['sessions']:
+                row = t.rowCount()
+                t.insertRow(row)
+                chk = QTableWidgetItem()
+                use = s['camera'] == 'tele' and s['ok'] + s['failed'] >= 10
+                chk.setCheckState(Qt.CheckState.Checked if use else Qt.CheckState.Unchecked)
+                t.setItem(row, 0, chk)
+                txt = f"{s['target']} · {s['camera']}" + (f" · {s['temp'][0]}–{s['temp'][1]}°C" if s['temp'] else '')
+                t.setItem(row, 1, QTableWidgetItem(txt))
+                t.item(row, 1).setToolTip(s['folder'])
+                t.setItem(row, 2, QTableWidgetItem(s['filter']))
+                t.setItem(row, 3, QTableWidgetItem(f"{s['exp']:g}s · {s['gain']}"))
+                t.setItem(row, 4, QTableWidgetItem(f"{s['ok']} + {s['failed']} failed"))
+                t.setItem(row, 5, QTableWidgetItem((', '.join(s['darks']) + (f" · {s['flat']}" if s['flat'] else '')) or '—'))
+            self.i_pix.setValue(2.0)
+        elif kind == 'linear':
+            from ... import camera
+            f = r['file']
+            size = f"{f['width']} × {f['height']}" if f['width'] else ''
+            colour = tr('màu') if f['channels'] == 3 else tr('đơn sắc')
+            if f['type'] == 'raw':
+                exp = f"{f['exp']:g}s" if f['exp'] >= 1 or not f['exp'] else f"1/{round(1 / f['exp'])}s"
+                facts = [f['camera'], exp, f"ISO {f['iso']}" if f['iso'] else '', tr('một khung RAW, chưa stack')]
+            elif f['type'] == 'tiff':
+                facts = [size, f"TIFF {f['bits']}-bit", colour]
+            else:
+                facts = [size, colour, tr("{p0} khung").format(p0=f['frames']) if f['frames'] > 1 else '', f['camera'], f['program']]
+            msg = f"{self._import_note}{f['name']}: {' · '.join(x for x in facts if x)}."
+            r['status_mw'] = msg
+            self._import_note = ''
+            if f['type'] == 'raw':
+                msg += (tr(' Chỉ có một khung nên nhiều nhiễu hơn ảnh stack. Không có flat nên tối góc được xử lý ở '
+                        'bước San nền.'))
+            elif f['type'] == 'tiff':
+                msg += (tr(' Ảnh 8-bit thường là ảnh đã chỉnh xong: app còn kéo sáng thêm nên dễ cháy. Nên dùng TIFF '
+                        '16 hoặc 32-bit chưa kéo sáng.') if f['stretched'] else
+                        tr(' App coi file TIFF là ảnh tuyến tính (chưa kéo sáng).'))
+            elif f['cfa']:
+                msg += tr(' File còn ở dạng CFA (chưa debayer) nên ảnh sẽ ra đen trắng; nên stack lại từ ảnh thô.')
+            elif f['type'] == 'fits' and not f['stacked']:
+                msg += tr(' File không ghi số khung. Nếu đây chỉ là một khung thì nên dùng Stack.')
+            elif scan.needs_flatten(f):
+                msg += tr(' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở menu Xem → Màu & nền.')
+            pix = f['pixelsize'] or (camera.pixel_size(f['camera']) if f['camera'] else None)
+            if not (pix and f['focal']):
+                msg += (tr(' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới '
+                        'để bước định vị sao nhanh hơn.'))
+            r['status'] = msg
+            self.i_status.setText(msg)
+            self.i_pix.setValue(pix or 0)
+            self.i_focal.setValue(f['focal'] or 0)
+        else:
+            t.setColumnCount(1)
+            t.setHorizontalHeaderLabels(['—'])
+            self.i_status.setText(tr('Không thấy ảnh RAW, FITS, Dwarf hay Seestar trong thư mục này.'))
+        t.resizeColumnsToContents()
+        t.horizontalHeader().setSectionResizeMode(1 if t.columnCount() > 1 else 0, QHeaderView.ResizeMode.Stretch)
+        t.blockSignals(False)
+        self._show_import_preview(r)
+        tgt = r.get('target') or ''
+        self.i_target.setText(tgt)
+        self._target_changed(tgt)
+        src = Path(r['file']['file']) if kind == 'linear' else Path(self.i_path.text())
+        name = re.sub(r'[^\w\-]', '', (tgt or (src.stem if kind == 'linear' else src.name)).replace(' ', '')) or tr('Du_an')
+        self.i_dest.setText(str(Path.home() / 'Pictures' / 'AstroStudio' / name))
+        self.b_create.setEnabled(kind != 'none')
+        self._stacks_ui()
+        if kind == 'linear' and not tgt and 0 < (r['file']['focal'] or 0) <= scan.PANO_FOCAL and r['file']['channels'] == 3:
+            self.i_preset.setCurrentIndex(1)      # a wide lens and no object: most likely a landscape
+        lights = [g for g in r.get('groups') or [] if g.get('role') == 'light']
+        if kind == 'camera' and not tgt and not self._pano_import() and lights and \
+                all(0 < (g.get('focal') or 0) <= scan.PANO_FOCAL for g in lights):
+            self.i_preset.setCurrentIndex(1)
+        self._look_for_mosaic(r)
+        self._stacks_ui()
+        self._update_estimate()
+
+    def _import_hint(self):
+        return (tr('Kéo một file ảnh (FITS, TIFF, RAW), hoặc nhiều FITS để ghép, vào cửa sổ, hoặc bấm "Chọn…"') if self._opening()
+                else tr('Kéo thư mục ảnh vào cửa sổ, hoặc bấm "Chọn…"'))
+
+    def _show_import_preview(self, r):
+        """Centre view of the Import screen; kept so coming back to this step shows it again."""
+        from ... import camera
+        self._import_view = None
+        if r and r.get('kind') == 'linear':
+            f, pv = r['file'], r.get('preview')
+            how = {'raw': tr('ảnh xem trước nhúng của máy'), 'tiff': tr('ảnh gốc') if f['stretched'] else None}.get(f['type'])
+            self._import_view = (to_qimage(pv), tr("{p0} ({p1}, chưa xử lý)").format(p0=f['name'], p1=how or tr('xem nhanh, kéo sáng tự động')), pv) \
+                if pv is not None else (None, tr("{p0}: không có ảnh xem trước").format(p0=f['name']), None)
+        first = next((g['files'][0] for g in (r or {}).get('groups', []) if g['role'] == 'light'), None)
+        if first and r.get('kind') != 'dwarf':
+            jpg = camera.embedded_jpeg(first)
+            img = QImage.fromData(jpg) if jpg else None
+            turn = {3: 180, 6: 90, 8: 270}.get(camera.read_exif(first).get('orientation'))      # as the camera was held
+            if turn and img is not None and not img.isNull():
+                img = img.transformed(QTransform().rotate(turn))
+            self._import_view = (img, tr('Ảnh light đầu tiên: {p0} (ảnh xem trước của máy, chưa xử lý)').format(p0=Path(first).name), None) \
+                if img is not None and not img.isNull() else (None, tr('{p0}: không có ảnh xem trước nhúng').format(p0=Path(first).name), None)
+        if self._import_view:
+            self._show(self._import_view[0], self._import_view[1], rgb=self._import_view[2])
+        else:
+            self._show(None, self._import_hint())
+
+    def _target_changed(self, text):
+        from ... import camera
+        hit = camera.lookup(text.strip()) if text.strip() else None
+        self._galaxy = False
+        if hit:
+            self.i_target_hint.setText(f'✓ {hit[2]} · RA {hit[0]:.2f}°, Dec {hit[1]:+.2f}°')
+            self._galaxy = bool(re.match(r'^(M(31|33|51|63|64|65|66|74|77|81|82|83|101|104|106|108|109|110)|NGC\s?(891|253|4565|7331|2403))$',
+                                         hit[2].replace(' ', ''), re.I))
+            self.i_preset.setCurrentIndex(0)
+        elif text.strip():
+            self.i_target_hint.setText(tr('Không có trong danh mục Messier/NGC/IC. Vẫn chạy được: app tự dò vị trí theo các sao '
+                                       'trong ảnh.'))
+        else:
+            self.i_target_hint.setText(tr('Có thể để trống: app tự dò vị trí theo các sao trong ảnh.'))
+        for r, info in enumerate(getattr(self, 's_infos', [])):
+            it = self.s_table.item(r, 3)
+            if it:
+                it.setText(_solve_state(info, bool(text.strip())))
+
+    def _groups_with_roles(self):
+        r = self.scan_result or {}
+        out = []
+        for i, gr in enumerate(r.get('groups', [])):
+            cb = self.i_table.cellWidget(i, 0)
+            out.append({**gr, 'role': cb.currentData() if cb else gr['role']})
+        return out
+
+    def _chosen(self):
+        r = self.scan_result or {}
+        if r.get('kind') == 'dwarf':
+            rows = [i for i in range(self.i_table.rowCount())
+                    if self.i_table.item(i, 0) and self.i_table.item(i, 0).checkState() == Qt.CheckState.Checked]
+            return [r['sessions'][i] for i in rows]
+        return self._groups_with_roles()
+
+    def _update_estimate(self):
+        r = self.scan_result or {}
+        kind = r.get('kind')
+        if kind == 'dwarf':
+            ch = self._chosen()
+            if not ch:
+                self.i_est.setText(tr('Chưa chọn phiên nào.'))
+                return
+            e = scan.estimate(ch)
+            warn = tr(' Các phiên khác bộ lọc sẽ được stack riêng rồi ghép.') if len({s['filter'] for s in ch}) > 1 else ''
+        elif kind in ('camera', 'seestar'):
+            gs = self._groups_with_roles()
+            lights = [f for gr in gs if gr['role'] == 'light' for f in gr['files']]
+            if self._trails_import() and lights:
+                self._find_runs(lights)
+                e = scan.estimate_trails(self._run_files(lights))
+            else:
+                e = scan.estimate_pano(lights) if self._pano_import() and lights else scan.estimate_camera(gs)
+            if not e:
+                self.i_est.setText(tr('Chưa có nhóm nào là Light.'))
+                return
+            warn = ''
+        else:
+            self.i_est.setText('')
+            return
+        self.i_est.setText(tr("{p0} ảnh light · dữ liệu vào {p1:.1f} GB · cần trống tạm ~"
+                           "{p2} GB · ước tính {p3}.{warn}").format(p0=e['frames'], p1=e['input_gb'], p2=max(1, round(e['peak_gb'])), p3=_dur(e['minutes'] * 60), warn=warn))
+
+    def _create_project(self):
+        if self._many():
+            return self._create_stacks_project()
+        r = self.scan_result
+        dest = self.i_dest.text().strip()
+        if not r or not dest:
+            return
+        if Path(dest, 'project.json').exists():
+            self.i_status.setText(tr('Thư mục này đã có dự án. Mở dự án đó, hoặc chọn thư mục khác.'))
+            return
+        mw = self._mw_import()
+        target = self.i_target.text().strip()
+        pix = self.i_pix.value() or None
+        name = Path(dest).name
+        if mw and r['kind'] == 'linear':
+            f = r['file']
+            if f['channels'] != 3 and f['type'] != 'raw':
+                self.i_status.setText(tr('Ảnh đơn sắc không dùng được loại "{MW_NAME}". Chọn loại ảnh khác.').format(MW_NAME=MW_NAME))
+                return
+            meta = {k: v for k, v in (('pixelsize', pix), ('focal', self.i_focal.value() or None), ('camera', f['camera'])) if v}
+            pl = presets.template('milkyway', linear=f['file'].replace('\\', '/'), meta=meta)
+        elif r['kind'] == 'linear':
+            from ... import camera
+            f = r['file']
+            meta = {k: v for k, v in (('target', target), ('pixelsize', pix), ('focal', self.i_focal.value() or None),
+                                      ('camera', f['camera'])) if v}
+            pl = presets.template('linear', linear=f['file'].replace('\\', '/'), meta=meta,
+                                  sensor=camera.spcc_sensor(f['camera']) if f['camera'] else None)
+            if scan.needs_flatten(f):
+                presets.set_flatten(pl, True)   # same rule as the Stack path: a camera picture without flats
+        elif r['kind'] == 'dwarf':
+            ch = self._chosen()
+            if not ch:
+                self.i_status.setText(tr('Chọn ít nhất một phiên.'))
+                return
+            pl = presets.template('dwarf', sessions=[s['folder'].replace('\\', '/') for s in ch],
+                                  calib_dir=(r['calib'] or '').replace('\\', '/'))
+            pl[0]['params']['include_failed'] = self.i_failed.isChecked()
+            pl[0]['params']['ref_filter'] = 'Astro' if any('astro' in s['filter'].lower() for s in ch) else ch[0]['filter']
+            if not r['calib']:
+                pl[0]['params'].pop('calib_dir')
+        else:
+            by = {}
+            for gr in self._groups_with_roles():
+                by.setdefault(gr['role'], []).extend(f.replace('\\', '/') for f in gr['files'])
+            if not by.get('light'):
+                self.i_status.setText(tr('Cần ít nhất một nhóm là Light.'))
+                return
+            if self._pano_import():
+                if not self.i_focal.isHidden() and not self.i_focal.value():
+                    self.i_status.setText(tr('Ảnh không ghi tiêu cự. Điền tiêu cự ống kính ở ô bên dưới để app định vị sao.'))
+                    return
+                pl = presets.template('pano', lights=by['light'], pixelsize=None if r.get('pixel_known') else pix,
+                                      focal=self.i_focal.value() if not self.i_focal.isHidden() else None)
+            elif self._trails_import():
+                by['light'] = self._run_files(by['light'])
+                if len(by['light']) < 5:
+                    self.i_status.setText(tr('Vệt sao cần ít nhất 5 ảnh chụp liên tục.'))
+                    return
+                pl = presets.template('trails', lights=by['light'], darks=by.get('dark'), flats=by.get('flat'),
+                                      clean=self.i_clean.isChecked())
+            else:
+                pl = presets.template('camera', lights=by['light'], darks=by.get('dark'), flats=by.get('flat'),
+                                      bias=by.get('bias'), darkflats=by.get('darkflat'), target=None if mw else target,
+                                      pixelsize=pix, preset='milkyway' if mw else presets.DEFAULT,
+                                      flatten=False if r['kind'] == 'seestar' else None, mosaic=self._mosaic_import(),
+                                      skip=[] if self.i_bad.isHidden() else self.i_bad.ticked())
+            if r['kind'] == 'seestar':
+                pl[0]['params'].update({'camera': 'Seestar', 'focal': 250 if pix and pix < 2.5 else 150})
+        self._galaxy_ha(pl)
+        pl[-1]['params']['name'] = name
+        try:
+            Project.create(dest, name, pl)
+        except Exception as e:  # noqa: BLE001
+            self.i_status.setText(tr('Không tạo được dự án: {e}').format(e=engine_text(str(e))))
+            return
+        self.open_project(dest)
+        self.rail.select(3)

@@ -88,13 +88,13 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu |
 | `siril.py` | Chạy siril-cli bằng tệp cấu hình riêng (`-i siril.ini`) |
 | `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là Siril dừng theo |
-| `gui/` | `app.py` (cửa sổ), `widgets.py`, `theme.py` (màu, chữ), `i18n.py` và `en.py` (tiếng Anh) |
+| `gui/` | `app.py` (cửa sổ, menu, thanh bước, `main`), `common.py` (tiện ích, luồng nền, `BadFrames`), `pages/` (7 mixin theo trang: `project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`), `widgets.py`, `theme.py` (màu, chữ), `i18n.py` và `en.py` (tiếng Anh) |
 
 **Thêm một bước:** viết hàm có `@stage('ten')` trong `stages.py`, thêm vào mẫu ở `presets.py`, rồi vào
-`STAGE_NAMES`, `STAGE_WEIGHT` và nhóm trạng thái trong `gui/app.py`.
+`STAGE_NAMES`, `STAGE_WEIGHT` trong `gui/common.py` và nhóm trạng thái trong `gui/app.py`.
 **Thêm chữ trên giao diện:** `tr('Câu tiếng Việt')`, có số thì `tr('{n} ảnh').format(n=n)` (không dùng f-string), rồi thêm tiếng Anh vào
 `gui/en.py`. Engine cứ viết tiếng Việt; câu mới của engine cũng cần một dòng trong `ENGINE`. Kiểm bằng `gate/i18n_check.py`.
-**Thêm một thanh trượt:** thêm vào `finishing.DEFAULTS` (mặc định = không đổi gì), thêm `SliderRow` trong `gui/app.py`;
+**Thêm một thanh trượt:** thêm vào `finishing.DEFAULTS` (mặc định = không đổi gì), thêm `SliderRow` trong `gui/pages/finish.py`;
 nếu chỉ ảnh hưởng nửa sau thì thêm cả vào `POST_KEYS` để xem trước nhanh.
 
 ## 5. Làm chung nhiều agent

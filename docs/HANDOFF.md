@@ -21,6 +21,33 @@ Chủ dự án: "Làm tiếp đến cuối rồi duyệt 1 thể". Mỗi lần c
 - Bộ cài phải gom được thư mục mới: xem `setup/` và `gate/portable.py`.
 - Chụp lại đúng các màn của đợt 1, so từng pixel với ảnh chụp trước khi tách (chụp trước khi sửa); phải giống hệt, trừ số thời gian.
 
+### Kết quả thực hiện đợt 2 (Gemini, 2026-12-23 — CHƯA push/gộp/dựng bộ cài)
+
+- **Đã tách `astrostudio/gui/app.py` (4.295 dòng) thành 10 tệp (mọi tệp đều < 1.000 dòng, không đổi hành vi hay giao diện, không đổi engine hay `version`):**
+  - `astrostudio/gui/app.py` (824 dòng): khung `MainWindow`, menu, thanh đầu, thanh bước, thanh xem & histogram, thanh đáy dùng chung, nhật ký, `catch_errors`, `main`, và re-export toàn bộ tên cũ.
+  - `astrostudio/gui/common.py` (353 dòng): hằng số (`STEPS`, `STAGE_NAMES`, `STAGE_WEIGHT`, `LOGO`, `ICON`, `PKG_ROOT`, `TOOL_NAMES`), tiện ích tạo widget (`label`, `seg`, `steady`, `page`, `with_banner`, `load_qimage`), `Worker`, `PreviewThread`, `BadFrames`, hàm `app_attr()` / `settings()` truyền gán đè từ `app` sang mọi trang.
+  - `astrostudio/gui/pages/__init__.py` (1 dòng) + 7 mixin: `project.py` (210), `importing.py` (984), `framing.py` (426), `run.py` (536), `colour.py` (161), `finish.py` (869), `export.py` (75).
+- **Danh sách tên bị các `gate/` gán đè trên `astrostudio.gui.app` (đã giữ hiệu lực xuyên mọi trang qua `common.app_attr()` / `common.settings()` và kế thừa `MainWindow`):**
+  1. `QSettings` (`gui_dot1.py`, `i18n_check.py`, `gui_stackfile.py`, `gui_older.py`, `gui_next.py`, `gui_delete.py`) — áp dụng ở `app.py`, `common.py`, `pages/project.py`, `pages/importing.py`, `pages/run.py`.
+  2. `remember_project` (`gui_dot1.py`, `i18n_check.py`, `gui_stackfile.py`, `gui_older.py`, `gui_data.py`, `gui_next.py`, `gui_delete.py`, `gui_look.py`, `gui_layers.py`) — áp dụng ở `pages/project.py`.
+  3. `recent_projects` (`gui_data.py`) — áp dụng ở `pages/project.py` (`_fill_recent`, `_ask_delete`).
+  4. `QFile` (`gui_delete.py`) — áp dụng ở `pages/project.py` (`delete_project`).
+  5. `MainWindow.start_run` (`gui_dot1.py`) — áp dụng ở mọi trang gọi `self.start_run(...)` (`colour`, `finish`, `export`, `framing`, `run`).
+- **Bộ cài & công cụ kiểm:**
+  - `setup/build_portable.py` dùng `copy_tree(REPO / 'astrostudio', app / 'astrostudio')` đệ quy (`src.walk()`), `setup/build_installer.py` chạy `compileall` đệ quy trên `app/`, `setup/installer/astro-studio.iss` có `recursesubdirs createallsubdirs`, `gate/portable.py` mở `MainWindow` từ `astrostudio.gui.app` — tất cả tự gom `gui/common.py` và `gui/pages/*.py` mà không cần sửa `setup/`.
+  - Đã sửa `gate/i18n_check.py` đổi `.glob('*.py')` thành `.rglob('*.py')` để quét cả `astrostudio/gui/pages/`.
+  - `docs/design-v0.2.md` không cần sửa vì đợt 2 chỉ di chuyển code, không đổi thiết kế hay quy ước giao diện.
+- **VERIFIED:**
+  - `gate/gui_dot2.py` (gồm so từng pixel với ảnh nền chụp trước khi tách): **all ok** — 10/10 tệp < 1.000 dòng, đủ toàn bộ export cũ, kiểm chứng đủ 5 tên gán đè xuyên các trang, kiểm chứng `build_portable.copy_tree` gom đủ 10 tệp mới, và **28/28 ảnh chụp (14 vi + 14 en, đủ 1440×900 và 1100×680) khớp tuyệt đối từng pixel (`diff_px=0, max=0`)**.
+  - `gate/gui_dot1.py` vi & en (sau khi tách): **all ok** (43/43 mục đạt cả hai ngôn ngữ); đã mở xem trực tiếp ảnh chụp tại `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/anh-gemini/dot2-after/{vi,en}` (mốc trước khi tách tại `.../dot2-before/{vi,en}`).
+  - `gate/i18n_check.py`: `767 window texts, 198 engine texts`, **ok** (quét đệ quy cả `gui/pages/`).
+  - `gate/run_gate.py`: **all passed** (M31 lệch `0/65535`, Orion lệch `0/65535`, trọn phần `sliders` đọc từ `astrostudio.gui.app`).
+  - `gate/gui_delete.py` (dự án giả): **ok**; `gate/gui_data.py` (máy chủ giả): **all good**.
+- **PENDING / chưa chạy:**
+  - Các script `gate/gui_*.py` khác đòi thư mục RAW gốc hoặc `project.json` trỏ thẳng tới `Pictures/AstroStudio/...` (`gui_mosaic`, `gui_badframes`, `gui_import`, `gui_pano`, `gui_trails`, `gui_next`, `gui_older`, `gui_stackfile`, `gui_layers`, `gui_look`, `gui_regions`, `gui_finish`, `gui_shots`, `gui_progress`) chưa chạy để tuân thủ luật không đụng `Pictures`/`SynologyDrive` và không sửa script cũ; các đường dẫn logic liên quan đã được kiểm qua `gui_dot1.py`, `gui_dot2.py`, `gui_delete.py`, `gui_data.py` và `run_gate.py`.
+  - Chưa chạy `gate/portable.py` trên bản standalone vì luật cấm dựng bộ cài trong đợt này (đã kiểm `build_portable.copy_tree` trong `gui_dot2.py`).
+  - Chưa push, chưa gộp, chưa dựng bộ cài — chờ Claude rà.
+
 **Đợt 3. Trang Xuất ảnh, trang Dự án, các mục nhỏ**
 1. *Xuất ảnh*: chọn thư mục đích; tích chọn định dạng (TIF 16-bit, JPG gốc, JPG web); cỡ cạnh dài cho JPG web (2048 / 4096 / gốc); ước tính dung lượng. Mặc định cho ra đúng ba file như hiện nay, từng byte. Không ghi đè file của người dùng ngoài những file app tự xuất. EXIF: chỉ giữ khi có nguồn thật (máy, ống, phơi, ISO), không chép GPS; làm không chắc thì bỏ và ghi PENDING.
 2. *Dự án*: danh sách Gần đây có ảnh nhỏ, loại dự án, dung lượng (đo ở luồng nền, không làm treo cửa sổ).

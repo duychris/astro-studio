@@ -1,0 +1,869 @@
+"""Finish page: deep-sky layer sliders, Milky Way / pano / star-trail sliders, undo/redo and live preview."""
+import copy
+import math
+from pathlib import Path
+from types import SimpleNamespace
+
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QFont, QFontMetrics
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QScrollArea, QSizePolicy,
+                             QStackedWidget, QVBoxLayout, QWidget)
+
+from ... import cleanlook, milkyway, mwlayers, nightscape, presets, trails
+from ...project import Project
+from .. import i18n, theme
+from ..common import PreviewThread, _plain_error, label, load_qimage, page, seg, steady, with_banner
+from ..i18n import tr
+from ..widgets import HueBands, SliderRow, to_qimage
+
+# ------------------------------------------------------------------ finish slider model
+# One rule for all of them: right is brighter or more, and 0 in the middle leaves the picture as it is. Values with no
+# slider (how the object mask is drawn and the like) stay in the preset or the project, see ui_from_params().
+#
+# (key, label, lo, hi, decimals shown, advanced, hint, (a, b), English name)
+# lo, hi: range of the value the engine reads; the number shown is a * value + b
+EV, PCT, FLIP, COOL = (1, 0), (100, 0), (-100, 0), (-50, 0)
+SLIDERS = [
+    # Ánh sáng
+    ('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, False, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+    ('contrast', tr('Tương phản'), -1.0, 1.0, 0, False, tr('Kéo xa vùng sáng và vùng tối, lấy nền trời làm mốc'), PCT, 'Contrast'),
+    ('highlights', tr('Vùng sáng'), -1.0, 1.0, 0, False, tr('Kéo trái để lấy lại chi tiết ở lõi quá sáng'), PCT, 'Highlights'),
+    ('shadows', tr('Vùng tối'), -1.0, 1.0, 0, False, tr('Kéo phải để thấy phần mờ quanh tinh vân, thiên hà'), PCT, 'Shadows'),
+    ('obj_lift', tr('Làm nổi đối tượng'), 0.0, 1.0, 0, False, tr('Chỉ làm sáng tinh vân, thiên hà. Nền trời giữ nguyên'), PCT, ''),
+    ('whites', tr('Vùng trắng'), -1.0, 1.0, 0, True, tr('Chỗ sáng nhất của ảnh'), PCT, 'Whites'),
+    ('blacks', tr('Vùng đen'), -1.0, 1.0, 0, True, tr('Chỗ tối nhất của ảnh. Kéo trái: đen sâu hơn'), FLIP, 'Blacks'),
+    ('neb_k', tr('Kéo sáng vùng mờ'), 0.05, 0.6, 0, True, tr('Mức kéo sáng ảnh gốc, làm trước mọi thanh khác. Càng cao càng thấy '
+     'nhiều phần mờ, nhiễu cũng rõ hơn'), PCT, 'Stretch'),
+    # Màu
+    ('temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, False, tr('Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+    ('tint_gm', tr('Cân lục – hồng'), -1.0, 1.0, 0, False, tr('Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
+    ('vibrance', tr('Độ tươi màu'), -1.0, 1.0, 0, False, tr('Tăng màu nhạt trước, màu đã đậm thì ít đổi'), PCT, 'Vibrance'),
+    ('saturation', tr('Độ bão hoà'), -1.0, 1.0, 0, False, tr('Tăng hoặc giảm đều mọi màu. Trái hết: ảnh đen trắng'), PCT, 'Saturation'),
+    # Màu từng dải (dải đang chọn)
+    ('hsl_h', tr('Sắc màu'), -1.0, 1.0, 0, False, tr('Ngả dải màu đang chọn sang màu bên cạnh'), PCT, 'Hue'),
+    ('hsl_s', tr('Độ bão hoà'), -1.0, 1.0, 0, False, tr('Chỉ dải màu đang chọn'), PCT, 'Saturation'),
+    ('hsl_l', tr('Độ sáng'), -1.0, 1.0, 0, False, tr('Chỉ dải màu đang chọn'), PCT, 'Luminance'),
+    # Chi tiết
+    ('lc', tr('Độ nổi chi tiết'), 0.0, 2.0, 0, True, tr('Làm rõ dải bụi, nhánh xoắn bằng tương phản cục bộ'), PCT, 'Clarity'),
+    ('hdr', tr('Giảm chói lõi'), 0.0, 1.0, 0, True, tr('Nén vùng lõi sáng để thấy chi tiết bên trong'), PCT, 'HDR'),
+    ('soft', tr('Độ mềm chi tiết'), 0.0, 1.0, 0, False, tr('Làm mịn vân lấm tấm ở tinh vân, thiên hà và nền. Sao giữ nguyên'), PCT, 'Surface Blur'),
+    ('soft_edge', tr('Giữ nét mép'), 0.0, 1.0, 0, False, tr('Thấp: mềm cả vân khí · Cao: chỉ mịn chỗ mờ, mép và vân vẫn rõ'), PCT, 'Edge'),
+    # Ha và RGB (components.py)
+    ('ha_gain', tr('Độ sáng Ha'), -1.0, 1.0, 0, False, tr('Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 3'), PCT, ''),
+    ('ha_hue', tr('Sắc đỏ Ha'), -1.0, 1.0, 0, False, tr('Trái: đỏ cam · Phải: đỏ hồng'), PCT, ''),
+    ('rgb_gain', tr('Độ sáng RGB'), -1.0, 1.0, 0, False, tr('Bụi, tinh vân phản xạ, thân thiên hà. Trái hết: tắt hẳn · Phải hết: sáng '
+     'gấp đôi'), PCT, ''),
+    ('rgb_sat', tr('Độ bão hoà RGB'), -1.0, 1.0, 0, False, tr('Màu của bụi, tinh vân phản xạ, thân thiên hà'), PCT, ''),
+    ('ha_cut', tr('Ngưỡng tách Ha'), 0.8, 1.4, 0, True, tr('Kéo phải nếu bụi hoặc lõi thiên hà bị tính nhầm là Ha. Dùng chung cho '
+     'lớp Ha và lớp RGB'), (100, -100), ''),
+    # Nền trời
+    ('bg_dark', tr('Độ sáng nền'), -1.0, 1.0, 0, False, tr('Chỉ nền trời. Trái: tối hơn · Phải: sáng hơn'), FLIP, ''),
+    ('cool', tr('Màu nền'), -2.0, 2.0, 0, False, tr('Chỉ nền trời. Trái: xanh lạnh · 0: xám trung tính · Phải: vàng ấm'), COOL, ''),
+    ('bg_smooth', tr('Khử nhiễu nền'), 0.0, 1.0, 0, False, tr('Làm mịn nền trời. Đối tượng giữ nguyên'), PCT, ''),
+    ('bg_keep', tr('Độ bão hoà nền'), 0.0, 1.0, 0, True, tr('0: nền xám hẳn. Giảm khi nền loang màu'), PCT, ''),
+    # Sao
+    ('star_reduce', tr('Thu nhỏ sao'), 0.0, 1.0, 0, False, tr('Làm ngôi sao nhỏ lại'), PCT, 'Star reduction'),
+    ('small_keep', tr('Sao nhỏ'), 0.0, 1.0, 0, False, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên'), PCT, ''),
+    ('star_scale', tr('Độ sáng sao'), 0.5, 1.2, 0, False, tr('Độ sáng của mọi ngôi sao. 100: giữ nguyên'), PCT, ''),
+    ('star_color', tr('Độ bão hoà sao'), 0.0, 2.0, 0, True, tr('0: sao trắng · 100: đúng màu đã cân'), PCT, ''),
+    ('star_k', tr('Kéo sáng sao mờ'), 0.0, 0.3, 0, True, tr('Càng cao càng thấy nhiều sao mờ'), PCT, ''),
+]
+# the layer buttons, and the sliders shown under each: picking a layer is picking what to adjust
+LAYERS = [(tr('Ảnh'), 'final', [tr('Ánh sáng'), tr('Màu'), tr('Màu từng dải'), tr('Chi tiết')]),
+          ('Ha', 'ha', ['Ha', tr('Tách Ha')]),
+          ('RGB', 'rgb', ['RGB', tr('Tách Ha')]),
+          (tr('Nền'), 'sky', [tr('Nền trời')]),
+          (tr('Sao'), 'stars', [tr('Sao')])]
+GROUPS = {tr('Ánh sáng'): ['exposure', 'contrast', 'highlights', 'shadows', 'obj_lift', 'whites', 'blacks', 'neb_k'],
+          tr('Màu'): ['temp', 'tint_gm', 'vibrance', 'saturation'],
+          tr('Màu từng dải'): ['hsl_h', 'hsl_s', 'hsl_l'],
+          tr('Chi tiết'): ['soft', 'soft_edge', 'lc', 'hdr'],
+          'Ha': ['ha_gain', 'ha_hue'],
+          'RGB': ['rgb_gain', 'rgb_sat'],
+          tr('Tách Ha'): ['ha_cut'],
+          tr('Nền trời'): ['bg_dark', 'cool', 'bg_smooth', 'bg_keep'],
+          tr('Sao'): ['star_reduce', 'small_keep', 'star_scale', 'star_color', 'star_k']}
+# night landscape ('pano_finish'): keys and defaults of nightscape.py; the same columns without 'advanced'
+PANO_SLIDERS = [
+    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                  ('mw', tr('Làm nổi Dải Ngân Hà'), 0.0, 1.5, 0, tr('Tăng tương phản giữa dải sáng và các đám bụi tối'), PCT, ''),
+                  ('haze', tr('Giảm ô nhiễm ánh sáng'), 0.0, 1.0, 0, tr('Bớt ánh đèn đô thị và quầng sáng sát chân trời'), PCT, ''),
+                  ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên'), (-100, 100), ''),
+                  ('cool', tr('Màu bầu trời'), -2.0, 2.0, 0, tr('Trái: xanh lạnh · 0: xám trung tính · Phải: vàng ấm'), COOL, '')]),
+    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure')]),
+    (tr('Cả ảnh'), [('contrast', tr('Tương phản'), -1.0, 1.0, 0, tr('Kéo xa vùng sáng và vùng tối'), PCT, 'Contrast'),
+                ('highlights', tr('Vùng sáng'), -1.0, 1.0, 0, tr('Kéo trái để lấy lại chi tiết ở chỗ quá sáng'), PCT, 'Highlights'),
+                ('blacks', tr('Vùng đen'), -1.0, 1.0, 0, tr('Chỗ tối nhất của ảnh. Kéo trái: đen sâu hơn'), FLIP, 'Blacks'),
+                ('temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, tr('Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+                ('tint_gm', tr('Cân lục – hồng'), -1.0, 1.0, 0, tr('Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
+                ('saturation', tr('Độ bão hoà'), -1.0, 1.0, 0, tr('Tăng hoặc giảm đều mọi màu'), PCT, 'Saturation')])]
+# one picture of the Milky Way with land in it ('mw_finish'): keys and defaults of milkyway.py
+MW_SLIDERS = [
+    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                  ('mw', tr('Làm nổi Dải Ngân Hà'), 0.0, 2.0, 0, tr('100: như kiểu ảnh · Phải: dải sáng và rõ hơn'), PCT, ''),
+                  ('tint', tr('Độ đậm màu trời'), 0.0, 1.0, 0, tr('0: trời xám, không nhuộm · 100: đủ màu của kiểu ảnh'), PCT, ''),
+                  ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: như kiểu ảnh'), PCT, ''),
+                  ('stars', tr('Độ sáng sao'), 0.0, 2.0, 0, tr('Độ sáng của mọi ngôi sao. 100: như kiểu ảnh'), PCT, '')]),
+    *PANO_SLIDERS[1:]]
+MW_STYLES = [('natural', tr('Màu thật'), tr('Màu máy ghi được, kéo sáng mềm: lõi kem, bụi nâu, tinh vân đỏ hồng nếu máy đã độ (astro mod).')),
+             ('slate', tr('Xám đá'), tr('Trời tối xám xanh, dải màu kem, đất tối.')),
+             ('blue', tr('Xanh lam'), tr('Trời xanh sáng, dải hồng tím, đất xám.')),
+             ('warm', tr('Ấm'), tr('Đỉnh trời tối, chân trời ngả vàng và cam hồng, đất nâu.'))]
+# the same picture edited region by region ('mw_layers'): keys and defaults of mwlayers.py. 0 (stars: 100) = the clean file
+# Siril's Color Saturation, one for each region: which colours, how much, and how far above the background
+HUE_BANDS = [('', tr('Tất cả màu'), ''), ('red', tr('Hồng – cam'), '#E5534B'), ('orange', tr('Cam – vàng'), '#E0A23C'),
+             ('green', tr('Vàng – lục'), '#7FBF5A'), ('cyan', tr('Lam ngọc'), '#45C1C1'), ('blue', tr('Lam – tím'), '#5A8CF0'),
+             ('purple', tr('Tím – hồng'), '#C065D8')]
+
+
+def hue_rows(key, hint):
+    return [(f'{key}_{k}' if k else key, tr('Độ bão hoà') + (f': {name}' if k else ''), -1.0, 1.0, 0,
+             tr('Chỉ các màu {p0}. Trái hết: xám').format(p0=name.lower()) if k else hint, PCT, 'Saturation') for k, name, _ in HUE_BANDS]
+
+
+GUARD = tr('Kéo phải: chỉ tăng màu ở chỗ sáng hơn nền, để nhiễu không bị nhuộm màu')
+REGION_SLIDERS = [
+    (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 4.0, 2, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                *PANO_SLIDERS[2][1]]),
+    (tr('Ngân Hà'), [('mw', tr('Làm nổi Dải Ngân Hà'), -1.0, 1.0, 0, tr('Phải: dải sáng nổi khỏi nền trời · Trái hết: chìm vào nền'), PCT, ''),
+                 ('mw_detail', tr('Độ nổi chi tiết'), -1.0, 1.0, 0, tr('Phải: rõ dải bụi tối và đám sao · Trái: mềm hơn'), PCT, 'Clarity'),
+                 *hue_rows('mw_sat', tr('Mọi màu của dải. Trái hết: xám')),
+                 ('mw_guard', tr('Bảo vệ nền'), 0.0, 1.0, 0, GUARD, PCT, '')]),
+    ('Ha', [('ha_gain', tr('Độ sáng Ha'), -1.0, 1.0, 0, tr('Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 6'), PCT, ''),
+            ('ha_hue', tr('Sắc đỏ Ha'), -1.0, 1.0, 0, tr('Trái: đỏ cam · Phải: đỏ hồng'), PCT, '')]),
+    (tr('Nền trời'), [('sky_ev', tr('Độ sáng nền trời'), -2.0, 2.0, 2, tr('Chỉ phần trời ngoài dải. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                  ('cool', tr('Màu nền trời'), -2.0, 2.0, 0, tr('Trái: xanh lạnh · 0: như ảnh gốc · Phải: vàng ấm'), COOL, ''),
+                  *hue_rows('bg_sat', tr('Mọi màu của nền. Kéo trái khi nền loang màu')),
+                  ('haze', tr('Giảm ô nhiễm ánh sáng'), 0.0, 1.0, 0, tr('Bớt quầng sáng đô thị trên trời, nhất là sát chân trời'), PCT, ''),
+                  ('bg_smooth', tr('Khử nhiễu nền trời'), 0.0, 1.0, 0, tr('Làm mịn nền trời. Dải Ngân Hà và sao giữ nguyên'), PCT, '')]),
+    (tr('Sao'), [('stars', tr('Độ sáng sao'), 0.0, 2.0, 0, tr('Độ sáng của mọi ngôi sao. 100: giữ nguyên'), PCT, ''),
+             ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên'), PCT, ''),
+             ('star_sat', tr('Độ bão hoà sao'), -1.0, 1.0, 0, tr('Trái hết: sao trắng'), PCT, 'Saturation')]),
+    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
+                 ('ground_shadows', tr('Vùng tối'), -1.0, 1.0, 0, tr('Kéo phải để thấy chi tiết ở núi và cây'), PCT, 'Shadows'),
+                 ('ground_highlights', tr('Vùng sáng'), -1.0, 1.0, 0, tr('Kéo trái để dịu đèn và mây sáng'), PCT, 'Highlights'),
+                 ('ground_temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, tr('Chỉ mặt đất. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+                 *hue_rows('ground_sat', tr('Mọi màu của mặt đất. Trái hết: xám')),
+                 ('ground_guard', tr('Bảo vệ nền'), 0.0, 1.0, 0, GUARD, PCT, '')])]
+# buttons over the sliders, in the order of REGION_SLIDERS: (name, what the preview draws for it alone)
+REGION_VIEWS = [(tr('Ảnh'), 'final'), ('MW' if i18n.LANG == 'en' else tr('Ngân Hà'), 'mw'), ('Ha', 'ha'), (tr('Nền'), 'sky'), (tr('Sao'), 'stars'), (tr('Đất'), 'land')]
+MW_NAME = tr('Dải Ngân Hà có tiền cảnh')
+# finish stages with separate sky and land: (slider table, default values, files the preview opens)
+# star trails ('trails_finish'): keys and defaults of trails.py
+TRAIL_SLIDERS = [
+    (tr('Vệt sao'), [('trail_ev', tr('Độ sáng vệt'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                     ('faint', tr('Vệt mờ'), 0.0, 1.0, 0, tr('Kéo trái: chỉ còn vệt của các sao sáng, trời thoáng hơn'), PCT, ''),
+                     ('trail_sat', tr('Độ bão hoà vệt'), -1.0, 1.0, 0, tr('Màu thật của từng ngôi sao: lam, trắng, vàng, cam'), PCT, 'Saturation'),
+                     ('comet', tr('Đuôi sao chổi'), -1.0, 1.0, 0, tr('Phải: vệt mờ ở đầu, sáng dần về cuối · Trái: ngược lại'), PCT, ''),
+                     ('ends', tr('Thon hai đầu'), 0.0, 1.0, 0, tr('Vệt mờ dần ở cả hai đầu'), PCT, ''),
+                     ('dash', tr('Nét đứt'), 0.0, 1.0, 0, tr('Chia mỗi vệt thành nhiều nét ngắn'), PCT, ''),
+                     ('head', tr('Sao ở cuối vệt'), 0.0, 1.0, 0, tr('Ngôi sao sáng rõ ở cuối, vệt phía sau dịu đi'), PCT, ''),
+                     ('swirl', tr('Xoáy'), -1.0, 1.0, 0, tr('Bẻ vệt thành đường xoắn ốc. Phải: toả ra ngoài · Trái: cuộn vào trong'), PCT, '')]),
+    (tr('Cân trắng'), [('sky_temp', tr('Nhiệt độ màu trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+                       ('sky_tint', tr('Lục – hồng trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
+                       ('ground_temp', tr('Nhiệt độ màu đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+                       ('ground_tint', tr('Lục – hồng đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint')]),
+    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Chỉ nền trời phía sau, vệt sao giữ nguyên'), EV, 'Exposure'),
+                      ('sky_sat', tr('Độ bão hoà nền trời'), -1.0, 1.0, 0, tr('Trái hết: nền trời xám'), PCT, 'Saturation')]),
+    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
+                     ('ground_sat', tr('Độ bão hoà mặt đất'), -1.0, 1.0, 0, tr('Trái hết: mặt đất đen trắng'), PCT, 'Saturation'),
+                     ('paint', tr('Giữ ánh đèn rọi'), 0.0, 1.0, 0, tr('Đèn, đèn xe hay người được rọi sáng chỉ có trong vài tấm. Kéo phải để giữ lại'), PCT, '')]),
+    (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                    *PANO_SLIDERS[2][1]])]
+TRAIL_STYLES = [('full', tr('Liền mạch'), tr('Vệt sáng đều từ đầu tới cuối.')),
+                ('comet', tr('Sao chổi'), tr('Đuôi mờ, sáng dần về phía cuối vệt.')),
+                ('ends', tr('Thon hai đầu'), tr('Sáng ở giữa, tan dần ở hai đầu.')),
+                ('star', tr('Sao kéo đuôi'), tr('Ngôi sao rõ ở cuối, kéo theo một vệt dịu.')),
+                ('dash', tr('Nét đứt'), tr('Mỗi vệt là một chuỗi nét ngắn.')),
+                ('few', tr('Tối giản'), tr('Chỉ giữ vệt của các sao sáng.')),
+                ('swirl', tr('Xoáy'), tr('Vệt cuộn thành xoắn ốc quanh tâm quay của trời. Đây là hiệu ứng, không phải đường đi thật của sao.'))]
+LAND = {'pano_finish': (PANO_SLIDERS, nightscape.DEFAULTS, ('linear', 'sky_mask')),
+        'mw_finish': (MW_SLIDERS, {'style': milkyway.DEFAULT_STYLE, **milkyway.DEFAULTS},
+                      ('linear', 'starless', 'sky_mask', 'sky_info')),
+        'mw_layers': (REGION_SLIDERS, mwlayers.DEFAULTS, ('linear', 'starless', 'sky_mask', 'sky_info')),
+        'trails_finish': (TRAIL_SLIDERS, trails.DEFAULTS, ('linear', 'trail', 'light', 'when', 'sky_mask'))}
+PRESETS = ('nebula', 'galaxy', 'clean')          # what a saved project may name; new ones always get presets.DEFAULT
+UI_ONLY = ('cool', 'halo', 'flatten', 'hsl_h', 'hsl_s', 'hsl_l')
+
+
+def ui_from_params(p):
+    ui = {k: p.get(k) for k, *_ in SLIDERS if k in p}
+    tint = p.get('tint', presets.COOL_SKY)
+    ui['cool'] = round((tint[2] - 1.0) / (0.18 if tint[2] >= 1 else 0.14), 3)        # below 0: warm
+    ui['halo'] = 0.0 if not p.get('lc_edge') else min(max((-2 - math.log10(p.get('lc_eps', 1e-3))) / 2, 0), 1)
+    ui['flatten'] = bool(p.get('flatten', True))
+    ui['hsl'] = {k: list(v) for k, v in (p.get('hsl') or {}).items()}
+    ui['ha_local'] = bool(p.get('ha_local', False))     # not a slider: galaxies split Ha by the light around
+    ui['look'] = p.get('look', '')
+    made = params_from_ui(ui)
+    ui['_rest'] = {k: v for k, v in p.items() if k not in made}     # values with no slider: carried along, never lost
+    return ui
+
+
+def params_from_ui(ui):
+    p = {**ui.get('_rest', {}), **{k: v for k, v in ui.items() if k not in UI_ONLY and k != '_rest'}}
+    v = ui.get('cool', 1.0)
+    p['tint'] = ([round(1 + 0.04 * v, 4), round(1 - 0.03 * v, 4), round(1 + 0.18 * v, 4)] if v >= 0 else
+                 [round(1 - 0.08 * v, 4), 1.0, round(1 + 0.14 * v, 4)])
+    h = ui.get('halo', 0.0)
+    p['lc_edge'] = h > 0
+    p['lc_eps'] = 10 ** (-2 - 2 * h) if h > 0 else 1e-3
+    p['flatten'] = ui.get('flatten', True)
+    hsl = {k: [round(float(x), 3) for x in v] for k, v in (ui.get('hsl') or {}).items() if any(v)}
+    p['hsl'] = hsl or None
+    for k in ('lc_sigma', 'mask_blur'):
+        if k in p:
+            p[k] = int(round(p[k]))
+    return p
+
+
+BASE = {'neb_k': 0.25, 'sky_target': 0.0, 'sat': 1.6, 'small_keep': 1.0, 'star_scale': 0.85, 'star_k': 0.25,
+        'bg_keep': 0.35, 'lc': 0.0, 'lc_sigma': 25, 'hdr': 0.0, 'gal_neutral': 0.0, 'chroma_in': 0.0,
+        'mask_blur': 12, 'mask_pow': 1.0, 'tint': presets.COOL_SKY, 'flatten': True, 'lc_edge': False,
+        'lc_eps': 1e-3, 'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0,
+        'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'vibrance': 0.0, 'saturation': 0.0, 'obj_lift': 0.0,
+        'bg_dark': 0.0, 'bg_smooth': 0.0, 'faint_smooth': 0.0, 'black_sigma': 2.0, 'star_reduce': 0.0, 'star_color': 1.1, 'hsl': None,
+        'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_cut': 1.0, 'ha_local': False, 'look': '',
+        'soft': 0.0, 'soft_edge': 0.5}
+
+
+def preset_params(name):
+    p = dict(BASE)
+    p.update(presets.FINISH.get(name, {}))
+    return p
+
+
+class FinishPageMixin:
+    VIEWS = tuple(x[1] for x in LAYERS)
+    VIEW_HINT = (tr('Chỉnh cả ảnh'),
+                 tr('Ánh sáng đỏ của khí hydro trong tinh vân.'),
+                 tr('Phần còn lại của đối tượng: bụi, tinh vân phản xạ, thân thiên hà.'),
+                 tr('Chỉ chỉnh nền trời.'),
+                 tr('Chỉ chỉnh các ngôi sao.'))
+    BAND_HINT = {'red': tr('Khí hydro (Ha)'), 'orange': tr('Bụi, lõi thiên hà'), 'yellow': tr('Sao già, lõi thiên hà'),
+                 'green': tr('Thường là nhiễu màu, nên giảm'), 'teal': tr('Khí oxy (OIII), tinh vân hành tinh'),
+                 'blue': tr('Tinh vân phản xạ, nhánh xoắn'), 'purple': tr('Nền trời xanh lạnh'),
+                 'magenta': tr('Chỗ Ha lẫn OIII')}
+
+    def _p_finish(self):
+        """Two panels on one step: deep-sky sliders, or sky / land sliders for a pano project."""
+        self.f_pages = QStackedWidget()
+        self.f_pages.addWidget(self._p_finish_deep())
+        self.land = {k: self._p_finish_land(k) for k in LAND}
+        for q in self.land.values():
+            self.f_pages.addWidget(q.page)
+        return self.f_pages
+
+    def _p_finish_land(self, stage):
+        """-> the page and the parts of it that change"""
+        q = SimpleNamespace(rows={}, style=None, look=None)
+        sc, v = page(tr('Hoàn thiện'))
+        if stage == 'trails_finish':
+            v.addWidget(label(tr('Kiểu vệt'), 'headline'))
+            q.look = QComboBox()
+            q.look.setAccessibleName(tr('Kiểu vệt'))
+            for _, name, tip in TRAIL_STYLES:
+                q.look.addItem(name)
+                q.look.setItemData(q.look.count() - 1, tip, Qt.ItemDataRole.ToolTipRole)
+            q.look.setPlaceholderText(tr('Tự chỉnh'))
+            q.look.activated.connect(self._set_look)
+            v.addWidget(q.look)
+            q.look_hint = label('', 'caption', wrap=True)
+            v.addWidget(q.look_hint)
+        if stage == 'mw_finish':
+            v.addWidget(label(tr('Kiểu ảnh'), 'headline'))
+            box, q.style = seg([x[1] for x in MW_STYLES])
+            q.style.idClicked.connect(self._set_style)
+            v.addWidget(box)
+            q.style_hint = label('', 'caption', wrap=True)
+            q.style_hint.setMinimumHeight(48)                       # room for the longest text, so nothing jumps
+            q.style_hint.setAlignment(Qt.AlignmentFlag.AlignTop)
+            v.addWidget(q.style_hint)
+        regions = stage == 'mw_layers'
+        v.addWidget(label(tr('Vùng chỉnh') if regions else tr('Xem'), 'headline'))
+        box, q.view = seg([x[0] for x in REGION_VIEWS] if regions else [tr('Ảnh'), tr('Đường chân trời')])
+        q.solo, q.groups, q.hues = None, [], {}
+        if regions:
+            fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
+            for b, (gname, _) in zip(q.view.buttons(), REGION_SLIDERS):
+                b.setToolTip(tr('Các thanh của vùng: {gname}').format(gname=gname))
+                b.setAccessibleName(tr('Vùng {gname}').format(gname=gname))
+                b.setStyleSheet('padding: 0 5px;')
+                b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+                box.layout().setStretchFactor(b, fm.horizontalAdvance(b.text() + ' •') + 14)      # room for the name and its dot
+        else:
+            q.view.buttons()[1].setToolTip(tr('Vẽ ranh giới app dùng để tách trời và đất'))
+        q.view.idClicked.connect(self._set_view)
+        v.addWidget(box)
+        if regions:
+            q.solo = QCheckBox(tr('Làm tối các vùng khác'))
+            q.solo.setToolTip(tr('Chỉ để nhìn vùng đang chỉnh. Ảnh xuất ra không bị ảnh hưởng.'))
+            q.solo.toggled.connect(lambda _: self._set_view(q.view.checkedId()))
+            v.addWidget(q.solo)
+            q.note = label(tr('Ảnh này hầu như không có Ha. Máy ảnh chưa độ thường không ghi được.'), 'caption', wrap=True)
+            v.addWidget(q.note)
+        sliders, defaults, _ = LAND[stage]
+        for gname, rows in sliders:
+            head = label(gname, 'headline')
+            v.addWidget(head)
+            q.groups.append((head, [x[0] for x in rows]))
+            for key, lab, lo, hi, dec, hint, show, en in rows:
+                if regions and key in mwlayers.HUE_SLIDERS:
+                    q.hues[key] = HueBands(HUE_BANDS)
+                    q.hues[key].setAccessibleName(tr('Chọn màu để chỉnh: {gname}').format(gname=gname))
+                    q.hues[key].bandChanged.connect(lambda _: self._show_region(q))
+                    v.addWidget(q.hues[key])
+                w = SliderRow(key, lab, lo, hi, defaults[key], decimals=dec, hint=hint, show=show, en=en)
+                w.valueChanged.connect(self._slider_changed)
+                q.rows[key] = w
+                v.addWidget(w)
+        v.addStretch()
+        q.body = sc.widget()
+        q.page, q.miss, q.miss_text = with_banner(sc)
+        q.status = self.f_status
+        if regions:
+            self._show_region(q)
+        return q
+
+    def _show_region(self, q):
+        """only the sliders of the chosen region; a dot on every region that has been adjusted"""
+        i = max(0, q.view.checkedId())
+        off = {f'{base}_{n}' if n else base for base, b in q.hues.items() for n, *_ in HUE_BANDS if n != b.current}
+        for k, (head, keys) in enumerate(q.groups):
+            head.setVisible(k == i)
+            for key in keys:                     # set once: a row shown and hidden again squeezes the others for a moment
+                q.rows[key].setVisible(k == i and key not in off)
+            for base, b in q.hues.items():
+                if base in keys:
+                    b.setVisible(k == i)
+                    b.set_edited(n for n, *_ in HUE_BANDS if not q.rows[f'{base}_{n}' if n else base].is_default())
+        q.solo.setVisible(i > 0)
+        prev = self.preview.prev if getattr(self, 'preview', None) else None
+        q.note.setVisible(REGION_VIEWS[i][1] == 'ha' and not getattr(prev, 'has_ha', True))
+        for b, (name, _), (_, keys) in zip(q.view.buttons(), REGION_VIEWS, q.groups):
+            b.setText(f'{name} •' if any(not q.rows[x].is_default() for x in keys) else name)
+
+    def _land_view(self):
+        """what the preview of a landscape draws"""
+        q = self.land[self._land()]
+        i = max(0, q.view.checkedId())
+        return (REGION_VIEWS[i][1] if q.solo.isChecked() else 'final') if q.solo else ('final', 'line')[i]
+
+    def _set_land_ui(self, p):
+        stage = self._land()
+        q, defaults = self.land[stage], LAND[stage][1]
+        self.ui_vals = {**defaults, **{k: x for k, x in p.items() if k in defaults}}
+        for k, w in q.rows.items():
+            w.set_value(self.ui_vals[k])
+        if q.solo:
+            self._show_region(q)
+        if q.look:
+            self._show_look(q)
+        if q.style:
+            i = [x[0] for x in MW_STYLES].index(milkyway.style_of(self.ui_vals))
+            q.style.button(i).setChecked(True)
+            q.style_hint.setText(MW_STYLES[i][2] + ('' if MW_STYLES[i][0] == 'natural' else
+                                                   tr(' Màu trời là màu của kiểu ảnh, không phải màu máy ghi được.')))
+
+    def _show_look(self, q):
+        name = trails.style_of(self.ui_vals)
+        i = next((k for k, x in enumerate(TRAIL_STYLES) if x[0] == name), -1)
+        q.look.setCurrentIndex(i)
+        q.look_hint.setText(TRAIL_STYLES[i][2] if i >= 0 else tr('Các thanh Vệt sao đang ở mức riêng của bạn.'))
+
+    def _set_look(self, i):
+        """a look sets the sliders that shape a trail; brightness and colour stay as they are"""
+        if self._mine() and trails.style_of(self.ui_vals) != TRAIL_STYLES[i][0]:
+            self._before_edit('look')
+            self._set_land_ui({**self.ui_vals, **trails.style_values(TRAIL_STYLES[i][0])})
+            self._finish_busy()
+            self._debounce.start()
+
+    def _set_style(self, i):
+        if self._mine() and self.ui_vals.get('style') != MW_STYLES[i][0]:
+            self._before_edit('style')
+            self._set_land_ui({**self.ui_vals, 'style': MW_STYLES[i][0]})      # the sliders stay as they are
+            self._finish_busy()
+            self._debounce.start()
+
+    def _enter_finish_land(self, stage):
+        fi = self.proj.index_of(stage)
+        if not self._mine():
+            self._set_land_ui(self.proj.data['pipeline'][fi].get('params', {}))
+            self._reset_edits(self.proj.root)
+        rec = self.proj.data['state'].get(self.proj.stage_id(fi - 1), {})
+        need = LAND[stage][2]
+        if self._finish_ready(rec, need):
+            self._start_preview(tuple(rec['art'][k] for k in need), stage)
+
+    def _p_finish_deep(self):
+        """On top, and always in sight: the layer. Under them only the sliders of that layer."""
+        body = QWidget()
+        bv = QVBoxLayout(body)
+        bv.setContentsMargins(0, 0, 0, 0)
+        bv.setSpacing(0)
+        top = QWidget()
+        v = QVBoxLayout(top)
+        v.setContentsMargins(16, 16, 16, 12)
+        v.setSpacing(8)
+        bv.addWidget(top)
+
+        def tight(group, tips, pad=6, dot=False):
+            fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
+            lay = group.parent().layout()
+            for b, tip in zip(group.buttons(), tips):        # short labels share the panel width
+                b.setToolTip(tip)
+                b.setStyleSheet(f'padding: 0 {pad}px;')
+                b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)    # equal, with or without the dot
+                if dot:
+                    lay.setStretchFactor(b, fm.horizontalAdvance(b.text() + ' •') + 2 * pad + 6)
+
+        row = QHBoxLayout()
+        row.addWidget(label(tr('Hoàn thiện'), 'title'), 1)
+        box, self.f_mode = seg([tr('Cơ bản'), tr('Nâng cao')])
+        tight(self.f_mode, (tr('Chỉ các thanh hay dùng'), tr('Thêm các thanh ít dùng')), pad=6)
+        for b, name in zip(self.f_mode.buttons(), (tr('Cơ bản: chỉ các thanh hay dùng'), tr('Nâng cao: mọi thanh'))):
+            b.setAccessibleName(name)
+        box.setFixedWidth(172)
+        self.f_mode.idClicked.connect(self._set_mode)
+        row.addWidget(box)
+        v.addLayout(row)
+        self._preset = presets.DEFAULT           # not a choice: an older project keeps the look it was saved with
+        v.addWidget(label(tr('Lớp'), 'headline'))
+        box, self.f_view = seg([x[0] for x in LAYERS])
+        tight(self.f_view, self.VIEW_HINT, pad=6, dot=True)
+        self.f_view.idClicked.connect(self._set_view)
+        v.addWidget(box)
+
+        sc = QScrollArea()
+        sc.setWidgetResizable(True)
+        sc.setFrameShape(QFrame.Shape.NoFrame)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        inner = QWidget()
+        sc.setWidget(inner)
+        self.f_scroll = sc
+        bv.addWidget(sc, 1)
+        v = QVBoxLayout(inner)
+        v.setContentsMargins(16, 0, 16, 16)
+        v.setSpacing(8)
+        steady(sc, v)
+        self.f_show_box = QWidget()             # picking a layer keeps the whole picture: seeing it alone is asked for here
+        row = QHBoxLayout(self.f_show_box)
+        row.setContentsMargins(0, 0, 0, 0)
+        name = label(tr('Xem'), 'headline')
+        name.setStyleSheet('margin-top: 0px; padding-top: 0px;')     # beside its buttons, not above them
+        row.addWidget(name)
+        box, self.f_show = seg([tr('Cả ảnh'), tr('Chỉ lớp này')])
+        tight(self.f_show, (tr('Vừa kéo vừa thấy cả ảnh'), tr('Chỉ hiện lớp đang chỉnh. Ảnh xuất ra không bị ảnh hưởng')))
+        self.f_show.idClicked.connect(lambda _: self._set_view(self.f_view.checkedId()))
+        row.addWidget(box, 1)
+        v.addWidget(self.f_show_box)
+        self.f_view_hint = label('', 'caption', wrap=True)
+        v.addWidget(self.f_view_hint)
+        self.f_rows, self.f_heads = {}, {}
+        spec = {s[0]: s for s in SLIDERS}
+        for gname, keys in GROUPS.items():
+            heads = [label(gname, 'headline')]
+            if gname == tr('Màu từng dải'):
+                self.f_bands = HueBands()
+                self.f_bands.bandChanged.connect(self._band_changed)
+                self.f_band_name = label(tr('Đang chọn: Đỏ. Khí hydro (Ha)'), 'caption', wrap=True)
+                self.f_band_name.setMinimumHeight(2 * QFontMetrics(theme.font(11)).lineSpacing() + 2)
+                self.f_band_name.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+                heads += [self.f_bands, self.f_band_name]
+            for w in heads:
+                v.addWidget(w)
+            self.f_heads[gname] = heads
+            for k in keys:
+                key, lab, lo, hi, dec, _, hint, show, en = spec[k]
+                r = SliderRow(key, lab, lo, hi, 0.0 if lo < 0 else lo, decimals=dec, hint=hint, show=show, en=en)
+                r.valueChanged.connect(self._slider_changed)
+                self.f_rows[k] = r
+                v.addWidget(r)
+            if gname == tr('Nền trời'):
+                self.f_flatten = QCheckBox(tr('Làm đều nền trời'))
+                self.f_flatten.toggled.connect(lambda on: self._slider_changed('flatten', on))
+                v.addWidget(self.f_flatten)
+        v.addStretch()
+        self._set_mode(0)
+        self._debounce = QTimer(self)           # started once and left to run out, so the picture follows the drag
+        self._debounce.setSingleShot(True)
+        self._debounce.setInterval(40)
+        self._debounce.timeout.connect(self._request_preview)
+        self._busy = QTimer(self)
+        self._busy.setSingleShot(True)
+        self._busy.setInterval(700)
+        self._busy.timeout.connect(lambda: self._finish_note(tr('Đang cập nhật…')))
+        self._settle = QTimer(self)             # moves less than this apart are one step for undo
+        self._settle.setSingleShot(True)
+        self._settle.setInterval(700)
+        self.f_body = body
+        w, self.f_miss, self.f_miss_text = with_banner(body)
+        return w
+
+    def _enter_finish(self):
+        if not self.proj:
+            return
+        stage = self._land()
+        self.f_pages.setCurrentWidget(self.land[stage].page if stage else self.f_pages.widget(0))
+        if stage:
+            return self._enter_finish_land(stage)
+        try:
+            fi = self.proj.index_of('finish')
+        except KeyError:
+            self._show(None, tr('Dự án này không có bước hoàn thiện'))
+            return
+        self._load_saved_finish()
+        rec = self.proj.data['state'].get(self.proj.stage_id(fi - 1), {})
+        if self._finish_ready(rec, ('linear', 'starless')):
+            self._start_preview((rec['art']['linear'], rec['art']['starless']), 'finish')
+
+    # ---------- finish: what was edited, and for which project
+    def _reset_edits(self, root=None):
+        """root: the project whose values the sliders now show"""
+        self._ui_root, self._dirty = root, False
+        self._undo, self._redo = [], []
+        if not hasattr(self, '_undo_btns'):
+            self._undo_btns, self._redo_btns, self._reset_btns, self._apply_btns = [], [], [], []
+        self._show_undo()
+
+    def _mine(self):
+        """the sliders hold this project's values"""
+        return bool(self.proj) and self._ui_root == self.proj.root and bool(self.ui_vals)
+
+    def _load_saved_finish(self):
+        if self._mine():
+            return                                  # back on the page: the sliders are as they were left
+        st = self.proj.data['pipeline'][self.proj.index_of('finish')].get('params', {})
+        preset = st.get('preset', 'nebula')
+        self._preset = preset = preset if preset in PRESETS else PRESETS[0]
+        self._set_defaults(preset)
+        p = preset_params(preset)
+        p.update({k: v for k, v in st.items() if k != 'preset'})
+        self._set_ui(ui_from_params(p))
+        self._reset_edits(self.proj.root)
+
+    def _finish_params(self):
+        """the slider values as they are stored in the project: only what differs from the preset"""
+        if self._land():
+            base = LAND[self._land()][1]
+            return {**({'style': self.ui_vals['style']} if 'style' in base else {}),
+                    **{k: round(x, 4) for k, x in self.ui_vals.items() if k != 'style' and abs(x - base[k]) > 1e-9}}
+        preset = self._preset
+        base = preset_params(preset)
+        return {'preset': preset, **{k: v for k, v in params_from_ui(self.ui_vals).items() if base.get(k) != v}}
+
+    def _commit_finish(self):
+        """Store the sliders in the project. While a run has the project open they wait here: it would write over them."""
+        if not self._dirty or not self._mine() or self.proc:
+            return
+        self._dirty = False
+        self.proj = Project(self.proj.root)
+        step = self.proj.data['pipeline'][self.proj.index_of(self._finish_stage())]
+        new = self._finish_params()
+        if step.get('params', {}) != new:
+            step['params'] = new
+            self.proj.save()
+            self.update_rail()
+
+    def _finish_ready(self, rec, need):
+        """The files the sliders work on exist; otherwise say why and switch the sliders off."""
+        art = rec.get('art') or {}
+        done = rec.get('status') == 'done' and all(k in art for k in need)
+        ok = done and all(Path(art[k]).exists() for k in need)
+        q = self.land.get(self._land())
+        (q.body if q else self.f_body).setEnabled(ok)
+        self.f_edit_bar.setEnabled(ok)
+        for b in self._apply_btns:
+            b.setEnabled(ok and self.proc is None)
+        for b in self._reset_btns:
+            b.setEnabled(ok)
+        self._show_next()
+        (q.miss if q else self.f_miss).setVisible(not ok)
+        if ok:
+            return True
+        self._stop_preview()
+        text = self._gone_text() if done else tr('Chưa có ảnh để chỉnh. Bấm "Chạy tất cả" trước.')
+        if self.proc:
+            text = tr('App đang chạy các bước trước. Xong là chỉnh được.')
+        (q.miss_text if q else self.f_miss_text).setText(text)
+        self._finish_note('')
+        img = self._latest_preview()
+        self._show(img, self._preview_caption('') if img else tr('Chưa có ảnh để chỉnh'))
+        return False
+
+    # ---------- undo
+    def _snap(self):
+        return self._preset, copy.deepcopy(self.ui_vals), self.f_view.checkedId()
+
+    def _before_edit(self, key):
+        """called before a value changes; one drag is one step"""
+        if not (self._settle.isActive() and key == getattr(self, '_last_key', None)):
+            self._undo = (self._undo + [self._snap()])[-60:]
+        self._last_key = key
+        self._settle.start()
+        self._redo = []
+        self._dirty = True
+        self._show_undo()
+
+    def _show_undo(self):
+        for b in self._undo_btns:
+            b.setEnabled(bool(self._undo))
+        for b in self._redo_btns:
+            b.setEnabled(bool(self._redo))
+
+    def _step_back(self, src, dst):
+        if self.rail.current != 5 or not src or not self._mine():
+            return
+        dst.append(self._snap())
+        preset, vals, view = src.pop()
+        self._settle.stop()
+        if self._land():
+            self._set_land_ui(vals)
+        else:
+            self._preset = preset
+            self._set_defaults(preset)
+            self.f_view.button(view).setChecked(True)
+            self._set_ui(vals)
+        self._dirty = True
+        self._show_undo()
+        self._debounce.start()
+
+    def undo(self):
+        self._step_back(self._undo, self._redo)
+
+    def redo(self):
+        self._step_back(self._redo, self._undo)
+
+    def _defaults(self):
+        if self.rail.current != 5 or not self._mine():
+            return
+        if self._land():
+            self._before_edit('defaults')
+            self._set_land_ui({k: self.ui_vals[k] for k in ('style',) if k in self.ui_vals})
+            self._debounce.start()
+        else:
+            self._load_defaults()
+
+    def _finish_note(self, text):
+        self._busy.stop()
+        q = self.land.get(self._land())
+        (q.status if q else self.f_status).setText(text)
+
+    def _finish_busy(self):
+        """say so only when it takes a while: a line that flickers at every step of a drag is noise"""
+        if not self._busy.isActive():
+            self._busy.start()
+
+    def _start_preview(self, key, stage):
+        if self.preview is None or self.preview.paths != key:
+            self._stop_preview()
+            self._finish_note(tr('Đang mở ảnh để xem trước…'))
+            img = load_qimage(self._stage_dir(stage) / 'preview.jpg')
+            self._show(img, tr('Đang mở bản xem trước…') if img else tr('Đang mở ảnh để xem trước…'))
+            self.preview = PreviewThread(key, crops=[s.get('params', {}) for s in self.proj.data['pipeline']
+                                                      if s['stage'] == 'crop'], stage=stage)
+            self.preview.loaded.connect(self._preview_loaded)
+            self.preview.ready.connect(self._preview_ready)
+            self.preview.failed.connect(lambda m: self._finish_note(tr('Không tạo được ảnh xem trước: {p0}').format(p0=_plain_error(m))))
+            self.preview.start()
+        else:
+            self._request_preview()
+
+    def _preview_loaded(self, before):
+        self._before = to_qimage(before)
+        self._request_preview()
+
+    def _set_ui(self, ui):
+        self.ui_vals = dict(ui)
+        self.ui_vals['hsl'] = {k: list(v) for k, v in (ui.get('hsl') or {}).items()}
+        self.ui_vals['_rest'] = dict(ui.get('_rest') or {})
+        for k, r in self.f_rows.items():
+            if k in ui and ui[k] is not None:
+                r.set_value(ui[k])
+        self.f_bands.set_edited(self.ui_vals['hsl'].keys())
+        self._band_changed(self.f_bands.current)
+        self.f_flatten.blockSignals(True)
+        self.f_flatten.setChecked(ui.get('flatten', True))
+        self.f_flatten.blockSignals(False)
+        self._show_rows()
+        self._depends()
+
+    def _default_ui(self, name):
+        p = preset_params(name)
+        if name != 'clean' and self.proj and any(s['stage'] == 'flatten_bg' for s in self.proj.data['pipeline']):
+            p.update(presets.FLAT_SKY_FINISH)            # as set_flatten() does for a new project
+        return ui_from_params(p)
+
+    def _set_defaults(self, name):
+        ui = self._default_ui(name)
+        for k, r in self.f_rows.items():
+            if ui.get(k) is not None:
+                r.set_default(ui[k])
+
+    def _load_defaults(self):
+        """also the way out of the older looks, which can no longer be chosen"""
+        self._before_edit('preset')
+        self._preset = presets.DEFAULT
+        self._set_defaults(self._preset)
+        self._set_ui({**self._default_ui(self._preset), 'ha_local': self.ui_vals.get('ha_local', False)})
+        self._finish_busy()
+        self._debounce.start()
+
+    def _depends(self):
+        """a slider that has nothing to work on yet is greyed out instead of silently doing nothing"""
+        u = self.ui_vals
+        self.f_rows['ha_cut'].setEnabled(self._view() in ('ha', 'rgb')
+                                         or any(u.get(k) for k in ('ha_gain', 'ha_hue', 'rgb_gain', 'rgb_sat')))
+        self.f_rows['soft_edge'].setEnabled(bool(u.get('soft')))
+        self._mark_layers()
+
+    def _alone(self):
+        return self.f_show.checkedId() == 1
+
+    def _view(self):
+        """what the picture shows: the whole picture, or the chosen layer alone when asked for"""
+        i = max(0, self.f_view.checkedId())
+        return self.VIEWS[i if self._alone() else 0]
+
+    def _set_view(self, idx):
+        if self._land() == 'mw_layers':
+            self._show_region(self.land['mw_layers'])
+        if not self._land():
+            self._show_rows()
+            self.f_scroll.verticalScrollBar().setValue(0)
+            self._depends()
+        self._finish_busy()
+        self._request_preview()
+
+    def _set_mode(self, idx):
+        self._show_rows()
+
+    def _show_rows(self):
+        """the rows of the chosen layer; the rarer ones only in 'Đủ', and never one the chosen look does not read"""
+        i = max(0, self.f_view.checkedId())
+        full, clean = self.f_mode.checkedId() == 1, self.ui_vals.get('look') == 'clean'
+        # with the sky held at a fixed brightness a stronger stretch darkens the object: the opposite of what the name says
+        pinned = bool((self.ui_vals.get('_rest') or {}).get('sky_target')) and self.f_rows['neb_k'].is_default()
+        rare = {s[0] for s in SLIDERS if s[5]}
+        groups = LAYERS[i][2]
+        for g, keys in GROUPS.items():
+            here = g in groups
+            shown = [k for k in keys if here and (full or k not in rare) and not (clean and k in cleanlook.UNUSED)
+                     and not (k == 'neb_k' and pinned)]
+            for k in keys:
+                self.f_rows[k].setVisible(k in shown)
+            for w in self.f_heads[g]:                    # one group needs no name: the layer button above says it
+                w.setVisible(bool(shown) and i == 0)
+        self.f_flatten.setVisible(tr('Nền trời') in groups and full)
+        self.f_show_box.setVisible(i > 0)
+        dimmed = LAYERS[i][1] == 'sky' and self._alone()
+        self.f_view_hint.setText(self.VIEW_HINT[i] + (tr(' Đối tượng được làm tối bớt để dễ nhìn nền.') if dimmed else ''))
+        self.f_view_hint.setVisible(i > 0)
+
+    def _mark_layers(self):
+        """a dot on every layer that has been adjusted: its sliders are out of sight when another one is chosen"""
+        for b, (name, _, groups) in zip(self.f_view.buttons(), LAYERS):
+            on = any(not self.f_rows[k].is_default() for g in groups if g not in (tr('Màu từng dải'), tr('Tách Ha')) for k in GROUPS[g])
+            on = on or (tr('Màu từng dải') in groups and bool(self.ui_vals.get('hsl')))
+            b.setText(f'{name} •' if on else name)
+            b.setAccessibleName(tr('Lớp {name}').format(name=name) + (tr(', đã chỉnh') if on else ''))
+
+    def _band_changed(self, band):
+        vals = (self.ui_vals.get('hsl') or {}).get(band, [0.0, 0.0, 0.0])
+        for k, x in zip(('hsl_h', 'hsl_s', 'hsl_l'), vals):
+            self.f_rows[k].set_value(x)
+            self.f_rows[k].set_default(0.0)
+        self.f_band_name.setText(tr('Đang chọn: {p0}. {p1}').format(p0=self.f_bands.name(band), p1=self.BAND_HINT[band]))
+
+    def _slider_changed(self, key, val):
+        if not self._mine():
+            return
+        self._before_edit((key, self.f_bands.current))
+        if key in ('hsl_h', 'hsl_s', 'hsl_l'):
+            band = self.f_bands.current
+            hsl = self.ui_vals.setdefault('hsl', {})
+            cur = hsl.setdefault(band, [0.0, 0.0, 0.0])
+            cur[('hsl_h', 'hsl_s', 'hsl_l').index(key)] = val
+            if not any(cur):
+                hsl.pop(band)
+            self.f_bands.set_edited(hsl.keys())
+            val = None
+        else:
+            self.ui_vals[key] = val
+        if not self._land():
+            self._depends()
+        elif self._land() == 'mw_layers':
+            self._show_region(self.land['mw_layers'])
+        elif self._land() == 'trails_finish':
+            self._show_look(self.land['trails_finish'])
+        self._finish_busy()
+        if not self._debounce.isActive():
+            self._debounce.start()
+
+    def _request_preview(self):
+        if self.preview and self.preview.prev is not None and self.preview.stage in LAND:
+            self.preview.request(dict(self.ui_vals), self._land_view())
+        elif self.preview and self.preview.prev is not None:
+            self.preview.request(params_from_ui(self.ui_vals), self._view())
+
+    def _preview_ready(self, final, shown, ms):
+        self._last_final = final
+        if self.rail.current != 5:                       # finished after the user moved on; step 6 asks again when opened
+            return
+        img = to_qimage(final)
+        self.viewer.set_images(img, getattr(self, '_before', None), unit=self._preview_unit(final))
+        self.viewer.set_split(self.b_split.isChecked())
+        self.hist.set_image(final)
+        self._sync_view_bars()
+        q = self.land.get(self._land())
+        view = q.view if q else self.f_view
+        # what was drawn, not what is ticked now
+        vi = ([x[1] for x in REGION_VIEWS] if q and q.solo else ('final', 'line') if q else self.VIEWS).index(shown)
+        if q and q.solo:
+            self._show_region(q)
+        what = tr('Xem trước') if vi == 0 else tr('Vùng {p0}').format(p0=REGION_SLIDERS[vi][0]) if q and q.solo else view.button(vi).text() if q else tr('Lớp {p0}').format(p0=LAYERS[vi][0])
+        self.v_caption.setText(tr('{what}, bản thu nhỏ').format(what=what))
+        self._finish_note(tr('App đang chạy. Chờ xong mới xuất được.') if self.proc else
+                          tr('Đây là bản xem trước thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.'))
+
+    def _preview_unit(self, a):
+        """size of this preview against the full picture, for the % under the picture"""
+        prev = self.preview.prev if self.preview else None
+        return prev.scale * a.shape[1] / prev._crop(prev.full).shape[1] if prev is not None else None
+
+    def _stop_preview(self):
+        t, self.preview = self.preview, None
+        self._busy.stop()
+        if t is None:
+            return
+        for sig in (t.loaded, t.ready, t.failed):        # a picture finished late must not land in the next project
+            sig.disconnect()
+        t.stop()
+        if not t.wait(3000):                             # still rendering: keep the object until the thread has ended
+            self._workers.append(t)
+            t.finished.connect(lambda: self._workers.remove(t) if t in self._workers else None)
+
+    def apply_finish(self):
+        if not self.proj or self.proc:
+            return
+        self.start_run()                            # stores the sliders first; from any other page the saved ones are used
+
+    def view_actual(self):
+        if self.rail.current in (5, 6) and self.proj:
+            d = self._stage_dir(self._finish_stage())
+            img, when = None, tr('lần xuất gần nhất')
+            if self.rail.current == 5 and d and (d / 'finish.tif').exists():
+                from ...imageio import read_tif16
+                img = to_qimage(read_tif16(d / 'finish.tif'))
+                crop = any(s['stage'] == 'crop' for s in self.proj.data['pipeline'])
+                when += tr(', chưa cắt viền') if crop else ''
+            else:
+                img = next((load_qimage(f) for f in self._outputs() if f.endswith('.jpg') and not f.endswith('_preview.jpg')), None)
+            if img is not None:
+                self.b_split.setChecked(False)
+                self.viewer.set_images(img, None, unit=1.0)
+                self.v_caption.setText(tr('Ảnh đầy đủ {p0}×{p1} ({when})').format(p0=img.width(), p1=img.height(), when=when)
+                                       + (tr(', chưa có các chỉnh sửa mới') if self.rail.current == 5 and self._dirty else ''))
+                self._sync_view_bars()
+        self.viewer.actual_size()
