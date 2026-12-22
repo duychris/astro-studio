@@ -18,6 +18,7 @@ os.environ.setdefault('QT_QPA_FONTDIR', 'C:/Windows/Fonts')
 from astrostudio.gui import i18n  # noqa: E402
 from astrostudio.gui.en import ENGINE, WINDOW  # noqa: E402
 
+sys.stdout.reconfigure(encoding='utf-8')
 VI = i18n._MARKED
 DATA = {'đất', 'danh mục sao'}                       # values the engine stores, compared and never shown
 NOT_SHOWN = {r'darks?\b|dark|toi\b|tối', r'lights?\b|light|sang\b|sáng'}

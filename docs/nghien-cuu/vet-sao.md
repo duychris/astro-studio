@@ -1,6 +1,43 @@
-# Vệt sao (star trail) trên pano
+# Vệt sao (star trail)
 
-2026-12-22, Claude. Mới là nghiên cứu, **chưa gắn vào app**. Bản thử: [star_trail_prototype.py](star_trail_prototype.py).
+## Phần 1: ghép vệt thật từ nhiều tấm (đã vào app, 2026-12-22)
+
+Code: `astrostudio/trails.py`, `stages_trails.py`.
+
+- "Lighten" (giữ điểm sáng nhất) giữ luôn nhiễu sáng nhất, đèn xe, mây. App tách từng khung thành nền và phần nhô lên trên nền: trung bình mọi khung
+  là trời và đất sạch, chỉ phần nhô lên mới vào lớp vệt. Lưu riêng từng lớp nên đổi kiểu vệt không phải ghép lại.
+- Lấy ba kênh màu ở **cùng một khung** (khung có độ sáng cao nhất). Lấy tối đa từng kênh rồi trừ nhiễu từng kênh làm vệt mờ ám hồng.
+- `when` = khung nào làm sáng điểm đó. Mọi kiểu vệt đều tính từ lớp này.
+- Sao thật tìm bằng chuyển động: trượt đều cùng sao bên cạnh. Lọc "có dịch chuyển" không đủ, đèn làng nhấp nháy qua lọt và kéo chân trời xuống thung lũng.
+  Độ dịch đo thẳng từ ảnh vì máy lạ (D4) không có trong bảng cỡ điểm ảnh.
+- Máy bay, vệ tinh: vệt mảnh, thẳng, dài, chỉ có ở một khung và sáng trên chính khung đó. Mép sương sáng rộng và mềm nên phải lọc bỏ nền rộng trước.
+- Trời cân theo sao thì ngả lục (airglow, đèn): hạ kênh lục của nền về xám.
+- **Màu sao** (`star_colour`): từng điểm ảnh lẫn nhiễu, viền ống kính và ám sáng, nên phía trên ngả lục, gần chân trời ngả hồng (đỏ gấp 1,8 lần lục).
+  Lấy màu trung bình dọc theo vệt, bỏ trục lục – hồng (sao thật chỉ đi từ lam qua trắng tới cam), giảm 65 % phần đổi chậm trên cả trời.
+- **Màu đất** (`ground_balance`): cân theo sao thì sương và đèn dưới ánh sáng phố ngả cam hoặc lục. Lấy hệ số từ JPEG của chính máy ảnh trong file RAW,
+  lưu ở `ground_wb` (trails.json), áp lúc hoàn thiện. Đất dùng đường cong từng kênh để đèn, sương nhạt dần về trắng như máy ảnh.
+- **Soi màu ở 100 %**, đừng tin bản thu nhỏ: chủ dự án vẫn thấy ám xanh lơ và đỏ sau lần sửa đầu. Đèn cháy sáng mất kênh lục nên hoá hồng, sương dưới
+  đèn LED ngả xanh lơ (`lamp_light`); vệt được kéo sáng nhiều nên màu đậm theo, chỉ giữ 45 % (`TINT`); nền trời ngả nâu được đưa về xám (`grey`).
+- Xoáy (`swirl`): trời ở mỗi thời điểm được vẽ ở cỡ riêng quanh tâm quay. Tâm quay và góc quay đo từ chính các vệt (ống 14 mm: 4,5° trên ảnh, không phải
+  8,9°). Mỗi khung dài vài điểm ảnh nên phải tính giờ riêng cho từng điểm, nếu không vệt thành bậc thang hoặc hạt cườm.
+- `load_fits_rgb` coi FITS số thực có giá trị trên 2 là ảnh 16-bit rồi chia 65535: lớp ghi ra phải chặn dưới 2.
+- Số đo: D4 16 MP, 105 tấm: 6 phút, khoảng 3 giây mỗi tấm. Máy nghỉ 1 giây ở 14 mm hở 0,2 px, 30 giây hở 7 px.
+
+### Các kiểu vệt
+
+| Kiểu | Ở đâu ra | Trong app |
+| --- | --- | --- |
+| Liền mạch | Kiểu gốc, "Lighten" | có, mặc định |
+| Sao chổi | [StarStaX](https://markus-enzweiler.de/software/starstax/) có chế độ này | có, hai chiều |
+| Thon hai đầu, sao kéo đuôi, nét đứt, tối giản | Không tìm được bài hướng dẫn riêng; tự dựng từ lớp `when` | có |
+| Xoáy (vortex) | [Zoom dần khi chụp](https://www.lightstalking.com/creative-astrophotography-effects/), hoặc [thu nhỏ dần từng khung khi ghép](https://fstoppers.com/entry/258119) | có, hai chiều; khoảng 4 giây ở bản xem trước, 30 giây lúc xuất 16 MP |
+| Mất nét cho vệt to và đậm màu | [PhotoPills](https://www.photopills.com/articles/definitive-guide-star-trails) có nhắc | phải làm lúc chụp; app có thanh bão hoà |
+
+Đọc qua kết quả tìm kiếm, chưa mở đọc trọn các trang.
+
+## Phần 2: dựng vệt từ một pano (chỉ là nghiên cứu)
+
+2026-12-22, Claude. **Không gắn vào app**: chủ dự án cần ghép vệt thật (phần 1). Bản thử: [star_trail_prototype.py](star_trail_prototype.py).
 Chủ dự án hỏi theo một ảnh mẫu: pano rất rộng, vệt sao nhiều màu quanh thiên cực, đất chụp riêng, có người cầm đèn.
 
 ## Kết luận

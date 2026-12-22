@@ -1,7 +1,7 @@
 """Regression gate: run before every commit that touches the engine.
 
     & $py -s gate/run_gate.py            # quick: rules + approved M31 and Orion finishing (about 2 min)
-    & $py -s gate/run_gate.py --full     # also the whole M31 chain from the batch stacks (AI steps, 12+ min)
+    & $py -s gate/run_gate.py --full     # also the whole M31 chain from the batch stacks (about 5 min)
 
 The approved images must come out unchanged when new parameters are at their defaults.
 Large inputs live in gate/data/ on the owner's PC only (see gate/README.md); without them only the rules run.
@@ -10,6 +10,7 @@ import contextlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -25,7 +26,7 @@ ROOT = GATE.parent
 DATA = Path(os.environ.get('ASTRO_GATE_DATA') or GATE / 'data')
 sys.path.insert(0, str(ROOT))
 
-from astrostudio import blindsolve, camera, colour, finishing, imageio, presets, scan, siril, stackfile, stages, tools  # noqa: E402
+from astrostudio import blindsolve, camera, colour, detail, finishing, imageio, presets, scan, siril, stackfile, stages, tools  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 fails = []
@@ -58,18 +59,15 @@ def rules():
     check('switching flatten_bg off restores the pipeline', off == t('camera', lights=['a'], flatten=False))
     missing = finishing.POST_KEYS - set(finishing.DEFAULTS)
     check('POST_KEYS are all in DEFAULTS', not missing, str(missing or ''))
-    ai = [s for s in t('linear', linear='x') if s['stage'] in ('sharpen', 'denoise')]
-    check('new projects take the faster AI device', len(ai) == 2 and all(s['params'].get('device') == 'fastest' for s in ai))
-    check('AI steps without "device" run as before (GPU when there is one)', stages._cc_device('auto') == '')
-    check('new projects denoise with the light network ("Nhanh")',
-          any(s['stage'] == 'denoise' and s['params'].get('lite') is True for s in ai))
+    check('new projects: noise first, then sharpening, then stars, all our own', [s['stage'] for s in t('linear', linear='x')
+          if s['params'].get('method') == 'own'] == ['denoise', 'sharpen', 'starnet'])
     ctx = stages.Context(root=None, work=None, tools={}, siril=None, log=lambda *_: None)
-    check('a switched-off AI step passes the image on unchanged',
+    check('a switched-off step passes the image on unchanged',
           all(stages.REGISTRY[s](ctx, {'off': True}, {'linear': 'x.fits'}) == {} for s in ('sharpen', 'denoise')))
     # Siril runs on the app's own settings, and a sky region without star spectra falls back to star colours
-    ini = siril.init_text({'starnet_exe': r'C:\x\s.exe', 'siril_scripts': r'C:\p', 'siril_cli': 'c', 'starnet_weights': None})
+    ini = siril.init_text({'graxpert_exe': r'C:\x\s.exe', 'siril_scripts': r'C:\p', 'siril_cli': 'c', 'gaia_astro_catalog': None})
     check('Siril gets a settings file of its own', ini.split() ==
-          ['[core]', r'starnet_exe=C:\\x\\s.exe', '[gui]', r'script_path=C:\\p'], repr(ini))
+          ['[core]', r'graxpert_path=C:\\x\\s.exe', '[gui]', r'script_path=C:\\p'], repr(ini))
     check('the tool check lists every tool', len(tools.check(tools.load())) == len(tools.DEFAULTS))
 
     class NoSpectra:
@@ -605,13 +603,27 @@ def wide_files(tmp):
           ', '.join(f'{k} {v:.1e}' for k, v in err.items()))
 
 
+def star_trails(tmp):
+    """Many frames from a fixed tripod -> trails, on made-up frames (trails_synthetic.py)"""
+    import trails_synthetic
+    from astrostudio import trails
+    tmp = tmp / 'trails'
+    tmp.mkdir()
+    trails_synthetic.run(check, tmp)
+    pl = presets.template('trails', lights=['a'], darks=['d'], clean=False)
+    check('trails template', [s['stage'] for s in pl] == ['star_trails', 'trails_finish', 'export'] and not pl[1]['params']
+          and pl[0]['params'] == {'lights': ['a'], 'darks': ['d'], 'clean': False})
+    check('trail styles: each one found again from its sliders', all(trails.style_of(trails.style_values(n)) == n for n in trails.STYLES)
+          and trails.style_of({}) == 'full' and trails.style_of({'comet': .33}) is None)
+
+
 def stack_files(tmp):
     """A finished stack is written to output/ before the editing steps, and never over a file the user changed."""
     t, src = presets.template, stackfile.source_index
-    pls = {'camera': t('camera', lights=['a']), 'land': t('camera', lights=['a'], preset='milkyway'), 'pano': t('pano', lights=['a']),
+    pls = {'camera': t('camera', lights=['a']), 'land': t('camera', lights=['a'], preset='milkyway'), 'pano': t('pano', lights=['a']), 'trails': t('trails', lights=['a']),
            'stacks': t('stacks', stacks=['a', 'b']), 'one picture': t('linear', linear='x'), 'one mw': t('milkyway', linear='x')}
     got = {k: (None if src(p) is None else p[src(p)]['stage']) for k, p in pls.items()}
-    check('which step ends with the finished stack', got == {'camera': 'combine', 'land': 'mw_split', 'pano': 'pano_view',
+    check('which step ends with the finished stack', got == {'camera': 'combine', 'land': 'mw_split', 'pano': 'pano_view', 'trails': 'star_trails',
                                                             'stacks': 'combine', 'one picture': None, 'one mw': None}, str(got))
     g = np.random.default_rng(1).uniform(.02, .6, (60, 80, 3)).astype(np.float32)
     made = tmp / 'made.fits'
@@ -677,7 +689,7 @@ def stack_files(tmp):
 
 
 def own_stars(tmp):
-    """'starnet' with method 'own' (starless.py): stars gone, land untouched, Siril never called; without it as before."""
+    """'starnet' (starless.py): stars gone, land untouched, Siril never called."""
     rng = np.random.default_rng(7)
     H = W = 480
     yy, xx = np.mgrid[:H, :W].astype(np.float32)
@@ -690,30 +702,91 @@ def own_stars(tmp):
     mask[380:] = 0
     imageio.write_fits_rgb(tmp / 'own.fits', a)
     cv2.imwrite(str(tmp / 'own_mask.png'), mask)
-    calls, lines = [], []
-
-    def run(work, cmds):
-        calls.append(cmds)
-        shutil.copy(work / 'full.fits', work / 'starless_full.fits')
-    got = {}
-    for name, p in (('own', {'method': 'own'}), ('net', {})):
-        (tmp / name).mkdir()
-        ctx = SimpleNamespace(work=tmp / name, log=lines.append, siril=SimpleNamespace(run=run))
-        guess, stages._guessed_progress = stages._guessed_progress, lambda *_: contextlib.nullcontext()    # keeps no speed on file
-        try:
-            got[name] = stages.REGISTRY['starnet'](ctx, p, {'linear': str(tmp / 'own.fits'), 'sky_mask': str(tmp / 'own_mask.png')})
-        finally:
-            stages._guessed_progress = guess
-    b = imageio.load_fits_rgb(got['own']['starless'])
+    lines = []
+    (tmp / 'own').mkdir()
+    ctx = SimpleNamespace(work=tmp / 'own', log=lines.append, siril=None)
+    got = stages.REGISTRY['starnet'](ctx, {'method': 'own'}, {'linear': str(tmp / 'own.fits'), 'sky_mask': str(tmp / 'own_mask.png')})
+    b = imageio.load_fits_rgb(got['starless'])
     left = [abs(cv2.GaussianBlur(b - sky, (0, 0), 1)[y, x]).mean() > 1.5e-3 for y, x in spots if y < 370]
     check('own star removal: stars gone, sky kept', sum(left) <= 3 and np.median(np.abs(b - sky)[:370]) < 4e-4, f'{sum(left)} of {len(left)} left')
     kinds = [presets.template(k, **a) for k, a in (('linear', {'linear': 'x.fits'}), ('milkyway', {'linear': 'x.fits'}), ('pano', {'lights': ['a']}),
                                                    ('stacks', {'stacks': ['a', 'b']}), ('camera', {'lights': ['a']}),
                                                    ('camera', {'lights': ['a'], 'preset': 'milkyway'}))]
-    check('new projects never need StarNet2', all(s['params'].get('method') == 'own' for pl in kinds for s in pl if s['stage'] == 'starnet')
-          and 'starnet_exe' in tools.OPTIONAL)
+    check('new projects take our own star removal', all(s['params'].get('method') == 'own' for pl in kinds for s in pl if s['stage'] == 'starnet'))
     check('own star removal: land untouched', np.array_equal(b[382:], a[382:]))
-    check('own star removal: Siril only for StarNet2, % shown', calls == [['load full', 'starnet -stretch']] and any('%% 15' in x for x in lines))
+    check('own star removal: % shown', any('%% 1' in x or '%% 5' in x for x in lines), lines[-3:])
+
+
+def noise_and_detail(tmp):
+    """'denoise' and 'sharpen' (detail.py) through the stages: less noise, narrower stars, empty borders and header kept, and
+    projects from the time of Cosmic Clarity and StarNet2."""
+    rng = np.random.default_rng(11)
+    H, W = 600, 800
+    yy, xx = np.mgrid[:H, :W].astype(np.float32)
+    clean = np.full((H, W), .02, np.float32) + .02 * np.exp(-((xx - 560) ** 2 + (yy - 300) ** 2) / 9000)
+    for y, x, f in zip(rng.uniform(15, H - 15, 80), rng.uniform(120, W - 15, 80), rng.uniform(.05, .4, 80)):
+        clean += f * np.exp(-((yy - y) ** 2 + (xx - x) ** 2) / 4.5)
+    a = (np.repeat(clean[..., None], 3, 2) + rng.normal(0, 1e-3, (H, W, 3))).astype(np.float32)
+    a[:, :100] = 0
+    h = fits.Header({'OBJCTRA': '05 35 17'})
+    src = tmp / 'noisy.fits'
+    imageio.write_fits_rgb(src, a, h)
+    ctx = SimpleNamespace(work=tmp / 'nd', log=lambda *_: None, siril=None)
+    ctx.work.mkdir()
+    guess, stages._guessed_progress = stages._guessed_progress, lambda *_: contextlib.nullcontext()    # keeps no speed on file
+    try:
+        one = stages.REGISTRY['denoise'](ctx, {'method': 'own'}, {'linear': str(src)})
+        two = stages.REGISTRY['sharpen'](ctx, {'method': 'own'}, one)
+        dn, sh = (imageio.load_fits_rgb(r['linear']) for r in (one, two))
+        alone = imageio.load_fits_rgb(stages.REGISTRY['sharpen'](ctx, {'method': 'own'}, {'linear': str(src)})['linear'])
+    finally:
+        stages._guessed_progress = guess
+    sky = (cv2.GaussianBlur(clean, (0, 0), 3) < .0203) & (xx > 130)
+    n = [float((i.mean(2) - clean)[sky].std()) for i in (a, dn, sh, alone)]
+    check('noise reduction: under half the noise is left', n[1] < .5 * n[0], f'{n[1] / n[0]:.2f} of it')
+    check('sharpening: adds no noise, also without noise reduction', n[2] < 1.1 * n[1] and n[3] < 1.1 * n[0])
+    peak = clean > .15
+    check('sharpening: stars are narrower and none is above white', sh.mean(2)[peak].mean() > 1.05 * dn.mean(2)[peak].mean() and sh.max() <= dn.max() + 1e-6)
+    check('noise reduction, sharpening: empty borders and the header stay', not dn[:, :100].any() and not sh[:, :100].any()
+          and fits.getheader(two['linear']).get('OBJCTRA') == '05 35 17')
+    grey = np.repeat(a[..., :1], 3, 2)
+    odd = [detail.denoise(x, log=lambda *_: None)[0] for x in (grey, np.full((300, 300, 3), .1, np.float32), np.zeros((300, 300, 3), np.float32))]
+    check('noise reduction: grey, flat and empty pictures', all(np.isfinite(x).all() for x in odd) and odd[0][..., 1][sky].std() < .7 * grey[..., 1][sky].std())
+    # the window reads project.json while a run writes it
+    p = Project.create(tmp / 'busy', 'busy', [{'stage': 'load', 'params': {}}])
+    code = f"import sys; sys.path.insert(0, {str(ROOT)!r}); from astrostudio.project import Project; p = Project({str(p.root)!r}); [p.save() for _ in range(1500)]"
+    run, reads, why = subprocess.Popen([sys.executable, '-s', '-c', code]), 0, ''
+    while run.poll() is None and not why:
+        try:
+            Project(p.root)
+            reads += 1
+        except Exception as e:  # noqa: BLE001
+            why = repr(e)
+    check('project.json can be read while a run writes it', not why and run.wait() == 0 and reads > 50, why or f'{reads} reads')
+    # an older project: finished steps stay, the ones that run again change to ours together with what follows them
+    old = [{'stage': 'load', 'params': {}}, {'stage': 'sharpen', 'params': {'stellar': .4}}, {'stage': 'denoise', 'params': {'lite': True, 'off': True}},
+           {'stage': 'starnet', 'params': {}}, {'stage': 'finish', 'params': {}}]
+    p = Project.create(tmp / 'older', 'older', old)
+
+    def done(k):
+        for i, key in enumerate(p.keys()[:k]):
+            p.data['state'][p.stage_id(i)] = {'status': 'done', 'key': key, 'art': {}}
+    done(4)
+    first = p.modernise(3), [s['stage'] for s in p.data['pipeline']], len(p.old_steps())
+    check('older project: finished steps are left as they are', first == (3, ['load', 'sharpen', 'denoise', 'starnet', 'finish'], 2), first)
+    done(3)
+    p.data['state'].pop('03_starnet')
+    p.modernise()
+    check('older project: only the step that runs again changes', [s['params'].get('method') for s in p.data['pipeline'][1:4]] == [None, None, 'own'])
+    p.data['pipeline'][3]['params'] = {}
+    p.data['state'] = {}
+    p.modernise()
+    check('older project: run again, all three are ours, noise first, switched off stays off', [(s['stage'], s['params']) for s in p.data['pipeline'][1:4]] ==
+          [('denoise', {'method': 'own', 'off': True}), ('sharpen', {'method': 'own'}), ('starnet', {'method': 'own'})], p.data['pipeline'][1:4])
+    p.data['pipeline'][1:3] = [{'stage': 'sharpen', 'params': {}}, {'stage': 'denoise', 'params': {}}]
+    i = p.modernise(2)
+    check('older project: begun at its noise step, sharpening is redone too', (i, [s['stage'] for s in p.data['pipeline'][1:3]], p.old_steps()) ==
+          (1, ['denoise', 'sharpen'], []), i)
 
 
 def chain(tmp, name, ref, limit):
@@ -726,6 +799,9 @@ def chain(tmp, name, ref, limit):
     b = cv2.imread(str(DATA / 'approved' / ref), cv2.IMREAD_UNCHANGED).astype(np.int32)
     if a.shape != b.shape:
         return check(name, False, f'shape {a.shape} vs {b.shape}')
+    if limit is None:                   # approved with tools the app no longer has: the same picture to the eye, not to the pixel
+        p = 20 * np.log10(65535 / np.sqrt(np.mean((cv2.blur(a.astype(np.float32), (5, 5)) - cv2.blur(b.astype(np.float32), (5, 5))) ** 2)))
+        return check(f'{name}: runs through, close to the approved image', p > 30, f'PSNR {p:.1f} dB')
     d = int(np.abs(a - b).max())
     check(f'{name} = approved image', d <= limit, f'max difference {d}/65535 (limit {limit})')
 
@@ -738,7 +814,9 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         wide_files(Path(d))
         stack_files(Path(d))
+        star_trails(Path(d))
         own_stars(Path(d))
+        noise_and_detail(Path(d))
         sliders(Path(d))
         camera_landscape(Path(d))
         milkyway_split(Path(d))
@@ -750,7 +828,7 @@ if __name__ == '__main__':
             chain(tmp, 'm31_fast', 'M31_16bit.tif', 0)
             chain(tmp, 'orion', 'Orion_16bit.tif', 2)
             if '--full' in sys.argv:
-                chain(tmp, 'm31_full', 'M31_16bit.tif', 2)
+                chain(tmp, 'm31_full', 'M31_16bit.tif', None)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     print(f'\n{len(fails)} failed' if fails else '\nall passed')

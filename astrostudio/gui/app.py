@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, Q
                              QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, SLOGAN, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile
+from .. import APP_NAME, SLOGAN, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile, trails
 from ..project import OWN, Project, running, to_remove
 from . import theme
 from .data import DataBox, StarData
@@ -30,10 +30,8 @@ from .theme import C
 from .widgets import HueBands, Histogram, ImageViewer, SliderRow, StepRail, WheelGuard, to_qimage
 
 SLOGAN = tr(SLOGAN)
-TOOL_NAMES = {'siril_cli': 'Siril', 'cosmic_clarity_script': tr('Cosmic Clarity (làm nét, khử nhiễu)'),
-              'cosmic_clarity_models': tr('Mô hình AI của Cosmic Clarity'), 'graxpert_script': tr('Script GraXpert (dự án cũ)'),
+TOOL_NAMES = {'siril_cli': 'Siril', 'graxpert_script': tr('Script GraXpert (dự án cũ)'),
               'gaia_astro_catalog': tr('Danh mục sao Gaia (định vị, PCC)'), 'gaia_photo_catalog': tr('Phổ sao Gaia (SPCC)'),
-              'starnet_exe': tr('StarNet2 (dự án cũ)'), 'starnet_weights': tr('Trọng số StarNet (dự án cũ)'),
               'graxpert_exe': tr('GraXpert (dự án cũ)'), 'siril_scripts': tr('Thư mục script của Siril')}
 LOGO = str(Path(__file__).with_name('logo.png'))
 ICON = str(Path(__file__).with_name('icon.ico'))      # drawn by setup/make_icon.py
@@ -41,15 +39,17 @@ STEPS = [tr('Dự án'), tr('Nhập ảnh'), tr('Kiểm tra khung'), tr('Chạy'
 PKG_ROOT = Path(__file__).resolve().parents[2]       # folder that holds the astrostudio package
 # typical relative duration of a step on a 24 MP image (first run, before real timings exist)
 STAGE_WEIGHT = {'load': 0.2, 'stack_dwarf': 600, 'stack_camera': 300, 'combine': 30, 'bge': 10, 'solve': 20,
-                'spcc': 40, 'sharpen': 800, 'denoise': 800, 'starnet': 300, 'finish': 20, 'crop': 5,
+                'spcc': 40, 'sharpen': 30, 'denoise': 75, 'starnet': 300, 'finish': 20, 'crop': 5,
                 'flatten_bg': 10, 'dustfix': 10, 'devignette': 10, 'export': 10, 'pano': 400, 'pano_finish': 40,
-                'mw_split': 10, 'mw_finish': 40, 'mw_layers': 20, 'pano_align': 300, 'pano_view': 120}
+                'mw_split': 10, 'mw_finish': 40, 'mw_layers': 20, 'pano_align': 300, 'pano_view': 120,
+                'star_trails': 300, 'trails_finish': 15}
 STAGE_NAMES = {'load': tr('Mở ảnh'), 'stack_dwarf': 'Stack Dwarf', 'stack_camera': tr('Stack ảnh máy ảnh'), 'combine': tr('Ghép các stack'), 'bge': tr('Gỡ nền sáng'),
                'solve': tr('Định vị sao'), 'spcc': tr('Cân màu theo sao'), 'sharpen': tr('Làm nét'), 'denoise': tr('Khử nhiễu'),
                'starnet': tr('Tách sao'), 'flatten_bg': tr('San nền'), 'finish': tr('Hoàn thiện'), 'crop': tr('Cắt viền'), 'dustfix': tr('Xoá bụi'),
                'devignette': tr('Khử tối góc'), 'export': tr('Xuất ảnh'), 'pano': tr('Ghép pano'), 'pano_finish': tr('Hoàn thiện'),
                'mw_split': tr('Tách trời và đất'), 'mw_finish': tr('Hoàn thiện'), 'mw_layers': tr('Hoàn thiện'),
-               'pano_align': tr('Căn các tấm pano'), 'pano_view': tr('Dựng khung hình')}
+               'pano_align': tr('Căn các tấm pano'), 'pano_view': tr('Dựng khung hình'),
+               'star_trails': tr('Ghép vệt sao'), 'trails_finish': tr('Hoàn thiện')}
 
 
 def label(text, kind=None, wrap=False):
@@ -210,9 +210,10 @@ class PreviewThread(QThread):
         self._ev.set()
 
     def run(self):
-        from ..preview import FinishPreview, LayersPreview, MilkyWayPreview, PanoPreview
+        from ..preview import FinishPreview, LayersPreview, MilkyWayPreview, PanoPreview, TrailsPreview
         try:
-            kind = {'pano_finish': PanoPreview, 'mw_finish': MilkyWayPreview, 'mw_layers': LayersPreview}.get(self.stage, FinishPreview)
+            kind = {'pano_finish': PanoPreview, 'mw_finish': MilkyWayPreview, 'mw_layers': LayersPreview,
+                    'trails_finish': TrailsPreview}.get(self.stage, FinishPreview)
             self.prev = kind(*self.paths, crops=self.crops)
             before = self.prev.linear_view()
             self.loaded.emit(before)
@@ -378,10 +379,39 @@ REGION_SLIDERS = [
 REGION_VIEWS = [(tr('Ảnh'), 'final'), ('MW' if i18n.LANG == 'en' else tr('Ngân Hà'), 'mw'), ('Ha', 'ha'), (tr('Nền'), 'sky'), (tr('Sao'), 'stars'), (tr('Đất'), 'land')]
 MW_NAME = tr('Dải Ngân Hà có tiền cảnh')
 # finish stages with separate sky and land: (slider table, default values, files the preview opens)
+# star trails ('trails_finish'): keys and defaults of trails.py
+TRAIL_SLIDERS = [
+    (tr('Vệt sao'), [('trail_ev', tr('Độ sáng vệt'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                     ('faint', tr('Vệt mờ'), 0.0, 1.0, 0, tr('Kéo trái: chỉ còn vệt của các sao sáng, trời thoáng hơn'), PCT, ''),
+                     ('trail_sat', tr('Độ bão hoà vệt'), -1.0, 1.0, 0, tr('Màu thật của từng ngôi sao: lam, trắng, vàng, cam'), PCT, 'Saturation'),
+                     ('comet', tr('Đuôi sao chổi'), -1.0, 1.0, 0, tr('Phải: vệt mờ ở đầu, sáng dần về cuối · Trái: ngược lại'), PCT, ''),
+                     ('ends', tr('Thon hai đầu'), 0.0, 1.0, 0, tr('Vệt mờ dần ở cả hai đầu'), PCT, ''),
+                     ('dash', tr('Nét đứt'), 0.0, 1.0, 0, tr('Chia mỗi vệt thành nhiều nét ngắn'), PCT, ''),
+                     ('head', tr('Sao ở cuối vệt'), 0.0, 1.0, 0, tr('Ngôi sao sáng rõ ở cuối, vệt phía sau dịu đi'), PCT, ''),
+                     ('swirl', tr('Xoáy'), -1.0, 1.0, 0, tr('Bẻ vệt thành đường xoắn ốc. Phải: toả ra ngoài · Trái: cuộn vào trong'), PCT, '')]),
+    (tr('Cân trắng'), [('sky_temp', tr('Nhiệt độ màu trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+                       ('sky_tint', tr('Lục – hồng trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
+                       ('ground_temp', tr('Nhiệt độ màu đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+                       ('ground_tint', tr('Lục – hồng đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint')]),
+    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Chỉ nền trời phía sau, vệt sao giữ nguyên'), EV, 'Exposure'),
+                      ('sky_sat', tr('Độ bão hoà nền trời'), -1.0, 1.0, 0, tr('Trái hết: nền trời xám'), PCT, 'Saturation')]),
+    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
+                     ('ground_sat', tr('Độ bão hoà mặt đất'), -1.0, 1.0, 0, tr('Trái hết: mặt đất đen trắng'), PCT, 'Saturation'),
+                     ('paint', tr('Giữ ánh đèn rọi'), 0.0, 1.0, 0, tr('Đèn, đèn xe hay người được rọi sáng chỉ có trong vài tấm. Kéo phải để giữ lại'), PCT, '')]),
+    (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                    *PANO_SLIDERS[2][1]])]
+TRAIL_STYLES = [('full', tr('Liền mạch'), tr('Vệt sáng đều từ đầu tới cuối.')),
+                ('comet', tr('Sao chổi'), tr('Đuôi mờ, sáng dần về phía cuối vệt.')),
+                ('ends', tr('Thon hai đầu'), tr('Sáng ở giữa, tan dần ở hai đầu.')),
+                ('star', tr('Sao kéo đuôi'), tr('Ngôi sao rõ ở cuối, kéo theo một vệt dịu.')),
+                ('dash', tr('Nét đứt'), tr('Mỗi vệt là một chuỗi nét ngắn.')),
+                ('few', tr('Tối giản'), tr('Chỉ giữ vệt của các sao sáng.')),
+                ('swirl', tr('Xoáy'), tr('Vệt cuộn thành xoắn ốc quanh tâm quay của trời. Đây là hiệu ứng, không phải đường đi thật của sao.'))]
 LAND = {'pano_finish': (PANO_SLIDERS, nightscape.DEFAULTS, ('linear', 'sky_mask')),
         'mw_finish': (MW_SLIDERS, {'style': milkyway.DEFAULT_STYLE, **milkyway.DEFAULTS},
                       ('linear', 'starless', 'sky_mask', 'sky_info')),
-        'mw_layers': (REGION_SLIDERS, mwlayers.DEFAULTS, ('linear', 'starless', 'sky_mask', 'sky_info'))}
+        'mw_layers': (REGION_SLIDERS, mwlayers.DEFAULTS, ('linear', 'starless', 'sky_mask', 'sky_info')),
+        'trails_finish': (TRAIL_SLIDERS, trails.DEFAULTS, ('linear', 'trail', 'light', 'when', 'sky_mask'))}
 PRESETS = ('nebula', 'galaxy', 'clean')          # what a saved project may name; new ones always get presets.DEFAULT
 UI_ONLY = ('cool', 'halo', 'flatten', 'hsl_h', 'hsl_s', 'hsl_l')
 
@@ -708,7 +738,7 @@ class MainWindow(QMainWindow):
         act(m, tr('Dừng'), self.stop_run, 'Shift+F5')
         act(m, tr('Lưu và xuất'), self.apply_finish, 'Ctrl+R')
         m = mb.addMenu(tr('Trợ &giúp'))
-        act(m, tr('Kiểm tra công cụ (Siril, Cosmic Clarity…)'), self.check_tools)
+        act(m, tr('Kiểm tra công cụ (Siril, danh mục sao…)'), self.check_tools)
         m.addSeparator()
         act(m, tr('Giới thiệu {APP_NAME}').format(APP_NAME=APP_NAME), self.about)
         m = mb.addMenu('Ngôn ngữ / &Language' if i18n.LANG == 'vi' else '&Language / Ngôn ngữ')      # both: readable for either reader
@@ -853,6 +883,28 @@ class MainWindow(QMainWindow):
         self.i_pano_help = label('', 'caption', wrap=True)
         self.i_pano_help.hide()
         v.addWidget(self.i_pano_help)
+        self.i_trails = QCheckBox(tr('Ghép vệt sao'))
+        self.i_trails.setToolTip(tr('Nhiều ảnh chụp liên tục, máy đứng yên một hướng. App nối đường đi của các ngôi sao thành vệt dài.'))
+        self.i_trails.toggled.connect(self._trails_toggled)
+        self.i_trails.hide()
+        v.addWidget(self.i_trails)
+        self.i_trails_help = label(tr('Nối các ảnh Light theo giờ chụp, càng nhiều ảnh vệt càng dài. Dark và flat có thì dùng, không bắt buộc.'),
+                                   'caption', wrap=True)
+        self.i_trails_help.hide()
+        v.addWidget(self.i_trails_help)
+        self.i_run_lbl = label(tr('Chuỗi ảnh'), 'secondary')
+        self.i_run = QComboBox()
+        self.i_run.setAccessibleName(tr('Chuỗi ảnh'))
+        self.i_run.setToolTip(tr('App tách các đoạn chụp liên tục: giữa hai đoạn có thể máy đã xoay hướng khác, ghép chung sẽ hỏng.'))
+        self.i_run.currentIndexChanged.connect(lambda _: self._update_estimate())
+        for x in (self.i_run_lbl, self.i_run):
+            x.hide()
+            v.addWidget(x)
+        self._runs = (None, [])
+        self.i_clean = QCheckBox(tr('Xoá vệt vệ tinh, máy bay'))
+        self.i_clean.setChecked(True)
+        self.i_clean.hide()
+        v.addWidget(self.i_clean)
         self.i_mosaic = QCheckBox(tr('Ghép mosaic'))
         self.i_mosaic.setToolTip(tr('Ảnh chụp nhiều ô trời cạnh nhau. App chia ảnh theo ô, stack từng ô rồi ghép thành một ảnh lớn.'))
         self.i_mosaic.clicked.connect(self._mosaic_clicked)
@@ -1014,8 +1066,8 @@ class MainWindow(QMainWindow):
         self.i_status.setVisible(not many)
         r = self.scan_result or {}
         camera_set = not opening and r.get('kind') == 'camera'
-        pano = self._pano_import()
-        self._offer_mw((opening and not many and r.get('kind') == 'linear') or (camera_set and not pano))
+        pano, trails_on = self._pano_import(), self._trails_import()
+        self._offer_mw((opening and not many and r.get('kind') == 'linear') or (camera_set and not pano and not trails_on))
         mw = self._mw_import()
         self.i_mw_hint.setVisible(mw)
         self.i_mw_hint.setText(tr('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
@@ -1026,17 +1078,22 @@ class MainWindow(QMainWindow):
             self.i_status.setText(r['status_mw' if mw else 'status'])
         self.i_pano.setVisible(camera_set)
         self.i_pano_help.setVisible(pano)
-        many_ok = not opening and r.get('kind') in ('camera', 'seestar') and not pano and not mw
+        self.i_trails.setVisible(camera_set)
+        self.i_trails_help.setVisible(trails_on)
+        self.i_clean.setVisible(trails_on)
+        for x in (self.i_run_lbl, self.i_run):
+            x.setVisible(trails_on and self.i_run.count() > 0)
+        many_ok = not opening and r.get('kind') in ('camera', 'seestar') and not pano and not mw and not trails_on
         self.i_mosaic.setVisible(many_ok)
         self.i_mosaic_help.setVisible(many_ok and bool(self.i_mosaic_help.text()))
         self.i_bad.setVisible(many_ok and self.i_bad.list.count() > 0)
         # a pano needs no object; pixel size and focal length are asked only when the frames do not tell
         for x in (self.i_target_lbl, self.i_target, self.i_target_hint):
-            x.setVisible(not pano and not mw)
+            x.setVisible(not pano and not mw and not trails_on)
         for x in (self.i_preset_lbl, self.i_preset):
-            x.setVisible(not pano and self.i_preset.count() > 1)
+            x.setVisible(not pano and not trails_on and self.i_preset.count() > 1)
         no_focal = pano and not all(gr.get('focal') for gr in r['groups'])
-        pix = not many and not (pano and r.get('pixel_known'))   # each stack carries its own scale in the FITS header
+        pix = not many and not trails_on and not (pano and r.get('pixel_known'))   # each stack carries its own scale in the FITS header
         self.i_pix_label.setVisible(pix)
         self.i_pix.setVisible(pix)
         self.i_focal_lbl.setVisible(opening and not many or no_focal)
@@ -1149,8 +1206,48 @@ class MainWindow(QMainWindow):
         """'Stack' with the pano box ticked on a set of camera RAW frames."""
         return not self._opening() and (self.scan_result or {}).get('kind') == 'camera' and self.i_pano.isChecked()
 
+    def _trails_import(self):
+        """'Stack' with the star trail box ticked on a set of camera RAW frames."""
+        return not self._opening() and (self.scan_result or {}).get('kind') == 'camera' and self.i_trails.isChecked()
+
+    def _find_runs(self, lights):
+        """the runs of the frames marked as Light, the longest chosen; no list when there is only one"""
+        if self._runs[0] == lights:
+            return
+        runs = scan.trail_runs(lights)
+        self._runs = (list(lights), runs)
+        self.i_run.blockSignals(True)
+        self.i_run.clear()
+        if runs and len(runs[0]['files']) < len(lights):
+            for r in runs:
+                text = tr('{n} ảnh · {a} đến {b} · {s:g} giây').format(n=len(r['files']), a=f"{r['start']:%d/%m %H:%M}", b=f"{r['end']:%H:%M}", s=r['exp'])
+                self.i_run.addItem(text + (f" · {r['focal']:g} mm" if r['focal'] else ''))
+            self.i_run.addItem(tr('Tất cả {n} ảnh Light').format(n=len(lights)))
+        self.i_run.blockSignals(False)
+        for x in (self.i_run_lbl, self.i_run):
+            x.setVisible(self.i_run.count() > 0)
+
+    def _run_files(self, lights):
+        i = self.i_run.currentIndex()
+        return [f.replace('\\', '/') for f in self._runs[1][i]['files']] if self.i_run.count() and 0 <= i < len(self._runs[1]) else lights
+
+    def _trails_toggled(self, on):
+        r = self.scan_result or {}
+        if on:
+            if not self.i_pano.isChecked():
+                self._mw_before = self._mw_import()             # the kind of picture comes back when the box is cleared
+            self.i_pano.setChecked(False)
+        if r.get('kind') == 'camera':
+            self.i_status.setText(r['status_pano' if on else 'status'])
+        self._stacks_ui()
+        if not on and getattr(self, '_mw_before', False) and self.i_preset.count() > 1:
+            self.i_preset.setCurrentIndex(1)
+        self._update_estimate()
+
     def _pano_toggled(self, on):
         r = self.scan_result or {}
+        if on:
+            self.i_trails.setChecked(False)
         if r.get('kind') == 'camera':
             self.i_status.setText(r['status_pano' if on else 'status'])      # dark / flat advice is for stacking only
         self.i_pano_help.setText((tr('App thấy các khung chụp nhiều hướng bằng ống góc rộng nên đã tự bật. ')
@@ -1182,7 +1279,8 @@ class MainWindow(QMainWindow):
 
     QC_HELP = (tr('Các stack và trọng số khi ghép. Stack có sao to, mờ (FWHM cao) thì trọng số thấp hơn.'),
                tr('Từng khung của pano: số sao dùng để định vị và sai số. Khung ít sao vẫn ghép được nhờ khung bên cạnh.'),
-               tr('Vạch cam trên ảnh là ranh giới app dùng để tách trời và đất.'))
+               tr('Vạch cam trên ảnh là ranh giới app dùng để tách trời và đất.'),
+               tr('Thông tin của chuỗi ảnh. Vạch cam là ranh giới trời và đất: vệt sao chỉ nằm phía trên vạch.'))
 
     def _p_qc(self):
         sc, v = page(tr('Kiểm tra khung'))
@@ -1462,6 +1560,24 @@ class MainWindow(QMainWindow):
                             'dùng để tách trời và đất.'))
         self._show_line('pano', art, tr('Pano đã ghép, chưa chỉnh màu'))
 
+    def _fill_qc_trails(self):
+        self.q_table.hide()
+        art = self._art('star_trails') or {}
+        t = art.get('trails_info')
+        if not t:
+            self.q_note.setText(tr('Chưa ghép vệt sao. Bấm "Chạy tất cả" trước.'))
+            return self._show(None, tr('Chưa có ảnh vệt sao'))
+        out = [tr('{n} ảnh trong {m:.0f} phút: vệt dài khoảng {d:.0f}°.').format(n=t['frames'], m=t['minutes'], d=t['degrees']),
+               tr('Máy nghỉ khoảng {s:.1f} giây giữa hai ảnh.').format(s=t['pause'])]
+        if t['pause'] > .6 * t['exposure']:
+            out.append(tr('Nghỉ lâu như vậy vệt có thể bị đứt: lần sau tắt khử nhiễu phơi sáng lâu trong máy.'))
+        if t['holes']:
+            out.append(tr('Có {n} chỗ máy ngừng chụp lâu hơn, vệt hở ở đó.').format(n=t['holes']))
+        if t['removed']:
+            out.append(tr('Đã xoá {n} vệt vệ tinh, máy bay.').format(n=len(t['removed'])))
+        self.q_note.setText('\n'.join(out))
+        self._show_line('star_trails', art, tr('Vệt sao đã ghép, chưa chỉnh màu'))
+
     def _fill_qc_mw(self):
         self.q_table.hide()
         art = self._art('mw_split') or {}
@@ -1579,39 +1695,29 @@ class MainWindow(QMainWindow):
         row.addStretch()
         sv.addLayout(row)
         v.addWidget(self.r_stack)
-        # AI steps: on/off switches, and while on a warning with the time they will take on this computer
-        self.r_ai_head = label(tr('Bước AI'), 'headline')
-        v.addWidget(self.r_ai_head)
-        self.r_ai = {}
-        for step, text in (('sharpen', tr('Làm nét AI')), ('denoise', tr('Khử nhiễu AI'))):
-            row = QHBoxLayout()
-            cb = QCheckBox(text)
-            cb.clicked.connect(lambda on, s=step: self._toggle_ai(s, on))
+        self.r_ns_head = label(tr('Khử nhiễu và làm nét'), 'headline')
+        v.addWidget(self.r_ns_head)
+        self.r_ns = {}
+        row = QHBoxLayout()
+        for step in ('denoise', 'sharpen'):
+            cb = self.r_ns[step] = QCheckBox(STAGE_NAMES[step])
+            cb.clicked.connect(lambda on, s=step: self._toggle_step(s, on))
             row.addWidget(cb)
-            if step == 'denoise':
-                self.r_speed_box, self.r_speed = seg([tr('Đẹp'), tr('Nhanh')])
-                self.r_speed.idClicked.connect(self._set_speed)
-                row.addSpacing(12)
-                row.addWidget(self.r_speed_box)
-            row.addStretch()
-            v.addLayout(row)
-            note = label('', 'secondary', wrap=True)          # the warning: body size, warn colour
-            detail = label('', 'caption', wrap=True)          # what the figure rests on
-            v.addWidget(note)
-            v.addWidget(detail)
-            self.r_ai[step] = (cb, note, detail)
-        self.r_ai_help = label(tr('Nhanh: dùng bản AI nhẹ, nhanh hơn khoảng 2,5 lần, xem ở 100 % gần như không khác. Tắt: bỏ qua '
-                               'bước đó. Đổi lựa chọn thì app chạy lại từ bước đó.'),
+            row.addSpacing(12)
+        row.addStretch()
+        v.addLayout(row)
+        self.r_ns_help = label(tr('Mỗi bước mất khoảng một phút với ảnh 24 MP. Tắt bước nào thì app bỏ qua bước đó và chạy lại các bước sau.'),
                                'caption', wrap=True)
-        v.addWidget(self.r_ai_help)
-        self.r_star_head = label(tr('Tách sao'), 'headline')      # older projects only: new ones never use StarNet2
-        v.addWidget(self.r_star_head)
-        self.r_star_help = label(tr('Dự án này đang dùng StarNet2. Đổi sang cách của Astro Studio thì không cần StarNet2 nữa; app chạy '
-                                 'lại từ bước Tách sao và ảnh sẽ khác đi chút ít. Ảnh đã xuất vẫn giữ.'), 'secondary', wrap=True)
-        v.addWidget(self.r_star_help)
-        self.b_star = QPushButton(tr('Đổi sang cách của Astro Studio'))
-        self.b_star.clicked.connect(self._own_stars)
-        v.addWidget(self.b_star, 0, Qt.AlignmentFlag.AlignLeft)
+        v.addWidget(self.r_ns_help)
+        self.r_old_head = label(tr('Dự án cũ'), 'headline')       # made with Cosmic Clarity or StarNet2, which are gone
+        v.addWidget(self.r_old_head)
+        self.r_old_help = label(tr('Dự án này khử nhiễu, làm nét hoặc tách sao bằng Cosmic Clarity, StarNet2. App không dùng hai công cụ đó nữa. '
+                                'Kết quả đã có vẫn dùng được; muốn làm lại bằng cách của Astro Studio thì bấm nút dưới, ảnh sẽ khác đi đôi chút. '
+                                'Ảnh đã xuất vẫn giữ.'), 'secondary', wrap=True)
+        v.addWidget(self.r_old_help)
+        self.b_old = QPushButton(tr('Đổi sang cách của Astro Studio'))
+        self.b_old.clicked.connect(self._own_steps)
+        v.addWidget(self.b_old, 0, Qt.AlignmentFlag.AlignLeft)
         row = QHBoxLayout()
         b = QPushButton(tr('Chạy tất cả'))
         b.setObjectName('primary')
@@ -1690,8 +1796,20 @@ class MainWindow(QMainWindow):
 
     def _p_finish_land(self, stage):
         """-> the page and the parts of it that change"""
-        q = SimpleNamespace(rows={}, style=None)
+        q = SimpleNamespace(rows={}, style=None, look=None)
         sc, v = page(tr('Hoàn thiện'))
+        if stage == 'trails_finish':
+            v.addWidget(label(tr('Kiểu vệt'), 'headline'))
+            q.look = QComboBox()
+            q.look.setAccessibleName(tr('Kiểu vệt'))
+            for _, name, tip in TRAIL_STYLES:
+                q.look.addItem(name)
+                q.look.setItemData(q.look.count() - 1, tip, Qt.ItemDataRole.ToolTipRole)
+            q.look.setPlaceholderText(tr('Tự chỉnh'))
+            q.look.activated.connect(self._set_look)
+            v.addWidget(q.look)
+            q.look_hint = label('', 'caption', wrap=True)
+            v.addWidget(q.look_hint)
         if stage == 'mw_finish':
             v.addWidget(label(tr('Kiểu ảnh'), 'headline'))
             box, q.style = seg([x[1] for x in MW_STYLES])
@@ -1792,11 +1910,27 @@ class MainWindow(QMainWindow):
             w.set_value(self.ui_vals[k])
         if q.solo:
             self._show_region(q)
+        if q.look:
+            self._show_look(q)
         if q.style:
             i = [x[0] for x in MW_STYLES].index(milkyway.style_of(self.ui_vals))
             q.style.button(i).setChecked(True)
             q.style_hint.setText(MW_STYLES[i][2] + ('' if MW_STYLES[i][0] == 'natural' else
                                                    tr(' Màu trời là màu của kiểu ảnh, không phải màu máy ghi được.')))
+
+    def _show_look(self, q):
+        name = trails.style_of(self.ui_vals)
+        i = next((k for k, x in enumerate(TRAIL_STYLES) if x[0] == name), -1)
+        q.look.setCurrentIndex(i)
+        q.look_hint.setText(TRAIL_STYLES[i][2] if i >= 0 else tr('Các thanh Vệt sao đang ở mức riêng của bạn.'))
+
+    def _set_look(self, i):
+        """a look sets the sliders that shape a trail; brightness and colour stay as they are"""
+        if self._mine() and trails.style_of(self.ui_vals) != TRAIL_STYLES[i][0]:
+            self._before_edit('look')
+            self._set_land_ui({**self.ui_vals, **trails.style_values(TRAIL_STYLES[i][0])})
+            self._finish_busy()
+            self._debounce.start()
 
     def _set_style(self, i):
         if self._mine() and self.ui_vals.get('style') != MW_STYLES[i][0]:
@@ -2288,8 +2422,8 @@ class MainWindow(QMainWindow):
                 return 'stale', tr('mất tệp trung gian') if gone & set(sids) else tr('đã đổi, cần chạy lại')
             return 'todo', ''
         self.rail.set_state(0, 'done', self.proj.data['name'][:28])
-        self.rail.set_state(1, 'done' if stages[0] in ('stack_dwarf', 'stack_camera', 'pano', 'pano_align', 'load') else 'todo', tr('đã nhập'))
-        self.rail.set_state(2, *agg({'stack_dwarf', 'combine', 'load', 'pano', 'pano_align', 'pano_view', 'mw_split'}))
+        self.rail.set_state(1, 'done' if stages[0] in ('stack_dwarf', 'stack_camera', 'pano', 'pano_align', 'star_trails', 'load') else 'todo', tr('đã nhập'))
+        self.rail.set_state(2, *agg({'stack_dwarf', 'combine', 'load', 'pano', 'pano_align', 'pano_view', 'mw_split', 'star_trails'}))
         allst = [r[0] for r in rows.values()]
         if running_sid:
             self.rail.set_state(3, 'running', tr('{p0}/{p1} bước').format(p0=self._run_done, p1=self._run_total))
@@ -2588,6 +2722,8 @@ class MainWindow(QMainWindow):
             self.i_pix.setValue(pix or (2.9 if kind == 'seestar' else 0))
             r['pixel_known'] = bool(pix)
             self.i_focal.setValue(0)
+            self._mw_before = False
+            self.i_trails.setChecked(False)
             self.i_pano.setChecked(bool(r.get('pano')))
             self._pano_toggled(self.i_pano.isChecked())
         elif kind == 'dwarf':
@@ -2747,7 +2883,11 @@ class MainWindow(QMainWindow):
         elif kind in ('camera', 'seestar'):
             gs = self._groups_with_roles()
             lights = [f for gr in gs if gr['role'] == 'light' for f in gr['files']]
-            e = scan.estimate_pano(lights) if self._pano_import() and lights else scan.estimate_camera(gs)
+            if self._trails_import() and lights:
+                self._find_runs(lights)
+                e = scan.estimate_trails(self._run_files(lights))
+            else:
+                e = scan.estimate_pano(lights) if self._pano_import() and lights else scan.estimate_camera(gs)
             if not e:
                 self.i_est.setText(tr('Chưa có nhóm nào là Light.'))
                 return
@@ -2812,6 +2952,13 @@ class MainWindow(QMainWindow):
                     return
                 pl = presets.template('pano', lights=by['light'], pixelsize=None if r.get('pixel_known') else pix,
                                       focal=self.i_focal.value() if not self.i_focal.isHidden() else None)
+            elif self._trails_import():
+                by['light'] = self._run_files(by['light'])
+                if len(by['light']) < 5:
+                    self.i_status.setText(tr('Vệt sao cần ít nhất 5 ảnh chụp liên tục.'))
+                    return
+                pl = presets.template('trails', lights=by['light'], darks=by.get('dark'), flats=by.get('flat'),
+                                      clean=self.i_clean.isChecked())
             else:
                 pl = presets.template('camera', lights=by['light'], darks=by.get('dark'), flats=by.get('flat'),
                                       bias=by.get('bias'), darkflats=by.get('darkflat'), target=None if mw else target,
@@ -2871,10 +3018,12 @@ class MainWindow(QMainWindow):
         pano = self._is_pano()
         mw = self._has('mw_split')
         self.q_sub.setText(tr('Chọn cách trải pano lên ảnh. Ảnh giữa đổi theo ngay; các tấm không phải căn lại.') if self._has('pano_align')
-                           else self.QC_HELP[2 if mw else int(pano)])
+                           else self.QC_HELP[3 if self._has('star_trails') else 2 if mw else int(pano)])
         self.q_pano.setVisible(self._has('pano'))
         for x in (self.q_view, self.w_foot):
             x.setVisible(self._has('pano_align'))
+        if self._has('star_trails'):
+            return self._fill_qc_trails()
         if mw:
             return self._fill_qc_mw()
         if pano:
@@ -2979,7 +3128,7 @@ class MainWindow(QMainWindow):
         self.r_bad_text.setText(tr('{n} ảnh có ánh sáng lạ, có thể để lại vạch hay mảng sáng trong ảnh cuối.').format(n=n))
         self.r_bad.setVisible(n > 0)
         self._fill_stack()
-        self._fill_ai()
+        self._fill_steps()
 
     def _fill_stack(self, note=''):
         """the 'stack as files' part of the run page"""
@@ -3083,113 +3232,41 @@ class MainWindow(QMainWindow):
         self.proj.save()
         self.start_run()
 
-    # ---------- AI steps: switches and time warning
-    def _ai_params(self, step):
+    # ---------- noise reduction and sharpening: switches; steps of older projects
+    def _step_params(self, step):
         """The step's params dict (live, in the project), or None when the pipeline has no such step."""
         try:
             return self.proj.data['pipeline'][self.proj.index_of(step)].setdefault('params', {})
         except KeyError:
             return None
 
-    def _ai_size(self):
-        """(w, h, known) of the image the AI steps get: read from the newest finished step before them."""
-        st = self.proj.data['state']
-        names = [s['stage'] for s in self.proj.data['pipeline']]
-        first = min((names.index(n) for n in ('sharpen', 'denoise') if n in names), default=0)
-        for j in range(first - 1, -1, -1):
-            rec = st.get(self.proj.stage_id(j)) or {}
-            art = rec.get('art') or {}
-            f = art.get('linear') or (art.get('stacks') or [None])[0]
-            if rec.get('status') == 'done' and f and Path(f).exists():
-                if getattr(self, '_ai_size_for', (None,))[0] != f:
-                    try:
-                        from astropy.io import fits
-                        h = fits.getheader(f)
-                        self._ai_size_for = (f, (int(h['NAXIS1']), int(h['NAXIS2']), True))
-                    except Exception:  # noqa: BLE001
-                        continue
-                return self._ai_size_for[1]
-        return 6000, 4000, False            # not stacked yet: a typical 24 MP camera frame
+    def _fill_steps(self):
+        idle, ps = self.proc is None, {s: self._step_params(s) for s in self.r_ns}
+        for w in (self.r_ns_head, self.r_ns_help):
+            w.setVisible(any(p is not None for p in ps.values()))
+        for step, cb in self.r_ns.items():
+            cb.setVisible(ps[step] is not None)
+            cb.setChecked(ps[step] is not None and not ps[step].get('off'))
+            cb.setEnabled(idle)
+        for w in (self.r_old_head, self.r_old_help, self.b_old):
+            w.setVisible(bool(self.proj.old_steps()))
+        self.b_old.setEnabled(idle)
 
-    def _ai_note(self, step, p):
-        from .. import aispeed, tools
-        if not hasattr(self, '_hw'):
-            self._hw = aispeed.hardware()
-            self._cc_models = tools.load().get('cosmic_clarity_models')
-        w, h, known = self._ai_size()
-        sec, how = aispeed.estimate(step, w, h, lite=bool(p.get('lite')), device=p.get('device', 'auto'),
-                                    models_dir=self._cc_models, hw=self._hw)
-        cpu = re.sub(r'\((R|TM)\)|\s+CPU\s*@.*$|\s+\d+-Core Processor$', '', self._hw['cpu']).strip() or 'CPU'
-        size = tr('ảnh {p0:.0f} MP').format(p0=w * h / 1e6) if known else tr('ảnh 24 MP (chưa stack nên lấy cỡ thường gặp)')
-        return (tr('⚠ Chậm: khoảng {p0} cho {size}').format(p0=_dur(sec), size=size),
-                tr('{cpu}, {p1} luồng · {how}').format(cpu=cpu, p1=self._hw["threads"], how=engine_text(how)))
-
-    def _fill_ai(self):
-        from .. import tools
-        idle = self.proc is None
-        ps = {s: self._ai_params(s) for s in self.r_ai}
-        shown = any(p is not None for p in ps.values())
-        self.r_ai_head.setVisible(shown)
-        self.r_ai_help.setVisible(shown)
-        for step, (cb, note, detail) in self.r_ai.items():
-            p = ps[step]
-            cb.setVisible(p is not None)
-            if p is None:
-                note.hide()
-                detail.hide()
-                continue
-            on = not p.get('off')
-            cb.setChecked(on)
-            ready = tools.ai_ready()
-            cb.setEnabled(idle and (ready or on))           # not in this build: an old project can still switch it off
-            if not ready:
-                warn, why = tr('Bản này chưa có phần AI') + (tr(': tắt bước này để chạy tiếp') if on else tr(', bước này được bỏ qua')), ''
-            else:
-                warn, why = self._ai_note(step, p) if on else (tr('Đã tắt: bước này được bỏ qua'), '')
-            note.setText(warn)
-            note.setStyleSheet(f"color:{C['warn' if on else 'label2']}")
-            note.show()
-            detail.setText(why)
-            detail.setVisible(bool(why))
-        dn = ps.get('denoise')
-        self.r_speed_box.setVisible(dn is not None)
-        self.r_speed.button(1 if dn and dn.get('lite') else 0).setChecked(True)
-        for b in self.r_speed.buttons():
-            b.setEnabled(bool(dn is not None and idle and not dn.get('off')))
-
-        st = self._ai_params('starnet')
-        for w in (self.r_star_head, self.r_star_help, self.b_star):
-            w.setVisible(st is not None and st.get('method') != 'own')
-        self.b_star.setEnabled(idle)
-
-    def _own_stars(self):
-        p = self._ai_params('starnet') if self.proj and not self.proc else None
-        if p is not None:
-            p['method'] = 'own'
+    def _own_steps(self):
+        if self.proj and not self.proc:
+            presets.modernise(self.proj.data['pipeline'])
             self.proj.save()
         self._fill_run()
         self.update_rail()
 
-    def _toggle_ai(self, step, on):
-        p = self._ai_params(step) if self.proj and not self.proc else None
+    def _toggle_step(self, step, on):
+        p = self._step_params(step) if self.proj and not self.proc else None
         if p is None:
             return self._fill_run()
         if on:
             p.pop('off', None)              # on = no key at all, so the earlier cache key comes back
         else:
             p['off'] = True
-        self.proj.save()
-        self._fill_run()
-        self.update_rail()
-
-    def _set_speed(self, i):
-        dn = self._ai_params('denoise') if self.proj and not self.proc else None
-        if dn is None:
-            return self._fill_run()
-        if i == 1:
-            dn['lite'] = True
-        else:
-            dn.pop('lite', None)            # "Đẹp" = no key at all, so the old cache key comes back
         self.proj.save()
         self._fill_run()
         self.update_rail()
@@ -3211,6 +3288,7 @@ class MainWindow(QMainWindow):
                 # invalidate this stage so it re-runs; later stages follow from the key chain
                 self.proj.data['state'].pop(start, None)
                 self.proj.save()
+        self.proj.modernise()                          # as the engine will do: the step list must show the same steps
         rows = self.proj.status()
         self._run_total = sum(r[1] != 'done' for r in rows) or len(rows)
         self._run_done = 0
@@ -3253,7 +3331,7 @@ class MainWindow(QMainWindow):
     def stop_run(self):
         if self.proc and self.proc.state() != QProcess.ProcessState.NotRunning:
             pid = self.proc.processId()
-            # kill the whole tree: the engine starts Siril / StarNet / Python helpers
+            # kill the whole tree: the engine starts Siril / Python helpers
             subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], capture_output=True,
                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             self.h_status.setText(tr('Đã dừng. Bước đang chạy dở sẽ chạy lại từ đầu lần sau.'))
@@ -3315,7 +3393,7 @@ class MainWindow(QMainWindow):
         self.h_pct.setText(f'{int(frac * 100)}%')
 
     def _tick_progress(self):
-        """Steps that report no % (Siril registration, StarNet): estimate from the last run's duration."""
+        """Steps that report no % (Siril registration): estimate from the last run's duration."""
         if not self.proc or not self._running_sid:
             return
         if not self._real_pct:
@@ -3382,6 +3460,9 @@ class MainWindow(QMainWindow):
             self.c_info.setText('')
             return self._show(load_qimage(self._stage_dir('mw_split') / 'preview.jpg'),
                               tr('Ảnh này đã cân màu theo sao lúc tách trời và đất; màu chỉnh ở trang Hoàn thiện.'))
+        if self._has('star_trails'):
+            self.c_info.setText('')
+            return self._show(None, tr('Dự án vệt sao đã cân màu theo sao lúc ghép; màu chỉnh ở trang Hoàn thiện.'))
         if self._is_pano():
             self.c_info.setText('')
             return self._show(None, tr('Dự án pano cân màu theo sao lúc ghép; quầng sáng chỉnh ở trang Hoàn thiện.'))
@@ -3784,6 +3865,8 @@ class MainWindow(QMainWindow):
             self._depends()
         elif self._land() == 'mw_layers':
             self._show_region(self.land['mw_layers'])
+        elif self._land() == 'trails_finish':
+            self._show_look(self.land['trails_finish'])
         self._finish_busy()
         if not self._debounce.isActive():
             self._debounce.start()

@@ -1,0 +1,291 @@
+"""'star_trails': RAW frames from a fixed tripod -> the layers of a star trail picture; 'trails_finish': layers + sliders -> picture.
+The calculation is in trails.py. Siril debayers a few frames at a time, so disk use stays bounded."""
+import json
+import shutil
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+
+import cv2
+import numpy as np
+from scipy.spatial import cKDTree
+
+from . import badframes, camera, colour, milkyway, nightscape, pano, trails
+from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
+from .stages import _link_or_copy, _need, stage
+from .stages_camera import _files
+
+
+
+def _time(ex, path):
+    try:
+        return datetime.strptime(ex['date'], '%Y:%m:%d %H:%M:%S').timestamp()
+    except (KeyError, ValueError):
+        return Path(path).stat().st_mtime
+
+
+def pauses(times, exposures):
+    """-> usual pause between two frames in s, [(index of the frame after it, pause)] for the long ones.
+    Cameras note whole seconds, so the usual pause is a mean over the run and not one difference"""
+    d = np.diff(times)
+    if not len(d):
+        return 0.0, []
+    e = np.asarray(exposures[:-1], float)
+    usual = d - e < np.median(d - e) + 2.5
+    base = max(float((d - e)[usual].mean()), 0.0)
+    return base, [(i + 1, float(d[i] - e[i])) for i in np.flatnonzero(~usual)]
+
+
+def _convert(ctx, files, name):
+    """RAW -> debayered FITS, in a folder of their own"""
+    b = ctx.work / name
+    shutil.rmtree(b, ignore_errors=True)
+    b.mkdir()
+    for k, f in enumerate(files, 1):
+        _link_or_copy(f, b / f'raw_{k:05d}{f.suffix.lower()}')
+    ctx.siril.run(b, ['convert f -debayer -out=.'], bits=16, name='convert.ssf', quiet=True)
+    out = sorted(b.glob('f_*.fits'))
+    if len(out) != len(files):
+        raise RuntimeError(f'Siril chỉ đọc được {len(out)}/{len(files)} file RAW')
+    return b, out
+
+
+def _decode(ctx, files, black, size):
+    """float32 pictures one by one, black level taken out. While one batch is used, Siril works on the next"""
+    parts = [files[i:i + size] for i in range(0, len(files), size)]
+    with ThreadPoolExecutor(1) as pool:
+        jobs = [pool.submit(_convert, ctx, parts[0], 'raw0')]
+        for k in range(len(parts)):
+            b, out = jobs.pop().result()
+            if k + 1 < len(parts):
+                jobs.append(pool.submit(_convert, ctx, parts[k + 1], f'raw{(k + 1) % 2}'))
+            for f in out:
+                a = load_fits_rgb(f) * 65535.0
+                f.unlink()
+                yield a - black
+            shutil.rmtree(b, ignore_errors=True)
+
+
+def _master(ctx, files, black, size, what):
+    """plain mean of darks or flats"""
+    if not files:
+        return None
+    ctx.log(f'   master {what}: {len(files)} frames')
+    total, n = 0, 0
+    for a in _decode(ctx, files, black, size):
+        total, n = total + a, n + 1
+    return total / n
+
+
+def movers(s0, s1):
+    """Which detections of s0 (x, y) are stars: they glide on together with their neighbours. Lamps stand still or blink"""
+    if min(len(s0), len(s1)) < 30:
+        return np.zeros(len(s0), bool)
+    d, k = cKDTree(s1).query(s0)
+    v = s1[k] - s0
+    c = (s0 - s0.mean(0)) / (s0.std(0) + 1e-9)
+    x, y = c.T
+    A = np.stack([np.ones_like(x), x, y, x * x, x * y, y * y, x ** 3, x * x * y, x * y * y, y ** 3], 1)
+    go = (d > 1.5) & (d < 25)
+    # where a voting window agrees on one motion, start from that motion
+    near = cKDTree(s0[go]) if go.sum() > 30 else None
+    if near is None:
+        return np.zeros(len(s0), bool)
+    mid = np.median(v[go][near.query(s0, k=25)[1]], 1)
+    ok = go & (np.hypot(*(v - mid).T) < 1.5)
+    for _ in range(6):
+        if ok.sum() < 30:
+            return np.zeros(len(s0), bool)
+        fit = A @ np.linalg.lstsq(A[ok], v[ok], rcond=None)[0]
+        ok = go & (np.hypot(*(v - fit).T) < 1.0)
+    p = s0[ok]
+    far = cKDTree(p).query(p, k=6)[0][:, 5]              # a lone one far from all others fitted in by chance
+    ok[np.flatnonzero(ok)[far > 4 * np.median(far)]] = False
+    return ok
+
+
+def _stars(half, log):
+    """half: {frame number: half-size picture}, with frame 0 -> stars of frame 0 (x, y), how far the fastest move per frame.
+    Several distances in time are tried: too short and nothing has moved, too long and a star is taken for its neighbour"""
+    from .widesolve import detect
+    pts = {}
+    for i, a in half.items():
+        try:
+            pts[i] = detect(a, 6000)[:, :2] * 2
+        except ValueError:                              # nothing found at all
+            pts[i] = np.zeros((0, 2))
+    best, speed = np.zeros((0, 2)), 0.0
+    for i in sorted(set(pts) - {0}):
+        ok = movers(pts[0], pts[i])
+        if ok.sum() > max(len(best), 29):
+            best = pts[0][ok]
+            speed = float(np.percentile(cKDTree(pts[i]).query(best)[0], 95)) / i
+    if not len(best):
+        log('   ! quá ít sao để tìm đường chân trời: coi cả ảnh là trời')
+    else:
+        log(f'   {len(best)} sao đang di chuyển, nhanh nhất {speed:.1f} điểm ảnh mỗi tấm')
+    return best, speed
+
+
+def _skyline(mean, stars, log):
+    """-> sky mask 0..1"""
+    h, w = mean.shape[:2]
+    if not len(stars):
+        return np.ones((h, w), np.float32)
+    row, clear = milkyway.skyline(mean, stars / [w, h])
+    m = milkyway.line_mask(row, clear, w, h).astype(np.float32)
+    log(f'   đất chiếm {100 * float((m < .5).mean()):.0f} % ảnh')
+    return m
+
+
+@stage('star_trails', version=1)
+def st_star_trails(ctx, p, art):
+    def pct(v, label):
+        ctx.log(f'   %% {int(v)} {label}')
+    files = _files(p['lights'])
+    if p.get('skip'):
+        out = {badframes.same(f) for f in p['skip']}
+        files = [f for f in files if badframes.same(f) not in out]
+    if len(files) < 5:
+        raise RuntimeError('ghép vệt sao cần ít nhất 5 tấm chụp liên tục')
+    if any(f.suffix.lower() not in camera.RAW_EXT for f in files):
+        raise RuntimeError('ghép vệt sao hiện chỉ nhận file RAW của máy ảnh')
+    exif = {f: camera.read_exif(f) for f in files}
+    files.sort(key=lambda f: (_time(exif[f], f), f.name))
+    ex = [exif[f] for f in files]
+    n, cam = len(files), ex[0].get('camera', '')
+    expo = [float(e.get('exposure') or 0) for e in ex]
+    times = [_time(e, f) for e, f in zip(ex, files)]
+    focal = p.get('focal') or next((float(e['focal']) for e in ex if e.get('focal')), None)
+    pix = p.get('pixelsize') or camera.pixel_size(cam)
+    pause, holes = pauses(times, expo)
+    minutes = (times[-1] - times[0] + expo[-1]) / 60
+    ctx.log(f'   {cam}: {n} tấm trong {minutes:.0f} phút, vệt dài khoảng {minutes * .25:.1f}°; máy nghỉ khoảng {pause:.1f} giây giữa hai tấm')
+    if pause > .6 * max(np.median(expo), 1):
+        ctx.log('   ! máy nghỉ lâu giữa hai tấm nên vệt có thể bị đứt: lần sau tắt khử nhiễu phơi sáng lâu trong máy')
+    if holes:
+        ctx.log(f'   ! {len(holes)} chỗ máy ngừng chụp lâu hơn (lâu nhất {max(s for _, s in holes):.0f} giây): vệt có khoảng hở ở đó')
+    if max(expo) > 1.5 * max(min(expo), 1e-3):
+        ctx.log('   ! các tấm có thời gian phơi khác nhau: vệt có thể sáng tối không đều')
+
+    black = camera.raw_black(files[0])
+    if black is None:
+        black = camera.black_level(cam) or 0.0
+    mem = files[0].stat().st_size * 6
+    size = int(np.clip(shutil.disk_usage(ctx.work).free * .2 / mem, 2, 8))
+    dark = _master(ctx, _files(p.get('darks')), black, size, 'dark')
+    flat = _master(ctx, _files(p.get('flats')), black, size, 'flat')
+    if flat is not None and not trails.is_flat(flat):
+        ctx.log('   ! ảnh được xếp loại flat trông như ảnh chụp cảnh: không dùng')
+        flat = None
+    if flat is not None:
+        flat = cv2.GaussianBlur(np.maximum(flat, 1), (0, 0), 1)      # short exposures: their own dark signal does not matter
+        flat = np.maximum(flat / np.percentile(flat[::9, ::9], 99, (0, 1)), .05).astype(np.float32)
+
+    top, seen, ahead, half, st = 0.0, 0, None, {}, None
+    steps = [i for i in (0, 1, 2, 4, 8) if i < n]
+
+    def small(f):
+        return cv2.resize(f.mean(2), (f.shape[1] // 2, f.shape[0] // 2), interpolation=cv2.INTER_AREA).astype(np.float32)
+    shape = None
+    for f in _decode(ctx, files, black, size):
+        if shape is None:
+            shape = f.shape                             # a camera not in the table: taken for a full-frame one
+            move = trails.drift(float(np.median(expo)), focal, pix or 36000 / max(shape))
+            st = trails.Stacker(n, move, p.get('clean', True))
+        if f.shape != shape:
+            raise RuntimeError(f'{files[seen].name} khác cỡ ảnh với các tấm còn lại')
+        top = max(top, float(np.percentile(f[::7, ::7], 99.99)) + black)
+        if dark is not None:
+            f = f - dark
+        if flat is not None:
+            f = f / flat
+        f = f.astype(np.float32)
+        if seen in steps:
+            half[seen] = small(f)
+        if seen == 0:                                   # the first frame is compared with the second
+            ahead = one = f
+        else:
+            if ahead is not None:
+                st.add(ahead, trails._lum(f - trails.background(f)))
+                ahead = None
+            st.add(f)
+        seen += 1
+        pct(88 * seen / n, f'ghép vệt sao {seen}/{n}')
+    pct(89, 'nối vệt sao')
+    stars, speed = _stars(half, ctx.log)
+    del half
+    speed = speed or move
+    mean, trail, light, when = st.result(speed * pause / max(pause + float(np.median(expo)), 1e-3), ctx.log)
+    removed = st.removed
+    del st
+
+    pct(93, 'tìm đường chân trời')
+    sky = _skyline(mean / 65535, stars, ctx.log)
+    removed = [[files[i].name, x, y] for i, x, y in removed if sky[min(y, shape[0] - 1), min(x, shape[1] - 1)] > .5]
+    if removed:
+        ctx.log(f'   xoá {len(removed)} vệt máy bay, vệ tinh ở {len({r[0] for r in removed})} tấm')
+    bits = next((b for b in (12, 14, 16) if top < 1.25 * 2 ** b), 16)
+    sat = .93 * 2 ** bits - black
+    wb = pano.star_white_balance(one, sky, sat, ctx.log)
+    m = colour.find(str(files[0]), {'camera': cam}, getattr(ctx.siril, 'exe', ''), ctx.log)
+    full = sat * float(wb.min())
+
+    def real(a):
+        a = np.minimum(np.maximum(a, 0) * wb, full)     # blown lights stay white, not magenta
+        return camera.true_colour(a, m, full) if m is not None else a
+    mean, trail, light = real(mean), trails.star_colour(real(trail), full), real(light)
+    med = np.median(mean[::4, ::4][sky[::4, ::4] > .99], 0) if (sky > .99).any() else np.ones(3)
+    green = float(np.clip((med[0] + med[2]) / 2 / max(med[1], 1e-9), .8, 1))
+    for a in (mean, light):                             # air glow and town light on a sky balanced for white stars: grey, not green
+        a[..., 1] *= green
+    ground = None
+    try:                                                # only a look at the camera's own picture: without one the land keeps the sky's balance
+        own = cv2.imdecode(np.frombuffer(camera.embedded_jpeg(files[0]), np.uint8), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
+        if abs(own.shape[1] / own.shape[0] - shape[1] / shape[0]) < .03:
+            ground = trails.ground_balance(real(one) * np.array([1, green, 1], np.float32), (own[..., ::-1] / 255.) ** 2.2, sky, full)
+    except (OSError, TypeError, ValueError, cv2.error):
+        pass
+    if ground is None:
+        ctx.log('   mặt đất: không đọc được màu máy ảnh, dùng chung cân trắng với trời')
+        ground = np.ones(3)
+    else:
+        ctx.log(f'   cân trắng mặt đất theo màu máy ảnh: R x{ground[0]:.2f}, G x{ground[1]:.2f}, B x{ground[2]:.2f}')
+    scale = np.float32(1 / full)
+    turn = {3: 2, 6: -1, 8: 1}.get(ex[0].get('orientation'))        # as the camera was held
+    if turn:
+        mean, trail, light, when, sky = (np.ascontiguousarray(np.rot90(a, turn)) for a in (mean, trail, light, when, sky))
+    pct(96, 'ghi ảnh')
+    out = {'linear': ctx.work / 'trails.fits', 'trail': ctx.work / 'trail.fits', 'light': ctx.work / 'light.fits',
+           'when': ctx.work / 'when.png', 'sky_mask': ctx.work / 'sky_mask.png'}
+    write_fits_rgb(out['linear'], np.minimum((mean + trail) * scale, 1.99))        # above 2 a FITS is read as a 16-bit one
+    for k, a in (('trail', trail), ('light', light)):
+        write_fits_rgb(out[k], a * scale)
+    for k, a in (('when', when), ('sky_mask', sky)):
+        cv2.imencode('.png', (np.clip(a, 0, 1) * 65535).astype(np.uint16))[1].tofile(str(out[k]))
+    info = {'frames': n, 'minutes': round(minutes, 1), 'degrees': round(minutes * .25, 1), 'exposure': expo[0], 'pause': round(pause, 1),
+            'ground_wb': [round(float(v), 4) for v in ground],
+            'holes': len(holes), 'removed': removed, 'first': files[0].name, 'last': files[-1].name}
+    (ctx.work / 'trails.json').write_text(json.dumps(info, ensure_ascii=False), encoding='utf-8')
+    return {**{k: str(v) for k, v in out.items()}, 'trails_info': info,
+            'meta': {**art.get('meta', {}), 'camera': cam, 'focal': focal, 'pixelsize': pix}}
+
+
+def open_layers(linear, trail, light, when, sky_mask, width=None):
+    a = [load_fits_rgb(f) for f in (linear, trail, light)]
+    info = json.loads((Path(when).parent / 'trails.json').read_text(encoding='utf-8'))
+    return trails.Layers(*a, nightscape.load_mask(when), nightscape.load_mask(sky_mask), width, info['frames'], info['degrees'],
+                         info.get('ground_wb', (1, 1, 1)))
+
+
+LAYERS = ('linear', 'trail', 'light', 'when', 'sky_mask')
+
+
+@stage('trails_finish', version=1)
+def st_trails_finish(ctx, p, art):
+    c = open_layers(*(_need(art, k, 'trails_finish') for k in LAYERS))
+    final = trails.finish(c, p)
+    out = ctx.work / 'finish.tif'
+    write_tif16(out, final)
+    write_jpg(ctx.work / 'preview.jpg', final, 90, 1600)
+    return {'image': str(out)}

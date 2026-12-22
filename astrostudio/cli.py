@@ -5,6 +5,7 @@
   python -m astrostudio new <dir> --stacks <a.fits> <b.fits>... --align wcs [--frame auto|ref|mosaic] [--ref N] [--target M42]
         (stacks from any camera, lens or night, put on one pixel grid by their plate solve)
   python -m astrostudio new <dir> --pano <RAW folder or files>  (Milky Way panorama from a fixed tripod)
+  python -m astrostudio new <dir> --trails <RAW folder or files>  (star trails: frames shot in a row from a fixed tripod)
   python -m astrostudio new <dir> --milkyway <picture>  (one wide picture of the Milky Way above a landscape)
   python -m astrostudio new <dir> --pipeline <file.json>
   python -m astrostudio run <dir> [--from STAGE] [--until STAGE] [--force]
@@ -51,6 +52,7 @@ def main(argv=None):
     n.add_argument('--name')
     n.add_argument('--camera', nargs='*', metavar='LIGHTS', help='camera RAW lights: folders and/or files (main path)')
     n.add_argument('--pano', nargs='*', metavar='LIGHTS', help='RAW frames of a Milky Way panorama from a fixed tripod')
+    n.add_argument('--trails', nargs='*', metavar='LIGHTS', help='RAW frames shot in a row from a fixed tripod: star trails')
     n.add_argument('--darks', nargs='*')
     n.add_argument('--flats', nargs='*')
     n.add_argument('--bias', nargs='*')
@@ -73,7 +75,7 @@ def main(argv=None):
     n.add_argument('--sensor')
     n.add_argument('--filter')
     n.add_argument('--flatten', action=argparse.BooleanOptionalAction, default=None,
-                   help='curved sky removal after StarNet (default: on for --camera without --flats)')
+                   help='curved sky removal after star removal (default: on for --camera without --flats)')
     n.add_argument('--bge', default='subsky', choices=['subsky', 'astro', 'graxpert'],
                    help="gradient removal: subsky (Siril polynomial), astro (Astro Studio's own: finds the object, "
                         "removes curved gradients and vignetting), graxpert (AI, needs GraXpert)")
@@ -120,6 +122,8 @@ def main(argv=None):
             pl = presets.template('camera', lights=a.camera, darks=a.darks, flats=a.flats, bias=a.bias,
                                   darkflats=a.darkflats, target=a.target, pixelsize=a.pixelsize, sensor=a.sensor,
                                   bge=a.bge, preset=a.preset, flatten=a.flatten, mosaic=a.mosaic)
+        elif a.trails:
+            pl = presets.template('trails', lights=a.trails, darks=a.darks, flats=a.flats, pixelsize=a.pixelsize, focal=a.focal)
         elif a.pano:
             pl = presets.template('pano', lights=a.pano, pixelsize=a.pixelsize)
         elif a.milkyway:
@@ -142,7 +146,7 @@ def main(argv=None):
             if info and scan.needs_flatten(info):
                 presets.set_flatten(pl, True)
         else:
-            ap.error('give --camera, --pano, --milkyway, --dwarf, --stacks, --linear or --pipeline')
+            ap.error('give --camera, --pano, --trails, --milkyway, --dwarf, --stacks, --linear or --pipeline')
         if a.flatten is not None:
             presets.set_flatten(pl, a.flatten)
         p = Project.create(a.dir, name, pl, overwrite=a.force)
@@ -152,7 +156,7 @@ def main(argv=None):
     p = Project(a.dir)
     if a.cmd == 'run':
         from .winjob import kill_children_with_me
-        kill_children_with_me()          # Stop / crash / closed window also ends Siril, StarNet, Cosmic Clarity
+        kill_children_with_me()          # Stop / crash / closed window also ends Siril
         return 0 if p.run(a.start, a.until, a.force) else 1
     if a.cmd == 'status':
         for sid, s, sec, err in p.status():
@@ -169,7 +173,7 @@ def main(argv=None):
         print('ok; stages from', a.stage, 'will re-run')
         return 0
     if a.cmd == 'finish':
-        st = next(x['stage'] for x in p.data['pipeline'] if x['stage'] in ('finish', 'pano_finish', 'mw_finish', 'mw_layers'))
+        st = next(x['stage'] for x in p.data['pipeline'] if x['stage'] in ('finish', 'pano_finish', 'mw_finish', 'mw_layers', 'trails_finish'))
         for k, v in _kv(a.pairs).items():
             p.set_param(st, k, v)
         return 0 if p.run(start=st) else 1

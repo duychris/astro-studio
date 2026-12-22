@@ -45,7 +45,7 @@ def folder_of(root):
 def source_index(pipeline):
     """Index of the step whose 'linear' is the finished stack or panorama; None when the project started from one picture"""
     names = [s['stage'] for s in pipeline]
-    for n in ('pano_view', 'pano'):
+    for n in ('pano_view', 'pano', 'star_trails'):
         if n in names:
             return names.index(n)
     if 'combine' in names:      # above a landscape the sharp land joins the sky one step later
@@ -140,6 +140,8 @@ def export(proj, keep_free=0):
 
 def _real_colours(art, stage):
     """was the camera's colour matrix applied to this picture? (mw_split and pano_view note it in sky.json)"""
+    if stage == 'star_trails':
+        return True
     if stage not in ('mw_split', 'pano_view') or not art.get('sky_info'):
         return False
     try:

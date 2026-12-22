@@ -1,13 +1,13 @@
 """Finishing presets (values the user approved) and pipeline templates."""
 import copy
 
-from . import tools
-
 # new projects: weigh thin stack borders by their real depth and crop them away
 COMBINE = {'edge_depth': True, 'coverage': 0.65}
 
-# star removal of our own (starless.py); the owner dropped StarNet2 2026-12-22. Older projects have no key and keep it.
+# noise reduction, sharpening (detail.py) and star removal (starless.py) of our own. Projects made with Cosmic Clarity and StarNet2,
+# which the owner had taken out of the app 2026-12-22, have no such key: see modernise
 STARLESS = {'method': 'own'}
+OWN_STEPS = ('denoise', 'sharpen', 'starnet')
 
 COOL_SKY = [1.04, 0.97, 1.18]    # user taste: bright, cool blue-magenta sky
 
@@ -55,22 +55,32 @@ def set_flatten(pipeline, on):
     return pipeline
 
 
+def modernise(pipeline, stages=OWN_STEPS):
+    """Steps made for Cosmic Clarity or StarNet2 become ours, in place; switched-off ones stay off. Noise reduction now comes
+    before sharpening."""
+    for s in pipeline:
+        q = s.get('params', {})
+        if s['stage'] in stages and q.get('method') != 'own':
+            s['params'] = {**STARLESS, **({'off': True} if q.get('off') else {})}
+    names = [s['stage'] for s in pipeline]
+    for i in range(len(names) - 1):
+        if names[i:i + 2] == ['sharpen', 'denoise'] and 'denoise' in stages:
+            pipeline[i], pipeline[i + 1] = pipeline[i + 1], pipeline[i]
+    return pipeline
+
+
 def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
     spcc = {'colour': True}                      # real colours (colour.py); older projects have no key and stay as they are
     if sensor:
         spcc['sensor'] = sensor
     if spcc_filter:
         spcc['filter'] = spcc_filter
-    ai = {} if tools.ai_ready() else {'off': True}      # the standalone folder has no AI steps yet
     return [
         {'stage': 'bge', 'params': {'method': bge}},
         {'stage': 'solve', 'params': {}},
         {'stage': 'spcc', 'params': spcc},
-        # 'fastest': CPU or GPU, whichever is quicker here (see stages._cc_device); old projects keep 'auto'.
-        # 'lite' ("Nhanh"): the light denoise network; the owner chose it for new projects (24 MP: 524 s instead of
-        # 1577 s, no visible difference at 100 %). Old projects have no key and keep the full network.
-        {'stage': 'sharpen', 'params': {'stellar': 0.4, 'nonstellar': 0.55, 'device': 'fastest', **ai}},
-        {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full', 'device': 'fastest', 'lite': True, **ai}},
+        {'stage': 'denoise', 'params': dict(STARLESS)},
+        {'stage': 'sharpen', 'params': dict(STARLESS)},
         {'stage': 'starnet', 'params': dict(STARLESS)},
         {'stage': 'finish', 'params': {'preset': preset}},
         {'stage': 'export', 'params': {'name': 'final'}},
@@ -92,7 +102,7 @@ def _orient(files):
 
 
 def template(kind, **kw):
-    """kind: camera (DSLR/mirrorless RAW, the main path) | pano (Milky Way panorama) | dwarf (raw Dwarf 3 sessions) | stacks (batch stacks) | linear (one stacked FITS) |
+    """kind: camera (DSLR/mirrorless RAW, the main path) | pano (Milky Way panorama) | trails (star trails) | dwarf (raw Dwarf 3 sessions) | stacks (batch stacks) | linear (one stacked FITS) |
     milkyway (one picture of the Milky Way above a landscape)."""
     preset = kw.get('preset', DEFAULT)
     if kind == 'dwarf':
@@ -126,9 +136,14 @@ def template(kind, **kw):
     if kind == 'pano':                           # fixed-tripod Milky Way panorama, RAW frames
         sp = {k: kw[k] for k in ('lights', 'pixelsize', 'focal') if kw.get(k) not in (None, '', [])}
         return [{'stage': 'pano_align', 'params': sp}, {'stage': 'pano_view', 'params': {}}, *copy.deepcopy(MW_TAIL[1:])]
+    if kind == 'trails':                         # star trails: one direction, many frames in a row
+        sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
+        if kw.get('clean') is False:             # keep aircraft and satellites
+            sp['clean'] = False
+        return [{'stage': 'star_trails', 'params': sp}, {'stage': 'trails_finish', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
     if kind in ('milkyway', 'linear'):
         load = {'linear': kw['linear'], 'meta': kw.get('meta', {}), **_orient([kw['linear']])}
-    if kind == 'milkyway':                       # no AI sharpening or denoising: it made the star clouds look painted
+    if kind == 'milkyway':                       # no sharpening or denoising: Cosmic Clarity made the star clouds look painted
         tail = copy.deepcopy(MW_TAIL)
         tail[0]['params'] = {'colour': True}
         return [{'stage': 'load', 'params': load}] + tail

@@ -11,7 +11,7 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
-from . import stackfile, tools
+from . import presets, stackfile, tools
 from . import stages as S
 from .siril import Siril
 
@@ -59,9 +59,19 @@ class Project:
     def __init__(self, root):
         self.root = Path(root).resolve()
         self.file = self.root / 'project.json'
-        self.data = json.loads(self.file.read_text(encoding='utf-8'))
+        self.data = json.loads(self._read())
         self.data.setdefault('state', {})
         self._logf = None
+
+    def _read(self):
+        """The window reads while a run in another process replaces the file: Windows refuses for some milliseconds, see save"""
+        for i in range(50):
+            try:
+                return self.file.read_text(encoding='utf-8')
+            except PermissionError:
+                if i == 49:
+                    raise
+                time.sleep(0.01 + 0.005 * i)
 
     # ---------- creation / persistence
     @classmethod
@@ -127,6 +137,24 @@ class Project:
             return False
         return all(Path(p).exists() for p in S.artifact_files(rec.get('art', {})))
 
+    def old_steps(self):
+        """steps made with Cosmic Clarity or StarNet2, which the app no longer has"""
+        return [i for i, s in enumerate(self.data['pipeline']) if s['stage'] in presets.OWN_STEPS
+                and s.get('params', {}).get('method') != 'own' and not s.get('params', {}).get('off')]
+
+    def modernise(self, i0=0, i1=None, force=False):
+        """Old steps that are about to run (from i0 to i1) change to ours; finished ones stay as they are, with their files.
+        -> the step to start from: noise reduction and sharpening change together and trade places"""
+        pl = self.data['pipeline']
+        for group in (('denoise', 'sharpen'), ('starnet',)):          # new sharpening means new star removal: judged after it
+            keys = self.keys()
+            if any(pl[i]['stage'] in group and i0 <= i <= (len(pl) - 1 if i1 is None else i1)
+                   and (force or not self._valid(self.stage_id(i), keys[i])) for i in self.old_steps()):
+                presets.modernise(pl, group)
+                i0 = min([i0] + [i for i, s in enumerate(pl) if s['stage'] in group])
+                self.save()
+        return i0
+
     # ---------- run
     def run(self, start=None, until=None, force=False):
         """False when a stage failed, or when another window or command is running this project: two runs at once would
@@ -140,10 +168,14 @@ class Project:
     def _run(self, start, until, force):
         cfg = tools.load()
         siril = Siril(cfg.get('siril_cli'), log=self.log, cfg=cfg)
-        keys = self.keys()
         pl = self.data['pipeline']
         i0 = self.index_of(start) if start is not None else 0
         i1 = self.index_of(until) if until is not None else len(pl) - 1
+        before = len(self.old_steps())
+        i0 = self.modernise(i0, i1, force)
+        if len(self.old_steps()) < before:
+            self.log('   ! dự án cũ: khử nhiễu, làm nét, tách sao nay làm bằng cách của Astro Studio, ảnh sẽ khác bản trước đôi chút')
+        keys = self.keys()
         art = {}
         # artifacts flowing into the first stage that will run
         if i0 > 0:

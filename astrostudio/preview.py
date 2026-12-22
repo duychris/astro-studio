@@ -7,7 +7,7 @@ import time
 import cv2
 import numpy as np
 
-from . import cleanlook, components, finishing, milkyway, mwlayers, nightscape, post
+from . import cleanlook, components, finishing, milkyway, mwlayers, nightscape, post, trails
 from .imageio import load_fits_rgb
 
 
@@ -39,7 +39,7 @@ class FinishPreview:
 
     @staticmethod
     def _star_pixels(full, sl):
-        """The pixels StarNet took a star from (a few % of the image), to tell big stars from small ones at full size:
+        """The pixels a star was taken from (a few % of the image), to tell big stars from small ones at full size:
         on the small copy both are one pixel wide."""
         d = (full - sl).max(2)
         x = d[::4, ::4]
@@ -274,5 +274,34 @@ class LayersPreview:
     def render(self, params, view='final'):
         t0 = time.time()
         y = self._crop(mwlayers.develop(self._core, {**params, 'keep_colour': self.keep_colour}, view=view))
+        self.last_ms = int((time.time() - t0) * 1000)
+        return y, y
+
+
+class TrailsPreview:
+    """Star trails ('trails_finish'). view: the picture, or 'line' = with the border between sky and land"""
+    VIEWS = ('final', 'line')
+
+    def __init__(self, *paths, crops=(), width=1600):
+        from .stages_trails import open_layers
+        self.crops = crops
+        self._c = open_layers(*paths, width=width)
+        h, w = nightscape.load_mask(paths[-1]).shape
+        self.full_shape = (h, w, 3)
+        self.scale = min(1.0, width / w)
+        self.full = self._c.mean + self._c.trail
+        self.last_ms = 0
+
+    ensure_ref = staticmethod(lambda: None)
+    slow = staticmethod(lambda *_: False)
+    _crop = FinishPreview._crop
+    linear_view = FinishPreview.linear_view
+
+    def render(self, params, view='final'):
+        t0 = time.time()
+        y = trails.develop(self._c, params)
+        if view == 'line':
+            y = nightscape.draw_line(y, self._c.sky)
+        y = self._crop(y)
         self.last_ms = int((time.time() - t0) * 1000)
         return y, y

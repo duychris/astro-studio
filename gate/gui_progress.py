@@ -8,7 +8,7 @@ from astrostudio.gui import theme
 from astrostudio.gui.app import MainWindow
 app = QApplication(sys.argv[:1]); theme.apply(app)
 w = MainWindow(); w.resize(1440, 900); w.show()
-w.open_project(sys.argv[1]); w.proj.data['state'].pop('01_sharpen', None); w.proj.save()
+w.open_project(sys.argv[1]); [w.proj.data['state'].pop(k) for k in list(w.proj.data['state']) if k[3:] in ('denoise', 'sharpen')]; w.proj.save()
 w.rail.select(3); w.start_run()
 t = time.time(); shots = 0; seen = []
 while w.proc and time.time() - t < 300:

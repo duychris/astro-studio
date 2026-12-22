@@ -129,7 +129,7 @@ def core(full, sl, p, an, log=print):
     tint = np.array([float(x) for x in p['tint']], np.float32)
     neb = np.clip(neb * (1 + (tint / tint.mean() - 1) * (1 - mc)[..., None]), 0, 1)
 
-    # --- stars: what StarNet took out, on a curve of its own
+    # --- stars: what the star removal took out, on a curve of its own
     st = np.clip(np.clip(white(full, 0.45, 0.8) - white(sl, 0.45, 0.8), 0, None) - 4 * mad, 0, None)
     top = st.max(2)
     stars = _tint_back(st, top, _asinh(top, max(2000 * float(p['star_k']), 1.0)) ** 1.1)

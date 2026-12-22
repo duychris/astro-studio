@@ -30,7 +30,7 @@ print('@@' + json.dumps({
     'outside': sorted(f for f in mods.values() if f and not os.path.abspath(f).startswith(root)),
     'sensors': out.count('Sony'), 'objects': len(camera._catalog()), 'curves': str(colour._database()),
     'venv': [str(p) for p in tools.SIRIL_HOME.rglob('pyvenv.cfg')],
-    'ai': [s['params'].get('off') for s in presets.linear_chain() if s['stage'] in ('sharpen', 'denoise')]}))
+    'own': [s['params'].get('off') for s in presets.linear_chain() if s['stage'] in ('sharpen', 'denoise')]}))
 '''
 
 
@@ -74,7 +74,7 @@ def main():
         ok('object names', d['objects'] > 1000, str(d['objects']))
         ok('sensitivity curves', Path(d['curves']).is_relative_to(root))
         ok('no Python environment made by Siril', not d['venv'], str(d['venv'] or ''))
-        ok('AI steps off in new projects', d['ai'] == [True, True])
+        ok('noise reduction and sharpening on in new projects', d['own'] == [None, None])
         code = ('import sys; from PyQt6.QtWidgets import QApplication; app = QApplication(["x"]); from astrostudio.gui import app as g, theme; '
                 'theme.apply(app); w = g.MainWindow(); w.show(); app.processEvents(); print("opened", w.windowTitle()); '
                 'sys.stdout.flush(); import os; os._exit(0)')

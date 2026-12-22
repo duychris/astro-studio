@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 (Claude, bỏ Cosmic Clarity và StarNet2)
+
+- Khử nhiễu và làm nét nay do Astro Studio tự làm, không cần AI hay model ngoài: khoảng một phút mỗi bước với ảnh 24 MP. Tinh vân được làm nét sau khi tách sao.
+- App không còn dùng Cosmic Clarity và StarNet2. Dự án cũ mở bình thường, kết quả đã có vẫn dùng; bước nào phải chạy lại thì làm bằng cách mới. Trang Chạy
+  có nút "Đổi sang cách của Astro Studio".
+- Trang Chạy bỏ lựa chọn Đẹp / Nhanh và cảnh báo thời gian, còn hai công tắc Khử nhiễu, Làm nét.
+- Sửa: thỉnh thoảng app báo lỗi không đọc được dự án trong lúc đang chạy.
+
 ## 2026-12-22 (Claude, xoá dự án)
 
 - Trang Dự án có nút "Xoá dự án…" cho dự án đang mở (cũng ở menu Tệp, và chuột phải trong danh sách Gần đây). App hỏi lại, rồi chuyển vào Thùng rác
@@ -13,6 +21,16 @@
   Chạy xong hết thì nút này thành nút chính thay "Chạy tất cả".
 - Ctrl+Alt+1..5 (pano: 1..6) theo số trên thanh bước. Bảng ở trang Chạy ghi "Stack ảnh máy ảnh" thay cho tên nội bộ.
 
+## 2026-12-22 (Claude, ghép vệt sao)
+
+- Stack → tích "Ghép vệt sao": nhiều ảnh RAW chụp liên tục, máy đứng yên, thành ảnh vệt sao. App tự tách các chuỗi chụp liên tục trong thư mục và chọn
+  sẵn chuỗi dài nhất, xoá vệt máy bay và vệ tinh (tắt được), xoá điểm nóng, nối chỗ hở do máy nghỉ giữa hai tấm, tìm đường chân trời, giữ màu thật.
+- Trang Hoàn thiện có bảy kiểu vệt (liền mạch, sao chổi, thon hai đầu, sao kéo đuôi, nét đứt, tối giản, xoáy) và thanh riêng cho vệt, bầu trời, mặt đất,
+  kể cả "Giữ ánh đèn rọi" cho người hay cảnh chỉ được chiếu sáng trong vài tấm.
+- Cân trắng riêng cho trời và đất: trời theo sao, đất theo màu máy ảnh đã ghi, mỗi phần có thanh nhiệt độ màu và lục – hồng. Vệt sao chỉ còn màu của sao
+  thật (lam, trắng, vàng, cam), hết vệt lục và hồng.
+- Dòng lệnh: `new <dự án> --trails <thư mục hoặc file RAW>`. Dự án cũ không đổi.
+
 ## 2026-12-22 (Claude, file setup)
 
 - Có file setup `.exe`: tiếng Việt và tiếng Anh, không cần quyền quản trị, có gỡ cài đặt. Gỡ app thì dự án và danh mục sao vẫn giữ. Chưa ký số.
@@ -21,6 +39,12 @@
 
 - App có icon riêng: vòng vàng và ngôi sao của SkyRadar trên dải Ngân Hà, chủ dự án chọn trong ba hướng. Logo trong app giữ nguyên.
 - Bản standalone mở bằng `SkyRadar Astro Studio.exe` thay file `.cmd`: có icon, không nháy cửa sổ đen.
+
+## 2026-12-22 (Claude, giao diện tiếng Anh)
+
+- Menu "Ngôn ngữ / Language": Tiếng Việt hoặc English. App hỏi rồi tự mở lại với ngôn ngữ mới, dự án đang mở vẫn giữ. Đang chạy hay đang tải thì
+  chỉ lưu lựa chọn, dùng từ lần mở sau. Mặc định vẫn là tiếng Việt.
+- Dịch cả nhật ký, lỗi và tiến trình lúc chạy. Engine và dự án đã lưu không đổi.
 
 ## 2026-12-22 (Claude, bản standalone, bước 2)
 

@@ -22,7 +22,7 @@ from .imageio import load_fits_rgb, read_tif16, write_tif16, write_jpg
 from .siril import SirilError, parse_fwhm, path_arg
 
 REGISTRY = {}
-FILE_KEYS = ('linear', 'starless', 'image', 'sky_mask', 'pano')
+FILE_KEYS = ('linear', 'starless', 'image', 'sky_mask', 'pano', 'trail', 'light', 'when', 'noise')
 LIST_KEYS = ('stacks', 'outputs')
 
 
@@ -873,56 +873,9 @@ def _star_balance(ctx, src, meta):
     return {'linear': str(out), 'meta': {**meta, 'color_method': 'stars' if gains is not None else 'sky'}}
 
 
-def _cc_device(device):
-    """'device' param of the AI steps. 'auto' (default, unchanged): Cosmic Clarity takes the GPU when there is one.
-    'fastest': the vendored script times one tile on the GPU and on the CPU once per computer and keeps the faster;
-    on an Intel UHD laptop the CPU, 1.2x (sharpen) to 1.5x (denoise) quicker. The pixels differ by 6e-5 at most, yet
-    the finished M31 then moves by up to 324/65535, so old projects and the gate keep 'auto'; new ones get 'fastest'."""
-    if device not in ('auto', 'fastest', 'cpu'):
-        raise ValueError(f'device must be auto, fastest or cpu, not {device!r}')
-    return '' if device == 'auto' else f' --device {device}'
-
-
-def _ai_off(ctx, p, name):
-    """'off': true skips an AI step (the image passes on unchanged); no key = on, as before."""
-    if p.get('off'):
-        ctx.log(f'   {name} is switched off: the image passes on unchanged')
-        return True
-    if not tools.ai_ready():
-        raise SirilError('Bản này chưa có phần làm nét và khử nhiễu AI. Tắt hai bước đó ở trang Chạy rồi chạy tiếp.')
-    return False
-
-
-@stage('sharpen', version=1)
-def st_sharpen(ctx, p, art):
-    src = _need(art, 'linear', 'sharpen')
-    if _ai_off(ctx, p, 'sharpen'):
-        return {}
-    cc = path_arg(ctx.tools['cosmic_clarity_script'])
-    cmd = (f"pyscript {cc} --mode sharpen{_cc_device(p.get('device', 'auto'))} --sharpening-mode {p.get('mode', 'Both')} "
-           f"--stellar-amount {p.get('stellar', 0.4)} --nonstellar-amount {p.get('nonstellar', 0.55)}")
-    return {'linear': _siril_image(ctx, src, [cmd], 'sharp')}
-
-
-@stage('denoise', version=1)
-def st_denoise(ctx, p, art):
-    src = _need(art, 'linear', 'denoise')
-    if _ai_off(ctx, p, 'denoise'):
-        return {}
-    cc = path_arg(ctx.tools['cosmic_clarity_script'])
-    # "Nhanh" (lite): the half-width network, about 2.5x faster on a CPU. No approved image uses it, so it always
-    # takes the fastest device; off = no 'lite' key = the command and cache key as before
-    device = 'fastest' if p.get('lite') else p.get('device', 'auto')
-    cmd = (f"pyscript {cc} --mode denoise{_cc_device(device)} --denoise-strength {p.get('strength', 0.6)} "
-           f"--denoise-mode {p.get('mode', 'full')}")
-    if p.get('lite'):
-        cmd += ' --lite'
-    return {'linear': _siril_image(ctx, src, [cmd], 'dn')}
-
-
 @contextmanager
 def _guessed_progress(ctx, key, size, label, first):
-    """% for a tool that shows none of its own (StarNet keeps it in a buffer): from the size of the job and the speed of
+    """% for a step that shows none of its own: from the size of the job and the speed of
     this computer the last time. first: seconds per unit of size before anything was measured. Never reaches 100."""
     memo = tools.CONFIG_DIR / 'speed.json'
     try:
@@ -960,38 +913,76 @@ def _guessed_progress(ctx, key, size, label, first):
         pass
 
 
-def _own_starless(ctx, full, sky_mask):
-    from . import starless
+def _switched_off(ctx, p, name):
+    """'off': true skips the step (the image passes on unchanged); no key = on"""
+    if p.get('off'):
+        ctx.log(f'   {name} is switched off: the image passes on unchanged')
+    return bool(p.get('off'))
+
+
+def _write_like(ctx, name, rgb, src):
+    """rgb as <name>.fits in the stage folder, with the header (place in the sky, camera) of src"""
     from .imageio import write_fits_rgb
-    rgb = load_fits_rgb(full)
-    H, W = rgb.shape[:2]
-    keep = rgb.max(2) <= 0                       # empty borders
-    if sky_mask:                                 # lamps and windows on the land are no stars
-        m = cv2.imdecode(np.fromfile(sky_mask, np.uint8), cv2.IMREAD_GRAYSCALE)
-        keep |= cv2.resize(m, (W, H), interpolation=cv2.INTER_LINEAR) < 128
-    sl, _ = starless.remove_stars(rgb, log=ctx.log, keep=keep if keep.any() else None,
-                                  progress=lambda pct: ctx.log(f'   %% {pct} tách sao'))
-    out = ctx.work / 'starless_full.fits'
-    write_fits_rgb(out, sl)
-    return {'linear': str(full), 'starless': str(out)}
+    h = fits.getheader(src)
+    for k in ('BSCALE', 'BZERO', 'DATAMIN', 'DATAMAX', 'MIPS-HI', 'MIPS-LO'):          # true of the old pixels only
+        h.remove(k, ignore_missing=True)
+    write_fits_rgb(ctx.work / f'{name}.fits', rgb, h)
+    return str(ctx.work / f'{name}.fits')
+
+
+@stage('denoise', version=1)
+def st_denoise(ctx, p, art):
+    """detail.py. Projects made with Cosmic Clarity (no 'method' key) keep their finished files; before such a step runs again
+    Project.modernise gives it the key, so it and all later steps are done anew."""
+    from . import detail
+    src = _need(art, 'linear', 'denoise')
+    if _switched_off(ctx, p, 'denoise'):
+        return {}
+    rgb = load_fits_rgb(src)
+    with _guessed_progress(ctx, 'denoise', rgb.shape[0] * rgb.shape[1] / 1e6, 'khử nhiễu', 3.0):
+        out, noise = detail.denoise(rgb, log=ctx.log)
+    np.save(ctx.work / 'noise.npy', noise)
+    return {'linear': _write_like(ctx, 'dn', out, src), 'noise': str(ctx.work / 'noise.npy')}
+
+
+@stage('sharpen', version=1)
+def st_sharpen(ctx, p, art):
+    """Stars now; 'nebula' (amount) is done by the star removal step, once the stars are off"""
+    from . import detail
+    src = _need(art, 'linear', 'sharpen')
+    if _switched_off(ctx, p, 'sharpen'):
+        return {}
+    rgb = load_fits_rgb(src)
+    noise = np.load(art['noise']) if art.get('noise') else None         # what the picture had before the noise reduction
+    known = noise is not None and noise.shape == rgb.shape[:2]
+    with _guessed_progress(ctx, 'sharpen' if known else 'sharpen_noisy', rgb.shape[0] * rgb.shape[1] / 1e6, 'làm nét', 1.0 if known else 4.0):
+        out = detail.sharpen(rgb, noise, log=ctx.log) if known else detail.sharpen_noisy(rgb, log=ctx.log)
+    return {'linear': _write_like(ctx, 'sharp', out, src), 'nebula': p.get('nebula', 0.8)}
 
 
 @stage('starnet', version=1)
 def st_starnet(ctx, p, art):
-    """method: 'own' = starless.py, every new project; no key = an older project, StarNet2 through Siril"""
+    """Star removal, starless.py. The name is from the time of StarNet2 and stays, saved projects hold it; like 'denoise' for
+    projects without a 'method' key."""
+    from . import detail, starless
+    from .imageio import write_fits_rgb
     src = _need(art, 'linear', 'starnet')
     full = ctx.work / 'full.fits'
     _link_or_copy(src, full)
-    if p.get('method') == 'own':
-        return _own_starless(ctx, full, art.get('sky_mask'))
-    for f in ctx.work.glob('star*_full.fits'):
-        f.unlink()
-    with _guessed_progress(ctx, 'starnet', full.stat().st_size / 12e6, 'tách sao', 8.0):         # 12 bytes per pixel: megapixels
-        ctx.siril.run(ctx.work, ['load full', 'starnet -stretch' if p.get('stretch', True) else 'starnet'])
-    sl = ctx.work / 'starless_full.fits'
-    if not sl.exists():
-        raise RuntimeError('StarNet wrote no starless image')
-    return {'linear': str(full), 'starless': str(sl)}
+    rgb = load_fits_rgb(full)
+    H, W = rgb.shape[:2]
+    keep = rgb.max(2) <= 0                       # empty borders
+    if art.get('sky_mask'):                      # lamps and windows on the land are no stars
+        m = cv2.imdecode(np.fromfile(art['sky_mask'], np.uint8), cv2.IMREAD_GRAYSCALE)
+        keep |= cv2.resize(m, (W, H), interpolation=cv2.INTER_LINEAR) < 128
+    sl, _ = starless.remove_stars(rgb, log=ctx.log, keep=keep if keep.any() else None,
+                                  progress=lambda pct: ctx.log(f'   %% {pct} tách sao'))
+    if art.get('nebula'):
+        rgb, sl = detail.sharpen_nebula(rgb, sl, art['nebula'], ctx.log)
+        full = _write_like(ctx, 'full_sharp', rgb, src)           # full.fits may be the earlier step's own file under a second name
+    out = ctx.work / 'starless_full.fits'
+    write_fits_rgb(out, sl)
+    return {'linear': str(full), 'starless': str(out)}
 
 
 def fit_background(sl, degree=5, grid=96, protect=2.5):
@@ -1168,4 +1159,4 @@ def st_export(ctx, p, art):
     return {'outputs': [str(tif), str(outdir / f'{name}.jpg'), str(outdir / f'{name}_preview.jpg')]}
 
 
-from . import stages_camera, stages_milkyway, stages_pano  # noqa: E402,F401  (registers stack_camera, mw_*, pano*)
+from . import stages_camera, stages_milkyway, stages_pano, stages_trails  # noqa: E402,F401  (registers stack_camera, mw_*, pano*, trails)

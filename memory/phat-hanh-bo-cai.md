@@ -14,7 +14,6 @@ Chốt 2026-12-18: bản phát hành là bộ cài kèm sẵn công cụ ("hư�
 
 **How to apply:** đường dẫn công cụ chỉ nằm trong `tools.py`. Trước v1.0 phải kiểm giấy phép (`THIRD_PARTY.md`); dự phòng là tải từ nguồn chính thức ở lần chạy đầu.
 
-**2026-12-22:** chủ dự án bỏ StarNet2: dự án mới dùng `starless.py`, StarNet2 chỉ còn cho dự án cũ. StarNet2 cấm gói kèm, và model Cosmic Clarity chỉ cấp phép trong SASpro, nên "kèm sẵn mọi công cụ" không làm được nếu chưa có
-văn bản của hai tác giả. Bước 1 (bản thư mục tự chạy) đã xong cùng ngày: `setup/build_portable.py`, kiểm bằng `gate/portable.py`. Kết quả thử và lộ trình: [docs/nghien-cuu/standalone.md](../docs/nghien-cuu/standalone.md).
+**2026-12-22:** app bỏ hẳn StarNet2 và Cosmic Clarity ([[bo-cosmic-clarity-starnet]]), nên bộ cài chỉ còn phải kèm Siril. Bước 1 (bản thư mục tự chạy) đã xong cùng ngày: `setup/build_portable.py`, kiểm bằng `gate/portable.py`. Kết quả thử và lộ trình: [docs/nghien-cuu/standalone.md](../docs/nghien-cuu/standalone.md).
 
 **2026-12-22, danh mục màu:** chủ dự án bỏ ý tải phổ sao (SPCC) theo vùng trời, vì D4, D600, A7 không dùng được nó; app chỉ mời tải danh mục định vị Gaia (1,2 GB) khi máy chưa có. Đừng đề xuất lại.

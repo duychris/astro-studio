@@ -344,6 +344,45 @@ def estimate_pano(files):
             'minutes': n * 0.3 + 8}
 
 
+def trail_runs(files, least=5):
+    """Frames shot one right after the other with the same settings belong together; the camera may have been turned between
+    two such runs. -> [{'files', 'start', 'end' (datetime), 'exp', 'focal'}], the longest first"""
+    from datetime import datetime
+
+    import numpy as np
+    rows = []
+    for f in files:
+        e = camera.read_exif(f)
+        try:
+            t = datetime.strptime(e['date'], '%Y:%m:%d %H:%M:%S')
+        except (KeyError, ValueError):
+            continue
+        rows.append((t, Path(f).name, str(f), float(e.get('exposure') or 0), e.get('focal'), e.get('iso')))
+    rows.sort()
+    same = [a[3:] == b[3:] for a, b in zip(rows, rows[1:])]
+    rest = [(b[0] - a[0]).total_seconds() - a[3] for a, b in zip(rows, rows[1:])]
+    usual = {}                                            # long-exposure noise reduction pauses as long as the exposure
+    for k in {r[3:] for r in rows}:
+        x = [p for p, s, a in zip(rest, same, rows) if s and a[3:] == k]
+        usual[k] = float(np.median(x)) if x else 0.0
+    runs = []
+    for i, r in enumerate(rows):
+        if i and same[i - 1] and rest[i - 1] <= usual[r[3:]] + 8:
+            runs[-1].append(r)
+        else:
+            runs.append([r])
+    out = [{'files': [r[2] for r in x], 'start': x[0][0], 'end': x[-1][0], 'exp': x[0][3], 'focal': x[0][4]} for x in runs if len(x) >= least]
+    return sorted(out, key=lambda x: -len(x['files']))
+
+
+def estimate_trails(files):
+    """Rough disk and time needs of star trails (measured: 105 frames of 16 MP on a laptop CPU)."""
+    n = len(files)
+    raw = sum(Path(f).stat().st_size for f in files)
+    per = raw / n
+    return {'frames': n, 'input_gb': raw / 1e9, 'peak_gb': (16 * per * 6 + 5 * per * 11) / 1e9, 'minutes': raw / 1e9 * 2.4 + 1.5}
+
+
 def estimate_camera(groups):
     lights = [f for g in groups if g['role'] == 'light' for f in g['files']]
     if not lights:

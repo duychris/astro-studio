@@ -9,7 +9,7 @@
 - Siril đi kèm giữ dữ liệu ở `%LOCALAPPDATA%\AstroStudio\siril` (qua `XDG_*`), không đụng Siril người dùng đã cài. Phải mang theo `siril-spcc-database`:
   thiếu nó thì Siril không biết cảm biến nào.
 - **Bẫy:** Siril thấy bất kỳ Python nào trên máy là tự dựng venv và gọi pip ở lần chạy đầu, chậm hơn một phút. Đặt `MSYSTEM` thì nó bỏ qua phần Python.
-- Làm nét, khử nhiễu AI tắt sẵn (`tools.ai_ready`), trang Chạy ghi rõ. Không mang theo StarNet2, torch, model.
+- Khử nhiễu, làm nét, tách sao là code của app (2026-12-22), nên bản standalone có đủ; bản dựng trước ngày này còn tắt hai bước đầu.
 - Bỏ khỏi bản dựng: phần Qt không dùng, ffmpeg của OpenCV, bản dịch của Siril. Giấy phép từng gói: `app/PACKAGES.txt`.
 
 ## Kết luận
@@ -54,7 +54,7 @@ Chưa thử: máy Windows thật sự sạch; bản nén và trình cài.
   lấy đồng ý rõ ràng trước khi dùng.
 - Cấm dùng kết quả StarNet2 để phát triển hoặc kiểm thử phần mềm khác, trừ việc tích hợp nói trên. Gate của ta có chạy StarNet rồi so
   với ảnh chuẩn: vùng xám, nên hỏi tác giả trong cùng lá thư.
-- 2026-12-22: dự án mới không dùng StarNet2 nữa (`starless.py`, xem [tach-sao.md](tach-sao.md)). Chỉ dự án cũ chưa đổi cách mới cần nó.
+- 2026-12-22: app bỏ hẳn StarNet2 (`starless.py`, xem [tach-sao.md](tach-sao.md)) và Cosmic Clarity (`detail.py`, xem [khu-nhieu-lam-net.md](khu-nhieu-lam-net.md)). Phần giấy phép dưới đây chỉ để tra lại.
 
 **Cosmic Clarity**: hai nguồn nói khác nhau.
 - README của SASpro: model là độc quyền, chỉ cấp phép dùng trong SASpro, muốn dùng ngoài phải có văn bản đồng ý.

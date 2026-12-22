@@ -2,6 +2,20 @@
 
 Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Bỏ Cosmic Clarity và StarNet2 khỏi app (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
+
+- Chủ dự án: "Làm xong thì bỏ Starnet và Cosmic Clarity ra khỏi app luôn", chọn mức mạnh (số 4). Khử nhiễu, làm nét: `astrostudio/detail.py`; tách sao:
+  `starless.py`. Đã xoá `vendor/`, `aispeed.py`, mọi đường dẫn và nút của hai công cụ. Công cụ cài trên máy của chủ dự án không đụng tới.
+- Dự án cũ: bước đã xong giữ nguyên; bước phải chạy lại thì `Project.modernise` đổi sang cách mới (khử nhiễu rồi mới làm nét). Trang Chạy có nút đổi hẳn.
+- Hệ quả: chuỗi M31 đầy đủ (`--full`) không thể khớp từng pixel với ảnh duyệt nữa, chỉ kiểm gần giống. Bước hoàn thiện M31, Orion vẫn canh như cũ.
+- Cách làm, số đo, chỗ còn kém: [khu-nhieu-lam-net.md](nghien-cuu/khu-nhieu-lam-net.md). Ảnh so: `Pictures/AstroStudio/thu-khu-nhieu-20261222/hoan-thien`.
+- VERIFIED: `gate/run_gate.py` đạt hết, M31 và Orion lệch 0; `--full` M31 từ stack PSNR 37,4 dB so với bản duyệt; `gate/noise_detail.py`; `gate/i18n_check.py`;
+  dự án cũ D600 (bản thay thế) đổi sang cách mới và chạy trọn trên cửa sổ thật. Đã xem ảnh D600, M42, M31 ở 100 %.
+- Sửa kèm: cửa sổ đọc `project.json` đúng lúc bước chạy đang ghi thì báo lỗi; nay thử lại (`Project._read`), gate có kiểm.
+- Còn kém: M31 góc ảnh ít tấm chồng lốm đốm hơn bản duyệt, vân bụi ngoài rìa mịn hơn; M42 nền gợn hơn một chút.
+- PENDING: chủ dự án chấm ảnh hoàn thiện; dựng lại bản standalone và file setup (nay có luôn khử nhiễu, làm nét); GraXpert còn lại cho dự án cũ.
+- Thứ tự thay tiếp theo đã đề xuất: cân màu theo Gaia, định vị sao, đọc RAW. Phần ghép ảnh giữ Siril.
+
 ## Xoá dự án (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
 
 - `project.OWN`, `running`, `to_remove`; `MainWindow.delete_project`, `_ask_delete`, `_close_project`. App ghi thêm tệp mới ở gốc thư mục dự án thì phải
@@ -17,11 +31,34 @@ Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; l
   Cảnh báo ảnh nghi hỏng mới thử bằng dữ liệu giả.
 - PENDING: chủ dự án chưa dùng thử; bản standalone chưa dựng lại.
 
-## Vệt sao, mới nghiên cứu (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+## Ghép vệt sao (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
 
-- Chỉ có `docs/nghien-cuu/vet-sao.md` và `star_trail_prototype.py`; app chưa đổi gì. Dựng vệt sao từ một pano, xoay quanh thiên cực.
-- VERIFIED: chạy trên pano MCC, 96 % của 51 điểm kiểm nằm đúng đường sao; đã xem bảng mẫu ở `Pictures/AstroStudio/thu-vet-sao-20261222`.
-- PENDING: chủ dự án chọn mẫu số mấy và có gắn vào app không. Chưa thử bộ khác, chưa có bộ chụp vệt thật.
+- Chủ dự án muốn **ghép vệt thật từ nhiều tấm**, không phải vệt dựng từ một ảnh. `trails.py`, `stages_trails.py`, mẫu `trails`, `scan.trail_runs`,
+  `TrailsPreview`, trang nhập và trang Hoàn thiện. Cách làm, số đo, các kiểu vệt: [vet-sao.md](nghien-cuu/vet-sao.md).
+- VERIFIED: 105 NEF D4 (35 phút) chạy trọn bằng dòng lệnh, 6 phút; 8 NEF chạy trọn trong cửa sổ thật từ chọn thư mục tới đổi kiểu và xuất
+  (`gate/gui_trails.py make`); đã xem ảnh và ảnh chụp màn hình. `gate/trails_synthetic.py`, `gate/i18n_check.py`, `gate/run_gate.py` đạt, M31 và Orion trong giới hạn.
+- Chủ dự án chê màu sao và tiền cảnh, đề nghị thêm bước cân trắng (2026-12-22): đã sửa, dự án mẫu màu mới ở `vetsao-D4-105tam-mau-moi`. Dự án ghép
+  trước đó giữ màu cũ, muốn màu mới phải chạy lại từ bước ghép.
+- Dự án mẫu cũ còn giữ: `Pictures/AstroStudio/vetsao-D4-105tam`, bảng kiểu `bang_kieu_vet_sao.jpg` trong đó.
+- PENDING: chủ dự án chọn kiểu nào làm mặc định (đang là "Liền mạch"). Màu đã duyệt 2026-12-22: mặc định trung tính, kéo thanh ra được ảnh mẫu
+  (`vetsao-D4-105tam-mau-moi/output/final.jpg`). Chưa thử: có flat hoặc dark thật, ảnh dọc
+  thật, máy 45 MP, máy nghỉ lâu giữa hai tấm (mới thử trên khung giả), người cầm đèn (khung giả), pano vệt sao.
+- Đã xong, sẵn sàng gộp; không có tệp nào phải chừa lại. Tệp mới: `astrostudio/trails.py`, `astrostudio/stages_trails.py`, `gate/trails_synthetic.py`,
+  `gate/gui_trails.py`, `memory/vet-sao.md`. Tệp sửa có phần vệt sao: `stages.py`, `presets.py`, `stackfile.py`, `cli.py`, `preview.py`, `scan.py`,
+  `gui/app.py`, `gui/en.py`, `gate/run_gate.py`, `gate/README.md`, `AGENTS.md`, `docs/CHANGELOG.md`, `docs/nghien-cuu/vet-sao.md`, `memory/MEMORY.md`.
+- Chưa rõ nguyên nhân: một lần `gui_trails.py make` bị Qt ngắt (Qt6Core, 0xc0000409) khoảng vài giây sau khi bấm Lưu và xuất. Chạy lại một lượt trọn và ba lượt
+  lưu, xuất đều đạt. Lúc đó kịch bản chưa gắn `catch_errors` như app thật; đã gắn, lần sau lỗi sẽ hiện trong nhật ký.
+- Còn sót: đèn máy bay nhấp nháy rời từng chấm thì không xoá được; chỉ nhận RAW.
+- Lỗi có sẵn, chưa sửa: `camera.scan_camera` coi ảnh phơi ngắn cùng thư mục là flat (13 tấm bình minh trong bộ D4). Vệt sao tự bỏ các tấm này
+  (`trails.is_flat`), luồng stack thường thì chưa.
+
+## Giao diện tiếng Anh (Claude, 2026-12-22, nhánh feat/mw-mau-that, code đã nằm trong commit 8ecfb9b)
+
+- `gui/i18n.py` (`tr`, `engine_text`), `gui/en.py` (bản dịch), menu Ngôn ngữ trong `MainWindow._menus`. Ngôn ngữ đọc một lần lúc mở app.
+- VERIFIED: `gate/i18n_check.py` trên M42_D600, D4, Pano_MCC (đủ 7 trang, không sót chữ Việt, không nút nào bị cắt); cửa sổ thật: đổi ngôn ngữ, app
+  mở lại đúng dự án. `gate/run_gate.py` đạt, M31 và Orion trong giới hạn; `gui_layers`, `gui_data` đạt ở tiếng Việt.
+- `gate/gui_regions.py` trên dự án D4 báo "nothing changed"; bản code trước khi thêm tiếng Anh cũng báo y như vậy, chưa tìm nguyên nhân.
+- PENDING: chưa chạy một dự án từ RAW ở tiếng Anh; chưa xem ở cửa sổ nhỏ 1100x640; bản standalone chưa dựng lại; chủ dự án chưa duyệt câu chữ.
 
 ## Tách sao tự viết, bỏ StarNet2 (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
 
@@ -329,7 +366,7 @@ PENDING:
 
 ## Tăng tốc làm nét / khử nhiễu (Claude, 2026-12-18: xong, còn chờ chủ dự án quyết hai việc)
 
-Đã làm (chi tiết xem [memory/ai-cpu-hay-card.md](../memory/ai-cpu-hay-card.md)):
+Đã làm (Cosmic Clarity, nay đã bỏ khỏi app):
 - Tham số `device` cho `sharpen` và `denoise`. Không có khoá thì là `auto` (cũ: dùng card, tức Intel UHD qua DirectML).
   Giá trị `fastest` đo một ô trên card và trên CPU một lần mỗi máy, rồi dùng cách nhanh hơn; kết quả lưu ở
   `astrostudio_device.json` trong thư mục model. Dự án mới dùng `fastest`; dự án cũ và gate giữ `auto`.

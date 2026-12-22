@@ -1,4 +1,4 @@
-"""Star removal of our own, the 'own' method of the 'starnet' stage: an alternative to StarNet2, which may not be bundled.
+"""Star removal of our own, the 'starnet' stage (it replaced StarNet2).
 
 The star shape is learned from the picture itself, every star is fitted and its light taken off; only the hearts of
 bright stars and places that still differ are filled from their surroundings. No neural network, no training data.

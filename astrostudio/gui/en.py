@@ -3,13 +3,9 @@ WINDOW: text in gui/*.py, looked up as written. ENGINE: what the engine writes t
 
 WINDOW = {
     'vd. M42, Andromeda, NGC 7000': 'e.g. M42, Andromeda, NGC 7000',
-    'Cosmic Clarity (làm nét, khử nhiễu)': 'Cosmic Clarity (sharpen, denoise)',
-    'Mô hình AI của Cosmic Clarity': 'Cosmic Clarity AI models',
     'Script GraXpert (dự án cũ)': 'GraXpert script (older projects)',
     'Danh mục sao Gaia (định vị, PCC)': 'Gaia star catalog (plate solving, PCC)',
     'Phổ sao Gaia (SPCC)': 'Gaia star spectra (SPCC)',
-    'StarNet2 (dự án cũ)': 'StarNet2 (older projects)',
-    'Trọng số StarNet (dự án cũ)': 'StarNet weights (older projects)',
     'GraXpert (dự án cũ)': 'GraXpert (older projects)',
     'Thư mục script của Siril': 'Siril script folder',
     'Chạy': 'Run',
@@ -245,7 +241,13 @@ WINDOW = {
     '&Chạy': '&Run',
     'Lưu và xuất': 'Save and export',
     'Trợ &giúp': '&Help',
-    'Kiểm tra công cụ (Siril, Cosmic Clarity…)': 'Check tools (Siril, Cosmic Clarity…)',
+    'Kiểm tra công cụ (Siril, danh mục sao…)': 'Check tools (Siril, star catalogs…)',
+    'Khử nhiễu và làm nét': 'Denoise and sharpen',
+    'Mỗi bước mất khoảng một phút với ảnh 24 MP. Tắt bước nào thì app bỏ qua bước đó và chạy lại các bước sau.':
+        'Each step takes about a minute for a 24 MP image. Switch one off and the app skips it and runs the later steps again.',
+    'Dự án cũ': 'Older project',
+    'Dự án này khử nhiễu, làm nét hoặc tách sao bằng Cosmic Clarity, StarNet2. App không dùng hai công cụ đó nữa. Kết quả đã có vẫn dùng được; muốn làm lại bằng cách của Astro Studio thì bấm nút dưới, ảnh sẽ khác đi đôi chút. Ảnh đã xuất vẫn giữ.':
+        'This project was denoised, sharpened or had its stars removed with Cosmic Clarity or StarNet2, which the app no longer uses. The results you have still work. To redo them the Astro Studio way, press the button below; the image will look slightly different. Exported images are kept.',
     'Giới thiệu {APP_NAME}': 'About {APP_NAME}',
     'Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.':
         'Free, open-source software under the GPL-3.0 license or later.',
@@ -432,14 +434,6 @@ WINDOW = {
     'Xuất ảnh đã ghép': 'Export combined image',
     'Lưu ảnh ngay sau khi ghép, chưa chỉnh gì': 'Save the image right after combining, with no edits',
     'Mở thư mục': 'Open folder',
-    'Bước AI': 'AI steps',
-    'Khử nhiễu AI': 'AI denoise',
-    'Làm nét AI': 'AI sharpen',
-    'Đẹp': 'Best',
-    'Nhanh: dùng bản AI nhẹ, nhanh hơn khoảng 2,5 lần, xem ở 100 % gần như không khác. Tắt: bỏ qua bước đó. Đổi lựa chọn thì app chạy lại từ bước đó.':
-        'Fast: uses a lighter AI model, about 2.5 times faster and almost identical at 100%. Off: skips the step. Changing this makes the app run again from that step.',
-    'Dự án này đang dùng StarNet2. Đổi sang cách của Astro Studio thì không cần StarNet2 nữa; app chạy lại từ bước Tách sao và ảnh sẽ khác đi chút ít. Ảnh đã xuất vẫn giữ.':
-        "This project uses StarNet2. With Astro Studio's own method you no longer need StarNet2; the app runs again from the Star removal step and the image will change slightly. Exported images are kept.",
     'Đổi sang cách của Astro Studio': "Switch to Astro Studio's method",
     'Chạy lại từ bước đã chọn': 'Run from selected step',
     'Chọn một dòng trong bảng trên trước': 'Select a row in the table above first',
@@ -665,14 +659,6 @@ WINDOW = {
     'Đã có danh mục sao Gaia': 'The Gaia star catalog is ready',
     'Không có "{name}" trong danh mục Messier/NGC/IC. Thử tên khác, vd. M42 hay NGC 7000.':
         '"{name}" is not in the Messier/NGC/IC catalogs. Try another name, e.g. M42 or NGC 7000.',
-    'ảnh 24 MP (chưa stack nên lấy cỡ thường gặp)': 'a 24 MP image (not stacked yet, so a typical size is assumed)',
-    'ảnh {p0:.0f} MP': 'a {p0:.0f} MP image',
-    '⚠ Chậm: khoảng {p0} cho {size}': '⚠ Slow: about {p0} for {size}',
-    '{cpu}, {p1} luồng · {how}': '{cpu}, {p1} threads · {how}',
-    ', bước này được bỏ qua': ', this step is skipped',
-    ': tắt bước này để chạy tiếp': ': switch this step off to continue',
-    'Bản này chưa có phần AI': 'This version does not include the AI part',
-    'Đã tắt: bước này được bỏ qua': 'Off: this step is skipped',
     'Đang xuất ảnh đã ghép. Chờ xong rồi bấm chạy lại.':
         'The combined image is being exported. Wait until it is done, then click run again.',
     'Đang chuẩn bị…': 'Preparing…',
@@ -817,7 +803,6 @@ WINDOW = {
     'Xem 100%': 'View 100%',
     'Cho Photoshop, Lightroom': 'For Photoshop, Lightroom',
     'Khung': 'Frame',
-    'Nhanh': 'Fast',
     'xong': 'done',
     '✓ xong': '✓ done',
     'Cam': 'Orange',
@@ -835,13 +820,141 @@ WINDOW = {
     'Khởi động lại': 'Restart now',
     'Để sau': 'Later',
     'Đã lưu. Ngôn ngữ mới dùng từ lần mở app sau.': 'Saved. The new language is used the next time you open the app.',
+    'Ghép vệt sao':
+        'Star trails',
+    'Vệt sao':
+        'Trails',
+    'Độ sáng vệt':
+        'Trail brightness',
+    'Vệt mờ':
+        'Faint trails',
+    'Kéo trái: chỉ còn vệt của các sao sáng, trời thoáng hơn':
+        'Left: only the trails of bright stars stay, for a calmer sky',
+    'Độ bão hoà vệt':
+        'Trail saturation',
+    'Màu thật của từng ngôi sao: lam, trắng, vàng, cam':
+        'The real color of each star: blue, white, yellow, orange',
+    'Đuôi sao chổi':
+        'Comet tail',
+    'Phải: vệt mờ ở đầu, sáng dần về cuối · Trái: ngược lại':
+        'Right: faint at the start, brighter to the end · Left: the other way round',
+    'Thon hai đầu':
+        'Tapered ends',
+    'Vệt mờ dần ở cả hai đầu':
+        'Trails fade out at both ends',
+    'Nét đứt':
+        'Dashed',
+    'Chia mỗi vệt thành nhiều nét ngắn':
+        'Breaks each trail into short strokes',
+    'Sao ở cuối vệt':
+        'Star at the end',
+    'Ngôi sao sáng rõ ở cuối, vệt phía sau dịu đi':
+        'A clear star at the end, with a softer trail behind it',
+    'Chỉ nền trời phía sau, vệt sao giữ nguyên':
+        'Only the sky behind; the trails stay as they are',
+    'Độ bão hoà nền trời':
+        'Sky saturation',
+    'Trái hết: nền trời xám':
+        'Far left: a gray sky',
+    'Độ bão hoà mặt đất':
+        'Land saturation',
+    'Trái hết: mặt đất đen trắng':
+        'Far left: black-and-white land',
+    'Giữ ánh đèn rọi':
+        'Keep light painting',
+    'Đèn, đèn xe hay người được rọi sáng chỉ có trong vài tấm. Kéo phải để giữ lại':
+        'Lamps, car lights or a lit person are only in a few frames. Move right to keep them',
+    'Liền mạch':
+        'Continuous',
+    'Vệt sáng đều từ đầu tới cuối.':
+        'Even brightness from start to end.',
+    'Sao chổi':
+        'Comet',
+    'Đuôi mờ, sáng dần về phía cuối vệt.':
+        'A faint tail that gets brighter towards the end.',
+    'Sáng ở giữa, tan dần ở hai đầu.':
+        'Bright in the middle, fading out at both ends.',
+    'Sao kéo đuôi':
+        'Star with a tail',
+    'Ngôi sao rõ ở cuối, kéo theo một vệt dịu.':
+        'A clear star at the end with a soft trail behind it.',
+    'Mỗi vệt là một chuỗi nét ngắn.':
+        'Each trail is a row of short strokes.',
+    'Cân trắng':
+        'White balance',
+    'Nhiệt độ màu trời':
+        'Sky temperature',
+    'Nền trời và vệt sao. Trái: xanh lạnh · Phải: vàng ấm':
+        'Sky and trails. Left: cool blue · Right: warm yellow',
+    'Lục – hồng trời':
+        'Sky tint',
+    'Nền trời và vệt sao. Trái: ngả lục · Phải: ngả hồng':
+        'Sky and trails. Left: greener · Right: pinker',
+    'Nhiệt độ màu đất':
+        'Ground temperature',
+    'Mức 0 là màu máy ảnh đã ghi. Trái: xanh lạnh · Phải: vàng ấm':
+        '0 is the colour the camera recorded. Left: cool blue · Right: warm yellow',
+    'Lục – hồng đất':
+        'Ground tint',
+    'Mức 0 là màu máy ảnh đã ghi. Trái: ngả lục · Phải: ngả hồng':
+        '0 is the colour the camera recorded. Left: greener · Right: pinker',
+    'Xoáy':
+        'Swirl',
+    'Bẻ vệt thành đường xoắn ốc. Phải: toả ra ngoài · Trái: cuộn vào trong':
+        'Bends the trails into spirals. Right: running outwards · Left: inwards',
+    'Vệt cuộn thành xoắn ốc quanh tâm quay của trời. Đây là hiệu ứng, không phải đường đi thật của sao.':
+        'Trails wind into spirals around the point the sky turns about. An effect, not the real path of the stars.',
+    'Tối giản':
+        'Minimal',
+    'Chỉ giữ vệt của các sao sáng.':
+        'Only the trails of bright stars.',
+    'Nhiều ảnh chụp liên tục, máy đứng yên một hướng. App nối đường đi của các ngôi sao thành vệt dài.':
+        'Many frames shot in a row with the camera fixed. The app joins the paths of the stars into long trails.',
+    'Nối các ảnh Light theo giờ chụp, càng nhiều ảnh vệt càng dài. Dark và flat có thì dùng, không bắt buộc.':
+        'Joins the Light frames in the order they were taken; more frames make longer trails. Darks and flats are used if present, but not required.',
+    'Xoá vệt vệ tinh, máy bay':
+        'Remove satellite and aircraft trails',
+    'Vệt sao cần ít nhất 5 ảnh chụp liên tục.':
+        'Star trails need at least 5 frames shot in a row.',
+    'Thông tin của chuỗi ảnh. Vạch cam là ranh giới trời và đất: vệt sao chỉ nằm phía trên vạch.':
+        'Facts about the series. The orange line is the border between sky and land: trails lie above it only.',
+    'Chưa ghép vệt sao. Bấm "Chạy tất cả" trước.':
+        'The star trails are not made yet. Click "Run all" first.',
+    'Chưa có ảnh vệt sao':
+        'No star trail image yet',
+    '{n} ảnh trong {m:.0f} phút: vệt dài khoảng {d:.0f}°.':
+        '{n} frames in {m:.0f} minutes: trails about {d:.0f}° long.',
+    'Máy nghỉ khoảng {s:.1f} giây giữa hai ảnh.':
+        'The camera paused about {s:.1f} s between frames.',
+    'Nghỉ lâu như vậy vệt có thể bị đứt: lần sau tắt khử nhiễu phơi sáng lâu trong máy.':
+        'Such long pauses can break the trails: next time turn off long-exposure noise reduction in the camera.',
+    'Có {n} chỗ máy ngừng chụp lâu hơn, vệt hở ở đó.':
+        'The camera stopped for longer in {n} places; the trails have gaps there.',
+    'Đã xoá {n} vệt vệ tinh, máy bay.':
+        '{n} satellite or aircraft trails removed.',
+    'Vệt sao đã ghép, chưa chỉnh màu':
+        'Star trails joined, colors not adjusted yet',
+    'Kiểu vệt':
+        'Trail style',
+    'Tự chỉnh':
+        'Custom',
+    'Các thanh Vệt sao đang ở mức riêng của bạn.':
+        'The Trails sliders are at your own settings.',
+    'Dự án vệt sao đã cân màu theo sao lúc ghép; màu chỉnh ở trang Hoàn thiện.':
+        'This star trail project was color-balanced on the stars while joining; adjust color on the Finish page.',
+    'Chuỗi ảnh':
+        'Series',
+    'App tách các đoạn chụp liên tục: giữa hai đoạn có thể máy đã xoay hướng khác, ghép chung sẽ hỏng.':
+        'The app separates the runs shot without a break: the camera may have been turned between two runs, and joining them would spoil the trails.',
+    '{n} ảnh · {a} đến {b} · {s:g} giây':
+        '{n} frames · {a} to {b} · {s:g} s',
+    'Tất cả {n} ảnh Light':
+        'All {n} Light frames',
 }
 
 ENGINE = {
     'card đồ hoạ': 'graphics card',
     'đã đo, chạy bằng {p0}': 'measured, runs on the {p0}',
-    'ước tính thô theo số luồng CPU; lần chạy đầu sẽ đo thật':
-        'rough estimate from the number of CPU threads; the first run will measure it',
     '   tự dò vị trí: chỉ thấy {p0} sao, không đủ': '   blind solve: only {p0} stars found, not enough',
     '   tự dò vị trí: ': '   blind solve: ',
     'tiêu cự / kích thước pixel đã cho không khớp hình sao, ':
@@ -969,9 +1082,13 @@ ENGINE = {
         '   ! calibration from star spectra (SPCC) could not run, trying star colors (PCC): {e}',
     '   ! cân màu theo danh mục không chạy được: {e}': '   ! calibration from a catalog could not run: {e}',
     '   app cân màu theo các sao trong ảnh': '   the app calibrates color from the stars in the image',
-    'Bản này chưa có phần làm nét và khử nhiễu AI. Tắt hai bước đó ở trang Chạy rồi chạy tiếp.':
-        'This version does not include AI sharpening and denoising. Switch those two steps off on the Run page, then run again.',
     'tách sao': 'star removal',
+    '   khử nhiễu {p0:.1f} s; nhiễu theo cỡ (độ sáng): ': '   denoised in {p0:.1f} s; noise by size (brightness): ',
+    '   làm nét: quá ít sao để đo, bỏ qua': '   sharpening: too few stars to measure, skipped',
+    '   làm nét {p0:.1f} s; cỡ sao đo được {p1:.1f} đến {p2:.1f} px, {p3} ô': '   sharpened in {p0:.1f} s; stars measure {p1:.1f} to {p2:.1f} px, {p3} blocks',
+    '   làm nét tinh vân {p0:.1f} s': '   nebula sharpened in {p0:.1f} s',
+    '   ! dự án cũ: khử nhiễu, làm nét, tách sao nay làm bằng cách của Astro Studio, ảnh sẽ khác bản trước đôi chút':
+        '   ! older project: denoising, sharpening and star removal are now done the Astro Studio way, the image will differ slightly from before',
     '   xem {p0} ảnh chụp mấy ô trời': '   checking how many fields of sky {p0} frames show',
     '   ! {p0} ảnh chụp vùng trời khác, không chạm mosaic ({p1}…): bỏ qua':
         '   ! {p0} frames show another part of the sky, not touching the mosaic ({p1}…): skipped',
@@ -1073,4 +1190,38 @@ ENGINE = {
     '{p0} ghép tấm {k}/{n}': '{p0} joining frame {k}/{n}',
     'làm nét': 'sharpening',
     'khử nhiễu': 'denoising',
+    'ghép vệt sao cần ít nhất 5 tấm chụp liên tục':
+        'star trails need at least 5 frames shot in a row',
+    'ghép vệt sao hiện chỉ nhận file RAW của máy ảnh':
+        'star trails take camera RAW files only for now',
+    '   {cam}: {n} tấm trong {minutes:.0f} phút, vệt dài khoảng {p3:.1f}°; máy nghỉ khoảng {pause:.1f} giây giữa hai tấm':
+        '   {cam}: {n} frames in {minutes:.0f} minutes, trails about {p3:.1f}° long; the camera paused about {pause:.1f} s between frames',
+    '   ! máy nghỉ lâu giữa hai tấm nên vệt có thể bị đứt: lần sau tắt khử nhiễu phơi sáng lâu trong máy':
+        '   ! long pauses between frames can break the trails: next time turn off long-exposure noise reduction in the camera',
+    '   ! {p0} chỗ máy ngừng chụp lâu hơn (lâu nhất {p1:.0f} giây): vệt có khoảng hở ở đó':
+        '   ! the camera stopped for longer in {p0} places (at most {p1:.0f} s): the trails have gaps there',
+    '   ! các tấm có thời gian phơi khác nhau: vệt có thể sáng tối không đều':
+        '   ! the frames have different exposure times: trails may vary in brightness',
+    'ghép vệt sao {seen}/{n}':
+        'joining star trails {seen}/{n}',
+    'nối vệt sao':
+        'closing the trails',
+    'ghi ảnh':
+        'writing images',
+    '   xoá {p0} vệt máy bay, vệ tinh ở {p1} tấm':
+        '   removed {p0} aircraft or satellite trails in {p1} frames',
+    '   {p0} điểm nóng, điểm chết của cảm biến được xoá':
+        '   removed {p0} hot or dead pixels of the sensor',
+    '   ! quá ít sao để tìm đường chân trời: coi cả ảnh là trời':
+        '   ! too few stars to find the skyline: the whole picture counts as sky',
+    '   {p0} sao đang di chuyển, nhanh nhất {speed:.1f} điểm ảnh mỗi tấm':
+        '   {p0} moving stars, the fastest {speed:.1f} pixels per frame',
+    '   đất chiếm {p0:.0f} % ảnh':
+        '   land takes {p0:.0f} % of the picture',
+    '   ! ảnh được xếp loại flat trông như ảnh chụp cảnh: không dùng':
+        '   ! the frames marked as flats look like pictures of a scene: not used',
+    '   mặt đất: không đọc được màu máy ảnh, dùng chung cân trắng với trời':
+        "   land: the camera's colours could not be read, same white balance as the sky",
+    '   cân trắng mặt đất theo màu máy ảnh: R x{p0:.2f}, G x{p1:.2f}, B x{p2:.2f}':
+        "   land white balance from the camera's colours: R x{p0:.2f}, G x{p1:.2f}, B x{p2:.2f}",
 }

@@ -5,8 +5,8 @@
 
 ## 0. Đây là gì
 
-App Windows (Python + PyQt6) xử lý ảnh thiên văn từ RAW đến ảnh hoàn thiện. App tự gọi Siril và Cosmic Clarity
-(StarNet2, GraXpert chỉ cho dự án cũ); tách sao và phần hoàn thiện (kéo giãn, màu, nền trời, sao) là code Python riêng.
+App Windows (Python + PyQt6) xử lý ảnh thiên văn từ RAW đến ảnh hoàn thiện. App tự gọi Siril
+(GraXpert chỉ cho dự án cũ); khử nhiễu, làm nét, tách sao và phần hoàn thiện (kéo giãn, màu, nền trời, sao) là code Python riêng.
 Người dùng cuối không cần biết các công cụ đó.
 
 **Chủ dự án** chụp ảnh thiên văn, quyết định sản phẩm và gu ảnh; agent lo toàn bộ kỹ thuật.
@@ -26,13 +26,13 @@ Người dùng cuối không cần biết các công cụ đó.
 2. **Ảnh đã duyệt không được đổi.** Sửa engine xong phải chạy `gate/run_gate.py`. M31 phải khớp từng pixel.
    Tham số mới phải có mặc định = không đổi gì.
 3. **Không tăng `version` của một bước nếu kết quả mặc định không đổi.** Tăng `version` làm mọi dự án cũ phải chạy
-   lại từ bước đó; riêng làm nét + khử nhiễu mất 20–60 phút. Ngược lại, nếu kết quả đổi thì bắt buộc tăng.
+   lại từ bước đó, mất nhiều phút. Ngược lại, nếu kết quả đổi thì bắt buộc tăng.
 4. **Xin phép trước khi tải bất cứ thứ gì**: nêu tên file, nguồn, dung lượng.
 5. **Không ghi cứng đường dẫn công cụ.** Mọi đường dẫn đi qua `tools.py`, để sau này thay bằng bản đi kèm bộ cài.
 6. **Chỉ dừng tiến trình do mình mở.** Agent khác có thể đang chạy Python/Siril trên cùng máy.
 7. **Không commit** ảnh, FITS, model AI, log, mật khẩu hay khoá. `git add` từng file; cấm `git add -A`, reset cứng, force-push.
 8. Nói đúng trạng thái: VERIFIED (đã chạy và xem), COMPLETED_UNVERIFIED, PENDING, ASSUMPTION.
-9. Giao diện: theo `docs/design-v0.2.md`, chữ tiếng Việt, và phải xem ảnh chụp màn hình thật trước khi báo xong.
+9. Giao diện: theo `docs/design-v0.2.md`, chữ tiếng Việt viết qua `tr()` và có bản tiếng Anh trong `gui/en.py`, và phải xem ảnh chụp màn hình thật trước khi báo xong.
    App chỉ có giao diện tối (chủ ý: nền xám trung tính để chấm màu ảnh), nên không kiểm bản sáng.
 10. **Code theo GPL-3.0-or-later** (`LICENSE`). Thư viện mới phải hợp GPL-3 (MIT, BSD, Apache-2.0, LGPL, GPL);
     gặp giấy phép khác hoặc "cấm thương mại" thì hỏi trước. Ghi vào `THIRD_PARTY.md`.
@@ -44,7 +44,7 @@ $py = "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe"
 & $py -s -m astrostudio tools          # kiểm công cụ
 & $py -s -m astrostudio gui            # mở app (hoặc nhấp đúp "SkyRadar Astro Studio.cmd")
 & $py -s gate/run_gate.py              # kiểm trước khi commit, khoảng 2 phút
-& $py -s gate/run_gate.py --full       # thêm cả chuỗi M31 có AI, hơn 12 phút
+& $py -s gate/run_gate.py --full       # thêm cả chuỗi M31 từ stack
 ```
 
 Chạy từ thư mục gốc của repo. Phải có `-s` để không dính gói Python của người dùng.
@@ -60,9 +60,10 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 |---|---|
 | `cli.py` | Lệnh `new`, `run`, `status`, `finish`, `gui`, `tools` |
 | `project.py` | `project.json`, cache từng bước, chạy tiếp. Khoá cache = khoá bước trước + tên bước + tham số + `version` |
-| `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `sharpen`, `denoise`, `starnet`, `flatten_bg`, `finish`, `export` |
+| `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `denoise`, `sharpen`, `starnet`, `flatten_bg`, `finish`, `export` |
 | `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có |
 | `stages_pano.py` | Pano Milky Way: `pano_align` (RAW → căn các tấm, nặng, chạy một lần) và `pano_view` (dựng ảnh theo kiểu chiếu, độ xoay, khung cắt, cỡ; chạy lại nhanh), sau đó là `starnet`, `mw_layers`. Bước cũ `pano` và `pano_finish` chỉ còn cho dự án cũ |
+| `stages_trails.py`, `trails.py` | Vệt sao: `star_trails` (RAW chụp liên tục, máy đứng yên → lớp trời trung bình, vệt, ánh đèn, giờ của từng điểm vệt; nặng, chạy một lần) và `trails_finish` (thanh chỉnh, kiểu vệt) |
 | `panoview.py` | Khung hình của pano: bốn kiểu chiếu, tính khung cắt, bản xem nhanh cho trang Kiểm tra khung |
 | `widesolve.py`, `panosolve.py`, `pano.py` | Phần tính của pano: định vị sao khung rất rộng không cần toạ độ; tách lượt, trục xoay, lưới phương vị / độ cao; cân sáng, đường chân trời, ghép trời theo sao và đất theo hiệu giờ chụp |
 | `stages_milkyway.py`, `milkyway.py` | Một ảnh Dải Ngân Hà có tiền cảnh: `mw_split` (tìm chân trời, định vị, cân màu) và `mw_finish` (ba kiểu ảnh; màu trời là màu nhuộm theo kiểu, không phải màu đo) |
@@ -73,7 +74,8 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `mosaic.py` | Mosaic DSO: nhận ra các ô trời cạnh nhau (`layout` cho stack, `split` cho ảnh thô), ghép các ô (`join`, gọi từ `stages_wcs.py`) |
 | `camera.py`, `scan.py` | Đọc EXIF, nhận loại frame, quét thư mục nhập |
 | `colour.py` | Ma trận màu máy ảnh → sRGB cho mọi loại file; `camera.true_colour` và `true_sky_colour` áp nó |
-| `starless.py` | Tách sao tự viết, cách `own` của bước `starnet` (thay StarNet2; dự án cũ không có khoá `method` vẫn chạy StarNet2) |
+| `starless.py` | Tách sao tự viết, bước `starnet` (tên giữ từ thời StarNet2 vì dự án đã lưu có tên này) |
+| `detail.py` | Khử nhiễu, làm nét sao, làm nét tinh vân sau tách sao; không AI. Thay Cosmic Clarity. Dự án cũ: `Project.modernise` đổi bước sắp chạy lại, bước đã xong giữ nguyên |
 | `background.py` | Gỡ nền tự viết, cách `astro` của bước `bge` (thay GraXpert; dự án cũ dùng GraXpert vẫn chạy) |
 | `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |
 | `cleanlook.py` | Kiểu ảnh "Nền tối" (`look: clean`): thay nửa đầu của bước hoàn thiện, đo theo nhiễu nền nên dùng chung cho mọi máy |
@@ -83,13 +85,14 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `stackfile.py` | Xuất ảnh vừa ghép (stack, pano) ra `output/` trước các bước chỉnh; không phải một bước nên không đổi khoá cache |
 | `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`), `clean` là mặc định (`DEFAULT`) và mẫu chuỗi bước |
 | `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu |
-| `siril.py` | Chạy siril-cli bằng tệp cấu hình riêng (`-i siril.ini`), đọc % tiến trình qua file `progress.txt` |
-| `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là Siril/AI dừng theo |
-| `gui/` | `app.py` (cửa sổ), `widgets.py`, `theme.py` (màu, chữ) |
-| `vendor/` | Cosmic Clarity bản vá (GPL-3.0); chỗ vá nằm trong `vendor/astrostudio.patch` |
+| `siril.py` | Chạy siril-cli bằng tệp cấu hình riêng (`-i siril.ini`) |
+| `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là Siril dừng theo |
+| `gui/` | `app.py` (cửa sổ), `widgets.py`, `theme.py` (màu, chữ), `i18n.py` và `en.py` (tiếng Anh) |
 
 **Thêm một bước:** viết hàm có `@stage('ten')` trong `stages.py`, thêm vào mẫu ở `presets.py`, rồi vào
 `STAGE_NAMES`, `STAGE_WEIGHT` và nhóm trạng thái trong `gui/app.py`.
+**Thêm chữ trên giao diện:** `tr('Câu tiếng Việt')`, có số thì `tr('{n} ảnh').format(n=n)` (không dùng f-string), rồi thêm tiếng Anh vào
+`gui/en.py`. Engine cứ viết tiếng Việt; câu mới của engine cũng cần một dòng trong `ENGINE`. Kiểm bằng `gate/i18n_check.py`.
 **Thêm một thanh trượt:** thêm vào `finishing.DEFAULTS` (mặc định = không đổi gì), thêm `SliderRow` trong `gui/app.py`;
 nếu chỉ ảnh hưởng nửa sau thì thêm cả vào `POST_KEYS` để xem trước nhanh.
 

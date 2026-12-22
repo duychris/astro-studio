@@ -1,4 +1,4 @@
-"""Tie every process the engine starts (Siril, StarNet, Cosmic Clarity, GraXpert) to the engine's own lifetime.
+"""Tie every process the engine starts (Siril, GraXpert) to the engine's own lifetime.
 
 On Windows a killed parent does not take its children with it, and Siril starts its Python scripts in a way that
 `taskkill /T` can miss once the middle process has gone. A Job Object with KILL_ON_JOB_CLOSE fixes that: the

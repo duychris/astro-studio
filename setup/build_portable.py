@@ -3,7 +3,7 @@
   & "$env:LOCALAPPDATA\\siril\\venv\\Scripts\\python.exe" -s setup/build_portable.py [--out dist]
 
 Everything is copied from this computer (the installed Siril and the Python environment the app runs in); nothing is
-downloaded. Left out on purpose: StarNet2, the Cosmic Clarity networks and torch (docs/nghien-cuu/standalone.md)."""
+downloaded. Nothing the app needs is left out."""
 import argparse
 import importlib.metadata as md
 import json

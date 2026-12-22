@@ -17,39 +17,24 @@ BUNDLE = PKG_DIR.parent.parent if (PKG_DIR.parent.parent / 'bundle.json').is_fil
 SIRIL_HOME = _LOCAL / 'AstroStudio' / 'siril'
 SPCC_DB = 'siril-spcc-database'                      # sensor and filter curves; Siril reads it from its data folder
 DEFAULTS = {
-    # siril-cli drives calibrate/register/stack/platesolve/spcc and hosts Cosmic Clarity (and, for older
-    # projects, StarNet2 and GraXpert)
+    # siril-cli drives calibrate/register/stack/platesolve/spcc and, for older projects, hosts GraXpert
     'siril_cli': [r'C:\Program Files\Siril\bin\siril-cli.exe', 'siril-cli'],
-    # patched Cosmic Clarity script (fixes the carriage-return progress hang); shipped in vendor/
-    'cosmic_clarity_script': [str(PKG_DIR / 'vendor' / 'CosmicClarity_Native.py')],
-    # Cosmic Clarity's networks (Siril's user-data folder); also holds the CPU/GPU timing the app's estimates use
-    'cosmic_clarity_models': [str(_LOCAL / 'siril' / 'cosmic_clarity')],
     # GraXpert is called through Siril's own GraXpert-AI.py script (found on Siril's script path)
     'graxpert_script': ['GraXpert-AI.py'],
     'gaia_astro_catalog': [str(_LOCAL / 'siril' / 'siril_cat_dr4_healpix8_astro.dat')],
     'gaia_photo_catalog': [str(_LOCAL / 'siril' / 'siril_cat1_healpix8_xpsamp')],
     # no default place: taken from the user's own Siril settings (USER_SIRIL) unless tools.json says otherwise
-    'starnet_exe': [],
-    'starnet_weights': [],
     'graxpert_exe': [],
     'siril_scripts': [],
 }
-OPTIONAL = ('starnet_exe', 'starnet_weights', 'graxpert_exe', 'siril_scripts', 'graxpert_script')     # fine to be without
+OPTIONAL = ('graxpert_exe', 'siril_scripts', 'graxpert_script')     # fine to be without
 # the same facts in the configuration of the Siril the user runs by hand (read only)
 USER_SIRIL = {'gaia_astro_catalog': 'catalogue_gaia_astro', 'gaia_photo_catalog': 'catalogue_gaia_photo',
-              'starnet_exe': 'starnet_exe', 'starnet_weights': 'starnet_weights', 'graxpert_exe': 'graxpert_path',
-              'siril_scripts': 'script_path'}
+              'graxpert_exe': 'graxpert_path', 'siril_scripts': 'script_path'}
 
 
 if BUNDLE:
     DEFAULTS['siril_cli'] = [str(BUNDLE / 'siril' / 'bin' / 'siril-cli.exe')]
-    OPTIONAL += ('cosmic_clarity_script', 'cosmic_clarity_models')
-
-
-def ai_ready():
-    """Can the AI steps (sharpen, denoise) run? Not in the standalone folder: they need Siril's own Python with torch, and
-    the networks may not be shipped (docs/nghien-cuu/standalone.md)."""
-    return BUNDLE is None
 
 
 def siril_env():
@@ -66,7 +51,7 @@ def siril_env():
         except OSError:                              # another run was first
             shutil.rmtree(tmp, ignore_errors=True)
     # MSYSTEM: Siril then leaves its Python alone. Without it, it takes any Python on the computer and builds an environment
-    # from it at the first start, which wants the internet; nothing here runs Siril's Python scripts (ai_ready)
+    # from it at the first start, which wants the internet; only GraXpert (older projects) runs Siril's Python scripts
     return {'XDG_DATA_HOME': str(SIRIL_HOME), 'XDG_CONFIG_HOME': str(SIRIL_HOME / 'config'),
             'XDG_CACHE_HOME': str(SIRIL_HOME / 'cache'), 'MSYSTEM': 'UCRT64'}
 

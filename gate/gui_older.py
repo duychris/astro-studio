@@ -1,5 +1,5 @@
-"""Check of our own star removal on the run page: python -s gate/gui_starless.py <finished older project> <new folder> [window]
-Works on a stand-in project that only points at the given one's files: sees the StarNet2 notice, presses the button, runs to the
+"""An older project (Cosmic Clarity, StarNet2) on the run page: python -s gate/gui_older.py <finished older project> <new folder> [window]
+Works on a stand-in project that only points at the given one's files: sees the notice, presses the button, runs to the
 exported picture. 'window' = a real window instead of offscreen, 'look' = stop before the run."""
 import json, os, sys, time
 from pathlib import Path
@@ -38,10 +38,10 @@ def states():
 
 
 w.open_project(str(root)); w.rail.select(3); pump(0.5)
-print('before:', states()); ok = w.b_star.isVisibleTo(w) and states()['starnet'] == 'done'
+print('before:', states()); ok = w.b_old.isVisibleTo(w) and states()['starnet'] == 'done'
 bar = w.stack.currentWidget().verticalScrollBar(); bar.setValue(bar.maximum()); shot('1_old_project')
-w.b_star.click(); pump(0.3); st = states(); print('after the click:', st)
-ok &= not w.b_star.isVisibleTo(w) and st['starnet'] != 'done' and all(v == 'done' for k, v in st.items() if k in ('spcc', 'denoise', 'mw_split'))
+w.b_old.click(); pump(0.3); st = states(); print('after the click:', st)
+ok &= not w.b_old.isVisibleTo(w) and st['starnet'] != 'done' and all(v == 'done' for k, v in st.items() if k in ('spcc', 'mw_split'))
 shot('2_switched')
 if 'look' in sys.argv:
     print('ok (not run)' if ok else 'FAILED'); sys.stdout.flush(); os._exit(0 if ok else 1)

@@ -1,7 +1,7 @@
 # Gate — kiểm ảnh đã duyệt không bị đổi
 
 `run_gate.py` chạy lại bước hoàn thiện của M31 và Orion rồi so với bản đã duyệt. M31 phải khớp từng pixel, Orion lệch tối đa 2/65535.
-`--full` chạy cả chuỗi M31 từ 4 stack (có AI). Trên máy khác, kết quả AI có thể lệch nhẹ vì khác phần cứng.
+`--full` chạy cả chuỗi M31 từ 4 stack. Ảnh duyệt làm bằng Cosmic Clarity và StarNet2, app đã bỏ (2026-12-22), nên chỉ đòi gần giống (PSNR trên 30 dB).
 
 `gate/data/` (khoảng 1,2 GB) chỉ nằm trên PC Windows của chủ dự án, không lên git:
 
@@ -25,15 +25,19 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `gui_badframes.py` | Danh sách ảnh nghi hỏng ở trang Nhập ảnh và Kiểm tra khung, chụp màn hình (offscreen) |
 | `gui_stackfile.py <dự án> <thư mục mới>` | Nút xuất ảnh đã ghép ở trang Chạy, trên bản thay thế của dự án (thêm `window` để mở cửa sổ thật) |
 | `star_removal.py` | Đo tách sao tự viết trên năm cảnh sao giả, khoảng 2 phút. Chạy khi sửa `starless.py` |
-| `gui_starless.py <dự án cũ> <thư mục mới>` | Nút đổi từ StarNet2 sang cách của app, rồi chạy tới ảnh xuất (thêm `window` để mở cửa sổ thật, `look` để không chạy) |
+| `gui_older.py <dự án cũ> <thư mục mới>` | Dự án làm bằng Cosmic Clarity, StarNet2: lời báo và nút đổi sang cách của app, rồi chạy tới ảnh xuất (thêm `window` để mở cửa sổ thật, `look` để không chạy) |
+| `noise_detail.py` | Đo khử nhiễu và làm nét trên ba cảnh trời giả có đáp án, chưa tới 1 phút. Chạy khi sửa `detail.py` |
 | `gui_data.py <thư mục trống>` | Khối tải danh mục sao trong app: mời tải, tiến độ, dừng, tải tiếp, lỗi, xong rồi định vị lại (máy chủ giả, không ra mạng) |
 | `portable.py [thư mục] [--image ảnh]` | Kiểm bản standalone với hồ sơ người dùng trống: chỉ dùng file của nó, Siril chạy, cửa sổ mở. `--image` chạy trọn một dự án |
+| `trails_synthetic.py [ảnh ra]` | Vệt sao trên khung giả có đáp án (gate gọi sẵn): vệt liền, vệ tinh, điểm nóng, chân trời, kiểu vệt |
+| `gui_trails.py import\|project\|make …` | Trang của chế độ vệt sao; `make` mở cửa sổ thật, chạy trọn từ RAW tới ảnh xuất |
+| `i18n_check.py [dự án] [thư mục ra]` | Tìm chữ chưa có tiếng Anh trong code; thêm dự án thì mở đủ 7 trang ở tiếng Anh, tìm chữ Việt còn sót và nút bị cắt |
 | `compare.py a b` | So hai ảnh bất kỳ, in PSNR |
 | `gui_next.py <dự án đã xong> <thư mục mới>` | Nút "Tiếp" qua các trang, trên bản thay thế của dự án (thêm `window` để mở cửa sổ thật; thêm dự án khác để xem đường đi) |
 | `gui_delete.py <thư mục mới>` | Nút "Xoá dự án" trên các dự án giả tự tạo (thêm `window` để mở cửa sổ thật và thử Thùng rác thật) |
 | `gui_shots.py <dự án> <thư mục ra>` | Mở app ẩn, chụp cả 7 trang |
 | `gui_finish.py <dự án> <thư mục ra>` | Thử thanh trượt |
 | `gui_import.py <thư mục RAW> <file.png>` | Thử trang Nhập |
-| `gui_progress.py <dự án> <thư mục ra>` | Thử thanh tiến trình; dự án phải có `01_sharpen`, và bước đó sẽ chạy lại |
+| `gui_progress.py <dự án> <thư mục ra>` | Thử thanh tiến trình; bước khử nhiễu và làm nét của dự án sẽ chạy lại |
 
 Các script `gui_*` cần `$env:PYTHONPATH='.'` và `$env:PYTHONIOENCODING='utf-8'`.

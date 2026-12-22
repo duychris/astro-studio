@@ -35,7 +35,7 @@ hoặc `--pipeline <file.json>` để tự viết chuỗi bước.
 
 | File | Vai trò |
 |---|---|
-| `tools.py` | Đường dẫn công cụ (Siril CLI, Cosmic Clarity, GraXpert, Gaia) trong `%APPDATA%\AstroStudio\tools.json`, tự dò mặc định. Không bước nào ghi cứng đường dẫn. |
+| `tools.py` | Đường dẫn công cụ (Siril CLI, GraXpert, Gaia) trong `%APPDATA%\AstroStudio\tools.json`, tự dò mặc định. Không bước nào ghi cứng đường dẫn. |
 | `siril.py` | Chạy script Siril, luôn ép 32-bit + `requires 1.4.0`, lưu log, báo lỗi rõ. |
 | `project.py` | `project.json` + `cache/<NN_bước>/` + `output/`. Khoá cache = bước trước + tên bước + tham số + phiên bản code, nên đổi một tham số chỉ chạy lại từ bước đó. |
 | `camera.py` | Đọc EXIF RAW (NEF/ARW/CR2/CR3/RAF/DNG…), đoán light/dark/flat/bias, bảng pixel · black level · cảm biến SPCC, tra tên đối tượng, ảnh xem trước nhúng. |
@@ -43,15 +43,15 @@ hoặc `--pipeline <file.json>` để tự viết chuỗi bước.
 | `scan.py` | Quét thư mục cho màn Nhập: máy ảnh, Seestar, Dwarf 3. |
 | `preview.py` | Xem trước bước hoàn thiện trên ảnh thu nhỏ (~1 s / lần kéo thanh trượt). |
 | `gui/` | Giao diện PyQt6 5 bước (spec: `docs/design-v0.2.md`). |
-| `stages.py` | Các bước: `load`, `stack_dwarf`, `combine`, `bge`, `solve`, `spcc`, `sharpen`, `denoise`, `starnet`, `flatten_bg` (san nền khi không có flat), `finish`, `crop`, `dustfix`, `devignette`, `export`. |
+| `stages.py` | Các bước: `load`, `stack_dwarf`, `combine`, `bge`, `solve`, `spcc`, `denoise`, `sharpen`, `starnet`, `flatten_bg` (san nền khi không có flat), `finish`, `crop`, `dustfix`, `devignette`, `export`. |
 | `background.py` | Gỡ nền tự viết (`bge` cách `astro`): tự tìm vùng vật thể, khớp mặt nền cong kể cả tối góc, vài giây, không cần công cụ ngoài. |
 | `stages_pano.py`, `panoview.py`, `panosolve.py`, `pano.py`, `widesolve.py` | Pano Milky Way từ RAW chụp trên chân cố định, chọn được kiểu chiếu, hướng nhìn, khung cắt và cỡ ảnh: `new <thư mục> --pano <thư mục RAW>`. |
 | `nightscape.py` | Hoàn thiện pano của dự án cũ: chỉnh trời và đất riêng. Dự án mới dùng thanh trượt theo vùng (`mwlayers.py`). |
 | `finishing.py` | Kéo giãn starless + sao riêng, màu, nền trời xanh lạnh, ghép screen. |
 | `post.py` | Cắt viền, xoá vết bụi, làm phẳng tối góc. |
 | `presets.py` | Preset `clean` ("Nền tối", mặc định cho dự án mới), `nebula` (Orion đã duyệt) và `galaxy` (M31 đã duyệt) chỉ còn cho dự án cũ; mẫu chuỗi bước. |
-| `winjob.py` | Dừng app thì Siril và AI dừng theo. |
-| `vendor/CosmicClarity_Native.py` | Cosmic Clarity (GPL-3.0) đã vá lỗi treo và thêm % tiến trình; xem [THIRD_PARTY.md](THIRD_PARTY.md). |
+| `winjob.py` | Dừng app thì Siril dừng theo. |
+| `detail.py`, `starless.py` | Khử nhiễu, làm nét và tách sao tự viết, không cần AI hay công cụ ngoài. |
 
 `stack_camera`: không có dark → tự tìm điểm nóng/lạnh trên ảnh CFA trước khi debayer; không có flat →
 tối góc để bước gỡ nền xử lý (vết bụi còn); flat không có bias → offset giả lấy từ dark hoặc black level của máy.
