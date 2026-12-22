@@ -1371,11 +1371,17 @@ class MainWindow(QMainWindow):
         v.setContentsMargins(16, 0, 16, 16)
         v.setSpacing(8)
         steady(sc, v)
-        self.f_solo = QCheckBox('Chỉ xem lớp này')
-        self.f_solo.setToolTip('Bỏ tích để vừa kéo vừa thấy cả ảnh')
-        self.f_solo.setChecked(True)
-        self.f_solo.toggled.connect(lambda _: self._set_view(self.f_view.checkedId()))
-        v.addWidget(self.f_solo)
+        self.f_show_box = QWidget()             # picking a layer keeps the whole picture: seeing it alone is asked for here
+        row = QHBoxLayout(self.f_show_box)
+        row.setContentsMargins(0, 0, 0, 0)
+        name = label('Xem', 'headline')
+        name.setStyleSheet('margin-top: 0px; padding-top: 0px;')     # beside its buttons, not above them
+        row.addWidget(name)
+        box, self.f_show = seg(['Cả ảnh', 'Chỉ lớp này'])
+        tight(self.f_show, ('Vừa kéo vừa thấy cả ảnh', 'Chỉ hiện lớp đang chỉnh. Ảnh xuất ra không bị ảnh hưởng'))
+        self.f_show.idClicked.connect(lambda _: self._set_view(self.f_view.checkedId()))
+        row.addWidget(box, 1)
+        v.addWidget(self.f_show_box)
         self.f_view_hint = label('', 'caption', wrap=True)
         v.addWidget(self.f_view_hint)
         self.f_rows, self.f_heads = {}, {}
@@ -2829,13 +2835,16 @@ class MainWindow(QMainWindow):
     VIEW_HINT = ('Chỉnh cả ảnh',
                  'Ánh sáng đỏ của khí hydro trong tinh vân.',
                  'Phần còn lại của đối tượng: bụi, tinh vân phản xạ, thân thiên hà.',
-                 'Riêng nền trời. Đối tượng được làm tối bớt để dễ nhìn nền.',
-                 'Riêng các ngôi sao.')
+                 'Chỉ chỉnh nền trời.',
+                 'Chỉ chỉnh các ngôi sao.')
+
+    def _alone(self):
+        return self.f_show.checkedId() == 1
 
     def _view(self):
-        """what the picture shows: the chosen layer alone, or the whole picture while its sliders are used"""
+        """what the picture shows: the whole picture, or the chosen layer alone when asked for"""
         i = max(0, self.f_view.checkedId())
-        return self.VIEWS[i if self.f_solo.isChecked() else 0]
+        return self.VIEWS[i if self._alone() else 0]
 
     def _set_view(self, idx):
         if self._land() == 'mw_layers':
@@ -2867,8 +2876,9 @@ class MainWindow(QMainWindow):
             for w in self.f_heads[g]:                    # one group needs no name: the layer button above says it
                 w.setVisible(bool(shown) and i == 0)
         self.f_flatten.setVisible('Nền trời' in groups and full)
-        self.f_solo.setVisible(i > 0)
-        self.f_view_hint.setText(self.VIEW_HINT[i])
+        self.f_show_box.setVisible(i > 0)
+        dimmed = LAYERS[i][1] == 'sky' and self._alone()
+        self.f_view_hint.setText(self.VIEW_HINT[i] + (' Đối tượng được làm tối bớt để dễ nhìn nền.' if dimmed else ''))
         self.f_view_hint.setVisible(i > 0)
 
     def _mark_layers(self):

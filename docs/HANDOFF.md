@@ -2,6 +2,12 @@
 
 Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Hoàn thiện ảnh DSO: chọn lớp giữ ảnh tổng quan (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
+
+- Mặc định đổi từ xem riêng lớp sang xem cả ảnh; nút "Xem: Cả ảnh | Chỉ lớp này" trong `_p_finish_deep`. Trang Dải Ngân Hà không đổi.
+- VERIFIED: `gate/gui_layers.py` (offscreen) đạt 25/25 mục trên Autosave076 và Autosave024; đã xem ảnh chụp 1440x900. `gate/run_gate.py` đạt.
+- PENDING: chủ dự án chưa dùng thử trong app.
+
 ## Dải Ngân Hà: ghép nhiều mẻ có mặt đất (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
 
 - Lỗi: ổ C còn khoảng 20 GB nên 36 ảnh D4 bị chia 2 mẻ; đường nhiều mẻ không che đất nên chỉ canh được 3/19 ảnh, Siril thoát 1. Đã sửa

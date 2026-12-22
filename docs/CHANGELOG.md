@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22 (Claude, Hoàn thiện ảnh DSO: chọn lớp vẫn thấy cả ảnh)
+
+- Bấm lớp Ha, RGB, Nền, Sao không còn làm mất ảnh tổng quan. Nút "Xem: Cả ảnh | Chỉ lớp này" thay ô tích cũ; mặc định Cả ảnh.
+- Thêm `gate/gui_layers.py` kiểm việc này trên bản sao một dự án đã chạy xong.
+
 ## 2026-12-22 (Claude, Dải Ngân Hà: sửa lỗi ghép khi ổ đĩa gần đầy)
 
 - Bộ có mặt đất mà phải chia mẻ (ổ ít chỗ trống) không còn hỏng ở bước ghép: đất được che khi canh sao ở mọi mẻ, như khi chạy một mẻ.
