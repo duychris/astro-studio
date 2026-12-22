@@ -25,11 +25,12 @@ sys.stdout.reconfigure(encoding='utf-8')
 
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
-from PyQt6.QtCore import QObject, pyqtSignal  # noqa: E402
-from PyQt6.QtWidgets import QApplication  # noqa: E402
+from PyQt6.QtCore import QEvent, QObject, QPointF, Qt, pyqtSignal  # noqa: E402
+from PyQt6.QtGui import QMouseEvent  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
 from astrostudio import imageio, stages  # noqa: E402
-from astrostudio.gui import app as A, theme  # noqa: E402
+from astrostudio.gui import app as A, common as CMOD, theme  # noqa: E402
 from astrostudio.gui.pages import run as run_mod  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
@@ -357,6 +358,94 @@ try:
           and ('Vệt sao' in texts[2] or 'Trails' in texts[2]) and ('KB' in texts[2] or 'MB' in texts[2]),
           f'texts={texts}, dso_thumb_r={dso_center.red()}')
     A.recent_projects = lambda: []
+
+    # =========================================================================
+    # Item 4: Small UI polish (Ctrl+B compact rail + tooltip, Language in View menu,
+    #         readable log summary, elided caption, star-trails segmented groups)
+    # =========================================================================
+    # (4a) Ctrl+B collapses step rail to 56 px icon column & hover shows step name
+    w.resize(1440, 900)
+    pump(0.1)
+    was_expanded = not w.rail.compact and w.rail.width() >= 200
+    w._toggle_rail_compact()
+    pump(0.1)
+    is_compact = w.rail.compact and w.rail.width() <= 60
+    r0 = w.rail._row(0).center()
+    w.rail.mouseMoveEvent(QMouseEvent(QEvent.Type.MouseMove, r0, r0, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+    tip0 = w.rail.toolTip()
+    w._toggle_rail_compact()
+    pump(0.1)
+    restored = not w.rail.compact and w.rail.width() >= 200
+    w._rail_pinned = None
+    check('item4a Ctrl+B collapses rail to icon column and hover shows step name',
+          was_expanded and is_compact and (A.STEPS[0] in tip0) and restored,
+          f'expanded={was_expanded}, compact={is_compact}, tip={tip0!r}, restored={restored}')
+
+    # (4b) Language menu is inside View menu, not top-level menu bar
+    top_menus = [a.text() for a in w.menuBar().actions()]
+    view_act = next(a for a in w.menuBar().actions() if 'Xem' in a.text() or 'View' in a.text())
+    view_sub = [a.text() for a in view_act.menu().actions()]
+    has_top_lang = any('Language' in t for t in top_menus)
+    has_view_lang = any('Language' in t for t in view_sub)
+    check('item4b Language menu moved inside View menu',
+          not has_top_lang and has_view_lang and len(w.lang_group.actions()) == 2,
+          f'top={top_menus}, view_lang={has_view_lang}')
+
+    # (4c) Readable log summary instead of '== finished in 2041.2s'
+    s_fin = CMOD._log_summary('[21:45:12] == finished in 2041.2s')
+    s_done = CMOD._log_summary('[21:40:00]    done in 125.4s')
+    check('item4c readable log summary replaces raw "== finished in 2041.2s"',
+          '==' not in s_fin and '2041' not in s_fin and '34' in s_fin and '2' in s_done,
+          f'{s_fin!r} | {s_done!r}')
+
+    # (4d) Caption under image elides with '…' when narrow, keeping full text in tooltip
+    long_cap = 'Ảnh đầy đủ 6000×4000 (lần xuất gần nhất, chưa cắt viền, chưa có các chỉnh sửa mới rất dài để kiểm tra dấu ba chấm)'
+    w.v_caption.setFixedWidth(160)
+    w.v_caption.setText(long_cap)
+    pump(0.05)
+    cap_shown = w.v_caption.text()
+    cap_tip = w.v_caption.toolTip()
+    w.v_caption.setMinimumWidth(0)
+    w.v_caption.setMaximumWidth(16777215)
+    check('item4d image caption elides with ellipsis when narrow and keeps full tooltip',
+          '…' in cap_shown and len(cap_shown) < len(long_cap) and cap_tip == long_cap,
+          f'shown={cap_shown!r}')
+
+    # (4e) Star-trails finish page uses segmented group tabs instead of one long column
+    p_tr_dir = tmp / 'item4_trails'
+    p_tr = Project.create(p_tr_dir, 'TrailsTabs', [
+        {'stage': 'star_trails', 'params': {}},
+        {'stage': 'trails_finish', 'params': {}},
+        {'stage': 'export', 'params': {'name': 'final'}},
+    ])
+    (p_tr.root / 'run.log').write_text('[21:45:12] == finished in 2041.2s\n', encoding='utf-8')
+    w.open_project(str(p_tr.root))
+    check('item4c opening project summarizes run.log last line',
+          '==' not in w.log_last.fullText() and '34' in w.log_last.fullText(),
+          repr(w.log_last.fullText()))
+    w.rail.select(5)
+    pump(0.15)
+    qt = w.land['trails_finish']
+    qt.body.setEnabled(True)        # enable sliders & group tabs as on a ready project
+    tab_counts = []
+    for ti in range(len(qt.groups)):
+        qt.group.button(ti).click()
+        pump(0.03)
+        vis = [k for k, r in qt.rows.items() if r.isVisibleTo(qt.body)]
+        tab_counts.append(len(vis))
+    # Put dots on all 5 groups and check no button text cutoff
+    w._ui_root = p_tr.root
+    w.ui_vals = dict(A.LAND['trails_finish'][1])
+    for key, val in (('trail_ev', 0.5), ('sky_temp', 0.2), ('sky_ev', 0.3), ('ground_ev', 0.3), ('exposure', 0.2)):
+        qt.rows[key].set_value(val, emit=True)
+    pump(0.05)
+    all_dots = all('•' in b.text() for b in qt.group.buttons())
+    trail_cuts = [b.text() for b in qt.group.buttons()
+                  if b.fontMetrics().horizontalAdvance(b.text().replace('&', '')) > b.width() - 2]
+    check('item4e star trails finish splits 24 sliders into 5 segmented groups with dots and no cutoff',
+          tab_counts == [8, 4, 2, 3, 7] and all_dots and not trail_cuts,
+          f'counts={tab_counts}, dots={all_dots}, cuts={trail_cuts}')
+    w._close_project()
 
     # (b1) closeEvent waits for QThreads in self._workers
     slow_done = []

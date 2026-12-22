@@ -998,6 +998,24 @@ WINDOW = {
         'Milky Way',
     'đang đo…':
         'measuring…',
+    'Thu gọn / mở rộng thanh bước':
+        'Collapse / expand step rail',
+    'Hoàn tất trong {p0}':
+        'Finished in {p0}',
+    'Xong bước trong {p0}':
+        'Step done in {p0}',
+    'Bỏ qua (đã có): {p0}':
+        'Skipped (cached): {p0}',
+    'Bắt đầu chạy {name} ({n} bước)':
+        'Starting {name} ({n} steps)',
+    'Trời':
+        'Sky',
+    'Nhóm':
+        'Group',
+    'Các thanh của nhóm: {gname}':
+        'Sliders for: {gname}',
+    'Nhóm {gname}':
+        '{gname} group',
 }
 
 ENGINE = {

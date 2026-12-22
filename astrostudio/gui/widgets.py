@@ -4,8 +4,8 @@ import time
 import numpy as np
 from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QConicalGradient, QFont, QImage, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout,
-                             QWidget)
+from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSizePolicy, QSlider,
+                             QVBoxLayout, QWidget)
 
 from .i18n import LANG, tr
 from .theme import C, font
@@ -528,6 +528,38 @@ STATE_STYLE = {  # icon, colour, accessible word
 }
 
 
+class ElidedLabel(QLabel):
+    """Single-line label that elides with '…' when narrower than its text, keeping the full text in its tooltip."""
+
+    def __init__(self, text='', kind=None, mode=Qt.TextElideMode.ElideRight):
+        super().__init__('')
+        self._full = ''
+        self._mode = mode
+        self.setIndent(0)
+        if kind:
+            self.setObjectName(kind)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        if text:
+            self.setText(text)
+
+    def fullText(self):
+        return self._full
+
+    def setText(self, text):
+        self._full = text or ''
+        self.setToolTip(self._full)
+        self._sync()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._sync()
+
+    def _sync(self):
+        w = max(0, self.contentsRect().width())
+        elided = self.fontMetrics().elidedText(self._full, self._mode, w) if w > 0 else self._full
+        super().setText(elided)
+
+
 class StepRail(QWidget):
     """Numbered step list with a status icon + word per step (never colour alone)."""
     selected = pyqtSignal(int)
@@ -543,6 +575,7 @@ class StepRail(QWidget):
         self.current = 0
         self.compact = False
         self.setMinimumWidth(56)
+        self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName(tr('Các bước'))
 
@@ -582,7 +615,7 @@ class StepRail(QWidget):
             icon, col, word = STATE_STYLE[self.states[i]]
             p.setFont(font(15))
             p.setPen(QColor(C[col]))
-            p.drawText(QRectF(r.x() + 6, r.y(), 24, r.height()), Qt.AlignmentFlag.AlignCenter, icon)
+            p.drawText(r if compact else QRectF(r.x() + 6, r.y(), 24, r.height()), Qt.AlignmentFlag.AlignCenter, icon)
             if compact:
                 continue
             p.setFont(font(13, 600 if i == lit else 400))
@@ -600,6 +633,18 @@ class StepRail(QWidget):
             if self._row(k).contains(e.position()):
                 self.select(i)
                 return
+
+    def mouseMoveEvent(self, e):
+        for k, i in enumerate(self.order):
+            if self._row(k).contains(e.position()):
+                _, _, word = STATE_STYLE[self.states[i]]
+                note = self.notes[i] or word
+                tip = f'{k + 1}  {self.names[i]} — {note}' if note else f'{k + 1}  {self.names[i]}'
+                if self.toolTip() != tip:
+                    self.setToolTip(tip)
+                return
+        if self.toolTip():
+            self.setToolTip('')
 
     def keyPressEvent(self, e):
         k = self.order.index(self.current if self.current in self.order else self.home)

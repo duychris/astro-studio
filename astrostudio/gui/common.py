@@ -310,6 +310,37 @@ def _dur(sec):
     return tr('{p0} giờ {p1} phút').format(p0=int(sec // 3600), p1=int(sec % 3600 // 60))
 
 
+def _log_summary(line):
+    """Short, readable one-line summary for the collapsed log bar (replaces raw '== finished in 2041.2s' etc.)."""
+    s = re.sub(r'^\[\d{2}:\d{2}:\d{2}\]\s*', '', (line or '').strip())
+    if not s:
+        return ''
+    m = re.match(r'^==\s*finished in\s+([0-9.]+)s$', s)
+    if m:
+        return tr('Hoàn tất trong {p0}').format(p0=_dur(float(m.group(1))))
+    m = re.match(r'^done in\s+([0-9.]+)s$', s)
+    if m:
+        return tr('Xong bước trong {p0}').format(p0=_dur(float(m.group(1))))
+    m = re.match(r'^--\s*(\d\d_(\w+)):\s*cached,\s*skip$', s)
+    if m:
+        return tr('Bỏ qua (đã có): {p0}').format(p0=STAGE_NAMES.get(m.group(2), m.group(2)))
+    m = re.match(r'^--\s*(\d\d_(\w+))\b', s)
+    if m:
+        return tr('Đang chạy: {name}').format(name=STAGE_NAMES.get(m.group(2), m.group(2)))
+    m = re.match(r'^!!\s*(\d\d_(\w+))\s+failed:\s*(.*)$', s)
+    if m:
+        return tr('{p0} bị lỗi: {p1}').format(p0=STAGE_NAMES.get(m.group(2), m.group(2)), p1=_plain_error(m.group(3)))
+    m = re.match(r'^==\s*(.+?):\s*stages\s+(\d+)\.\.(\d+)\s+of\s+(\d+)$', s)
+    if m:
+        n = int(m.group(3)) - int(m.group(2)) + 1
+        return tr('Bắt đầu chạy {name} ({n} bước)').format(name=m.group(1), n=n)
+    m = re.match(r'^%%\s*(\d+)\s*(.*)$', s)
+    if m:
+        rest = engine_text(m.group(2).strip())
+        return f'{m.group(1)}% · {rest}' if rest else f'{m.group(1)}%'
+    return engine_text(s)
+
+
 def _qcolor(key):
     return QColor(C[key])
 

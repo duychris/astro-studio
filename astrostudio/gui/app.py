@@ -14,9 +14,9 @@ from .. import APP_NAME, cleanlook, milkyway, mwlayers, nightscape, presets, sca
 from ..project import OWN, Project, running, to_remove
 from . import i18n, theme
 from .common import (ICON, LOGO, PKG_ROOT, SLOGAN, STAGE_NAMES, STAGE_WEIGHT, STEPS, TOOL_NAMES, BadFrames,
-                     PreviewThread, Worker, _dur, _fits_thumb, _plain_error, _qcolor, _qimage_rgb, _set_main, _set_prop,
-                     _short, _size, _solve_state, label, load_qimage, page, recent_projects, remember_project, seg,
-                     settings, steady, with_banner)
+                     PreviewThread, Worker, _dur, _fits_thumb, _log_summary, _plain_error, _qcolor, _qimage_rgb,
+                     _set_main, _set_prop, _short, _size, _solve_state, label, load_qimage, page, recent_projects,
+                     remember_project, seg, settings, steady, with_banner)
 from .data import StarData
 from .i18n import tr
 from .pages.colour import ColourPageMixin
@@ -30,7 +30,7 @@ from .pages.importing import ImportPageMixin
 from .pages.project import ProjectPageMixin
 from .pages.run import RunPageMixin
 from .theme import C
-from .widgets import Histogram, ImageViewer, StepRail, WheelGuard
+from .widgets import ElidedLabel, Histogram, ImageViewer, StepRail, WheelGuard
 
 __all__ = [
     'APP_NAME', 'BASE', 'BadFrames', 'COOL', 'EV', 'FLIP', 'GROUPS', 'GUARD', 'HUE_BANDS', 'ICON', 'LAND', 'LAYERS',
@@ -248,8 +248,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         h = QHBoxLayout(w)
         h.setContentsMargins(8, 4, 8, 4)
         h.setSpacing(8)
-        self.v_caption = label('', 'caption')
-        self.v_caption.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.v_caption = ElidedLabel('', 'caption')
         h.addWidget(self.v_caption, 1)
         self.v_probe = label('', 'probe')
         self.v_probe.setToolTip(tr('Toạ độ và giá trị R G B (0–255) của ảnh xem trước 8 bit, không phải ảnh gốc.'))
@@ -325,7 +324,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.b_log.setStyleSheet(f"QToolButton{{border:none;color:{C['label2']};padding:4px}}")
         self.b_log.toggled.connect(self._toggle_log)
         top.addWidget(self.b_log)
-        self.log_last = label('', 'caption')
+        self.log_last = ElidedLabel('', 'caption')
         top.addWidget(self.log_last, 1)
         v.addLayout(top)
         self.log = QPlainTextEdit()
@@ -336,6 +335,9 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.log.hide()
         v.addWidget(self.log)
         return w
+
+    def _set_log_last(self, line):
+        self.log_last.setText(_log_summary(line))
 
     def _toggle_log(self, on):
         self.log.setVisible(on)
@@ -374,9 +376,17 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         act(m, tr('Vừa khung'), self.viewer.fit, 'Ctrl+0')
         act(m, tr('Xem 100%'), self.view_actual, 'Ctrl+1')
         act(m, tr('So sánh trước / sau'), lambda: self.b_split.toggle(), 'Ctrl+D')
-        act(m, tr('Ẩn/hiện thanh bước'), lambda: self.rail.setVisible(not self.rail.isVisible()), 'Ctrl+B')
+        act(m, tr('Thu gọn / mở rộng thanh bước'), self._toggle_rail_compact, 'Ctrl+B')
         act(m, tr('Ẩn/hiện bảng điều khiển'), lambda: self.side.setVisible(not self.side.isVisible()), 'Ctrl+I')
         act(m, tr('Ẩn/hiện nhật ký'), lambda: self.b_log.toggle(), 'Ctrl+L')
+        m.addSeparator()
+        lm = m.addMenu('Ngôn ngữ / &Language' if i18n.LANG == 'vi' else '&Language / Ngôn ngữ')     # both: readable for either reader
+        self.lang_group = QActionGroup(self)
+        for k, name in i18n.LANGS.items():
+            a = act(lm, name, lambda _=False, k=k: self.set_language(k))
+            a.setCheckable(True)
+            a.setChecked(k == i18n.LANG)
+            self.lang_group.addAction(a)
         m = mb.addMenu(tr('&Chạy'))
         act(m, tr('Chạy tất cả'), lambda: self.start_run(), 'F5')
         act(m, tr('Dừng'), self.stop_run, 'Shift+F5')
@@ -385,13 +395,6 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         act(m, tr('Kiểm tra công cụ (Siril, danh mục sao…)'), self.check_tools)
         m.addSeparator()
         act(m, tr('Giới thiệu {APP_NAME}').format(APP_NAME=APP_NAME), self.about)
-        m = mb.addMenu('Ngôn ngữ / &Language' if i18n.LANG == 'vi' else '&Language / Ngôn ngữ')      # both: readable for either reader
-        self.lang_group = QActionGroup(self)
-        for k, name in i18n.LANGS.items():
-            a = act(m, name, lambda _=False, k=k: self.set_language(k))
-            a.setCheckable(True)
-            a.setChecked(k == i18n.LANG)
-            self.lang_group.addAction(a)
 
     def set_language(self, lang):
         """Kept for the next start; the tables of sliders and steps are built once, so the change needs a restart."""
@@ -762,13 +765,32 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
                 self._workers.remove(w)
         super().closeEvent(e)
 
+    def _set_rail_compact(self, compact):
+        self.rail.compact = bool(compact)
+        w = 56 if self.rail.compact else 208
+        self.rail.setMinimumWidth(w)
+        self.rail.setMaximumWidth(56 if self.rail.compact else 16777215)
+        sizes = self.split.sizes()
+        if len(sizes) == 3:
+            delta = w - sizes[0]
+            sizes[0] = w
+            sizes[1] = max(300, sizes[1] - delta)
+            self.split.setSizes(sizes)
+        self.rail.update()
+
+    def _toggle_rail_compact(self):
+        self._rail_pinned = not self.rail.compact
+        self._set_rail_compact(self._rail_pinned)
+
     def showEvent(self, e):
         super().showEvent(e)
         if not getattr(self, '_sized', False):
             self._sized = True
+            self._rail_pinned = None
             self.rail.compact = self.width() < 1100
             r = 56 if self.rail.compact else 208
             self.rail.setMinimumWidth(r)
+            self.rail.setMaximumWidth(56 if self.rail.compact else 16777215)
             p = 460 if self.rail.current == 1 else 340
             self.split.setSizes([r, max(300, self.width() - r - p), p])
 
@@ -776,14 +798,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         super().resizeEvent(e)
         if not getattr(self, '_sized', False):
             return
+        if getattr(self, '_rail_pinned', None) is not None:
+            return
         compact = self.width() < 1100
         if compact != self.rail.compact:
-            self.rail.compact = compact
-            sizes = self.split.sizes()
-            sizes[0] = 56 if compact else 208
-            self.rail.setMinimumWidth(sizes[0])
-            self.rail.setMaximumWidth(56 if compact else 16777215)
-            self.split.setSizes(sizes)
+            self._set_rail_compact(compact)
 
 
 def catch_errors(w):

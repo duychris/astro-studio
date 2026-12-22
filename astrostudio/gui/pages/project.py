@@ -277,7 +277,7 @@ class ProjectPageMixin:
         if runlog.exists():
             lines = runlog.read_text(encoding='utf-8', errors='replace').splitlines()[-300:]
             self.log.setPlainText('\n'.join(lines))
-            self.log_last.setText(lines[-1] if lines else '')
+            self._set_log_last(lines[-1] if lines else '')
         self.update_rail()
         self.rail.select(3 if any(r[1] != 'done' for r in self.proj.status()) else 5)
 

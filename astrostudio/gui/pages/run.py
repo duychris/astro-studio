@@ -431,7 +431,7 @@ class RunPageMixin:
                 continue
             line = engine_text(line)
             self.log.appendPlainText(line)
-            self.log_last.setText(line[-160:])
+            self._set_log_last(line)
             m = re.search(r'\] -- (\d\d_\w+)(: cached, skip)?', line)
             if m:
                 if m.group(2):

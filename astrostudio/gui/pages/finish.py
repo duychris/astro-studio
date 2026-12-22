@@ -170,6 +170,7 @@ TRAIL_SLIDERS = [
                      ('paint', tr('Giữ ánh đèn rọi'), 0.0, 1.0, 0, tr('Đèn, đèn xe hay người được rọi sáng chỉ có trong vài tấm. Kéo phải để giữ lại'), PCT, '')]),
     (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
                     *PANO_SLIDERS[2][1]])]
+TRAIL_GROUPS = [tr('Vệt sao'), tr('Màu'), tr('Trời'), tr('Đất'), tr('Ảnh')]
 TRAIL_STYLES = [('full', tr('Liền mạch'), tr('Vệt sáng đều từ đầu tới cuối.')),
                 ('comet', tr('Sao chổi'), tr('Đuôi mờ, sáng dần về phía cuối vệt.')),
                 ('ends', tr('Thon hai đầu'), tr('Sáng ở giữa, tan dần ở hai đầu.')),
@@ -280,9 +281,10 @@ class FinishPageMixin:
             q.style_hint.setAlignment(Qt.AlignmentFlag.AlignTop)
             v.addWidget(q.style_hint)
         regions = stage == 'mw_layers'
+        trails_tabs = stage == 'trails_finish'
         v.addWidget(label(tr('Vùng chỉnh') if regions else tr('Xem'), 'headline'))
         box, q.view = seg([x[0] for x in REGION_VIEWS] if regions else [tr('Ảnh'), tr('Đường chân trời')])
-        q.solo, q.groups, q.hues = None, [], {}
+        q.solo, q.group, q.groups, q.hues = None, None, [], {}
         if regions:
             fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
             for b, (gname, _) in zip(q.view.buttons(), REGION_SLIDERS):
@@ -295,6 +297,18 @@ class FinishPageMixin:
             q.view.buttons()[1].setToolTip(tr('Vẽ ranh giới app dùng để tách trời và đất'))
         q.view.idClicked.connect(self._set_view)
         v.addWidget(box)
+        if trails_tabs:
+            v.addWidget(label(tr('Nhóm'), 'headline'))
+            gbox, q.group = seg(TRAIL_GROUPS)
+            fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
+            for b, (gname, _) in zip(q.group.buttons(), TRAIL_SLIDERS):
+                b.setToolTip(tr('Các thanh của nhóm: {gname}').format(gname=gname))
+                b.setAccessibleName(tr('Nhóm {gname}').format(gname=gname))
+                b.setStyleSheet('padding: 0 5px;')
+                b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+                gbox.layout().setStretchFactor(b, fm.horizontalAdvance(b.text() + ' •') + 14)
+            q.group.idClicked.connect(lambda _: self._show_trail_group(q))
+            v.addWidget(gbox)
         if regions:
             q.solo = QCheckBox(tr('Làm tối các vùng khác'))
             q.solo.setToolTip(tr('Chỉ để nhìn vùng đang chỉnh. Ảnh xuất ra không bị ảnh hưởng.'))
@@ -323,7 +337,19 @@ class FinishPageMixin:
         q.status = self.f_status
         if regions:
             self._show_region(q)
+        elif trails_tabs:
+            self._show_trail_group(q)
         return q
+
+    def _show_trail_group(self, q):
+        """only the sliders of the chosen star-trail group; a dot on every group that has been adjusted"""
+        i = max(0, q.group.checkedId())
+        for k, (head, keys) in enumerate(q.groups):
+            head.setVisible(k == i)
+            for key in keys:
+                q.rows[key].setVisible(k == i)
+        for b, name, (_, keys) in zip(q.group.buttons(), TRAIL_GROUPS, q.groups):
+            b.setText(f'{name} •' if any(not q.rows[x].is_default() for x in keys) else name)
 
     def _show_region(self, q):
         """only the sliders of the chosen region; a dot on every region that has been adjusted"""
@@ -357,6 +383,8 @@ class FinishPageMixin:
             w.set_value(self.ui_vals[k])
         if q.solo:
             self._show_region(q)
+        if q.group:
+            self._show_trail_group(q)
         if q.look:
             self._show_look(q)
         if q.style:
@@ -797,6 +825,7 @@ class FinishPageMixin:
             self._show_region(self.land['mw_layers'])
         elif self._land() == 'trails_finish':
             self._show_look(self.land['trails_finish'])
+            self._show_trail_group(self.land['trails_finish'])
         self._finish_busy()
         if not self._debounce.isActive():
             self._debounce.start()
