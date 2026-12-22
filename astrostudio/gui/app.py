@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from PyQt6.QtCore import QFile, QProcess, QProcessEnvironment, QSettings, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QActionGroup, QDesktopServices, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap, QTransform
+from PyQt6.QtGui import QAction, QActionGroup, QDesktopServices, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap, QTransform
 from PyQt6.QtCore import QUrl
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
                              QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
@@ -62,11 +62,12 @@ def label(text, kind=None, wrap=False):
 
 
 def seg(options, checked=0):
-    """Segmented control: exclusive checkable buttons. Returns (widget, QButtonGroup)."""
-    box = QWidget()
+    """Segmented control: exclusive checkable buttons inside a dark rounded track. Returns (widget, QButtonGroup)."""
+    box = QFrame()
+    box.setObjectName('segTrack')
     h = QHBoxLayout(box)
-    h.setContentsMargins(0, 0, 0, 0)
-    h.setSpacing(0)
+    h.setContentsMargins(3, 3, 3, 3)
+    h.setSpacing(2)
     g = QButtonGroup(box)
     for i, t in enumerate(options):
         b = QPushButton(t)
@@ -1874,12 +1875,13 @@ class MainWindow(QMainWindow):
         box, q.view = seg([x[0] for x in REGION_VIEWS] if regions else [tr('Ảnh'), tr('Đường chân trời')])
         q.solo, q.groups, q.hues = None, [], {}
         if regions:
+            fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
             for b, (gname, _) in zip(q.view.buttons(), REGION_SLIDERS):
                 b.setToolTip(tr('Các thanh của vùng: {gname}').format(gname=gname))
                 b.setAccessibleName(tr('Vùng {gname}').format(gname=gname))
-                b.setStyleSheet('min-width: 0px; padding: 0 2px;')
+                b.setStyleSheet('padding: 0 5px;')
                 b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-                box.layout().setStretchFactor(b, QFontMetrics(theme.font(13)).horizontalAdvance(b.text() + ' •') + 8)      # room for the name and its dot
+                box.layout().setStretchFactor(b, fm.horizontalAdvance(b.text() + ' •') + 14)      # room for the name and its dot
         else:
             q.view.buttons()[1].setToolTip(tr('Vẽ ranh giới app dùng để tách trời và đất'))
         q.view.idClicked.connect(self._set_view)
@@ -1997,26 +1999,30 @@ class MainWindow(QMainWindow):
         v.setSpacing(8)
         bv.addWidget(top)
 
-        def tight(group, tips):
+        def tight(group, tips, pad=6, dot=False):
+            fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
+            lay = group.parent().layout()
             for b, tip in zip(group.buttons(), tips):        # short labels share the panel width
                 b.setToolTip(tip)
-                b.setStyleSheet('min-width: 0px; padding: 0 4px;')
+                b.setStyleSheet(f'padding: 0 {pad}px;')
                 b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)    # equal, with or without the dot
+                if dot:
+                    lay.setStretchFactor(b, fm.horizontalAdvance(b.text() + ' •') + 2 * pad + 6)
 
         row = QHBoxLayout()
         row.addWidget(label(tr('Hoàn thiện'), 'title'), 1)
         box, self.f_mode = seg([tr('Cơ bản'), tr('Nâng cao')])
-        tight(self.f_mode, (tr('Chỉ các thanh hay dùng'), tr('Thêm các thanh ít dùng')))
+        tight(self.f_mode, (tr('Chỉ các thanh hay dùng'), tr('Thêm các thanh ít dùng')), pad=6)
         for b, name in zip(self.f_mode.buttons(), (tr('Cơ bản: chỉ các thanh hay dùng'), tr('Nâng cao: mọi thanh'))):
             b.setAccessibleName(name)
-        box.setFixedWidth(156)
+        box.setFixedWidth(172)
         self.f_mode.idClicked.connect(self._set_mode)
         row.addWidget(box)
         v.addLayout(row)
         self._preset = presets.DEFAULT           # not a choice: an older project keeps the look it was saved with
         v.addWidget(label(tr('Lớp'), 'headline'))
         box, self.f_view = seg([x[0] for x in LAYERS])
-        tight(self.f_view, self.VIEW_HINT)
+        tight(self.f_view, self.VIEW_HINT, pad=6, dot=True)
         self.f_view.idClicked.connect(self._set_view)
         v.addWidget(box)
 

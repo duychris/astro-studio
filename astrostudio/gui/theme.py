@@ -60,9 +60,15 @@ QPushButton#primary {{ background: {C['accent.fill']}; border: 1px solid {C['acc
                       font-weight: 600; }}
 QPushButton#primary:hover {{ background: {C['accent.fill.hover']}; }}
 QPushButton#primary:disabled {{ background: #34385A; color: {C['label2']}; border-color: #34385A; }}
-QPushButton#seg {{ border-radius: 0; min-width: 72px; }}
-QPushButton#seg:checked {{ background: {C['bg.hover']}; border-color: {C['accent']}; color: {C['label']}; }}
-QPushButton#seg:!checked {{ color: {C['label2']}; }}
+#segTrack {{ background: {C['bg.viewer']}; border: 1px solid {C['line']}; border-radius: 7px; }}
+QPushButton#seg {{ background: transparent; border: 1px solid transparent; border-radius: 5px;
+                   min-height: 24px; min-width: 0px; padding: 0 8px; color: {C['label2']}; }}
+QPushButton#seg:hover:!checked {{ background: #2A2A2A; color: {C['label']}; }}
+QPushButton#seg:checked {{ background: {C['bg.hover']}; border-color: {C['accent']};
+                           color: {C['label']}; font-weight: 600; }}
+QPushButton#seg:focus {{ border-color: {C['accent']}; }}
+QPushButton#seg:disabled {{ color: {C['label3']}; border-color: transparent; }}
+QPushButton#seg:checked:disabled {{ background: {C['bg.control']}; color: {C['label3']}; border-color: transparent; }}
 QLineEdit, QDoubleSpinBox, QSpinBox, QComboBox {{ background: {C['bg.control']}; border: 1px solid #4A4A4A;
               border-radius: 4px; min-height: 26px; padding: 0 6px; selection-background-color: {C['accent.fill']}; }}
 QLineEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus, QComboBox:focus {{ border: 1px solid {C['accent']}; }}
