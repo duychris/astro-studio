@@ -731,10 +731,14 @@ class MainWindow(QMainWindow):
         v = QSettings('AstroStudio', 'AstroStudio').value('hist_log', False)
         log_on = v in (True, 'true', 'True', 1, '1')
         box, self.h_scale = seg(['Log', tr('Tuyến tính')], checked=0 if log_on else 1)
+        fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
         for b, tip in zip(self.h_scale.buttons(), (tr('Thang logarit: dễ thấy vùng mờ và sao yếu'),
                                                    tr('Thang tuyến tính: đúng tỉ lệ số điểm ảnh'))):
             b.setToolTip(tip)
-            b.setStyleSheet('padding: 0 8px;')
+            b.setStyleSheet('padding: 0 10px;')
+            w_btn = fm.horizontalAdvance(b.text()) + 24
+            b.setMinimumWidth(w_btn)
+            box.layout().setStretchFactor(b, w_btn)
         self.h_scale.idClicked.connect(self._set_hist_scale)
         self.hist.set_log(log_on)
         h.addWidget(box, 0, Qt.AlignmentFlag.AlignVCenter)
