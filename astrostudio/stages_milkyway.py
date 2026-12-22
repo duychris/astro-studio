@@ -1,13 +1,14 @@
 """One picture of the Milky Way above a landscape, opened as a file (milkyway.py does the picture work).
 
 'mw_split'  finds the skyline and the plane of the Milky Way, sets black level and white balance
-'mw_finish' develops sky and land in one of the looks"""
+'mw_layers' puts the clean file under one curve; its sliders edit each region (mwlayers.py), new projects use it
+'mw_finish' develops sky and land in one of the looks (older projects)"""
 import json
 
 import cv2
 import numpy as np
 
-from . import milkyway, nightscape
+from . import camera, colour, milkyway, mwlayers, nightscape
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .pano import star_white_balance
 from .stages import _need, stage
@@ -31,15 +32,83 @@ def stack_edges(a, most=0.03):
     return out
 
 
-def solve_wide(half, meta, log, pct=lambda *_: None):
+def with_land(a, land, m):
+    """Star-aligned stack + the same frames stacked as shot (fixed tripod) -> one picture: the aligned one wherever the
+    turning land did not smear into it, the other below the skyline and wherever they disagree (smeared ridge, lamps)."""
+    h, w = m.shape
+    s = (max(64, w // 4), max(64, h // 4))
+    la, lb = (cv2.medianBlur(cv2.resize(x.mean(2), s, interpolation=cv2.INTER_AREA).astype(np.float32), 5) for x in (a, land))
+    sky = cv2.resize(m, s, interpolation=cv2.INTER_AREA) > .99
+    noise = float(np.median(np.abs(la - cv2.GaussianBlur(la, (0, 0), 2))[sky])) * 1.5 if sky.any() else 1e-4
+    bad = (np.abs(la - lb) > .12 * np.maximum(lb, 0) + 4 * noise).astype(np.uint8)
+    bad = cv2.dilate(bad, np.ones((5, 5), np.uint8)).astype(np.float32)
+    near = cv2.erode((cv2.resize(m, s, interpolation=cv2.INTER_AREA) > .5).astype(np.uint8),
+                     np.ones((max(3, s[1] // 8) | 1, 3), np.uint8)) == 0     # the smear of a turning land reaches only so high
+    bad = bad * near
+    wb = cv2.resize(np.clip(cv2.GaussianBlur(bad, (0, 0), 3) * 2, 0, 1), (w, h), interpolation=cv2.INTER_LINEAR)
+    wb = np.maximum(wb, 1 - m)[..., None]
+    return (a * (1 - wb) + land * wb).astype(np.float32)
+
+
+def land_line(half, land, h, w):
+    """Skyline of a fixed-tripod set: drawn on the land stack, kept near where the stars of the aligned stack end. A point
+    that is a star in the aligned stack and a point in the land stack too is a lamp, not a star."""
+    hb = cv2.resize(land.mean(2), (w // 2, h // 2), interpolation=cv2.INTER_AREA).astype(np.float32)
+    xy = detect(half * 65535, 3000)[:, :2]
+    if len(xy):
+        pa, pb = half - cv2.medianBlur(half, 5), hb - cv2.medianBlur(hb, 5)
+        q = xy.astype(int)
+        xy = xy[pb[q[:, 1], q[:, 0]] < .3 * pa[q[:, 1], q[:, 0]]] * 2
+    lo, hi = milkyway.star_floor(xy, w, h, slack=-.06), milkyway.star_floor(xy, w, h, slack=.14)
+    stars = xy / [w, h] if len(xy) else np.zeros((0, 2))
+    row, clear = milkyway.skyline(land, stars, floor=hi, ceil=lo)
+    if hi is not None:                           # where the line sits on the bound, the stars ended at a cloud: let it go lower
+        pinned = cv2.dilate((np.abs(row - hi) < .01).astype(np.uint8)[None], np.ones((1, milkyway.COLS // 40 | 1), np.uint8))[0] > 0
+        if pinned.any():
+            row, clear = milkyway.skyline(land, stars, floor=np.where(pinned, hi + .2, hi), ceil=lo)
+    return no_pits(row, hb), clear
+
+
+def no_pits(row, lum):
+    """A narrow pit in the skyline with a dark ridge between the sky and what shines in it is not a valley but something
+    lit on the land: a tent, a house. lum: brightness of the land stack. -> the line, closed over such pits"""
+    n = len(row)
+    r = np.asarray(row, np.float32)
+    k = np.ones((1, n // 5 | 1), np.uint8)
+    lid = cv2.dilate(cv2.erode(r[None], k, borderType=cv2.BORDER_REPLICATE), k, borderType=cv2.BORDER_REPLICATE)[0]
+    H = 1000
+    g = cv2.resize(lum, (n, H), interpolation=cv2.INTER_AREA)
+    g = g - np.percentile(g, .2)
+    m, lab = cv2.connectedComponents((r - lid > .004).astype(np.uint8)[None])
+    for i in range(1, m):
+        on = lab[0] == i
+        if (r - lid)[on].max() < .02:
+            continue
+        top, end = int(lid[on].mean() * H), int(r[on].max() * H)
+        v = cv2.blur(np.median(g[:, on], 1).astype(np.float32)[:, None], (1, 5))[:, 0]
+        sky = v[max(0, top - 40):max(1, top - 15)].max()
+        q = np.maximum(v[max(0, top - 15):max(end, top + 1)], 1e-6)
+        under = np.maximum.accumulate(q[::-1])[::-1]                # the brightest thing below each row
+        if ((q < .3 * sky) & (under > 3 * q) & (under > .1 * sky)).any():
+            r = np.where(on, lid, r)
+    return r
+
+
+def solve_wide(half, meta, log, pct=lambda *_: None, frame=None):
     """Wide-angle plate solve. Focal length and pixel size are tried first when known; without them every usual angle of
-    view is tried. -> solution with the size it belongs to, or None"""
+    view is tried. frame: width, height of the whole frame and the corner of this cut in it, in pixels of half.
+    -> solution with the size it belongs to, or None"""
     h, w = half.shape
     xy = detect(half, 400)
     if len(xy) < 16:
         return None, xy
     cat, idx = build_index()
     pts = xy[:150, :2].astype(np.float64)
+    cut = None
+    if frame and tuple(frame) != (w, h, 0, 0):
+        cut = [frame[2], frame[3], w, h]
+        pts = pts + frame[2:]
+        w, h = frame[:2]
     tries = []                                                  # focal length / width of the sensor
     f = float(meta.get('focal') or 0)
     if f:
@@ -55,10 +124,71 @@ def solve_wide(half, meta, log, pct=lambda *_: None):
         pct(10 + 60 * k / len(tries), 'định vị dải Ngân Hà')
         s = solve_frame(pts, w, h, t * w, cat, idx)
         if s and s['stars'] >= ENOUGH:
-            s.update(w=w, h=h)
+            s.update(w=w, h=h, **({'cut': cut} if cut else {}))
             log(f"   định vị được theo {s['stars']} sao, góc nhìn ngang {2 * np.degrees(np.arctan(w / 2 / s['f'])):.0f}°")
             return s, xy
     return None, xy
+
+
+def white_lamps(a, lo=.6, hi=.95, warm=(1., .93, .80)):
+    """Lamps too bright for the camera -> warm white, as the eye sees them. Near the top one channel reaches the
+    ceiling before the others (green first in a camera, red and blue after the white balance) and the lamp turns pink."""
+    mx = a.max(2)
+    # green burnt in some frames only: the mean is not at the top, but green stays under red and blue (pink, purple)
+    pink = np.clip(np.minimum(a[..., 0], a[..., 2]) - a[..., 1], 0, None) * np.clip((mx - .1) / .2, 0, 1)
+    a = a.copy()
+    a[..., 1] += cv2.GaussianBlur(pink.astype(np.float32), (0, 0), .8)
+    w = cv2.GaussianBlur(np.clip((mx - lo) / (hi - lo), 0, 1).astype(np.float32), (0, 0), 1.2)
+    if not w.any():
+        return a, w
+    k = w[..., None]
+    return np.minimum(a * (1 - k) + a.max(2, keepdims=True) * np.float32(warm) * k, 1).astype(np.float32), w
+
+
+def flat_sky(a, m, deg=3, above=.016, log=print):
+    """No flats: vignetting and light pollution together, divided out of the sky. A smooth model under the sky (a lower
+    envelope, so the band and the stars do not pull it up) is fitted in log; below a line a little above the skyline the
+    model keeps the value it has there, so the light over the ridge is not blown up and sky and land stay one piece."""
+    h, w = m.shape
+    f = max(4, w // 300)
+    hs, ws = h // f, w // f
+    small = np.stack([np.median(a[:hs * f, :ws * f, c].reshape(hs, f, ws, f).transpose(0, 2, 1, 3).reshape(hs, ws, -1), 2)
+                      for c in range(3)], 2)
+    small = cv2.medianBlur(small.astype(np.float32), 5)
+    er = max(3, int(.012 * w / f) | 1)
+    sky = cv2.erode((cv2.resize(m, (ws, hs), interpolation=cv2.INTER_AREA) > .99).astype(np.uint8), np.ones((er, er), np.uint8)) > 0
+    if sky.sum() < 200:
+        log('   ! quá ít trời để gỡ tối góc: bỏ qua')
+        return a
+    yy, xx = np.mgrid[0:hs, 0:ws]
+    X, Y = (xx - ws / 2) / (ws / 2), (yy - hs / 2) / (hs / 2)
+    def terms(d):
+        return np.stack([(X ** i * Y ** j).ravel() for i in range(d + 1) for j in range(d + 1 - i)], 1)
+
+    def fit(z, T, low=True):
+        M, wt = T[sky.ravel()], np.ones(len(z))
+        for _ in range(15):
+            co = np.linalg.lstsq(M * wt[:, None], z * wt, rcond=None)[0]
+            r = z - M @ co
+            s = 1.4826 * float(np.median(np.abs(r))) + 1e-6
+            wt = np.where(r > 0, 1 / (1 + (r / s) ** 2), 1.) if low else 1 / (1 + (r / (2 * s)) ** 2)
+        return (T @ co).reshape(hs, ws)
+    # the shape (vignetting is grey) from the brightness; the colour of the light dome may only tilt across the frame
+    lum = np.maximum(small.mean(2), 1e-6)
+    BL = np.exp(fit(np.log(lum.ravel()[sky.ravel()]), terms(deg)))
+    B = np.stack([BL * np.exp(fit(np.log(np.maximum(small[..., c] / lum, 1e-6)).ravel()[sky.ravel()], terms(deg), False))
+                  for c in range(3)], 2).astype(np.float32)
+    Bf = cv2.resize(B, (w, h), interpolation=cv2.INTER_CUBIC)
+    on = m > .5                                                                 # the lowest sky of every column
+    ys = np.clip(np.where(on.any(0), h - 1 - np.argmax(on[::-1], 0), 0).astype(np.float32) - above * h, 0, h - 1)
+    ys = cv2.GaussianBlur(ys[None], (0, 0), .005 * w)[0].astype(int)
+    idx = np.minimum(np.arange(h)[:, None], ys[None, :])
+    Bc = Bf[idx, np.arange(w)[None, :]]
+    under = (np.arange(h)[:, None] > ys[None, :]).astype(np.float32)[..., None]
+    Bc = Bc * (1 - under) + cv2.GaussianBlur(Bc, (0, 0), .006 * w) * under
+    lvl = float(np.median(B[sky].mean(1)))
+    log(f'   gỡ tối góc và ô nhiễm: góc trên còn {100 * float(B[1, 1].mean() / B[hs // 3, ws // 2].mean()):.0f} % sáng so với giữa')
+    return (a / np.maximum(Bc, 1e-6) * lvl).astype(np.float32)
 
 
 @stage('mw_split', version=1)
@@ -70,49 +200,89 @@ def st_mw_split(ctx, p, art):
     def pct(v, label):
         ctx.log(f'   %% {int(v)} {label}')
     full_width = a.shape[1]
+    land = load_fits_rgb(art['land_stack']) if art.get('land_stack') else None
+    if land is not None and land.shape != a.shape:
+        ctx.log(f'   ! stack đất {land.shape[1]}x{land.shape[0]} lệch cỡ ảnh: bỏ qua')
+        land = None
     t, b, l, r = stack_edges(a)
     if t or b or l or r:
         a = a[t:a.shape[0] - b, l:a.shape[1] - r]
+        land = None if land is None else land[t:land.shape[0] - b, l:land.shape[1] - r]
         ctx.log(f'   cắt viền stack: trên {t}, dưới {b}, trái {l}, phải {r} điểm ảnh')
     h, w = a.shape[:2]
     half = cv2.resize(a.mean(2), (w // 2, h // 2), interpolation=cv2.INTER_AREA).astype(np.float32) * 65535
-    meta = art.get('meta', {})
+    meta, fr = art.get('meta', {}), art.get('frame')
     sol, xy = solve_wide(half, {**meta, 'full_width': full_width, **{k: p[k] for k in ('focal', 'pixelsize') if p.get(k)}},
-                         ctx.log, pct)
+                         ctx.log, pct, [v / 2 for v in (fr[0], fr[1], fr[2] + l, fr[3] + t)] if fr else None)
     if sol is None:
         ctx.log(f'   ! không định vị được ({len(xy)} sao): app tìm dải Ngân Hà theo độ sáng')
     pct(75, 'tìm đường chân trời')
-    row, clear = milkyway.skyline(a, xy[:, :2] / [w // 2, h // 2] if len(xy) else np.zeros((0, 2)))
+    if land is not None:                         # fixed tripod: the land from the frames stacked as shot, the sky from the star-aligned stack
+        land = land * (np.median(a[::4, ::4], (0, 1)) / np.maximum(np.median(land[::4, ::4], (0, 1)), 1e-9)).astype(np.float32)
+    if land is None:
+        row, clear = milkyway.skyline(a, xy[:, :2] / [w // 2, h // 2] if len(xy) else np.zeros((0, 2)))
+    else:
+        row, clear = land_line(half / 65535, land, h, w)
     m = milkyway.line_mask(row, clear, w, h)
+    if land is not None:
+        a = with_land(a, land, m)
+        ctx.log('   đất lấy từ stack không căn sao (máy đứng yên): núi và cây giữ nét')
     ctx.log(f'   đất chiếm {100 * float((m < .5).mean()):.0f} % ảnh; mép rõ ở {100 * float((clear > .45).mean()):.0f} % bề ngang')
     black = np.percentile(a[::4, ::4].reshape(-1, 3), .05, axis=0).astype(np.float32)
     a = np.maximum(a - black * .95, 0)
     top = max(float(np.percentile(a[::4, ::4], 99.99)), 1e-6)
-    a = a * star_white_balance(a / top, m, .9, ctx.log)
+    wb = star_white_balance(a / top, m, .9, ctx.log)
+    a = a * wb
+    if p.get('colour'):                          # the camera's own colours -> real ones
+        cam = colour.find(p['colour'], meta, getattr(ctx.siril, 'exe', ''), ctx.log)
+        if cam is not None:
+            top *= float(np.min(wb))
+            a = camera.true_colour(np.minimum(a, top), cam, top)     # blown lights stay white, not magenta
+    if p.get('flatten'):
+        a = flat_sky(a, m, log=ctx.log)
     a /= max(float(np.percentile(a[::3, ::3], 99.9)) * 1.3, 1e-6)
+    if p.get('lamps'):
+        a, lw = white_lamps(a)
+        ctx.log(f'   đèn cháy đưa về trắng ấm: {100 * float((lw > .5).mean()):.2f} % ảnh')
     out, mask, info = ctx.work / 'split.fits', ctx.work / 'sky_mask.png', ctx.work / 'sky.json'
     write_fits_rgb(out, np.clip(a + milkyway.PEDESTAL, 0, 1))
     cv2.imencode('.png', (m * 65535).astype(np.uint16))[1].tofile(str(mask))
-    info.write_text(json.dumps({'sol': sol, 'line': [round(float(v), 4) for v in row], 'clear': [round(float(v), 2) for v in clear]}),
+    info.write_text(json.dumps({'sol': sol, 'line': [round(float(v), 4) for v in row], 'clear': [round(float(v), 2) for v in clear],
+                                **({'flat': True} if p.get('flatten') else {}), **({'colour': True} if p.get('colour') else {})}),
                     encoding='utf-8')
     pct(100, '')
     return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info), 'meta': {**meta, 'solved': sol is not None}}
 
 
 def load_inputs(linear, starless, mask, info):
-    """-> picture, starless picture, sky mask, plate solution or None"""
+    """-> picture, starless picture, sky mask, plate solution or None, was the sky levelled by mw_split?"""
     with open(info, encoding='utf-8') as fh:
-        sol = json.load(fh).get('sol')
+        d = json.load(fh)
     rgb, sl, m = load_fits_rgb(linear), load_fits_rgb(starless), nightscape.load_mask(mask)
     if rgb.shape != sl.shape or rgb.shape[:2] != m.shape:
         raise RuntimeError(f'ảnh {rgb.shape[1]}x{rgb.shape[0]}, ảnh không sao và mặt nạ trời lệch cỡ')
-    return rgb, sl, m, sol
+    return rgb, sl, m, d.get('sol'), bool(d.get('flat'))
+
+
+def keeps_colour(info):
+    """was this picture made for the curve that keeps colours? Older projects stay as they were"""
+    with open(info, encoding='utf-8') as fh:
+        return bool(json.load(fh).get('colour'))
 
 
 @stage('mw_finish', version=1)
 def st_mw_finish(ctx, p, art):
-    rgb, sl, m, sol = load_inputs(*(_need(art, k, 'mw_finish') for k in ('linear', 'starless', 'sky_mask', 'sky_info')))
-    final = milkyway.finish(rgb, sl, m, sol, p, ctx.log)
+    return _finish(ctx, p, art, 'mw_finish', milkyway.finish)
+
+
+@stage('mw_layers', version=1)
+def st_mw_layers(ctx, p, art):
+    return _finish(ctx, {**p, 'keep_colour': keeps_colour(_need(art, 'sky_info', 'mw_layers'))}, art, 'mw_layers', mwlayers.finish)
+
+
+def _finish(ctx, p, art, name, make):
+    rgb, sl, m, sol, flat = load_inputs(*(_need(art, k, name) for k in ('linear', 'starless', 'sky_mask', 'sky_info')))
+    final = make(rgb, sl, m, sol, p, ctx.log, flat)
     out = ctx.work / 'finish.tif'
     write_tif16(out, final)
     write_jpg(ctx.work / 'preview.jpg', final, 90, 1600)

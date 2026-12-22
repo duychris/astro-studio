@@ -7,7 +7,9 @@ import json
 import os
 import re
 import shutil
+import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -15,12 +17,12 @@ import numpy as np
 import cv2
 from astropy.io import fits
 
-from . import finishing, post
+from . import finishing, post, tools
 from .imageio import load_fits_rgb, read_tif16, write_tif16, write_jpg
 from .siril import SirilError, parse_fwhm, path_arg
 
 REGISTRY = {}
-FILE_KEYS = ('linear', 'starless', 'image', 'sky_mask')
+FILE_KEYS = ('linear', 'starless', 'image', 'sky_mask', 'pano')
 LIST_KEYS = ('stacks', 'outputs')
 
 
@@ -136,14 +138,25 @@ def st_load(ctx, p, art):
             if not f.exists():
                 raise FileNotFoundError(f)
             out[k] = str(f)
+    from .imageio import has_profile
+    done = {'colour_done': True} if out.get('linear') and has_profile(out['linear']) else {}
     if out.get('linear') and Path(out['linear']).suffix.lower() not in ('.fit', '.fits', '.fts'):
         out['linear'] = _open_single(ctx, Path(out['linear']), p.get('orient'))
+    from .imageio import fits_int32_to_float
+    for k in ('linear', 'starless'):
+        if out.get(k) and fits_int32_to_float(out[k], ctx.work / f'{k}_float.fits'):
+            ctx.log(f'   {Path(out[k]).name}: 32-bit integer FITS, converted to float')
+            out[k] = str(ctx.work / f'{k}_float.fits')
     if p.get('stacks'):
         files = []
         for g in p['stacks']:
             files += sorted(glob.glob(g if os.path.isabs(g) else str(ctx.root / g)))
         if not files:
             raise FileNotFoundError(f'no stacks match {p["stacks"]}')
+        for i, f in enumerate(files):
+            if fits_int32_to_float(f, ctx.work / f'stack_float_{i + 1:02d}.fits'):
+                ctx.log(f'   {Path(f).name}: 32-bit integer FITS, converted to float')
+                files[i] = str(ctx.work / f'stack_float_{i + 1:02d}.fits')
         out['stacks'] = files
         out['stacks_aligned'] = bool(p.get('aligned', False))
     hdr = {}
@@ -157,7 +170,7 @@ def st_load(ctx, p, art):
                     hdr[name] = float(h[key]) if name != 'camera' else str(h[key]).strip()
         except Exception as e:  # noqa: BLE001
             ctx.log(f'   ! could not read FITS header: {e}')
-    out['meta'] = {**hdr, **art.get('meta', {}), **p.get('meta', {})}
+    out['meta'] = {**hdr, **done, **art.get('meta', {}), **p.get('meta', {})}
     if hdr:
         ctx.log('   header: ' + ', '.join(f'{k} {v}' for k, v in hdr.items()))
     ctx.log(f'   loaded {", ".join(k for k in out if k != "meta")}')
@@ -424,6 +437,10 @@ def _edge_depth(img, valid):
                             np.ones((9, 9), np.uint8))
     if land.mean() > .002:
         use &= ~(cv2.dilate(land, np.ones((61, 61), np.uint8)) > 0)
+    # lit cloud or a light dome is noisier only because it is bright (photon noise), not because fewer frames cover it
+    lit = (cv2.GaussianBlur(a, (0, 0), 8) > 2.5 * med) & inner
+    if lit.mean() > .002:
+        use &= ~(cv2.dilate(lit.astype(np.uint8), np.ones((61, 61), np.uint8)) > 0)
     w = use.astype(np.float32)
     cnt = cv2.blur(w, (41, 41))
     n = cv2.blur(hp * w, (41, 41)) / np.maximum(cnt, 1e-3)
@@ -481,6 +498,9 @@ def st_combine(ctx, p, art):
     hd = [fits.getheader(q) for q in ps]
     cnt = [int(h.get('STACKCNT', 1)) for h in hd]
     val = [np.all(s > 0, 0) for s in st]
+    if p.get('dark_land'):                        # night land has pixels at 0 inside the frame: only a solid empty area is border
+        val = [cv2.morphologyEx((~np.any(s > 0, 0)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((15, 15), np.uint8),
+                                borderType=cv2.BORDER_REPLICATE) == 0 for s in st]
     common = np.logical_and.reduce(val)
     ref = int(np.argmax(cnt))
     out = np.zeros_like(st[0])
@@ -531,7 +551,19 @@ def st_combine(ctx, p, art):
     cv2.imwrite(str(d / 'coverage.png'), (np.flipud(frac) * 255).astype(np.uint8)[::4, ::4])   # top-down, like the photo
     for f in list(d.glob('stk_*')) + list(d.glob('r_stk_*')):
         f.unlink()
-    return {'linear': str(dst), 'combine_info': cinfo}
+    res = {'linear': str(dst), 'combine_info': cinfo}
+    if p.get('dark_land'):
+        res['frame'] = [W, H, x0, H - y1]         # the whole frame and where this cut lies in it, top-down: the lens axis is its middle
+    if art.get('land_stack'):                    # the land of a fixed tripod, cut the same way
+        with fits.open(art['land_stack'], memmap=False) as hl:
+            lh, ld = hl[0].header.copy(), np.array(hl[0].data)
+        if ld.shape[-2:] == (H, W):
+            fits.writeto(d / 'land.fits', ld[..., y0:y1, x0:x1].astype(np.float32), lh, overwrite=True)
+            res['land_stack'] = str(d / 'land.fits')
+        else:
+            ctx.log(f'   ! stack đất {ld.shape[-1]}x{ld.shape[-2]} lệch cỡ stack {W}x{H}: bỏ qua')
+            res['land_stack'] = ''
+    return res
 
 
 # ---------------------------------------------------------------- linear processing (Siril)
@@ -776,6 +808,24 @@ def platesolve_args(ctx, p, meta):
 
 @stage('spcc', version=1)
 def st_spcc(ctx, p, art):
+    out = _balance(ctx, p, art)
+    if not p.get('colour'):                      # a RAW of this set, or its folder; older projects have none and stay as they are
+        return out
+    from . import camera, colour
+    m = colour.find(p['colour'], {**art.get('meta', {}), **({'sensor': p['sensor']} if p.get('sensor') else {})},
+                    getattr(ctx.siril, 'exe', ''), ctx.log)
+    if m is None:
+        return out
+    with fits.open(out['linear']) as f:
+        d, h = np.nan_to_num(f[0].data.astype(np.float32)), f[0].header.copy()
+    if d.ndim != 3 or d.shape[0] != 3:
+        return out
+    dst = ctx.work / 'colour.fits'
+    fits.writeto(dst, np.moveaxis(camera.true_sky_colour(np.moveaxis(d, 0, -1), m), -1, 0), h, overwrite=True)
+    return {**out, 'linear': str(dst)}
+
+
+def _balance(ctx, p, art):
     src = _need(art, 'linear', 'spcc')
     meta = art.get('meta', {})
     if meta.get('solved') is False:
@@ -868,6 +918,46 @@ def st_denoise(ctx, p, art):
     return {'linear': _siril_image(ctx, src, [cmd], 'dn')}
 
 
+@contextmanager
+def _guessed_progress(ctx, key, size, label, first):
+    """% for a tool that shows none of its own (StarNet keeps it in a buffer): from the size of the job and the speed of
+    this computer the last time. first: seconds per unit of size before anything was measured. Never reaches 100."""
+    memo = tools.CONFIG_DIR / 'speed.json'
+    try:
+        known = dict(json.loads(memo.read_text(encoding='utf-8')))
+        need = float(known.get(key, first)) * size
+    except (OSError, ValueError, TypeError):
+        known, need = {}, first * size
+    t0, stop, slept = time.time(), threading.Event(), [0.0]
+
+    def tick():
+        last, seen = -1, time.time()
+        while True:
+            now = time.time()
+            if now - seen > 60:                  # this wakes up every 2 s: such a gap means the computer was asleep
+                slept[0] += now - seen
+            seen = now
+            x = (now - t0 - slept[0]) / max(need, 1.0)
+            pct = int(100 * (0.9 * x if x < 1 else 0.99 - 0.09 * np.exp(1 - x)))          # late: it goes on, ever slower
+            if pct != last:
+                ctx.log(f'   %% {pct} {label}, ước tính')
+                last = pct
+            if stop.wait(2.0):
+                return
+    th = threading.Thread(target=tick, daemon=True)
+    th.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        th.join(3)
+    try:
+        memo.parent.mkdir(parents=True, exist_ok=True)
+        memo.write_text(json.dumps({**known, key: (time.time() - t0 - slept[0]) / size}), encoding='utf-8')
+    except OSError:
+        pass
+
+
 @stage('starnet', version=1)
 def st_starnet(ctx, p, art):
     src = _need(art, 'linear', 'starnet')
@@ -875,7 +965,8 @@ def st_starnet(ctx, p, art):
     _link_or_copy(src, full)
     for f in ctx.work.glob('star*_full.fits'):
         f.unlink()
-    ctx.siril.run(ctx.work, ['load full', 'starnet -stretch' if p.get('stretch', True) else 'starnet'])
+    with _guessed_progress(ctx, 'starnet', full.stat().st_size / 12e6, 'tách sao', 8.0):         # 12 bytes per pixel: megapixels
+        ctx.siril.run(ctx.work, ['load full', 'starnet -stretch' if p.get('stretch', True) else 'starnet'])
     sl = ctx.work / 'starless_full.fits'
     if not sl.exists():
         raise RuntimeError('StarNet wrote no starless image')

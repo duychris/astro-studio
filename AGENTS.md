@@ -62,12 +62,15 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `project.py` | `project.json`, cache từng bước, chạy tiếp. Khoá cache = khoá bước trước + tên bước + tham số + `version` |
 | `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `sharpen`, `denoise`, `starnet`, `flatten_bg`, `finish`, `export` |
 | `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có |
-| `stages_pano.py` | Pano Milky Way: bước `pano` (RAW → ảnh ghép tuyến tính + mặt nạ trời) và `pano_finish` |
+| `stages_pano.py` | Pano Milky Way: `pano_align` (RAW → căn các tấm, nặng, chạy một lần) và `pano_view` (dựng ảnh theo kiểu chiếu, độ xoay, khung cắt, cỡ; chạy lại nhanh), sau đó là `starnet`, `mw_layers`. Bước cũ `pano` và `pano_finish` chỉ còn cho dự án cũ |
+| `panoview.py` | Khung hình của pano: bốn kiểu chiếu, tính khung cắt, bản xem nhanh cho trang Kiểm tra khung |
 | `widesolve.py`, `panosolve.py`, `pano.py` | Phần tính của pano: định vị sao khung rất rộng không cần toạ độ; tách lượt, trục xoay, lưới phương vị / độ cao; cân sáng, đường chân trời, ghép trời theo sao và đất theo hiệu giờ chụp |
 | `stages_milkyway.py`, `milkyway.py` | Một ảnh Dải Ngân Hà có tiền cảnh: `mw_split` (tìm chân trời, định vị, cân màu) và `mw_finish` (ba kiểu ảnh; màu trời là màu nhuộm theo kiểu, không phải màu đo) |
+| `mwlayers.py` | Bước `mw_layers`, mặc định cho dự án Dải Ngân Hà mới: mọi thanh ở 0 thì ảnh chỉ qua một đường cong chung (trung tính như Sequator); thanh trượt riêng cho Ngân Hà, Ha, nền trời, sao, mặt đất. `mw_finish` (bốn kiểu ảnh) chỉ còn cho dự án cũ |
 | `nightscape.py` | Hoàn thiện ảnh phong cảnh đêm (pano): chỉnh trời và đất riêng, sát chân trời thì hai phần chịu cùng một mức để không lộ ranh |
 | `stages_wcs.py`, `wcsalign.py` | Bước `combine` với `align: wcs`: ghép stack từ mọi máy, mọi đêm theo plate solve. Chiếu lên một lưới pixel, độ sáng và màu cân theo sao, chênh lệch nền khớp trên vùng trời trống |
 | `camera.py`, `scan.py` | Đọc EXIF, nhận loại frame, quét thư mục nhập |
+| `colour.py` | Ma trận màu máy ảnh → sRGB cho mọi loại file; `camera.true_colour` và `true_sky_colour` áp nó |
 | `background.py` | Gỡ nền tự viết, cách `astro` của bước `bge` (thay GraXpert; dự án cũ dùng GraXpert vẫn chạy) |
 | `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |
 | `cleanlook.py` | Kiểu ảnh "Nền tối" (`look: clean`): thay nửa đầu của bước hoàn thiện, đo theo nhiễu nền nên dùng chung cho mọi máy |

@@ -1,0 +1,24 @@
+---
+name: mau-that-cua-may-anh
+description: "Ảnh nhạt màu là do app thiếu ma trận màu máy ảnh và kéo sáng từng kênh; ma trận lấy từ libraw của Siril"
+metadata:
+  type: project
+---
+
+Màu thô của cảm biến lẫn vào nhau, nhìn nhạt. Cân trắng (theo sao, SPCC, PCC) chỉ nhân từng kênh nên không chữa được; phải nhân ma trận
+máy ảnh → sRGB. App thiếu bước này tới 2026-12-22. Chủ dự án là người nhận ra ("app làm mất khá nhiều màu") và muốn áp cho cả ảnh DSO.
+
+**Why:** chỉnh thanh bão hoà trên màu còn lẫn không bao giờ ra đẹp; mất nhiều lượt chỉnh gu mà gốc là lỗi kỹ thuật.
+
+**How to apply:**
+- Ảnh nhạt, xám: đo độ rực và kiểm chuỗi màu trước, đừng tăng bão hoà.
+- Chỉ dự án mới có tham số `colour`; dự án cũ không có nên giữ ảnh cũ. Đừng tăng `version`.
+- Điểm cháy đã mất màu: ma trận phải tắt dần ở đó, nếu không đèn hoá hồng. Màu ngoài sRGB thì làm nhạt, đừng cắt kênh âm (xanh hoá tím).
+- Ảnh deep-sky có mức đen là nền trời, phải trừ trung vị trước khi nhân.
+- `colour.py`: RAW → tên máy (nhét tên vào một DNG tí hon rồi hỏi libraw) → đường cong cảm biến SPCC → `TYPICAL`. Cách tính từ đường cong
+  lệch libraw khoảng 0,1 đến 0,3 trên 9 máy có cả hai nguồn.
+- Ma trận phóng to cả lệch cân trắng vài %: M31 Dwarf từng ngả xanh lục dù sao cân đúng. `_no_green` hạ lục xuống đường màu của sao.
+- Viền tím của ống kính bị ma trận đẩy thành lam điện: `_no_deep_blue` chặn ở mức sao nóng nhất (lam gấp 2,6 lần đỏ).
+- TIFF có ICC đã được chuyển màu: không áp nữa.
+
+Xem thêm [[gu-anh-cua-chu-du-an]], [[milkyway-pre-stretch]], [[gate-va-cache]].

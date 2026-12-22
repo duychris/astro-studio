@@ -44,6 +44,8 @@ DEFAULTS = {
     'star_reduce': 0.0,     # 0..1, make stars smaller (morphological)
     'star_color': 1.1,      # star colour saturation
     'hsl': None,            # {'red': [hue, sat, lum], ...} per hue band, each -1..+1 (nebula colours)
+    'soft': 0.0,            # 0..1, surface blur of the starless picture: faint texture goes, clear edges stay
+    'soft_edge': 0.5,       # 0..1, how faint an edge still counts as one
     'scale': 1.0,           # preview: image size / full size; pixel-sized radii are multiplied by it
     'anchor': None,         # preview: {'med', 'mad'} measured on the full-size starless image
     # --- separate parts (components.py): Ha emission, RGB (other object light); all 0 = no change
@@ -89,7 +91,7 @@ def _curve(x, toe=0.06, gamma=1.15):
 # parameters that only post() reads: moving them never needs the expensive first half
 POST_KEYS = {'exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'vibrance',
              'saturation', 'obj_lift', 'bg_dark', 'bg_smooth', 'star_reduce', 'star_color', 'hsl', 'small_keep',
-             'star_scale', 'sky_target'}
+             'star_scale', 'sky_target', 'soft', 'soft_edge'}
 
 
 def finish(full, sl, params=None, log=print):
@@ -249,6 +251,8 @@ def post(core, params=None, log=print, layers=None):
     sg = lambda v: float(v) * s
     odd = lambda k: max(1, int(round(k * s)) | 1)
     neb, stars, m = core['neb'], core['stars'], core['m']
+    if float(p['soft']) > 0:
+        neb = surface_blur(neb, float(p['soft']), float(p['soft_edge']))
     neb = _separate(neb, m, p, sg)
     rs = float(p.get('rgb_sat') or 0)
     if rs and core.get('w_rgb') is not None:          # colour of the RGB part only, on the stretched image
@@ -286,6 +290,26 @@ def post(core, params=None, log=print, layers=None):
     final = _bg_level(final, m, p, sg)
     final = _develop(final, p, m)
     return final, neb
+
+
+# ---------------------------------------------------------------- soft detail
+SOFT_R = 0.002              # half the window, share of the long side (12 px on 6000)
+
+
+def surface_blur(img, amount, edge=0.5):
+    """Guided filter, each Lab channel by itself: flat within the window -> averaged, a step larger than the threshold
+    -> kept. Colour has its own edges, so a red nebula does not turn pale next to the grey sky."""
+    r = max(1, int(round(SOFT_R * max(img.shape[:2]))))
+    eps = 4e-3 * 10 ** (-2 * float(np.clip(edge, 0, 1)))        # threshold squared: 0.063 .. 0.0063 of full brightness
+    box = lambda a: cv2.blur(a, (2 * r + 1,) * 2, borderType=cv2.BORDER_REFLECT)
+    lab = cv2.cvtColor(np.clip(img, 0, 1).astype(np.float32), cv2.COLOR_RGB2Lab)
+    for c in range(3):
+        x = lab[..., c] / 100
+        mean = box(x)
+        a = np.clip(box(x * x) - mean * mean, 0, None)
+        a = a / (a + eps)
+        lab[..., c] += (box(a) * x + box(mean - a * mean) - x) * (100 * min(amount, 1.0))
+    return np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2RGB), 0, 1)
 
 
 # ---------------------------------------------------------------- stars

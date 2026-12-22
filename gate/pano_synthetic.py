@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from astrostudio import nightscape, panosolve  # noqa: E402
+from astrostudio import nightscape, pano, panosolve, panoview  # noqa: E402
 from astrostudio.panosolve import SID, Frame, Rz, rad  # noqa: E402
 from astrostudio.widesolve import catalogue, vec2pix  # noqa: E402
 
@@ -50,6 +50,134 @@ def solve(n=7, step=28.0, alt=24.0):
     err = np.degrees(np.arccos(np.clip(H[2] @ (Rz(SID * t_ref) @ zen), -1, 1)))
     ok = [x for x in frames if x.sol]
     return len(ok), float(err), max(x.sol['resid_arcsec'] for x in ok)
+
+
+def zenith_of_rows(lat=-23.0, held=1):
+    """Rows of frames high over the horizon, no land in them, south of the equator, and a last pair after a long pause:
+    held: EXIF orientation, 6 and 8 are upright.
+    -> error of the zenith in degrees. The two sweeps once came out as opposite poles and cancelled each other"""
+    from astrostudio.widesolve import pix2vec
+    ra, dec = rad(200.0), rad(lat)
+    zen = np.array([np.cos(dec) * np.cos(ra), np.cos(dec) * np.sin(ra), np.sin(dec)])
+    north = np.array([0, 0, 1.0]) - zen[2] * zen
+    north /= np.linalg.norm(north)
+    east = np.cross(north, zen)
+    rng = np.random.default_rng(5)
+    frames, w, h, f, t = [], 3024, 2012, 4200.0, 0.0
+    for alt, azs in ((70, range(0, 175, 25)), (45, range(0, 175, 25)), (55, (20, 60))):
+        t += 400 if alt == 55 else 0
+        for az in azs:
+            z, a = rad(az), rad(alt)
+            hor = np.cos(z) * north + np.sin(z) * east
+            fwd, up = np.cos(a) * hor + np.sin(a) * zen, np.cos(a) * zen - np.sin(a) * hor
+            fr = Frame(f'{alt}/{az}', t, np.c_[rng.uniform(0, w, 60), rng.uniform(0, h, 60) + (60 if alt == 70 else -60)], w, h)
+            left = np.cross(up, fwd)
+            x, y = {1: (left, up), 8: (-up, left), 6: (up, -left)}[held]        # where the left and the top of the RAW picture point
+            fr.held = held
+            fr.exp, fr.sol = 60.0, {'R': (Rz(SID * t) @ np.stack([x, y, fwd], 1)).tolist(), 'f': f, 'k1': 0.0,
+                                    'k2': 0.0, 'parity': -1}
+            frames.append(fr)
+            t += 90
+    panosolve.split_sweeps(frames)
+    H, _ = panosolve.horizon_frame(frames, frames[0].t, lambda *_: None)
+    return float(np.degrees(np.arccos(np.clip(H[2] @ zen, -1, 1))))
+
+
+def views():
+    """panoview.py on a drawn scene -> facts about every projection"""
+    cg = panosolve.Grid(rad(20), rad(240), rad(-35), rad(90), rad(0.2))
+    ok = np.zeros((cg.H, cg.W), bool)
+    ok[int(20 / .2):int(120 / .2), 40:-40] = True                             # altitude 70 down to -30
+    sc = {'centre': [np.cos(rad(130)) * .8, -np.sin(rad(130)) * .8, .6], 'top': 70.0}
+    out = {}
+    for proj in panoview.PROJ:
+        v, _ = panoview.plan(cg, ok, sc, {'proj': proj}, rad(1 / 60))
+        c, _ = panoview.plan(cg, ok, sc, {'proj': proj, 'left': .5}, rad(1 / 60))
+        a, _ = panoview.plan(cg, ok, sc, {'proj': proj, 'frame': 'all'}, rad(1 / 60))
+        s = v.scaled(v.step * v.W / 400)
+        d = s.dirs(0, s.H, 0, s.W)
+        out[proj] = {'filled': float(panoview.covers(cg, ok, s).mean()), 'cut': c.W * c.step / (v.W * v.step),
+                     'all': float(panoview.covers(cg, ok, a.scaled(a.step * a.W / 400)).mean()), 'mp': v.W * v.H / 1e6,
+                     'unit': float(np.nanmax(np.abs(np.linalg.norm(d, axis=-1) - 1))),
+                     # to the right of the middle is a larger azimuth, up is higher: nothing is mirrored
+                     'way': bool(np.cross(d[s.H // 2, s.W // 2], d[s.H // 2, s.W // 2 + 40])[2] < 0)}
+    lev = [panoview.plan(cg, ok, sc, {'proj': 'equirect', 'frame': 'all', 'roll': r}, rad(.05))[0] for r in (0, 10)]
+    # roll to the right: a point right of the middle that was level now lies lower in the picture
+    e = [np.degrees(np.arcsin(v.dirs(v.H // 2, v.H // 2 + 1, v.W - 200, v.W - 199)[0, 0, 2])) for v in lev]
+    return out, e
+
+
+def auto_horizon():
+    """What the app chooses by itself, for a low band and for rows up to the zenith -> lowest altitude in the middle of the
+    picture, degrees: the horizon must stay in it"""
+    out = []
+    for top in (40, 90):
+        cg = panosolve.Grid(rad(20), rad(320), rad(-35), rad(90), rad(0.2))
+        ok = np.zeros((cg.H, cg.W), bool)
+        ok[int((90 - top) / .2):int(105 / .2), 40:-40] = True                 # down to -15
+        sc = {'centre': [np.cos(rad(170)) * .7, -np.sin(rad(170)) * .7, .7], 'top': float(top)}
+        v, _ = panoview.plan(cg, ok, sc, {}, rad(1 / 60))
+        out.append(float(np.degrees(np.arcsin(v.dirs(v.H - 1, v.H, v.W // 2, v.W // 2 + 1)[0, 0, 2]))))
+    return out
+
+
+def pits():
+    """close_pits(): a square pit is drawn over, a valley and a step stay. -> worst error in degrees of each"""
+    x = np.arange(900)
+    hills = 500 + 15 * np.sin(x / 70)
+    pit = hills.copy()
+    pit[300:350] += 18
+    step = hills + 20 * (x > 600)
+    return [float(np.abs(pano.close_pits(a, 0.1) - b).max() * 0.1) for a, b in ((pit, hills), (hills, hills), (step, step))]
+
+
+def ridge(gap=pano.GAP):
+    """The east six minutes later: the lowest sky was still behind the ridge when the only frame was taken. -> darkest spot
+    just over the ridge and brightest just under it, sky = 1. The ridge must not show a second time over itself"""
+    from astrostudio.widesolve import pix2vec
+    lat, a, z, w, h = rad(23), rad(15), rad(90), 600, 400
+    zen, north = np.array([np.cos(lat), 0, np.sin(lat)]), np.array([-np.sin(lat), 0, np.cos(lat)])
+    H = np.stack([north, np.cross(zen, north), zen])
+    fwd = np.array([np.cos(a) * np.cos(z), -np.cos(a) * np.sin(z), np.sin(a)])
+    up = np.array([-np.sin(a) * np.cos(z), np.sin(a) * np.sin(z), np.cos(a)])
+    Rh = np.stack([np.cross(fwd, up), up, fwd], 1)
+    f = Frame('east', -360.0, None, w, h)
+    f.exp, f.sol = 20.0, {'R': (Rz(SID * f.t) @ H.T @ Rh).tolist(), 'f': 420.0, 'k1': 0.0, 'k2': 0.0, 'parity': 1}
+    y, x = np.mgrid[0:h, 0:w]
+    v = pix2vec(np.c_[x.ravel(), y.ravel()].astype(float), w, h, 420.0) @ Rh.T
+    img = np.repeat(np.where(v[:, 2] < np.sin(rad(10)), 200.0, 1000.0).reshape(h, w, 1), 3, 2).astype(np.float32)
+    cg = panosolve.make_grid([f], H, 0.0, rad(.1))
+    row = int(round((np.degrees(cg.alt1) - 10) / .1))
+    lay = pano.Layout(cg, np.full(cg.W, row), np.zeros((cg.H, cg.W), np.float32), np.full(cg.W, .1, np.float32), [])
+    pic = panoview.View('equirect', 0.0, 0.0, np.eye(3), rad(80), rad(14), rad(.05), 400, 160)
+    out, _, _ = pano.render_view([f], H, 0.0, lay, np.zeros(3), pic, lambda f: img, gap=gap)
+    alt = 14 - (np.arange(160) + .5) * .05
+    q = out[:, 100:300, 1] / 1000
+    return float(q[(alt > 10.4) & (alt < 11.9)].min()), float(q[(alt < 9.6) & (alt > 7)].max())
+
+
+def same_as_before(n=5):
+    """render_view() with the plain projection against render(), on drawn frames: they must agree"""
+    rng = np.random.default_rng(1)
+    base = cv2.GaussianBlur(rng.random((400, 600, 3)).astype(np.float32), (0, 0), 6) * 4000
+    frames = []
+    for i in range(n):
+        a, z = rad(20), rad(60 + 30 * i)
+        fwd, up = np.array([np.cos(a) * np.cos(z), -np.cos(a) * np.sin(z), np.sin(a)]), np.array(
+            [-np.sin(a) * np.cos(z), np.sin(a) * np.sin(z), np.cos(a)])
+        f = Frame(str(i), 30.0 * i, None, 600, 400)
+        f.sol = {'R': np.stack([np.cross(fwd, up), up, fwd], 1).tolist(), 'f': 420.0, 'k1': 0.0, 'k2': 0.0, 'parity': 1}
+        f.exp = 20.0
+        frames.append(f)
+    H, t0, coef = np.eye(3), 60.0, np.zeros(3)
+    cg = panosolve.make_grid(frames, H, t0, rad(.2))
+    lay = pano.Layout(cg, np.full(cg.W, int(75 / .2)), np.zeros((cg.H, cg.W), np.float32), np.ones(cg.W, np.float32), [])
+    g = panosolve.Grid(rad(60), rad(180), rad(-5), rad(35), rad(.1))
+    a = pano.render(frames, H, t0, lay, coef, g, lambda f: base)
+    v = panoview.View('equirect', 0.0, 0.0, np.eye(3), rad(60) - rad(.05), rad(35) + rad(.05), rad(.1), g.W, g.H)
+    b = pano.render_view(frames, H, t0, lay, coef, v, lambda f: base, gap=0)
+    both = a[2] & b[2]
+    return float(np.abs(a[0] - b[0])[both].max() / base.max()), float(np.abs(a[1] - b[1])[both].max()), float(both.mean())
 
 
 def scene(w=1600, seed=1):
@@ -105,6 +233,7 @@ def finish():
 if __name__ == '__main__':
     print(finish())
     print(solve())
+    print(zenith_of_rows(), views(), same_as_before())
     if len(sys.argv) > 1:
         a, m, *_ = scene()
         cv2.imwrite(sys.argv[1], (nightscape.finish(a, m, {}) * 255).astype(np.uint8)[..., ::-1])

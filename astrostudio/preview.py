@@ -7,7 +7,7 @@ import time
 import cv2
 import numpy as np
 
-from . import cleanlook, components, finishing, milkyway, nightscape, post
+from . import cleanlook, components, finishing, milkyway, mwlayers, nightscape, post
 from .imageio import load_fits_rgb
 
 
@@ -212,7 +212,7 @@ class MilkyWayPreview:
         from .stages_milkyway import load_inputs
         self.crops = crops
         self._inputs = load_inputs(linear, starless, mask, info)
-        rgb, _, m, _ = self._inputs
+        rgb, _, m = self._inputs[:3]
         h, w = m.shape
         self.full_shape = rgb.shape
         self.scale = min(1.0, milkyway.WORK / w)
@@ -247,3 +247,32 @@ class MilkyWayPreview:
             self._core = milkyway.prepare(*self._inputs)
             self._inputs = None                          # the full-size pictures are not needed any more
         return self._draw(self._core, params, view)
+
+
+class LayersPreview:
+    """The same picture edited region by region ('mw_layers'). view: the picture, or one region with the rest dark"""
+    VIEWS = ('final', *mwlayers.REGIONS)
+
+    def __init__(self, linear, starless, mask, info, crops=(), width=1600):
+        from .stages_milkyway import keeps_colour, load_inputs
+        self.crops = crops
+        self.keep_colour = keeps_colour(info)
+        rgb, sl, m, sol, flat = load_inputs(linear, starless, mask, info)
+        h, w = m.shape
+        self.full_shape = rgb.shape
+        self.scale = min(1.0, width / w)
+        self.full = cv2.resize(rgb, (min(width, w), int(round(min(width, w) * h / w))), interpolation=cv2.INTER_AREA)
+        self._core = mwlayers.prepare(rgb, sl, m, sol, flat, work=width)
+        self.has_ha = self._core['has_ha']
+        self.last_ms = 0
+
+    ensure_ref = staticmethod(lambda: None)
+    slow = staticmethod(lambda *_: False)
+    _crop = FinishPreview._crop
+    linear_view = FinishPreview.linear_view
+
+    def render(self, params, view='final'):
+        t0 = time.time()
+        y = self._crop(mwlayers.develop(self._core, {**params, 'keep_colour': self.keep_colour}, view=view))
+        self.last_ms = int((time.time() - t0) * 1000)
+        return y, y

@@ -7,15 +7,16 @@ import os
 import shutil
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
 from astropy.io import fits
 
-from . import camera, nightscape, pano, panosolve
+from . import camera, colour, mwlayers, nightscape, pano, panosolve, panoview
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .panosolve import Frame, Grid, deg, rad
-from .stages import _link_or_copy, stage
+from .stages import _link_or_copy, _need, stage
 from .stages_camera import _files
 from .widesolve import detect, detect_trails
 
@@ -80,6 +81,7 @@ def _prepare(ctx, files, exif, black, res, pct):
             fr.exp, fr.level = expo, (light[i + k] / ref_light) or 1.0
             fr.short = expo <= 1.5 * e_min                                      # only these make the sky layer
             fr.weight = max(expo / e_min, 1.0) if e_min else 1.0
+            fr.held = exif[i + k].get('orientation') or 1
             fr.file = d / f'{i + k:04d}.npy'
             np.save(fr.file, cv2.resize(a, None, fx=res, fy=res, interpolation=cv2.INTER_AREA).astype(np.float16))
             frames.append(fr)
@@ -94,8 +96,9 @@ def _prepare(ctx, files, exif, black, res, pct):
     return frames, size, hot, 0.93 * 2 ** bits - black, focal
 
 
-@stage('pano', version=1)
-def st_pano(ctx, p, art):
+def _aligned(ctx, p, share, whole=False):
+    """RAW frames -> where each one points, how bright it is, where the land begins. share: what part of the progress bar.
+    whole: the sky up to the zenith, and frames in several rows"""
     files = _files(p['lights'])
     if len(files) < 3:
         raise RuntimeError('pano cần ít nhất 3 tấm')
@@ -104,6 +107,8 @@ def st_pano(ctx, p, art):
     exif = [camera.read_exif(f) for f in files]
     order = sorted(range(len(files)), key=lambda i: _time(exif[i], files[i])[0])
     files, exif = [files[i] for i in order], [exif[i] for i in order]
+    if not p.get('focal') and not any(e.get('focal') for e in exif):
+        raise RuntimeError('file RAW không ghi tiêu cự: đặt tham số "focal" (mm) cho bước ghép pano')
     res = float(np.clip(p.get('res', 0.6), 0.1, 1.0))
     cam = exif[0].get('camera', '')
     black = camera.raw_black(files[0])
@@ -111,18 +116,13 @@ def st_pano(ctx, p, art):
         black = 0.0
         ctx.log(f'   ! không biết mức đen của {cam or "máy này"}: tối góc có thể cân chưa hết')
 
-    def pct(v, label):
-        ctx.log(f'   %% {int(v)} {label}')
-
     ctx.log(f'   {cam}: {len(files)} tấm, mức đen {black:g}')
-    frames, size, hot, sat, focal = _prepare(ctx, files, exif, black, res, pct)
+    frames, size, hot, sat, focal = _prepare(ctx, files, exif, black, res, share)
     pix = p.get('pixelsize') or camera.pixel_size(cam)
     focal = p.get('focal') or focal
-    if not focal:
-        raise RuntimeError('file RAW không ghi tiêu cự: đặt tham số "focal" (mm) cho bước ghép pano')
     f_half = focal / ((pix or 36000.0 / size[0]) * 1e-3 * size[0] / frames[0].w)
     lens, t_ref = panosolve.solve_frames(frames, f_half, ctx.log,
-                                         lambda k, n: pct(45 + 10 * k / n, f'định vị sao {k}/{n}'))
+                                         lambda k, n: share(45 + 10 * k / n, f'định vị sao {k}/{n}'))
     good = [f for f in frames if f.sol]
     shorts = [f for f in good if f.short]
     if len(shorts) < 2:
@@ -136,11 +136,7 @@ def st_pano(ctx, p, art):
         ctx.log(f'   ! trục xoay các lượt lệch nhau {2 * spread:.0f}°: chân trời chỉ là ước lượng, chỉnh bằng '
                 f'"Nghiêng chân trời" và "Cong chân trời" ở trang Kiểm tra khung nếu cần')
     H = panosolve.tilt(H, frames, t_ref, float(p.get('roll', 0)), float(p.get('pitch', 0)))
-
-    def load(f, small=None):
-        a = np.load(f.file).astype(np.float32) - hot
-        a /= f.level
-        return a
+    load = _loader(hot)
 
     # a small copy of every frame in memory for the coarse pass
     native = deg(1 / lens['f']) * frames[0].w / hot.shape[1]          # degrees per pixel of the scaled frames
@@ -148,22 +144,58 @@ def st_pano(ctx, p, art):
     for f in good:
         f.img = cv2.resize(load(f), None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
     coef = pano.match_brightness(frames, H, t_ref, log=ctx.log)
-    cg = panosolve.make_grid(frames, H, t_ref, rad(COARSE))
+    cg = panosolve.make_grid(frames, H, t_ref, rad(COARSE), **({'alt_hi': 90.0} if whole else {}))
     renders, cover, single = pano.coarse(frames, H, t_ref, cg, coef,
-                                         lambda k, n: pct(55 + 8 * k / n, 'tìm đường chân trời'))
+                                         lambda k, n: share(55 + 8 * k / n, 'tìm đường chân trời'))
     path, differ, crisp = pano.find_skyline(renders, cover['sky'] & cover['ground'], COARSE)
-    strips = pano.find_strips(frames, H, t_ref, cg, single, path)
+    if whole:
+        path = np.round(pano.close_pits(path, COARSE)).astype(path.dtype)
+    strips = pano.find_strips(frames, H, t_ref, cg, single, path, landed=whole)
     lay = pano.Layout(cg, path, differ, crisp, strips)
     for f in good:
         f.img = None
     rows = np.arange(cg.H)[:, None]
     covered = np.where(rows < path[None, :], cover['sky'], cover['ground'])
+    native = deg(1 / lens['f']) * frames[0].w / size[0] / res
+    return SimpleNamespace(frames=frames, good=good, H=H, t_ref=t_ref, spread=spread, coef=coef, cg=cg, lay=lay, covered=covered,
+                           renders=renders, native=native, sat=sat, hot=hot, load=load, cam=cam, focal=focal, pix=pix)
+
+
+def _loader(hot):
+    def load(f):
+        a = np.load(f.file).astype(np.float32) - hot
+        a /= f.level
+        return a
+    return load
+
+
+def _frame_rows(a):
+    """what the app shows about every frame"""
+    info = []
+    for f in a.frames:
+        row = {'name': f.name, 'sweep': f.sweep + 1, 'exp': f.exp, 'layer': 'trời + đất' if f.short else 'đất'}
+        if f.sol:
+            c = a.H @ f.R_ground(a.t_ref) @ [0, 0, 1.0]
+            row.update(stars=f.sol['stars'], resid_arcsec=round(f.sol['resid_arcsec'], 1),
+                       az=round(float(deg(np.arctan2(-c[1], c[0])) % 360), 1), alt=round(float(deg(np.arcsin(c[2]))), 1),
+                       gain=round(f.gain, 3), guided=bool(f.sol.get('guided')))
+        info.append(row)
+    return info
+
+
+@stage('pano', version=1)
+def st_pano(ctx, p, art):
+    """Older projects: aligned and laid out in one go, azimuth / altitude only. New ones: pano_align, pano_view."""
+    def pct(v, label):
+        ctx.log(f'   %% {int(v)} {label}')
+    a = _aligned(ctx, p, pct)
+    frames, H, t_ref, spread, coef, cg, lay, covered = a.frames, a.H, a.t_ref, a.spread, a.coef, a.cg, a.lay, a.covered
+    sat, load, cam, focal, pix, fine = a.sat, a.load, a.cam, a.focal, a.pix, a.native
     if p.get('crop', 'fill') == 'fill':
         r0, r1, c0, c1 = pano.biggest_rectangle(cv2.erode(covered.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)
     else:
         r0, r1 = np.nonzero(covered.any(1))[0][[0, -1]] + [0, 1]
         c0, c1 = np.nonzero(covered.any(0))[0][[0, -1]] + [0, 1]
-    fine = deg(1 / lens['f']) * frames[0].w / size[0] / res
     g = Grid(cg.az0 + c0 * cg.step, cg.az0 + c1 * cg.step, cg.alt1 - r1 * cg.step, cg.alt1 - r0 * cg.step, rad(fine))
     ctx.log(f'   khung {g.W}×{g.H} ({g.W * g.H / 1e6:.0f} MP), {deg(c1 * cg.step - c0 * cg.step):.0f}° × '
             f'{deg((r1 - r0) * cg.step):.0f}°, {fine * 60:.1f}′ mỗi điểm ảnh')
@@ -176,15 +208,7 @@ def st_pano(ctx, p, art):
     out, mask = ctx.work / 'pano.fits', ctx.work / 'sky_mask.png'
     write_fits_rgb(out, np.clip(rgb + 0.002, 0, 1))
     cv2.imencode('.png', (sky * 65535).astype(np.uint16))[1].tofile(str(mask))      # imwrite fails on Vietnamese paths
-    info = []
-    for f in frames:
-        row = {'name': f.name, 'sweep': f.sweep + 1, 'exp': f.exp, 'layer': 'trời + đất' if f.short else 'đất'}
-        if f.sol:
-            c = H @ f.R_ground(t_ref) @ [0, 0, 1.0]
-            row.update(stars=f.sol['stars'], resid_arcsec=round(f.sol['resid_arcsec'], 1),
-                       az=round(float(deg(np.arctan2(-c[1], c[0])) % 360), 1), alt=round(float(deg(np.arcsin(c[2]))), 1),
-                       gain=round(f.gain, 3), guided=bool(f.sol.get('guided')))
-        info.append(row)
+    info = _frame_rows(a)
     x = (np.arange(g.W) * g.step / cg.step + c0)
     line = (deg(g.alt1) - np.interp(x, np.arange(cg.W), lay.alt_line)) / deg(g.step) / g.H      # 0 = top, 1 = bottom
     (ctx.work / 'pano_info.json').write_text(json.dumps(
@@ -196,6 +220,111 @@ def st_pano(ctx, p, art):
     pct(100, '')
     return {'linear': str(out), 'sky_mask': str(mask), 'pano_info': info,
             'meta': {**art.get('meta', {}), 'camera': cam, 'focal': focal, 'pixelsize': pix}}
+
+
+# ---------------------------------------------------------------- new projects: align once, then lay out as often as wanted
+FRAME_KEYS = ('name', 't', 'w', 'h', 'sol', 'sweep', 'gain', 'exp', 'level', 'short', 'weight')
+
+
+def _picture(a):
+    """the coarse canvas as a small finished-looking picture: what the framing page shows while its sliders move"""
+    cg, line = a.cg, a.lay.alt_line
+    alt = (deg(cg.alt1) - np.arange(cg.H) * deg(cg.step))[:, None]
+    m = np.clip((alt - line + a.lay.feather) / (2 * a.lay.feather), 0, 1)[..., None]
+    x = a.renders['sky'][0] * m + a.renders['ground'][0] * (1 - m)
+    x = x / np.maximum(np.median(x[a.covered & (m[..., 0] > .99)], 0), 1e-6)            # grey sky: no white balance yet
+    if a.rgb_cam is not None:
+        x = camera.true_colour(x, a.rgb_cam)
+    y = mwlayers.curve_colour(x, mwlayers.SOFT / .8, 16 * .8 / mwlayers.SOFT)
+    return np.where(a.covered[..., None], np.clip(y, 0, 1) * 255, 0).astype(np.uint8)
+
+
+def open_align(folder):
+    """What pano_align wrote -> everything the layout needs, without the frames themselves. Fast: the app calls it too."""
+    d = json.loads((Path(folder) / 'align.json').read_text(encoding='utf-8'))
+    z = np.load(Path(folder) / 'align.npz')
+    cg = Grid.__new__(Grid)
+    cg.az0, cg.alt1, cg.step, cg.W, cg.H = d['grid']
+    a = SimpleNamespace(cg=cg, covered=z['covered'], picture=z['picture'], H=z['H'], scene=d['scene'], native=rad(d['native']),
+                        data=d, z=z)
+    return a
+
+
+@stage('pano_align', version=1)
+def st_pano_align(ctx, p, art):
+    """RAW frames -> the frames debayered, solved and evened out, kept for pano_view"""
+    def pct(v, label):
+        ctx.log(f'   %% {int(min(99, v * 100 / 63))} {label}')
+    a = _aligned(ctx, p, pct, whole=True)
+    a.rgb_cam = colour.find(str(_files(p['lights'])[0]), {'camera': a.cam}, ctx.siril.exe, ctx.log)
+    keep = ctx.work / 'frames'
+    shutil.rmtree(keep, ignore_errors=True)
+    (ctx.work / 'tmp').rename(keep)
+    for f in a.frames:
+        f.file = f.file.name
+    lay, cg = a.lay, a.cg
+    c = np.mean([a.H @ f.R_ground(a.t_ref) @ [0, 0, 1.0] for f in a.good], 0)
+    top = deg(cg.alt1) - np.nonzero(a.covered.any(1))[0][0] * deg(cg.step)
+    np.savez(ctx.work / 'align.npz', covered=a.covered, picture=_picture(a), H=a.H, coef=a.coef, hot=a.hot, alt_line=lay.alt_line,
+             feather=lay.feather, alt_land=lay.alt_land, near=lay.near,
+             **{f'strip{i}_{k}': v for i, s in enumerate(lay.strips) for k, v in zip('lr', s[1:])})
+    info = _frame_rows(a)
+    (ctx.work / 'align.json').write_text(json.dumps(
+        {'grid': [float(cg.az0), float(cg.alt1), float(cg.step), cg.W, cg.H], 't_ref': a.t_ref, 'native': a.native,
+         'sat': float(a.sat), 'scene': {'centre': [float(v) for v in c], 'top': float(top)}, 'spread_deg': round(2 * a.spread, 1),
+         'frames': [{**{k: getattr(f, k) for k in FRAME_KEYS}, 'file': f.file} for f in a.frames],
+         'strips': [s[0].name for s in lay.strips], 'rgb_cam': None if a.rgb_cam is None else a.rgb_cam.tolist()}, ensure_ascii=False, default=float), encoding='utf-8')
+    cv2.imencode('.jpg', np.load(ctx.work / 'align.npz')['picture'][..., ::-1])[1].tofile(str(ctx.work / 'preview.jpg'))
+    pct(63, '')
+    return {'pano': str(ctx.work / 'align.json'), 'pano_info': info,
+            'meta': {**art.get('meta', {}), 'camera': a.cam, 'focal': a.focal, 'pixelsize': a.pix}}
+
+
+@stage('pano_view', version=1)
+def st_pano_view(ctx, p, art):
+    """The aligned frames -> one linear picture in the projection and framing asked for (panoview.py), with its sky mask and
+    the place of the Milky Way in it: the inputs of 'starnet' and 'mw_layers'"""
+    folder = Path(_need(art, 'pano', 'pano_view')).parent
+    a = open_align(folder)
+    d, z = a.data, a.z
+    frames = []
+    for r in d['frames']:
+        f = Frame(r['name'], r['t'], None, r['w'], r['h'])
+        for k in FRAME_KEYS:
+            setattr(f, k, r[k])
+        f.file = folder / 'frames' / r['file']
+        frames.append(f)
+    by = {f.name: f for f in frames}
+    lay = pano.Layout.__new__(pano.Layout)
+    lay.g, lay.alt_line, lay.feather, lay.alt_land, lay.near = a.cg, z['alt_line'], z['feather'], z['alt_land'], z['near']
+    lay.strips = [(by[n], z[f'strip{i}_l'], z[f'strip{i}_r']) for i, n in enumerate(d['strips'])]
+    v, q = panoview.plan(a.cg, a.covered, a.scene, p, a.native)
+    ctx.log(f'   {NAMES[q["proj"]]}, khung {v.W}×{v.H} ({v.W * v.H / 1e6:.0f} MP), {deg(v.step) * 60:.1f}′ mỗi điểm ảnh ở giữa')
+    rgb, sky, cov = pano.render_view(frames, a.H, d['t_ref'], lay, z['coef'], v, _loader(z['hot']),
+                                     lambda k, n: ctx.log(f'   %% {int(90 * k / n)} ghép tấm {k}/{n}'))
+    wb = pano.star_white_balance(rgb, sky, d['sat'], ctx.log)
+    top = d['sat'] * float(wb.min())
+    rgb = np.minimum(rgb * wb, top)                                     # blown lights stay white, not magenta
+    if d.get('rgb_cam'):
+        rgb = camera.true_colour(rgb, d['rgb_cam'], top)
+        ctx.log('   màu thật: áp ma trận màu của máy ảnh')
+    if p.get('flatten', True):
+        from .stages_milkyway import flat_sky
+        rgb = np.minimum(flat_sky(rgb, sky, log=lambda *_: None), top)
+        ctx.log('   san nền trời: bớt loang màu và chênh sáng giữa các vùng trời')
+    rgb /= max(min(float(np.percentile(rgb[::3, ::3][cov[::3, ::3]], 99.9)) * 1.3, top), 1e-6)       # as in mw_split
+    rgb[~cov] = 0
+    out, mask, info = ctx.work / 'pano.fits', ctx.work / 'sky_mask.png', ctx.work / 'sky.json'
+    write_fits_rgb(out, np.clip(rgb + nightscape.PEDESTAL, 0, 1))
+    cv2.imencode('.png', (sky * 65535).astype(np.uint16))[1].tofile(str(mask))
+    from .milkyway import POLE
+    lat = panoview.galactic_latitude(v, a.H, POLE)
+    info.write_text(json.dumps({'sol': {'lat': np.round(lat, 2).tolist()}, 'colour': True}), encoding='utf-8')
+    return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info),
+            'meta': {**art.get('meta', {}), 'solved': True}}
+
+
+NAMES = {'equirect': 'trải phẳng', 'mercator': 'giữ hình dạng', 'stereo': 'mắt cá mềm', 'allsky': 'toàn bầu trời'}
 
 
 @stage('pano_finish', version=1)

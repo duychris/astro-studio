@@ -160,7 +160,7 @@ def main(argv=None):
         print('ok; stages from', a.stage, 'will re-run')
         return 0
     if a.cmd == 'finish':
-        st = next(x['stage'] for x in p.data['pipeline'] if x['stage'] in ('finish', 'pano_finish', 'mw_finish'))
+        st = next(x['stage'] for x in p.data['pipeline'] if x['stage'] in ('finish', 'pano_finish', 'mw_finish', 'mw_layers'))
         for k, v in _kv(a.pairs).items():
             p.set_param(st, k, v)
         return 0 if p.run(start=st) else 1

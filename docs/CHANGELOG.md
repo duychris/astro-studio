@@ -1,5 +1,97 @@
 # Changelog
 
+## 2026-12-22 (Claude, mở file 32-bit integer)
+
+- TIFF và FITS lưu dạng 32-bit integer (DeepSkyStacker) mở đúng độ sáng. Trước đây app chia theo thang 16-bit nên ảnh sáng gấp khoảng
+  65 nghìn lần. Dự án đã tạo từ file như vậy: tạo lại hoặc chạy lại từ bước đầu. File 32-bit số thực và 16-bit không đổi.
+
+## 2026-12-22 (Claude, giữ đủ màu máy ảnh ghi được)
+
+- Mọi dự án mới đều áp ma trận màu máy ảnh → sRGB (`colour.py`), cho RAW, FITS, TIFF, Dwarf, Seestar, máy ảnh thiên văn. Nguồn, theo thứ tự:
+  file RAW, tên máy (cả hai tra libraw đi kèm Siril), đường cong cảm biến trong dữ liệu SPCC, rồi ma trận trung bình khi không rõ máy.
+- TIFF có hồ sơ màu (ICC) thì bỏ qua, vì phần mềm khác đã chuyển màu.
+- Pano và Dải Ngân Hà: đường kéo sáng giữ tỉ lệ ba kênh thay vì kéo riêng từng kênh. Đèn cháy vẫn trắng, màu quá đậm nhạt dần đúng sắc.
+- Ảnh deep-sky: phần xanh lục vượt quá màu sao bị hạ xuống, nên thiên hà không ngả xanh. Vùng OIII và sao chổi giữ nguyên.
+- Viền tím quanh sao sáng và đèn không bị đẩy thành lam gắt: màu lam dừng ở mức của sao nóng nhất.
+- Trang Màu & nền có ô "Màu thật của máy ảnh". Dự án cũ giữ ảnh như trước, bật ô này thì mới đổi.
+- Phần trăm ước tính của bước tách sao không còn sai sau khi máy ngủ giữa chừng.
+
+## 2026-12-22 (Claude, Surface Blur cho ảnh DSO)
+
+- Lớp Ảnh, nhóm Chi tiết có thêm "Độ mềm chi tiết" (`soft`, mặc định 0) và "Giữ nét mép" (`soft_edge`, mặc định 50). Làm mịn vân lấm tấm
+  trên lớp đã tách sao; mép rõ, màu và sao giữ nguyên. Tính bằng guided filter trên từng kênh Lab (`finishing.surface_blur`).
+- Đã thử Path Blur vẽ tay rồi bỏ theo ý chủ dự án.
+## 2026-12-22 (Claude, Pano: chọn được khung hình và chỉnh theo vùng)
+
+- Ghép pano tách làm hai bước. "Căn các tấm pano" nặng, chạy một lần. "Dựng khung hình" chạy lại được mà không phải căn lại.
+- Trang Kiểm tra khung có bốn kiểu chiếu (Trải phẳng, Giữ hình dạng, Mắt cá mềm, Tròn cả bầu trời), hướng nhìn, độ cao tâm ảnh, nghiêng và
+  cong chân trời, cắt kín hoặc giữ hết ảnh, cắt bốn cạnh, cỡ ảnh 12 đến 80 MP, san nền trời. Ảnh xem nhanh đổi theo thanh trượt. Để tự chọn: pano thấp
+  dùng Trải phẳng, pano nhiều hàng dùng Giữ hình dạng.
+- Trang Hoàn thiện của pano mới dùng thanh trượt riêng cho Ngân Hà, Ha, nền trời, sao, mặt đất như ảnh Dải Ngân Hà thường.
+- Sửa ảnh bị xoay 90° khi các hàng của pano nhiều hàng cho trục xoay ngược chiều nhau. Đỉnh trời không còn bị cắt ở độ cao 80°.
+- Sửa pano chụp máy dựng dọc bị lộn ngược: app dùng hướng cầm máy ghi trong RAW.
+- Sửa mặt đất hiện hai lần dưới chân núi, và hố vuông trên đường chân trời ở chỗ có đèn.
+- Bước tách sao hiện phần trăm ước tính theo tốc độ của máy. Trước đây bước này đứng im nhiều phút.
+- Sửa vạch sáng và mép núi lặp ngay trên sống núi, ở chỗ bầu trời lúc chụp còn khuất sau núi.
+- DNG xuất từ Lightroom: đọc được tiêu cự, ISO, giờ chụp (khối này nằm ở cuối tệp).
+- Dự án pano cũ giữ nguyên ảnh; nút "Chuyển sang cách mới" căn lại từ RAW và xuất thành bản mới.
+
+## 2026-12-22 (Claude, bỏ chọn Kiểu ảnh cho ảnh DSO)
+
+- Trang Hoàn thiện không còn hàng "Kiểu ảnh". Trang Nhập ảnh không còn chọn nền sáng, thiên hà hay nền tối; "Loại ảnh" chỉ hiện khi phải
+  chọn giữa "Tinh vân, thiên hà" và "Dải Ngân Hà có tiền cảnh". Mọi dự án DSO mới dùng kiểu `clean`.
+- Dự án cũ lưu với hai kiểu kia giữ nguyên ảnh. Bấm "Về mặc định" thì chuyển sang `clean`, hoàn tác được.
+- Dự án thiên hà mới vẫn tách Ha theo màu quanh nó (`ha_local`). Thêm `gate/gui_look.py`.
+
+## 2026-12-22 (Claude, Hoàn thiện ảnh DSO: chọn lớp vẫn thấy cả ảnh)
+
+- Bấm lớp Ha, RGB, Nền, Sao không còn làm mất ảnh tổng quan. Nút "Xem: Cả ảnh | Chỉ lớp này" thay ô tích cũ; mặc định Cả ảnh.
+- Thêm `gate/gui_layers.py` kiểm việc này trên bản sao một dự án đã chạy xong.
+
+## 2026-12-22 (Claude, Dải Ngân Hà: sửa lỗi ghép khi ổ đĩa gần đầy)
+
+- Bộ có mặt đất mà phải chia mẻ (ổ ít chỗ trống) không còn hỏng ở bước ghép: đất được che khi canh sao ở mọi mẻ, như khi chạy một mẻ.
+  App chạy một mẻ khi còn đủ chỗ. Thiếu ảnh canh được sao thì nhật ký báo, dưới 3 ảnh thì dừng với lời giải thích.
+- Chạy tiếp sau khi hỏng không còn lấy nhầm bản ghép của một phần làm bản ghép của cả bộ. Thư mục tạm của lượt hỏng được dọn trước.
+- Cột không tìm được đường chân trời lấy theo cột bên cạnh, nên đất ở đó cũng được che khi canh sao.
+
+## 2026-12-22 (Claude, Dải Ngân Hà: thanh màu theo dải, sửa lỗi bộ D600)
+
+- Ngân Hà, Nền trời và Mặt đất có thanh bão hoà theo dải màu, học từ Color Saturation của Siril: chọn tất cả hoặc một trong sáu dải màu.
+  Thanh "Bảo vệ nền" chỉ tăng màu ở chỗ sáng hơn nền. Ranh giới dải màu và ngưỡng nền chuyển mềm, không cắt cứng như Siril.
+- Ảnh có mặt đất rất tối không còn bị cắt mất phần dưới. Ảnh bị cắt vẫn định vị được theo sao.
+- Lều hoặc nhà sáng dưới sống núi được tính là đất. Quầng đèn chân trời không còn bị tính là dải Ngân Hà.
+- Vùng Ha nhận đúng tinh vân, bỏ qua mây sáng và ánh sao bị bụi làm đỏ.
+- Kéo sáng mặt đất hoặc kéo tối nền trời không còn lộ viền dọc chân trời, kể cả khi đất bị nhoè do giá đỡ bám sao.
+- Gate lên 86 mục.
+
+## 2026-12-22 (Claude, Dải Ngân Hà: ảnh gốc trung tính, thanh trượt theo vùng)
+
+- Dự án Dải Ngân Hà mới mở ra ảnh trung tính, giống file Sequator: một đường cong sáng chung cho trời và đất, không tô màu, không khử nhiễu.
+- Trang Hoàn thiện chia theo vùng: Ngân Hà, Ha, Nền trời, Sao, Mặt đất, và Cả ảnh. Chọn vùng nào thì chỉ hiện thanh của vùng đó; dấu chấm
+  báo vùng đã chỉnh. Có ô làm tối các vùng khác để nhìn rõ vùng đang sửa.
+- Dự án cũ giữ nguyên bốn kiểu ảnh và ảnh của chúng.
+
+## 2026-12-22 (Claude, Dải Ngân Hà: chạy được trọn chuỗi, ảnh cuối không còn đen góc)
+
+- Sửa lỗi bước tách trời/đất (`mw_split`) không chạy được với mọi dự án Dải Ngân Hà, do commit cùng ngày.
+- Kiểu "Màu thật" trên ảnh đã gỡ tối góc: không gỡ nền lần nữa, nên hết góc đen chết và viền đỏ. Đất đi chung đường cong sáng với
+  trời, nên núi xa giữ các lớp và biển mây giữ màu; đèn cháy ra trắng.
+- Thanh "Độ sáng bầu trời" có tác dụng thật trên các ảnh đó. Dự án cũ không đổi.
+- Gate thêm 9 mục, trong đó có chạy thật bước `mw_split`.
+
+## 2026-12-21 (Claude, Dải Ngân Hà: kiểu "Màu thật", sửa lỗi tạo dự án Stack)
+
+- Sửa lỗi `KeyError: 'file'` khi bấm Tạo dự án ở chế độ Stack với loại Dải Ngân Hà có tiền cảnh. Trang Kiểm tra khung của dự án đó
+  không còn lỗi khi chưa chạy.
+- Kiểu mới "Màu thật" (`natural`), mặc định cho dự án Dải Ngân Hà mới: giữ màu máy ghi được (máy astro mod hiện tinh vân đỏ hồng),
+  gỡ nền đo xa mặt phẳng Ngân Hà nên quầng quanh dải được giữ, kéo sáng mềm từng kênh, nền trời mờ về một màu tím than, tinh vân
+  chỉ hồng ở đám sáng hơn xung quanh. Trời được vẽ lại ở cỡ đầy đủ khi xuất nên giữ chi tiết. Ba kiểu cũ giữ nguyên.
+- Theo góp ý cùng ngày: kiểu "Màu thật" không nhuộm trời lạnh nữa (khử ám màu lan trên trời, giữ màu dải), không cắt đen
+  (vùng tối nhất giữ chút sáng), bớt sao nhỏ đúng ở mọi cỡ ảnh, nền trời mịn hơn. Có thêm tham số tông trời (`skytone`).
+- Còn dở: bộ D600 11 ảnh có quầng sáng chân trời mạnh thì kiểu này bị cháy trắng và lộ mép vùng stack; cần tự đo độ sáng theo ảnh.
+- Gate thêm 2 mục cho kiểu này; `gate/gui_milkyway.py` tạo thử dự án Stack Dải Ngân Hà.
+
 ## 2026-12-21 (Claude, bộ D600 Dải Ngân Hà: cắt khung, ảnh dọc, chế độ Stack)
 
 - Cắt khung: cây hay đất ở mép ảnh không còn bị coi là viền stack mỏng. Bộ D600 trước bị cắt còn 6034x1803, nay giữ nguyên khung.

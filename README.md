@@ -45,11 +45,11 @@ hoặc `--pipeline <file.json>` để tự viết chuỗi bước.
 | `gui/` | Giao diện PyQt6 7 bước (spec: `docs/design-v0.2.md`). |
 | `stages.py` | Các bước: `load`, `stack_dwarf`, `combine`, `bge`, `solve`, `spcc`, `sharpen`, `denoise`, `starnet`, `flatten_bg` (san nền khi không có flat), `finish`, `crop`, `dustfix`, `devignette`, `export`. |
 | `background.py` | Gỡ nền tự viết (`bge` cách `astro`): tự tìm vùng vật thể, khớp mặt nền cong kể cả tối góc, vài giây, không cần công cụ ngoài. |
-| `stages_pano.py`, `panosolve.py`, `pano.py`, `widesolve.py` | Pano Milky Way từ RAW chụp trên chân cố định: `new <thư mục> --pano <thư mục RAW>`. |
-| `nightscape.py` | Hoàn thiện pano: chỉnh trời và đất riêng. |
+| `stages_pano.py`, `panoview.py`, `panosolve.py`, `pano.py`, `widesolve.py` | Pano Milky Way từ RAW chụp trên chân cố định, chọn được kiểu chiếu, hướng nhìn, khung cắt và cỡ ảnh: `new <thư mục> --pano <thư mục RAW>`. |
+| `nightscape.py` | Hoàn thiện pano của dự án cũ: chỉnh trời và đất riêng. Dự án mới dùng thanh trượt theo vùng (`mwlayers.py`). |
 | `finishing.py` | Kéo giãn starless + sao riêng, màu, nền trời xanh lạnh, ghép screen. |
 | `post.py` | Cắt viền, xoá vết bụi, làm phẳng tối góc. |
-| `presets.py` | Preset `clean` ("Nền tối", mặc định cho dự án mới), `nebula` (Orion đã duyệt) và `galaxy` (M31 đã duyệt); mẫu chuỗi bước. |
+| `presets.py` | Preset `clean` ("Nền tối", mặc định cho dự án mới), `nebula` (Orion đã duyệt) và `galaxy` (M31 đã duyệt) chỉ còn cho dự án cũ; mẫu chuỗi bước. |
 | `winjob.py` | Dừng app thì Siril và AI dừng theo. |
 | `vendor/CosmicClarity_Native.py` | Cosmic Clarity (GPL-3.0) đã vá lỗi treo và thêm % tiến trình; xem [THIRD_PARTY.md](THIRD_PARTY.md). |
 

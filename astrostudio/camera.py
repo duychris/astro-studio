@@ -1,7 +1,9 @@
 """Camera (DSLR / mirrorless) helpers: read RAW EXIF without extra libraries, sort frames into
 lights / darks / flats / bias, camera tables (pixel size, black level, SPCC sensor) and an offline
 object-name lookup from Siril's own catalogues."""
+import contextlib
 import csv
+import os
 import re
 import struct
 from pathlib import Path
@@ -89,6 +91,10 @@ def read_exif(path):
             out = _tiff(buf, j + 6)
     else:
         out = _tiff(buf, 0)
+        if ext == '.dng' and 'exposure' not in out:         # Lightroom writes this block at the very end of the file
+            import mmap
+            with open(p, 'rb') as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as whole:
+                out = _tiff(whole, 0)
         if not out and buf[:4] == b'IIRO':                 # Olympus ORF
             out = _tiff(b'II*\0' + buf[4:], 0)
         if not out and buf[:4] == b'IIU\0':                # Panasonic RW2
@@ -284,6 +290,107 @@ def raw_black(path):
     except (KeyError, struct.error):
         pass
     return black_level(read_exif(path).get('camera'))
+
+
+def colour_matrix(path, siril):
+    """3 x 3 matrix from this camera's colours (white balanced) to sRGB, from the libraw that comes with Siril: it knows
+    nearly every camera. A sensor's own colours are mixed and look pale without it. siril: path of siril-cli.
+    path: a RAW file, or the folder it is in. None when it is no RAW, the camera is unknown or there is no libraw."""
+    import ctypes as C
+
+    import numpy as np
+    path = Path(path)
+    if path.is_dir():
+        path = next((f for f in sorted(path.iterdir()) if f.suffix.lower() in RAW_EXT), path)
+    if path.suffix.lower() not in RAW_EXT:
+        return None
+    try:
+        folder = Path(siril).resolve().parent
+        dll = sorted(folder.glob('libraw*.dll')) + sorted(folder.glob('libraw*.so*')) + sorted(folder.glob('libraw*.dylib'))
+        with os.add_dll_directory(str(folder)) if hasattr(os, 'add_dll_directory') else contextlib.nullcontext():
+            lib = C.CDLL(str(dll[0]))
+        lib.libraw_init.restype, lib.libraw_init.argtypes = C.c_void_p, [C.c_uint]
+        lib.libraw_open_buffer.argtypes = [C.c_void_p, C.c_char_p, C.c_size_t]
+        lib.libraw_close.argtypes = [C.c_void_p]
+        lib.libraw_get_rgb_cam.restype, lib.libraw_get_rgb_cam.argtypes = C.c_float, [C.c_void_p, C.c_int, C.c_int]
+        data = path.read_bytes()
+        h = lib.libraw_init(0)
+        try:
+            if lib.libraw_open_buffer(h, data, len(data)):
+                return None
+            m = np.array([[lib.libraw_get_rgb_cam(h, i, j) for j in range(3)] for i in range(3)], np.float32)
+        finally:
+            lib.libraw_close(h)
+    except (OSError, IndexError, AttributeError, TypeError):
+        return None
+    # each row adds up to 1 (white stays white); the identity means that libraw does not know this camera
+    good = np.isfinite(m).all() and np.abs(m.sum(1) - 1).max() < 0.02 and 0.1 < np.abs(m - np.eye(3)).max() < 3
+    return m if good else None
+
+
+def true_colour(rgb, m, top=None):
+    """linear picture in the camera's colours, white balanced -> linear sRGB. top: the light at which a pixel is burnt.
+    A burnt pixel lost its colour: the matrix fades out towards it, else lamps turn pink. A colour outside sRGB goes
+    paler in its own hue: cutting off its negative channel turned blue lamps violet"""
+    import numpy as np
+    lum = np.array([.25, .5, .25], np.float32)
+    y = _no_deep_blue(rgb @ np.asarray(m, np.float32).T)
+    if top:
+        t = np.clip((rgb.max(-1, keepdims=True) / top - .5) * 2, 0, 1)
+        y += (rgb - y) * (t * t * (3 - 2 * t))
+    g, low = np.maximum(y @ lum, 0)[..., None], y.min(-1, keepdims=True)
+    y = np.where(low < 0, g + (y - g) * (g / np.maximum(g - low, 1e-12)), y)
+    return np.clip(y, 0, top).astype(np.float32)
+
+
+def true_sky_colour(rgb, m):
+    """true_colour() for a deep-sky picture, whose black is the sky and not 0: the sky level and its grey stay where they
+    are, the light above it gets its real colour. Noise may go below the sky, so nothing is cut off there"""
+    import numpy as np
+    med = np.median(rgb[::3, ::3], (0, 1)).astype(np.float32)
+    top = np.percentile(rgb[::2, ::2], 99.998, (0, 1)).astype(np.float32)
+    t = np.clip((((rgb - med) / np.maximum(top - med, 1e-9)).max(-1, keepdims=True) - .5) * 2, 0, 1)
+    y = (rgb - med) @ np.asarray(m, np.float32).T + med
+    d = y - med
+    x = d[::3, ::3].mean(2)
+    noise = 1.4826 * float(np.median(np.abs(x - np.median(x)))) + 1e-9
+    y = _no_green(_no_deep_blue(d, noise)) + med
+    return np.maximum(y + (rgb - y) * (t * t * (3 - 2 * t)), 0).astype(np.float32)          # burnt cores keep their colour
+
+
+def _no_deep_blue(d, noise=0.0):
+    """The hottest stars have about 2.6 times as much blue as red. The matrix pushed the violet fringe a lens leaves around
+    bright stars, and lamps, far past that: an electric blue ring. Such light goes paler until it is as blue as a hot star.
+    Teal light (oxygen: as much green as blue) stays. noise: of the sky, whose grain is left alone"""
+    import numpy as np
+    r, g, b = d[..., 0], d[..., 1], d[..., 2]
+    lum = np.maximum(.25 * r + .5 * g + .25 * b, 1e-9)
+    s = np.clip(.62 * lum / np.maximum(.38 * (b - lum) - (r - lum), 1e-9), 0, 1)
+    step = lambda v, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((v - lo) / (hi - lo), 0, 1))  # noqa: E731
+    w = step(b / np.maximum(g, 1e-9), 1.05, 1.35) * (step(lum / noise, 4, 12) if noise else 1)
+    s = np.where((b > r) & (r < .38 * b), 1 + (s - 1) * w, 1)[..., None]
+    return (lum[..., None] + (d - lum[..., None]) * s).astype(np.float32)
+
+
+def _no_green(d):
+    """Light above the sky, linear sRGB: starlight runs red - orange - white - blue and is never green, but a balance a few
+    percent off, enlarged by the matrix, turned M31 green. Green above what a star of that warmth has is taken off. Light
+    with little red (oxygen, comets) really is green or teal and stays"""
+    import cv2
+    import numpy as np
+    s = cv2.GaussianBlur(d, (0, 0), 6)
+    lum = s.mean(2)
+    x = lum[::4, ::4]
+    noise = 1.4826 * float(np.median(np.abs(x - np.median(x)))) + 1e-9
+    r, g, b = (np.maximum(s[..., i], 1e-9) for i in range(3))
+    # ln(R B / G^2) of black bodies of 3500 to 15000 K against their ln(B / R)
+    warm = np.interp(np.log(b / r), [-1.15, -.40, .14, .52, .78, .97], [-.31, -.10, .04, .12, .20, .25]).astype(np.float32)
+    keep = np.minimum(np.sqrt(r * b) * np.exp(-warm / 2) / g, 1)
+    step = lambda v, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((v - lo) / (hi - lo), 0, 1))  # noqa: E731
+    w = step(lum / noise, 2, 8) * step(r / g, .7, .9)
+    out = d.copy()
+    out[..., 1] *= 1 + (keep - 1) * w
+    return out
 
 
 # ---------------------------------------------------------------- object names -> coordinates

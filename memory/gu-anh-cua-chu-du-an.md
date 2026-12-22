@@ -1,11 +1,11 @@
 ---
 name: gu-anh-cua-chu-du-an
-description: "Gu ảnh đã duyệt: nền trời sáng, xanh lạnh ngả tím; ít sao nhỏ, giữ sao lớn; màu SPCC"
+description: "Gu ảnh đã duyệt: nền trời sáng, xanh lạnh ngả tím; ít sao nhỏ, giữ sao lớn; màu SPCC; Milky Way màu thật, sáng, mép mượt"
 metadata:
   type: feedback
   status: active
   agent: Claude
-  last_verified: 2026-12-20
+  last_verified: 2026-12-21
 ---
 
 - Nền trời **sáng**, tông **blue/magenta, xanh lạnh**. Không để nền đỏ hay nâu: chủ dự án thấy AI hay làm nền bị đỏ.
@@ -20,7 +20,23 @@ metadata:
   Sau đó chủ dự án bảo thêm kiểu theo A7 (Jason Rice, trời xanh lam) và A8 (Evan McKay, chân trời ấm), bỏ A10 (Anastasia Gulova).
   Khi chủ dự án chỉ nói "chưa được", đừng đoán quá một lần: gửi bảng ảnh mẫu có số cho chọn.
 - Viền xấu hay góc tối thì cắt đi, đừng cố cứu.
+- **Milky Way, cập nhật 2026-12-21 (thay hướng ở trên cho máy astro mod):** chủ dự án gửi ảnh mẫu của các nhiếp ảnh gia Việt Nam
+  (Fan Hải Sapa, Côn Đảo, bãi biển) và chê bản app "tối hù + xám xịt", "màu bất ổn". Muốn: tương phản thấp, mép dải tan mượt vào
+  nền, giữ chi tiết, **giữ màu máy ghi được** (máy astro mod: tinh vân đỏ hồng phải hiện), lõi kem trắng ngả cam, bụi tối, sao xanh
+  và cam rõ màu, trời xanh tím than. Mức tối thiểu chủ dự án chấp nhận là ảnh bãi biển; số đo của nó (0-255, nửa trên ảnh): trời
+  tối 26/27/29, trời giữa 89/83/90, dải 198/152/144, lõi 251/218/198. Đo ảnh ra bằng đúng cách đó trước khi nói "giống mẫu".
+  Kiểu `natural` ("Màu thật") trong `milkyway.py` làm theo hướng này; ba kiểu nhuộm (Xám đá, Xanh lam, Ấm) bị chê là tối và xám.
+  Cùng ngày chủ dự án chê tiếp: "trời xanh tím quá, bỏ luật nền trời lạnh đi", "nhiều sao nhỏ gây rác", "giảm vùng black, nhiều
+  vùng black chết dữ liệu". Vậy với Milky Way: **không nhuộm trời lạnh** (luật nền xanh lạnh ở trên chỉ cho ảnh deep-sky), khử ám màu
+  lan rộng trên trời (`decast`), không cắt đen (`lift`), bớt sao nhỏ (`smin`), nền trời mịn (`quiet`). Đo 7 ảnh Milky Way trên APOD
+  2024-2026: trời giữa luôn có G thấp nhất hoặc gần trung tính (R≈B), không ảnh nào trời xanh lam đậm. Nhuộm "màu đêm" theo trung vị
+  vùng trời tối (`night`) dễ hỏng: nó lật ảnh sang hồng hoặc xanh ngọc, đừng bật lại. Bảng 3 tông trời (trung tính, hơi ấm, tím mận
+  nhẹ): chủ dự án chọn **trung tính** (2026-12-21).
 
 **Why:** chủ dự án nói từng ý khi chấm ảnh Orion và M31, rồi duyệt hai bản đó.
 
 **How to apply:** giá trị nằm trong `presets.py` (`COOL_SKY`, `nebula`, `galaxy`). Đổi preset là đổi gu, phải hỏi. Bản đã duyệt do gate canh, xem [[gate-va-cache]].
+
+**Ghép tiền cảnh vào trời đêm (2026-12-21):** chủ dự án chê bản ghép D4 vì núi xa sáng như ban ngày ("ban đêm mà núi sáng thế"). Khung tiền cảnh chụp giờ xanh phải hạ xuống mức đêm: đất, nhất là núi xa, luôn tối hơn trời ngay trên nó (đúng luật §5 của skill). Tự soi luật này trước khi gửi. Chủ dự án hỏi có nên tin Claude ở việc thẩm mỹ: Claude tự nhận mắt thẩm mỹ của mình chưa đáng tin, chủ dự án là người chấm.
+Kết quả (2026-12-21): chủ dự án dừng việc làm tay D4, chê thẩm mỹ của Claude. Từ đó trở đi, với việc chỉnh màu và độ sáng ảnh, Claude chỉ làm phần kỹ thuật và đưa bảng đánh số để chủ dự án chọn ngay từ đầu, không tự chọn một bản rồi gửi.
+- **Cập nhật 2026-12-22:** chủ dự án nói kiểu nền sáng và Thiên hà "có dùng đc đâu" và bảo bỏ chọn Kiểu ảnh. Giao diện chỉ còn Nền tối; đừng thêm lại nút chọn kiểu cho ảnh DSO.
