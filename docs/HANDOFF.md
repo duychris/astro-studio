@@ -2,6 +2,18 @@
 
 Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Trang giới thiệu studio.skyradar.vn (Claude, 2026-12-22, nhánh feat/portal, đã commit, chưa merge)
+
+- Nguồn: `site/public/` (HTML, CSS tĩnh, không có bước dựng). Phát bằng Cloudflare Worker `astro-studio-portal`, tách khỏi Pages project `radar`
+  của skyradar.vn; tên miền khai trong `site/wrangler.toml`. Đưa bản mới lên: chạy `npx wrangler deploy` trong `site/`.
+- Trang chỉ có giao diện tối (chủ ý, giống app). Ảnh trong `site/public/img` thu nhỏ từ `Pictures/AstroStudio/*/output`, không mang EXIF.
+  Ảnh giao diện chụp từ code 0.3.0 với bản sao dự án vệt sao.
+- VERIFIED: trang và mọi tệp trả 200 qua năm lượt kiểm (vài phút đầu sau lần đưa lên đầu tiên có lỗi 500, sau đó hết);
+  đã xem ảnh chụp ở 1440, 768, 390, 320 px.
+- Trang ghi "đang thử nghiệm, chưa mở tải" vì đưa bộ cài công khai cần chủ dự án đồng ý. Khi mở tải: bộ cài 176 MB vượt giới hạn 25 MB mỗi tệp
+  của Worker, phải để ở R2 hoặc GitHub Releases; phải mở mã nguồn cùng lúc (GPL).
+- PENDING: chủ dự án duyệt câu chữ và ảnh; bản tiếng Anh của trang chưa có.
+
 ## Bỏ Cosmic Clarity và StarNet2 khỏi app (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
 
 - Chủ dự án: "Làm xong thì bỏ Starnet và Cosmic Clarity ra khỏi app luôn", chọn mức mạnh (số 4). Khử nhiễu, làm nét: `astrostudio/detail.py`; tách sao:

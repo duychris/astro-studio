@@ -1,0 +1,14 @@
+# Trang giới thiệu Astro Studio: https://studio.skyradar.vn
+# Worker chỉ phát tệp tĩnh trong public/, tách hẳn khỏi Pages project `radar` của skyradar.vn.
+name = "astro-studio-portal"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "studio.skyradar.vn"
+custom_domain = true
+
+[assets]
+directory = "./public"
+not_found_handling = "404-page"

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-22 (Claude, trang giới thiệu)
+
+- Có trang giới thiệu app tại https://studio.skyradar.vn: ảnh mẫu, cách dùng, yêu cầu máy, hỏi đáp. Chưa có nút tải.
+
 ## 2026-12-22 (Claude, bỏ Cosmic Clarity và StarNet2)
 
 - Khử nhiễu và làm nét nay do Astro Studio tự làm, không cần AI hay model ngoài: khoảng một phút mỗi bước với ảnh 24 MP. Tinh vân được làm nét sau khi tách sao.

@@ -25,3 +25,5 @@ gate/shots/
 .env
 *.key
 *.pem
+
+.wrangler/
