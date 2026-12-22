@@ -251,8 +251,8 @@ def _test_stack_dwarf(check, tmp):
     _, cals_full, _, _ = run_case('full', {'calib_dir': str(c_full)})
     want_full = ('calibrate light -dark=../calib/dark_15s_g60_25C.fits -flat=../calib/master_flat_ir1.fits '
                  '-cc=dark 3 3 -cfa -equalize_cfa -debayer -prefix=pp_')
-    want_bias = ('calibrate light -bias=../calib/bias.fits -flat=../calib/master_flat_ir1.fits '
-                 '-cc=dark 3 3 -cfa -equalize_cfa -debayer -prefix=pp_')
+    want_bias = ('calibrate light -bias=../calib/bias.fits -flat=../calib/master_flat_ir1.fits '      # real Siril refuses -cc=dark here
+                 '-cfa -equalize_cfa -debayer -prefix=pp_')
     check('stack_dwarf: full calibration keeps exact Siril command',
           cals_full and cals_full[0] == want_full and stages._dwarf_cal_cmd(None, 1, True, True) == want_bias,
           cals_full[0] if cals_full else '')

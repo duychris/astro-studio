@@ -225,7 +225,7 @@ def _dwarf_cal_cmd(dk, ir, has_bias=True, has_flat=True):
         args.append('-bias=../calib/bias.fits')
     if has_flat:
         args.append(f'-flat=../calib/master_flat_ir{ir}.fits')
-    if dk or (has_bias and has_flat):
+    if dk:                                       # Siril refuses the whole command when there is no dark to look for hot pixels in
         args.append('-cc=dark 3 3')
     args.append('-cfa')
     if has_flat:

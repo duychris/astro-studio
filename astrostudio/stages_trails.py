@@ -253,7 +253,7 @@ def st_star_trails(ctx, p, art):
     ground = None
     try:                                                # only a look at the camera's own picture: without one the land keeps the sky's balance
         own = cv2.imdecode(np.frombuffer(camera.embedded_jpeg(files[0]), np.uint8), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
-        if abs(own.shape[1] / own.shape[0] - shape[1] / shape[0]) < .03:
+        if own is not None and abs(own.shape[1] / own.shape[0] - shape[1] / shape[0]) < .03:
             ground = trails.ground_balance(real(one) * np.array([1, green, 1], np.float32), (own[..., ::-1] / 255.) ** 2.2, sky, full)
     except (OSError, TypeError, ValueError, cv2.error):
         pass

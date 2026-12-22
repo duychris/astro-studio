@@ -288,12 +288,28 @@ def _test_open_align(check, tmp):
           unlinked and arrays_ok, f'unlinked={unlinked}, z_type={type(a.z).__name__}')
 
 
+def _test_no_stars(check):
+    """cloud from edge to edge: no star at all must read as 'none found', not end the run"""
+    from astrostudio import stages_milkyway, widesolve
+    y = np.linspace(.02, .2, 400, dtype=np.float32)[:, None] * np.ones((1, 600), np.float32)
+    try:
+        land = np.repeat(cv2.resize(y, (1200, 800))[..., None], 3, 2)
+        land[600:] = .001
+        got = (widesolve.detect(y * 65535).shape, stages_milkyway.solve_wide(y * 65535, {}, lambda *_: None)[0],
+               np.shape(stages_milkyway.land_line(y, land, 800, 1200)))
+        ok = got[0] == (0, 3) and got[1] is None and got[2] == (2, milkyway.COLS)
+    except ValueError as e:
+        got, ok = str(e), False
+    check('a sky with no stars goes on without them', ok, got)
+
+
 def run(check):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         tmp = Path(d)
         _test_scan_camera(check, tmp)
         _test_rebuild_land(check, tmp)
         _test_open_align(check, tmp)
+        _test_no_stars(check)
 
 
 if __name__ == '__main__':
