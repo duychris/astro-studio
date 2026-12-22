@@ -147,6 +147,25 @@ def find_frames(folder, max_depth=2):
     return out
 
 
+def _looks_flat(files):
+    """Sample up to 3 frames (first, middle, last) via embedded JPEG; False if a readable one is not a flat."""
+    import cv2
+    import numpy as np
+
+    from . import trails
+    for i in sorted({0, len(files) // 2, len(files) - 1}):
+        try:
+            jpg = embedded_jpeg(files[i])
+            if not jpg:
+                continue
+            img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_REDUCED_COLOR_4)
+            if img is not None and not trails.is_flat((img[..., ::-1].astype(np.float32) / 255.0) ** 2.2):
+                return False
+        except (OSError, TypeError, ValueError, cv2.error):
+            continue
+    return True
+
+
 def scan_camera(folder, skip=()):
     """Group camera frames by (folder, role guess, camera, exposure, ISO).
     Frames with no name hint: the most common exposure is the light; others guessed by exposure
@@ -168,6 +187,7 @@ def scan_camera(folder, skip=()):
     light_exp = next((g['exp'] for g in named if g['role'] == 'light'), None)
     if light_exp is None and rows:
         light_exp = max(rows, key=lambda g: (len(g['files']) * (g['exp'] >= 1), g['exp']))['exp']
+    guessed_flats = []
     for g in rows:
         if g['role']:
             continue
@@ -175,8 +195,13 @@ def scan_camera(folder, skip=()):
             g['role'] = 'bias'
         elif g['exp'] and g['exp'] < 1 and (light_exp or 0) >= 2:
             g['role'] = 'flat'
+            guessed_flats.append(g)
         else:
             g['role'] = 'light'
+    light_folders = {g['folder'] for g in rows if g['role'] == 'light'}
+    for g in guessed_flats:
+        if g['folder'] in light_folders and not _looks_flat(g['files']):
+            g['role'] = 'skip'
     for g in rows:
         g['n'] = len(g['files'])
     return rows

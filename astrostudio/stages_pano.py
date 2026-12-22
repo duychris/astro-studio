@@ -256,12 +256,12 @@ def even_picture(a):
 def open_align(folder):
     """What pano_align wrote -> everything the layout needs, without the frames themselves. Fast: the app calls it too."""
     d = json.loads((Path(folder) / 'align.json').read_text(encoding='utf-8'))
-    z = np.load(Path(folder) / 'align.npz')
+    with np.load(Path(folder) / 'align.npz') as f:
+        z = {k: f[k] for k in f.files}
     cg = Grid.__new__(Grid)
     cg.az0, cg.alt1, cg.step, cg.W, cg.H = d['grid']
-    a = SimpleNamespace(cg=cg, covered=z['covered'], picture=z['picture'], H=z['H'], scene=d['scene'], native=rad(d['native']),
-                        data=d, z=z)
-    return a
+    return SimpleNamespace(cg=cg, covered=z['covered'], picture=z['picture'], H=z['H'], scene=d['scene'], native=rad(d['native']),
+                           data=d, z=z)
 
 
 @stage('pano_align', version=1)
@@ -279,7 +279,8 @@ def st_pano_align(ctx, p, art):
     lay, cg = a.lay, a.cg
     c = np.mean([a.H @ f.R_ground(a.t_ref) @ [0, 0, 1.0] for f in a.good], 0)
     top = deg(cg.alt1) - np.nonzero(a.covered.any(1))[0][0] * deg(cg.step)
-    np.savez(ctx.work / 'align.npz', covered=a.covered, picture=_picture(a), H=a.H, coef=a.coef, hot=a.hot, alt_line=lay.alt_line,
+    pic = _picture(a)
+    np.savez(ctx.work / 'align.npz', covered=a.covered, picture=pic, H=a.H, coef=a.coef, hot=a.hot, alt_line=lay.alt_line,
              feather=lay.feather, alt_land=lay.alt_land, near=lay.near,
              **{f'strip{i}_{k}': v for i, s in enumerate(lay.strips) for k, v in zip('lr', s[1:])})
     info = _frame_rows(a)
@@ -288,7 +289,7 @@ def st_pano_align(ctx, p, art):
          'sat': float(a.sat), 'scene': {'centre': [float(v) for v in c], 'top': float(top)}, 'spread_deg': round(2 * a.spread, 1),
          'frames': [{**{k: getattr(f, k) for k in FRAME_KEYS}, 'file': f.file} for f in a.frames],
          'strips': [s[0].name for s in lay.strips], 'rgb_cam': None if a.rgb_cam is None else a.rgb_cam.tolist()}, ensure_ascii=False, default=float), encoding='utf-8')
-    cv2.imencode('.jpg', np.load(ctx.work / 'align.npz')['picture'][..., ::-1])[1].tofile(str(ctx.work / 'preview.jpg'))
+    cv2.imencode('.jpg', pic[..., ::-1])[1].tofile(str(ctx.work / 'preview.jpg'))
     pct(63, '')
     return {'pano': str(ctx.work / 'align.json'), 'pano_info': info,
             'meta': {**art.get('meta', {}), 'camera': a.cam, 'focal': a.focal, 'pixelsize': a.pix}}

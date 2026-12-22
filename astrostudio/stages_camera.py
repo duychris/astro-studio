@@ -13,6 +13,7 @@ import numpy as np
 from astropy.io import fits
 
 from . import badframes, camera
+from .siril import SirilError
 from .stages import _chunk, _link_or_copy, stage
 
 ROLE_KEYS = ('lights', 'darks', 'flats', 'bias', 'darkflats')
@@ -62,6 +63,36 @@ def _one_frame(src, out):
         hdr.remove(k, ignore_missing=True)
     hdr['STACKCNT'] = 1
     fits.writeto(out, a.astype(np.float32) / (65535 if whole else 1), hdr, overwrite=True)
+
+
+def _land_how(land_mean):
+    # land_mean: a plain mean, like Sequator's frozen ground; clouds drift from frame to frame and a rejection cuts them
+    # into blotches with rainbow edges
+    return 'rej none -nonorm' if land_mean else 'rej 3 3 -norm=addscale'
+
+
+def _rebuild_land(siril, d, frames, good, out, land_mean=False):
+    """Rebuild a batch's land stack from only the aligned frames `good`, before source frames are unlinked.
+    Uses a fresh 1-based contiguous sequence without any stale .seq file. Returns True when rebuilt."""
+    if len(good) >= len(frames) or len(good) < 2:
+        return False
+    sub = Path(d) / 'land_good'
+    shutil.rmtree(sub, ignore_errors=True)
+    sub.mkdir()
+    try:
+        for n_, i in enumerate(good, 1):
+            _link_or_copy(frames[i], sub / f'land_{n_:05d}.fits')
+        siril.run(sub, [f'stack land {_land_how(land_mean)} -output_norm -32b -out=land_out'],
+                  bits=16, name='land_good.ssf')
+        built = sub / 'land_out.fits'
+        if not built.exists():
+            return False
+        built.replace(Path(out))
+        return True
+    except SirilError:                           # the land made from every frame is still there: better than no picture
+        return False
+    finally:
+        shutil.rmtree(sub, ignore_errors=True)
 
 
 def _same_batches(ctx, lights, size, land):
@@ -253,9 +284,7 @@ def st_stack_camera(ctx, p, art):
         if not p.get('land'):
             return []
         out = ctx.work / f'land_cam_{j:02d}.fits'
-        # land_mean: a plain mean, like Sequator's frozen ground; clouds drift from frame to frame and a rejection cuts them
-        # into blotches with rainbow edges
-        how = 'rej none -nonorm' if p.get('land_mean') else 'rej 3 3 -norm=addscale'
+        how = _land_how(p.get('land_mean'))
         ctx.siril.run(d, [f'stack {seq} {how} -output_norm -32b -out=../{out.stem}'], bits=16, name='land.ssf')
         if p.get('lens_align'):                  # own alignment needs the land's outline only, or nothing when it is not found
             return []
@@ -367,10 +396,12 @@ def st_stack_camera(ctx, p, art):
         ctx.log(f'   căn sao có bù méo ống kính: {len(good)}/{len(files)} ảnh khớp; ' +
                 (f'bỏ {", ".join(files[i].name for i in range(len(files)) if not maps[i])}' if len(good) < len(files)
                  else f'ảnh đầu {note[0]} điểm ảnh, ảnh cuối {note[-1]}'))
+        if len(good) < len(files) and land_file.exists() and _rebuild_land(ctx.siril, d, frames, good, land_file, p.get('land_mean')):
+            ctx.log(f'   dựng lại ảnh mặt đất từ {len(good)} ảnh khớp sao')
         hot = None
         if not m_dark and land_file.exists():
             ends = min(good, key=lambda i: t[i]), max(good, key=lambda i: t[i])
-            hot = lens.hot_points(fits.getdata(land_file), maps[ends[0]], maps[ends[1]], land)
+            hot = lens.hot_points(fits.getdata(land_file, memmap=False), maps[ends[0]], maps[ends[1]], land)
             ctx.log(f'   xoá {cv2.connectedComponents(hot.astype(np.uint8))[0] - 1} điểm nóng đứng yên trên nền trời')
         for n_, i in enumerate(good, 1):
             with fits.open(frames[i], memmap=False) as hl:

@@ -1,7 +1,9 @@
 """Offscreen check of the region sliders ('mw_layers'). Usage (from the repo root), on a COPY of a project run up to 'starnet':
   python gate/gui_regions.py <project> <out dir>"""
+from collections import deque
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 os.environ['ASTRO_LANG'] = 'vi'           # the checks read Vietnamese text, whatever the owner's app is set to
@@ -35,14 +37,27 @@ def pump(sec, until=lambda: False):
 def drawn(fn):
     """do something, wait for the picture that follows"""
     seen, prev = [], w.preview.prev
-    if not hasattr(prev, 'asked'):                          # note what each picture was made from: on a busy computer one takes seconds
-        plain_render, prev.asked = prev.render, []
+    if not hasattr(prev, '_rendered'):                      # pair each picture with its own params across threads
+        plain_render, prev._rendered, prev._lock = prev.render, deque(), threading.Lock()
 
         def render(p, view='final'):
-            prev.asked.append((dict(p), view))
-            return plain_render(p, view)
+            params = dict(p)
+            out = plain_render(p, view)
+            with prev._lock:
+                prev._rendered.append((id(out[0]), out[0], params, view))
+                while len(prev._rendered) > 8:
+                    prev._rendered.popleft()
+            return out
         prev.render = render
-    on = lambda a, view, ms: seen.append((dict(prev.asked[-1][0]), a, view))  # noqa: E731
+
+    def on(a, view, ms):
+        with prev._lock:
+            for i, (aid, _, params, _) in enumerate(prev._rendered):
+                if aid == id(a):
+                    for _ in range(i + 1):
+                        prev._rendered.popleft()
+                    seen.append((params, a, view))
+                    return
     w.preview.ready.connect(on)
     fn()
     pump(30, lambda: seen and not w._debounce.isActive() and not w.preview._ev.is_set() and
