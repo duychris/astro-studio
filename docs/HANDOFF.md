@@ -2,6 +2,14 @@
 
 Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Dải Ngân Hà: ghép nhiều mẻ có mặt đất (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
+
+- Lỗi: ổ C còn khoảng 20 GB nên 36 ảnh D4 bị chia 2 mẻ; đường nhiều mẻ không che đất nên chỉ canh được 3/19 ảnh, Siril thoát 1. Đã sửa
+  trong `stages_camera.py` (`land_stack`, `hide_land`, `_same_batches`).
+- Bộ D4: từ CHI_6365 giá máy bị xoay sang khung khác. Chỉ dùng 6335-6364. Dự án của chủ: `Pictures/AstroStudio/D4`, 30 ảnh.
+- VERIFIED: 30 ảnh D4 chạy trọn từ NEF (7 phút, một mẻ); chia hai mẻ canh đủ 15/15 và 15/15, hai mẻ lệch 0,1-0,6 px, riêng rìa trái 2 px. Gate 87 mục đạt, M31 và Orion lệch 0.
+- PENDING: app chưa tự phát hiện ảnh lệch khung; ảnh đó bị loại khỏi bản ghép trời nhưng vẫn lọt vào bản ghép đất.
+
 ## Dải Ngân Hà: chạy bộ D600, thanh màu kiểu Siril (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
 
 Chạy từ NEF hai bộ D600 (`d600a lc` 6 ảnh, `D600` 11 ảnh, 20 mm, không dark/flat). Lỗi lộ ra và đã sửa:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-22 (Claude, Dải Ngân Hà: sửa lỗi ghép khi ổ đĩa gần đầy)
+
+- Bộ có mặt đất mà phải chia mẻ (ổ ít chỗ trống) không còn hỏng ở bước ghép: đất được che khi canh sao ở mọi mẻ, như khi chạy một mẻ.
+  App chạy một mẻ khi còn đủ chỗ. Thiếu ảnh canh được sao thì nhật ký báo, dưới 3 ảnh thì dừng với lời giải thích.
+- Chạy tiếp sau khi hỏng không còn lấy nhầm bản ghép của một phần làm bản ghép của cả bộ. Thư mục tạm của lượt hỏng được dọn trước.
+- Cột không tìm được đường chân trời lấy theo cột bên cạnh, nên đất ở đó cũng được che khi canh sao.
+
 ## 2026-12-22 (Claude, Dải Ngân Hà: thanh màu theo dải, sửa lỗi bộ D600)
 
 - Ngân Hà, Nền trời và Mặt đất có thanh bão hoà theo dải màu, học từ Color Saturation của Siril: chọn tất cả hoặc một trong sáu dải màu.

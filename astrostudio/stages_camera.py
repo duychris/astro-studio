@@ -3,6 +3,7 @@
 Masters are built first. Lights are converted, calibrated, registered and stacked; large sets run in
 batches registered onto one shared reference frame (bounded disk use), then `combine` merges them.
 Recipe follows the case matrix in the astro skill (references/stacking.md)."""
+import json
 import shutil
 from pathlib import Path
 
@@ -49,6 +50,22 @@ def _clean(d, *patterns):
     for pat in patterns:
         for f in list(d.glob(pat)):
             f.unlink()
+
+
+def _same_batches(ctx, lights, size, land):
+    """Free disk decides the batch size, so a run that resumes could cut the frames differently and take the stack of a
+    part for the stack of all. The cut is written down: kept while it still fits, else what it made is thrown away."""
+    note = ctx.work / 'batches.json'
+    key = {'lights': [str(f) for f in lights], 'land_hidden': land}
+    try:
+        old = json.loads(note.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        old = {}
+    if {k: old.get(k) for k in key} == key and old.get('size', 0) <= size:
+        return old['size']
+    _clean(ctx.work, 'stk_cam_*.fits', 'land_cam*.fits', 'ref.fits')
+    note.write_text(json.dumps({**key, 'size': size}), encoding='utf-8')
+    return size
 
 
 @stage('stack_camera', version=2)
@@ -141,9 +158,14 @@ def st_stack_camera(ctx, p, art):
     filt = p.get('stack_filter', '' if n < 15 else '-filter-wfwhm=90% -filter-round=90%')
 
     # batch size from free disk: a 16-bit debayered frame is ~5-6x the raw file
+    for old in [*ctx.work.glob('b_cam_*'), ctx.work / 'refpick']:         # left by a run that was stopped or failed
+        shutil.rmtree(old, ignore_errors=True)
     est = lights[0].stat().st_size * (6 if lights[0].suffix.lower() in camera.RAW_EXT else 3)
     free = shutil.disk_usage(ctx.work).free
     size = int(p.get('batch_size') or max(15, int(free * 0.45 / (2.5 * est))))
+    if p.get('land') and not p.get('batch_size') and n * 3 * est <= .7 * free:
+        size = max(size, n)                  # with land in the frame one batch is best: it needs three copies of each frame
+    size = _same_batches(ctx, lights, size, bool(p.get('land')))
     batches = _chunk(lights, size)
     ctx.log(f'   {cam or "camera"}: {n} lights, {len(batches)} batch(es) of up to {size}; '
             f'darks {len(cal["darks"])}, flats {len(cal["flats"])}, bias {len(cal["bias"])}, '
@@ -161,7 +183,7 @@ def st_stack_camera(ctx, p, art):
         _clean(d, 'light_*', 'c_light_*', 'cc_c_light_*')
         return seq
 
-    def land_stack(d, seq, j, hide=False):
+    def land_stack(d, seq, j, ref=None):
         """a fixed tripod: the same frames stacked without following the stars keep the land sharp; then the land is
         hidden in every frame, so that lamps on the ground, which do not move, are not taken for stars when they are aligned"""
         if not p.get('land'):
@@ -171,9 +193,9 @@ def st_stack_camera(ctx, p, art):
         # into blotches with rainbow edges
         how = 'rej none -nonorm' if p.get('land_mean') else 'rej 3 3 -norm=addscale'
         ctx.siril.run(d, [f'stack {seq} {how} -output_norm -32b -out=../{out.stem}'], bits=16, name='land.ssf')
-        return hide_land(d, seq, out) if hide and out.exists() else []
+        return hide_land(d, seq, out, ref) if out.exists() else []
 
-    def hide_land(d, seq, land_file):
+    def hide_land(d, seq, land_file, ref=None):
         from scipy.spatial import cKDTree
 
         from . import milkyway
@@ -193,7 +215,12 @@ def st_stack_camera(ctx, p, art):
         env = milkyway.star_floor(moving, w, h, slack=0)
         if env is not None:                       # hide too much rather than too little: what is hidden only loses stars
             row = np.minimum(row, env)
-        x = np.interp(np.arange(w), np.arange(milkyway.COLS) * w / milkyway.COLS, row * h)
+        known = np.flatnonzero(np.isfinite(row))
+        if not len(known):
+            ctx.log('   ! không tách được đất trước khi căn sao')
+            return []
+        # a column where the line was not found takes it from its neighbours, else its land would stay in view
+        x = np.interp(np.arange(w), known * w / milkyway.COLS, row[known] * h)
         lift = max(3, int(.012 * h))
         land = np.flipud(np.arange(h)[:, None] > x[None] - lift)                 # FITS rows bottom-up
         if land.mean() > .7:
@@ -210,6 +237,15 @@ def st_stack_camera(ctx, p, art):
             for c in range(x3.shape[0] if x3.ndim == 3 else 0):
                 x3[c][land] = np.median(x3[c][~land])
             fits.writeto(f, x3, hdr, overwrite=True)
+        if ref:                                  # the shared reference takes slot 1, its land hidden like the others'
+            first = d / f'{seq}_00001.fits'
+            shutil.copyfile(ref, keep / first.name)
+            with fits.open(ref, memmap=False) as hl:
+                hdr, x3 = hl[0].header.copy(), np.array(hl[0].data)
+            for c in range(x3.shape[0]):
+                x3[c][land] = np.median(x3[c][~land])
+            fits.writeto(first, x3, hdr, overwrite=True)
+            saved.append(keep / first.name)
         ctx.log(f'   đất che {100 * land.mean():.0f} % khung khi đo phép căn sao (đèn dưới đất không bị tưởng là sao)')
         return saved
 
@@ -219,7 +255,7 @@ def st_stack_camera(ctx, p, art):
         if not out.exists():
             d = ctx.work / 'b_cam_01'
             seq = prepare(d, lights, 1)
-            saved = land_stack(d, seq, 1, hide=True)
+            saved = land_stack(d, seq, 1)
             ctx.siril.run(d, [f'register {seq} -2pass'], bits=16, name='register.ssf')
             for f in saved:                          # the alignment was measured on frames without land; it moves the real ones
                 f.replace(d / f.name)
@@ -248,10 +284,22 @@ def st_stack_camera(ctx, p, art):
                 ctx.log(f'   batch {j}/{len(batches)}: {len(files)} frames')
                 d = ctx.work / f'b_cam_{j:02d}'
                 seq = prepare(d, files, 2)                       # slot 1 = the shared reference
-                land_stack(d, seq, j)                    # one batch at a time is aligned in one pass: the land is not hidden
-                shutil.copyfile(ref, d / f'{seq}_00001.fits')
+                saved = land_stack(d, seq, j, ref)
                 (d / f'{seq}_.seq').unlink(missing_ok=True)
-                ctx.siril.run(d, [f'setref {seq} 1', f'register {seq} -interp=lanczos4'], bits=16, name='register.ssf')
+                if saved:                    # measured without the land, then applied to the real frames, onto the reference
+                    ctx.siril.run(d, [f'setref {seq} 1', f'register {seq} -2pass'], bits=16, name='register.ssf')
+                    for f in saved:
+                        f.replace(d / f.name)
+                    ctx.siril.run(d, [f'setref {seq} 1', f'seqapplyreg {seq} -interp=lanczos4'], bits=16, name='applyreg.ssf')
+                else:
+                    shutil.copyfile(ref, d / f'{seq}_00001.fits')
+                    ctx.siril.run(d, [f'setref {seq} 1', f'register {seq} -interp=lanczos4'], bits=16, name='register.ssf')
+                got = len(list(d.glob(f'r_{seq}_*.fits'))) - 1
+                if got < len(files):
+                    ctx.log(f'   ! mẻ {j}: chỉ canh sao được {got}/{len(files)} ảnh')
+                if got < 3:
+                    raise RuntimeError(f'mẻ {j} chỉ canh sao được {max(got, 0)}/{len(files)} ảnh. Dọn thêm chỗ trống trên ổ đĩa '
+                                       'để ghép một mẻ, hoặc bỏ bớt ảnh mây, ảnh rung')
                 _clean(d, f'{seq}_*')
                 ctx.siril.run(d, [f'unselect r_{seq} 1 1',
                                   f'stack r_{seq} {rej} -output_norm -32b -filter-included {filt}'

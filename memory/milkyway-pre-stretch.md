@@ -26,4 +26,6 @@ Chủ dự án nhắc lại cùng ngày, khi Claude lại đi chỉnh cho đẹp
 - Chủ dự án muốn thanh màu học theo Color Saturation của Siril (2026-12-22). Số đo từ `satu`: dải 346-20, 20-60, 60-200, 170-200, 200-280, 280-346 độ; nhân (1 + amount); ngưỡng = hệ số x (trung vị + sigma); cả hai đều cắt cứng. App làm mềm.
 - Ha thật có phần sáng dư ngả hồng (lam ≥ lục); ánh sao bị bụi làm đỏ thì hụt lam. Kiểm Ha bằng toạ độ tinh vân, đừng chỉ nhìn mặt nạ.
 - Viền chân trời: đừng làm mềm mặt nạ, hãy tính phần ánh trời ở từng điểm (`_share`). Mức đất phải lấy sâu dưới vùng nhoè, không thì tính thiếu.
+- Bộ D4: CHI_6365-6370 khác khung (giá máy bị xoay), chỉ dùng 6335-6364 với dark 6437-6468, 14 mm.
+- Thử bước ghép thì thử cả một mẻ lẫn nhiều mẻ (`batch_size`): số mẻ tuỳ chỗ trống trên ổ đĩa, nên máy đầy ổ mới lộ lỗi.
 - Liên quan: [[gu-anh-cua-chu-du-an]], [[go-nen-tu-viet]], [[gate-va-cache]].

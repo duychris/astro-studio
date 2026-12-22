@@ -12,6 +12,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -467,6 +468,14 @@ def camera_landscape(tmp):
     img[:, :25, 150:600:40] = .01                                            # blurred twigs touching the top
     dd = stages._edge_depth(img, np.ones((H, W), bool))
     check('a tree at the edge is not taken for a thin stack border', dd[50:-50, 60:-50].min() > .65, f'{dd[50:-50, 60:-50].min():.2f}')
+    ctx, seen = SimpleNamespace(work=tmp / 'cut'), []
+    ctx.work.mkdir()
+    for size, land in ((30, True), (35, True), (18, True), (18, False)):   # free disk, and so the cut, differs between runs
+        got = stages.stages_camera._same_batches(ctx, ['a', 'b'], size, land)
+        seen.append((got, (ctx.work / 'stk_cam_01.fits').exists()))
+        (ctx.work / 'stk_cam_01.fits').write_bytes(b'x')
+    check('a run that resumes never takes a part for the whole stack',
+          seen == [(30, False), (30, True), (18, False), (18, False)], str(seen))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     check('camera RAW as a Milky Way landscape', [s['stage'] for s in pl] == ['stack_camera', 'combine', 'mw_split', 'starnet', 'mw_layers', 'export'])
 
