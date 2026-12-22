@@ -2,6 +2,35 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## LỆNH CHO GEMINI: đợt 2, 3, 4 (Claude viết theo lời chủ dự án, 2026-12-23)
+
+Chủ dự án: "Làm tiếp đến cuối rồi duyệt 1 thể". Mỗi lần chạy chỉ làm **đúng một đợt** được gọi tên trong câu lệnh, rồi dừng cho Claude rà. Cùng nhánh
+`feat/giao-dien-dot1`, cùng worktree. Mục "Cách chạy lệnh" của đợt 1 bên dưới vẫn áp dụng (thêm `git mv <từ> <đến>`).
+
+**Luật chung**
+- Không đổi kết quả ảnh mặc định, không tăng `version` bước nào, không làm dự án cũ phải chạy lại. Tham số mới chỉ ghi vào `project.json` khi khác mặc định.
+- Dự án mẫu (bản sao): `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/du-an/m42`, `/pano`, `/vetsao`. Không mở, không ghi gì trong `Pictures` hay `SynologyDrive`. Ổ C còn ít: script tự xoá thư mục tạm của nó.
+- Script kiểm giao diện mới đặt tên `gate/gui_dot2.py`, `gui_dot3.py`, `gui_dot4.py`, chạy offscreen, thay `MainWindow.start_run` bằng hàm giả, thay QSettings để không đụng cài đặt thật.
+- Chữ mới qua `tr()` + `gui/en.py`. Xem ảnh chụp vi/en ở 1440×900 và 1100×680. Cuối đợt: `run_gate.py`, `i18n_check.py`, mọi `gate/gui_*.py` chạy được với bản sao đều đạt.
+- Cập nhật AGENTS.md (bảng file) khi thêm file, CHANGELOG, design-v0.2, và ghi kết quả dưới mục này. Không push, không gộp, không dựng bộ cài.
+
+**Đợt 2. Tách `astrostudio/gui/app.py` (chỉ di chuyển code, không đổi hành vi, không đổi giao diện)**
+- Tách theo trang thành các mixin của `MainWindow` (gợi ý: `gui/pages/project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`) và phần dùng chung `gui/common.py`. `app.py` giữ cửa sổ, menu, thanh bước, `main`. Mỗi file mới dưới khoảng 1.000 dòng.
+- Mọi tên mà `gate/`, `cli.py`, `setup/` đang lấy từ `astrostudio.gui.app` phải còn lấy được từ đó.
+- **Bẫy:** các gate gán đè tên trong module `app` (`A.QSettings = …`, `A.remember_project = …` và các tên khác). Sau khi tách, gán đè đó vẫn phải có tác dụng ở mọi trang, nếu không gate sẽ ghi vào cài đặt và dự án thật. Liệt kê các tên bị gán đè và viết kiểm chứng trong `gui_dot2.py`.
+- Bộ cài phải gom được thư mục mới: xem `setup/` và `gate/portable.py`.
+- Chụp lại đúng các màn của đợt 1, so từng pixel với ảnh chụp trước khi tách (chụp trước khi sửa); phải giống hệt, trừ số thời gian.
+
+**Đợt 3. Trang Xuất ảnh, trang Dự án, các mục nhỏ**
+1. *Xuất ảnh*: chọn thư mục đích; tích chọn định dạng (TIF 16-bit, JPG gốc, JPG web); cỡ cạnh dài cho JPG web (2048 / 4096 / gốc); ước tính dung lượng. Mặc định cho ra đúng ba file như hiện nay, từng byte. Không ghi đè file của người dùng ngoài những file app tự xuất. EXIF: chỉ giữ khi có nguồn thật (máy, ống, phơi, ISO), không chép GPS; làm không chắc thì bỏ và ghi PENDING.
+2. *Dự án*: danh sách Gần đây có ảnh nhỏ, loại dự án, dung lượng (đo ở luồng nền, không làm treo cửa sổ).
+3. *Dọn tệp trung gian*: chỉ xoá trong thư mục cache của chính dự án đang mở, có hỏi lại, nói rõ xoá bao nhiêu GB và hậu quả. Giữ ảnh gốc, ảnh đã xuất, bản stack, và **mọi file trang Hoàn thiện, Kiểm tra khung và Xuất ảnh cần**. Dọn xong mở lại dự án vẫn kéo thanh trượt và xuất được mà không phải chạy lại. Không chạy được khi dự án đang chạy. Không bảo đảm được các điều này thì không làm, ghi lý do.
+4. *Nhỏ*: thanh bước thu về cột icon (`Ctrl+B`, tên bước hiện khi rê chuột); menu Ngôn ngữ vào trong menu Xem; dòng nhật ký rút gọn dễ đọc thay cho `== finished in 2041.2s`; chú thích dưới ảnh có dấu `…` khi thiếu chỗ; trang Hoàn thiện của Vệt sao chia nhóm bằng hàng nút chọn thay vì một cột dài.
+
+**Đợt 4. Cắt trên ảnh, trang Nhập ảnh**
+1. *Cắt*: nút `Cắt` trên thanh dưới ảnh ở trang Hoàn thiện: kéo khung, tám tay nắm, tỉ lệ tự do / gốc / 1:1 / 3:2 / 4:5 / 16:9, `Áp dụng`, `Huỷ`, hoàn tác được. Lưu thành tham số tuỳ chọn `crop` (phần của mỗi cạnh) của bước `export`, mặc định không có; áp cho mọi file xuất và bản xem trước. Bước `crop` cũ của DSO giữ nguyên, hai thứ cộng dồn đúng.
+2. *Nhập ảnh*: thay hai chế độ và các ô tích ẩn hiện bằng bốn mục tiêu: **Deep-sky**, **Ngân Hà & Pano**, **Vệt sao**, **Ảnh đã stack**. Chọn thư mục là tự quét; app tự đoán mục tiêu, người dùng đổi được; có nút `Chọn…` cho nơi lưu dự án. Không mất khả năng nào đang có: kéo thả, mosaic, ảnh hỏng, vai trò từng nhóm, thêm stack nhiều máy. Dự án tạo ra phải giống hệt chuỗi bước và tham số của cách cũ với cùng dữ liệu (kiểm bằng script). **Để riêng một commit** vì chủ dự án có thể không lấy; nó thay quyết định trong `memory/nhap-hai-che-do.md`, đừng sửa thẻ đó trước khi được duyệt.
+
 ## LỆNH CHO GEMINI: nâng giao diện đợt 1 (Claude viết theo lời chủ dự án, 2026-12-23)
 
 ## Sửa lỗi engine qua đêm (Claude + Gemini, 2026-12-23, đã gộp vào `feat/mw-mau-that` theo lời chủ dự án, chưa push, chưa vào `main`)
