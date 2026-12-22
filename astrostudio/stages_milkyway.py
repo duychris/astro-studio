@@ -1,13 +1,14 @@
 """One picture of the Milky Way above a landscape, opened as a file (milkyway.py does the picture work).
 
 'mw_split'  finds the skyline and the plane of the Milky Way, sets black level and white balance
-'mw_finish' develops sky and land in one of the looks"""
+'mw_layers' puts the clean file under one curve; its sliders edit each region (mwlayers.py), new projects use it
+'mw_finish' develops sky and land in one of the looks (older projects)"""
 import json
 
 import cv2
 import numpy as np
 
-from . import milkyway, nightscape
+from . import milkyway, mwlayers, nightscape
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .pano import star_white_balance
 from .stages import _need, stage
@@ -227,8 +228,17 @@ def load_inputs(linear, starless, mask, info):
 
 @stage('mw_finish', version=1)
 def st_mw_finish(ctx, p, art):
-    rgb, sl, m, sol, flat = load_inputs(*(_need(art, k, 'mw_finish') for k in ('linear', 'starless', 'sky_mask', 'sky_info')))
-    final = milkyway.finish(rgb, sl, m, sol, p, ctx.log, flat)
+    return _finish(ctx, p, art, 'mw_finish', milkyway.finish)
+
+
+@stage('mw_layers', version=1)
+def st_mw_layers(ctx, p, art):
+    return _finish(ctx, p, art, 'mw_layers', mwlayers.finish)
+
+
+def _finish(ctx, p, art, name, make):
+    rgb, sl, m, sol, flat = load_inputs(*(_need(art, k, name) for k in ('linear', 'starless', 'sky_mask', 'sky_info')))
+    final = make(rgb, sl, m, sol, p, ctx.log, flat)
     out = ctx.work / 'finish.tif'
     write_tif16(out, final)
     write_jpg(ctx.work / 'preview.jpg', final, 90, 1600)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-22 (Claude, Dải Ngân Hà: ảnh gốc trung tính, thanh trượt theo vùng)
+
+- Dự án Dải Ngân Hà mới mở ra ảnh trung tính, giống file Sequator: một đường cong sáng chung cho trời và đất, không tô màu, không khử nhiễu.
+- Trang Hoàn thiện chia theo vùng: Ngân Hà, Ha, Nền trời, Sao, Mặt đất, và Cả ảnh. Chọn vùng nào thì chỉ hiện thanh của vùng đó; dấu chấm
+  báo vùng đã chỉnh. Có ô làm tối các vùng khác để nhìn rõ vùng đang sửa.
+- Dự án cũ giữ nguyên bốn kiểu ảnh và ảnh của chúng.
+
 ## 2026-12-22 (Claude, Dải Ngân Hà: chạy được trọn chuỗi, ảnh cuối không còn đen góc)
 
 - Sửa lỗi bước tách trời/đất (`mw_split`) không chạy được với mọi dự án Dải Ngân Hà, do commit cùng ngày.

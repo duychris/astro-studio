@@ -2,6 +2,24 @@
 
 Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Dải Ngân Hà: ảnh gốc trung tính, thanh trượt theo vùng (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
+
+Chủ dự án chốt: mặc định là ảnh trung tính như Sequator, người dùng tự sửa từng vùng. Bước mới `mw_layers` (`mwlayers.py`) thay `mw_finish`
+trong bộ mẫu dự án mới. Trang Hoàn thiện có nút chọn vùng: Ảnh, Ngân Hà, Ha, Nền, Sao, Đất; ô "Làm tối các vùng khác" để nhìn vùng đang chỉnh.
+Phần dưới (đất chung đường cong với trời ở kiểu "Màu thật") nay chỉ chạy với dự án `mw_finish` có `flatten`.
+
+VERIFIED:
+- D4 đặt cạnh Sequator v3 cùng cách xem: cùng độ sáng, trời của app xám trung tính (Sequator ám xanh lá), biển mây không vỡ mảng.
+- 25 thanh trong giao diện (`gate/gui_regions.py`, offscreen, D4): đúng nhóm, đổi ảnh, hoàn tác về 0. Hai thanh Ha không đổi gì vì D4 không có Ha;
+  app hiện dòng báo. Đã xem ảnh chụp ở 1440x900 và 1100x640.
+- Gate 79 mục đạt; có mục canh "mọi thanh ở 0 = file qua một đường cong" và "thanh của trời không đụng đất, và ngược lại".
+
+PENDING:
+- Chủ dự án chưa dùng thử trong app. App chỉ có giao diện tối nên chưa xem bản sáng.
+- Ha chỉ mới thử trên cảnh giả. Cần một bộ Dải Ngân Hà từ máy đã độ (astro mod), ví dụ D600.
+- Kéo mạnh nền trời hoặc mặt đất (từ 1 EV) thì lộ đường chân trời ở chỗ núi xa mờ vào sương (giữa ảnh D4) và chỗ núi xa bên phải bị tính là trời.
+- Đất kéo sáng nhiều thì lộ ám tím, xanh lá trong vùng tối của D4.
+
 ## Dải Ngân Hà: chạy trọn từ NEF tới ảnh cuối (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
 
 Commit d934541 để `@stage('mw_split')` nằm nhầm trên `white_lamps`: mọi dự án Dải Ngân Hà dừng ở bước đó mà gate vẫn đạt. Đã sửa.
@@ -16,8 +34,6 @@ VERIFIED:
   Mục mới chạy thật bước `mw_split`; thử lại lỗi cũ thì mục đó trượt đúng.
 
 PENDING:
-- Chủ dự án chọn số trong bảng 4 mức sáng (1 = mặc định; 2: trời -0,7 EV; 3: -1,2 EV, dải 160; 4: như 3, tương phản 30, bão hoà 20),
-  rồi lấy số đó làm mặc định.
 - Còn sót: hai góc trên tối, đường tối mảnh trên sống núi xa bên phải, ám tím ở sườn núi cạnh thị trấn, vệt mây xanh bên phải,
   lõi ở 100 % hơi bệt như vẽ do khử nhiễu.
 - Dự án không có cờ `flat` vẫn bị bước tự đo bù ngược thanh Độ sáng bầu trời ở kiểu Màu thật. Chưa sửa, vì sửa là đổi ảnh của dự án cũ.

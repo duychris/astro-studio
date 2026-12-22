@@ -72,7 +72,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
 
 
 MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'starnet', 'params': {}},
-           {'stage': 'mw_finish', 'params': {'style': 'natural'}}, {'stage': 'export', 'params': {'name': 'final'}}]
+           {'stage': 'mw_layers', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
 
 
 def _orient(files):
@@ -119,7 +119,6 @@ def template(kind, **kw):
         load = {'linear': kw['linear'], 'meta': kw.get('meta', {}), **_orient([kw['linear']])}
     if kind == 'milkyway':                       # no AI sharpening or denoising: it made the star clouds look painted
         tail = copy.deepcopy(MW_TAIL)
-        tail[2]['params']['style'] = kw.get('style', 'natural')
         return [{'stage': 'load', 'params': load}] + tail
     if kind == 'stacks':
         comb = dict(COMBINE)

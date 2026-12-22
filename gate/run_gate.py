@@ -311,7 +311,7 @@ def milkyway_scene():
     full = M.develop(core, {'style': 'slate'}, (rgb, sl))
     check('milky way: the preview shows what the full render gives', np.abs(cv2.blur(full, (9, 9)) - cv2.blur(q['slate'], (9, 9))).mean() < .01)
     check('milky way template', [x['stage'] for x in presets.template('milkyway', linear='a')] ==
-          ['load', 'mw_split', 'starnet', 'mw_finish', 'export'])
+          ['load', 'mw_split', 'starnet', 'mw_layers', 'export'])
     fn = M.develop(core, {'style': 'natural'}, (rgb, sl))
     check('milky way, natural colour: the preview shows what the full render gives',
           np.abs(cv2.resize(fn, q['natural'].shape[1::-1], interpolation=cv2.INTER_AREA) - q['natural']).mean() < .01)
@@ -335,7 +335,41 @@ def milkyway_scene():
     check('milky way, level sky: the brightness slider is not undone by the automatic level', .4 < dim < .85, f'-1 EV: x{dim:.2f}')
     check('milky way, level sky: the preview shows what the full render gives',
           np.abs(cv2.resize(big, small.shape[1::-1], interpolation=cv2.INTER_AREA) - small).mean() < .01)
-    check('new milky way projects get the natural colour', presets.template('milkyway', linear='a')[3]['params']['style'] == 'natural')
+    check('new milky way projects start neutral: no slider set', presets.template('milkyway', linear='a')[3]['params'] == {})
+    regions(lrgb, lsl, up)
+
+
+def regions(rgb, sl, mask):
+    """mwlayers: at the defaults one curve and nothing else; every slider acts, and only in its own region."""
+    from astrostudio import mwlayers as R
+    h, w = mask.shape
+    y, x = np.mgrid[0:h, 0:w]
+    rgb, sl = rgb.copy(), sl.copy()
+    glow = np.exp(-((x - 500) ** 2 + (y - 310) ** 2) / 300).astype(np.float32)                      # a hydrogen cloud in the band
+    for a in (rgb, sl):
+        a *= np.array([1.06, 1, .94], np.float32)                                                     # a grey picture has no colour to edit
+        a[..., 0] += .08 * glow
+    rgb[..., 2] += .3 * (rgb - sl)[..., 2]                                                          # blue stars
+    c = R.prepare(rgb, sl, mask)
+    base = R.develop(c, {})
+    check('regions: at the defaults the picture is the file under one curve',
+          np.abs(base - np.minimum(R.curve(rgb - .002, c['s0'], c['white']), 1)).max() < 1e-5)
+    check('regions: the hydrogen cloud is found', c['has_ha'])
+    S, land = c['S'] == 1, c['S'] == 0
+    bad, idle, off = [], [], 0.
+    for k, d in R.DEFAULTS.items():
+        p = {k: {'cool': 1.5, 'stars': .3, 'small_stars': 0.}.get(k, .8)}
+        q = R.develop(c, p)
+        diff = np.abs(q - base).max(2)
+        if diff.max() < .01:
+            idle.append(k)
+        whole = k in ('exposure', 'contrast', 'highlights', 'blacks', 'temp', 'tint_gm', 'saturation')
+        if not whole and diff[S if k.startswith('ground') else land].max() > 1e-6:
+            bad.append(k)
+        off = max(off, float(np.abs(R.develop(c, p, (rgb, sl)) - q).mean()))
+    check('regions: every slider changes the picture', not idle, idle)
+    check('regions: sky sliders leave the land alone, land sliders the sky', not bad, bad)
+    check('regions: the preview shows what the full render gives', off < .004, f'{off:.4f}')
 
 
 def milkyway_split(tmp):
@@ -397,7 +431,7 @@ def camera_landscape(tmp):
     dd = stages._edge_depth(img, np.ones((H, W), bool))
     check('a tree at the edge is not taken for a thin stack border', dd[50:-50, 60:-50].min() > .65, f'{dd[50:-50, 60:-50].min():.2f}')
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
-    check('camera RAW as a Milky Way landscape', [s['stage'] for s in pl] == ['stack_camera', 'combine', 'mw_split', 'starnet', 'mw_finish', 'export'])
+    check('camera RAW as a Milky Way landscape', [s['stage'] for s in pl] == ['stack_camera', 'combine', 'mw_split', 'starnet', 'mw_layers', 'export'])
 
 
 def chain(tmp, name, ref, limit):

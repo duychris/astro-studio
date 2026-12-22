@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, Q
                              QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, SLOGAN, cleanlook, milkyway, nightscape, presets, scan
+from .. import APP_NAME, SLOGAN, cleanlook, milkyway, mwlayers, nightscape, presets, scan
 from ..project import Project
 from . import theme
 from .theme import C
@@ -38,12 +38,12 @@ PKG_ROOT = Path(__file__).resolve().parents[2]       # folder that holds the ast
 STAGE_WEIGHT = {'load': 0.2, 'stack_dwarf': 600, 'stack_camera': 300, 'combine': 30, 'bge': 10, 'solve': 20,
                 'spcc': 40, 'sharpen': 800, 'denoise': 800, 'starnet': 300, 'finish': 20, 'crop': 5,
                 'flatten_bg': 10, 'dustfix': 10, 'devignette': 10, 'export': 10, 'pano': 400, 'pano_finish': 40,
-                'mw_split': 10, 'mw_finish': 40}
+                'mw_split': 10, 'mw_finish': 40, 'mw_layers': 20}
 STAGE_NAMES = {'load': 'Mở ảnh', 'stack_dwarf': 'Stack Dwarf', 'combine': 'Ghép các stack', 'bge': 'Gỡ nền sáng',
                'solve': 'Định vị sao', 'spcc': 'Cân màu theo sao', 'sharpen': 'Làm nét', 'denoise': 'Khử nhiễu',
                'starnet': 'Tách sao', 'flatten_bg': 'San nền', 'finish': 'Hoàn thiện', 'crop': 'Cắt viền', 'dustfix': 'Xoá bụi',
                'devignette': 'Khử tối góc', 'export': 'Xuất ảnh', 'pano': 'Ghép pano', 'pano_finish': 'Hoàn thiện',
-               'mw_split': 'Tách trời và đất', 'mw_finish': 'Hoàn thiện'}
+               'mw_split': 'Tách trời và đất', 'mw_finish': 'Hoàn thiện', 'mw_layers': 'Hoàn thiện'}
 
 
 def label(text, kind=None, wrap=False):
@@ -204,9 +204,9 @@ class PreviewThread(QThread):
         self._ev.set()
 
     def run(self):
-        from ..preview import FinishPreview, MilkyWayPreview, PanoPreview
+        from ..preview import FinishPreview, LayersPreview, MilkyWayPreview, PanoPreview
         try:
-            kind = {'pano_finish': PanoPreview, 'mw_finish': MilkyWayPreview}.get(self.stage, FinishPreview)
+            kind = {'pano_finish': PanoPreview, 'mw_finish': MilkyWayPreview, 'mw_layers': LayersPreview}.get(self.stage, FinishPreview)
             self.prev = kind(*self.paths, crops=self.crops)
             before = self.prev.linear_view()
             self.loaded.emit(before)
@@ -330,11 +330,36 @@ MW_STYLES = [('natural', 'Màu thật', 'Màu máy ghi được, kéo sáng mề
              ('slate', 'Xám đá', 'Trời tối xám xanh, dải màu kem, đất tối.'),
              ('blue', 'Xanh lam', 'Trời xanh sáng, dải hồng tím, đất xám.'),
              ('warm', 'Ấm', 'Đỉnh trời tối, chân trời ngả vàng và cam hồng, đất nâu.')]
+# the same picture edited region by region ('mw_layers'): keys and defaults of mwlayers.py. 0 (stars: 100) = the clean file
+REGION_SLIDERS = [
+    ('Cả ảnh', [('exposure', 'Phơi sáng', -2.0, 4.0, 2, 'Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi', EV, 'Exposure'),
+                *PANO_SLIDERS[2][1]]),
+    ('Ngân Hà', [('mw', 'Làm nổi Dải Ngân Hà', -1.0, 1.0, 0, 'Phải: dải sáng nổi khỏi nền trời · Trái hết: chìm vào nền', PCT, ''),
+                 ('mw_detail', 'Độ nổi chi tiết', -1.0, 1.0, 0, 'Phải: rõ dải bụi tối và đám sao · Trái: mềm hơn', PCT, 'Clarity'),
+                 ('mw_sat', 'Độ bão hoà Ngân Hà', -1.0, 1.0, 0, 'Chỉ màu của dải. Trái hết: xám', PCT, 'Saturation')]),
+    ('Ha', [('ha_gain', 'Độ sáng Ha', -1.0, 1.0, 0, 'Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 6', PCT, ''),
+            ('ha_hue', 'Sắc đỏ Ha', -1.0, 1.0, 0, 'Trái: đỏ cam · Phải: đỏ hồng', PCT, '')]),
+    ('Nền trời', [('sky_ev', 'Độ sáng nền trời', -2.0, 2.0, 2, 'Chỉ phần trời ngoài dải. Đơn vị EV: +1 là sáng gấp đôi', EV, 'Exposure'),
+                  ('cool', 'Màu nền trời', -2.0, 2.0, 0, 'Trái: xanh lạnh · 0: như ảnh gốc · Phải: vàng ấm', COOL, ''),
+                  ('bg_sat', 'Độ bão hoà nền trời', -1.0, 1.0, 0, 'Kéo trái khi nền loang màu', PCT, 'Saturation'),
+                  ('haze', 'Giảm ô nhiễm ánh sáng', 0.0, 1.0, 0, 'Bớt quầng sáng đô thị trên trời, nhất là sát chân trời', PCT, ''),
+                  ('bg_smooth', 'Khử nhiễu nền trời', 0.0, 1.0, 0, 'Làm mịn nền trời. Dải Ngân Hà và sao giữ nguyên', PCT, '')]),
+    ('Sao', [('stars', 'Độ sáng sao', 0.0, 2.0, 0, 'Độ sáng của mọi ngôi sao. 100: giữ nguyên', PCT, ''),
+             ('small_stars', 'Sao nhỏ', 0.0, 1.0, 0, 'Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên', PCT, ''),
+             ('star_sat', 'Độ bão hoà sao', -1.0, 1.0, 0, 'Trái hết: sao trắng', PCT, 'Saturation')]),
+    ('Mặt đất', [('ground_ev', 'Độ sáng mặt đất', -2.0, 2.0, 2, 'Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn', EV, 'Exposure'),
+                 ('ground_shadows', 'Vùng tối', -1.0, 1.0, 0, 'Kéo phải để thấy chi tiết ở núi và cây', PCT, 'Shadows'),
+                 ('ground_highlights', 'Vùng sáng', -1.0, 1.0, 0, 'Kéo trái để dịu đèn và mây sáng', PCT, 'Highlights'),
+                 ('ground_temp', 'Nhiệt độ màu', -1.0, 1.0, 0, 'Chỉ mặt đất. Trái: xanh lạnh · Phải: vàng ấm', PCT, 'Temperature'),
+                 ('ground_sat', 'Độ bão hoà mặt đất', -1.0, 1.0, 0, 'Trái hết: xám', PCT, 'Saturation')])]
+# buttons over the sliders, in the order of REGION_SLIDERS: (name, what the preview draws for it alone)
+REGION_VIEWS = [('Ảnh', 'final'), ('Ngân Hà', 'mw'), ('Ha', 'ha'), ('Nền', 'sky'), ('Sao', 'stars'), ('Đất', 'land')]
 MW_NAME = 'Dải Ngân Hà có tiền cảnh'
 # finish stages with separate sky and land: (slider table, default values, files the preview opens)
 LAND = {'pano_finish': (PANO_SLIDERS, nightscape.DEFAULTS, ('linear', 'sky_mask')),
         'mw_finish': (MW_SLIDERS, {'style': milkyway.DEFAULT_STYLE, **milkyway.DEFAULTS},
-                      ('linear', 'starless', 'sky_mask', 'sky_info'))}
+                      ('linear', 'starless', 'sky_mask', 'sky_info')),
+        'mw_layers': (REGION_SLIDERS, mwlayers.DEFAULTS, ('linear', 'starless', 'sky_mask', 'sky_info'))}
 PRESETS = ('nebula', 'galaxy', 'clean')          # order of the buttons and of the list on the import page
 UI_ONLY = ('cool', 'halo', 'flatten', 'hsl_h', 'hsl_s', 'hsl_l')
 
@@ -1166,14 +1191,33 @@ class MainWindow(QMainWindow):
             q.style_hint.setMinimumHeight(48)                       # room for the longest text, so nothing jumps
             q.style_hint.setAlignment(Qt.AlignmentFlag.AlignTop)
             v.addWidget(q.style_hint)
-        v.addWidget(label('Xem', 'headline'))
-        box, q.view = seg(['Ảnh', 'Đường chân trời'])
-        q.view.buttons()[1].setToolTip('Vẽ ranh giới app dùng để tách trời và đất')
+        regions = stage == 'mw_layers'
+        v.addWidget(label('Vùng chỉnh' if regions else 'Xem', 'headline'))
+        box, q.view = seg([x[0] for x in REGION_VIEWS] if regions else ['Ảnh', 'Đường chân trời'])
+        q.solo, q.groups = None, []
+        if regions:
+            for b, (gname, _) in zip(q.view.buttons(), REGION_SLIDERS):
+                b.setToolTip(f'Các thanh của vùng: {gname}')
+                b.setAccessibleName(f'Vùng {gname}')
+                b.setStyleSheet('min-width: 0px; padding: 0 2px;')
+                b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+                box.layout().setStretchFactor(b, 10 if len(b.text()) > 4 else 6)      # room for the long name and its dot
+        else:
+            q.view.buttons()[1].setToolTip('Vẽ ranh giới app dùng để tách trời và đất')
         q.view.idClicked.connect(self._set_view)
         v.addWidget(box)
+        if regions:
+            q.solo = QCheckBox('Làm tối các vùng khác')
+            q.solo.setToolTip('Chỉ để nhìn vùng đang chỉnh. Ảnh xuất ra không bị ảnh hưởng.')
+            q.solo.toggled.connect(lambda _: self._set_view(q.view.checkedId()))
+            v.addWidget(q.solo)
+            q.note = label('Ảnh này hầu như không có Ha. Máy ảnh chưa độ thường không ghi được.', 'caption', wrap=True)
+            v.addWidget(q.note)
         sliders, defaults, _ = LAND[stage]
         for gname, rows in sliders:
-            v.addWidget(label(gname, 'headline'))
+            head = label(gname, 'headline')
+            v.addWidget(head)
+            q.groups.append((head, [x[0] for x in rows]))
             for key, lab, lo, hi, dec, hint, show, en in rows:
                 w = SliderRow(key, lab, lo, hi, defaults[key], decimals=dec, hint=hint, show=show, en=en)
                 w.valueChanged.connect(self._slider_changed)
@@ -1182,7 +1226,28 @@ class MainWindow(QMainWindow):
         v.addStretch()
         q.body = sc.widget()
         q.page, q.miss, q.miss_text, q.status = with_footer(sc, *self._finish_buttons())
+        if regions:
+            self._show_region(q)
         return q
+
+    def _show_region(self, q):
+        """only the sliders of the chosen region; a dot on every region that has been adjusted"""
+        i = max(0, q.view.checkedId())
+        for k, (head, keys) in enumerate(q.groups):
+            head.setVisible(k == i)
+            for key in keys:
+                q.rows[key].setVisible(k == i)
+        q.solo.setVisible(i > 0)
+        prev = self.preview.prev if getattr(self, 'preview', None) else None
+        q.note.setVisible(REGION_VIEWS[i][1] == 'ha' and not getattr(prev, 'has_ha', True))
+        for b, (name, _), (_, keys) in zip(q.view.buttons(), REGION_VIEWS, q.groups):
+            b.setText(f'{name} •' if any(not q.rows[x].is_default() for x in keys) else name)
+
+    def _land_view(self):
+        """what the preview of a landscape draws"""
+        q = self.land[self._land()]
+        i = max(0, q.view.checkedId())
+        return (REGION_VIEWS[i][1] if q.solo.isChecked() else 'final') if q.solo else ('final', 'line')[i]
 
     def _finish_buttons(self):
         out = []
@@ -1205,6 +1270,8 @@ class MainWindow(QMainWindow):
         self.ui_vals = {**defaults, **{k: x for k, x in p.items() if k in defaults}}
         for k, w in q.rows.items():
             w.set_value(self.ui_vals[k])
+        if q.solo:
+            self._show_region(q)
         if q.style:
             i = [x[0] for x in MW_STYLES].index(milkyway.style_of(self.ui_vals))
             q.style.button(i).setChecked(True)
@@ -2433,7 +2500,7 @@ class MainWindow(QMainWindow):
         names = [s['stage'] for s in self.proj.data['pipeline']]
         self.stack.widget(4).setEnabled('bge' in names)
         self.stack.widget(4).widget().setVisible(not self._land())       # nothing here applies to a landscape
-        if self._has('mw_finish'):
+        if self._has('mw_split'):
             self.c_info.setText('')
             return self._show(load_qimage(self._stage_dir('mw_split') / 'preview.jpg'),
                               'Ảnh này đã cân màu theo sao lúc tách trời và đất; màu chỉnh ở trang Hoàn thiện.')
@@ -2747,6 +2814,8 @@ class MainWindow(QMainWindow):
         return self.VIEWS[i if self.f_solo.isChecked() else 0]
 
     def _set_view(self, idx):
+        if self._land() == 'mw_layers':
+            self._show_region(self.land['mw_layers'])
         if not self._land():
             self._show_rows()
             self.f_scroll.verticalScrollBar().setValue(0)
@@ -2815,13 +2884,15 @@ class MainWindow(QMainWindow):
             self.ui_vals[key] = val
         if not self._land():
             self._depends()
+        elif self._land() == 'mw_layers':
+            self._show_region(self.land['mw_layers'])
         self._finish_busy()
         if not self._debounce.isActive():
             self._debounce.start()
 
     def _request_preview(self):
         if self.preview and self.preview.prev is not None and self.preview.stage in LAND:
-            self.preview.request(dict(self.ui_vals), ('final', 'line')[max(0, self.land[self.preview.stage].view.checkedId())])
+            self.preview.request(dict(self.ui_vals), self._land_view())
         elif self.preview and self.preview.prev is not None:
             self.preview.request(params_from_ui(self.ui_vals), self._view())
 
@@ -2835,8 +2906,11 @@ class MainWindow(QMainWindow):
         self.hist.set_image(final)
         q = self.land.get(self._land())
         view = q.view if q else self.f_view
-        vi = (('final', 'line') if q else self.VIEWS).index(shown)       # what was drawn, not what is ticked now
-        what = 'Xem trước' if vi == 0 else view.button(vi).text() if q else f'Lớp {LAYERS[vi][0]}'
+        # what was drawn, not what is ticked now
+        vi = ([x[1] for x in REGION_VIEWS] if q and q.solo else ('final', 'line') if q else self.VIEWS).index(shown)
+        if q and q.solo:
+            self._show_region(q)
+        what = 'Xem trước' if vi == 0 else f'Vùng {REGION_SLIDERS[vi][0]}' if q and q.solo else view.button(vi).text() if q else f'Lớp {LAYERS[vi][0]}'
         self.v_caption.setText(f'{what}, bản thu nhỏ')
         self._finish_note('App đang chạy. Chờ xong mới xuất được.' if self.proc else
                           'Đây là bản xem trước thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.')

@@ -10,10 +10,13 @@ metadata:
 
 Chủ dự án chốt hướng ngày 2026-12-22: bước trước khi kéo sáng (`stack_camera` có `land`, rồi `mw_split`) phải ra một file tuyến tính sạch, giống file Sequator xuất ra. Người dùng tự kéo thanh trượt ở `mw_finish` để ra kiểu ảnh.
 
+Chủ dự án nhắc lại cùng ngày, khi Claude lại đi chỉnh cho đẹp rồi gửi bảng 4 mức bắt chọn: mặc định phải là **ảnh trung tính ở mọi vùng, giống Sequator**; người dùng sửa **từng vùng riêng** bằng thanh trượt (Ngân Hà, Ha nếu có, nền trời, mặt đất...), lai giữa trang DSO và trang pano. Bước `mw_layers` (`mwlayers.py`) làm việc này.
+
 **Why:** Claude chỉnh màu tay (ảnh tối, tương phản gắt, thiếu màu) bị chê nhiều lần. Phần gu ảnh là của người dùng; app lo phần kỹ thuật cho sạch.
 
 **How to apply:**
-- Sửa thẩm mỹ Dải Ngân Hà thì sửa thanh trượt hoặc mặc định của `mw_finish`, đừng nhét kiểu ảnh vào `mw_split`.
+- Đừng đặt mặc định nào làm ảnh "đẹp" hơn, đừng gửi bảng mức sáng để chọn mặc định. Thiếu gì thì thêm thanh trượt, giá trị 0 = không đổi (gate canh).
+- Chấm thanh trượt bằng: có đúng vùng không, có lộ mép không, có hỏng dữ liệu không. Đừng chấm bằng ảnh đẹp hay chưa.
 - Đã thử trên D4: stack đất bằng trung bình thường (`land_mean`) thì mây trôi mịn. Loại điểm (`rej`) thì mây vỡ thành mảng loang, Sequator cũng bị y như vậy.
 - Đèn hồng là do một kênh chạm trần trước. Sửa sau bước chuẩn hoá (`lamps`), đừng sửa trước bước cân trắng.
 - Máy không có flat thì dùng `flatten`, chia cho mô hình nền. Màu nền là tỉ lệ kênh; đừng fit riêng từng kênh, vì sẽ ra ám màu. Mô hình phải đứng yên dưới sống núi.
