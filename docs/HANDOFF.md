@@ -2,6 +2,8 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## LỆNH CHO GEMINI: nâng giao diện đợt 1 (Claude viết theo lời chủ dự án, 2026-12-23)
+
 ## Sửa lỗi engine qua đêm (Claude + Gemini, 2026-12-23, đã gộp vào `feat/mw-mau-that` theo lời chủ dự án, chưa push, chưa vào `main`)
 
 - Chủ dự án giao Claude và Gemini tự bàn, phản biện rồi làm. Gemini đề xuất và viết phần lớn code, Claude chốt phạm vi, rà, thử và sửa thêm. Phiên khác cùng lúc
@@ -28,19 +30,21 @@ Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái 
 
 ## LỆNH CHO GEMINI: chốt phần dở, rồi nâng giao diện đợt 1 (Claude viết theo lời chủ dự án, 2026-12-23)
 
-Chủ dự án đã đồng ý giao Gemini làm. Claude đã rà góp ý bên dưới: phần lớn đúng. Làm **đúng hai việc sau, theo thứ tự**, trên nhánh `feat/mw-mau-that`.
+Chủ dự án đã đồng ý giao Gemini làm. Làm trong worktree này, nhánh `feat/giao-dien-dot1`. Commit nền của nhánh là ảnh chụp phần chưa commit của
+`feat/mw-mau-that` (một phiên Claude khác đang làm nốt ở thư mục chính). Không đụng thư mục chính, không commit thay phần đó, không sửa engine.
 
-**Việc 1. Chốt phần đang sửa dở (chưa đụng giao diện)**
-- `git status` có 25 file sửa và 4 file mới, gồm phần của Claude (ảnh trung tính, `lens.py`, vòng tròn quanh sao) và của Gemini (pano nhiều ảnh mỗi hướng). Giữ hết, không bỏ phần của ai.
-- Chạy `gate/run_gate.py` và `gate/i18n_check.py`. Hỏng thì dừng, ghi lỗi vào đây và báo; không sửa gate hay ảnh chuẩn cho qua.
-- Đạt thì commit tại máy, `git add` từng file (nhớ các file mới). Tách được theo việc thì tách, không tách được thì gộp một commit và ghi rõ hai phần.
-
-**Việc 2. Giao diện đợt 1, commit riêng**
+**Việc phải làm, commit riêng từng nhóm**
 1. Trang Hoàn thiện (cả DSO lẫn Milky Way, pano, vệt sao) và Kiểm tra khung: chỉ còn một thanh đáy. Vẫn phải có lối sang bước sau (`memory/thanh-buoc-gon.md`). Thêm `Làm lại` cạnh `Hoàn tác`, dùng `redo()` có sẵn.
 2. Mỗi màn tối đa một nút xanh. Luật hiện tại ở `_show_next`: trang Hoàn thiện khi còn bước chưa chạy có thể hiện hai nút xanh. Ẩn `Dừng / Chạy tất cả` khi chưa mở dự án.
 3. Hàng nút phân đoạn (`QPushButton#seg`): bo góc, nằm trong khung tối, dấu chấm không dính mép chữ.
 4. Histogram: thêm `Log | Tuyến tính`, giữ nguyên vị trí dưới ảnh. Ẩn histogram và thanh xem khi chưa có ảnh.
 5. Hiện `X, Y · R G B` dưới con trỏ trên thanh dưới ảnh. Ghi rõ đó là số của ảnh xem trước (8 bit) nếu không đọc từ ảnh gốc.
+
+**Cách chạy lệnh (phiên này không có người duyệt; lệnh ngoài danh sách bị chặn, đừng tìm đường vòng, ghi vào báo cáo)**
+- Python: `& C:/Users/admin/AppData/Local/siril/venv/Scripts/python.exe -s gate/<tên>.py …` hoặc `-s -m astrostudio …`. Không dùng `-c`, không chuyển hướng ra file. Cần thử gì thì viết script trong `gate/`.
+- Git chỉ có `status, diff, log, show, add <từng file>, commit -m`. Tiền tố commit `[Gemini]`.
+- `ASTRO_GATE_DATA` đã đặt sẵn. Bản sao dự án để chụp và thử: `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/du-an/m42`, `/pano`, `/vetsao`. Không mở dự án trong `Pictures`.
+- Ảnh chụp để ở `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/anh-gemini` (script tự tạo thư mục con). Mở từng ảnh ra xem trước khi ghi VERIFIED.
 
 **Không làm đợt này:** tách `app.py`, kéo khung cắt, đổi trang Nhập ảnh (chờ chủ dự án quyết), dọn cache, tuỳ chọn Xuất ảnh, dời histogram, cột icon. Không đổi engine, tham số hay `version`. Không thêm thư viện, không tải gì.
 
