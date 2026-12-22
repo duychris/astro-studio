@@ -2,6 +2,7 @@
   python gate/gui_layers.py <project> <out dir>
 Picking a layer must keep the whole picture; 'Chỉ lớp này' shows the layer alone."""
 import os, sys, time
+os.environ['ASTRO_LANG'] = 'vi'           # the checks read Vietnamese text, whatever the owner's app is set to
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('QT_QPA_FONTDIR', 'C:/Windows/Fonts')
 import numpy as np

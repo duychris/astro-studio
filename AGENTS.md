@@ -5,8 +5,8 @@
 
 ## 0. Đây là gì
 
-App Windows (Python + PyQt6) xử lý ảnh thiên văn từ RAW đến ảnh hoàn thiện. App tự gọi Siril, Cosmic Clarity,
-StarNet2 và GraXpert; phần hoàn thiện (kéo giãn, màu, nền trời, sao) là code Python riêng.
+App Windows (Python + PyQt6) xử lý ảnh thiên văn từ RAW đến ảnh hoàn thiện. App tự gọi Siril và Cosmic Clarity
+(StarNet2, GraXpert chỉ cho dự án cũ); tách sao và phần hoàn thiện (kéo giãn, màu, nền trời, sao) là code Python riêng.
 Người dùng cuối không cần biết các công cụ đó.
 
 **Chủ dự án** chụp ảnh thiên văn, quyết định sản phẩm và gu ảnh; agent lo toàn bộ kỹ thuật.
@@ -73,11 +73,14 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `mosaic.py` | Mosaic DSO: nhận ra các ô trời cạnh nhau (`layout` cho stack, `split` cho ảnh thô), ghép các ô (`join`, gọi từ `stages_wcs.py`) |
 | `camera.py`, `scan.py` | Đọc EXIF, nhận loại frame, quét thư mục nhập |
 | `colour.py` | Ma trận màu máy ảnh → sRGB cho mọi loại file; `camera.true_colour` và `true_sky_colour` áp nó |
+| `starless.py` | Tách sao tự viết, cách `own` của bước `starnet` (thay StarNet2; dự án cũ không có khoá `method` vẫn chạy StarNet2) |
 | `background.py` | Gỡ nền tự viết, cách `astro` của bước `bge` (thay GraXpert; dự án cũ dùng GraXpert vẫn chạy) |
 | `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |
 | `cleanlook.py` | Kiểu ảnh "Nền tối" (`look: clean`): thay nửa đầu của bước hoàn thiện, đo theo nhiễu nền nên dùng chung cho mọi máy |
 | `blindsolve.py` | Tự dò ảnh chụp vùng trời nào khi thiếu toạ độ và tên; `stages.solve_image` gọi nó trước Siril |
+| `downloads.py`, `gui/data.py` | Tải danh mục sao Gaia cho máy chưa có: tải tiếp được, kiểm SHA-256; khối mời tải ở trang Dự án và trang Chạy |
 | `components.py` | Tách ảnh không sao thành Ha (phần đỏ dư so với màu sao), RGB (phần còn lại của đối tượng) và nền, cho các thanh "Ha và RGB". Mọi thanh = 0 thì không chạy |
+| `stackfile.py` | Xuất ảnh vừa ghép (stack, pano) ra `output/` trước các bước chỉnh; không phải một bước nên không đổi khoá cache |
 | `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`), `clean` là mặc định (`DEFAULT`) và mẫu chuỗi bước |
 | `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu |
 | `siril.py` | Chạy siril-cli bằng tệp cấu hình riêng (`-i siril.ini`), đọc % tiến trình qua file `progress.txt` |

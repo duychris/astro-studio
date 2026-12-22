@@ -2,6 +2,49 @@
 
 Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Vệt sao, mới nghiên cứu (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+
+- Chỉ có `docs/nghien-cuu/vet-sao.md` và `star_trail_prototype.py`; app chưa đổi gì. Dựng vệt sao từ một pano, xoay quanh thiên cực.
+- VERIFIED: chạy trên pano MCC, 96 % của 51 điểm kiểm nằm đúng đường sao; đã xem bảng mẫu ở `Pictures/AstroStudio/thu-vet-sao-20261222`.
+- PENDING: chủ dự án chọn mẫu số mấy và có gắn vào app không. Chưa thử bộ khác, chưa có bộ chụp vệt thật.
+
+## Tách sao tự viết, bỏ StarNet2 (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+
+- Chủ dự án xem ảnh so rồi bảo gắn vào app và "Bỏ luôn StarNet2". Dự án mới: bước `starnet` có `method: own` (`starless.py`, chuyển từ
+  `docs/nghien-cuu/star_removal_prototype.py`). Dự án cũ không có khoá này nên vẫn chạy StarNet2, ảnh không đổi; trang Chạy có nút đổi.
+  Không tăng `version`. `tools.py`: `starnet_exe` thành không bắt buộc.
+- Chủ dự án: để yên quầng sao lớn, đừng thêm lượt trừ quầng. Cách làm, số đo: `docs/nghien-cuu/tach-sao.md`.
+- VERIFIED: `gate/run_gate.py` đạt hết, M31 và Orion lệch 0; `gate/star_removal.py` đạt năm cảnh. M42_D600 (bản sao) chạy trong cửa sổ thật từ
+  nút đổi tới ảnh xuất, D4 (bản sao) chạy bằng dòng lệnh; đã xem ảnh cuối và ảnh chụp màn hình.
+- PENDING: chưa chạy với pano, thiên hà qua app, dự án mới từ RAW; chủ dự án chưa dùng thử. 24 MP mất 6 phút, 16 MP mất 3,5 phút lúc máy bận.
+- Còn sót: tinh vân xanh cạnh M42 (Running Man) nhạt hơn so với StarNet2; góc méo rất mạnh còn sót sao.
+
+## Bản standalone, bước 1 (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+
+- `setup/build_portable.py` dựng `dist/SkyRadar Astro Studio/` (661 MB, khoảng 15 giây, chép từ máy, không tải). `gate/portable.py` kiểm. Cách làm và
+  bẫy: [standalone.md](nghien-cuu/standalone.md). Phần trong app: `tools.BUNDLE`, `ai_ready`, `siril_env`, `siril_share`; chạy từ repo thì không đổi gì.
+- VERIFIED: 4 NEF D600 chạy trọn từ RAW tới ảnh cuối bằng bản dựng; một TIF chạy bằng bản dựng và bằng repo, ảnh cuối lệch 0; hồ sơ người dùng trống
+  không có Gaia: chạy tới hết bước khử nhiễu (cân màu theo sao trong ảnh); `gate/portable.py` đạt; đã xem ảnh chụp trang Chạy (offscreen). `gate/run_gate.py` đạt hết, M31 và Orion lệch 0.
+- PENDING: chưa thử trên máy Windows sạch thật; pano và Milky Way có tiền cảnh chưa chạy bằng bản dựng; chủ dự án chưa dùng thử.
+- **Bước 2 (cùng ngày, CHƯA commit)**: máy chưa có danh mục sao Gaia thì trang Dự án và trang Chạy hiện khối mời tải (1,2 GB, zenodo.org); bấm mới tải,
+  dừng và tải tiếp được, kiểm SHA-256, giải nén xong mới mang tên thật. `downloads.py` (chỉ thư viện chuẩn, thêm `certifi` vào bản dựng), `gui/data.py`.
+  Ảnh đã chạy lúc chưa có danh mục: trang Chạy cho "Định vị lại" không cần tên. Nhật ký nói đúng lý do là thiếu danh mục.
+  VERIFIED bằng máy chủ giả trên máy (`gate/download_synthetic.py`, `gate/gui_data.py`), và bản dựng nối được tới Zenodo, đọc được một đoạn của tệp thật.
+  Chưa tải trọn tệp thật 1,2 GB, chưa thử trên máy sạch.
+- Tải phổ sao theo vùng trời: chủ dự án bỏ 2026-12-22 ("Thế thì thôi, mất công"), vì D4, D600, A7 không có trong danh sách cảm biến SPCC của Siril.
+- Ổ C chỉ còn khoảng 5-7 GB khi nhiều phiên cùng chạy: dọn dự án thử ngay sau khi xong.
+
+## Xuất ảnh ngay khi ghép xong (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+
+- `stackfile.py`, gọi từ `Project._run` sau bước ghép (`source_index`: `pano_view` / `pano`, `mw_split` nếu có mặt đất, còn lại `combine`).
+  Không phải một bước của chuỗi nên khoá cache không đổi. Tệp đã ghi nằm trong `project.json`, khoá `stack_files`.
+- Loại tệp và nơi lưu nằm ở `stack_export.json` cạnh `project.json` (lượt chạy giữ `project.json` trong bộ nhớ nên không ghi chung được).
+  Chủ dự án không cần DNG (2026-12-22), đừng thêm.
+- VERIFIED: `stack_files` trong `gate/run_gate.py`; `mw_split` của D4 chạy thật rồi xuất; nút trên trang Chạy với D4 (offscreen) và Pano_MCC (cửa
+  sổ thật) bằng `gate/gui_stackfile.py`, đều trên bản sao; đã xem ảnh chụp. Các phần của gate đạt, M31 và Orion lệch 0.
+- PENDING: chủ dự án chưa dùng thử; chưa chạy trọn từ RAW một dự án pano mới có tự xuất. Chủ dự án chốt (2026-12-22): xuất xong thì chạy tiếp luôn, không dừng chờ.
+- Còn sót: TIF của dự án Dải Ngân Hà / pano đã có màu thật nhưng không mang dấu, mở lại trong app sẽ bị áp ma trận màu lần nữa; dùng FITS.
+
 ## Tìm ảnh bị ánh sáng lạ (Claude, 2026-12-22, đã commit, chưa merge)
 
 - `badframes.py`: `check(files)` so bản đồ nền từng ảnh với tối đa 4 ảnh giống nhất trong 8 ảnh trước và sau. `stack_camera` có tham số

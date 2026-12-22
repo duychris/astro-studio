@@ -72,7 +72,8 @@ def chip(name):
 
 
 def _database():
-    return next((p for p in (Path(os.environ.get('LOCALAPPDATA', '')) / 'siril-spcc-database', Path.home() / '.local/share/siril-spcc-database',
+    return next((p for p in (*([tools.BUNDLE / 'siril' / tools.SPCC_DB] if tools.BUNDLE else []),
+                             Path(os.environ.get('LOCALAPPDATA', '')) / 'siril-spcc-database', Path.home() / '.local/share/siril-spcc-database',
                              tools.PKG_DIR / 'siril-spcc-database') if (p / 'osc_sensors').is_dir()), None)
 
 

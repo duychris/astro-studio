@@ -79,7 +79,10 @@ def read_tiff_any(path):
 
 
 def has_profile(path):
-    """Does this TIFF carry a colour profile? Then a photo program has already turned its colours into real ones"""
+    """Does this TIFF carry a colour profile? Then a photo program has already turned its colours into real ones.
+    So has the app itself in a stack it exported (stackfile.py marks that FITS)."""
+    if Path(path).suffix.lower() in ('.fit', '.fits', '.fts'):
+        return bool(fits.getheader(path).get('ASTCOLOR'))
     if Path(path).suffix.lower() not in TIFF_EXT:
         return False
     import struct

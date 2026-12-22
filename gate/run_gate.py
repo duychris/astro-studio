@@ -6,6 +6,7 @@
 The approved images must come out unchanged when new parameters are at their defaults.
 Large inputs live in gate/data/ on the owner's PC only (see gate/README.md); without them only the rules run.
 """
+import contextlib
 import json
 import os
 import shutil
@@ -24,7 +25,7 @@ ROOT = GATE.parent
 DATA = Path(os.environ.get('ASTRO_GATE_DATA') or GATE / 'data')
 sys.path.insert(0, str(ROOT))
 
-from astrostudio import blindsolve, camera, colour, finishing, imageio, presets, scan, siril, stages, tools  # noqa: E402
+from astrostudio import blindsolve, camera, colour, finishing, imageio, presets, scan, siril, stackfile, stages, tools  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 fails = []
@@ -174,6 +175,9 @@ def rules():
     check('mosaic is off unless asked for', 'mosaic' not in cam[0]['params'] and 'align' not in cam[1]['params'])
     cam = t('camera', lights=['a'], mosaic=True)
     check('mosaic: a stack per field, joined by plate solve', cam[0]['params']['mosaic'] and cam[1]['params']['frame'] == 'auto')
+    import download_synthetic
+    for name, ok, info in download_synthetic.checks():
+        check(name, ok, info if not ok else '')
     # Ha / RGB split: synthetic frame, no data files needed
     import components_synthetic
     c = components_synthetic.run()
@@ -601,6 +605,117 @@ def wide_files(tmp):
           ', '.join(f'{k} {v:.1e}' for k, v in err.items()))
 
 
+def stack_files(tmp):
+    """A finished stack is written to output/ before the editing steps, and never over a file the user changed."""
+    t, src = presets.template, stackfile.source_index
+    pls = {'camera': t('camera', lights=['a']), 'land': t('camera', lights=['a'], preset='milkyway'), 'pano': t('pano', lights=['a']),
+           'stacks': t('stacks', stacks=['a', 'b']), 'one picture': t('linear', linear='x'), 'one mw': t('milkyway', linear='x')}
+    got = {k: (None if src(p) is None else p[src(p)]['stage']) for k, p in pls.items()}
+    check('which step ends with the finished stack', got == {'camera': 'combine', 'land': 'mw_split', 'pano': 'pano_view',
+                                                            'stacks': 'combine', 'one picture': None, 'one mw': None}, str(got))
+    g = np.random.default_rng(1).uniform(.02, .6, (60, 80, 3)).astype(np.float32)
+    made = tmp / 'made.fits'
+    imageio.write_fits_rgb(made, g)
+    real = {k: stages.REGISTRY[k] for k in ('mw_split', 'starnet')}
+
+    def split(ctx, p, art):
+        (ctx.work / 'sky.json').write_text('{"colour": true}')
+        return {'linear': str(made), 'sky_info': str(ctx.work / 'sky.json'), 'meta': {'focal': 20.0, 'pixelsize': 5.9}}
+
+    def broken(ctx, p, art):
+        raise RuntimeError('stop here')
+    split.version = broken.version = 1
+    keep = stackfile.KEEP_FREE
+    try:
+        stages.REGISTRY.update(mw_split=split, starnet=broken)
+        one = stages.REGISTRY['combine']
+        stages.REGISTRY['combine'] = split
+        pl = [{'stage': s, 'params': {}} for s in ('combine', 'mw_split', 'starnet')]
+        p = Project.create(tmp / 'Dải Ngân Hà', 'Đêm 1', pl)
+        stackfile.KEEP_FREE = 0
+        p.run()                                       # the step after the stack fails: the files are there all the same
+        out = tmp / 'Dải Ngân Hà' / 'output'
+        names = sorted(f.name for f in out.iterdir())
+        check('the stack is exported before the next step starts', names == ['Đêm 1_stack_16bit.tif', 'Đêm 1_stack_32bit.fits',
+                                                                          'Đêm 1_stack_preview.jpg'], str(names))
+        f = out / 'Đêm 1_stack_32bit.fits'
+        tif = cv2.imdecode(np.fromfile(str(out / names[0]), np.uint8), cv2.IMREAD_UNCHANGED)[..., ::-1] / 65535
+        check('exported FITS and TIFF hold the stack unchanged', np.array_equal(imageio.load_fits_rgb(f), g) and np.abs(tif - g).max() < 2e-5)
+        work = tmp / 'again'
+        work.mkdir()
+        ctx = stages.Context(root=tmp, work=work, tools={}, siril=None, log=lambda *_: None)
+        meta = stages.REGISTRY['load'](ctx, {'linear': str(f)}, {})['meta']
+        check('opened again, it knows its lens and is not colour-corrected twice',
+              (meta.get('focal'), meta.get('pixelsize'), meta.get('colour_done')) == (20.0, 5.9, True), str(meta))
+        check('the project knows the files are up to date', stackfile.current(Project(p.root)) == (p.data['stack_files']['last'], True))
+        p.run(start='mw_split', force=True)
+        same = len(list(out.iterdir())) == 3
+        (out / names[0]).write_bytes(b'edited by the user')
+        p.run(start='mw_split', force=True)
+        check('a rerun replaces its own files, but an edited one stays and the new export is _v2', same and
+              (out / names[0]).read_bytes() == b'edited by the user' and (out / 'Đêm 1_stack_v2_16bit.tif').exists(),
+              str(sorted(x.name for x in out.iterdir())))
+        n, away = len(list(out.iterdir())), tmp / 'nơi khác'
+        away.mkdir()
+        stackfile.set_options(p.root, [])
+        p.run(start='mw_split', force=True)
+        none = len(list(out.iterdir())) == n
+        stackfile.set_options(p.root, ['tif'], str(away))
+        want = stackfile.complete(p)
+        p.run(start='mw_split', force=True)
+        check('only the chosen kinds, into the chosen folder, or none at all', none and not want and stackfile.complete(p) and
+              [f.name for f in away.iterdir()] == ['Đêm 1_stack_16bit.tif'] and len(list(out.iterdir())) == n)
+        stackfile.set_options(p.root, ['fits', 'jpg'])
+        stackfile.KEEP_FREE = 1e18
+        shutil.rmtree(out)
+        p.run(start='mw_split', force=True)
+        st = [r[1] for r in p.status()]
+        check('a full disk skips the export, not the run', not list(out.glob('*')) and st[1] == 'done', str(st))
+    finally:
+        stackfile.KEEP_FREE = keep
+        stages.REGISTRY.update(real, combine=one)
+
+
+def own_stars(tmp):
+    """'starnet' with method 'own' (starless.py): stars gone, land untouched, Siril never called; without it as before."""
+    rng = np.random.default_rng(7)
+    H = W = 480
+    yy, xx = np.mgrid[:H, :W].astype(np.float32)
+    sky = np.repeat((.01 + .004 * np.exp(-np.hypot(xx - 240, yy - 160) / 60))[..., None], 3, 2)
+    a, spots = sky.copy(), [(int(y), int(x)) for y, x in rng.uniform(12, W - 12, (150, 2))]
+    for (y, x), f in zip(spots, np.minimum(.01 * rng.pareto(1., 150) + .01, .9)):
+        a += (f * np.exp(-((yy - y) ** 2 + (xx - x) ** 2) / 2.6))[..., None]
+    a = np.clip(a + rng.normal(0, 3e-4, a.shape), 0, 1).astype(np.float32)
+    mask = np.full((H, W), 255, np.uint8)
+    mask[380:] = 0
+    imageio.write_fits_rgb(tmp / 'own.fits', a)
+    cv2.imwrite(str(tmp / 'own_mask.png'), mask)
+    calls, lines = [], []
+
+    def run(work, cmds):
+        calls.append(cmds)
+        shutil.copy(work / 'full.fits', work / 'starless_full.fits')
+    got = {}
+    for name, p in (('own', {'method': 'own'}), ('net', {})):
+        (tmp / name).mkdir()
+        ctx = SimpleNamespace(work=tmp / name, log=lines.append, siril=SimpleNamespace(run=run))
+        guess, stages._guessed_progress = stages._guessed_progress, lambda *_: contextlib.nullcontext()    # keeps no speed on file
+        try:
+            got[name] = stages.REGISTRY['starnet'](ctx, p, {'linear': str(tmp / 'own.fits'), 'sky_mask': str(tmp / 'own_mask.png')})
+        finally:
+            stages._guessed_progress = guess
+    b = imageio.load_fits_rgb(got['own']['starless'])
+    left = [abs(cv2.GaussianBlur(b - sky, (0, 0), 1)[y, x]).mean() > 1.5e-3 for y, x in spots if y < 370]
+    check('own star removal: stars gone, sky kept', sum(left) <= 3 and np.median(np.abs(b - sky)[:370]) < 4e-4, f'{sum(left)} of {len(left)} left')
+    kinds = [presets.template(k, **a) for k, a in (('linear', {'linear': 'x.fits'}), ('milkyway', {'linear': 'x.fits'}), ('pano', {'lights': ['a']}),
+                                                   ('stacks', {'stacks': ['a', 'b']}), ('camera', {'lights': ['a']}),
+                                                   ('camera', {'lights': ['a'], 'preset': 'milkyway'}))]
+    check('new projects never need StarNet2', all(s['params'].get('method') == 'own' for pl in kinds for s in pl if s['stage'] == 'starnet')
+          and 'starnet_exe' in tools.OPTIONAL)
+    check('own star removal: land untouched', np.array_equal(b[382:], a[382:]))
+    check('own star removal: Siril only for StarNet2, % shown', calls == [['load full', 'starnet -stretch']] and any('%% 15' in x for x in lines))
+
+
 def chain(tmp, name, ref, limit):
     """Run gate/<name>.json and compare its 16-bit TIF with the approved one (limit in 1/65535 steps)."""
     text = (GATE / f'{name}.json').read_text(encoding='utf-8').replace('{GATE_DATA}', DATA.as_posix())
@@ -622,6 +737,8 @@ if __name__ == '__main__':
     camera_colours()
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         wide_files(Path(d))
+        stack_files(Path(d))
+        own_stars(Path(d))
         sliders(Path(d))
         camera_landscape(Path(d))
         milkyway_split(Path(d))

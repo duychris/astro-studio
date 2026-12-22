@@ -1,11 +1,36 @@
 # Changelog
 
+## 2026-12-22 (Claude, bản standalone, bước 2)
+
+- Máy chưa có danh mục sao Gaia: app báo ngay ở trang Dự án và cho tải trong app (1,2 GB, một lần). Dừng, mất mạng hay đóng app thì lần sau tải tiếp.
+- Ảnh đã chạy lúc chưa có danh mục: tải xong bấm "Định vị lại" ở trang Chạy để cân màu lại. Trước đây app báo nhầm là ảnh ít sao.
+
+## 2026-12-22 (Claude, bản standalone, bước 1)
+
+- Dựng được bản thư mục tự chạy: có sẵn Python, thư viện và Siril, không cần cài gì trước (`setup/build_portable.py`). Chưa có trình cài.
+- Bản này chưa có làm nét và khử nhiễu AI (vướng giấy phép): hai bước đó tắt sẵn và trang Chạy ghi rõ. Chạy từ repo không đổi gì.
+
 ## 2026-12-22 (Claude, tìm ảnh bị ánh sáng lạ)
 
 - App so nền trời của từng ảnh RAW với các ảnh giống nó nhất chụp gần đó, và nêu tên những ảnh có vạch sáng, vệt đèn hay mảng sáng lạ. Danh sách hiện
   ở trang Nhập ảnh ngay sau khi quét, và ở trang Kiểm tra khung sau khi stack. Bấm vào ảnh để xem chỗ nghi hỏng, tích để bỏ, rồi "Stack lại".
 - App chỉ báo, không tự bỏ ảnh nào. Không chạy với ống từ 35 mm trở xuống, pano và ảnh có đất. Dự án cũ không đổi.
 - Ghép mosaic: hết vạch dọc và mảng sáng ở chỗ nối các ô.
+
+## 2026-12-22 (Claude, tách sao tự viết, bỏ StarNet2)
+
+- Dự án mới tách sao bằng code của app (`starless.py`), không cần cài StarNet2. Đèn và nhà cửa ở tiền cảnh không bị đụng tới.
+- Dự án cũ vẫn dùng StarNet2 nên ảnh không đổi. Trang Chạy có nút "Đổi sang cách của Astro Studio".
+- Ảnh lớn mất vài phút (24 MP khoảng 5-6 phút lúc máy bận).
+
+## 2026-12-22 (Claude, xuất ảnh ngay khi ghép xong)
+
+- Stack hoặc pano ghép xong là app ghi ngay vào `output/`: FITS 32-bit, TIF 16-bit (đều chưa kéo sáng) và JPG xem nhanh, rồi mới chạy các bước
+  sau. Tên `<dự án>_stack_…` hoặc `<dự án>_pano_…`. Tệp người dùng đã sửa thì giữ nguyên, bản mới thành `_v2`.
+- Chọn được loại tệp (FITS 32-bit, TIF 16-bit, JPG nhỏ; bỏ hết là không xuất) và nơi lưu, kể cả khi đang chạy. Dự án mới lấy lựa chọn gần nhất.
+- Trang Chạy có mục "Ảnh đã stack" / "Pano đã ghép": tên tệp, nút Mở thư mục, và nút xuất cho dự án cũ. Dòng lệnh: `export-stack <dự án>`.
+- Ổ đĩa còn dưới khoảng 3 GB sau khi trừ các tệp này thì app không tự xuất (nhật ký có ghi), vẫn chạy tiếp; nút xuất vẫn dùng được.
+- FITS này mở lại trong app thì không bị áp ma trận màu lần hai.
 
 ## 2026-12-22 (Claude, tự nhận diện mosaic)
 

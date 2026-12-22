@@ -403,7 +403,8 @@ def _catalog():
         return _CAT
     _CAT = {}
     base = None
-    for c in (Path(r'C:\Program Files\Siril\share\siril\catalogue'), Path('/usr/share/siril/catalogue')):
+    from . import tools
+    for c in (s / 'catalogue' for s in tools.siril_share()):
         if c.is_dir():
             base = c
             break

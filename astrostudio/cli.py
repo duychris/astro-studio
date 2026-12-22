@@ -9,6 +9,7 @@
   python -m astrostudio new <dir> --pipeline <file.json>
   python -m astrostudio run <dir> [--from STAGE] [--until STAGE] [--force]
   python -m astrostudio status <dir>
+  python -m astrostudio export-stack <dir>                   (the stack or panorama before editing: FITS, TIFF, small JPG)
   python -m astrostudio set <dir> <stage> key=value ...      (value parsed as JSON when possible)
   python -m astrostudio finish <dir> key=value ...           (= set finish ... + run from finish)
 """
@@ -86,6 +87,8 @@ def main(argv=None):
     r.add_argument('--force', action='store_true')
     s = sub.add_parser('status')
     s.add_argument('dir')
+    x = sub.add_parser('export-stack')
+    x.add_argument('dir')
     st = sub.add_parser('set')
     st.add_argument('dir')
     st.add_argument('stage')
@@ -154,6 +157,11 @@ def main(argv=None):
     if a.cmd == 'status':
         for sid, s, sec, err in p.status():
             print(f'{sid:18s} {s:7s} {str(sec):>8s}  {err}')
+        return 0
+    if a.cmd == 'export-stack':
+        from . import stackfile
+        print('\n'.join(stackfile.export(p)))
+        p.save()
         return 0
     if a.cmd == 'set':
         for k, v in _kv(a.pairs).items():

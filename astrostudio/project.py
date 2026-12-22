@@ -11,8 +11,8 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
+from . import stackfile, tools
 from . import stages as S
-from . import tools
 from .siril import Siril
 
 
@@ -161,9 +161,20 @@ class Project:
                                        'art': {k: v for k, v in art.items()}}
             self.save()
             _write_preview(work, out, self.log)
+            if i == stackfile.source_index(pl):
+                self._export_stack()
             self.log(f'   done in {time.time() - t0:.1f}s')
         self.log(f'== finished in {time.time() - t_all:.1f}s')
         return True
+
+    def _export_stack(self):
+        """The stack as files of its own, before the editing steps. Never fails the run: the picture is still in the cache."""
+        try:
+            for f in stackfile.export(self, stackfile.KEEP_FREE):
+                self.log(f'   ảnh đã ghép -> {f}')
+            self.save()
+        except Exception as e:  # noqa: BLE001
+            self.log(f'   ! chưa xuất ảnh đã ghép: {e if isinstance(e, stackfile.DiskFull) else f"{type(e).__name__}: {e}"}')
 
     def missing(self):
         """Stages that were finished with these very params, but whose files are gone (cache folder emptied)."""

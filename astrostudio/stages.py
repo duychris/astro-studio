@@ -766,8 +766,7 @@ def _find_position(ctx, src, meta):
     from . import blindsolve
     cat = ctx.tools.get('gaia_astro_catalog')
     if not (cat and Path(cat).exists()):
-        ctx.log('   ! tự dò vị trí cần danh mục sao Gaia của Siril')
-        return None
+        raise RuntimeError('máy này chưa có danh mục sao Gaia. Tải ở trang Dự án của app rồi định vị lại')
     d = fits.getdata(src).astype(np.float32)
     scale = float(meta['focal']) * 1000 / float(meta['pixelsize']) if meta.get('focal') and meta.get('pixelsize') else None
     near = (float(meta['ra']), float(meta['dec'])) if 'ra' in meta and 'dec' in meta else None
@@ -889,6 +888,8 @@ def _ai_off(ctx, p, name):
     if p.get('off'):
         ctx.log(f'   {name} is switched off: the image passes on unchanged')
         return True
+    if not tools.ai_ready():
+        raise SirilError('Bản này chưa có phần làm nét và khử nhiễu AI. Tắt hai bước đó ở trang Chạy rồi chạy tiếp.')
     return False
 
 
@@ -959,11 +960,30 @@ def _guessed_progress(ctx, key, size, label, first):
         pass
 
 
+def _own_starless(ctx, full, sky_mask):
+    from . import starless
+    from .imageio import write_fits_rgb
+    rgb = load_fits_rgb(full)
+    H, W = rgb.shape[:2]
+    keep = rgb.max(2) <= 0                       # empty borders
+    if sky_mask:                                 # lamps and windows on the land are no stars
+        m = cv2.imdecode(np.fromfile(sky_mask, np.uint8), cv2.IMREAD_GRAYSCALE)
+        keep |= cv2.resize(m, (W, H), interpolation=cv2.INTER_LINEAR) < 128
+    sl, _ = starless.remove_stars(rgb, log=ctx.log, keep=keep if keep.any() else None,
+                                  progress=lambda pct: ctx.log(f'   %% {pct} tách sao'))
+    out = ctx.work / 'starless_full.fits'
+    write_fits_rgb(out, sl)
+    return {'linear': str(full), 'starless': str(out)}
+
+
 @stage('starnet', version=1)
 def st_starnet(ctx, p, art):
+    """method: 'own' = starless.py, every new project; no key = an older project, StarNet2 through Siril"""
     src = _need(art, 'linear', 'starnet')
     full = ctx.work / 'full.fits'
     _link_or_copy(src, full)
+    if p.get('method') == 'own':
+        return _own_starless(ctx, full, art.get('sky_mask'))
     for f in ctx.work.glob('star*_full.fits'):
         f.unlink()
     with _guessed_progress(ctx, 'starnet', full.stat().st_size / 12e6, 'tách sao', 8.0):         # 12 bytes per pixel: megapixels

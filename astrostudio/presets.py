@@ -1,8 +1,13 @@
 """Finishing presets (values the user approved) and pipeline templates."""
 import copy
 
+from . import tools
+
 # new projects: weigh thin stack borders by their real depth and crop them away
 COMBINE = {'edge_depth': True, 'coverage': 0.65}
+
+# star removal of our own (starless.py); the owner dropped StarNet2 2026-12-22. Older projects have no key and keep it.
+STARLESS = {'method': 'own'}
 
 COOL_SKY = [1.04, 0.97, 1.18]    # user taste: bright, cool blue-magenta sky
 
@@ -56,6 +61,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
         spcc['sensor'] = sensor
     if spcc_filter:
         spcc['filter'] = spcc_filter
+    ai = {} if tools.ai_ready() else {'off': True}      # the standalone folder has no AI steps yet
     return [
         {'stage': 'bge', 'params': {'method': bge}},
         {'stage': 'solve', 'params': {}},
@@ -63,15 +69,15 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
         # 'fastest': CPU or GPU, whichever is quicker here (see stages._cc_device); old projects keep 'auto'.
         # 'lite' ("Nhanh"): the light denoise network; the owner chose it for new projects (24 MP: 524 s instead of
         # 1577 s, no visible difference at 100 %). Old projects have no key and keep the full network.
-        {'stage': 'sharpen', 'params': {'stellar': 0.4, 'nonstellar': 0.55, 'device': 'fastest'}},
-        {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full', 'device': 'fastest', 'lite': True}},
-        {'stage': 'starnet', 'params': {}},
+        {'stage': 'sharpen', 'params': {'stellar': 0.4, 'nonstellar': 0.55, 'device': 'fastest', **ai}},
+        {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full', 'device': 'fastest', 'lite': True, **ai}},
+        {'stage': 'starnet', 'params': dict(STARLESS)},
         {'stage': 'finish', 'params': {'preset': preset}},
         {'stage': 'export', 'params': {'name': 'final'}},
     ]
 
 
-MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'starnet', 'params': {}},
+MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'starnet', 'params': dict(STARLESS)},
            {'stage': 'mw_layers', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
 
 

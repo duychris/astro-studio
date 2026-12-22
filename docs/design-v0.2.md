@@ -157,6 +157,10 @@ lăn chuột và vuốt dọc chỉ cuộn trang, vuốt ngang hai ngón thì ch
 ("Đang tải 120/259 frame"), không dùng chữ chung chung như "Đang xử lý"; luôn có nút Dừng; dừng không
 mất phần đã xong (cache) nên không cần hộp xác nhận.
 
+**Ảnh đã stack / Pano đã ghép** (trang Chạy): app tự xuất ngay khi ghép xong, trước các bước chỉnh. Mục này có ba ô chọn loại
+tệp, nơi lưu, tên tệp và nút Mở thư mục;
+nút xuất chỉ hiện khi chưa có tệp hoặc tệp là bản cũ.
+
 **Lỗi** (`feedback.md`): hiện ngay tại bước lỗi trong sidebar + dải báo trong bảng phải, lời thường
 kèm cách sửa ("Siril không đọc được light_00033 — file tải dở, bấm Chạy để tải lại"); không popup.
 

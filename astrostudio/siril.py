@@ -6,6 +6,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import tools
+
 
 class SirilError(RuntimeError):
     pass
@@ -49,7 +51,7 @@ class Siril:
         # siril-cli buffers its stdout when piped, so live % comes from a file the AI scripts write
         pfile = workdir / 'progress.txt'
         pfile.unlink(missing_ok=True)
-        env = dict(os.environ, ASTROSTUDIO_PROGRESS=str(pfile))
+        env = dict(os.environ, ASTROSTUDIO_PROGRESS=str(pfile), **tools.siril_env())
         cmd = [self.exe, '-d', str(workdir), '-s', name]
         ini = workdir / 'siril.ini'
         if self.cfg is not None:

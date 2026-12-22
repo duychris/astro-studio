@@ -11,8 +11,14 @@ CONFIG_FILE = CONFIG_DIR / 'tools.json'
 SEEN_FILE = CONFIG_DIR / 'tools_seen.json'          # paths last found in the user's Siril, in case it forgets them
 
 _LOCAL = Path(os.environ.get('LOCALAPPDATA', Path.home()))
+# The standalone folder (setup/build_portable.py): <root>/bundle.json, app/astrostudio, python, siril. None = run from the repo
+BUNDLE = PKG_DIR.parent.parent if (PKG_DIR.parent.parent / 'bundle.json').is_file() else None
+# what the bundled Siril keeps for itself, apart from the Siril the user may have installed
+SIRIL_HOME = _LOCAL / 'AstroStudio' / 'siril'
+SPCC_DB = 'siril-spcc-database'                      # sensor and filter curves; Siril reads it from its data folder
 DEFAULTS = {
-    # siril-cli drives calibrate/register/stack/platesolve/spcc and hosts StarNet2, GraXpert and Cosmic Clarity
+    # siril-cli drives calibrate/register/stack/platesolve/spcc and hosts Cosmic Clarity (and, for older
+    # projects, StarNet2 and GraXpert)
     'siril_cli': [r'C:\Program Files\Siril\bin\siril-cli.exe', 'siril-cli'],
     # patched Cosmic Clarity script (fixes the carriage-return progress hang); shipped in vendor/
     'cosmic_clarity_script': [str(PKG_DIR / 'vendor' / 'CosmicClarity_Native.py')],
@@ -28,11 +34,47 @@ DEFAULTS = {
     'graxpert_exe': [],
     'siril_scripts': [],
 }
-OPTIONAL = ('starnet_weights', 'graxpert_exe', 'siril_scripts', 'graxpert_script')     # fine to be without
+OPTIONAL = ('starnet_exe', 'starnet_weights', 'graxpert_exe', 'siril_scripts', 'graxpert_script')     # fine to be without
 # the same facts in the configuration of the Siril the user runs by hand (read only)
 USER_SIRIL = {'gaia_astro_catalog': 'catalogue_gaia_astro', 'gaia_photo_catalog': 'catalogue_gaia_photo',
               'starnet_exe': 'starnet_exe', 'starnet_weights': 'starnet_weights', 'graxpert_exe': 'graxpert_path',
               'siril_scripts': 'script_path'}
+
+
+if BUNDLE:
+    DEFAULTS['siril_cli'] = [str(BUNDLE / 'siril' / 'bin' / 'siril-cli.exe')]
+    OPTIONAL += ('cosmic_clarity_script', 'cosmic_clarity_models')
+
+
+def ai_ready():
+    """Can the AI steps (sharpen, denoise) run? Not in the standalone folder: they need Siril's own Python with torch, and
+    the networks may not be shipped (docs/nghien-cuu/standalone.md)."""
+    return BUNDLE is None
+
+
+def siril_env():
+    """Extra environment for siril-cli: the bundled one gets data and settings folders of its own; else nothing."""
+    if not BUNDLE:
+        return {}
+    db = SIRIL_HOME / SPCC_DB
+    if not db.is_dir():
+        SIRIL_HOME.mkdir(parents=True, exist_ok=True)
+        tmp = SIRIL_HOME / f'{SPCC_DB}.{os.getpid()}'
+        shutil.copytree(BUNDLE / 'siril' / SPCC_DB, tmp)
+        try:
+            tmp.rename(db)
+        except OSError:                              # another run was first
+            shutil.rmtree(tmp, ignore_errors=True)
+    # MSYSTEM: Siril then leaves its Python alone. Without it, it takes any Python on the computer and builds an environment
+    # from it at the first start, which wants the internet; nothing here runs Siril's Python scripts (ai_ready)
+    return {'XDG_DATA_HOME': str(SIRIL_HOME), 'XDG_CONFIG_HOME': str(SIRIL_HOME / 'config'),
+            'XDG_CACHE_HOME': str(SIRIL_HOME / 'cache'), 'MSYSTEM': 'UCRT64'}
+
+
+def siril_share():
+    """Candidate folders of Siril's own files (object catalogues), best first."""
+    exe = Path(load().get('siril_cli') or '')
+    return [exe.parent.parent / 'share' / 'siril', Path(r'C:\Program Files\Siril\share\siril'), Path('/usr/share/siril')]
 
 
 def _first_existing(cands):
@@ -87,6 +129,8 @@ def load():
     out, mine = {}, _remember(user_siril())
     for k, cands in DEFAULTS.items():
         out[k] = cfg.get(k) or _first_existing(cands) or mine.get(k)
+    if BUNDLE:                                       # tools.json may name the Siril of an earlier, installed setup
+        out['siril_cli'] = _first_existing(DEFAULTS['siril_cli'])
     return out
 
 

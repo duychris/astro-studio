@@ -1,11 +1,9 @@
-"""Prototype: remove stars without StarNet2. Research only, the app does not use it.
+"""Star removal of our own, the 'own' method of the 'starnet' stage: an alternative to StarNet2, which may not be bundled.
 
-    import star_removal_prototype as srp
-    starless = srp.remove_stars(rgb_linear)          # float32 H x W x 3, linear
-
-How: learn the star shape from the picture, fit and subtract every star, fill only hearts and places that still differ
-from their surroundings, then put the grain back. No neural network, no training data. StarNet output must
-not be used to tune or check this (its licence forbids it): see star_removal_check.py for a check on made-up stars."""
+The star shape is learned from the picture itself, every star is fitted and its light taken off; only the hearts of
+bright stars and places that still differ are filled from their surroundings. No neural network, no training data.
+StarNet's output must not be used to tune or check this (its licence forbids it): gate/star_removal.py has made-up stars.
+Notes and figures: docs/nghien-cuu/tach-sao.md"""
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -67,7 +65,6 @@ def add_grain(filled, src, hole, seed=0):
 
 
 _RINGS = {}
-WAVE = 3.0                                     # how much nebula structure raises the bar for faint stars
 ROUND = np.eye(2, dtype=np.float32)
 
 
@@ -301,16 +298,6 @@ def find_stars(L, bg, sig, shape, k=5.0, sat=None, bright=False, rgb=None, cores
     return out
 
 
-def star_mask(size, stars, shape):
-    m = np.zeros(size, np.uint8)
-    for y, x, r, *_ in stars:
-        M = shape.at(y, x)[1]
-        w, V = np.linalg.eigh(M)                           # rows are (y, x)
-        ang = np.degrees(np.arctan2(V[0, 1], V[1, 1]))
-        cv2.ellipse(m, (x, y), (int(round(r * w[1])), int(round(r * w[0]))), ang, 0, 360, 1, -1)
-    return m > 0
-
-
 def local_sky(L, box):
     """Median surface over about box px."""
     f = max(1, int(round(box / 9)))
@@ -342,12 +329,14 @@ class Psf:
         g = (1 + (2 * RHO) ** 2 * (2 ** (1 / 3.) - 1)) ** -3.
         self.p = np.repeat(np.repeat(g[None, None], 3, 0), 3, 1)
         self.err = 0.1 * self.p[:, 0]
+        self.table = None
 
     def cls(self, snr):
         return np.searchsorted(self.EDGES, snr)
 
     def learn(self, rho, val, noise, cls):
         """rho n x k, val n x k x 3 (star divided by its brightness), noise n (grain / brightness), cls n"""
+        self.table = None
         g = self.p[0].copy()
         for c in (0, 1, 2):
             i = cls == c
@@ -382,14 +371,19 @@ class Psf:
 
     def __call__(self, rho, cls, ch=None):
         """-> n x k (mean colour) or n x k x 3"""
-        f = np.minimum(rho / .1, len(RHO) - 1.001)
-        i = f.astype(np.int32)
-        f = (f - i).astype(np.float32)
-        t = self.p.mean(1) if ch is None else self.p.transpose(0, 2, 1)
-        c = cls[:, None]
-        if ch is not None:
-            f = f[..., None]
-        return (t[c, i] * (1 - f) + t[c, i + 1] * f).astype(np.float32)
+        if self.table is None:                 # ten steps between the nodes, then simply look up
+            at = np.arange((len(RHO) - 1) * 10 + 1) / 10
+            v = np.stack([[np.interp(at, np.arange(len(RHO)), q) for q in c] for c in self.p]).astype(np.float32)
+            self.table = v.mean(1).ravel(), v.transpose(0, 2, 1).reshape(-1, 3).copy()
+        n = (len(RHO) - 1) * 10 + 1
+        i = np.minimum(rho * 100 + .5, n - 1).astype(np.int32) + (np.asarray(cls, np.int32) * n)[:, None]
+        return self.table[0].take(i) if ch is None else self.table[1].take(i, axis=0)
+
+    def reach(self, c):
+        """How far out, in star widths, the light of stars of class c can still be told from the grain."""
+        snr = (*self.EDGES, 1e9)[c]
+        i = np.nonzero(self.p[c].mean(0) * snr > .1)[0]
+        return float(np.clip(RHO[i[-1]] + .1 if len(i) else 1.5, 1.5, 4))
 
 
 class Stars:
@@ -426,10 +420,16 @@ class Stars:
             setattr(self, k, np.concatenate([v, getattr(o, k)]))
         return self
 
-    def rho(self, gy, gx, i=slice(None), dy=0., dx=0.):
-        u, v = gy - (self.dy[i] + dy)[:, None], gx - (self.dx[i] + dx)[:, None]
-        m = self.inv[i]
-        return np.hypot(m[:, 0, :1] * u + m[:, 0, 1:] * v, m[:, 1, :1] * u + m[:, 1, 1:] * v) / self.fw[i][:, None]
+    def rho(self, gy, gx, i=slice(None), slope=False):
+        """Radius in star widths; slope: also how it changes as the star's centre moves down and right."""
+        u, v = gy.astype(np.float32) - self.dy[i][:, None], gx.astype(np.float32) - self.dx[i][:, None]
+        m = self.inv[i] / self.fw[i][:, None, None]
+        a, b = m[:, 0, :1] * u + m[:, 0, 1:] * v, m[:, 1, :1] * u + m[:, 1, 1:] * v
+        r = np.sqrt(a * a + b * b)
+        if not slope:
+            return r
+        n = np.maximum(r, .05)
+        return r, -(a * m[:, 0, :1] + b * m[:, 1, :1]) / n, -(a * m[:, 0, 1:] + b * m[:, 1, 1:]) / n
 
 
 def _disc(r):
@@ -449,7 +449,7 @@ def _solve(X, W, Y):
     return np.linalg.solve(A.astype(np.float64), np.einsum('nkp,nkc->npc', XW, Y).astype(np.float64)).astype(np.float32)
 
 
-def fit(cur, st, psf, own=False, judge=False, move=True, step=1500):
+def fit(cur, st, psf, own=False, judge=False, move=True, step=700):
     """Brightness, centre and local sky slope of every star. own: st is already subtracted from cur, so each star is
     put back alone first. judge: -> how badly the star shape explains the place next to a blob 1.7 x as wide
     (over 1: rather a blob, as nebula knots are, or two stars in one)."""
@@ -458,7 +458,7 @@ def fit(cur, st, psf, own=False, judge=False, move=True, step=1500):
     order = np.argsort(st.fw)
     def part(a):
         i = order[a:a + step]
-        gy, gx = _disc(int(np.ceil(1.9 * st.fw[i].max())))
+        gy, gx = _disc(int(np.ceil(1.7 * st.fw[i].max())))
         yy, xx = np.clip(st.y[i][:, None] + gy, 0, H - 1), np.clip(st.x[i][:, None] + gx, 0, W - 1)
         v = cur[yy, xx]
         cls = psf.cls(st.snr[i])
@@ -468,13 +468,12 @@ def fit(cur, st, psf, own=False, judge=False, move=True, step=1500):
         s = st.fw[i][:, None]
         one, py, px = np.ones_like(v[..., 0]), (gy / s).astype(np.float32), (gx / s).astype(np.float32)
         if move:
-            for _ in range(3):
-                r = st.rho(gy, gx, i)
+            for _ in range(1 if own else 3):   # stars seen before are nearly in place
+                r, ry, rx = st.rho(gy, gx, i, slope=True)
                 w = np.exp(-(r / 1.1) ** 2)
-                e = .15
                 f = psf(r, cls)
-                fy = (psf(st.rho(gy, gx, i, e), cls) - psf(st.rho(gy, gx, i, -e), cls)) / (2 * e)
-                fx = (psf(st.rho(gy, gx, i, 0, e), cls) - psf(st.rho(gy, gx, i, 0, -e), cls)) / (2 * e)
+                g = (psf(r + .1, cls) - psf(np.abs(r - .1), cls)) / .2
+                fy, fx = g * ry, g * rx
                 c = _solve(np.stack([f, fy, fx, one, py, px], -1), w, L)[..., 0]
                 A = np.maximum(c[:, 0], 1e-9)
                 st.dy[i] = np.clip(st.dy[i] + np.clip(c[:, 1] / A, -.3, .3), -.9, .9)
@@ -500,16 +499,18 @@ def light(st, psf, H, W, i=None):
     """The picture of these stars alone."""
     out = np.zeros((H * W, 3), np.float32)
     i = np.arange(len(st)) if i is None else i
-    i = i[np.argsort(st.y[i] // 200 * 100 + st.fw[i])]
+    cls = psf.cls(st.snr)
+    far = np.array([psf.reach(c) for c in range(3)])[cls] * st.fw
+    i = i[np.argsort(st.y[i] // 300 * 1000 + far[i])]
     def part(a):
-        j = i[a:a + 1500]
-        gy, gx = _disc(int(np.ceil(4 * st.fw[j].max())))
+        j = i[a:a + 700]
+        gy, gx = _disc(int(np.ceil(far[j].max())))
         yy, xx = st.y[j][:, None] + gy, st.x[j][:, None] + gx
         ok = (yy >= 0) & (xx >= 0) & (yy < H) & (xx < W)
         v = st.amp[j][:, None] * psf(st.rho(gy, gx, j), psf.cls(st.snr[j]), 3)
         at = (yy * W + xx)[ok]
         return at, v[ok]
-    for at, v in map(part, range(0, len(i), 1500)):
+    for at, v in map(part, range(0, len(i), 700)):
         y0, y1 = at.min() // W, at.max() // W + 1
         for c in range(3):
             out[y0 * W:y1 * W, c] += np.bincount(at - y0 * W, v[:, c], (y1 - y0) * W).astype(np.float32)
@@ -616,9 +617,9 @@ def big_stars(cur, stars, shape, sig):
         got = list(pool.map(lambda s: _falloff(cur, s, shape, sig)[2:4], some))
     moffat = (1 + (2 * grid) ** 2 * .26) ** -1.6
 
-    def scale(c, common):                      # brightness from the flank, where nothing is burnt out
+    def scale(c, common, q=50):                # brightness from the flank, where nothing is burnt out
         i = (c < .5 * c[0]) & (c > .04 * c[0])
-        return np.median(c[i] / common[i]) if i.any() else c[0]
+        return np.percentile(c[i] / common[i], q) if i.any() else c[0]
 
     def shared(ch):                            # one colour at a time: lenses spread blue wider
         curves = [np.interp(grid, a / shape.at(s[0], s[1])[0], p[:, ch], right=np.nan) for s, (a, p) in zip(some, got)]
@@ -643,7 +644,7 @@ def big_stars(cur, stars, shape, sig):
         if lum[0] <= 0:
             continue
         q = nodes / shape.at(y, x)[0]
-        most = np.stack([scale(np.interp(grid, q, p[:, c], right=0), common[c]) * np.interp(q, grid, common[c])
+        most = np.stack([scale(np.interp(grid, q, p[:, c], right=0), common[c], 20) * np.interp(q, grid, common[c])
                          for c in range(3)], 1)
         most = (2 if full else 1.2) * (most / np.maximum(p, 1e-12)).max(1)      # one limit for all colours: no tint
         p = np.minimum.accumulate(p * np.where(nodes > 1.5 * r50, np.minimum(1, most), 1)[:, None], axis=0)
@@ -655,6 +656,29 @@ def big_stars(cur, stars, shape, sig):
         rh = nodes[bad[-1]] + .8 if len(bad) else r50
         hole[y0:y1, x0:x1] |= n <= min(max(rh, r50 + .5), r + 1)
     return hole
+
+
+def calm(left, st, shape, ban):
+    """Where stars stand close, many more lie just under the threshold and leave the sky speckled: lower the specks of
+    star size that rise above the grain. The grain is measured on the dark side, where no star adds to it."""
+    H, W = left.shape[:2]
+    crowd = np.zeros((H, W), np.float32)
+    np.add.at(crowd, (st.y, st.x), st.fw ** 2)
+    crowd = cv2.GaussianBlur(crowd, (0, 0), 12 * shape.fwhm)               # stars per square star width
+    crowd = np.clip((crowd - .012) / .02, 0, 1) * (ban == 0)
+    if not crowd.any():
+        return left
+    left = left.copy()
+    for _ in range(2):
+        for c in range(3):
+            d = shape.blur(left[..., c], .42) - shape.blur(left[..., c], .92)
+            dark = cv2.GaussianBlur(np.minimum(d, 0) ** 2, (0, 0), 10 * shape.fwhm)
+            n = cv2.GaussianBlur((d < 0).astype(np.float32), (0, 0), 10 * shape.fwhm)
+            left[..., c] -= 1.8 * crowd * np.maximum(d - CALM * np.sqrt(dark / np.maximum(n, .05)), 0)
+    return left
+
+
+CALM = 1.0
 
 
 def small_stars(cur, gone0, hole, ban, fine, med, sc, k):
@@ -677,14 +701,15 @@ def small_stars(cur, gone0, hole, ban, fine, med, sc, k):
         odd = fit(left, new, psf, judge=True)
         lum = new.amp.mean(1)
         l = left.mean(2)                       # how much the nebula itself waves here
-        wide = shape.blur(l, 1.2) - shape.blur(l, 4)
+        wide = cv2.GaussianBlur(l, (0, 0), 1.2 * shape.fwhm) - cv2.GaussianBlur(l, (0, 0), 4 * shape.fwhm)
         wave = cv2.GaussianBlur(np.sqrt(np.abs(wide)), (0, 0), 6 * shape.fwhm) ** 2 / .676
         clear = lum / np.maximum(wave[new.y, new.x], 1e-12)
-        size = np.maximum(wide[new.y, new.x], 0) / np.maximum(lum, 1e-12)
+        f = (new.fw / shape.fwhm) ** 2         # wider stars fill the same surroundings more
+        size = np.maximum(wide[new.y, new.x], 0) / np.maximum(lum, 1e-12) / (f / (f + 8) - f / (f + 89)) * (1 / 9 - 1 / 90)
         if one is None:                        # light in the wider surroundings per brightness: galaxies have far more
             i = (odd < 1) & (new.snr > 8)
             one = float(np.median(size[i])) if i.sum() >= 25 else .13
-        good = (odd < np.where(clear > 6, 4, 1)) & (clear > 2) & ((size < 2.5 * one) | (odd < .7))     # a tight cluster has light around too
+        good = (odd < np.where(clear > 6, 4, 1)) & (clear > 2) & ((size < 2.5 * one) | (odd < np.where(clear > 10, 1, .7)))   # a tight cluster has light around too
         strong = lum > 100 * fine[new.y, new.x]        # too bright to have been missed before, unless it is no star
         good &= ~strong | (size < 1.8 * one) | (odd < .7)
         for i in np.nonzero(strong & (size > 2.5 * one) & (odd > 1))[0]:
@@ -697,19 +722,18 @@ def small_stars(cur, gone0, hole, ban, fine, med, sc, k):
         good &= (lum > 1.5 * fine[new.y, new.x]) & (np.hypot(new.dy, new.dx) < 1.2)
         new.snr = lum / fine[new.y, new.x]
         st.join(new.take(np.nonzero(good)[0]))
-        for i in range(3 if n == 0 else 2):    # close pairs share their light out between them
+        for i in range(3):    # close pairs share their light out between them
             left = cur - light(st, psf, H, W)
-            if i == (n == 0):
+            if i == 1:
                 if n in (0, 1):
                     shape.again(left, st, psf)
                     st.place(shape)
                 learn(left, st, psf, fine)
                 left = cur - light(st, psf, H, W)
-            fit(left, st, psf, own=True, move=i == 1 + (n == 0))
+            fit(left, st, psf, own=True, move=i == 2)
             st.amp = np.maximum(st.amp, 0)
             st.snr = st.amp.mean(1) / fine[st.y, st.x]
-    glow = light(st, psf, H, W)
-    left = cur - glow
+    left = calm(cur - light(st, psf, H, W), st, shape, ban)
     hole |= hearts(st, psf, H, W)
     # second look: where star light was taken and the place still differs from its surroundings, both ways, fill it
     gone = (gone0 + cur - left).mean(2)
@@ -725,7 +749,7 @@ def small_stars(cur, gone0, hole, ban, fine, med, sc, k):
 BLOCK, EDGE = 900, 60
 
 
-def remove_stars(rgb, k=4.0, log=print, keep=None):
+def remove_stars(rgb, k=4.0, log=print, keep=None, progress=lambda pct: None):
     """-> (starless, filled places). keep: bool mask of places never touched (the land)."""
     t0 = time.time()
     rgb = np.asarray(rgb, np.float32)
@@ -752,6 +776,7 @@ def remove_stars(rgb, k=4.0, log=print, keep=None):
     fine = grain(cv2.GaussianBlur(L, (0, 0), .5) - cv2.GaussianBlur(L, (0, 0), 2 * shape.fwhm))
     hole = big_stars(cur, big, shape, fine)
     say('bright stars taken off')
+    progress(15)
     jobs = []
     ny, nx = max(1, round(H / BLOCK)), max(1, round(W / BLOCK))
     for r in range(ny):
@@ -765,15 +790,19 @@ def remove_stars(rgb, k=4.0, log=print, keep=None):
         s = slice(j[0], j[1]), slice(j[2], j[3])
         return small_stars(cur[s], rgb[s] - cur[s], hole[s], ban[s], fine[s], med, sc, k)
     left, weight, more, count = np.zeros_like(cur), np.zeros((H, W), np.float32), np.zeros((H, W), np.float32), 0
+    finished = 0
     with ThreadPoolExecutor(WORKERS) as pool:
         for (y0, y1, x0, x1), (part, fill, n) in zip(jobs, pool.map(run, jobs)):
             # blocks fade into each other over the shared edge
-            up = lambda a, b, m: np.minimum(1, np.minimum(np.arange(b - a) + 1 if a else m, np.arange(b - a)[::-1] + 1 if b < m else m) / (2 * EDGE))
+            up = lambda a, b, m: np.clip(np.minimum(np.arange(b - a) + 1 if a else np.full(b - a, m),
+                                                    np.arange(b - a)[::-1] + 1 if b < m else np.full(b - a, m)) / (2 * EDGE), 0, 1)
             w = (up(y0, y1, H)[:, None] * up(x0, x1, W)[None]).astype(np.float32)
             left[y0:y1, x0:x1] += part * w[..., None]
             more[y0:y1, x0:x1] += fill * w
             weight[y0:y1, x0:x1] += w
             count += n
+            finished += 1
+            progress(15 + 75 * finished // len(jobs))
     out = weight < 1e-6
     left = np.where(out[..., None], cur, left / np.maximum(weight, 1e-6)[..., None])
     hole = ((hole | (more > .5 * weight)) & ~out | (hole & out)) & (ban == 0)

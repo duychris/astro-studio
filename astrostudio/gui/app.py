@@ -13,38 +13,42 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from PyQt6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QDesktopServices, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap, QTransform
+from PyQt6.QtGui import QAction, QActionGroup, QDesktopServices, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap, QTransform
 from PyQt6.QtCore import QUrl
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
                              QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
                              QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, SLOGAN, cleanlook, milkyway, mwlayers, nightscape, presets, scan
+from .. import APP_NAME, SLOGAN, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile
 from ..project import Project
 from . import theme
+from .data import DataBox, StarData
+from . import i18n
+from .i18n import engine_text, tr
 from .theme import C
 from .widgets import HueBands, Histogram, ImageViewer, SliderRow, StepRail, WheelGuard, to_qimage
 
-TOOL_NAMES = {'siril_cli': 'Siril', 'cosmic_clarity_script': 'Cosmic Clarity (làm nét, khử nhiễu)',
-              'cosmic_clarity_models': 'Mô hình AI của Cosmic Clarity', 'graxpert_script': 'Script GraXpert (dự án cũ)',
-              'gaia_astro_catalog': 'Danh mục sao Gaia (định vị, PCC)', 'gaia_photo_catalog': 'Phổ sao Gaia (SPCC)',
-              'starnet_exe': 'StarNet2 (tách sao)', 'starnet_weights': 'Trọng số StarNet riêng',
-              'graxpert_exe': 'GraXpert (dự án cũ)', 'siril_scripts': 'Thư mục script của Siril'}
+SLOGAN = tr(SLOGAN)
+TOOL_NAMES = {'siril_cli': 'Siril', 'cosmic_clarity_script': tr('Cosmic Clarity (làm nét, khử nhiễu)'),
+              'cosmic_clarity_models': tr('Mô hình AI của Cosmic Clarity'), 'graxpert_script': tr('Script GraXpert (dự án cũ)'),
+              'gaia_astro_catalog': tr('Danh mục sao Gaia (định vị, PCC)'), 'gaia_photo_catalog': tr('Phổ sao Gaia (SPCC)'),
+              'starnet_exe': tr('StarNet2 (dự án cũ)'), 'starnet_weights': tr('Trọng số StarNet (dự án cũ)'),
+              'graxpert_exe': tr('GraXpert (dự án cũ)'), 'siril_scripts': tr('Thư mục script của Siril')}
 LOGO = str(Path(__file__).with_name('logo.png'))
-STEPS = ['Dự án', 'Nhập ảnh', 'Kiểm tra khung', 'Chạy', 'Màu & nền', 'Hoàn thiện', 'Xuất ảnh']
+STEPS = [tr('Dự án'), tr('Nhập ảnh'), tr('Kiểm tra khung'), tr('Chạy'), tr('Màu & nền'), tr('Hoàn thiện'), tr('Xuất ảnh')]
 PKG_ROOT = Path(__file__).resolve().parents[2]       # folder that holds the astrostudio package
 # typical relative duration of a step on a 24 MP image (first run, before real timings exist)
 STAGE_WEIGHT = {'load': 0.2, 'stack_dwarf': 600, 'stack_camera': 300, 'combine': 30, 'bge': 10, 'solve': 20,
                 'spcc': 40, 'sharpen': 800, 'denoise': 800, 'starnet': 300, 'finish': 20, 'crop': 5,
                 'flatten_bg': 10, 'dustfix': 10, 'devignette': 10, 'export': 10, 'pano': 400, 'pano_finish': 40,
                 'mw_split': 10, 'mw_finish': 40, 'mw_layers': 20, 'pano_align': 300, 'pano_view': 120}
-STAGE_NAMES = {'load': 'Mở ảnh', 'stack_dwarf': 'Stack Dwarf', 'combine': 'Ghép các stack', 'bge': 'Gỡ nền sáng',
-               'solve': 'Định vị sao', 'spcc': 'Cân màu theo sao', 'sharpen': 'Làm nét', 'denoise': 'Khử nhiễu',
-               'starnet': 'Tách sao', 'flatten_bg': 'San nền', 'finish': 'Hoàn thiện', 'crop': 'Cắt viền', 'dustfix': 'Xoá bụi',
-               'devignette': 'Khử tối góc', 'export': 'Xuất ảnh', 'pano': 'Ghép pano', 'pano_finish': 'Hoàn thiện',
-               'mw_split': 'Tách trời và đất', 'mw_finish': 'Hoàn thiện', 'mw_layers': 'Hoàn thiện',
-               'pano_align': 'Căn các tấm pano', 'pano_view': 'Dựng khung hình'}
+STAGE_NAMES = {'load': tr('Mở ảnh'), 'stack_dwarf': 'Stack Dwarf', 'combine': tr('Ghép các stack'), 'bge': tr('Gỡ nền sáng'),
+               'solve': tr('Định vị sao'), 'spcc': tr('Cân màu theo sao'), 'sharpen': tr('Làm nét'), 'denoise': tr('Khử nhiễu'),
+               'starnet': tr('Tách sao'), 'flatten_bg': tr('San nền'), 'finish': tr('Hoàn thiện'), 'crop': tr('Cắt viền'), 'dustfix': tr('Xoá bụi'),
+               'devignette': tr('Khử tối góc'), 'export': tr('Xuất ảnh'), 'pano': tr('Ghép pano'), 'pano_finish': tr('Hoàn thiện'),
+               'mw_split': tr('Tách trời và đất'), 'mw_finish': tr('Hoàn thiện'), 'mw_layers': tr('Hoàn thiện'),
+               'pano_align': tr('Căn các tấm pano'), 'pano_view': tr('Dựng khung hình')}
 
 
 def label(text, kind=None, wrap=False):
@@ -176,7 +180,7 @@ class Worker(QThread):
         try:
             self.done.emit(self.fn(*self.a))
         except Exception as e:  # noqa: BLE001 - shown to the user
-            self.failed.emit(f'{type(e).__name__}: {e}')
+            self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
 
 
 class PreviewThread(QThread):
@@ -212,7 +216,7 @@ class PreviewThread(QThread):
             before = self.prev.linear_view()
             self.loaded.emit(before)
         except Exception as e:  # noqa: BLE001
-            self.failed.emit(f'{type(e).__name__}: {e}')
+            self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
             return
         while not self._stop:
             if not self._ev.wait(timeout=1.5):
@@ -220,7 +224,7 @@ class PreviewThread(QThread):
                     try:
                         self.prev.ensure_ref()
                     except Exception as e:  # noqa: BLE001
-                        self.failed.emit(f'{type(e).__name__}: {e}')
+                        self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
                         self.prev.ha_ref = {'k': 1.0, 'k_spread': [1.0, 1.0], 'stars': 0,
                                             'b': [0.0, 0.0, 0.0], 'noise': [1e-4] * 3}
                 continue
@@ -237,7 +241,7 @@ class PreviewThread(QThread):
                 final, _ = self.prev.render(p, view)
                 self.ready.emit(final, view, self.prev.last_ms)
             except Exception as e:  # noqa: BLE001
-                self.failed.emit(f'{type(e).__name__}: {e}')
+                self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
 
 
 # ------------------------------------------------------------------ finish slider model
@@ -249,129 +253,129 @@ class PreviewThread(QThread):
 EV, PCT, FLIP, COOL = (1, 0), (100, 0), (-100, 0), (-50, 0)
 SLIDERS = [
     # Ánh sáng
-    ('exposure', 'Phơi sáng', -2.0, 2.0, 2, False, 'Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi', EV, 'Exposure'),
-    ('contrast', 'Tương phản', -1.0, 1.0, 0, False, 'Kéo xa vùng sáng và vùng tối, lấy nền trời làm mốc', PCT, 'Contrast'),
-    ('highlights', 'Vùng sáng', -1.0, 1.0, 0, False, 'Kéo trái để lấy lại chi tiết ở lõi quá sáng', PCT, 'Highlights'),
-    ('shadows', 'Vùng tối', -1.0, 1.0, 0, False, 'Kéo phải để thấy phần mờ quanh tinh vân, thiên hà', PCT, 'Shadows'),
-    ('obj_lift', 'Làm nổi đối tượng', 0.0, 1.0, 0, False, 'Chỉ làm sáng tinh vân, thiên hà. Nền trời giữ nguyên', PCT, ''),
-    ('whites', 'Vùng trắng', -1.0, 1.0, 0, True, 'Chỗ sáng nhất của ảnh', PCT, 'Whites'),
-    ('blacks', 'Vùng đen', -1.0, 1.0, 0, True, 'Chỗ tối nhất của ảnh. Kéo trái: đen sâu hơn', FLIP, 'Blacks'),
-    ('neb_k', 'Kéo sáng vùng mờ', 0.05, 0.6, 0, True, 'Mức kéo sáng ảnh gốc, làm trước mọi thanh khác. Càng cao càng thấy '
-     'nhiều phần mờ, nhiễu cũng rõ hơn', PCT, 'Stretch'),
+    ('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, False, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+    ('contrast', tr('Tương phản'), -1.0, 1.0, 0, False, tr('Kéo xa vùng sáng và vùng tối, lấy nền trời làm mốc'), PCT, 'Contrast'),
+    ('highlights', tr('Vùng sáng'), -1.0, 1.0, 0, False, tr('Kéo trái để lấy lại chi tiết ở lõi quá sáng'), PCT, 'Highlights'),
+    ('shadows', tr('Vùng tối'), -1.0, 1.0, 0, False, tr('Kéo phải để thấy phần mờ quanh tinh vân, thiên hà'), PCT, 'Shadows'),
+    ('obj_lift', tr('Làm nổi đối tượng'), 0.0, 1.0, 0, False, tr('Chỉ làm sáng tinh vân, thiên hà. Nền trời giữ nguyên'), PCT, ''),
+    ('whites', tr('Vùng trắng'), -1.0, 1.0, 0, True, tr('Chỗ sáng nhất của ảnh'), PCT, 'Whites'),
+    ('blacks', tr('Vùng đen'), -1.0, 1.0, 0, True, tr('Chỗ tối nhất của ảnh. Kéo trái: đen sâu hơn'), FLIP, 'Blacks'),
+    ('neb_k', tr('Kéo sáng vùng mờ'), 0.05, 0.6, 0, True, tr('Mức kéo sáng ảnh gốc, làm trước mọi thanh khác. Càng cao càng thấy '
+     'nhiều phần mờ, nhiễu cũng rõ hơn'), PCT, 'Stretch'),
     # Màu
-    ('temp', 'Nhiệt độ màu', -1.0, 1.0, 0, False, 'Trái: xanh lạnh · Phải: vàng ấm', PCT, 'Temperature'),
-    ('tint_gm', 'Cân lục – hồng', -1.0, 1.0, 0, False, 'Trái: ngả lục · Phải: ngả hồng', PCT, 'Tint'),
-    ('vibrance', 'Độ tươi màu', -1.0, 1.0, 0, False, 'Tăng màu nhạt trước, màu đã đậm thì ít đổi', PCT, 'Vibrance'),
-    ('saturation', 'Độ bão hoà', -1.0, 1.0, 0, False, 'Tăng hoặc giảm đều mọi màu. Trái hết: ảnh đen trắng', PCT, 'Saturation'),
+    ('temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, False, tr('Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+    ('tint_gm', tr('Cân lục – hồng'), -1.0, 1.0, 0, False, tr('Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
+    ('vibrance', tr('Độ tươi màu'), -1.0, 1.0, 0, False, tr('Tăng màu nhạt trước, màu đã đậm thì ít đổi'), PCT, 'Vibrance'),
+    ('saturation', tr('Độ bão hoà'), -1.0, 1.0, 0, False, tr('Tăng hoặc giảm đều mọi màu. Trái hết: ảnh đen trắng'), PCT, 'Saturation'),
     # Màu từng dải (dải đang chọn)
-    ('hsl_h', 'Sắc màu', -1.0, 1.0, 0, False, 'Ngả dải màu đang chọn sang màu bên cạnh', PCT, 'Hue'),
-    ('hsl_s', 'Độ bão hoà', -1.0, 1.0, 0, False, 'Chỉ dải màu đang chọn', PCT, 'Saturation'),
-    ('hsl_l', 'Độ sáng', -1.0, 1.0, 0, False, 'Chỉ dải màu đang chọn', PCT, 'Luminance'),
+    ('hsl_h', tr('Sắc màu'), -1.0, 1.0, 0, False, tr('Ngả dải màu đang chọn sang màu bên cạnh'), PCT, 'Hue'),
+    ('hsl_s', tr('Độ bão hoà'), -1.0, 1.0, 0, False, tr('Chỉ dải màu đang chọn'), PCT, 'Saturation'),
+    ('hsl_l', tr('Độ sáng'), -1.0, 1.0, 0, False, tr('Chỉ dải màu đang chọn'), PCT, 'Luminance'),
     # Chi tiết
-    ('lc', 'Độ nổi chi tiết', 0.0, 2.0, 0, True, 'Làm rõ dải bụi, nhánh xoắn bằng tương phản cục bộ', PCT, 'Clarity'),
-    ('hdr', 'Giảm chói lõi', 0.0, 1.0, 0, True, 'Nén vùng lõi sáng để thấy chi tiết bên trong', PCT, 'HDR'),
-    ('soft', 'Độ mềm chi tiết', 0.0, 1.0, 0, False, 'Làm mịn vân lấm tấm ở tinh vân, thiên hà và nền. Sao giữ nguyên', PCT, 'Surface Blur'),
-    ('soft_edge', 'Giữ nét mép', 0.0, 1.0, 0, False, 'Thấp: mềm cả vân khí · Cao: chỉ mịn chỗ mờ, mép và vân vẫn rõ', PCT, 'Edge'),
+    ('lc', tr('Độ nổi chi tiết'), 0.0, 2.0, 0, True, tr('Làm rõ dải bụi, nhánh xoắn bằng tương phản cục bộ'), PCT, 'Clarity'),
+    ('hdr', tr('Giảm chói lõi'), 0.0, 1.0, 0, True, tr('Nén vùng lõi sáng để thấy chi tiết bên trong'), PCT, 'HDR'),
+    ('soft', tr('Độ mềm chi tiết'), 0.0, 1.0, 0, False, tr('Làm mịn vân lấm tấm ở tinh vân, thiên hà và nền. Sao giữ nguyên'), PCT, 'Surface Blur'),
+    ('soft_edge', tr('Giữ nét mép'), 0.0, 1.0, 0, False, tr('Thấp: mềm cả vân khí · Cao: chỉ mịn chỗ mờ, mép và vân vẫn rõ'), PCT, 'Edge'),
     # Ha và RGB (components.py)
-    ('ha_gain', 'Độ sáng Ha', -1.0, 1.0, 0, False, 'Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 3', PCT, ''),
-    ('ha_hue', 'Sắc đỏ Ha', -1.0, 1.0, 0, False, 'Trái: đỏ cam · Phải: đỏ hồng', PCT, ''),
-    ('rgb_gain', 'Độ sáng RGB', -1.0, 1.0, 0, False, 'Bụi, tinh vân phản xạ, thân thiên hà. Trái hết: tắt hẳn · Phải hết: sáng '
-     'gấp đôi', PCT, ''),
-    ('rgb_sat', 'Độ bão hoà RGB', -1.0, 1.0, 0, False, 'Màu của bụi, tinh vân phản xạ, thân thiên hà', PCT, ''),
-    ('ha_cut', 'Ngưỡng tách Ha', 0.8, 1.4, 0, True, 'Kéo phải nếu bụi hoặc lõi thiên hà bị tính nhầm là Ha. Dùng chung cho '
-     'lớp Ha và lớp RGB', (100, -100), ''),
+    ('ha_gain', tr('Độ sáng Ha'), -1.0, 1.0, 0, False, tr('Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 3'), PCT, ''),
+    ('ha_hue', tr('Sắc đỏ Ha'), -1.0, 1.0, 0, False, tr('Trái: đỏ cam · Phải: đỏ hồng'), PCT, ''),
+    ('rgb_gain', tr('Độ sáng RGB'), -1.0, 1.0, 0, False, tr('Bụi, tinh vân phản xạ, thân thiên hà. Trái hết: tắt hẳn · Phải hết: sáng '
+     'gấp đôi'), PCT, ''),
+    ('rgb_sat', tr('Độ bão hoà RGB'), -1.0, 1.0, 0, False, tr('Màu của bụi, tinh vân phản xạ, thân thiên hà'), PCT, ''),
+    ('ha_cut', tr('Ngưỡng tách Ha'), 0.8, 1.4, 0, True, tr('Kéo phải nếu bụi hoặc lõi thiên hà bị tính nhầm là Ha. Dùng chung cho '
+     'lớp Ha và lớp RGB'), (100, -100), ''),
     # Nền trời
-    ('bg_dark', 'Độ sáng nền', -1.0, 1.0, 0, False, 'Chỉ nền trời. Trái: tối hơn · Phải: sáng hơn', FLIP, ''),
-    ('cool', 'Màu nền', -2.0, 2.0, 0, False, 'Chỉ nền trời. Trái: xanh lạnh · 0: xám trung tính · Phải: vàng ấm', COOL, ''),
-    ('bg_smooth', 'Khử nhiễu nền', 0.0, 1.0, 0, False, 'Làm mịn nền trời. Đối tượng giữ nguyên', PCT, ''),
-    ('bg_keep', 'Độ bão hoà nền', 0.0, 1.0, 0, True, '0: nền xám hẳn. Giảm khi nền loang màu', PCT, ''),
+    ('bg_dark', tr('Độ sáng nền'), -1.0, 1.0, 0, False, tr('Chỉ nền trời. Trái: tối hơn · Phải: sáng hơn'), FLIP, ''),
+    ('cool', tr('Màu nền'), -2.0, 2.0, 0, False, tr('Chỉ nền trời. Trái: xanh lạnh · 0: xám trung tính · Phải: vàng ấm'), COOL, ''),
+    ('bg_smooth', tr('Khử nhiễu nền'), 0.0, 1.0, 0, False, tr('Làm mịn nền trời. Đối tượng giữ nguyên'), PCT, ''),
+    ('bg_keep', tr('Độ bão hoà nền'), 0.0, 1.0, 0, True, tr('0: nền xám hẳn. Giảm khi nền loang màu'), PCT, ''),
     # Sao
-    ('star_reduce', 'Thu nhỏ sao', 0.0, 1.0, 0, False, 'Làm ngôi sao nhỏ lại', PCT, 'Star reduction'),
-    ('small_keep', 'Sao nhỏ', 0.0, 1.0, 0, False, 'Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên', PCT, ''),
-    ('star_scale', 'Độ sáng sao', 0.5, 1.2, 0, False, 'Độ sáng của mọi ngôi sao. 100: giữ nguyên', PCT, ''),
-    ('star_color', 'Độ bão hoà sao', 0.0, 2.0, 0, True, '0: sao trắng · 100: đúng màu đã cân', PCT, ''),
-    ('star_k', 'Kéo sáng sao mờ', 0.0, 0.3, 0, True, 'Càng cao càng thấy nhiều sao mờ', PCT, ''),
+    ('star_reduce', tr('Thu nhỏ sao'), 0.0, 1.0, 0, False, tr('Làm ngôi sao nhỏ lại'), PCT, 'Star reduction'),
+    ('small_keep', tr('Sao nhỏ'), 0.0, 1.0, 0, False, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên'), PCT, ''),
+    ('star_scale', tr('Độ sáng sao'), 0.5, 1.2, 0, False, tr('Độ sáng của mọi ngôi sao. 100: giữ nguyên'), PCT, ''),
+    ('star_color', tr('Độ bão hoà sao'), 0.0, 2.0, 0, True, tr('0: sao trắng · 100: đúng màu đã cân'), PCT, ''),
+    ('star_k', tr('Kéo sáng sao mờ'), 0.0, 0.3, 0, True, tr('Càng cao càng thấy nhiều sao mờ'), PCT, ''),
 ]
 # the layer buttons, and the sliders shown under each: picking a layer is picking what to adjust
-LAYERS = [('Ảnh', 'final', ['Ánh sáng', 'Màu', 'Màu từng dải', 'Chi tiết']),
-          ('Ha', 'ha', ['Ha', 'Tách Ha']),
-          ('RGB', 'rgb', ['RGB', 'Tách Ha']),
-          ('Nền', 'sky', ['Nền trời']),
-          ('Sao', 'stars', ['Sao'])]
-GROUPS = {'Ánh sáng': ['exposure', 'contrast', 'highlights', 'shadows', 'obj_lift', 'whites', 'blacks', 'neb_k'],
-          'Màu': ['temp', 'tint_gm', 'vibrance', 'saturation'],
-          'Màu từng dải': ['hsl_h', 'hsl_s', 'hsl_l'],
-          'Chi tiết': ['soft', 'soft_edge', 'lc', 'hdr'],
+LAYERS = [(tr('Ảnh'), 'final', [tr('Ánh sáng'), tr('Màu'), tr('Màu từng dải'), tr('Chi tiết')]),
+          ('Ha', 'ha', ['Ha', tr('Tách Ha')]),
+          ('RGB', 'rgb', ['RGB', tr('Tách Ha')]),
+          (tr('Nền'), 'sky', [tr('Nền trời')]),
+          (tr('Sao'), 'stars', [tr('Sao')])]
+GROUPS = {tr('Ánh sáng'): ['exposure', 'contrast', 'highlights', 'shadows', 'obj_lift', 'whites', 'blacks', 'neb_k'],
+          tr('Màu'): ['temp', 'tint_gm', 'vibrance', 'saturation'],
+          tr('Màu từng dải'): ['hsl_h', 'hsl_s', 'hsl_l'],
+          tr('Chi tiết'): ['soft', 'soft_edge', 'lc', 'hdr'],
           'Ha': ['ha_gain', 'ha_hue'],
           'RGB': ['rgb_gain', 'rgb_sat'],
-          'Tách Ha': ['ha_cut'],
-          'Nền trời': ['bg_dark', 'cool', 'bg_smooth', 'bg_keep'],
-          'Sao': ['star_reduce', 'small_keep', 'star_scale', 'star_color', 'star_k']}
+          tr('Tách Ha'): ['ha_cut'],
+          tr('Nền trời'): ['bg_dark', 'cool', 'bg_smooth', 'bg_keep'],
+          tr('Sao'): ['star_reduce', 'small_keep', 'star_scale', 'star_color', 'star_k']}
 # night landscape ('pano_finish'): keys and defaults of nightscape.py; the same columns without 'advanced'
 PANO_SLIDERS = [
-    ('Bầu trời', [('sky_ev', 'Độ sáng bầu trời', -2.0, 2.0, 2, 'Đơn vị EV: +1 là sáng gấp đôi', EV, 'Exposure'),
-                  ('mw', 'Làm nổi Dải Ngân Hà', 0.0, 1.5, 0, 'Tăng tương phản giữa dải sáng và các đám bụi tối', PCT, ''),
-                  ('haze', 'Giảm ô nhiễm ánh sáng', 0.0, 1.0, 0, 'Bớt ánh đèn đô thị và quầng sáng sát chân trời', PCT, ''),
-                  ('small_stars', 'Sao nhỏ', 0.0, 1.0, 0, 'Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên', (-100, 100), ''),
-                  ('cool', 'Màu bầu trời', -2.0, 2.0, 0, 'Trái: xanh lạnh · 0: xám trung tính · Phải: vàng ấm', COOL, '')]),
-    ('Mặt đất', [('ground_ev', 'Độ sáng mặt đất', -2.0, 2.0, 2, 'Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn', EV, 'Exposure')]),
-    ('Cả ảnh', [('contrast', 'Tương phản', -1.0, 1.0, 0, 'Kéo xa vùng sáng và vùng tối', PCT, 'Contrast'),
-                ('highlights', 'Vùng sáng', -1.0, 1.0, 0, 'Kéo trái để lấy lại chi tiết ở chỗ quá sáng', PCT, 'Highlights'),
-                ('blacks', 'Vùng đen', -1.0, 1.0, 0, 'Chỗ tối nhất của ảnh. Kéo trái: đen sâu hơn', FLIP, 'Blacks'),
-                ('temp', 'Nhiệt độ màu', -1.0, 1.0, 0, 'Trái: xanh lạnh · Phải: vàng ấm', PCT, 'Temperature'),
-                ('tint_gm', 'Cân lục – hồng', -1.0, 1.0, 0, 'Trái: ngả lục · Phải: ngả hồng', PCT, 'Tint'),
-                ('saturation', 'Độ bão hoà', -1.0, 1.0, 0, 'Tăng hoặc giảm đều mọi màu', PCT, 'Saturation')])]
+    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                  ('mw', tr('Làm nổi Dải Ngân Hà'), 0.0, 1.5, 0, tr('Tăng tương phản giữa dải sáng và các đám bụi tối'), PCT, ''),
+                  ('haze', tr('Giảm ô nhiễm ánh sáng'), 0.0, 1.0, 0, tr('Bớt ánh đèn đô thị và quầng sáng sát chân trời'), PCT, ''),
+                  ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên'), (-100, 100), ''),
+                  ('cool', tr('Màu bầu trời'), -2.0, 2.0, 0, tr('Trái: xanh lạnh · 0: xám trung tính · Phải: vàng ấm'), COOL, '')]),
+    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure')]),
+    (tr('Cả ảnh'), [('contrast', tr('Tương phản'), -1.0, 1.0, 0, tr('Kéo xa vùng sáng và vùng tối'), PCT, 'Contrast'),
+                ('highlights', tr('Vùng sáng'), -1.0, 1.0, 0, tr('Kéo trái để lấy lại chi tiết ở chỗ quá sáng'), PCT, 'Highlights'),
+                ('blacks', tr('Vùng đen'), -1.0, 1.0, 0, tr('Chỗ tối nhất của ảnh. Kéo trái: đen sâu hơn'), FLIP, 'Blacks'),
+                ('temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, tr('Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+                ('tint_gm', tr('Cân lục – hồng'), -1.0, 1.0, 0, tr('Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
+                ('saturation', tr('Độ bão hoà'), -1.0, 1.0, 0, tr('Tăng hoặc giảm đều mọi màu'), PCT, 'Saturation')])]
 # one picture of the Milky Way with land in it ('mw_finish'): keys and defaults of milkyway.py
 MW_SLIDERS = [
-    ('Bầu trời', [('sky_ev', 'Độ sáng bầu trời', -2.0, 2.0, 2, 'Đơn vị EV: +1 là sáng gấp đôi', EV, 'Exposure'),
-                  ('mw', 'Làm nổi Dải Ngân Hà', 0.0, 2.0, 0, '100: như kiểu ảnh · Phải: dải sáng và rõ hơn', PCT, ''),
-                  ('tint', 'Độ đậm màu trời', 0.0, 1.0, 0, '0: trời xám, không nhuộm · 100: đủ màu của kiểu ảnh', PCT, ''),
-                  ('small_stars', 'Sao nhỏ', 0.0, 1.0, 0, 'Độ sáng của các sao nhỏ. 0: bỏ hết · 100: như kiểu ảnh', PCT, ''),
-                  ('stars', 'Độ sáng sao', 0.0, 2.0, 0, 'Độ sáng của mọi ngôi sao. 100: như kiểu ảnh', PCT, '')]),
+    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                  ('mw', tr('Làm nổi Dải Ngân Hà'), 0.0, 2.0, 0, tr('100: như kiểu ảnh · Phải: dải sáng và rõ hơn'), PCT, ''),
+                  ('tint', tr('Độ đậm màu trời'), 0.0, 1.0, 0, tr('0: trời xám, không nhuộm · 100: đủ màu của kiểu ảnh'), PCT, ''),
+                  ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: như kiểu ảnh'), PCT, ''),
+                  ('stars', tr('Độ sáng sao'), 0.0, 2.0, 0, tr('Độ sáng của mọi ngôi sao. 100: như kiểu ảnh'), PCT, '')]),
     *PANO_SLIDERS[1:]]
-MW_STYLES = [('natural', 'Màu thật', 'Màu máy ghi được, kéo sáng mềm: lõi kem, bụi nâu, tinh vân đỏ hồng nếu máy đã độ (astro mod).'),
-             ('slate', 'Xám đá', 'Trời tối xám xanh, dải màu kem, đất tối.'),
-             ('blue', 'Xanh lam', 'Trời xanh sáng, dải hồng tím, đất xám.'),
-             ('warm', 'Ấm', 'Đỉnh trời tối, chân trời ngả vàng và cam hồng, đất nâu.')]
+MW_STYLES = [('natural', tr('Màu thật'), tr('Màu máy ghi được, kéo sáng mềm: lõi kem, bụi nâu, tinh vân đỏ hồng nếu máy đã độ (astro mod).')),
+             ('slate', tr('Xám đá'), tr('Trời tối xám xanh, dải màu kem, đất tối.')),
+             ('blue', tr('Xanh lam'), tr('Trời xanh sáng, dải hồng tím, đất xám.')),
+             ('warm', tr('Ấm'), tr('Đỉnh trời tối, chân trời ngả vàng và cam hồng, đất nâu.'))]
 # the same picture edited region by region ('mw_layers'): keys and defaults of mwlayers.py. 0 (stars: 100) = the clean file
 # Siril's Color Saturation, one for each region: which colours, how much, and how far above the background
-HUE_BANDS = [('', 'Tất cả màu', ''), ('red', 'Hồng – cam', '#E5534B'), ('orange', 'Cam – vàng', '#E0A23C'),
-             ('green', 'Vàng – lục', '#7FBF5A'), ('cyan', 'Lam ngọc', '#45C1C1'), ('blue', 'Lam – tím', '#5A8CF0'),
-             ('purple', 'Tím – hồng', '#C065D8')]
+HUE_BANDS = [('', tr('Tất cả màu'), ''), ('red', tr('Hồng – cam'), '#E5534B'), ('orange', tr('Cam – vàng'), '#E0A23C'),
+             ('green', tr('Vàng – lục'), '#7FBF5A'), ('cyan', tr('Lam ngọc'), '#45C1C1'), ('blue', tr('Lam – tím'), '#5A8CF0'),
+             ('purple', tr('Tím – hồng'), '#C065D8')]
 
 
 def hue_rows(key, hint):
-    return [(f'{key}_{k}' if k else key, 'Độ bão hoà' + (f': {name}' if k else ''), -1.0, 1.0, 0,
-             f'Chỉ các màu {name.lower()}. Trái hết: xám' if k else hint, PCT, 'Saturation') for k, name, _ in HUE_BANDS]
+    return [(f'{key}_{k}' if k else key, tr('Độ bão hoà') + (f': {name}' if k else ''), -1.0, 1.0, 0,
+             tr('Chỉ các màu {p0}. Trái hết: xám').format(p0=name.lower()) if k else hint, PCT, 'Saturation') for k, name, _ in HUE_BANDS]
 
 
-GUARD = 'Kéo phải: chỉ tăng màu ở chỗ sáng hơn nền, để nhiễu không bị nhuộm màu'
+GUARD = tr('Kéo phải: chỉ tăng màu ở chỗ sáng hơn nền, để nhiễu không bị nhuộm màu')
 REGION_SLIDERS = [
-    ('Cả ảnh', [('exposure', 'Phơi sáng', -2.0, 4.0, 2, 'Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi', EV, 'Exposure'),
+    (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 4.0, 2, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
                 *PANO_SLIDERS[2][1]]),
-    ('Ngân Hà', [('mw', 'Làm nổi Dải Ngân Hà', -1.0, 1.0, 0, 'Phải: dải sáng nổi khỏi nền trời · Trái hết: chìm vào nền', PCT, ''),
-                 ('mw_detail', 'Độ nổi chi tiết', -1.0, 1.0, 0, 'Phải: rõ dải bụi tối và đám sao · Trái: mềm hơn', PCT, 'Clarity'),
-                 *hue_rows('mw_sat', 'Mọi màu của dải. Trái hết: xám'),
-                 ('mw_guard', 'Bảo vệ nền', 0.0, 1.0, 0, GUARD, PCT, '')]),
-    ('Ha', [('ha_gain', 'Độ sáng Ha', -1.0, 1.0, 0, 'Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 6', PCT, ''),
-            ('ha_hue', 'Sắc đỏ Ha', -1.0, 1.0, 0, 'Trái: đỏ cam · Phải: đỏ hồng', PCT, '')]),
-    ('Nền trời', [('sky_ev', 'Độ sáng nền trời', -2.0, 2.0, 2, 'Chỉ phần trời ngoài dải. Đơn vị EV: +1 là sáng gấp đôi', EV, 'Exposure'),
-                  ('cool', 'Màu nền trời', -2.0, 2.0, 0, 'Trái: xanh lạnh · 0: như ảnh gốc · Phải: vàng ấm', COOL, ''),
-                  *hue_rows('bg_sat', 'Mọi màu của nền. Kéo trái khi nền loang màu'),
-                  ('haze', 'Giảm ô nhiễm ánh sáng', 0.0, 1.0, 0, 'Bớt quầng sáng đô thị trên trời, nhất là sát chân trời', PCT, ''),
-                  ('bg_smooth', 'Khử nhiễu nền trời', 0.0, 1.0, 0, 'Làm mịn nền trời. Dải Ngân Hà và sao giữ nguyên', PCT, '')]),
-    ('Sao', [('stars', 'Độ sáng sao', 0.0, 2.0, 0, 'Độ sáng của mọi ngôi sao. 100: giữ nguyên', PCT, ''),
-             ('small_stars', 'Sao nhỏ', 0.0, 1.0, 0, 'Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên', PCT, ''),
-             ('star_sat', 'Độ bão hoà sao', -1.0, 1.0, 0, 'Trái hết: sao trắng', PCT, 'Saturation')]),
-    ('Mặt đất', [('ground_ev', 'Độ sáng mặt đất', -2.0, 2.0, 2, 'Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn', EV, 'Exposure'),
-                 ('ground_shadows', 'Vùng tối', -1.0, 1.0, 0, 'Kéo phải để thấy chi tiết ở núi và cây', PCT, 'Shadows'),
-                 ('ground_highlights', 'Vùng sáng', -1.0, 1.0, 0, 'Kéo trái để dịu đèn và mây sáng', PCT, 'Highlights'),
-                 ('ground_temp', 'Nhiệt độ màu', -1.0, 1.0, 0, 'Chỉ mặt đất. Trái: xanh lạnh · Phải: vàng ấm', PCT, 'Temperature'),
-                 *hue_rows('ground_sat', 'Mọi màu của mặt đất. Trái hết: xám'),
-                 ('ground_guard', 'Bảo vệ nền', 0.0, 1.0, 0, GUARD, PCT, '')])]
+    (tr('Ngân Hà'), [('mw', tr('Làm nổi Dải Ngân Hà'), -1.0, 1.0, 0, tr('Phải: dải sáng nổi khỏi nền trời · Trái hết: chìm vào nền'), PCT, ''),
+                 ('mw_detail', tr('Độ nổi chi tiết'), -1.0, 1.0, 0, tr('Phải: rõ dải bụi tối và đám sao · Trái: mềm hơn'), PCT, 'Clarity'),
+                 *hue_rows('mw_sat', tr('Mọi màu của dải. Trái hết: xám')),
+                 ('mw_guard', tr('Bảo vệ nền'), 0.0, 1.0, 0, GUARD, PCT, '')]),
+    ('Ha', [('ha_gain', tr('Độ sáng Ha'), -1.0, 1.0, 0, tr('Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 6'), PCT, ''),
+            ('ha_hue', tr('Sắc đỏ Ha'), -1.0, 1.0, 0, tr('Trái: đỏ cam · Phải: đỏ hồng'), PCT, '')]),
+    (tr('Nền trời'), [('sky_ev', tr('Độ sáng nền trời'), -2.0, 2.0, 2, tr('Chỉ phần trời ngoài dải. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                  ('cool', tr('Màu nền trời'), -2.0, 2.0, 0, tr('Trái: xanh lạnh · 0: như ảnh gốc · Phải: vàng ấm'), COOL, ''),
+                  *hue_rows('bg_sat', tr('Mọi màu của nền. Kéo trái khi nền loang màu')),
+                  ('haze', tr('Giảm ô nhiễm ánh sáng'), 0.0, 1.0, 0, tr('Bớt quầng sáng đô thị trên trời, nhất là sát chân trời'), PCT, ''),
+                  ('bg_smooth', tr('Khử nhiễu nền trời'), 0.0, 1.0, 0, tr('Làm mịn nền trời. Dải Ngân Hà và sao giữ nguyên'), PCT, '')]),
+    (tr('Sao'), [('stars', tr('Độ sáng sao'), 0.0, 2.0, 0, tr('Độ sáng của mọi ngôi sao. 100: giữ nguyên'), PCT, ''),
+             ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên'), PCT, ''),
+             ('star_sat', tr('Độ bão hoà sao'), -1.0, 1.0, 0, tr('Trái hết: sao trắng'), PCT, 'Saturation')]),
+    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
+                 ('ground_shadows', tr('Vùng tối'), -1.0, 1.0, 0, tr('Kéo phải để thấy chi tiết ở núi và cây'), PCT, 'Shadows'),
+                 ('ground_highlights', tr('Vùng sáng'), -1.0, 1.0, 0, tr('Kéo trái để dịu đèn và mây sáng'), PCT, 'Highlights'),
+                 ('ground_temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, tr('Chỉ mặt đất. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+                 *hue_rows('ground_sat', tr('Mọi màu của mặt đất. Trái hết: xám')),
+                 ('ground_guard', tr('Bảo vệ nền'), 0.0, 1.0, 0, GUARD, PCT, '')])]
 # buttons over the sliders, in the order of REGION_SLIDERS: (name, what the preview draws for it alone)
-REGION_VIEWS = [('Ảnh', 'final'), ('Ngân Hà', 'mw'), ('Ha', 'ha'), ('Nền', 'sky'), ('Sao', 'stars'), ('Đất', 'land')]
-MW_NAME = 'Dải Ngân Hà có tiền cảnh'
+REGION_VIEWS = [(tr('Ảnh'), 'final'), ('MW' if i18n.LANG == 'en' else tr('Ngân Hà'), 'mw'), ('Ha', 'ha'), (tr('Nền'), 'sky'), (tr('Sao'), 'stars'), (tr('Đất'), 'land')]
+MW_NAME = tr('Dải Ngân Hà có tiền cảnh')
 # finish stages with separate sky and land: (slider table, default values, files the preview opens)
 LAND = {'pano_finish': (PANO_SLIDERS, nightscape.DEFAULTS, ('linear', 'sky_mask')),
         'mw_finish': (MW_SLIDERS, {'style': milkyway.DEFAULT_STYLE, **milkyway.DEFAULTS},
@@ -433,7 +437,7 @@ class BadFrames(QWidget):
     """Frames with light in them that is not sky, to look at and to leave out: a list with a tick box each."""
     looked = pyqtSignal(object)              # the entry clicked, for the centre view
     changed = pyqtSignal()
-    WHY = {'band': 'vạch sáng', 'glow': 'mảng sáng lạ', 'skip': 'đã bỏ'}
+    WHY = {'band': tr('vạch sáng'), 'glow': tr('mảng sáng lạ'), 'skip': tr('đã bỏ')}
 
     def __init__(self):
         super().__init__()
@@ -445,7 +449,7 @@ class BadFrames(QWidget):
         self.help = label('', 'caption', wrap=True)
         v.addWidget(self.help)
         self.list = QListWidget()
-        self.list.setAccessibleName('Ảnh nghi hỏng')
+        self.list.setAccessibleName(tr('Ảnh nghi hỏng'))
         self.list.currentItemChanged.connect(lambda it, _old: it and self.looked.emit(it.data(Qt.ItemDataRole.UserRole)))
         self.list.itemClicked.connect(lambda it: self.looked.emit(it.data(Qt.ItemDataRole.UserRole)))
         self.list.itemChanged.connect(lambda _it: self.changed.emit())
@@ -465,7 +469,7 @@ class BadFrames(QWidget):
         self.list.blockSignals(False)
         row = self.list.sizeHintForRow(0) if bad else 0
         self.list.setFixedHeight(min(len(bad), 6) * max(row, 28) + 10)
-        self.title.setText(f'{len(bad)} ảnh nghi hỏng')
+        self.title.setText(tr('{p0} ảnh nghi hỏng').format(p0=len(bad)))
 
     def entries(self):
         return [self.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.list.count())]
@@ -483,6 +487,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(960, 600)
         self.proj = None
         self.proc = None
+        self.restart = False             # main() opens the app again after this window closed
         self.preview = None
         self.ui_vals = {}
         self._reset_edits()
@@ -492,12 +497,14 @@ class MainWindow(QMainWindow):
         self._import_view = None        # (image, caption, rgb) shown in the centre on the Import step
         self._workers = []
         self._run_total = 0
+        self.stars = StarData(self)          # the star catalogue: missing, on its way, or here
+        self.stars.arrived.connect(self._stars_arrived)
         self._build()
         self._wheel.protect(self)
         self._menus()
         self.setAcceptDrops(True)       # drop a FITS file (Mở ảnh) or a folder (Stack) anywhere in the window
         for i in range(len(STEPS)):
-            self.rail.set_state(i, 'off', 'mở hoặc tạo dự án' if i == 0 else '')
+            self.rail.set_state(i, 'off', tr('mở hoặc tạo dự án') if i == 0 else '')
         self.rail.select(0)
 
     # ---------- layout
@@ -553,7 +560,7 @@ class MainWindow(QMainWindow):
         logo.setToolTip(f'{APP_NAME}\n{SLOGAN}')
         logo.setAccessibleName(APP_NAME)
         h.addWidget(logo)
-        self.h_name = label('Chưa mở dự án', 'headline')
+        self.h_name = label(tr('Chưa mở dự án'), 'headline')
         self.h_name.setStyleSheet('padding-top:0')
         h.addWidget(self.h_name)
         self.h_status = label('', 'secondary')
@@ -565,17 +572,17 @@ class MainWindow(QMainWindow):
         h.addWidget(self.h_prog)
         self.h_pct = label('', 'secondary')
         self.h_pct.setMinimumWidth(40)
-        self.h_pct.setAccessibleName('Tiến độ tổng')
+        self.h_pct.setAccessibleName(tr('Tiến độ tổng'))
         h.addWidget(self.h_pct)
         h.addStretch()
-        self.b_stop = QPushButton('Dừng')
-        self.b_stop.setToolTip('Dừng bước đang chạy (Shift+F5). Các bước đã xong vẫn giữ.')
+        self.b_stop = QPushButton(tr('Dừng'))
+        self.b_stop.setToolTip(tr('Dừng bước đang chạy (Shift+F5). Các bước đã xong vẫn giữ.'))
         self.b_stop.clicked.connect(self.stop_run)
         self.b_stop.setEnabled(False)
         h.addWidget(self.b_stop)
-        self.b_runall = QPushButton('Chạy tất cả')
+        self.b_runall = QPushButton(tr('Chạy tất cả'))
         self.b_runall.setObjectName('primary')
-        self.b_runall.setToolTip('Chạy mọi bước chưa xong (F5)')
+        self.b_runall.setToolTip(tr('Chạy mọi bước chưa xong (F5)'))
         self.b_runall.clicked.connect(lambda: self.start_run())
         self.b_runall.setEnabled(False)
         h.addWidget(self.b_runall)
@@ -590,17 +597,17 @@ class MainWindow(QMainWindow):
         self.v_caption = label('', 'caption')
         h.addWidget(self.v_caption)
         h.addStretch()
-        self.b_split = QPushButton('Trước / sau')
+        self.b_split = QPushButton(tr('Trước / sau'))
         self.b_split.setCheckable(True)
-        self.b_split.setToolTip('So sánh trước/sau (giữ phím \\ để xem riêng ảnh trước)')
+        self.b_split.setToolTip(tr('So sánh trước/sau (giữ phím \\ để xem riêng ảnh trước)'))
         self.b_split.toggled.connect(self.viewer.set_split)
         h.addWidget(self.b_split)
-        b_fit = QPushButton('Vừa khung')
+        b_fit = QPushButton(tr('Vừa khung'))
         b_fit.setToolTip('Ctrl+0')
         b_fit.clicked.connect(self.viewer.fit)
         h.addWidget(b_fit)
         b_100 = QPushButton('100%')
-        b_100.setToolTip('Ctrl+1. Ở trang Hoàn thiện: xem ảnh gốc của lần xuất gần nhất')
+        b_100.setToolTip(tr('Ctrl+1. Ở trang Hoàn thiện: xem ảnh gốc của lần xuất gần nhất'))
         b_100.clicked.connect(self.view_actual)
         h.addWidget(b_100)
         return w
@@ -613,9 +620,9 @@ class MainWindow(QMainWindow):
         v.setSpacing(4)
         top = QHBoxLayout()
         self.b_log = QToolButton()
-        self.b_log.setText('▸ Nhật ký')
+        self.b_log.setText(tr('▸ Nhật ký'))
         self.b_log.setCheckable(True)
-        self.b_log.setAccessibleName('Mở rộng nhật ký')
+        self.b_log.setAccessibleName(tr('Mở rộng nhật ký'))
         self.b_log.setStyleSheet(f"QToolButton{{border:none;color:{C['label2']};padding:4px}}")
         self.b_log.toggled.connect(self._toggle_log)
         top.addWidget(self.b_log)
@@ -633,7 +640,7 @@ class MainWindow(QMainWindow):
 
     def _toggle_log(self, on):
         self.log.setVisible(on)
-        self.b_log.setText(('▾' if on else '▸') + ' Nhật ký')
+        self.b_log.setText(('▾' if on else '▸') + tr(' Nhật ký'))
         self.log_last.setVisible(not on)
 
     def _menus(self):
@@ -646,61 +653,90 @@ class MainWindow(QMainWindow):
             a.triggered.connect(fn)
             menu.addAction(a)
             return a
-        m = mb.addMenu('&Tệp')
-        act(m, 'Dự án mới…', lambda: self.rail.select(1), 'Ctrl+N')
-        act(m, 'Mở dự án…', self.open_dialog, 'Ctrl+O')
-        act(m, 'Mở thư mục dự án', lambda: self.proj and QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.proj.root))))
+        m = mb.addMenu(tr('&Tệp'))
+        act(m, tr('Dự án mới…'), lambda: self.rail.select(1), 'Ctrl+N')
+        act(m, tr('Mở dự án…'), self.open_dialog, 'Ctrl+O')
+        act(m, tr('Mở thư mục dự án'), lambda: self.proj and QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.proj.root))))
         m.addSeparator()
-        act(m, 'Xuất ảnh', lambda: self.rail.select(6), 'Ctrl+E')
+        act(m, tr('Xuất ảnh'), lambda: self.rail.select(6), 'Ctrl+E')
         m.addSeparator()
-        act(m, 'Thoát', self.close, 'Alt+F4')
-        m = mb.addMenu('&Sửa')
-        act(m, 'Hoàn tác', self.undo, 'Ctrl+Z')
-        act(m, 'Làm lại', self.redo, 'Ctrl+Y')
-        act(m, 'Về mặc định', self._defaults)
-        m = mb.addMenu('&Xem')
+        act(m, tr('Thoát'), self.close, 'Alt+F4')
+        m = mb.addMenu(tr('&Sửa'))
+        act(m, tr('Hoàn tác'), self.undo, 'Ctrl+Z')
+        act(m, tr('Làm lại'), self.redo, 'Ctrl+Y')
+        act(m, tr('Về mặc định'), self._defaults)
+        m = mb.addMenu(tr('&Xem'))
         for i, s in enumerate(STEPS):
             act(m, f'{i + 1}  {s}', lambda _=False, i=i: self.rail.select(i), f'Ctrl+Alt+{i + 1}')
         m.addSeparator()
-        act(m, 'Vừa khung', self.viewer.fit, 'Ctrl+0')
-        act(m, 'Xem 100%', self.view_actual, 'Ctrl+1')
-        act(m, 'So sánh trước / sau', lambda: self.b_split.toggle(), 'Ctrl+D')
-        act(m, 'Ẩn/hiện thanh bước', lambda: self.rail.setVisible(not self.rail.isVisible()), 'Ctrl+B')
-        act(m, 'Ẩn/hiện bảng điều khiển', lambda: self.stack.setVisible(not self.stack.isVisible()), 'Ctrl+I')
-        act(m, 'Ẩn/hiện nhật ký', lambda: self.b_log.toggle(), 'Ctrl+L')
-        m = mb.addMenu('&Chạy')
-        act(m, 'Chạy tất cả', lambda: self.start_run(), 'F5')
-        act(m, 'Dừng', self.stop_run, 'Shift+F5')
-        act(m, 'Lưu và xuất', self.apply_finish, 'Ctrl+R')
-        m = mb.addMenu('Trợ &giúp')
-        act(m, 'Kiểm tra công cụ (Siril, StarNet, GraXpert…)', self.check_tools)
+        act(m, tr('Vừa khung'), self.viewer.fit, 'Ctrl+0')
+        act(m, tr('Xem 100%'), self.view_actual, 'Ctrl+1')
+        act(m, tr('So sánh trước / sau'), lambda: self.b_split.toggle(), 'Ctrl+D')
+        act(m, tr('Ẩn/hiện thanh bước'), lambda: self.rail.setVisible(not self.rail.isVisible()), 'Ctrl+B')
+        act(m, tr('Ẩn/hiện bảng điều khiển'), lambda: self.stack.setVisible(not self.stack.isVisible()), 'Ctrl+I')
+        act(m, tr('Ẩn/hiện nhật ký'), lambda: self.b_log.toggle(), 'Ctrl+L')
+        m = mb.addMenu(tr('&Chạy'))
+        act(m, tr('Chạy tất cả'), lambda: self.start_run(), 'F5')
+        act(m, tr('Dừng'), self.stop_run, 'Shift+F5')
+        act(m, tr('Lưu và xuất'), self.apply_finish, 'Ctrl+R')
+        m = mb.addMenu(tr('Trợ &giúp'))
+        act(m, tr('Kiểm tra công cụ (Siril, Cosmic Clarity…)'), self.check_tools)
         m.addSeparator()
-        act(m, f'Giới thiệu {APP_NAME}', self.about)
+        act(m, tr('Giới thiệu {APP_NAME}').format(APP_NAME=APP_NAME), self.about)
+        m = mb.addMenu('Ngôn ngữ / &Language' if i18n.LANG == 'vi' else '&Language / Ngôn ngữ')      # both: readable for either reader
+        self.lang_group = QActionGroup(self)
+        for k, name in i18n.LANGS.items():
+            a = act(m, name, lambda _=False, k=k: self.set_language(k))
+            a.setCheckable(True)
+            a.setChecked(k == i18n.LANG)
+            self.lang_group.addAction(a)
+
+    def set_language(self, lang):
+        """Kept for the next start; the tables of sliders and steps are built once, so the change needs a restart."""
+        i18n.save(lang)
+        if lang == i18n.LANG:
+            return
+        if self.proc or self.stars.job or getattr(self, '_stack_busy', False):         # never cut a run or a download short
+            return self.say(tr('Đã lưu. Ngôn ngữ mới dùng từ lần mở app sau.', lang))
+        m = QMessageBox(self)                    # in the language just chosen
+        m.setWindowTitle(APP_NAME)
+        m.setText(tr('Khởi động lại để đổi ngôn ngữ?', lang))
+        m.setInformativeText(tr('App sẽ đóng và mở lại ngay, dự án đang mở vẫn giữ nguyên.', lang))
+        now = m.addButton(tr('Khởi động lại', lang), QMessageBox.ButtonRole.AcceptRole)
+        later = m.addButton(tr('Để sau', lang), QMessageBox.ButtonRole.RejectRole)
+        m.setDefaultButton(now)
+        m.setEscapeButton(later)
+        m.exec()
+        if m.clickedButton() is now:
+            self.restart = self.close()
+        else:
+            self.say(tr('Đã lưu. Ngôn ngữ mới dùng từ lần mở app sau.', lang))
 
     def about(self):
         m = QMessageBox(self)
-        m.setWindowTitle(f'Giới thiệu {APP_NAME}')
+        m.setWindowTitle(tr('Giới thiệu {APP_NAME}').format(APP_NAME=APP_NAME))
         m.setIconPixmap(QPixmap(LOGO).scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio,
                                              Qt.TransformationMode.SmoothTransformation))
         m.setText(f'<b>{APP_NAME}</b><br>{SLOGAN}')
-        m.setInformativeText('Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.')
-        m.addButton('Đóng', QMessageBox.ButtonRole.AcceptRole)
+        m.setInformativeText(tr('Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.'))
+        m.addButton(tr('Đóng'), QMessageBox.ButtonRole.AcceptRole)
         m.exec()
 
     # ---------- pages
     def _p_project(self):
-        sc, v = page('Dự án', 'Mở dự án đã có, hoặc tạo dự án mới từ ảnh thô hay ảnh đã stack.')
+        sc, v = page(tr('Dự án'), tr('Mở dự án đã có, hoặc tạo dự án mới từ ảnh thô hay ảnh đã stack.'))
         row = QHBoxLayout()
-        b = QPushButton('Dự án mới…')
+        b = QPushButton(tr('Dự án mới…'))
         b.setObjectName('primary')
         b.clicked.connect(lambda: self.rail.select(1))
         row.addWidget(b)
-        b = QPushButton('Mở dự án…')
+        b = QPushButton(tr('Mở dự án…'))
         b.clicked.connect(self.open_dialog)
         row.addWidget(b)
         row.addStretch()
         v.addLayout(row)
-        v.addWidget(label('Gần đây', 'headline'))
+        v.addWidget(DataBox(self.stars))            # first thing seen on a new computer; gone once the catalogue is here
+        v.addWidget(label(tr('Gần đây'), 'headline'))
         self.recent = QListWidget()
         self.recent.setMinimumHeight(360)
         self.recent.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -718,7 +754,7 @@ class MainWindow(QMainWindow):
         self.recent.clear()
         items = recent_projects()
         if not items:
-            it = QListWidgetItem('Chưa có dự án nào. Bấm "Dự án mới…" để bắt đầu.')
+            it = QListWidgetItem(tr('Chưa có dự án nào. Bấm "Dự án mới…" để bắt đầu.'))
             it.setFlags(Qt.ItemFlag.NoItemFlags)
             self.recent.addItem(it)
         for p in items:
@@ -731,16 +767,16 @@ class MainWindow(QMainWindow):
             it.setData(Qt.ItemDataRole.UserRole, p)
             self.recent.addItem(it)
 
-    IMPORT_HELP = ('Ảnh FITS hoặc TIFF đã stack sẵn (từ Siril, DSS, PixInsight…), hoặc một file RAW đơn của máy ảnh. App bỏ qua bước stack, bắt đầu từ gỡ nền. Chọn nhiều FITS, khác máy hay khác đêm cũng được, thì app ghép chúng theo vị trí sao. File gốc không bị sửa.',
-                   'Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được nhận tự động; app nhận sai '
-                   'thì đổi loại của nhóm đó. Dwarf 3 và Seestar cũng dùng được.')
+    IMPORT_HELP = (tr('Ảnh FITS hoặc TIFF đã stack sẵn (từ Siril, DSS, PixInsight…), hoặc một file RAW đơn của máy ảnh. App bỏ qua bước stack, bắt đầu từ gỡ nền. Chọn nhiều FITS, khác máy hay khác đêm cũng được, thì app ghép chúng theo vị trí sao. File gốc không bị sửa.'),
+                   tr('Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được nhận tự động; app nhận sai '
+                   'thì đổi loại của nhóm đó. Dwarf 3 và Seestar cũng dùng được.'))
 
     def _p_import(self):
-        sc, v = page('Nhập ảnh')
+        sc, v = page(tr('Nhập ảnh'))
         mode = int(QSettings('AstroStudio', 'AstroStudio').value('import_mode', 1) or 0)
-        self.i_mode_box, self.i_mode = seg(['Mở ảnh', 'Stack'], checked=1 if mode != 0 else 0)
-        for i, (b, tip) in enumerate(zip(self.i_mode.buttons(), ('Mở một ảnh (FITS, TIFF, RAW) hoặc ghép nhiều FITS',
-                                                                  'Stack thư mục ảnh thô'))):
+        self.i_mode_box, self.i_mode = seg([tr('Mở ảnh'), 'Stack'], checked=1 if mode != 0 else 0)
+        for i, (b, tip) in enumerate(zip(self.i_mode.buttons(), (tr('Mở một ảnh (FITS, TIFF, RAW) hoặc ghép nhiều FITS'),
+                                                                  tr('Stack thư mục ảnh thô')))):
             b.setToolTip(tip)
             b.setAccessibleName(tip)
             b.setMinimumHeight(32)
@@ -756,11 +792,11 @@ class MainWindow(QMainWindow):
         self.i_path.setAcceptDrops(False)       # a dropped file or folder goes to the window's own handler
         self.i_path.returnPressed.connect(self._scan)
         row.addWidget(self.i_path, 1)
-        b = QPushButton('Chọn…')
+        b = QPushButton(tr('Chọn…'))
         b.clicked.connect(self._pick_import)
         row.addWidget(b)
         v.addLayout(row)
-        self.b_scan = QPushButton('Quét')
+        self.b_scan = QPushButton(tr('Quét'))
         self.b_scan.clicked.connect(self._scan)
         v.addWidget(self.b_scan, 0, Qt.AlignmentFlag.AlignLeft)
         self.i_status = label('', 'secondary', wrap=True)
@@ -773,17 +809,17 @@ class MainWindow(QMainWindow):
         v.addWidget(self.i_table)
         self.i_est = label('', 'caption', wrap=True)
         v.addWidget(self.i_est)
-        self.i_pano = QCheckBox('Ghép pano Dải Ngân Hà')
-        self.i_pano.setToolTip('Máy đặt trên chân cố định, xoay dần giữa các khung. App ghép trời theo vị trí sao, '
-                               'ghép đất theo giờ chụp.')
+        self.i_pano = QCheckBox(tr('Ghép pano Dải Ngân Hà'))
+        self.i_pano.setToolTip(tr('Máy đặt trên chân cố định, xoay dần giữa các khung. App ghép trời theo vị trí sao, '
+                               'ghép đất theo giờ chụp.'))
         self.i_pano.toggled.connect(self._pano_toggled)
         self.i_pano.hide()
         v.addWidget(self.i_pano)
         self.i_pano_help = label('', 'caption', wrap=True)
         self.i_pano_help.hide()
         v.addWidget(self.i_pano_help)
-        self.i_mosaic = QCheckBox('Ghép mosaic')
-        self.i_mosaic.setToolTip('Ảnh chụp nhiều ô trời cạnh nhau. App chia ảnh theo ô, stack từng ô rồi ghép thành một ảnh lớn.')
+        self.i_mosaic = QCheckBox(tr('Ghép mosaic'))
+        self.i_mosaic.setToolTip(tr('Ảnh chụp nhiều ô trời cạnh nhau. App chia ảnh theo ô, stack từng ô rồi ghép thành một ảnh lớn.'))
         self.i_mosaic.clicked.connect(self._mosaic_clicked)
         self.i_mosaic.hide()
         v.addWidget(self.i_mosaic)
@@ -793,16 +829,16 @@ class MainWindow(QMainWindow):
         self._mosaic_seen = None
         self._mosaic_busy = False
         self.i_bad = BadFrames()
-        self.i_bad.help.setText('Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, ví dụ đèn rọi vào ống kính. '
-                                'Bấm vào một ảnh để xem, tích để bỏ khỏi stack.')
+        self.i_bad.help.setText(tr('Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, ví dụ đèn rọi vào ống kính. '
+                                'Bấm vào một ảnh để xem, tích để bỏ khỏi stack.'))
         self.i_bad.looked.connect(self._show_bad)
         v.addWidget(self.i_bad)
-        self.i_failed = QCheckBox('Dùng cả khung Dwarf đánh dấu "failed" (app tự loại khung mờ)')
+        self.i_failed = QCheckBox(tr('Dùng cả khung Dwarf đánh dấu "failed" (app tự loại khung mờ)'))
         self.i_failed.setChecked(True)
         self.i_failed.hide()
         v.addWidget(self.i_failed)
-        self.b_more = QPushButton('Thêm ảnh để ghép…')
-        self.b_more.setToolTip('Ghép thêm ảnh đã stack từ máy, ống kính hay đêm chụp khác')
+        self.b_more = QPushButton(tr('Thêm ảnh để ghép…'))
+        self.b_more.setToolTip(tr('Ghép thêm ảnh đã stack từ máy, ống kính hay đêm chụp khác'))
         self.b_more.clicked.connect(self._add_stacks)
         self.b_more.hide()
         v.addWidget(self.b_more, 0, Qt.AlignmentFlag.AlignLeft)
@@ -811,20 +847,20 @@ class MainWindow(QMainWindow):
         sv = QVBoxLayout(self.i_stk)
         sv.setContentsMargins(0, 0, 0, 0)
         sv.setSpacing(12)
-        sv.addWidget(label('App định vị sao cho từng ảnh, đặt tất cả lên cùng một lưới pixel, rồi cân độ sáng và màu '
-                           'theo các ngôi sao chung. Máy, ống kính hay đêm chụp khác nhau đều được.', 'secondary',
+        sv.addWidget(label(tr('App định vị sao cho từng ảnh, đặt tất cả lên cùng một lưới pixel, rồi cân độ sáng và màu '
+                           'theo các ngôi sao chung. Máy, ống kính hay đêm chụp khác nhau đều được.'), 'secondary',
                            wrap=True))
         row = QHBoxLayout()
-        b = QPushButton('Thêm ảnh…')
+        b = QPushButton(tr('Thêm ảnh…'))
         b.clicked.connect(self._add_stacks)
         row.addWidget(b)
-        self.b_stk_remove = QPushButton('Bỏ ảnh đang chọn')
+        self.b_stk_remove = QPushButton(tr('Bỏ ảnh đang chọn'))
         self.b_stk_remove.clicked.connect(self._remove_stacks)
         row.addWidget(self.b_stk_remove)
         row.addStretch()
         sv.addLayout(row)
         self.s_table = QTableWidget(0, 4)
-        self.s_table.setHorizontalHeaderLabels(['Ảnh', 'Máy', 'Tỉ lệ', 'Định vị sao'])
+        self.s_table.setHorizontalHeaderLabels([tr('Ảnh'), tr('Máy'), tr('Tỉ lệ'), tr('Định vị sao')])
         self.s_table.verticalHeader().hide()
         self.s_table.setMinimumHeight(180)
         self.s_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -836,16 +872,16 @@ class MainWindow(QMainWindow):
         sg = QGridLayout()
         sg.setHorizontalSpacing(8)
         sg.setVerticalSpacing(8)
-        sg.addWidget(label('Khung ảnh theo:'), 0, 0)
+        sg.addWidget(label(tr('Khung ảnh theo:')), 0, 0)
         self.s_ref = QComboBox()
-        self.s_ref.setAccessibleName('Ảnh mốc')
+        self.s_ref.setAccessibleName(tr('Ảnh mốc'))
         sg.addWidget(self.s_ref, 0, 1)
-        sg.addWidget(label('Kiểu ghép:'), 1, 0)
-        self.s_frame_box, self.s_frame = seg(['Tự động', 'Ảnh mốc', 'Mosaic'])
+        sg.addWidget(label(tr('Kiểu ghép:')), 1, 0)
+        self.s_frame_box, self.s_frame = seg([tr('Tự động'), tr('Ảnh mốc'), 'Mosaic'])
         sg.addWidget(self.s_frame_box, 1, 1, Qt.AlignmentFlag.AlignLeft)
-        sg.addWidget(label('Tự động: các ảnh chụp những ô trời cạnh nhau thì ghép mosaic, chụp cùng một vùng thì '
+        sg.addWidget(label(tr('Tự động: các ảnh chụp những ô trời cạnh nhau thì ghép mosaic, chụp cùng một vùng thì '
                            'gộp theo ảnh mốc. Ảnh mốc: giữ đúng khung và độ phân giải của ảnh mốc. Mosaic: khung '
-                           'mở rộng để chứa mọi ô. Độ sáng và màu luôn lấy theo ảnh mốc.', 'caption', wrap=True), 2, 1)
+                           'mở rộng để chứa mọi ô. Độ sáng và màu luôn lấy theo ảnh mốc.'), 'caption', wrap=True), 2, 1)
         sg.setColumnStretch(1, 1)
         sv.addLayout(sg)
         self.i_stk.hide()
@@ -855,47 +891,47 @@ class MainWindow(QMainWindow):
         g = QGridLayout()
         g.setHorizontalSpacing(8)
         g.setVerticalSpacing(8)
-        self.i_target_lbl = label('Đối tượng:')
+        self.i_target_lbl = label(tr('Đối tượng:'))
         g.addWidget(self.i_target_lbl, 0, 0)
         self.i_target = QLineEdit()
-        self.i_target.setPlaceholderText('vd. M42, Andromeda, NGC 7000')
+        self.i_target.setPlaceholderText(tr('vd. M42, Andromeda, NGC 7000'))
         self.i_target.textChanged.connect(self._target_changed)
         g.addWidget(self.i_target, 0, 1)
         self.i_target_hint = label('', 'caption', wrap=True)
         g.addWidget(self.i_target_hint, 1, 1)
-        self.i_pix_label = label('Kích thước pixel:')
+        self.i_pix_label = label(tr('Kích thước pixel:'))
         g.addWidget(self.i_pix_label, 2, 0)
         self.i_pix = QDoubleSpinBox()
         self.i_pix.setRange(0, 20)
         self.i_pix.setDecimals(2)
         self.i_pix.setSuffix(' µm')
-        self.i_pix.setSpecialValueText('chưa biết')
-        self.i_pix.setToolTip('Dùng để định vị sao. App tự điền với máy ảnh phổ biến.')
+        self.i_pix.setSpecialValueText(tr('chưa biết'))
+        self.i_pix.setToolTip(tr('Dùng để định vị sao. App tự điền với máy ảnh phổ biến.'))
         g.addWidget(self.i_pix, 2, 1)
-        self.i_focal_lbl = label('Tiêu cự:')
+        self.i_focal_lbl = label(tr('Tiêu cự:'))
         g.addWidget(self.i_focal_lbl, 3, 0)
         self.i_focal = QDoubleSpinBox()
         self.i_focal.setRange(0, 5000)
         self.i_focal.setDecimals(0)
         self.i_focal.setSuffix(' mm')
-        self.i_focal.setSpecialValueText('chưa biết')
-        self.i_focal.setToolTip('Tiêu cự ống kính hoặc kính thiên văn. Không biết thì để trống: app tìm theo hình sao (riêng ghép pano thì cần điền).')
+        self.i_focal.setSpecialValueText(tr('chưa biết'))
+        self.i_focal.setToolTip(tr('Tiêu cự ống kính hoặc kính thiên văn. Không biết thì để trống: app tìm theo hình sao (riêng ghép pano thì cần điền).'))
         g.addWidget(self.i_focal, 3, 1)
-        self.i_preset_lbl = label('Loại ảnh:')
+        self.i_preset_lbl = label(tr('Loại ảnh:'))
         g.addWidget(self.i_preset_lbl, 4, 0)
         self.i_preset = QComboBox()
-        self.i_preset.addItem('Tinh vân, thiên hà')          # _offer_mw adds the other one; alone it is not shown
+        self.i_preset.addItem(tr('Tinh vân, thiên hà'))          # _offer_mw adds the other one; alone it is not shown
         self._galaxy = False
         self.i_preset.currentIndexChanged.connect(lambda *_: self._stacks_ui())
         g.addWidget(self.i_preset, 4, 1)
-        self.i_mw_hint = label('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
-                               'Không biết tiêu cự thì để trống.', 'caption', wrap=True)
+        self.i_mw_hint = label(tr('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
+                               'Không biết tiêu cự thì để trống.'), 'caption', wrap=True)
         g.addWidget(self.i_mw_hint, 5, 1)
-        g.addWidget(label('Lưu dự án tại:'), 6, 0)
+        g.addWidget(label(tr('Lưu dự án tại:')), 6, 0)
         self.i_dest = QLineEdit()
         g.addWidget(self.i_dest, 6, 1)
         v.addLayout(g)
-        self.b_create = QPushButton('Tạo dự án')
+        self.b_create = QPushButton(tr('Tạo dự án'))
         self.b_create.setObjectName('primary')
         self.b_create.setEnabled(False)
         self.b_create.clicked.connect(self._create_project)
@@ -913,8 +949,8 @@ class MainWindow(QMainWindow):
         self.i_mode.button(i).setChecked(True)
         opening = i == 0
         self.i_help.setText(self.IMPORT_HELP[i])
-        self.i_path.setPlaceholderText('File ảnh: FITS, TIFF hoặc RAW…' if opening else 'Thư mục ảnh…')
-        self.b_scan.setText('Mở' if opening else 'Quét')
+        self.i_path.setPlaceholderText(tr('File ảnh: FITS, TIFF hoặc RAW…') if opening else tr('Thư mục ảnh…'))
+        self.b_scan.setText(tr('Mở') if opening else tr('Quét'))
         self.i_table.hide()                     # nothing to list before a scan
         self.scan_result = None
         self.s_infos = []
@@ -947,10 +983,10 @@ class MainWindow(QMainWindow):
         self._offer_mw((opening and not many and r.get('kind') == 'linear') or (camera_set and not pano))
         mw = self._mw_import()
         self.i_mw_hint.setVisible(mw)
-        self.i_mw_hint.setText('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
-                               'Không biết tiêu cự thì để trống.' if opening else
-                               'Cho các ảnh RAW chụp góc rộng có cả trời và đất, chụp cùng một hướng. App stack theo sao, '
-                               'tách trời và đất rồi chỉnh riêng từng phần. Nhiều hướng ghép lại thì tích Ghép pano.')
+        self.i_mw_hint.setText(tr('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
+                               'Không biết tiêu cự thì để trống.') if opening else
+                               tr('Cho các ảnh RAW chụp góc rộng có cả trời và đất, chụp cùng một hướng. App stack theo sao, '
+                               'tách trời và đất rồi chỉnh riêng từng phần. Nhiều hướng ghép lại thì tích Ghép pano.'))
         if r.get('status_mw'):
             self.i_status.setText(r['status_mw' if mw else 'status'])
         self.i_pano.setVisible(camera_set)
@@ -1021,8 +1057,8 @@ class MainWindow(QMainWindow):
             rgb = None
         name = Path(bad['file']).name
         self._show(to_qimage(rgb / 255.0) if rgb is not None else None,
-                   f'{name} (kéo sáng để xem{", khung cam là chỗ nghi hỏng" if bad.get("box") else ""})' if rgb is not None
-                   else f'{name}: không mở được ảnh này', hist=False)
+                   tr('{name} (kéo sáng để xem{p1})').format(name=name, p1=tr(", khung cam là chỗ nghi hỏng") if bad.get("box") else "") if rgb is not None
+                   else tr('{name}: không mở được ảnh này').format(name=name), hist=False)
 
     def _look_for_mosaic(self, r):
         """after a scan: do the lights show several fields? The answer ticks the box; it stays the user's to change"""
@@ -1033,7 +1069,7 @@ class MainWindow(QMainWindow):
         if r.get('kind') not in ('camera', 'seestar') or r.get('pano') or self._mw_import():
             return
         self._mosaic_busy = True
-        self.i_mosaic_help.setText('Đang xem ảnh chụp một hay nhiều ô trời…')
+        self.i_mosaic_help.setText(tr('Đang xem ảnh chụp một hay nhiều ô trời…'))
         self.b_create.setEnabled(False)
         w = Worker(scan.find_mosaic, r['groups'], None, self.i_pix.value() or None)
         w.done.connect(lambda m, r=r: self._mosaic_found(r, m))
@@ -1057,17 +1093,17 @@ class MainWindow(QMainWindow):
         n = len(m['fields']) if m else 0
         t = ''
         if m and m['mosaic']:
-            t = f'App thấy {n} ô trời cạnh nhau' + (' nên đã tự bật. Mỗi ô được stack riêng rồi ghép lại.' if on else
-                                                    '. Không ghép mosaic thì chỉ còn vùng trời của một ô.')
+            t = tr('App thấy {n} ô trời cạnh nhau').format(n=n) + (tr(' nên đã tự bật. Mỗi ô được stack riêng rồi ghép lại.') if on else
+                                                    tr('. Không ghép mosaic thì chỉ còn vùng trời của một ô.'))
         elif m and m['unsure']:
-            t = (f'Ảnh chụp {n} hướng khác nhau nhưng app chưa định vị được nên không tự bật. '
-                 'Nếu là các ô cạnh nhau thì tích vào đây.' if not on else
-                 f'Ảnh chụp {n} hướng khác nhau. App stack từng hướng rồi ghép những ô định vị được.')
+            t = (tr('Ảnh chụp {n} hướng khác nhau nhưng app chưa định vị được nên không tự bật. '
+                 'Nếu là các ô cạnh nhau thì tích vào đây.').format(n=n) if not on else
+                 tr('Ảnh chụp {n} hướng khác nhau. App stack từng hướng rồi ghép những ô định vị được.').format(n=n))
         elif on:
-            t = 'App xem lại từng ảnh lúc stack. Nếu mọi ảnh chụp cùng một ô thì stack như thường.'
+            t = tr('App xem lại từng ảnh lúc stack. Nếu mọi ảnh chụp cùng một ô thì stack như thường.')
         if m and m['apart']:
-            t += (' ' if t else '') + (f"Có {sum(len(g['files']) for g in m['apart'])} ảnh chụp vùng trời khác hẳn: "
-                                       'nên tách ra thư mục riêng.')
+            t += (' ' if t else '') + (tr("Có {p0} ảnh chụp vùng trời khác hẳn: "
+                                       'nên tách ra thư mục riêng.').format(p0=sum(len(g['files']) for g in m['apart'])))
         self.i_mosaic_help.setText(t)
         self._stacks_ui()
 
@@ -1082,8 +1118,8 @@ class MainWindow(QMainWindow):
         r = self.scan_result or {}
         if r.get('kind') == 'camera':
             self.i_status.setText(r['status_pano' if on else 'status'])      # dark / flat advice is for stacking only
-        self.i_pano_help.setText(('App thấy các khung chụp nhiều hướng bằng ống góc rộng nên đã tự bật. '
-                                  if r.get('pano') else '') + 'Chỉ dùng các nhóm Light. Không cần dark, flat hay toạ độ GPS.')
+        self.i_pano_help.setText((tr('App thấy các khung chụp nhiều hướng bằng ống góc rộng nên đã tự bật. ')
+                                  if r.get('pano') else '') + tr('Chỉ dùng các nhóm Light. Không cần dark, flat hay toạ độ GPS.'))
         self._stacks_ui()
         self._update_estimate()
 
@@ -1109,16 +1145,16 @@ class MainWindow(QMainWindow):
             self.import_path(paths[0])
         e.acceptProposedAction()
 
-    QC_HELP = ('Các stack và trọng số khi ghép. Stack có sao to, mờ (FWHM cao) thì trọng số thấp hơn.',
-               'Từng khung của pano: số sao dùng để định vị và sai số. Khung ít sao vẫn ghép được nhờ khung bên cạnh.',
-               'Vạch cam trên ảnh là ranh giới app dùng để tách trời và đất.')
+    QC_HELP = (tr('Các stack và trọng số khi ghép. Stack có sao to, mờ (FWHM cao) thì trọng số thấp hơn.'),
+               tr('Từng khung của pano: số sao dùng để định vị và sai số. Khung ít sao vẫn ghép được nhờ khung bên cạnh.'),
+               tr('Vạch cam trên ảnh là ranh giới app dùng để tách trời và đất.'))
 
     def _p_qc(self):
-        sc, v = page('Kiểm tra khung')
+        sc, v = page(tr('Kiểm tra khung'))
         self.q_sub = label(self.QC_HELP[0], 'secondary', wrap=True)
         v.addWidget(self.q_sub)
         self.q_table = QTableWidget(0, 4)
-        self.q_table.setHorizontalHeaderLabels(['Stack', 'Frame', 'FWHM', 'Trọng số'])
+        self.q_table.setHorizontalHeaderLabels(['Stack', 'Frame', 'FWHM', tr('Trọng số')])
         self.q_table.verticalHeader().hide()
         self.q_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         hh = self.q_table.horizontalHeader()
@@ -1130,10 +1166,10 @@ class MainWindow(QMainWindow):
         self.q_note = label('', 'caption', wrap=True)
         v.addWidget(self.q_note)
         self.q_bad = BadFrames()
-        self.q_bad.help.setText('Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, nên có thể để lại vạch hay mảng sáng trong ảnh cuối. '
-                                'Bấm vào một ảnh để xem, tích để bỏ. Stack lại chạy từ đầu.')
+        self.q_bad.help.setText(tr('Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, nên có thể để lại vạch hay mảng sáng trong ảnh cuối. '
+                                'Bấm vào một ảnh để xem, tích để bỏ. Stack lại chạy từ đầu.'))
         self.q_bad.looked.connect(self._show_bad)
-        self.q_restack = QPushButton('Stack lại')
+        self.q_restack = QPushButton(tr('Stack lại'))
         self.q_restack.clicked.connect(self._restack)
         self.q_bad.changed.connect(self._restack_ui)
         self.q_bad.layout().addWidget(self.q_restack, 0, Qt.AlignmentFlag.AlignLeft)
@@ -1142,30 +1178,30 @@ class MainWindow(QMainWindow):
         pv = QVBoxLayout(self.q_pano)
         pv.setContentsMargins(0, 12, 0, 0)
         pv.setSpacing(12)
-        pv.addWidget(label('Chân trời', 'headline'))
-        self.q_roll = SliderRow('roll', 'Nghiêng chân trời', -10.0, 10.0, 0.0, decimals=1,
-                                hint='Đơn vị độ. Kéo phải: bên phải ảnh hạ xuống')
-        self.q_pitch = SliderRow('pitch', 'Cong chân trời', -10.0, 10.0, 0.0, decimals=1,
-                                 hint='Đơn vị độ. Kéo phải: giữa ảnh nhô lên, hai đầu hạ xuống')
+        pv.addWidget(label(tr('Chân trời'), 'headline'))
+        self.q_roll = SliderRow('roll', tr('Nghiêng chân trời'), -10.0, 10.0, 0.0, decimals=1,
+                                hint=tr('Đơn vị độ. Kéo phải: bên phải ảnh hạ xuống'))
+        self.q_pitch = SliderRow('pitch', tr('Cong chân trời'), -10.0, 10.0, 0.0, decimals=1,
+                                 hint=tr('Đơn vị độ. Kéo phải: giữa ảnh nhô lên, hai đầu hạ xuống'))
         pv.addWidget(self.q_roll)
         pv.addWidget(self.q_pitch)
-        pv.addWidget(label('Chỉ cần chỉnh khi chân trời bị nghiêng hoặc uốn cong. Ghép lại chạy từ đầu bước Ghép pano.',
+        pv.addWidget(label(tr('Chỉ cần chỉnh khi chân trời bị nghiêng hoặc uốn cong. Ghép lại chạy từ đầu bước Ghép pano.'),
                            'caption', wrap=True))
-        b = QPushButton('Ghép lại')
+        b = QPushButton(tr('Ghép lại'))
         b.clicked.connect(self._apply_pano)
         pv.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
-        pv.addWidget(label('Dự án này ghép bằng cách cũ, chỉ có một kiểu trải ảnh. Cách mới cho chọn kiểu chiếu, khung hình, cỡ ảnh '
-                           'và chỉnh riêng từng vùng. App căn lại từ ảnh RAW; ảnh đã xuất vẫn giữ.', 'secondary', wrap=True))
-        b = QPushButton('Chuyển sang cách mới')
+        pv.addWidget(label(tr('Dự án này ghép bằng cách cũ, chỉ có một kiểu trải ảnh. Cách mới cho chọn kiểu chiếu, khung hình, cỡ ảnh '
+                           'và chỉnh riêng từng vùng. App căn lại từ ảnh RAW; ảnh đã xuất vẫn giữ.'), 'secondary', wrap=True))
+        b = QPushButton(tr('Chuyển sang cách mới'))
         b.clicked.connect(self._upgrade_pano)
         pv.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
         self.q_pano.hide()
         v.addWidget(self.q_pano)
-        self.w_apply = QPushButton('Dựng ảnh')
+        self.w_apply = QPushButton(tr('Dựng ảnh'))
         self.w_apply.setObjectName('primary')
-        self.w_apply.setToolTip('Không phải căn lại các tấm: chạy từ bước Dựng khung hình')
+        self.w_apply.setToolTip(tr('Không phải căn lại các tấm: chạy từ bước Dựng khung hình'))
         self.w_apply.clicked.connect(self._apply_framing)
-        self.w_reset = QPushButton('Về mặc định')
+        self.w_reset = QPushButton(tr('Về mặc định'))
         self.w_reset.clicked.connect(lambda: (self._set_framing({}), self._framing_changed()))
         self.q_view = self._p_framing()
         self.q_view.hide()
@@ -1191,18 +1227,18 @@ class MainWindow(QMainWindow):
         return self._land() or 'finish'
 
     # ---------- pano framing: projection, straightening, crop, size; the picture follows at once, the full one on request
-    PROJ = [('auto', 'Tự chọn', 'App chọn theo phần trời đã chụp.'),
-            ('equirect', 'Trải phẳng', 'Chân trời thẳng. Hợp với pano rộng và thấp; gần đỉnh trời bị kéo ngang.'),
-            ('mercator', 'Giữ hình dạng', 'Chân trời thẳng, chòm sao và Dải Ngân Hà không bị bẹt. Phần trên cao to ra.'),
-            ('stereo', 'Mắt cá mềm', 'Chân trời cong, trời cao tự nhiên hơn. Hợp với pano nhiều tầng.'),
-            ('allsky', 'Toàn bầu trời', 'Đỉnh trời ở giữa, chân trời chạy vòng quanh. Hợp khi chụp gần kín bầu trời.')]
-    SIZES = [(12.0, 'Nhỏ, 12 MP'), (24.0, 'Vừa, 24 MP'), (40.0, 'Lớn, 40 MP'), (80.0, 'Rất lớn, 80 MP')]
-    FRAMING = [('az', 'Hướng nhìn', -180.0, 180.0, 0, 'Đơn vị độ. Kéo phải: nhìn sang phải', (1, 0)),
-               ('alt', 'Độ cao tâm ảnh', -10.0, 90.0, 0, 'Đơn vị độ. 0: chân trời ở giữa · 90: đỉnh trời ở giữa', (1, 0)),
-               ('roll', 'Nghiêng chân trời', -45.0, 45.0, 1, 'Đơn vị độ. Kéo phải: bên phải ảnh hạ xuống', (1, 0)),
-               ('pitch', 'Cong chân trời', -45.0, 45.0, 1, 'Đơn vị độ. Kéo phải: giữa ảnh nhô lên, hai đầu hạ xuống', (1, 0)),
-               ('left', 'Cắt bên trái', 0.0, 0.8, 0, 'Phần trăm bề ngang', PCT), ('right', 'Cắt bên phải', 0.0, 0.8, 0, 'Phần trăm bề ngang', PCT),
-               ('top', 'Cắt phía trên', 0.0, 0.8, 0, 'Phần trăm chiều cao', PCT), ('bottom', 'Cắt phía dưới', 0.0, 0.8, 0, 'Phần trăm chiều cao', PCT)]
+    PROJ = [('auto', tr('Tự chọn'), tr('App chọn theo phần trời đã chụp.')),
+            ('equirect', tr('Trải phẳng'), tr('Chân trời thẳng. Hợp với pano rộng và thấp; gần đỉnh trời bị kéo ngang.')),
+            ('mercator', tr('Giữ hình dạng'), tr('Chân trời thẳng, chòm sao và Dải Ngân Hà không bị bẹt. Phần trên cao to ra.')),
+            ('stereo', tr('Mắt cá mềm'), tr('Chân trời cong, trời cao tự nhiên hơn. Hợp với pano nhiều tầng.')),
+            ('allsky', tr('Toàn bầu trời'), tr('Đỉnh trời ở giữa, chân trời chạy vòng quanh. Hợp khi chụp gần kín bầu trời.'))]
+    SIZES = [(12.0, tr('Nhỏ, 12 MP')), (24.0, tr('Vừa, 24 MP')), (40.0, tr('Lớn, 40 MP')), (80.0, tr('Rất lớn, 80 MP'))]
+    FRAMING = [('az', tr('Hướng nhìn'), -180.0, 180.0, 0, tr('Đơn vị độ. Kéo phải: nhìn sang phải'), (1, 0)),
+               ('alt', tr('Độ cao tâm ảnh'), -10.0, 90.0, 0, tr('Đơn vị độ. 0: chân trời ở giữa · 90: đỉnh trời ở giữa'), (1, 0)),
+               ('roll', tr('Nghiêng chân trời'), -45.0, 45.0, 1, tr('Đơn vị độ. Kéo phải: bên phải ảnh hạ xuống'), (1, 0)),
+               ('pitch', tr('Cong chân trời'), -45.0, 45.0, 1, tr('Đơn vị độ. Kéo phải: giữa ảnh nhô lên, hai đầu hạ xuống'), (1, 0)),
+               ('left', tr('Cắt bên trái'), 0.0, 0.8, 0, tr('Phần trăm bề ngang'), PCT), ('right', tr('Cắt bên phải'), 0.0, 0.8, 0, tr('Phần trăm bề ngang'), PCT),
+               ('top', tr('Cắt phía trên'), 0.0, 0.8, 0, tr('Phần trăm chiều cao'), PCT), ('bottom', tr('Cắt phía dưới'), 0.0, 0.8, 0, tr('Phần trăm chiều cao'), PCT)]
 
     def _p_framing(self):
         box = QWidget()
@@ -1217,9 +1253,9 @@ class MainWindow(QMainWindow):
                     w = self.w_rows[key] = SliderRow(key, lab, lo, hi, 0.0, decimals=dec, hint=hint, show=show)
                     w.valueChanged.connect(lambda key, _: self._framing_changed(key))
                     v.addWidget(w)
-        v.addWidget(label('Kiểu chiếu', 'headline'))
+        v.addWidget(label(tr('Kiểu chiếu'), 'headline'))
         self.w_proj = QComboBox()
-        self.w_proj.setAccessibleName('Kiểu chiếu của pano')
+        self.w_proj.setAccessibleName(tr('Kiểu chiếu của pano'))
         for key, name, _ in self.PROJ:
             self.w_proj.addItem(name, key)
         self.w_proj.activated.connect(lambda _: self._framing_changed())
@@ -1227,21 +1263,21 @@ class MainWindow(QMainWindow):
         self.w_hint = label('', 'caption', wrap=True)
         v.addWidget(self.w_hint)
         rows('az', 'alt', 'roll', 'pitch')
-        v.addWidget(label('Khung hình', 'headline'))
-        b, self.w_frame = seg(['Không viền đen', 'Giữ hết ảnh'])
+        v.addWidget(label(tr('Khung hình'), 'headline'))
+        b, self.w_frame = seg([tr('Không viền đen'), tr('Giữ hết ảnh')])
         self.w_frame.idClicked.connect(lambda _: self._framing_changed())
         v.addWidget(b)
         rows('left', 'right', 'top', 'bottom')
-        v.addWidget(label('Ảnh xuất', 'headline'))
+        v.addWidget(label(tr('Ảnh xuất'), 'headline'))
         self.w_size = QComboBox()
-        self.w_size.setAccessibleName('Cỡ ảnh pano')
+        self.w_size.setAccessibleName(tr('Cỡ ảnh pano'))
         for mp, name in self.SIZES:
             self.w_size.addItem(name, mp)
         self.w_size.activated.connect(lambda _: self._framing_changed())
         v.addWidget(self.w_size)
-        self.w_flat = QCheckBox('San nền trời')
-        self.w_flat.setToolTip('Bớt loang màu và chênh sáng giữa các vùng trời. Tắt để giữ đúng ánh trời máy ghi được. '
-                               'Ảnh xem nhanh ở trang này không thể hiện tuỳ chọn này.')
+        self.w_flat = QCheckBox(tr('San nền trời'))
+        self.w_flat.setToolTip(tr('Bớt loang màu và chênh sáng giữa các vùng trời. Tắt để giữ đúng ánh trời máy ghi được. '
+                               'Ảnh xem nhanh ở trang này không thể hiện tuỳ chọn này.'))
         self.w_flat.clicked.connect(lambda _: self._framing_changed())
         v.addWidget(self.w_flat)
         self._framing_timer = QTimer(self)
@@ -1292,18 +1328,18 @@ class MainWindow(QMainWindow):
         try:
             view, q = panoview.plan(a.cg, a.covered, a.scene, self._framing(), a.native)
         except (RuntimeError, ValueError):
-            self.w_info.setText('Không còn phần ảnh nào trong khung này. Giảm bớt mức nghiêng hoặc mức cắt.')
+            self.w_info.setText(tr('Không còn phần ảnh nào trong khung này. Giảm bớt mức nghiêng hoặc mức cắt.'))
             return self.w_apply.setEnabled(False)
         if self._alt_auto and self._uses_alt():
             self.w_rows['alt'].set_value(math.degrees(view.alt))
         rgb = panoview.quick(a.cg, a.picture, view)
         name = next(n for k, n, _ in self.PROJ if k == q['proj'])
         new = self._framing() != self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {})
-        self.w_info.setText(f'Ảnh xuất {view.W}×{view.H}, {view.W * view.H / 1e6:.0f} MP. '
-                            + ('Khung này chưa được dựng.' if new else 'Đây là khung đang dùng.'))
+        self.w_info.setText(tr('Ảnh xuất {p0}×{p1}, {p2:.0f} MP. ').format(p0=view.W, p1=view.H, p2=view.W * view.H / 1e6)
+                            + (tr('Khung này chưa được dựng.') if new else tr('Đây là khung đang dùng.')))
         self.w_apply.setEnabled(self.proc is None and new)
         import numpy as np
-        self._show(to_qimage(rgb.astype(np.float32) / 255), f'{name}, xem nhanh · nét đứt cam: đường chân trời ngang')
+        self._show(to_qimage(rgb.astype(np.float32) / 255), tr('{name}, xem nhanh · nét đứt cam: đường chân trời ngang').format(name=name))
 
     def _apply_framing(self):
         if not self.proj or self.proc:
@@ -1320,7 +1356,7 @@ class MainWindow(QMainWindow):
         old = self.proj.data['pipeline']
         p = old[self.proj.index_of('pano')].get('params', {})
         if not all(Path(f).exists() for f in p.get('lights', [])):
-            return self.q_note.setText('Không tìm thấy ảnh RAW gốc của dự án này. Nối lại ổ đĩa hoặc trả thư mục ảnh về chỗ cũ rồi thử lại.')
+            return self.q_note.setText(tr('Không tìm thấy ảnh RAW gốc của dự án này. Nối lại ổ đĩa hoặc trả thư mục ảnh về chỗ cũ rồi thử lại.'))
         pl = presets.template('pano', lights=p['lights'], pixelsize=p.get('pixelsize'), focal=p.get('focal'))
         name = next((s.get('params', {}).get('name', 'final') for s in old if s['stage'] == 'export'), 'final')
         n = 2
@@ -1350,7 +1386,7 @@ class MainWindow(QMainWindow):
         self.start_run()
 
     def _fill_qc_pano(self):
-        self.q_table.setHorizontalHeaderLabels(['Khung', 'Lượt', 'Sao', 'Sai số'])
+        self.q_table.setHorizontalHeaderLabels([tr('Khung'), tr('Lượt'), tr('Sao'), tr('Sai số')])
         new = self._has('pano_align')
         first = 'pano_align' if new else 'pano'
         p = self.proj.data['pipeline'][self.proj.index_of(first)].get('params', {})
@@ -1360,26 +1396,26 @@ class MainWindow(QMainWindow):
         rows = art.get('pano_info') or []
         for j, f in enumerate(rows):
             self.q_table.insertRow(j)
-            name = f"{Path(f['name']).stem}\n{f['exp']:g}s · {'chỉ mặt đất' if f['layer'] == 'đất' else 'trời và đất'}"
+            name = f"{Path(f['name']).stem}\n{f['exp']:g}s · {tr('chỉ mặt đất') if f['layer'] == 'đất' else tr('trời và đất')}"
             self.q_table.setRowHeight(j, 44)
             err = f.get('resid_arcsec')
-            for c, x in enumerate((name, f['sweep'], f.get('stars', 'không rõ'), f'{err / 60:.1f}′' if err else '—')):
+            for c, x in enumerate((name, f['sweep'], f.get('stars', tr('không rõ')), f'{err / 60:.1f}′' if err else '—')):
                 self.q_table.setItem(j, c, QTableWidgetItem(str(x)))
         if not rows:
             self.q_view.setEnabled(False)
             self.w_foot.setEnabled(False)
-            self.q_note.setText('Chưa ghép pano. Bấm "Chạy tất cả" trước.')
-            return self._show(None, 'Chưa có ảnh pano')
+            self.q_note.setText(tr('Chưa ghép pano. Bấm "Chạy tất cả" trước.'))
+            return self._show(None, tr('Chưa có ảnh pano'))
         if new:
             from ..stages_pano import open_align
             lost = [f['name'] for f in rows if not f.get('stars')]
-            self.q_note.setText('Sai số tính bằng phút cung, càng nhỏ càng khớp.'
-                                + (f' Không định vị được nên bỏ: {", ".join(lost)}.' if lost else ''))
+            self.q_note.setText(tr('Sai số tính bằng phút cung, càng nhỏ càng khớp.')
+                                + (tr(' Không định vị được nên bỏ: {p0}.').format(p0=", ".join(lost)) if lost else ''))
             f = Path(art.get('pano', ''))
             if not f.is_file():
                 self.q_view.setEnabled(False)
                 self.w_foot.setEnabled(False)
-                return self._show(None, 'Tệp trung gian không còn. Bấm "Chạy tất cả" để tạo lại.')
+                return self._show(None, tr('Tệp trung gian không còn. Bấm "Chạy tất cả" để tạo lại.'))
             key = (str(f), f.stat().st_mtime)
             if self._pano_align[0] != key:
                 self._pano_align = (key, open_align(f.parent))
@@ -1387,21 +1423,21 @@ class MainWindow(QMainWindow):
             self.w_foot.setEnabled(True)
             self._set_framing(self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {}))
             return self._draw_framing()
-        self.q_note.setText('Sai số tính bằng phút cung, càng nhỏ càng khớp. Vạch cam trên ảnh giữa là ranh giới app '
-                            'dùng để tách trời và đất.')
-        self._show_line('pano', art, 'Pano đã ghép, chưa chỉnh màu')
+        self.q_note.setText(tr('Sai số tính bằng phút cung, càng nhỏ càng khớp. Vạch cam trên ảnh giữa là ranh giới app '
+                            'dùng để tách trời và đất.'))
+        self._show_line('pano', art, tr('Pano đã ghép, chưa chỉnh màu'))
 
     def _fill_qc_mw(self):
         self.q_table.hide()
         art = self._art('mw_split') or {}
         if not art.get('sky_mask'):
-            self.q_note.setText('Chưa tách trời và đất. Bấm "Chạy tất cả" trước.')
+            self.q_note.setText(tr('Chưa tách trời và đất. Bấm "Chạy tất cả" trước.'))
             first = self._stage_dir('load') or self._stage_dir('combine')       # one opened picture, or a camera stack
             img = load_qimage(first / 'preview.jpg') if first else None
-            return self._show(img, 'Ảnh chưa chỉnh (kéo sáng tự động)' if img else 'Chưa có ảnh: bấm "Chạy tất cả"')
-        self.q_note.setText('App đã định vị được sao nên biết Dải Ngân Hà nằm ở đâu.' if art.get('meta', {}).get('solved') else
-                            'App không định vị được sao nên tìm Dải Ngân Hà theo độ sáng. Ảnh vẫn chỉnh được bình thường.')
-        self._show_line('mw_split', art, 'Ảnh đã mở, chưa chỉnh màu')
+            return self._show(img, tr('Ảnh chưa chỉnh (kéo sáng tự động)') if img else tr('Chưa có ảnh: bấm "Chạy tất cả"'))
+        self.q_note.setText(tr('App đã định vị được sao nên biết Dải Ngân Hà nằm ở đâu.') if art.get('meta', {}).get('solved') else
+                            tr('App không định vị được sao nên tìm Dải Ngân Hà theo độ sáng. Ảnh vẫn chỉnh được bình thường.'))
+        self._show_line('mw_split', art, tr('Ảnh đã mở, chưa chỉnh màu'))
 
     def _show_line(self, stage, art, caption):
         f = self._stage_dir(stage) / 'preview.jpg'
@@ -1411,12 +1447,12 @@ class MainWindow(QMainWindow):
             rgb = cv2.imdecode(np.fromfile(str(f), np.uint8), cv2.IMREAD_COLOR)[..., ::-1].astype(np.float32) / 255
             rgb = nightscape.draw_line(rgb, nightscape.load_mask(art['sky_mask']))
             return self._show(to_qimage(rgb), caption, rgb=rgb)
-        self._show(None, 'Không có ảnh xem nhanh')
+        self._show(None, tr('Không có ảnh xem nhanh'))
 
     def _p_run(self):
-        sc, v = page('Chạy', 'Bước đã xong được giữ lại. Đổi thiết lập của bước nào thì chỉ chạy lại từ bước đó.')
+        sc, v = page(tr('Chạy'), tr('Bước đã xong được giữ lại. Đổi thiết lập của bước nào thì chỉ chạy lại từ bước đó.'))
         self.r_list = QTableWidget(0, 3)
-        self.r_list.setHorizontalHeaderLabels(['Bước', 'Trạng thái', 'Thời gian'])
+        self.r_list.setHorizontalHeaderLabels([tr('Bước'), tr('Trạng thái'), tr('Thời gian')])
         self.r_list.verticalHeader().hide()
         self.r_list.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for k in (1, 2):
@@ -1437,27 +1473,75 @@ class MainWindow(QMainWindow):
         rh = QHBoxLayout(self.r_fix)
         rh.setContentsMargins(0, 4, 0, 0)
         self.r_target = QLineEdit()
-        self.r_target.setPlaceholderText('Đối tượng, vd. M42')
-        self.r_target.setAccessibleName('Tên đối tượng để định vị sao')
+        self.r_target.setPlaceholderText(tr('Đối tượng, vd. M42'))
+        self.r_target.setAccessibleName(tr('Tên đối tượng để định vị sao'))
         self.r_target.returnPressed.connect(self._solve_again)
         rh.addWidget(self.r_target, 1)
-        b = QPushButton('Định vị lại')
+        b = QPushButton(tr('Định vị lại'))
         b.clicked.connect(self._solve_again)
         rh.addWidget(b)
         eh.addWidget(self.r_fix)
         self.r_err.hide()
         v.addWidget(self.r_err)
+        self.r_data = DataBox(self.stars)
+        v.addWidget(self.r_data)
+        # the stack or panorama as files, there before the editing steps begin
+        self.r_stack = QWidget()
+        self.r_stack.setObjectName('plain')
+        sv = QVBoxLayout(self.r_stack)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.setSpacing(8)
+        self.r_stack_head = label('', 'headline')
+        sv.addWidget(self.r_stack_head)
+        row = QHBoxLayout()
+        self.r_stack_kinds = {}
+        for k, text, tip in (('fits', 'FITS 32-bit', tr('Đầy đủ dữ liệu nhất, cho Siril, PixInsight')),
+                             ('tif', 'TIF 16-bit', tr('Cho Photoshop, Lightroom')), ('jpg', tr('JPG nhỏ'), tr('Đã kéo sáng, để xem nhanh'))):
+            cb = self.r_stack_kinds[k] = QCheckBox(text)
+            cb.setToolTip(tip)
+            cb.clicked.connect(lambda _=False: self._set_stack_options())
+            row.addWidget(cb)
+        row.addStretch()
+        sv.addLayout(row)
+        self.r_stack_dir = label('', 'secondary')
+        self.r_stack_dir.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        sv.addWidget(self.r_stack_dir)
+        row = QHBoxLayout()
+        self.b_stack_home = QPushButton(tr('Về mặc định'))
+        self.b_stack_home.setToolTip(tr('Lưu vào thư mục output của dự án'))
+        self.b_stack_home.clicked.connect(lambda: self._set_stack_options(''))
+        b = QPushButton(tr('Đổi nơi lưu…'))
+        b.clicked.connect(self._pick_stack_dir)
+        row.addWidget(b)
+        row.addWidget(self.b_stack_home)
+        row.addStretch()
+        sv.addLayout(row)
+        self.r_stack_note = label('', 'secondary', wrap=True)
+        self.r_stack_note.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)     # long file names
+        self.r_stack_note.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        sv.addWidget(self.r_stack_note)
+        row = QHBoxLayout()
+        self.b_stack = QPushButton(tr('Xuất ảnh đã ghép'))
+        self.b_stack.setToolTip(tr('Lưu ảnh ngay sau khi ghép, chưa chỉnh gì'))
+        self.b_stack.clicked.connect(self._export_stack)
+        row.addWidget(self.b_stack)
+        self.b_stack_dir = QPushButton(tr('Mở thư mục'))
+        self.b_stack_dir.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(stackfile.current(self.proj)[0][0]).parent))))
+        row.addWidget(self.b_stack_dir)
+        row.addStretch()
+        sv.addLayout(row)
+        v.addWidget(self.r_stack)
         # AI steps: on/off switches, and while on a warning with the time they will take on this computer
-        self.r_ai_head = label('Bước AI', 'headline')
+        self.r_ai_head = label(tr('Bước AI'), 'headline')
         v.addWidget(self.r_ai_head)
         self.r_ai = {}
-        for step, text in (('sharpen', 'Làm nét AI'), ('denoise', 'Khử nhiễu AI')):
+        for step, text in (('sharpen', tr('Làm nét AI')), ('denoise', tr('Khử nhiễu AI'))):
             row = QHBoxLayout()
             cb = QCheckBox(text)
             cb.clicked.connect(lambda on, s=step: self._toggle_ai(s, on))
             row.addWidget(cb)
             if step == 'denoise':
-                self.r_speed_box, self.r_speed = seg(['Đẹp', 'Nhanh'])
+                self.r_speed_box, self.r_speed = seg([tr('Đẹp'), tr('Nhanh')])
                 self.r_speed.idClicked.connect(self._set_speed)
                 row.addSpacing(12)
                 row.addWidget(self.r_speed_box)
@@ -1468,17 +1552,25 @@ class MainWindow(QMainWindow):
             v.addWidget(note)
             v.addWidget(detail)
             self.r_ai[step] = (cb, note, detail)
-        self.r_ai_help = label('Nhanh: dùng bản AI nhẹ, nhanh hơn khoảng 2,5 lần, xem ở 100 % gần như không khác. Tắt: bỏ qua '
-                               'bước đó. Đổi lựa chọn thì app chạy lại từ bước đó.',
+        self.r_ai_help = label(tr('Nhanh: dùng bản AI nhẹ, nhanh hơn khoảng 2,5 lần, xem ở 100 % gần như không khác. Tắt: bỏ qua '
+                               'bước đó. Đổi lựa chọn thì app chạy lại từ bước đó.'),
                                'caption', wrap=True)
         v.addWidget(self.r_ai_help)
+        self.r_star_head = label(tr('Tách sao'), 'headline')      # older projects only: new ones never use StarNet2
+        v.addWidget(self.r_star_head)
+        self.r_star_help = label(tr('Dự án này đang dùng StarNet2. Đổi sang cách của Astro Studio thì không cần StarNet2 nữa; app chạy '
+                                 'lại từ bước Tách sao và ảnh sẽ khác đi chút ít. Ảnh đã xuất vẫn giữ.'), 'secondary', wrap=True)
+        v.addWidget(self.r_star_help)
+        self.b_star = QPushButton(tr('Đổi sang cách của Astro Studio'))
+        self.b_star.clicked.connect(self._own_stars)
+        v.addWidget(self.b_star, 0, Qt.AlignmentFlag.AlignLeft)
         row = QHBoxLayout()
-        b = QPushButton('Chạy tất cả')
+        b = QPushButton(tr('Chạy tất cả'))
         b.setObjectName('primary')
         b.clicked.connect(lambda: self.start_run())
         row.addWidget(b)
-        b = self.b_from = QPushButton('Chạy lại từ bước đã chọn')
-        b.setToolTip('Chọn một dòng trong bảng trên trước')
+        b = self.b_from = QPushButton(tr('Chạy lại từ bước đã chọn'))
+        b.setToolTip(tr('Chọn một dòng trong bảng trên trước'))
         b.setEnabled(False)
         b.clicked.connect(self._run_from_selected)
         self.r_list.itemSelectionChanged.connect(lambda: self.b_from.setEnabled(bool(self.r_list.selectedItems()) and self.proc is None))
@@ -1489,23 +1581,23 @@ class MainWindow(QMainWindow):
         return sc
 
     def _p_color(self):
-        sc, v = page('Màu & nền', 'Ảnh giữa là phần nền sáng (ô nhiễm ánh sáng, gradient) đã được gỡ. Nếu thấy '
-                     'hình tinh vân hay thiên hà trong đó thì là đã gỡ quá tay: tăng độ mượt, giảm bậc hoặc đổi cách gỡ.')
+        sc, v = page(tr('Màu & nền'), tr('Ảnh giữa là phần nền sáng (ô nhiễm ánh sáng, gradient) đã được gỡ. Nếu thấy '
+                     'hình tinh vân hay thiên hà trong đó thì là đã gỡ quá tay: tăng độ mượt, giảm bậc hoặc đổi cách gỡ.'))
         g = QGridLayout()
         g.setHorizontalSpacing(8)
         g.setVerticalSpacing(8)
-        g.addWidget(label('Cách gỡ nền:'), 0, 0)
+        g.addWidget(label(tr('Cách gỡ nền:')), 0, 0)
         self.c_method = QComboBox()
-        self.c_method.addItem('Đa thức (Siril subsky)', 'subsky')
-        self.c_method.addItem('Tự động (Astro Studio)', 'astro')
+        self.c_method.addItem(tr('Đa thức (Siril subsky)'), 'subsky')
+        self.c_method.addItem(tr('Tự động (Astro Studio)'), 'astro')
         g.addWidget(self.c_method, 0, 1)
-        self.c_degree_lbl = label('Bậc đa thức:')
+        self.c_degree_lbl = label(tr('Bậc đa thức:'))
         g.addWidget(self.c_degree_lbl, 1, 0)
         self.c_degree = QSpinBox()
         self.c_degree.setRange(1, 4)
         self.c_degree.setValue(1)
         g.addWidget(self.c_degree, 1, 1)
-        self.c_smooth_lbl = label('Độ mượt:')
+        self.c_smooth_lbl = label(tr('Độ mượt:'))
         g.addWidget(self.c_smooth_lbl, 2, 0)
         self.c_smooth = QSpinBox()
         self.c_smooth.setRange(0, 100)
@@ -1518,21 +1610,21 @@ class MainWindow(QMainWindow):
         v.addWidget(self.c_method_help)
         self.c_method.currentIndexChanged.connect(self._bge_method_changed)
         self._bge_method_changed()
-        self.c_flat = QCheckBox('San nền (ảnh chụp không có flat)')
+        self.c_flat = QCheckBox(tr('San nền (ảnh chụp không có flat)'))
         v.addWidget(self.c_flat)
-        v.addWidget(label('Khử tối góc còn sót. App tự bật khi ảnh máy ảnh không có flat. Nên tắt nếu tinh vân '
-                          'phủ gần kín khung, vì phần mờ có thể bị trừ theo.', 'secondary', wrap=True))
-        b = QPushButton('Gỡ nền lại và chạy tiếp')
+        v.addWidget(label(tr('Khử tối góc còn sót. App tự bật khi ảnh máy ảnh không có flat. Nên tắt nếu tinh vân '
+                          'phủ gần kín khung, vì phần mờ có thể bị trừ theo.'), 'secondary', wrap=True))
+        b = QPushButton(tr('Gỡ nền lại và chạy tiếp'))
         b.clicked.connect(self._apply_bge)
         v.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
-        v.addWidget(label('Định vị & cân màu', 'headline'))
+        v.addWidget(label(tr('Định vị & cân màu'), 'headline'))
         self.c_info = label('', 'secondary', wrap=True)
         v.addWidget(self.c_info)
-        self.c_true = QCheckBox('Màu thật của máy ảnh')
+        self.c_true = QCheckBox(tr('Màu thật của máy ảnh'))
         v.addWidget(self.c_true)
-        v.addWidget(label('Tách phần màu bị lẫn trong cảm biến, nên tinh vân và sao rực đúng màu. Tắt nếu ảnh đã được phần mềm khác '
-                          'chuyển màu. Bật cho dự án cũ sẽ đổi màu ảnh; các ảnh đã xuất vẫn giữ.', 'secondary', wrap=True))
-        self.b_true = QPushButton('Cân màu lại và chạy tiếp')
+        v.addWidget(label(tr('Tách phần màu bị lẫn trong cảm biến, nên tinh vân và sao rực đúng màu. Tắt nếu ảnh đã được phần mềm khác '
+                          'chuyển màu. Bật cho dự án cũ sẽ đổi màu ảnh; các ảnh đã xuất vẫn giữ.'), 'secondary', wrap=True))
+        self.b_true = QPushButton(tr('Cân màu lại và chạy tiếp'))
         self.b_true.clicked.connect(self._apply_colour)
         v.addWidget(self.b_true, 0, Qt.AlignmentFlag.AlignLeft)
         v.addStretch()
@@ -1550,9 +1642,9 @@ class MainWindow(QMainWindow):
     def _p_finish_land(self, stage):
         """-> the page and the parts of it that change"""
         q = SimpleNamespace(rows={}, style=None)
-        sc, v = page('Hoàn thiện')
+        sc, v = page(tr('Hoàn thiện'))
         if stage == 'mw_finish':
-            v.addWidget(label('Kiểu ảnh', 'headline'))
+            v.addWidget(label(tr('Kiểu ảnh'), 'headline'))
             box, q.style = seg([x[1] for x in MW_STYLES])
             q.style.idClicked.connect(self._set_style)
             v.addWidget(box)
@@ -1561,26 +1653,26 @@ class MainWindow(QMainWindow):
             q.style_hint.setAlignment(Qt.AlignmentFlag.AlignTop)
             v.addWidget(q.style_hint)
         regions = stage == 'mw_layers'
-        v.addWidget(label('Vùng chỉnh' if regions else 'Xem', 'headline'))
-        box, q.view = seg([x[0] for x in REGION_VIEWS] if regions else ['Ảnh', 'Đường chân trời'])
+        v.addWidget(label(tr('Vùng chỉnh') if regions else tr('Xem'), 'headline'))
+        box, q.view = seg([x[0] for x in REGION_VIEWS] if regions else [tr('Ảnh'), tr('Đường chân trời')])
         q.solo, q.groups, q.hues = None, [], {}
         if regions:
             for b, (gname, _) in zip(q.view.buttons(), REGION_SLIDERS):
-                b.setToolTip(f'Các thanh của vùng: {gname}')
-                b.setAccessibleName(f'Vùng {gname}')
+                b.setToolTip(tr('Các thanh của vùng: {gname}').format(gname=gname))
+                b.setAccessibleName(tr('Vùng {gname}').format(gname=gname))
                 b.setStyleSheet('min-width: 0px; padding: 0 2px;')
                 b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-                box.layout().setStretchFactor(b, 10 if len(b.text()) > 4 else 6)      # room for the long name and its dot
+                box.layout().setStretchFactor(b, QFontMetrics(theme.font(13)).horizontalAdvance(b.text() + ' •') + 8)      # room for the name and its dot
         else:
-            q.view.buttons()[1].setToolTip('Vẽ ranh giới app dùng để tách trời và đất')
+            q.view.buttons()[1].setToolTip(tr('Vẽ ranh giới app dùng để tách trời và đất'))
         q.view.idClicked.connect(self._set_view)
         v.addWidget(box)
         if regions:
-            q.solo = QCheckBox('Làm tối các vùng khác')
-            q.solo.setToolTip('Chỉ để nhìn vùng đang chỉnh. Ảnh xuất ra không bị ảnh hưởng.')
+            q.solo = QCheckBox(tr('Làm tối các vùng khác'))
+            q.solo.setToolTip(tr('Chỉ để nhìn vùng đang chỉnh. Ảnh xuất ra không bị ảnh hưởng.'))
             q.solo.toggled.connect(lambda _: self._set_view(q.view.checkedId()))
             v.addWidget(q.solo)
-            q.note = label('Ảnh này hầu như không có Ha. Máy ảnh chưa độ thường không ghi được.', 'caption', wrap=True)
+            q.note = label(tr('Ảnh này hầu như không có Ha. Máy ảnh chưa độ thường không ghi được.'), 'caption', wrap=True)
             v.addWidget(q.note)
         sliders, defaults, _ = LAND[stage]
         for gname, rows in sliders:
@@ -1590,7 +1682,7 @@ class MainWindow(QMainWindow):
             for key, lab, lo, hi, dec, hint, show, en in rows:
                 if regions and key in mwlayers.HUE_SLIDERS:
                     q.hues[key] = HueBands(HUE_BANDS)
-                    q.hues[key].setAccessibleName(f'Chọn màu để chỉnh: {gname}')
+                    q.hues[key].setAccessibleName(tr('Chọn màu để chỉnh: {gname}').format(gname=gname))
                     q.hues[key].bandChanged.connect(lambda _: self._show_region(q))
                     v.addWidget(q.hues[key])
                 w = SliderRow(key, lab, lo, hi, defaults[key], decimals=dec, hint=hint, show=show, en=en)
@@ -1630,9 +1722,9 @@ class MainWindow(QMainWindow):
 
     def _finish_buttons(self):
         out = []
-        for text, tip, fn in (('Hoàn tác', 'Bỏ chỉnh sửa vừa rồi (Ctrl+Z)', self.undo),
-                              ('Về mặc định', 'Trả mọi thanh về mặc định. Có thể hoàn tác.', self._defaults),
-                              ('Lưu và xuất', 'Chỉnh ảnh gốc đúng như bản xem trước rồi xuất tệp (Ctrl+R)', self.apply_finish)):
+        for text, tip, fn in ((tr('Hoàn tác'), tr('Bỏ chỉnh sửa vừa rồi (Ctrl+Z)'), self.undo),
+                              (tr('Về mặc định'), tr('Trả mọi thanh về mặc định. Có thể hoàn tác.'), self._defaults),
+                              (tr('Lưu và xuất'), tr('Chỉnh ảnh gốc đúng như bản xem trước rồi xuất tệp (Ctrl+R)'), self.apply_finish)):
             b = QPushButton(text)
             b.setToolTip(tip)
             b.clicked.connect(lambda _=False, f=fn: f())
@@ -1655,7 +1747,7 @@ class MainWindow(QMainWindow):
             i = [x[0] for x in MW_STYLES].index(milkyway.style_of(self.ui_vals))
             q.style.button(i).setChecked(True)
             q.style_hint.setText(MW_STYLES[i][2] + ('' if MW_STYLES[i][0] == 'natural' else
-                                                   ' Màu trời là màu của kiểu ảnh, không phải màu máy ghi được.'))
+                                                   tr(' Màu trời là màu của kiểu ảnh, không phải màu máy ghi được.')))
 
     def _set_style(self, i):
         if self._mine() and self.ui_vals.get('style') != MW_STYLES[i][0]:
@@ -1693,17 +1785,17 @@ class MainWindow(QMainWindow):
                 b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)    # equal, with or without the dot
 
         row = QHBoxLayout()
-        row.addWidget(label('Hoàn thiện', 'title'), 1)
-        box, self.f_mode = seg(['Cơ bản', 'Nâng cao'])
-        tight(self.f_mode, ('Chỉ các thanh hay dùng', 'Thêm các thanh ít dùng'))
-        for b, name in zip(self.f_mode.buttons(), ('Cơ bản: chỉ các thanh hay dùng', 'Nâng cao: mọi thanh')):
+        row.addWidget(label(tr('Hoàn thiện'), 'title'), 1)
+        box, self.f_mode = seg([tr('Cơ bản'), tr('Nâng cao')])
+        tight(self.f_mode, (tr('Chỉ các thanh hay dùng'), tr('Thêm các thanh ít dùng')))
+        for b, name in zip(self.f_mode.buttons(), (tr('Cơ bản: chỉ các thanh hay dùng'), tr('Nâng cao: mọi thanh'))):
             b.setAccessibleName(name)
         box.setFixedWidth(156)
         self.f_mode.idClicked.connect(self._set_mode)
         row.addWidget(box)
         v.addLayout(row)
         self._preset = presets.DEFAULT           # not a choice: an older project keeps the look it was saved with
-        v.addWidget(label('Lớp', 'headline'))
+        v.addWidget(label(tr('Lớp'), 'headline'))
         box, self.f_view = seg([x[0] for x in LAYERS])
         tight(self.f_view, self.VIEW_HINT)
         self.f_view.idClicked.connect(self._set_view)
@@ -1724,11 +1816,11 @@ class MainWindow(QMainWindow):
         self.f_show_box = QWidget()             # picking a layer keeps the whole picture: seeing it alone is asked for here
         row = QHBoxLayout(self.f_show_box)
         row.setContentsMargins(0, 0, 0, 0)
-        name = label('Xem', 'headline')
+        name = label(tr('Xem'), 'headline')
         name.setStyleSheet('margin-top: 0px; padding-top: 0px;')     # beside its buttons, not above them
         row.addWidget(name)
-        box, self.f_show = seg(['Cả ảnh', 'Chỉ lớp này'])
-        tight(self.f_show, ('Vừa kéo vừa thấy cả ảnh', 'Chỉ hiện lớp đang chỉnh. Ảnh xuất ra không bị ảnh hưởng'))
+        box, self.f_show = seg([tr('Cả ảnh'), tr('Chỉ lớp này')])
+        tight(self.f_show, (tr('Vừa kéo vừa thấy cả ảnh'), tr('Chỉ hiện lớp đang chỉnh. Ảnh xuất ra không bị ảnh hưởng')))
         self.f_show.idClicked.connect(lambda _: self._set_view(self.f_view.checkedId()))
         row.addWidget(box, 1)
         v.addWidget(self.f_show_box)
@@ -1738,10 +1830,10 @@ class MainWindow(QMainWindow):
         spec = {s[0]: s for s in SLIDERS}
         for gname, keys in GROUPS.items():
             heads = [label(gname, 'headline')]
-            if gname == 'Màu từng dải':
+            if gname == tr('Màu từng dải'):
                 self.f_bands = HueBands()
                 self.f_bands.bandChanged.connect(self._band_changed)
-                self.f_band_name = label('Đang chọn: Đỏ. Khí hydro (Ha)', 'caption', wrap=True)
+                self.f_band_name = label(tr('Đang chọn: Đỏ. Khí hydro (Ha)'), 'caption', wrap=True)
                 self.f_band_name.setMinimumHeight(2 * QFontMetrics(theme.font(11)).lineSpacing() + 2)
                 self.f_band_name.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
                 heads += [self.f_bands, self.f_band_name]
@@ -1754,8 +1846,8 @@ class MainWindow(QMainWindow):
                 r.valueChanged.connect(self._slider_changed)
                 self.f_rows[k] = r
                 v.addWidget(r)
-            if gname == 'Nền trời':
-                self.f_flatten = QCheckBox('Làm đều nền trời')
+            if gname == tr('Nền trời'):
+                self.f_flatten = QCheckBox(tr('Làm đều nền trời'))
                 self.f_flatten.toggled.connect(lambda on: self._slider_changed('flatten', on))
                 v.addWidget(self.f_flatten)
         v.addStretch()
@@ -1767,7 +1859,7 @@ class MainWindow(QMainWindow):
         self._busy = QTimer(self)
         self._busy.setSingleShot(True)
         self._busy.setInterval(700)
-        self._busy.timeout.connect(lambda: self._finish_note('Đang cập nhật…'))
+        self._busy.timeout.connect(lambda: self._finish_note(tr('Đang cập nhật…')))
         self._settle = QTimer(self)             # moves less than this apart are one step for undo
         self._settle.setSingleShot(True)
         self._settle.setInterval(700)
@@ -1776,31 +1868,31 @@ class MainWindow(QMainWindow):
         return w
 
     def _p_export(self):
-        sc, v = page('Xuất ảnh', 'TIF 16-bit để chỉnh tiếp (Photoshop, Lightroom), JPG để chia sẻ.')
+        sc, v = page(tr('Xuất ảnh'), tr('TIF 16-bit để chỉnh tiếp (Photoshop, Lightroom), JPG để chia sẻ.'))
         g = QGridLayout()
         g.setHorizontalSpacing(8)
         g.setVerticalSpacing(8)
-        g.addWidget(label('Tên tệp:'), 0, 0)
+        g.addWidget(label(tr('Tên tệp:')), 0, 0)
         self.e_name = QLineEdit()
         g.addWidget(self.e_name, 0, 1)
-        g.addWidget(label('Chất lượng JPG:'), 1, 0)
+        g.addWidget(label(tr('Chất lượng JPG:')), 1, 0)
         self.e_q = QSpinBox()
         self.e_q.setRange(60, 100)
         self.e_q.setValue(95)
         g.addWidget(self.e_q, 1, 1)
         v.addLayout(g)
         row = QHBoxLayout()
-        b = QPushButton('Xuất ảnh')
+        b = QPushButton(tr('Xuất ảnh'))
         b.setObjectName('primary')
         b.clicked.connect(self._export)
         row.addWidget(b)
-        b = QPushButton('Mở thư mục')
+        b = QPushButton(tr('Mở thư mục'))
         b.clicked.connect(self._open_output)
         row.addWidget(b)
         row.addStretch()
         v.addLayout(row)
-        v.addWidget(label('Tệp đã xuất', 'headline'))
-        self.e_files = label('Chưa có.', 'secondary', wrap=True)
+        v.addWidget(label(tr('Tệp đã xuất'), 'headline'))
+        self.e_files = label(tr('Chưa có.'), 'secondary', wrap=True)
         self.e_files.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)   # a long name must not widen the page
         self.e_files.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         v.addWidget(self.e_files)
@@ -1831,20 +1923,20 @@ class MainWindow(QMainWindow):
     def refresh_step(self, i=None):
         i = self.rail.current if i is None else i
         if self.proj is None and i not in (0, 1):
-            self._show(None, 'Mở hoặc tạo dự án để xem ảnh')
+            self._show(None, tr('Mở hoặc tạo dự án để xem ảnh'))
             return
         if i == 0:
             self._fill_recent()
             img = self._latest_preview() if self.proj else None
-            self._show(img, self._preview_caption('Ảnh mới nhất của dự án') if img else
-                       'Chưa có ảnh' if self.proj else 'Mở hoặc tạo dự án để bắt đầu')
+            self._show(img, self._preview_caption(tr('Ảnh mới nhất của dự án')) if img else
+                       tr('Chưa có ảnh') if self.proj else tr('Mở hoặc tạo dự án để bắt đầu'))
             if self.proj:
                 rows = self.proj.status()
                 done = sum(r[1] == 'done' for r in rows)
-                self.p_info.setText(f'{self.proj.data["name"]} · {done}/{len(rows)} bước xong')
+                self.p_info.setText(tr('{p0} · {done}/{p2} bước xong').format(p0=self.proj.data["name"], done=done, p2=len(rows)))
                 self.p_info.setToolTip(str(self.proj.root))
         elif i == 1:
-            self.i_now.setText(f'Đang mở dự án "{self.proj.data["name"]}". Phần dưới để tạo một dự án khác.' if self.proj else '')
+            self.i_now.setText(tr('Đang mở dự án "{p0}". Phần dưới để tạo một dự án khác.').format(p0=self.proj.data["name"]) if self.proj else '')
             self.i_now.setVisible(self.proj is not None)
             v = self._import_view if self.scan_result else None
             if self._many():
@@ -1858,7 +1950,7 @@ class MainWindow(QMainWindow):
         elif i == 3:
             self._fill_run()
             img = self._latest_preview()
-            self._show(img, self._preview_caption('Chưa có bước nào xong') if img else 'Chưa có bước nào xong')
+            self._show(img, self._preview_caption(tr('Chưa có bước nào xong')) if img else tr('Chưa có bước nào xong'))
         elif i == 4:
             self._fill_color()
         elif i == 5:
@@ -1920,12 +2012,12 @@ class MainWindow(QMainWindow):
     def _preview_caption(self, fallback):
         sid = getattr(self, '_preview_sid', None)
         if sid == 'out':
-            return 'Ảnh đã xuất lần trước'
-        return f'Sau bước {int(sid[:2]) + 1}: {STAGE_NAMES.get(sid[3:], sid[3:])}' if sid else fallback
+            return tr('Ảnh đã xuất lần trước')
+        return tr('Sau bước {p0}: {p1}').format(p0=int(sid[:2]) + 1, p1=STAGE_NAMES.get(sid[3:], sid[3:])) if sid else fallback
 
     # ---------- project
     def open_dialog(self):
-        d = QFileDialog.getExistingDirectory(self, 'Mở thư mục dự án', str(Path.home() / 'Pictures' / 'AstroStudio'))
+        d = QFileDialog.getExistingDirectory(self, tr('Mở thư mục dự án'), str(Path.home() / 'Pictures' / 'AstroStudio'))
         if d:
             self.open_project(d)
 
@@ -1933,14 +2025,20 @@ class MainWindow(QMainWindow):
         if not root:
             return
         if self.proc:
-            return self.say('Đang chạy dự án này. Bấm "Dừng" hoặc chờ xong rồi mở dự án khác.')
+            return self.say(tr('Đang chạy dự án này. Bấm "Dừng" hoặc chờ xong rồi mở dự án khác.'))
         self._commit_finish()
         try:
             proj = Project(root)
         except Exception as e:  # noqa: BLE001
-            self.say(f'Không mở được dự án: {e}. Chọn thư mục có tệp project.json.', error=True)
+            self.say(tr('Không mở được dự án: {e}. Chọn thư mục có tệp project.json.').format(e=engine_text(str(e))), error=True)
             return
         self.proj = proj
+        if not proj.data['state'] and not (proj.root / 'stack_export.json').exists():      # a new project: the last choice made
+            try:
+                kinds, folder = json.loads(QSettings('AstroStudio', 'AstroStudio').value('stack_export', '') or 'null')
+                stackfile.set_options(proj.root, kinds, folder if folder and Path(folder).is_dir() else '')
+            except (TypeError, ValueError, OSError):
+                pass
         self.ui_vals = {}
         self._reset_edits()
         self.h_status.setText('')
@@ -1974,29 +2072,29 @@ class MainWindow(QMainWindow):
             if not sids:
                 return 'off', ''
             if running_sid in sids:
-                return 'running', f'đang chạy · {STAGE_NAMES.get(running_sid[3:], running_sid)}'
+                return 'running', tr('đang chạy · {p0}').format(p0=STAGE_NAMES.get(running_sid[3:], running_sid))
             st = [rows[x][0] for x in sids]
             if 'FAILED' in st:
-                return 'failed', 'lỗi, xem trang Chạy'
+                return 'failed', tr('lỗi, xem trang Chạy')
             if all(x == 'done' for x in st):
                 secs = sum(float(rows[x][1] or 0) for x in sids)
-                return 'done', _dur(secs) if secs >= 1 else 'xong'
+                return 'done', _dur(secs) if secs >= 1 else tr('xong')
             if 'stale' in st:
-                return 'stale', 'mất tệp trung gian' if gone & set(sids) else 'đã đổi, cần chạy lại'
+                return 'stale', tr('mất tệp trung gian') if gone & set(sids) else tr('đã đổi, cần chạy lại')
             return 'todo', ''
         self.rail.set_state(0, 'done', self.proj.data['name'][:28])
-        self.rail.set_state(1, 'done' if stages[0] in ('stack_dwarf', 'stack_camera', 'pano', 'pano_align', 'load') else 'todo', 'đã nhập')
+        self.rail.set_state(1, 'done' if stages[0] in ('stack_dwarf', 'stack_camera', 'pano', 'pano_align', 'load') else 'todo', tr('đã nhập'))
         self.rail.set_state(2, *agg({'stack_dwarf', 'combine', 'load', 'pano', 'pano_align', 'pano_view', 'mw_split'}))
         allst = [r[0] for r in rows.values()]
         if running_sid:
-            self.rail.set_state(3, 'running', f'{self._run_done}/{self._run_total} bước')
+            self.rail.set_state(3, 'running', tr('{p0}/{p1} bước').format(p0=self._run_done, p1=self._run_total))
         elif 'FAILED' in allst:
-            self.rail.set_state(3, 'failed', 'lỗi, bấm để xem')
+            self.rail.set_state(3, 'failed', tr('lỗi, bấm để xem'))
         elif all(x == 'done' for x in allst):
-            self.rail.set_state(3, 'done', 'tất cả đã xong')
+            self.rail.set_state(3, 'done', tr('tất cả đã xong'))
         else:
             n = sum(x == 'done' for x in allst)
-            self.rail.set_state(3, 'todo', f'{n}/{len(allst)} bước xong')
+            self.rail.set_state(3, 'todo', tr('{n}/{p1} bước xong').format(n=n, p1=len(allst)))
         self.rail.set_state(4, *agg({'bge', 'solve', 'spcc', 'flatten_bg'}))
         self.rail.set_state(5, *agg({'finish', *LAND}))
         self.rail.set_state(6, *agg({'export'}))
@@ -2009,16 +2107,16 @@ class MainWindow(QMainWindow):
             from .. import camera
             pat = lambda exts: ' '.join('*' + e for e in exts)  # noqa: E731
             files, _ = QFileDialog.getOpenFileNames(
-                self, 'Chọn một ảnh, hoặc nhiều FITS để ghép', start,
-                f'Ảnh FITS, TIFF, RAW ({pat(scan.OPEN_EXT)});;FITS ({pat(scan.FITS_EXT)});;TIFF ({pat(scan.TIFF_EXT)});;'
-                f'RAW máy ảnh ({pat(camera.RAW_EXT)})')
+                self, tr('Chọn một ảnh, hoặc nhiều FITS để ghép'), start,
+                tr('Ảnh FITS, TIFF, RAW ({p0});;FITS ({p1});;TIFF ({p2});;'
+                'RAW máy ảnh ({p3})').format(p0=pat(scan.OPEN_EXT), p1=pat(scan.FITS_EXT), p2=pat(scan.TIFF_EXT), p3=pat(camera.RAW_EXT)))
             fits_ = [f for f in files if Path(f).suffix.lower() in scan.FITS_EXT]
             if len(fits_) > 1:                         # several stacks: combined by plate solve
                 self._open_many(fits_)
                 return
             d = (fits_ or files or [''])[0]
         else:
-            d = QFileDialog.getExistingDirectory(self, 'Chọn thư mục ảnh', start)
+            d = QFileDialog.getExistingDirectory(self, tr('Chọn thư mục ảnh'), start)
         if d:
             self.i_path.setText(str(Path(d)))
             self._scan()
@@ -2040,8 +2138,8 @@ class MainWindow(QMainWindow):
         if not have and r.get('kind') == 'linear':
             have = [r['file']['file']]                     # the image already open is the first of the set
         start = str(Path(have[-1]).parent) if have else str(Path.home())
-        files, _ = QFileDialog.getOpenFileNames(self, 'Chọn ảnh đã stack để ghép', start,
-                                                'Ảnh FITS (*.fit *.fits *.fts *.FIT *.FITS *.FTS)')
+        files, _ = QFileDialog.getOpenFileNames(self, tr('Chọn ảnh đã stack để ghép'), start,
+                                                tr('Ảnh FITS (*.fit *.fits *.fts *.FIT *.FITS *.FTS)'))
         if files:
             self.add_stack_files(([] if self.s_infos else have) + files)
 
@@ -2059,12 +2157,12 @@ class MainWindow(QMainWindow):
                 bad.append(f'{Path(f).name} ({_plain_error(str(e))})')
         self._refresh_stacks()
         if bad:
-            self.s_status.setText('Không đọc được: ' + '; '.join(bad))
+            self.s_status.setText(tr('Không đọc được: ') + '; '.join(bad))
         if len(self.s_infos) < 2:                          # one readable image: open it on its own
             keep = self.s_infos[0]['file'] if self.s_infos else self.i_path.text()
             self.s_infos = []
             self.i_path.setText(keep)
-            self._import_note = ('Không đọc được: ' + '; '.join(bad) + '. ') if bad else ''
+            self._import_note = (tr('Không đọc được: ') + '; '.join(bad) + '. ') if bad else ''
             self._set_import_mode(0)
             return
         self.scan_result = None
@@ -2076,7 +2174,7 @@ class MainWindow(QMainWindow):
                     self.i_target.setText(obj)
             if not self.i_dest.text().strip() or Path(self.i_dest.text()).parent == Path.home() / 'Pictures' / 'AstroStudio':
                 tgt = re.sub(r'[^\w\-]', '', self.i_target.text().replace(' ', ''))
-                self.i_dest.setText(str(Path.home() / 'Pictures' / 'AstroStudio' / ((tgt or 'Ghep') + '_ghep')))
+                self.i_dest.setText(str(Path.home() / 'Pictures' / 'AstroStudio' / ((tgt or tr('Ghep')) + tr('_ghep'))))
             self.s_table.selectRow(len(self.s_infos) - 1)
 
     def _remove_stacks(self):
@@ -2101,7 +2199,7 @@ class MainWindow(QMainWindow):
             t.insertRow(r)
             name = Path(info['file']).name
             name = name if len(name) <= 34 else '…' + name[-33:]
-            sub = f"{info['width']}×{info['height']}" + (f" · {info['frames']} khung" if info['frames'] else '')
+            sub = f"{info['width']}×{info['height']}" + (tr(" · {p0} khung").format(p0=info['frames']) if info['frames'] else '')
             it = QTableWidgetItem(f'{name}\n{sub}')
             it.setToolTip(info['file'])
             t.setItem(r, 0, it)
@@ -2117,7 +2215,7 @@ class MainWindow(QMainWindow):
         self.s_ref.clear()
         if self.s_infos:
             auto = Path(self.s_infos[default_ref(self.s_infos)]['file']).name
-            self.s_ref.addItem(f'Tự chọn: phủ rộng nhất ({auto})')
+            self.s_ref.addItem(tr('Tự chọn: phủ rộng nhất ({auto})').format(auto=auto))
             for info in self.s_infos:
                 self.s_ref.addItem(Path(info['file']).name)
             self.s_ref.setCurrentIndex(keep if 0 <= keep < self.s_ref.count() else 0)
@@ -2128,21 +2226,21 @@ class MainWindow(QMainWindow):
         if not n:
             self.s_status.setText('')
         else:
-            parts = [f'{n} ảnh', f'{len(cams)} máy ({", ".join(cams)})' if cams else '']
+            parts = [tr('{n} ảnh').format(n=n), tr('{p0} máy ({p1})').format(p0=len(cams), p1=", ".join(cams)) if cams else '']
             if todo:
-                parts.append(f'{todo} ảnh chưa định vị sao: app tự định vị, vài giây mỗi ảnh')
+                parts.append(tr('{todo} ảnh chưa định vị sao: app tự định vị, vài giây mỗi ảnh').format(todo=todo))
             seen = ''
             if n > 1:
                 from ..mosaic import layout_of_stacks
                 lay = layout_of_stacks([i['file'] for i in self.s_infos])
                 if todo:
-                    seen = ' Định vị xong app mới biết các ảnh có phải mosaic không.'
+                    seen = tr(' Định vị xong app mới biết các ảnh có phải mosaic không.')
                 elif lay['mosaic']:
-                    seen = f" Thấy {lay['fields']} ô trời cạnh nhau: app sẽ ghép mosaic."
+                    seen = tr(" Thấy {p0} ô trời cạnh nhau: app sẽ ghép mosaic.").format(p0=lay['fields'])
                 elif len(set(lay['field'])) == 1:
-                    seen = ' Các ảnh chụp cùng một vùng trời.'
+                    seen = tr(' Các ảnh chụp cùng một vùng trời.')
                 if lay['apart']:
-                    seen += f" {len(lay['apart'])} ảnh chụp vùng trời khác, không chạm các ảnh còn lại nên không ghép vào được."
+                    seen += tr(" {p0} ảnh chụp vùng trời khác, không chạm các ảnh còn lại nên không ghép vào được.").format(p0=len(lay['apart']))
             self.s_status.setText(' · '.join(p for p in parts if p) + '.' + seen)
         self.b_stk_remove.setEnabled(n > 0)
         if self._many():
@@ -2154,10 +2252,10 @@ class MainWindow(QMainWindow):
             self._show(None, self._import_hint())
             return
         f = self.s_infos[rows[0]]['file']
-        self._show(None, f'Đang mở {Path(f).name}…')
+        self._show(None, tr('Đang mở {p0}…').format(p0=Path(f).name))
         w = Worker(_fits_thumb, f)
-        w.done.connect(lambda rgb, f=f: self._show(to_qimage(rgb), f'{Path(f).name} (kéo sáng tự động, chưa xử lý)', rgb=rgb))
-        w.failed.connect(lambda m, f=f: self._show(None, f'{Path(f).name}: không mở được ({m})'))
+        w.done.connect(lambda rgb, f=f: self._show(to_qimage(rgb), tr('{p0} (kéo sáng tự động, chưa xử lý)').format(p0=Path(f).name), rgb=rgb))
+        w.failed.connect(lambda m, f=f: self._show(None, tr('{p0}: không mở được ({m})').format(p0=Path(f).name, m=m)))
         self._keep(w)
 
     @staticmethod
@@ -2173,13 +2271,13 @@ class MainWindow(QMainWindow):
         from ..stages_wcs import default_ref
         infos, dest = self.s_infos, self.i_dest.text().strip()
         if not infos:
-            self.s_status.setText('Chọn ít nhất hai ảnh để ghép.')
+            self.s_status.setText(tr('Chọn ít nhất hai ảnh để ghép.'))
             return
         if not dest:
-            self.s_status.setText('Chọn nơi lưu dự án.')
+            self.s_status.setText(tr('Chọn nơi lưu dự án.'))
             return
         if Path(dest, 'project.json').exists():
-            self.s_status.setText('Thư mục này đã có dự án. Mở dự án đó, hoặc chọn thư mục khác.')
+            self.s_status.setText(tr('Thư mục này đã có dự án. Mở dự án đó, hoặc chọn thư mục khác.'))
             return
         target = self.i_target.text().strip()
         ri = self.s_ref.currentIndex() - 1
@@ -2196,7 +2294,7 @@ class MainWindow(QMainWindow):
         try:
             Project.create(dest, name, pl)
         except Exception as e:  # noqa: BLE001
-            self.s_status.setText(f'Không tạo được dự án: {e}')
+            self.s_status.setText(tr('Không tạo được dự án: {e}').format(e=engine_text(str(e))))
             return
         self.open_project(dest)
         self.rail.select(3)
@@ -2204,29 +2302,29 @@ class MainWindow(QMainWindow):
     def _scan(self):
         path = self.i_path.text().strip().strip('"')
         if not path or not Path(path).exists():
-            self.i_status.setText('Không thấy file hay thư mục này. Kiểm tra lại đường dẫn.')
+            self.i_status.setText(tr('Không thấy file hay thư mục này. Kiểm tra lại đường dẫn.'))
             return
         opening = self._opening()
         if self.s_infos:                                   # 'Mở' opens this one image again, on its own
             self.s_infos = []
             self._refresh_stacks()
             self._stacks_ui()
-        self.i_status.setText('Đang đọc ảnh…' if opening else 'Đang quét…')
+        self.i_status.setText(tr('Đang đọc ảnh…') if opening else tr('Đang quét…'))
         self.b_scan.setEnabled(False)
         w = Worker(self._open_job if opening else scan.scan, path)
         w.done.connect(self._scan_done)
         w.failed.connect(lambda m: (self.i_status.setText(m.split(': ', 1)[1] if m.startswith('ValueError: ')
-                                                          else f'Không đọc được: {m}'), self.b_scan.setEnabled(True)))
+                                                          else tr('Không đọc được: {m}').format(m=m)), self.b_scan.setEnabled(True)))
         self._keep(w)
 
     def _role_box(self, role):
         from .. import camera
         cb = QComboBox()
         for k in camera.ROLES:
-            cb.addItem(camera.ROLE_VI[k], k)
+            cb.addItem(engine_text(camera.ROLE_VI[k]), k)
         cb.setCurrentIndex(camera.ROLES.index(role))
         cb.currentIndexChanged.connect(lambda *_: self._update_estimate())
-        cb.setAccessibleName('Loại khung')
+        cb.setAccessibleName(tr('Loại khung'))
         self._wheel.protect(cb)
         return cb
 
@@ -2237,7 +2335,7 @@ class MainWindow(QMainWindow):
         if r['kind'] == 'none' and r.get('stacks'):
             # nothing to stack, but an already-stacked image is here: open that instead
             f = r['stacks'][0]
-            self._import_note = 'Thư mục không có ảnh thô để stack nên app chuyển sang Mở ảnh. '
+            self._import_note = tr('Thư mục không có ảnh thô để stack nên app chuyển sang Mở ảnh. ')
             self.i_path.setText(f['file'])
             self._set_import_mode(0)
             return
@@ -2251,7 +2349,7 @@ class MainWindow(QMainWindow):
         self.i_failed.setVisible(kind == 'dwarf')
         if kind in ('camera', 'seestar'):
             t.setColumnCount(3)
-            t.setHorizontalHeaderLabels(['Loại', 'Nhóm', 'Frame'])
+            t.setHorizontalHeaderLabels([tr('Loại'), tr('Nhóm'), 'Frame'])
             for gr in r['groups']:
                 row = t.rowCount()
                 t.insertRow(row)
@@ -2270,14 +2368,14 @@ class MainWindow(QMainWindow):
             for gr in r['groups']:
                 roles[gr['role']] = roles.get(gr['role'], 0) + gr['n']
             parts = [f"{n} {k}" for k, n in roles.items() if k != 'skip']
-            self.i_status.setText(f"{', '.join(cams) or 'Máy ảnh'}: {', '.join(parts)}."
-                                  + ('' if 'dark' in roles else ' Không có dark: app tự xoá điểm nóng.')
-                                  + ('' if 'flat' in roles else ' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.')
-                                  + (f" Bỏ qua {len(r['stacks'])} ảnh đã stack ({', '.join(s['name'] for s in r['stacks'][:2])}"
-                                     f"{', …' if len(r['stacks']) > 2 else ''}); muốn xử lý ảnh đó thì chọn Mở ảnh."
+            self.i_status.setText(f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
+                                  + ('' if 'dark' in roles else tr(' Không có dark: app tự xoá điểm nóng.'))
+                                  + ('' if 'flat' in roles else tr(' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.'))
+                                  + (tr(" Bỏ qua {p0} ảnh đã stack ({p1}"
+                                     "{p2}); muốn xử lý ảnh đó thì chọn Mở ảnh.").format(p0=len(r['stacks']), p1=', '.join(s['name'] for s in r['stacks'][:2]), p2=', …' if len(r['stacks']) > 2 else '')
                                      if r.get('stacks') else ''))
             r['status'] = self.i_status.text()
-            r['status_pano'] = f"{', '.join(cams) or 'Máy ảnh'}: {', '.join(parts)}."
+            r['status_pano'] = f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
             from .. import camera
             pix = camera.pixel_size(cams[0]) if cams else None
             self.i_pix.setValue(pix or (2.9 if kind == 'seestar' else 0))
@@ -2287,9 +2385,9 @@ class MainWindow(QMainWindow):
             self._pano_toggled(self.i_pano.isChecked())
         elif kind == 'dwarf':
             t.setColumnCount(6)
-            t.setHorizontalHeaderLabels(['Dùng', 'Phiên', 'Bộ lọc', 'Phơi / gain', 'Frame', 'Dark · flat'])
-            cal = 'Có thư mục hiệu chuẩn CALI_FRAME.' if r['calib'] else 'Không thấy CALI_FRAME nên stack không có dark và flat.'
-            self.i_status.setText(f"Dwarf 3: {len(r['sessions'])} phiên. {cal}")
+            t.setHorizontalHeaderLabels([tr('Dùng'), tr('Phiên'), tr('Bộ lọc'), tr('Phơi / gain'), 'Frame', 'Dark · flat'])
+            cal = tr('Có thư mục hiệu chuẩn CALI_FRAME.') if r['calib'] else tr('Không thấy CALI_FRAME nên stack không có dark và flat.')
+            self.i_status.setText(tr("Dwarf 3: {p0} phiên. {cal}").format(p0=len(r['sessions']), cal=cal))
             for s in r['sessions']:
                 row = t.rowCount()
                 t.insertRow(row)
@@ -2309,34 +2407,34 @@ class MainWindow(QMainWindow):
             from .. import camera
             f = r['file']
             size = f"{f['width']} × {f['height']}" if f['width'] else ''
-            colour = 'màu' if f['channels'] == 3 else 'đơn sắc'
+            colour = tr('màu') if f['channels'] == 3 else tr('đơn sắc')
             if f['type'] == 'raw':
                 exp = f"{f['exp']:g}s" if f['exp'] >= 1 or not f['exp'] else f"1/{round(1 / f['exp'])}s"
-                facts = [f['camera'], exp, f"ISO {f['iso']}" if f['iso'] else '', 'một khung RAW, chưa stack']
+                facts = [f['camera'], exp, f"ISO {f['iso']}" if f['iso'] else '', tr('một khung RAW, chưa stack')]
             elif f['type'] == 'tiff':
                 facts = [size, f"TIFF {f['bits']}-bit", colour]
             else:
-                facts = [size, colour, f"{f['frames']} khung" if f['frames'] > 1 else '', f['camera'], f['program']]
+                facts = [size, colour, tr("{p0} khung").format(p0=f['frames']) if f['frames'] > 1 else '', f['camera'], f['program']]
             msg = f"{self._import_note}{f['name']}: {' · '.join(x for x in facts if x)}."
             r['status_mw'] = msg
             self._import_note = ''
             if f['type'] == 'raw':
-                msg += (' Chỉ có một khung nên nhiều nhiễu hơn ảnh stack. Không có flat nên tối góc được xử lý ở '
-                        'bước San nền.')
+                msg += (tr(' Chỉ có một khung nên nhiều nhiễu hơn ảnh stack. Không có flat nên tối góc được xử lý ở '
+                        'bước San nền.'))
             elif f['type'] == 'tiff':
-                msg += (' Ảnh 8-bit thường là ảnh đã chỉnh xong: app còn kéo sáng thêm nên dễ cháy. Nên dùng TIFF '
-                        '16 hoặc 32-bit chưa kéo sáng.' if f['stretched'] else
-                        ' App coi file TIFF là ảnh tuyến tính (chưa kéo sáng).')
+                msg += (tr(' Ảnh 8-bit thường là ảnh đã chỉnh xong: app còn kéo sáng thêm nên dễ cháy. Nên dùng TIFF '
+                        '16 hoặc 32-bit chưa kéo sáng.') if f['stretched'] else
+                        tr(' App coi file TIFF là ảnh tuyến tính (chưa kéo sáng).'))
             elif f['cfa']:
-                msg += ' File còn ở dạng CFA (chưa debayer) nên ảnh sẽ ra đen trắng; nên stack lại từ ảnh thô.'
+                msg += tr(' File còn ở dạng CFA (chưa debayer) nên ảnh sẽ ra đen trắng; nên stack lại từ ảnh thô.')
             elif f['type'] == 'fits' and not f['stacked']:
-                msg += ' File không ghi số khung. Nếu đây chỉ là một khung thì nên dùng Stack.'
+                msg += tr(' File không ghi số khung. Nếu đây chỉ là một khung thì nên dùng Stack.')
             elif scan.needs_flatten(f):
-                msg += ' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở trang Màu & nền.'
+                msg += tr(' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở trang Màu & nền.')
             pix = f['pixelsize'] or (camera.pixel_size(f['camera']) if f['camera'] else None)
             if not (pix and f['focal']):
-                msg += (' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới '
-                        'để bước định vị sao nhanh hơn.')
+                msg += (tr(' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới '
+                        'để bước định vị sao nhanh hơn.'))
             r['status'] = msg
             self.i_status.setText(msg)
             self.i_pix.setValue(pix or 0)
@@ -2344,7 +2442,7 @@ class MainWindow(QMainWindow):
         else:
             t.setColumnCount(1)
             t.setHorizontalHeaderLabels(['—'])
-            self.i_status.setText('Không thấy ảnh RAW, FITS, Dwarf hay Seestar trong thư mục này.')
+            self.i_status.setText(tr('Không thấy ảnh RAW, FITS, Dwarf hay Seestar trong thư mục này.'))
         t.resizeColumnsToContents()
         t.horizontalHeader().setSectionResizeMode(1 if t.columnCount() > 1 else 0, QHeaderView.ResizeMode.Stretch)
         t.blockSignals(False)
@@ -2353,7 +2451,7 @@ class MainWindow(QMainWindow):
         self.i_target.setText(tgt)
         self._target_changed(tgt)
         src = Path(r['file']['file']) if kind == 'linear' else Path(self.i_path.text())
-        name = re.sub(r'[^\w\-]', '', (tgt or (src.stem if kind == 'linear' else src.name)).replace(' ', '')) or 'Du_an'
+        name = re.sub(r'[^\w\-]', '', (tgt or (src.stem if kind == 'linear' else src.name)).replace(' ', '')) or tr('Du_an')
         self.i_dest.setText(str(Path.home() / 'Pictures' / 'AstroStudio' / name))
         self.b_create.setEnabled(kind != 'none')
         self._stacks_ui()
@@ -2368,8 +2466,8 @@ class MainWindow(QMainWindow):
         self._update_estimate()
 
     def _import_hint(self):
-        return ('Kéo một file ảnh (FITS, TIFF, RAW), hoặc nhiều FITS để ghép, vào cửa sổ, hoặc bấm "Chọn…"' if self._opening()
-                else 'Kéo thư mục ảnh vào cửa sổ, hoặc bấm "Chọn…"')
+        return (tr('Kéo một file ảnh (FITS, TIFF, RAW), hoặc nhiều FITS để ghép, vào cửa sổ, hoặc bấm "Chọn…"') if self._opening()
+                else tr('Kéo thư mục ảnh vào cửa sổ, hoặc bấm "Chọn…"'))
 
     def _show_import_preview(self, r):
         """Centre view of the Import screen; kept so coming back to this step shows it again."""
@@ -2377,9 +2475,9 @@ class MainWindow(QMainWindow):
         self._import_view = None
         if r and r.get('kind') == 'linear':
             f, pv = r['file'], r.get('preview')
-            how = {'raw': 'ảnh xem trước nhúng của máy', 'tiff': 'ảnh gốc' if f['stretched'] else None}.get(f['type'])
-            self._import_view = (to_qimage(pv), f"{f['name']} ({how or 'xem nhanh, kéo sáng tự động'}, chưa xử lý)", pv) \
-                if pv is not None else (None, f"{f['name']}: không có ảnh xem trước", None)
+            how = {'raw': tr('ảnh xem trước nhúng của máy'), 'tiff': tr('ảnh gốc') if f['stretched'] else None}.get(f['type'])
+            self._import_view = (to_qimage(pv), tr("{p0} ({p1}, chưa xử lý)").format(p0=f['name'], p1=how or tr('xem nhanh, kéo sáng tự động')), pv) \
+                if pv is not None else (None, tr("{p0}: không có ảnh xem trước").format(p0=f['name']), None)
         first = next((g['files'][0] for g in (r or {}).get('groups', []) if g['role'] == 'light'), None)
         if first and r.get('kind') != 'dwarf':
             jpg = camera.embedded_jpeg(first)
@@ -2387,8 +2485,8 @@ class MainWindow(QMainWindow):
             turn = {3: 180, 6: 90, 8: 270}.get(camera.read_exif(first).get('orientation'))      # as the camera was held
             if turn and img is not None and not img.isNull():
                 img = img.transformed(QTransform().rotate(turn))
-            self._import_view = (img, f'Ảnh light đầu tiên: {Path(first).name} (ảnh xem trước của máy, chưa xử lý)', None) \
-                if img is not None and not img.isNull() else (None, f'{Path(first).name}: không có ảnh xem trước nhúng', None)
+            self._import_view = (img, tr('Ảnh light đầu tiên: {p0} (ảnh xem trước của máy, chưa xử lý)').format(p0=Path(first).name), None) \
+                if img is not None and not img.isNull() else (None, tr('{p0}: không có ảnh xem trước nhúng').format(p0=Path(first).name), None)
         if self._import_view:
             self._show(self._import_view[0], self._import_view[1], rgb=self._import_view[2])
         else:
@@ -2404,10 +2502,10 @@ class MainWindow(QMainWindow):
                                          hit[2].replace(' ', ''), re.I))
             self.i_preset.setCurrentIndex(0)
         elif text.strip():
-            self.i_target_hint.setText('Không có trong danh mục Messier/NGC/IC. Vẫn chạy được: app tự dò vị trí theo các sao '
-                                       'trong ảnh.')
+            self.i_target_hint.setText(tr('Không có trong danh mục Messier/NGC/IC. Vẫn chạy được: app tự dò vị trí theo các sao '
+                                       'trong ảnh.'))
         else:
-            self.i_target_hint.setText('Có thể để trống: app tự dò vị trí theo các sao trong ảnh.')
+            self.i_target_hint.setText(tr('Có thể để trống: app tự dò vị trí theo các sao trong ảnh.'))
         for r, info in enumerate(getattr(self, 's_infos', [])):
             it = self.s_table.item(r, 3)
             if it:
@@ -2435,23 +2533,23 @@ class MainWindow(QMainWindow):
         if kind == 'dwarf':
             ch = self._chosen()
             if not ch:
-                self.i_est.setText('Chưa chọn phiên nào.')
+                self.i_est.setText(tr('Chưa chọn phiên nào.'))
                 return
             e = scan.estimate(ch)
-            warn = ' Các phiên khác bộ lọc sẽ được stack riêng rồi ghép.' if len({s['filter'] for s in ch}) > 1 else ''
+            warn = tr(' Các phiên khác bộ lọc sẽ được stack riêng rồi ghép.') if len({s['filter'] for s in ch}) > 1 else ''
         elif kind in ('camera', 'seestar'):
             gs = self._groups_with_roles()
             lights = [f for gr in gs if gr['role'] == 'light' for f in gr['files']]
             e = scan.estimate_pano(lights) if self._pano_import() and lights else scan.estimate_camera(gs)
             if not e:
-                self.i_est.setText('Chưa có nhóm nào là Light.')
+                self.i_est.setText(tr('Chưa có nhóm nào là Light.'))
                 return
             warn = ''
         else:
             self.i_est.setText('')
             return
-        self.i_est.setText(f"{e['frames']} ảnh light · dữ liệu vào {e['input_gb']:.1f} GB · cần trống tạm ~"
-                           f"{max(1, round(e['peak_gb']))} GB · ước tính {_dur(e['minutes'] * 60)}.{warn}")
+        self.i_est.setText(tr("{p0} ảnh light · dữ liệu vào {p1:.1f} GB · cần trống tạm ~"
+                           "{p2} GB · ước tính {p3}.{warn}").format(p0=e['frames'], p1=e['input_gb'], p2=max(1, round(e['peak_gb'])), p3=_dur(e['minutes'] * 60), warn=warn))
 
     def _create_project(self):
         if self._many():
@@ -2461,7 +2559,7 @@ class MainWindow(QMainWindow):
         if not r or not dest:
             return
         if Path(dest, 'project.json').exists():
-            self.i_status.setText('Thư mục này đã có dự án. Mở dự án đó, hoặc chọn thư mục khác.')
+            self.i_status.setText(tr('Thư mục này đã có dự án. Mở dự án đó, hoặc chọn thư mục khác.'))
             return
         mw = self._mw_import()
         target = self.i_target.text().strip()
@@ -2470,7 +2568,7 @@ class MainWindow(QMainWindow):
         if mw and r['kind'] == 'linear':
             f = r['file']
             if f['channels'] != 3 and f['type'] != 'raw':
-                self.i_status.setText(f'Ảnh đơn sắc không dùng được loại "{MW_NAME}". Chọn loại ảnh khác.')
+                self.i_status.setText(tr('Ảnh đơn sắc không dùng được loại "{MW_NAME}". Chọn loại ảnh khác.').format(MW_NAME=MW_NAME))
                 return
             meta = {k: v for k, v in (('pixelsize', pix), ('focal', self.i_focal.value() or None), ('camera', f['camera'])) if v}
             pl = presets.template('milkyway', linear=f['file'].replace('\\', '/'), meta=meta)
@@ -2486,7 +2584,7 @@ class MainWindow(QMainWindow):
         elif r['kind'] == 'dwarf':
             ch = self._chosen()
             if not ch:
-                self.i_status.setText('Chọn ít nhất một phiên.')
+                self.i_status.setText(tr('Chọn ít nhất một phiên.'))
                 return
             pl = presets.template('dwarf', sessions=[s['folder'].replace('\\', '/') for s in ch],
                                   calib_dir=(r['calib'] or '').replace('\\', '/'))
@@ -2499,11 +2597,11 @@ class MainWindow(QMainWindow):
             for gr in self._groups_with_roles():
                 by.setdefault(gr['role'], []).extend(f.replace('\\', '/') for f in gr['files'])
             if not by.get('light'):
-                self.i_status.setText('Cần ít nhất một nhóm là Light.')
+                self.i_status.setText(tr('Cần ít nhất một nhóm là Light.'))
                 return
             if self._pano_import():
                 if not self.i_focal.isHidden() and not self.i_focal.value():
-                    self.i_status.setText('Ảnh không ghi tiêu cự. Điền tiêu cự ống kính ở ô bên dưới để app định vị sao.')
+                    self.i_status.setText(tr('Ảnh không ghi tiêu cự. Điền tiêu cự ống kính ở ô bên dưới để app định vị sao.'))
                     return
                 pl = presets.template('pano', lights=by['light'], pixelsize=None if r.get('pixel_known') else pix,
                                       focal=self.i_focal.value() if not self.i_focal.isHidden() else None)
@@ -2520,7 +2618,7 @@ class MainWindow(QMainWindow):
         try:
             Project.create(dest, name, pl)
         except Exception as e:  # noqa: BLE001
-            self.i_status.setText(f'Không tạo được dự án: {e}')
+            self.i_status.setText(tr('Không tạo được dự án: {e}').format(e=engine_text(str(e))))
             return
         self.open_project(dest)
         self.rail.select(3)
@@ -2561,7 +2659,7 @@ class MainWindow(QMainWindow):
         self.q_table.setRowCount(0)
         pano = self._is_pano()
         mw = self._has('mw_split')
-        self.q_sub.setText('Chọn cách trải pano lên ảnh. Ảnh giữa đổi theo ngay; các tấm không phải căn lại.' if self._has('pano_align')
+        self.q_sub.setText(tr('Chọn cách trải pano lên ảnh. Ảnh giữa đổi theo ngay; các tấm không phải căn lại.') if self._has('pano_align')
                            else self.QC_HELP[2 if mw else int(pano)])
         self.q_pano.setVisible(self._has('pano'))
         for x in (self.q_view, self.w_foot):
@@ -2571,7 +2669,7 @@ class MainWindow(QMainWindow):
         if pano:
             self.q_table.show()
             return self._fill_qc_pano()
-        self.q_table.setHorizontalHeaderLabels(['Stack', 'Frame', 'FWHM', 'Trọng số'])
+        self.q_table.setHorizontalHeaderLabels(['Stack', 'Frame', 'FWHM', tr('Trọng số')])
         art = self._art('combine') or self._art('stack_dwarf') or {}
         info = art.get('combine_info') or art.get('stacks_info') or []
         for j, s in enumerate(info):
@@ -2579,7 +2677,7 @@ class MainWindow(QMainWindow):
             self.q_table.insertRow(r)
             name = s.get('name') or Path(s.get('file', f'stack {j + 1}')).stem.replace('stk_', '')
             if s.get('camera'):
-                name = f"{name}{' (mốc)' if s.get('reference') else ''}\n{s['camera']}"
+                name = f"{name}{tr(' (mốc)') if s.get('reference') else ''}\n{s['camera']}"
                 self.q_table.setRowHeight(r, 44)
             self.q_table.setItem(r, 0, QTableWidgetItem(str(name)))
             self.q_table.setItem(r, 1, QTableWidgetItem(str(s.get('frames', ''))))
@@ -2595,25 +2693,25 @@ class MainWindow(QMainWindow):
         single = 'combine' not in [s['stage'] for s in self.proj.data['pipeline']]
         self.q_table.setVisible(not single)
         if single:
-            self.q_note.setText('Dự án này mở từ một ảnh đã stack sẵn nên không có stack nào để kiểm tra. Ảnh giữa là ảnh đã mở.')
+            self.q_note.setText(tr('Dự án này mở từ một ảnh đã stack sẵn nên không có stack nào để kiểm tra. Ảnh giữa là ảnh đã mở.'))
             img = load_qimage(self._stage_dir('load') / 'preview.jpg')
-            return self._show(img, 'Ảnh đã mở (kéo sáng tự động, chưa xử lý)' if img else 'Chưa mở ảnh')
+            return self._show(img, tr('Ảnh đã mở (kéo sáng tự động, chưa xử lý)') if img else tr('Chưa mở ảnh'))
         if self.q_table.rowCount() == 0:
-            self.q_note.setText('Chưa có stack nào. Bấm "Chạy tất cả" để stack trước.')
+            self.q_note.setText(tr('Chưa có stack nào. Bấm "Chạy tất cả" để stack trước.'))
         elif offs:
-            self.q_note.setText(f'Ghép theo toạ độ sao (plate solve): sau khi khớp, sao của các stack lệch nhau '
-                                f'{max(offs):.2f} px (trung vị). Trọng số tính theo nhiễu và độ nét đo bằng giây cung, '
-                                f'nên so được giữa các máy. Ảnh giữa: độ phủ sau khi ghép.')
+            self.q_note.setText(tr('Ghép theo toạ độ sao (plate solve): sau khi khớp, sao của các stack lệch nhau '
+                                '{p0:.2f} px (trung vị). Trọng số tính theo nhiễu và độ nét đo bằng giây cung, '
+                                'nên so được giữa các máy. Ảnh giữa: độ phủ sau khi ghép.').format(p0=max(offs)))
             mo = art.get('mosaic') or {}
             if mo:
                 out = mo['of'] - mo.get('used', 1)
-                self.q_note.setText(f"Mosaic {mo['fields']} ô, giữ {100 * mo.get('kept', 1):.0f} % vùng trời đã chụp sau khi cắt viền trống. "
-                                    f'Sao của các ô lệch nhau nhiều nhất {max(offs):.2f} px. Ảnh giữa: độ phủ sau khi ghép.'
-                                    + (f' {out} stack không ghép vào được, xem lý do ở nhật ký trang Chạy.' if out else ''))
+                self.q_note.setText(tr("Mosaic {p0} ô, giữ {p1:.0f} % vùng trời đã chụp sau khi cắt viền trống. "
+                                    'Sao của các ô lệch nhau nhiều nhất {p2:.2f} px. Ảnh giữa: độ phủ sau khi ghép.').format(p0=mo['fields'], p1=100 * mo.get('kept', 1), p2=max(offs))
+                                    + (tr(' {out} stack không ghép vào được, xem lý do ở nhật ký trang Chạy.').format(out=out) if out else ''))
         else:
-            self.q_note.setText('Ảnh giữa: độ phủ sau khi ghép (càng sáng càng nhiều khung chồng lên). Viền được cắt ở '
-                                'vùng phủ dưới 45%.' if cov else '')
-        self._show(cov, 'Độ phủ của ảnh ghép' if cov else 'Chưa có ảnh độ phủ')
+            self.q_note.setText(tr('Ảnh giữa: độ phủ sau khi ghép (càng sáng càng nhiều khung chồng lên). Viền được cắt ở '
+                                'vùng phủ dưới 45%.') if cov else '')
+        self._show(cov, tr('Độ phủ của ảnh ghép') if cov else tr('Chưa có ảnh độ phủ'))
 
     # ---------- run
     def _fill_run(self):
@@ -2626,13 +2724,13 @@ class MainWindow(QMainWindow):
             r = self.r_list.rowCount()
             self.r_list.insertRow(r)
             self.r_list.setItem(r, 0, QTableWidgetItem(f'{int(sid[:2]) + 1}  {STAGE_NAMES.get(sid[3:], sid[3:])}'))
-            word = {'done': '✓ xong', 'FAILED': '✕ lỗi', 'stale': '● cần chạy lại', 'todo': '○ chưa chạy'}[s]
+            word = {'done': tr('✓ xong'), 'FAILED': tr('✕ lỗi'), 'stale': tr('● cần chạy lại'), 'todo': tr('○ chưa chạy')}[s]
             if s == 'done' and self.proj.data['pipeline'][r].get('params', {}).get('off'):
-                word, sec = '– đã tắt', ''
+                word, sec = tr('– đã tắt'), ''
             if s == 'done' and lost and sid[3:] == 'solve':
-                s, word = 'stale', '! bỏ qua'
+                s, word = 'stale', tr('! bỏ qua')
             if self.proc and sid == getattr(self, '_running_sid', None):
-                word = '◐ đang chạy'
+                word = tr('◐ đang chạy')
                 self._run_row = r
             it = QTableWidgetItem(word)
             it.setForeground(_qcolor({'done': 'ok', 'FAILED': 'err', 'stale': 'warn'}.get(s, 'label2')))
@@ -2640,14 +2738,19 @@ class MainWindow(QMainWindow):
             self.r_list.setItem(r, 2, QTableWidgetItem(_dur(float(sec)) if sec not in ('', None) else ''))
             if s == 'FAILED':
                 solve = sid[3:] == 'solve'
-                err = f'{STAGE_NAMES.get(sid[3:], sid)} bị lỗi: {_plain_error(e)}' + ('' if solve else
-                      '\nSửa nguyên nhân rồi bấm "Chạy tất cả": các bước đã xong được giữ, app chạy tiếp từ bước lỗi.')
+                err = tr('{p0} bị lỗi: {p1}').format(p0=STAGE_NAMES.get(sid[3:], sid), p1=_plain_error(e)) + ('' if solve else
+                      tr('\nSửa nguyên nhân rồi bấm "Chạy tất cả": các bước đã xong được giữ, app chạy tiếp từ bước lỗi.'))
         _set_prop(self.r_err, 'mild', lost and not err)
         _set_prop(self.r_err_text, 'mild', lost and not err)
         if lost and not err:
             solve = True
-            err = ('Chưa định vị được sao trong ảnh này. App vẫn chạy tiếp và cân màu theo các sao trong ảnh. '
-                   'Muốn màu chuẩn hơn: nhập tên đối tượng rồi bấm "Định vị lại".')
+            err = (tr('Chưa định vị được sao trong ảnh này. App vẫn chạy tiếp và cân màu theo các sao trong ảnh. '
+                   'Muốn màu chuẩn hơn: nhập tên đối tượng rồi bấm "Định vị lại".'))
+            if self._no_stars():                 # the picture is fine: there was nothing to compare it with
+                solve = not self.stars.missing
+                err = (tr('Lần chạy trước chưa có danh mục sao nên app cân màu theo các sao trong ảnh. ') +
+                       (tr('Tải danh mục ở dưới rồi định vị lại để có màu chuẩn hơn.') if self.stars.missing else
+                        tr('Danh mục đã có: bấm "Định vị lại" để có màu chuẩn hơn.')))
         gone = self.proj.missing()
         if gone and not err and not self.proc:
             solve = False
@@ -2656,17 +2759,110 @@ class MainWindow(QMainWindow):
             err = self._gone_text()
         self.r_err_text.setText(err)
         self.r_fix.setVisible(solve)
+        self.r_data.quiet = bool(err) and self._no_stars()
+        self.r_data.refresh()
         QTimer.singleShot(0, self._fit_panel)
         self.r_err.setVisible(bool(err))
+        self._fill_stack()
         self._fill_ai()
+
+    def _fill_stack(self, note=''):
+        """the 'stack as files' part of the run page"""
+        i = stackfile.source_index(self.proj.data['pipeline'])
+        self.r_stack.setVisible(i is not None)
+        if i is None:
+            return
+        pano = self.proj.data['pipeline'][i]['stage'].startswith('pano')
+        what = 'pano' if pano else tr('ảnh đã stack')
+        files, fresh = stackfile.current(self.proj)
+        ready = self.proj.status()[i][1] == 'done'
+        busy = getattr(self, '_stack_busy', False)
+        opt, folder = stackfile.options(self.proj.root), stackfile.folder_of(self.proj.root)
+        for k, cb in self.r_stack_kinds.items():
+            cb.setChecked(k in opt['kinds'])
+        text = tr('Lưu vào: {p0}').format(p0=_short(folder) if opt["dir"] else tr("output của dự án"))
+        self.r_stack_dir.setText(self.r_stack_dir.fontMetrics().elidedText(text, Qt.TextElideMode.ElideMiddle, 290))
+        self.r_stack_dir.setToolTip(str(folder))
+        self.b_stack_home.setVisible(bool(opt['dir']))
+        if not note:
+            if busy:
+                note = tr('Đang xuất…')
+            elif not opt['kinds']:
+                note = tr('Không chọn loại tệp nào: app không xuất ở bước này.')
+            elif files:
+                note = '\n'.join(Path(f).name for f in files if Path(f).parent == Path(files[0]).parent) + (
+                    tr('\nFITS và TIF chưa kéo sáng nên mở ra nhìn tối.') if fresh else tr('\nĐây là bản trước khi đổi thiết lập.'))
+            elif ready:
+                note = tr('Chưa có tệp {what}.').format(what=what)
+            else:
+                note = tr('Ghép xong là app xuất ngay các tệp đã chọn, chưa chỉnh gì, rồi chạy tiếp.')
+        self.r_stack_head.setText(tr('Pano đã ghép') if pano else tr('Ảnh đã stack'))
+        self.r_stack_note.setText(note)
+        self.r_stack_note.setToolTip('\n'.join(files))
+        self.b_stack.setText(tr('Xuất pano đã ghép') if pano else tr('Xuất ảnh đã stack'))
+        self.b_stack.setVisible(ready and bool(opt['kinds']) and not stackfile.complete(self.proj))
+        self.b_stack.setEnabled(self.proc is None and not busy)        # a run writes project.json itself
+        self.b_stack_dir.setVisible(bool(files))
+
+    def _set_stack_options(self, folder=None):
+        """tick boxes and folder; kept for this project and as the start of the next new one"""
+        if not self.proj:
+            return
+        kinds = [k for k, cb in self.r_stack_kinds.items() if cb.isChecked()]
+        folder = stackfile.options(self.proj.root)['dir'] if folder is None else folder
+        stackfile.set_options(self.proj.root, kinds, folder)
+        QSettings('AstroStudio', 'AstroStudio').setValue('stack_export', json.dumps([kinds, folder]))
+        self._fill_stack()
+
+    def _pick_stack_dir(self):
+        if self.proj:
+            d = QFileDialog.getExistingDirectory(self, tr('Nơi lưu ảnh đã ghép'), str(stackfile.folder_of(self.proj.root)))
+            if d:
+                self._set_stack_options(str(Path(d)))
+
+    def _export_stack(self):
+        if not self.proj or self.proc or getattr(self, '_stack_busy', False):
+            return
+        proj, root = Project(self.proj.root), self.proj.root
+        self._stack_busy = True
+
+        def end(files=None, error=''):
+            self._stack_busy = False
+            if files:
+                p = Project(root)                    # other settings may have been saved meanwhile
+                p.data['stack_files'] = proj.data['stack_files']
+                p.save()
+            if self.proj and self.proj.root == root:
+                if files:
+                    self.proj.data['stack_files'] = proj.data['stack_files']
+                self._fill_stack(tr('Không xuất được: {error}').format(error=error) if error else '')
+                self.h_status.setText('' if error else tr('Đã xuất vào {p0}').format(p0=stackfile.folder_of(root)))
+        w = Worker(stackfile.export, proj)
+        w.done.connect(lambda files: end(files))
+        w.failed.connect(lambda m: end(error=m.split(': ', 1)[-1]))
+        self._keep(w)
+        self._fill_stack()
+
+    def _no_stars(self):
+        """The last run could not place the picture because there was no star catalogue then"""
+        return 'danh mục sao' in ((self._art('solve') or {}).get('meta', {}).get('solve_error') or '')
+
+    def _stars_arrived(self):
+        self.say(tr('Đã có danh mục sao Gaia'))
+        if self.proj and self.rail.current == 3:
+            self._fill_run()
 
     def _solve_again(self):
         from .. import camera
         name = self.r_target.text().strip()
-        if not self.proj or self.proc or not name:
+        if not self.proj or self.proc:
+            return
+        if not name:
+            if self._no_stars():                 # nothing to name: the catalogue came after the run
+                self.start_run(start=self.proj.stage_id(self.proj.index_of('solve')), force_from=True)
             return
         if not camera.lookup(name):
-            self.r_err_text.setText(f'Không có "{name}" trong danh mục Messier/NGC/IC. Thử tên khác, vd. M42 hay NGC 7000.')
+            self.r_err_text.setText(tr('Không có "{name}" trong danh mục Messier/NGC/IC. Thử tên khác, vd. M42 hay NGC 7000.').format(name=name))
             return
         self.proj.data['pipeline'][self.proj.index_of('solve')].setdefault('params', {})['target'] = name
         self.proj.save()
@@ -2709,11 +2905,12 @@ class MainWindow(QMainWindow):
         sec, how = aispeed.estimate(step, w, h, lite=bool(p.get('lite')), device=p.get('device', 'auto'),
                                     models_dir=self._cc_models, hw=self._hw)
         cpu = re.sub(r'\((R|TM)\)|\s+CPU\s*@.*$|\s+\d+-Core Processor$', '', self._hw['cpu']).strip() or 'CPU'
-        size = f'ảnh {w * h / 1e6:.0f} MP' if known else 'ảnh 24 MP (chưa stack nên lấy cỡ thường gặp)'
-        return (f'⚠ Chậm: khoảng {_dur(sec)} cho {size}',
-                f'{cpu}, {self._hw["threads"]} luồng · {how}')
+        size = tr('ảnh {p0:.0f} MP').format(p0=w * h / 1e6) if known else tr('ảnh 24 MP (chưa stack nên lấy cỡ thường gặp)')
+        return (tr('⚠ Chậm: khoảng {p0} cho {size}').format(p0=_dur(sec), size=size),
+                tr('{cpu}, {p1} luồng · {how}').format(cpu=cpu, p1=self._hw["threads"], how=engine_text(how)))
 
     def _fill_ai(self):
+        from .. import tools
         idle = self.proc is None
         ps = {s: self._ai_params(s) for s in self.r_ai}
         shown = any(p is not None for p in ps.values())
@@ -2728,8 +2925,12 @@ class MainWindow(QMainWindow):
                 continue
             on = not p.get('off')
             cb.setChecked(on)
-            cb.setEnabled(idle)
-            warn, why = self._ai_note(step, p) if on else ('Đã tắt: bước này được bỏ qua', '')
+            ready = tools.ai_ready()
+            cb.setEnabled(idle and (ready or on))           # not in this build: an old project can still switch it off
+            if not ready:
+                warn, why = tr('Bản này chưa có phần AI') + (tr(': tắt bước này để chạy tiếp') if on else tr(', bước này được bỏ qua')), ''
+            else:
+                warn, why = self._ai_note(step, p) if on else (tr('Đã tắt: bước này được bỏ qua'), '')
             note.setText(warn)
             note.setStyleSheet(f"color:{C['warn' if on else 'label2']}")
             note.show()
@@ -2740,6 +2941,19 @@ class MainWindow(QMainWindow):
         self.r_speed.button(1 if dn and dn.get('lite') else 0).setChecked(True)
         for b in self.r_speed.buttons():
             b.setEnabled(bool(dn is not None and idle and not dn.get('off')))
+
+        st = self._ai_params('starnet')
+        for w in (self.r_star_head, self.r_star_help, self.b_star):
+            w.setVisible(st is not None and st.get('method') != 'own')
+        self.b_star.setEnabled(idle)
+
+    def _own_stars(self):
+        p = self._ai_params('starnet') if self.proj and not self.proc else None
+        if p is not None:
+            p['method'] = 'own'
+            self.proj.save()
+        self._fill_run()
+        self.update_rail()
 
     def _toggle_ai(self, step, on):
         p = self._ai_params(step) if self.proj and not self.proc else None
@@ -2773,6 +2987,8 @@ class MainWindow(QMainWindow):
     def start_run(self, start=None, force_from=False):
         if not self.proj or self.proc:
             return
+        if getattr(self, '_stack_busy', False):        # both write project.json
+            return self.say(tr('Đang xuất ảnh đã ghép. Chờ xong rồi bấm chạy lại.'))
         self._commit_finish()
         args = ['-s', '-u', '-m', 'astrostudio', 'run', str(self.proj.root)]
         if start is not None:
@@ -2816,7 +3032,7 @@ class MainWindow(QMainWindow):
         self.h_prog.show()
         self.h_pct.setText('0%')
         self.h_pct.show()
-        self.h_status.setText('Đang chuẩn bị…')
+        self.h_status.setText(tr('Đang chuẩn bị…'))
         self.update_rail(running_sid='')
 
     def stop_run(self):
@@ -2825,13 +3041,14 @@ class MainWindow(QMainWindow):
             # kill the whole tree: the engine starts Siril / StarNet / Python helpers
             subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], capture_output=True,
                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-            self.h_status.setText('Đã dừng. Bước đang chạy dở sẽ chạy lại từ đầu lần sau.')
+            self.h_status.setText(tr('Đã dừng. Bước đang chạy dở sẽ chạy lại từ đầu lần sau.'))
 
     def _on_output(self):
         data = bytes(self.proc.readAllStandardOutput()).decode('utf-8', errors='replace')
         for line in data.splitlines():
             if not line.strip():
                 continue
+            line = engine_text(line)
             self.log.appendPlainText(line)
             self.log_last.setText(line[-160:])
             m = re.search(r'\] -- (\d\d_\w+)(: cached, skip)?', line)
@@ -2858,7 +3075,7 @@ class MainWindow(QMainWindow):
                     if img is not None:
                         self._show(img, self._preview_caption(''))
             elif re.search(r'\] !! \d\d_\w+ failed', line):
-                self.h_status.setText('Có lỗi, xem trang Chạy')
+                self.h_status.setText(tr('Có lỗi, xem trang Chạy'))
             else:
                 q = re.search(r'\]\s+%% (\d+)\s*(.*)$', line)
                 p = re.search(r'(\d+)\s*/\s*(\d+)\s*(frame|frames|file)', line)
@@ -2898,7 +3115,7 @@ class MainWindow(QMainWindow):
         if not sid:
             return
         name = STAGE_NAMES.get(sid[3:], sid)
-        parts = [f'Đang chạy: {name}']
+        parts = [tr('Đang chạy: {name}').format(name=name)]
         if self._sub > 0:
             parts[0] += f' {"" if self._real_pct else "~"}{int(self._sub * 100)}%'
         if self._sub_label:
@@ -2907,13 +3124,13 @@ class MainWindow(QMainWindow):
         gained = self._sub - getattr(self, '_real_s0', 0.0)
         if self._real_pct and gained > 0.05 and self._sub < 1 and el > 15:
             left = el / gained * (1 - self._sub)
-            parts.append(f'còn ~{max(1, round(left / 60))} phút' if left >= 60 else 'sắp xong')
-        self.h_status.setText(' · '.join(parts) + f'  (bước {self._run_done + 1}/{self._run_total})')
+            parts.append(tr('còn ~{p0} phút').format(p0=max(1, round(left / 60))) if left >= 60 else tr('sắp xong'))
+        self.h_status.setText(' · '.join(parts) + tr('  (bước {p0}/{p1})').format(p0=self._run_done + 1, p1=self._run_total))
         r = getattr(self, '_run_row', None)
         if r is not None and r < self.r_list.rowCount() and self._sub > 0:
             it = self.r_list.item(r, 1)
             if it is not None and it.text().startswith('◐'):
-                it.setText(f'◐ đang chạy {"" if self._real_pct else "~"}{int(self._sub * 100)}%')
+                it.setText(tr('◐ đang chạy {p0}{p1}%').format(p0="" if self._real_pct else "~", p1=int(self._sub * 100)))
 
     def _on_finished(self, code, _status):
         self.proc = None
@@ -2932,12 +3149,12 @@ class MainWindow(QMainWindow):
         rows = self.proj.status() if self.proj else []
         failed = any(r[1] == 'FAILED' for r in rows)
         if ok and not failed:
-            self.h_status.setText('Đã xong tất cả các bước')
+            self.h_status.setText(tr('Đã xong tất cả các bước'))
         elif failed:
-            self.h_status.setText('Có bước bị lỗi, xem trang Chạy')
+            self.h_status.setText(tr('Có bước bị lỗi, xem trang Chạy'))
         else:
             last = self.log_last.text()
-            self.h_status.setText(f'Chạy bị ngắt (mã {code}): {last[-120:]}' if last else f'Chạy bị ngắt (mã {code})')
+            self.h_status.setText(tr('Chạy bị ngắt (mã {code}): {p1}').format(code=code, p1=last[-120:]) if last else tr('Chạy bị ngắt (mã {code})').format(code=code))
         self.update_rail()
         self.refresh_step()
 
@@ -2949,10 +3166,10 @@ class MainWindow(QMainWindow):
         if self._has('mw_split'):
             self.c_info.setText('')
             return self._show(load_qimage(self._stage_dir('mw_split') / 'preview.jpg'),
-                              'Ảnh này đã cân màu theo sao lúc tách trời và đất; màu chỉnh ở trang Hoàn thiện.')
+                              tr('Ảnh này đã cân màu theo sao lúc tách trời và đất; màu chỉnh ở trang Hoàn thiện.'))
         if self._is_pano():
             self.c_info.setText('')
-            return self._show(None, 'Dự án pano cân màu theo sao lúc ghép; quầng sáng chỉnh ở trang Hoàn thiện.')
+            return self._show(None, tr('Dự án pano cân màu theo sao lúc ghép; quầng sáng chỉnh ở trang Hoàn thiện.'))
         self.c_flat.setChecked('flatten_bg' in names)
         self.c_flat.setEnabled('starnet' in names and 'finish' in names)
         self.c_true.setEnabled('spcc' in names)
@@ -2960,14 +3177,14 @@ class MainWindow(QMainWindow):
         self.c_true.setChecked('spcc' in names and bool(self.proj.data['pipeline'][names.index('spcc')].get('params', {}).get('colour')))
         d = self._stage_dir('bge')
         img = load_qimage(d / 'removed_model.png') if d else None
-        self._show(img, 'Phần nền đã gỡ: màu càng vàng là nền càng sáng (đã phóng đại)' if img else 'Chưa chạy bước gỡ nền',
+        self._show(img, tr('Phần nền đã gỡ: màu càng vàng là nền càng sáng (đã phóng đại)') if img else tr('Chưa chạy bước gỡ nền'),
                    hist=False)                  # false colours: their histogram says nothing about the picture
         try:
             p = self.proj.data['pipeline'][self.proj.index_of('bge')].get('params', {})
             m = p.get('method', 'subsky')
             gi = self.c_method.findData('graxpert')
             if m == 'graxpert' and gi < 0:          # older projects only: new ones are offered our own method
-                self.c_method.addItem('AI (GraXpert, dự án cũ)', 'graxpert')
+                self.c_method.addItem(tr('AI (GraXpert, dự án cũ)'), 'graxpert')
             elif m != 'graxpert' and gi >= 0:
                 self.c_method.removeItem(gi)
             self.c_method.setCurrentIndex(max(0, self.c_method.findData(m)))
@@ -2980,16 +3197,16 @@ class MainWindow(QMainWindow):
         meta = art.get('meta') or {}
         bits = []
         if meta.get('ra') is not None and meta.get('solved') is not False:
-            bits.append(f"Tâm ảnh RA {meta['ra']:.3f}°, Dec {meta['dec']:.3f}°")
+            bits.append(tr("Tâm ảnh RA {p0:.3f}°, Dec {p1:.3f}°").format(p0=meta['ra'], p1=meta['dec']))
         if meta.get('sensor'):
-            bits.append(f"Cảm biến {meta['sensor']}, bộ lọc {meta.get('spcc_filter') or meta.get('filter') or '—'}")
+            bits.append(tr("Cảm biến {p0}, bộ lọc {p1}").format(p0=meta['sensor'], p1=meta.get('spcc_filter') or meta.get('filter') or '—'))
         st = {sid[3:]: s for sid, s, *_ in self.proj.status()}
         lost = meta.get('solved') is False
-        bits.append('Định vị sao: ' + {'done': '! không định vị được, đã bỏ qua' if lost else '✓ thành công', 'FAILED': '✕ lỗi'}.get(st.get('solve'), '○ chưa chạy'))
+        bits.append(tr('Định vị sao: ') + {'done': tr('! không định vị được, đã bỏ qua') if lost else tr('✓ thành công'), 'FAILED': tr('✕ lỗi')}.get(st.get('solve'), tr('○ chưa chạy')))
         how = meta.get('color_method', 'stars' if lost else 'spcc' if meta.get('sensor') else 'pcc')
-        bits.append({'pcc': 'Cân màu theo màu sao (PCC): ', 'stars': 'Cân màu theo sao trong ảnh: ',
-                     'sky': 'Cân màu theo nền trời: ', 'none': 'Ảnh đơn sắc, không cân màu: '}.get(
-                         how, 'Cân màu theo phổ sao (SPCC): ') + {'done': '✓ đã áp dụng', 'FAILED': '✕ lỗi'}.get(st.get('spcc'), '○ chưa chạy'))
+        bits.append({'pcc': tr('Cân màu theo màu sao (PCC): '), 'stars': tr('Cân màu theo sao trong ảnh: '),
+                     'sky': tr('Cân màu theo nền trời: '), 'none': tr('Ảnh đơn sắc, không cân màu: ')}.get(
+                         how, tr('Cân màu theo phổ sao (SPCC): ')) + {'done': tr('✓ đã áp dụng'), 'FAILED': tr('✕ lỗi')}.get(st.get('spcc'), tr('○ chưa chạy')))
         self.c_info.setText('\n'.join(bits))
 
     def _bge_method_changed(self, _=None):
@@ -2999,11 +3216,11 @@ class MainWindow(QMainWindow):
         for w in (self.c_smooth_lbl, self.c_smooth):
             w.setVisible(m == 'astro')
         self.c_method_help.setText({
-            'astro': 'Tự tìm vùng tinh vân, thiên hà rồi gỡ ánh sáng đô thị và tối góc quanh nó, kể cả nền cong. '
-                     'Chạy vài giây, không cần công cụ ngoài. Tinh vân phủ gần kín khung: tăng độ mượt.',
-            'subsky': 'Một mặt phẳng hoặc đa thức bậc thấp: an toàn khi vật thể phủ gần kín khung, '
-                      'nhưng không gỡ được tối góc hay nền cong.',
-            'graxpert': 'Dự án này đang dùng GraXpert. Chọn cách khác thì không cần GraXpert nữa.',
+            'astro': tr('Tự tìm vùng tinh vân, thiên hà rồi gỡ ánh sáng đô thị và tối góc quanh nó, kể cả nền cong. '
+                     'Chạy vài giây, không cần công cụ ngoài. Tinh vân phủ gần kín khung: tăng độ mượt.'),
+            'subsky': tr('Một mặt phẳng hoặc đa thức bậc thấp: an toàn khi vật thể phủ gần kín khung, '
+                      'nhưng không gỡ được tối góc hay nền cong.'),
+            'graxpert': tr('Dự án này đang dùng GraXpert. Chọn cách khác thì không cần GraXpert nữa.'),
         }.get(m, ''))
 
     def _apply_bge(self):
@@ -3052,7 +3269,7 @@ class MainWindow(QMainWindow):
         try:
             fi = self.proj.index_of('finish')
         except KeyError:
-            self._show(None, 'Dự án này không có bước hoàn thiện')
+            self._show(None, tr('Dự án này không có bước hoàn thiện'))
             return
         self._load_saved_finish()
         rec = self.proj.data['state'].get(self.proj.stage_id(fi - 1), {})
@@ -3111,9 +3328,9 @@ class MainWindow(QMainWindow):
         """why the sliders or steps are not available, and how long getting them back takes"""
         gone = self.proj.missing()
         secs = sum(float(r[2] or 0) for r in self.proj.status() if r[0] in gone and r[0][3:] != 'export')
-        kept = ' Ảnh đã xuất vẫn còn.' if self._outputs() else ''
-        return (f'Tệp trung gian của {len(gone)} bước không còn trong thư mục dự án.{kept} Bấm "Chạy tất cả" để tạo lại'
-                + (f', lần trước mất khoảng {_dur(secs)}.' if secs >= 1 else '.'))
+        kept = tr(' Ảnh đã xuất vẫn còn.') if self._outputs() else ''
+        return (tr('Tệp trung gian của {p0} bước không còn trong thư mục dự án.{kept} Bấm "Chạy tất cả" để tạo lại').format(p0=len(gone), kept=kept)
+                + (tr(', lần trước mất khoảng {p0}.').format(p0=_dur(secs)) if secs >= 1 else '.'))
 
     def _finish_ready(self, rec, need):
         """The files the sliders work on exist; otherwise say why and switch the sliders off."""
@@ -3130,13 +3347,13 @@ class MainWindow(QMainWindow):
         if ok:
             return True
         self._stop_preview()
-        text = self._gone_text() if done else 'Chưa có ảnh để chỉnh. Bấm "Chạy tất cả" trước.'
+        text = self._gone_text() if done else tr('Chưa có ảnh để chỉnh. Bấm "Chạy tất cả" trước.')
         if self.proc:
-            text = 'App đang chạy các bước trước. Xong là chỉnh được.'
+            text = tr('App đang chạy các bước trước. Xong là chỉnh được.')
         (q.miss_text if q else self.f_miss_text).setText(text)
         self._finish_note('')
         img = self._latest_preview()
-        self._show(img, self._preview_caption('') if img else 'Chưa có ảnh để chỉnh')
+        self._show(img, self._preview_caption('') if img else tr('Chưa có ảnh để chỉnh'))
         return False
 
     # ---------- undo
@@ -3203,14 +3420,14 @@ class MainWindow(QMainWindow):
     def _start_preview(self, key, stage):
         if self.preview is None or self.preview.paths != key:
             self._stop_preview()
-            self._finish_note('Đang mở ảnh để xem trước…')
+            self._finish_note(tr('Đang mở ảnh để xem trước…'))
             img = load_qimage(self._stage_dir(stage) / 'preview.jpg')
-            self._show(img, 'Đang mở bản xem trước…' if img else 'Đang mở ảnh để xem trước…')
+            self._show(img, tr('Đang mở bản xem trước…') if img else tr('Đang mở ảnh để xem trước…'))
             self.preview = PreviewThread(key, crops=[s.get('params', {}) for s in self.proj.data['pipeline']
                                                       if s['stage'] == 'crop'], stage=stage)
             self.preview.loaded.connect(self._preview_loaded)
             self.preview.ready.connect(self._preview_ready)
-            self.preview.failed.connect(lambda m: self._finish_note(f'Không tạo được ảnh xem trước: {_plain_error(m)}'))
+            self.preview.failed.connect(lambda m: self._finish_note(tr('Không tạo được ảnh xem trước: {p0}').format(p0=_plain_error(m))))
             self.preview.start()
         else:
             self._request_preview()
@@ -3264,11 +3481,11 @@ class MainWindow(QMainWindow):
         self._mark_layers()
 
     VIEWS = tuple(x[1] for x in LAYERS)
-    VIEW_HINT = ('Chỉnh cả ảnh',
-                 'Ánh sáng đỏ của khí hydro trong tinh vân.',
-                 'Phần còn lại của đối tượng: bụi, tinh vân phản xạ, thân thiên hà.',
-                 'Chỉ chỉnh nền trời.',
-                 'Chỉ chỉnh các ngôi sao.')
+    VIEW_HINT = (tr('Chỉnh cả ảnh'),
+                 tr('Ánh sáng đỏ của khí hydro trong tinh vân.'),
+                 tr('Phần còn lại của đối tượng: bụi, tinh vân phản xạ, thân thiên hà.'),
+                 tr('Chỉ chỉnh nền trời.'),
+                 tr('Chỉ chỉnh các ngôi sao.'))
 
     def _alone(self):
         return self.f_show.checkedId() == 1
@@ -3307,31 +3524,31 @@ class MainWindow(QMainWindow):
                 self.f_rows[k].setVisible(k in shown)
             for w in self.f_heads[g]:                    # one group needs no name: the layer button above says it
                 w.setVisible(bool(shown) and i == 0)
-        self.f_flatten.setVisible('Nền trời' in groups and full)
+        self.f_flatten.setVisible(tr('Nền trời') in groups and full)
         self.f_show_box.setVisible(i > 0)
         dimmed = LAYERS[i][1] == 'sky' and self._alone()
-        self.f_view_hint.setText(self.VIEW_HINT[i] + (' Đối tượng được làm tối bớt để dễ nhìn nền.' if dimmed else ''))
+        self.f_view_hint.setText(self.VIEW_HINT[i] + (tr(' Đối tượng được làm tối bớt để dễ nhìn nền.') if dimmed else ''))
         self.f_view_hint.setVisible(i > 0)
 
     def _mark_layers(self):
         """a dot on every layer that has been adjusted: its sliders are out of sight when another one is chosen"""
         for b, (name, _, groups) in zip(self.f_view.buttons(), LAYERS):
-            on = any(not self.f_rows[k].is_default() for g in groups if g not in ('Màu từng dải', 'Tách Ha') for k in GROUPS[g])
-            on = on or ('Màu từng dải' in groups and bool(self.ui_vals.get('hsl')))
+            on = any(not self.f_rows[k].is_default() for g in groups if g not in (tr('Màu từng dải'), tr('Tách Ha')) for k in GROUPS[g])
+            on = on or (tr('Màu từng dải') in groups and bool(self.ui_vals.get('hsl')))
             b.setText(f'{name} •' if on else name)
-            b.setAccessibleName(f'Lớp {name}' + (', đã chỉnh' if on else ''))
+            b.setAccessibleName(tr('Lớp {name}').format(name=name) + (tr(', đã chỉnh') if on else ''))
 
-    BAND_HINT = {'red': 'Khí hydro (Ha)', 'orange': 'Bụi, lõi thiên hà', 'yellow': 'Sao già, lõi thiên hà',
-                 'green': 'Thường là nhiễu màu, nên giảm', 'teal': 'Khí oxy (OIII), tinh vân hành tinh',
-                 'blue': 'Tinh vân phản xạ, nhánh xoắn', 'purple': 'Nền trời xanh lạnh',
-                 'magenta': 'Chỗ Ha lẫn OIII'}
+    BAND_HINT = {'red': tr('Khí hydro (Ha)'), 'orange': tr('Bụi, lõi thiên hà'), 'yellow': tr('Sao già, lõi thiên hà'),
+                 'green': tr('Thường là nhiễu màu, nên giảm'), 'teal': tr('Khí oxy (OIII), tinh vân hành tinh'),
+                 'blue': tr('Tinh vân phản xạ, nhánh xoắn'), 'purple': tr('Nền trời xanh lạnh'),
+                 'magenta': tr('Chỗ Ha lẫn OIII')}
 
     def _band_changed(self, band):
         vals = (self.ui_vals.get('hsl') or {}).get(band, [0.0, 0.0, 0.0])
         for k, x in zip(('hsl_h', 'hsl_s', 'hsl_l'), vals):
             self.f_rows[k].set_value(x)
             self.f_rows[k].set_default(0.0)
-        self.f_band_name.setText(f'Đang chọn: {self.f_bands.name(band)}. {self.BAND_HINT[band]}')
+        self.f_band_name.setText(tr('Đang chọn: {p0}. {p1}').format(p0=self.f_bands.name(band), p1=self.BAND_HINT[band]))
 
     def _slider_changed(self, key, val):
         if not self._mine():
@@ -3376,10 +3593,10 @@ class MainWindow(QMainWindow):
         vi = ([x[1] for x in REGION_VIEWS] if q and q.solo else ('final', 'line') if q else self.VIEWS).index(shown)
         if q and q.solo:
             self._show_region(q)
-        what = 'Xem trước' if vi == 0 else f'Vùng {REGION_SLIDERS[vi][0]}' if q and q.solo else view.button(vi).text() if q else f'Lớp {LAYERS[vi][0]}'
-        self.v_caption.setText(f'{what}, bản thu nhỏ')
-        self._finish_note('App đang chạy. Chờ xong mới xuất được.' if self.proc else
-                          'Đây là bản xem trước thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.')
+        what = tr('Xem trước') if vi == 0 else tr('Vùng {p0}').format(p0=REGION_SLIDERS[vi][0]) if q and q.solo else view.button(vi).text() if q else tr('Lớp {p0}').format(p0=LAYERS[vi][0])
+        self.v_caption.setText(tr('{what}, bản thu nhỏ').format(what=what))
+        self._finish_note(tr('App đang chạy. Chờ xong mới xuất được.') if self.proc else
+                          tr('Đây là bản xem trước thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.'))
 
     def _preview_unit(self, a):
         """size of this preview against the full picture, for the % under the picture"""
@@ -3406,19 +3623,19 @@ class MainWindow(QMainWindow):
     def view_actual(self):
         if self.rail.current in (5, 6) and self.proj:
             d = self._stage_dir(self._finish_stage())
-            img, when = None, 'lần xuất gần nhất'
+            img, when = None, tr('lần xuất gần nhất')
             if self.rail.current == 5 and d and (d / 'finish.tif').exists():
                 from ..imageio import read_tif16
                 img = to_qimage(read_tif16(d / 'finish.tif'))
                 crop = any(s['stage'] == 'crop' for s in self.proj.data['pipeline'])
-                when += ', chưa cắt viền' if crop else ''
+                when += tr(', chưa cắt viền') if crop else ''
             else:
                 img = next((load_qimage(f) for f in self._outputs() if f.endswith('.jpg') and not f.endswith('_preview.jpg')), None)
             if img is not None:
                 self.b_split.setChecked(False)
                 self.viewer.set_images(img, None, unit=1.0)
-                self.v_caption.setText(f'Ảnh đầy đủ {img.width()}×{img.height()} ({when})'
-                                       + (', chưa có các chỉnh sửa mới' if self.rail.current == 5 and self._dirty else ''))
+                self.v_caption.setText(tr('Ảnh đầy đủ {p0}×{p1} ({when})').format(p0=img.width(), p1=img.height(), when=when)
+                                       + (tr(', chưa có các chỉnh sửa mới') if self.rail.current == 5 and self._dirty else ''))
         self.viewer.actual_size()
 
     # ---------- export
@@ -3430,11 +3647,11 @@ class MainWindow(QMainWindow):
         rec = self.proj.data['state'].get(self.proj.stage_id(ei), {})
         outs = (rec.get('art') or {}).get('outputs') or []
         ok = rec.get('status') == 'done'
-        self.e_files.setText('\n'.join(Path(o).name for o in outs) if ok and outs else 'Chưa có.')
+        self.e_files.setText('\n'.join(Path(o).name for o in outs) if ok and outs else tr('Chưa có.'))
         self.e_files.setToolTip('\n'.join(outs) if ok else '')
         prev = next((o for o in outs if o.endswith('_preview.jpg')), None)
         img = load_qimage(prev) if ok else None
-        self._show(img, 'Ảnh đã xuất' if img else 'Chưa xuất ảnh')
+        self._show(img, tr('Ảnh đã xuất') if img else tr('Chưa xuất ảnh'))
         p = self.proj.data['pipeline'][ei].get('params', {})
         self.e_q.setValue(int(p.get('quality', 95)))
 
@@ -3458,18 +3675,20 @@ class MainWindow(QMainWindow):
         from .. import tools
         cfg = tools.load()
         bad = []
-        self.log.appendPlainText('Kiểm tra công cụ:')
+        self.log.appendPlainText(tr('Kiểm tra công cụ:'))
         for k, v, ok, _ in tools.check(cfg):
             name = TOOL_NAMES.get(k, k)
             if not ok:
                 bad.append(name)
             elif k == 'gaia_photo_catalog':
                 n = len(list(Path(v).glob('*_xpsamp_*.dat')))
-                name += f' (có {n}/48 vùng trời, vùng khác cân màu bằng PCC)'
+                name += tr(' (có {n}/48 vùng trời, vùng khác cân màu bằng PCC)').format(n=n)
             elif v is None:
-                name += ' (không có, không bắt buộc)'
-            self.log.appendPlainText(f"  {'✓' if ok else '✕ THIẾU'}  {name}" + (f'  —  {v}' if v else ''))
-        self.say('Thiếu công cụ: ' + ', '.join(bad) if bad else 'Đủ công cụ, sẵn sàng chạy', error=bool(bad))
+                name += tr(' (không có, không bắt buộc)')
+            self.log.appendPlainText(f"  {'✓' if ok else tr('✕ THIẾU')}  {name}" + (f'  —  {v}' if v else ''))
+        if self.stars.missing:
+            self.rail.select(0)                 # where the download is
+        self.say(tr('Thiếu công cụ: ') + ', '.join(bad) if bad else tr('Đủ công cụ, sẵn sàng chạy'), error=bool(bad))
         if not self.b_log.isChecked():
             self.b_log.toggle()
         QTimer.singleShot(0, lambda: self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum()))
@@ -3487,10 +3706,10 @@ class MainWindow(QMainWindow):
         if self.proc:
             m = QMessageBox(self)
             m.setWindowTitle(APP_NAME)
-            m.setText('Dự án đang chạy. Dừng và đóng app?')
-            m.setInformativeText('Bước đang chạy dở sẽ phải chạy lại từ đầu lần sau. Các bước đã xong vẫn giữ.')
-            stop = m.addButton('Dừng và đóng', QMessageBox.ButtonRole.DestructiveRole)
-            keep = m.addButton('Chạy tiếp', QMessageBox.ButtonRole.RejectRole)
+            m.setText(tr('Dự án đang chạy. Dừng và đóng app?'))
+            m.setInformativeText(tr('Bước đang chạy dở sẽ phải chạy lại từ đầu lần sau. Các bước đã xong vẫn giữ.'))
+            stop = m.addButton(tr('Dừng và đóng'), QMessageBox.ButtonRole.DestructiveRole)
+            keep = m.addButton(tr('Chạy tiếp'), QMessageBox.ButtonRole.RejectRole)
             m.setDefaultButton(keep)
             m.setEscapeButton(keep)
             m.exec()
@@ -3503,6 +3722,7 @@ class MainWindow(QMainWindow):
                 self.proc = None
         self._commit_finish()
         self._stop_preview()
+        self.stars.stop(wait=True)              # what was fetched stays, the next start continues it
         super().closeEvent(e)
 
     def showEvent(self, e):
@@ -3540,8 +3760,8 @@ def _short(path):
 
 def _solve_state(info, has_target):
     if info['solved']:
-        return 'Có sẵn'
-    return 'App sẽ định vị' if info['has_coords'] or has_target else 'App tự dò'
+        return tr('Có sẵn')
+    return tr('App sẽ định vị') if info['has_coords'] or has_target else tr('App tự dò')
 
 
 def _fits_thumb(path, width=1600):
@@ -3559,10 +3779,10 @@ def _fits_thumb(path, width=1600):
 def _dur(sec):
     sec = float(sec)
     if sec < 60:
-        return f'{sec:.0f} giây'
+        return tr('{sec:.0f} giây').format(sec=sec)
     if sec < 3600:
-        return f'{sec / 60:.0f} phút'
-    return f'{int(sec // 3600)} giờ {int(sec % 3600 // 60)} phút'
+        return tr('{p0:.0f} phút').format(p0=sec / 60)
+    return tr('{p0} giờ {p1} phút').format(p0=int(sec // 3600), p1=int(sec % 3600 // 60))
 
 
 def _qcolor(key):
@@ -3589,14 +3809,14 @@ def _set_prop(w, name, value):
 
 
 def _plain_error(e):
-    e = str(e or '')
+    e = engine_text(str(e or ''))
     if 'Fitsio' in e or 'FITS' in e:
-        return 'không đọc được một tệp ảnh (có thể tải dở). ' + e[:160]
+        return tr('không đọc được một tệp ảnh (có thể tải dở). ') + e[:160]
     if 'No such file' in e or 'FileNotFound' in e:
-        return 'thiếu tệp. ' + e[:160]
+        return tr('thiếu tệp. ') + e[:160]
     if 'SirilError' in e:
         why = [x.split(':', 1)[-1].strip() for x in e.splitlines()[1:] if 'Script execution' not in x]
-        return 'Siril báo: ' + ('; '.join(why)[:200] or 'không rõ nguyên nhân, xem Nhật ký')
+        return tr('Siril báo: ') + ('; '.join(why)[:200] or tr('không rõ nguyên nhân, xem Nhật ký'))
     return re.sub(r'^\w*(Error|Exception): ', '', e)[:240]
 
 
@@ -3609,7 +3829,7 @@ def catch_errors(w):
         try:
             for line in ''.join(traceback.format_exception(kind, e, tb)).splitlines():
                 w.log.appendPlainText(line)
-            w.say(f'App gặp lỗi ở thao tác vừa rồi ({kind.__name__}: {e}). Chi tiết nằm trong Nhật ký.')
+            w.say(tr('App gặp lỗi ở thao tác vừa rồi ({p0}: {e}). Chi tiết nằm trong Nhật ký.').format(p0=kind.__name__, e=e))
         except Exception:  # noqa: BLE001
             pass
     sys.excepthook = hook
@@ -3637,7 +3857,10 @@ def main(argv=None, run=False):
     else:
         w.resize(min(1600, int(scr.width() * 0.9)), min(1000, int(scr.height() * 0.9)))
         w.show()
-    return app.exec()
+    code = app.exec()
+    if w.restart:
+        QProcess.startDetached(sys.executable, ['-s', '-m', 'astrostudio', 'gui', *([str(w.proj.root)] if w.proj else [])], str(PKG_ROOT))
+    return code
 
 
 if __name__ == '__main__':

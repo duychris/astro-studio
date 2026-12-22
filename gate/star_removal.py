@@ -1,6 +1,6 @@
-"""Check of star_removal_prototype on a made-up sky, where the picture without stars is known exactly.
+"""Check of astrostudio/starless.py on a made-up sky, where the picture without stars is known exactly.
 
-    python -s docs/nghien-cuu/star_removal_check.py [out.jpg]
+    python -s gate/star_removal.py [out.jpg]        # about 2 min
 
 Nebula with filaments and dark lanes, a galaxy bulge, grain, then stars: Moffat shapes, blue spread wider, oval,
 burnt out, some with spikes. Error is given in units of the grain, inside the star places and outside them."""
@@ -11,8 +11,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import star_removal_prototype as srp  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from astrostudio import starless as srp  # noqa: E402
 
 N = 900
 

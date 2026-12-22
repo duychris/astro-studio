@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 # dữ liệu và kết quả nặng: chỉ ở máy chủ dự án
 runs/
+dist/
 gate/data/
 gate/shots/
 *.fit

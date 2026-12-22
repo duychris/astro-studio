@@ -23,6 +23,11 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `gui_mosaic.py` | Trang Nhập ảnh với một thư mục nhiều ô và các stack có sẵn: app tự nhận, chụp màn hình (offscreen) |
 | `badframes_synthetic.py` | Kiểm bước tìm ảnh bị ánh sáng lạ trên nền trời giả lập. Không cần dữ liệu; `run_gate.py` gọi trong phần luật |
 | `gui_badframes.py` | Danh sách ảnh nghi hỏng ở trang Nhập ảnh và Kiểm tra khung, chụp màn hình (offscreen) |
+| `gui_stackfile.py <dự án> <thư mục mới>` | Nút xuất ảnh đã ghép ở trang Chạy, trên bản thay thế của dự án (thêm `window` để mở cửa sổ thật) |
+| `star_removal.py` | Đo tách sao tự viết trên năm cảnh sao giả, khoảng 2 phút. Chạy khi sửa `starless.py` |
+| `gui_starless.py <dự án cũ> <thư mục mới>` | Nút đổi từ StarNet2 sang cách của app, rồi chạy tới ảnh xuất (thêm `window` để mở cửa sổ thật, `look` để không chạy) |
+| `gui_data.py <thư mục trống>` | Khối tải danh mục sao trong app: mời tải, tiến độ, dừng, tải tiếp, lỗi, xong rồi định vị lại (máy chủ giả, không ra mạng) |
+| `portable.py [thư mục] [--image ảnh]` | Kiểm bản standalone với hồ sơ người dùng trống: chỉ dùng file của nó, Siril chạy, cửa sổ mở. `--image` chạy trọn một dự án |
 | `compare.py a b` | So hai ảnh bất kỳ, in PSNR |
 | `gui_shots.py <dự án> <thư mục ra>` | Mở app ẩn, chụp cả 7 trang |
 | `gui_finish.py <dự án> <thư mục ra>` | Thử thanh trượt |

@@ -7,6 +7,7 @@ from PyQt6.QtGui import QColor, QConicalGradient, QFont, QImage, QPainter, QPain
 from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout,
                              QWidget)
 
+from .i18n import LANG, tr
 from .theme import C, font
 
 
@@ -31,12 +32,12 @@ class ImageViewer(QWidget):
         self._drag = None
         self._hold_before = False
         self.unit = None
-        self.empty_text = 'Chưa có ảnh'
+        self.empty_text = tr('Chưa có ảnh')
         self.brand = None         # (QPixmap, name, slogan): start screen, until a project is open
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMinimumSize(320, 240)
-        self.setAccessibleName('Ảnh xem trước')
+        self.setAccessibleName(tr('Ảnh xem trước'))
 
     def set_images(self, after=None, before=None, keep_view=True, unit=None):
         """unit: size of this picture / size of the real one; None when it is not known (no % is shown then)"""
@@ -104,8 +105,8 @@ class ImageViewer(QWidget):
             p.drawRoundedRect(QRectF(x - 10, self.height() / 2 - 16, 20, 32), 4, 4)
             p.setFont(font(11))
             p.setPen(QColor(C['label2']))
-            p.drawText(QRectF(x - 80, 8, 72, 20), Qt.AlignmentFlag.AlignRight, 'Trước')
-            p.drawText(QRectF(x + 8, 8, 72, 20), Qt.AlignmentFlag.AlignLeft, 'Sau')
+            p.drawText(QRectF(x - 80, 8, 72, 20), Qt.AlignmentFlag.AlignRight, tr('Trước'))
+            p.drawText(QRectF(x + 8, 8, 72, 20), Qt.AlignmentFlag.AlignLeft, tr('Sau'))
         if self.unit:
             p.setFont(font(11))
             p.setPen(QColor(C['label2']))
@@ -204,7 +205,7 @@ class Histogram(QWidget):
             a = (np.clip(rgb[::2, ::2], 0, 1) * 255).astype(np.uint8)
             self.h = [np.bincount(a[..., c].ravel(), minlength=256).astype(np.float32) for c in range(3)]
             sky = [np.argmax(x[8:]) + 8 for x in self.h]
-            self.setToolTip('Đỉnh nền trời (R, G, B): ' + ', '.join(str(int(v)) for v in sky))
+            self.setToolTip(tr('Đỉnh nền trời (R, G, B): ') + ', '.join(str(int(v)) for v in sky))
         self.update()
 
     def paintEvent(self, _):
@@ -296,6 +297,7 @@ class SliderRow(QWidget):
         self.key, self.lo, self.hi, self.decimals = key, lo, hi, decimals
         self.default = value if default is None else default
         self.steps = 1000
+        en = '' if LANG == 'en' else en                  # the label says it already
         self.hint = f'{en}. {hint}' if en and hint else en or hint
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
@@ -368,7 +370,8 @@ class SliderRow(QWidget):
     def set_default(self, d):
         self.default = float(d)
         self.sl.tick = self._to_pos(self._shown(d))
-        tip = f'Mặc định: {self._shown(d):.{self.decimals}f}. Nhấp đúp vào thanh để trả về.'
+        value = f'{self._shown(d):.{self.decimals}f}'
+        tip = tr('Mặc định: {value}. Nhấp đúp vào thanh để trả về.').format(value=value)
         self.sl.setToolTip(f'{self.hint}\n{tip}' if self.hint else tip)
         self.lab.setToolTip(self.sl.toolTip())
         self._mark()
@@ -476,8 +479,8 @@ class WheelGuard(QObject):
 
 
 STATE_STYLE = {  # icon, colour, accessible word
-    'todo': ('○', 'label3', 'chưa chạy'), 'running': ('◐', 'accent', 'đang chạy'), 'done': ('✓', 'ok', 'xong'),
-    'stale': ('●', 'warn', 'cần chạy lại'), 'failed': ('✕', 'err', 'lỗi'), 'off': ('–', 'label3', ''),
+    'todo': ('○', 'label3', tr('chưa chạy')), 'running': ('◐', 'accent', tr('đang chạy')), 'done': ('✓', 'ok', tr('xong')),
+    'stale': ('●', 'warn', tr('cần chạy lại')), 'failed': ('✕', 'err', tr('lỗi')), 'off': ('–', 'label3', ''),
 }
 
 
@@ -495,7 +498,7 @@ class StepRail(QWidget):
         self.compact = False
         self.setMinimumWidth(56)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setAccessibleName('Các bước')
+        self.setAccessibleName(tr('Các bước'))
 
     def sizeHint(self):
         return QSize(56 if self.compact else 208, 400)
@@ -559,9 +562,9 @@ class HueBands(QWidget):
     """Lightroom-style colour targets for the nebula-colour mixer: 8 round swatches, one selected.
     Selection is shown by a ring and by the band name below, never by colour alone; an edited band gets a dot."""
     bandChanged = pyqtSignal(str)
-    BANDS = [('red', 'Đỏ', '#E5534B'), ('orange', 'Cam', '#E8893A'), ('yellow', 'Vàng', '#E3C64A'),
-             ('green', 'Lục', '#5FBF6A'), ('teal', 'Lam ngọc', '#45C1C1'), ('blue', 'Lam', '#5A8CF0'),
-             ('purple', 'Tím', '#9A6BEA'), ('magenta', 'Hồng tím', '#E05BC6')]
+    BANDS = [('red', tr('Đỏ'), '#E5534B'), ('orange', tr('Cam'), '#E8893A'), ('yellow', tr('Vàng'), '#E3C64A'),
+             ('green', tr('Lục'), '#5FBF6A'), ('teal', tr('Lam ngọc'), '#45C1C1'), ('blue', tr('Lam'), '#5A8CF0'),
+             ('purple', tr('Tím'), '#9A6BEA'), ('magenta', tr('Hồng tím'), '#E05BC6')]
 
     def __init__(self, bands=None):
         super().__init__()
@@ -571,7 +574,7 @@ class HueBands(QWidget):
         self.setMinimumHeight(30)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
-        self.setAccessibleName('Dải màu')
+        self.setAccessibleName(tr('Dải màu'))
         self._update_tip()
 
     def _cells(self):
@@ -637,4 +640,4 @@ class HueBands(QWidget):
         self.update()
 
     def _update_tip(self):
-        self.setAccessibleDescription(f'Đang chọn: {self.name()}. Mũi tên trái/phải để đổi.')
+        self.setAccessibleDescription(tr('Đang chọn: {p0}. Mũi tên trái/phải để đổi.').format(p0=self.name()))
