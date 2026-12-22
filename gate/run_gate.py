@@ -315,7 +315,66 @@ def milkyway_scene():
     fn = M.develop(core, {'style': 'natural'}, (rgb, sl))
     check('milky way, natural colour: the preview shows what the full render gives',
           np.abs(cv2.resize(fn, q['natural'].shape[1::-1], interpolation=cv2.INTER_AREA) - q['natural']).mean() < .01)
+    # a sky that mw_split made level: one background, one curve for sky and land
+    far = (y > ridge - 70) & ~land
+    lin = np.where(land, .008, np.where(far, .06, .10 + .03 * np.exp(-((y - .5 * x - 60) / 90) ** 2)))[..., None]
+    lsl = (lin * np.array([1, 1, 1], np.float32) + rng.normal(0, .001, (h, w, 3)) + M.PEDESTAL).astype(np.float32)
+    lrgb = (lsl + cv2.GaussianBlur(stars, (0, 0), 1.2)[..., None]).astype(np.float32)
+    up = M.line_mask((ridge - 70)[(np.arange(M.COLS) * w / M.COLS).astype(int)] / h, np.ones(M.COLS), w, h)
+    core = M.prepare(lrgb, lsl, up, flat=True)
+    small, big = M.develop(core, {'style': 'natural'}), M.develop(core, {'style': 'natural'}, (lrgb, lsl))
+    v = cv2.resize(big, (w, h), interpolation=cv2.INTER_AREA).mean(2)
+    # column by column: the sky right above the ranges, the far range, the near land
+    sk = v[:480]
+    ab, fr, nr = (np.array([np.median(v[int(r) + p:int(r) + q, i]) for i, r in enumerate(ridge)]) for p, q in ((-115, -85), (-45, -25), (60, 100)))
+    check('milky way, level sky: no dead black, corners as bright as the middle', np.percentile(sk, 1) > .08 and
+          .8 < np.median(v[20:90, -120:-20]) / np.median(v[300:400, 1200:1300]) < 1.25, f'{np.percentile(sk, 1):.2f}')
+    check('milky way, level sky: sky, far range and near land keep their order',
+          np.percentile(fr / ab, 98) < .85 and np.percentile(nr / fr, 98) < .7, [round(float(np.median(q)), 3) for q in (ab, fr, nr)])
+    dim = np.median(M.develop(core, {'style': 'natural', 'sky_ev': -1})[:480]) / np.median(small[:480])
+    check('milky way, level sky: the brightness slider is not undone by the automatic level', .4 < dim < .85, f'-1 EV: x{dim:.2f}')
+    check('milky way, level sky: the preview shows what the full render gives',
+          np.abs(cv2.resize(big, small.shape[1::-1], interpolation=cv2.INTER_AREA) - small).mean() < .01)
     check('new milky way projects get the natural colour', presets.template('milkyway', linear='a')[3]['params']['style'] == 'natural')
+
+
+def milkyway_split(tmp):
+    """The mw_split step itself, run the way a project runs it, on a made-up fixed-tripod stack with a pink lamp."""
+    from astrostudio import stages_milkyway as SM
+    odd = [k for k, f in stages.REGISTRY.items() if not f.__name__.startswith('st_')]
+    check('every step name leads to a step function', not odd, str(odd or ''))
+    rng = np.random.default_rng(7)
+    w, h = 1500, 1000
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    land = y > 720 + 60 * np.sin(x / 170)
+    corner = 1 - .6 * ((x / w - .5) ** 2 + (y / h - .5) ** 2) / .5         # vignetting: no flats
+    a = np.where(land, .01, .10 * corner)[..., None] * np.array([1, .97, .95], np.float32)
+    pts = np.zeros((h, w), np.float32)
+    pt = (rng.random((900, 2)) * [w, h]).astype(int)
+    pt = pt[~land[pt[:, 1], pt[:, 0]]]
+    pts[pt[:, 1], pt[:, 0]] = 10 ** rng.uniform(0, 1, len(pt))
+    a = (a + cv2.GaussianBlur(pts, (0, 0), 1.2)[..., None] + rng.normal(0, .001, (h, w, 3))).astype(np.float32)
+    a[900:912, 700:712] = (1, .6, 1)                                         # green burnt first: a pink lamp
+    imageio.write_fits_rgb(tmp / 'mw.fits', np.clip(a, 0, 1))
+    pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
+    params = next(s['params'] for s in pl if s['stage'] == 'mw_split')
+    check('camera RAW without flats: lamps and flatten are on', params == {'lamps': True, 'flatten': True}, params)
+    ctx = stages.Context(root=tmp, work=tmp, tools={}, siril=None, log=lambda *_: None)
+    f = str(tmp / 'mw.fits')
+    solve, SM.solve_frame = SM.solve_frame, lambda *_: None                  # made-up stars match no catalogue: skip the search
+    try:
+        out = stages.REGISTRY['mw_split'](ctx, params, {'linear': f, 'land_stack': f, 'meta': {'focal': 14.0}})
+    finally:
+        SM.solve_frame = solve
+    q = imageio.load_fits_rgb(out['linear'])
+    check('mw_split hands on a picture, a sky mask and the skyline', q.ndim == 3 and
+          all(Path(out[k]).exists() for k in ('linear', 'sky_mask', 'sky_info')))
+    k = q.shape[0] / h
+    lamp = q[int(904 * k):int(908 * k), int(704 * k):int(708 * k)].mean((0, 1))
+    check('mw_split: a pink lamp turns warm white', lamp[0] >= lamp[1] >= lamp[2] > .5 * lamp[0], np.round(lamp, 2).tolist())
+    lum = q.mean(2)
+    r = float(np.median(lum[10:80, 10:80]) / np.median(lum[300:400, 700:800]))
+    check('mw_split: dark corners are evened out', .85 < r < 1.15, f'corner / middle {r:.2f} (was {.10 * float(corner[45, 45]) / (.10 * float(corner[350, 750])):.2f})')
 
 
 def camera_landscape(tmp):
@@ -362,6 +421,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         sliders(Path(d))
         camera_landscape(Path(d))
+        milkyway_split(Path(d))
     if not (DATA / 'approved').exists():
         print('SKIP  image checks: gate/data/ is not on this computer')
     else:

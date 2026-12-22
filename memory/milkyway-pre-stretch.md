@@ -18,4 +18,6 @@ Chủ dự án chốt hướng ngày 2026-12-22: bước trước khi kéo sáng
 - Đèn hồng là do một kênh chạm trần trước. Sửa sau bước chuẩn hoá (`lamps`), đừng sửa trước bước cân trắng.
 - Máy không có flat thì dùng `flatten`, chia cho mô hình nền. Màu nền là tỉ lệ kênh; đừng fit riêng từng kênh, vì sẽ ra ám màu. Mô hình phải đứng yên dưới sống núi.
 - So với Sequator bằng `d4/app/compare.py` (cùng cách xem, không cân màu riêng từng kênh). Cách xem trừ mức đen theo từng kênh làm góc ám xanh giả.
+- Ảnh đã `flatten` thì đừng khớp lại mặt nền ở `mw_finish`: đa thức chạy hoang ở góc, ra đen và đỏ. Cờ `flat` trong `sky.json` báo việc này.
+- Thêm hàm vào `stages*.py` thì coi chừng chèn giữa `@stage(...)` và hàm của nó. Gate xanh không có nghĩa là chuỗi chạy được: chạy trọn một dự án thật.
 - Liên quan: [[gu-anh-cua-chu-du-an]], [[go-nen-tu-viet]], [[gate-va-cache]].

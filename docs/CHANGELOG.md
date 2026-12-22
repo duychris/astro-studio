@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 (Claude, Dải Ngân Hà: chạy được trọn chuỗi, ảnh cuối không còn đen góc)
+
+- Sửa lỗi bước tách trời/đất (`mw_split`) không chạy được với mọi dự án Dải Ngân Hà, do commit cùng ngày.
+- Kiểu "Màu thật" trên ảnh đã gỡ tối góc: không gỡ nền lần nữa, nên hết góc đen chết và viền đỏ. Đất đi chung đường cong sáng với
+  trời, nên núi xa giữ các lớp và biển mây giữ màu; đèn cháy ra trắng.
+- Thanh "Độ sáng bầu trời" có tác dụng thật trên các ảnh đó. Dự án cũ không đổi.
+- Gate thêm 9 mục, trong đó có chạy thật bước `mw_split`.
+
 ## 2026-12-21 (Claude, Dải Ngân Hà: kiểu "Màu thật", sửa lỗi tạo dự án Stack)
 
 - Sửa lỗi `KeyError: 'file'` khi bấm Tạo dự án ở chế độ Stack với loại Dải Ngân Hà có tiền cảnh. Trang Kiểm tra khung của dự án đó

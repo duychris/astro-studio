@@ -98,7 +98,6 @@ def solve_wide(half, meta, log, pct=lambda *_: None):
     return None, xy
 
 
-@stage('mw_split', version=1)
 def white_lamps(a, lo=.6, hi=.95, warm=(1., .93, .80)):
     """Lamps too bright for the camera -> warm white, as the eye sees them. Near the top one channel reaches the
     ceiling before the others (green first in a camera, red and blue after the white balance) and the lamp turns pink."""
@@ -159,6 +158,7 @@ def flat_sky(a, m, deg=3, above=.016, log=print):
     return (a / np.maximum(Bc, 1e-6) * lvl).astype(np.float32)
 
 
+@stage('mw_split', version=1)
 def st_mw_split(ctx, p, art):
     a = load_fits_rgb(_need(art, 'linear', 'mw_split'))
     if float(np.abs(a[::9, ::9, 0] - a[::9, ::9, 2]).max()) < 1e-6:
@@ -208,26 +208,27 @@ def st_mw_split(ctx, p, art):
     out, mask, info = ctx.work / 'split.fits', ctx.work / 'sky_mask.png', ctx.work / 'sky.json'
     write_fits_rgb(out, np.clip(a + milkyway.PEDESTAL, 0, 1))
     cv2.imencode('.png', (m * 65535).astype(np.uint16))[1].tofile(str(mask))
-    info.write_text(json.dumps({'sol': sol, 'line': [round(float(v), 4) for v in row], 'clear': [round(float(v), 2) for v in clear]}),
+    info.write_text(json.dumps({'sol': sol, 'line': [round(float(v), 4) for v in row], 'clear': [round(float(v), 2) for v in clear],
+                                **({'flat': True} if p.get('flatten') else {})}),
                     encoding='utf-8')
     pct(100, '')
     return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info), 'meta': {**meta, 'solved': sol is not None}}
 
 
 def load_inputs(linear, starless, mask, info):
-    """-> picture, starless picture, sky mask, plate solution or None"""
+    """-> picture, starless picture, sky mask, plate solution or None, was the sky levelled by mw_split?"""
     with open(info, encoding='utf-8') as fh:
-        sol = json.load(fh).get('sol')
+        d = json.load(fh)
     rgb, sl, m = load_fits_rgb(linear), load_fits_rgb(starless), nightscape.load_mask(mask)
     if rgb.shape != sl.shape or rgb.shape[:2] != m.shape:
         raise RuntimeError(f'ảnh {rgb.shape[1]}x{rgb.shape[0]}, ảnh không sao và mặt nạ trời lệch cỡ')
-    return rgb, sl, m, sol
+    return rgb, sl, m, d.get('sol'), bool(d.get('flat'))
 
 
 @stage('mw_finish', version=1)
 def st_mw_finish(ctx, p, art):
-    rgb, sl, m, sol = load_inputs(*(_need(art, k, 'mw_finish') for k in ('linear', 'starless', 'sky_mask', 'sky_info')))
-    final = milkyway.finish(rgb, sl, m, sol, p, ctx.log)
+    rgb, sl, m, sol, flat = load_inputs(*(_need(art, k, 'mw_finish') for k in ('linear', 'starless', 'sky_mask', 'sky_info')))
+    final = milkyway.finish(rgb, sl, m, sol, p, ctx.log, flat)
     out = ctx.work / 'finish.tif'
     write_tif16(out, final)
     write_jpg(ctx.work / 'preview.jpg', final, 90, 1600)

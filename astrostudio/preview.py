@@ -212,7 +212,7 @@ class MilkyWayPreview:
         from .stages_milkyway import load_inputs
         self.crops = crops
         self._inputs = load_inputs(linear, starless, mask, info)
-        rgb, _, m, _ = self._inputs
+        rgb, _, m = self._inputs[:3]
         h, w = m.shape
         self.full_shape = rgb.shape
         self.scale = min(1.0, milkyway.WORK / w)

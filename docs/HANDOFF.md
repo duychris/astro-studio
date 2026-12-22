@@ -1,6 +1,27 @@
 # Bàn giao
 
-Cập nhật: 2026-12-21, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+
+## Dải Ngân Hà: chạy trọn từ NEF tới ảnh cuối (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
+
+Commit d934541 để `@stage('mw_split')` nằm nhầm trên `white_lamps`: mọi dự án Dải Ngân Hà dừng ở bước đó mà gate vẫn đạt. Đã sửa.
+Chạy trọn thì lộ thêm: `mw_finish` khớp lại nền trên ảnh `flatten` đã phẳng, nên góc đen chết, viền đỏ, núi xa mất lớp.
+Nay `mw_split` ghi cờ `flat` vào `sky.json`. Có cờ thì kiểu "Màu thật" dùng một mức nền, điểm đen dưới mảng trời tối nhất, và đất đi
+chung đường cong với trời (`_land_one`). Thanh "Độ sáng bầu trời" cũng không còn bị bước tự đo bù ngược.
+
+VERIFIED:
+- D4, 36 NEF + 32 dark, dự án tạo từ bộ mẫu của app: chạy trọn khoảng 6,5 phút. Đã xem ảnh cuối và vùng cắt 100 %. Trời giữa 93/91/90
+  (ảnh mẫu 89/83/90), núi xa còn lớp, biển mây mịn, đèn cháy trắng.
+- Dữ liệu D4 cũ không có cờ (p36, vẽ ở nửa cỡ): bốn kiểu lệch 0 so với code trước. Gate 74 mục đạt, M31 và Orion lệch 0.
+  Mục mới chạy thật bước `mw_split`; thử lại lỗi cũ thì mục đó trượt đúng.
+
+PENDING:
+- Chủ dự án chọn số trong bảng 4 mức sáng (1 = mặc định; 2: trời -0,7 EV; 3: -1,2 EV, dải 160; 4: như 3, tương phản 30, bão hoà 20),
+  rồi lấy số đó làm mặc định.
+- Còn sót: hai góc trên tối, đường tối mảnh trên sống núi xa bên phải, ám tím ở sườn núi cạnh thị trấn, vệt mây xanh bên phải,
+  lõi ở 100 % hơi bệt như vẽ do khử nhiễu.
+- Dự án không có cờ `flat` vẫn bị bước tự đo bù ngược thanh Độ sáng bầu trời ở kiểu Màu thật. Chưa sửa, vì sửa là đổi ảnh của dự án cũ.
+- Ba kiểu nhuộm chưa được thử trên ảnh `flatten`. Chưa mở cửa sổ app, mới thử lớp ảnh xem trước.
 
 ## Dải Ngân Hà kiểu "Màu thật" (Claude, 2026-12-21, nhánh feat/mw-mau-that, CHƯA gộp main)
 
