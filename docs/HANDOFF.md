@@ -8,7 +8,7 @@ Gemini làm đợt 1, 2 và phần lớn đợt 3; hết hạn mức lúc 02:27 
 
 - VERIFIED: `gui_dot1.py`, `gui_dot3.py`, `gui_dot4.py`, `gui_dot4_import.py`, `cleanup_synthetic.py`, `gui_delete.py`, `gui_data.py`, `i18n_check.py` đạt. `gui_dot4.py` chạy trên bản sao
   D600 (DSO) và pano_moi (pano, `mw_layers`). Dọn trên bản sao D600: 1.675 MB còn 709 MB, ảnh xuất lại giống từng byte. Trang Nhập: 22 tình huống tạo dự án giống hệt bản `bf7924e`.
-  `run_gate.py`: all passed (chạy ở b0c644c; sau đó chỉ sửa nút Cắt trên giao diện).
+  `run_gate.py`: CHƯA xong, lượt đầu dừng sau 128 mục vì lỗi bảng mã khi in ra file; đang chạy lại với `PYTHONUTF8=1`.
 - Luật mới trong `project.py`: `Project.valid()`. Bước đã dọn tệp (`cleaned`) chỉ là xong khi bước ngay sau còn xong; đổi một bước ở giữa thì các bước đó tự chạy lại. Mọi chỗ
   hỏi "bước này xong chưa" phải dùng `valid()`, không dùng `_valid()`.
 - Trang Nhập ảnh là một commit riêng, chủ dự án không lấy thì `git revert` mình nó (và bỏ `gate/gui_dot4_import.py`). Được duyệt thì sửa thẻ `memory/nhap-hai-che-do.md`.
