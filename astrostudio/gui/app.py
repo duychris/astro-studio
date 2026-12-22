@@ -543,9 +543,10 @@ class MainWindow(QMainWindow):
         self.viewer.brand = (QPixmap(LOGO), APP_NAME, SLOGAN)
         self.viewer.setAccessibleDescription(f'{APP_NAME}. {SLOGAN}')
         cv.addWidget(self.viewer, 1)
-        cv.addWidget(self._view_bar())
-        self.hist = Histogram()
-        cv.addWidget(self.hist)
+        self.view_bar = self._view_bar()
+        cv.addWidget(self.view_bar)
+        self.hist_bar = self._hist_bar()
+        cv.addWidget(self.hist_bar)
         self.split.addWidget(center)
 
         self.stack = QStackedWidget()
@@ -712,6 +713,36 @@ class MainWindow(QMainWindow):
         b_100.clicked.connect(self.view_actual)
         h.addWidget(b_100)
         return w
+
+    def _hist_bar(self):
+        w = QFrame()
+        w.setObjectName('histBar')
+        h = QHBoxLayout(w)
+        h.setContentsMargins(0, 0, 8, 0)
+        h.setSpacing(8)
+        self.hist = Histogram()
+        h.addWidget(self.hist, 1)
+        v = QSettings('AstroStudio', 'AstroStudio').value('hist_log', False)
+        log_on = v in (True, 'true', 'True', 1, '1')
+        box, self.h_scale = seg(['Log', tr('Tuyến tính')], checked=0 if log_on else 1)
+        for b, tip in zip(self.h_scale.buttons(), (tr('Thang logarit: dễ thấy vùng mờ và sao yếu'),
+                                                   tr('Thang tuyến tính: đúng tỉ lệ số điểm ảnh'))):
+            b.setToolTip(tip)
+            b.setStyleSheet('padding: 0 8px;')
+        self.h_scale.idClicked.connect(self._set_hist_scale)
+        self.hist.set_log(log_on)
+        h.addWidget(box, 0, Qt.AlignmentFlag.AlignVCenter)
+        return w
+
+    def _set_hist_scale(self, i):
+        on = i == 0
+        self.hist.set_log(on)
+        QSettings('AstroStudio', 'AstroStudio').setValue('hist_log', on)
+
+    def _sync_view_bars(self):
+        has_img = self.viewer.after is not None
+        self.view_bar.setVisible(has_img)
+        self.hist_bar.setVisible(has_img and self.hist.h is not None)
 
     def _log_panel(self):
         w = QWidget()
@@ -2274,6 +2305,7 @@ class MainWindow(QMainWindow):
             self.hist.set_image(_qimage_rgb(img))
         else:
             self.hist.set_image(None)
+        self._sync_view_bars()
 
     def _stage_dir(self, name):
         if not self.proj:
@@ -3951,6 +3983,7 @@ class MainWindow(QMainWindow):
         self.viewer.set_images(img, getattr(self, '_before', None), unit=self._preview_unit(final))
         self.viewer.set_split(self.b_split.isChecked())
         self.hist.set_image(final)
+        self._sync_view_bars()
         q = self.land.get(self._land())
         view = q.view if q else self.f_view
         # what was drawn, not what is ticked now
@@ -4000,6 +4033,7 @@ class MainWindow(QMainWindow):
                 self.viewer.set_images(img, None, unit=1.0)
                 self.v_caption.setText(tr('Ảnh đầy đủ {p0}×{p1} ({when})').format(p0=img.width(), p1=img.height(), when=when)
                                        + (tr(', chưa có các chỉnh sửa mới') if self.rail.current == 5 and self._dirty else ''))
+                self._sync_view_bars()
         self.viewer.actual_size()
 
     # ---------- export

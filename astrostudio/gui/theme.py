@@ -89,6 +89,7 @@ QCheckBox::indicator:hover, QCheckBox::indicator:focus {{ border-color: {C['acce
 QCheckBox::indicator:checked, QListWidget::indicator:checked {{ background: {C['accent.fill']}; border-color: {C['accent.fill']}; image: url("{ART}/check.png"); }}
 QCheckBox::indicator:disabled {{ border-color: #4A4A4A; }}
 #footer {{ background: {C['bg.window']}; border-top: 1px solid {C['line']}; }}
+#histBar {{ background: {C['bg.viewer']}; border-top: 1px solid {C['line']}; }}
 QListWidget::item {{ padding: 6px 8px; border-radius: 4px; }}
 QListWidget::item:hover, QListWidget::item:selected {{ background: {C['bg.hover']}; color: {C['label']}; }}
 QTableWidget, QListWidget, QPlainTextEdit {{ background: {C['bg.panel']}; border: none; }}

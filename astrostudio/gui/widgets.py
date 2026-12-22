@@ -195,8 +195,13 @@ class Histogram(QWidget):
     def __init__(self):
         super().__init__()
         self.h = None
+        self.log_scale = False
         self.setFixedHeight(56)
         self.setAccessibleName('Histogram RGB')
+
+    def set_log(self, on):
+        self.log_scale = bool(on)
+        self.update()
 
     def set_image(self, rgb):
         if rgb is None:
@@ -211,14 +216,17 @@ class Histogram(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.fillRect(self.rect(), QColor(C['bg.viewer']))
-        p.setPen(QPen(QColor(C['line']), 1))
-        p.drawLine(0, 0, self.width(), 0)
         if self.h is None:
             return
         W, H = self.width(), self.height() - 6
-        top = max(float(np.percentile(np.concatenate([x[2:254] for x in self.h]), 99.5)), 1.0)
+        if self.log_scale:
+            ys = [np.log1p(x) for x in self.h]
+            top = max(float(max(y[2:254].max() for y in ys)), 1.0)
+        else:
+            ys = self.h
+            top = max(float(np.percentile(np.concatenate([x[2:254] for x in self.h]), 99.5)), 1.0)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        for x, col in zip(self.h, ('#FF6B6B', '#5FD38D', '#6FA8FF')):
+        for x, col in zip(ys, ('#FF6B6B', '#5FD38D', '#6FA8FF')):
             path = QPainterPath(QPointF(0, H + 4))
             for i in range(256):
                 path.lineTo(QPointF(i * W / 255, H + 4 - min(x[i] / top, 1.0) * (H - 4)))
