@@ -321,6 +321,43 @@ try:
           f'orig={im_orig.shape[:2]}, 4k={im_4k.shape[:2]}')
     w._close_project()
 
+    # =========================================================================
+    # Item 2: Recent projects list (thumbnails, project type, background disk size)
+    # =========================================================================
+    r_dso = tmp / 'recent_dso'
+    r_pano = tmp / 'recent_pano'
+    r_trails = tmp / 'recent_trails'
+    Project.create(r_dso, 'M42 Test', [{'stage': 'load', 'params': {}}, {'stage': 'finish', 'params': {'preset': 'clean'}}, {'stage': 'export', 'params': {}}])
+    Project.create(r_pano, 'Pano Test', [{'stage': 'pano_align', 'params': {}}, {'stage': 'pano_view', 'params': {}}, {'stage': 'mw_layers', 'params': {}}, {'stage': 'export', 'params': {}}])
+    Project.create(r_trails, 'Trails Test', [{'stage': 'star_trails', 'params': {}}, {'stage': 'trails_finish', 'params': {}}, {'stage': 'export', 'params': {}}])
+    (r_dso / 'output').mkdir()
+    cv2.imencode('.jpg', np.full((120, 160, 3), 180, dtype=np.uint8))[1].tofile(str(r_dso / 'output' / 'final_preview.jpg'))
+    (r_dso / 'cache' / '00_load').mkdir(parents=True)
+    (r_dso / 'cache' / '00_load' / 'blob.bin').write_bytes(b'\0' * (2 * 1024 * 1024))
+    (r_pano / 'cache' / '00_pano_align').mkdir(parents=True)
+    (r_pano / 'cache' / '00_pano_align' / 'blob.bin').write_bytes(b'\0' * (512 * 1024))
+
+    A.recent_projects = lambda: [str(r_dso), str(r_pano), str(r_trails)]
+    t0 = time.time()
+    w._fill_recent()
+    dt_fill = time.time() - t0
+    check('item2 _fill_recent returns immediately (non-blocking)', dt_fill < 0.5 and w.recent.count() == 3,
+          f'{dt_fill * 1000:.0f} ms, count={w.recent.count()}')
+    # Wait for background _RecentLoader to finish
+    t_wait = time.time()
+    while w._recent_loader and w._recent_loader.isRunning() and time.time() - t_wait < 5.0:
+        pump(0.05)
+    pump(0.1)
+    texts = [w.recent.item(i).text() for i in range(w.recent.count())]
+    dso_px = w.recent.item(0).icon().pixmap(56, 42).toImage()
+    dso_center = dso_px.pixelColor(28, 21)
+    check('item2 recent items show type, background size and loaded thumbnail',
+          'Deep-sky' in texts[0] and '2 MB' in texts[0] and dso_center.red() > 140
+          and ('Pano' in texts[1] or 'panorama' in texts[1]) and ('512 KB' in texts[1] or '524 KB' in texts[1] or '525 KB' in texts[1] or 'KB' in texts[1])
+          and ('Vệt sao' in texts[2] or 'Trails' in texts[2]) and ('KB' in texts[2] or 'MB' in texts[2]),
+          f'texts={texts}, dso_thumb_r={dso_center.red()}')
+    A.recent_projects = lambda: []
+
     # (b1) closeEvent waits for QThreads in self._workers
     slow_done = []
     worker = A.Worker(lambda: (time.sleep(0.35), slow_done.append(True)))

@@ -992,6 +992,12 @@ WINDOW = {
         'Estimated size appears after the image is finished.',
     'Ước tính: khoảng {p0} ({n} tệp)':
         'Estimate: about {p0} ({n} files)',
+    'Pano Ngân Hà':
+        'Milky Way panorama',
+    'Dải Ngân Hà':
+        'Milky Way',
+    'đang đo…':
+        'measuring…',
 }
 
 ENGINE = {

@@ -1,9 +1,10 @@
-"""Project page: recent list, opening, closing and deleting a project."""
+"""Project page: recent list (with thumbnails, type and background disk size), opening, closing and deleting a project."""
 import json
+import os
 from pathlib import Path
 
-from PyQt6.QtCore import QFile, Qt
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtCore import QFile, QSize, Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton
 
 from ... import APP_NAME, stackfile
@@ -12,11 +13,132 @@ from ..common import (LOGO, SLOGAN, STEPS, _short, _size, app_attr, label, page,
                       settings)
 from ..data import DataBox
 from ..i18n import engine_text, tr
+from ..theme import C
+
+THUMB_SIZE = (56, 42)
+
+
+def _project_kind(data):
+    """Short human-readable project type from its pipeline."""
+    pl = data.get('pipeline') or []
+    if not pl:
+        return ''
+    stages = {s.get('stage') for s in pl}
+    if 'pano_align' in stages or 'pano' in stages:
+        return tr('Pano Ngân Hà')
+    if 'star_trails' in stages:
+        return tr('Vệt sao')
+    if 'mw_split' in stages or 'mw_layers' in stages or 'mw_finish' in stages:
+        return tr('Dải Ngân Hà')
+    if any(s.get('stage') == 'stack_camera' and s.get('params', {}).get('mosaic') for s in pl):
+        return 'Mosaic'
+    return 'Deep-sky'
+
+
+def _fmt_disk_size(n):
+    if n >= 1e9:
+        return f'{n / 1e9:.1f} GB'
+    if n >= 1e6:
+        return f'{n / 1e6:.0f} MB'
+    return f'{max(n / 1e3, 1):.0f} KB'
+
+
+def _find_thumb_path(root, data):
+    """Best available preview JPG for a project, without loading FITS or RAW."""
+    root = Path(root)
+    state = data.get('state') or {}
+    pl = data.get('pipeline') or []
+    for i in range(len(pl) - 1, -1, -1):
+        sid = f"{i:02d}_{pl[i].get('stage', '')}"
+        rec = state.get(sid) or {}
+        if pl[i].get('stage') == 'export':
+            outs = (rec.get('art') or {}).get('outputs') or []
+            for p in outs:
+                if str(p).lower().endswith(('_preview.jpg', '.jpg')) and Path(p).is_file():
+                    return Path(p)
+        f = root / 'cache' / sid / 'preview.jpg'
+        if f.is_file():
+            return f
+    out = root / 'output'
+    if out.is_dir():
+        for pat in ('*_preview.jpg', '*.jpg'):
+            for f in sorted(out.glob(pat)):
+                if f.is_file():
+                    return f
+    return None
+
+
+def _make_thumb_qimage(path):
+    """Load and center-crop a preview image to THUMB_SIZE (safe in a worker thread)."""
+    if not path:
+        return None
+    im = QImage(str(path))
+    if im.isNull():
+        return None
+    tw, th = THUMB_SIZE
+    scaled = im.scaled(tw, th, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+    x = max(0, (scaled.width() - tw) // 2)
+    y = max(0, (scaled.height() - th) // 2)
+    return scaled.copy(x, y, tw, th)
+
+
+def _measure_own_size(root, stop_flag):
+    """Total bytes of app-owned files in a project folder (never scans user RAWs outside OWN)."""
+    root = Path(root)
+    total = 0
+    for name in OWN:
+        if stop_flag():
+            return None
+        sub = root / name
+        try:
+            if sub.is_file():
+                total += sub.stat().st_size
+            elif sub.is_dir():
+                for dirpath, _, filenames in os.walk(sub):
+                    if stop_flag():
+                        return None
+                    for fn in filenames:
+                        try:
+                            total += os.path.getsize(os.path.join(dirpath, fn))
+                        except OSError:
+                            pass
+        except OSError:
+            pass
+    return total
+
+
+class _RecentLoader(QThread):
+    """Loads thumbnail and disk size for each recent project in the background so the window never freezes."""
+    itemReady = pyqtSignal(int, str, object, object)     # generation, path, QImage|None, int|None
+
+    def __init__(self, gen, entries):
+        super().__init__()
+        self.gen = gen
+        self.entries = list(entries)      # [(path_str, data_dict), ...]
+        self._stop = False
+
+    def stop(self):
+        self._stop = True
+
+    def run(self):
+        for p, data in self.entries:
+            if self._stop:
+                return
+            thumb = _make_thumb_qimage(_find_thumb_path(p, data))
+            if self._stop:
+                return
+            sz = _measure_own_size(p, lambda: self._stop)
+            if self._stop:
+                return
+            self.itemReady.emit(self.gen, p, thumb, sz)
 
 
 class ProjectPageMixin:
     def _p_project(self):
         sc, v = page(tr('Dự án'), tr('Mở dự án đã có, hoặc tạo dự án mới từ ảnh thô hay ảnh đã stack.'))
+        self._recent_gen = 0
+        self._recent_loader = None
+        self._thumb_placeholder = None
         row = QHBoxLayout()
         b = QPushButton(tr('Dự án mới…'))
         b.setObjectName('primary')
@@ -33,7 +155,7 @@ class ProjectPageMixin:
         self.recent.setMinimumHeight(360)
         self.recent.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.recent.setTextElideMode(Qt.TextElideMode.ElideMiddle)
-        self.recent.setUniformItemSizes(True)
+        self.recent.setIconSize(QSize(*THUMB_SIZE))
         self.recent.itemClicked.connect(lambda it: self.open_project(it.data(Qt.ItemDataRole.UserRole)))
         v.addWidget(self.recent)
         self.p_info = label('', 'secondary', wrap=True)
@@ -49,22 +171,69 @@ class ProjectPageMixin:
         self._fill_recent()
         return sc
 
+    def _placeholder_icon(self):
+        if self._thumb_placeholder is None:
+            tw, th = THUMB_SIZE
+            pix = QPixmap(tw, th)
+            pix.fill(QColor(C['bg.viewer']))
+            p = QPainter(pix)
+            p.setPen(QPen(QColor(C['line']), 1))
+            p.drawRect(0, 0, tw - 1, th - 1)
+            p.end()
+            self._thumb_placeholder = QIcon(pix)
+        return self._thumb_placeholder
+
+    def _recent_text(self, name, kind, size_bytes=None):
+        parts = [x for x in (kind, _fmt_disk_size(size_bytes) if size_bytes is not None else tr('đang đo…')) if x]
+        return f"{name}\n{' · '.join(parts)}"
+
     def _fill_recent(self):
+        if getattr(self, '_recent_loader', None) is not None:
+            self._recent_loader.stop()
+            self._recent_loader = None
+        self._recent_gen = getattr(self, '_recent_gen', 0) + 1
         self.recent.clear()
+        self._recent_meta = {}
         items = app_attr('recent_projects', recent_projects)()
         if not items:
             it = QListWidgetItem(tr('Chưa có dự án nào. Bấm "Dự án mới…" để bắt đầu.'))
             it.setFlags(Qt.ItemFlag.NoItemFlags)
             self.recent.addItem(it)
+            return
+        jobs = []
+        icon = self._placeholder_icon()
         for p in items:
             try:
-                name = json.loads(Path(p, 'project.json').read_text(encoding='utf-8'))['name']
+                data = json.loads(Path(p, 'project.json').read_text(encoding='utf-8'))
+                name = data['name']
             except Exception:  # noqa: BLE001
-                name = Path(p).name
-            it = QListWidgetItem(f'{name}\n{_short(p)}')
+                data, name = {}, Path(p).name
+            kind = _project_kind(data)
+            self._recent_meta[p] = (name, kind)
+            it = QListWidgetItem(icon, self._recent_text(name, kind))
             it.setToolTip(p)
             it.setData(Qt.ItemDataRole.UserRole, p)
             self.recent.addItem(it)
+            jobs.append((p, data))
+        loader = _RecentLoader(self._recent_gen, jobs)
+        loader.itemReady.connect(self._on_recent_meta)
+        self._recent_loader = loader
+        self._keep(loader)
+
+    def _on_recent_meta(self, gen, path, thumb, size_bytes):
+        if gen != getattr(self, '_recent_gen', -1):
+            return
+        meta = getattr(self, '_recent_meta', {}).get(path)
+        if not meta:
+            return
+        name, kind = meta
+        for i in range(self.recent.count()):
+            it = self.recent.item(i)
+            if it and it.data(Qt.ItemDataRole.UserRole) == path:
+                it.setText(self._recent_text(name, kind, size_bytes))
+                if isinstance(thumb, QImage) and not thumb.isNull():
+                    it.setIcon(QIcon(QPixmap.fromImage(thumb)))
+                break
 
     def open_dialog(self):
         d = QFileDialog.getExistingDirectory(self, tr('Mở thư mục dự án'), str(Path.home() / 'Pictures' / 'AstroStudio'))
