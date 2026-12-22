@@ -512,10 +512,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         done = bool(self.proj) and self.proc is None and all(r[1] == 'done' for r in self.proj.status())
         w_main = framing and self.w_apply.isEnabled() and self.proc is None
         f_main = fin and self.b_apply.isEnabled() and self.proc is None
-        e_main = self.rail.current == 6 and bool(self.proj) and self.proc is None
+        e_can = bool(self.proj) and self.proc is None and bool(self._export_formats())
+        e_main = self.rail.current == 6 and e_can
         _set_main(self.w_apply, w_main)
         _set_main(self.b_apply, f_main)
-        self.b_export.setEnabled(bool(self.proj) and self.proc is None)
+        self.b_export.setEnabled(e_can)
         _set_main(self.b_export, e_main)
         own = self.rail.current in (0, 1) or w_main or f_main or e_main
         _set_main(self.b_next, open_ and ready and done and not own and not back)

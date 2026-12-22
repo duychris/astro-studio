@@ -23,10 +23,12 @@ os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 os.environ.setdefault('QT_QPA_FONTDIR', 'C:/Windows/Fonts')
 sys.stdout.reconfigure(encoding='utf-8')
 
+import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 from PyQt6.QtCore import QObject, pyqtSignal  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
+from astrostudio import imageio, stages  # noqa: E402
 from astrostudio.gui import app as A, theme  # noqa: E402
 from astrostudio.gui.pages import run as run_mod  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
@@ -213,6 +215,111 @@ try:
     check('bug(c) _close_project releases _pano_align and closes align.npz',
           had_handle and w._pano_align == (None, None) and handle_closed and not unlink_err,
           f'had_handle={had_handle}, released={w._pano_align == (None, None)}, closed={handle_closed}, unlink={unlink_err or "ok"}')
+
+    # =========================================================================
+    # Item 1: Export page & st_export (byte-exact defaults, formats, web_size, dir, no overwrite, estimate)
+    # =========================================================================
+    p_e_dir = tmp / 'item1_export'
+    pl_e = [
+        {'stage': 'load', 'params': {'file': str(p_e_dir / 'in.fits')}},
+        {'stage': 'finish', 'params': {'preset': 'clean'}},
+        {'stage': 'export', 'params': {'name': 'final', 'quality': 95}},
+    ]
+    p_e = Project.create(p_e_dir, 'ExportTest', pl_e)
+    fin_dir = p_e.root / 'cache' / '01_finish'
+    fin_dir.mkdir(parents=True, exist_ok=True)
+    fin_tif = fin_dir / 'finish.tif'
+    yy, xx = np.mgrid[0:1600, 0:2400].astype(np.float32)
+    syn = np.stack([xx / 2400.0, yy / 1600.0, 0.5 * (1.0 - xx / 2400.0)], axis=-1)
+    imageio.write_tif16(fin_tif, syn)
+    e_keys_before = p_e.keys()
+    p_e.data['state']['00_load'] = {'status': 'done', 'key': e_keys_before[0], 'seconds': 0.1, 'art': {'linear': str(fin_tif)}}
+    p_e.data['state']['01_finish'] = {'status': 'done', 'key': e_keys_before[1], 'seconds': 0.1, 'art': {'image': str(fin_tif)}}
+    p_e.save()
+
+    # Byte-for-byte identity of default st_export vs legacy reference
+    ref_dir = tmp / 'ref_export'
+    ref_dir.mkdir()
+    ref_tif = ref_dir / 'final_16bit.tif'
+    shutil.copyfile(fin_tif, ref_tif)
+    ref_a = imageio.read_tif16(fin_tif)
+    imageio.write_jpg(ref_dir / 'final.jpg', ref_a, 95)
+    imageio.write_jpg(ref_dir / 'final_preview.jpg', ref_a, 92, 1600)
+
+    exp_work = p_e.root / 'cache' / '02_export'
+    exp_work.mkdir(parents=True, exist_ok=True)
+    ctx_e = stages.Context(root=p_e.root, work=exp_work, tools={}, siril=None, log=lambda *_: None)
+    res_def = stages.st_export(ctx_e, {'name': 'final', 'quality': 95}, {'image': str(fin_tif)})
+    out_paths = [Path(x) for x in res_def['outputs']]
+    exact = (len(out_paths) == 3
+             and out_paths[0].read_bytes() == ref_tif.read_bytes()
+             and out_paths[1].read_bytes() == (ref_dir / 'final.jpg').read_bytes()
+             and out_paths[2].read_bytes() == (ref_dir / 'final_preview.jpg').read_bytes())
+    check('item1 default st_export produces exact 3 files byte-for-byte', exact,
+          str([p.name for p in out_paths]))
+
+    # GUI: default settings do not pollute project.json or change cache key; estimate works
+    w.open_project(str(p_e.root))
+    w.rail.select(6)
+    pump(0.1)
+    est_all = w.e_est.text()
+    w._export()
+    p_e_re = Project(p_e.root)
+    ep = p_e_re.data['pipeline'][2]['params']
+    check('item1 default GUI export keeps project.json clean & cache key identical',
+          set(ep.keys()) == {'name', 'quality'} and p_e_re.keys() == e_keys_before,
+          f'params={ep}')
+
+    # Unchecking TIF updates estimate; unchecking all 3 disables export button
+    w.e_fmts['tif'].setChecked(False)
+    pump(0.05)
+    est_no_tif = w.e_est.text()
+    check('item1 size estimate updates when formats change',
+          est_all != est_no_tif and ('MB' in est_all or 'KB' in est_all),
+          f'{est_all!r} -> {est_no_tif!r}')
+    w.e_fmts['jpg'].setChecked(False)
+    w.e_fmts['web'].setChecked(False)
+    pump(0.05)
+    check('item1 unchecking all formats disables export button', not w.b_export.isEnabled())
+
+    # Custom formats, web_size=2048, external dir + no overwrite of user file
+    ext_dir = tmp / 'user_exports'
+    ext_dir.mkdir()
+    user_file = ext_dir / 'final.jpg'
+    user_file.write_bytes(b'USER_OWN_PHOTO_DO_NOT_OVERWRITE')
+    w.e_fmts['jpg'].setChecked(True)
+    w.e_fmts['web'].setChecked(True)
+    w.e_web_size.setCurrentIndex(w.e_web_size.findData(2048))
+    w._set_export_dir(str(ext_dir))
+    pump(0.05)
+    w._export()
+    ep2 = Project(p_e.root).data['pipeline'][2]['params']
+    check('item1 custom options saved only when non-default',
+          ep2.get('dir') == str(ext_dir) and ep2.get('formats') == ['jpg', 'web'] and ep2.get('web_size') == 2048,
+          str(ep2))
+    res_ext = stages.st_export(ctx_e, ep2, {'image': str(fin_tif)})
+    ext_outs = [Path(x) for x in res_ext['outputs']]
+    web_im = cv2.imdecode(np.fromfile(str(ext_outs[1]), np.uint8), cv2.IMREAD_COLOR)
+    check('item1 external export preserves user file, writes _v2 with chosen formats & 2048 long edge',
+          user_file.read_bytes() == b'USER_OWN_PHOTO_DO_NOT_OVERWRITE'
+          and [p.name for p in ext_outs] == ['final_v2.jpg', 'final_v2_preview.jpg']
+          and max(web_im.shape[:2]) == 2048,
+          f'files={[p.name for p in ext_outs]}, web_shape={web_im.shape[:2]}')
+    # Re-exporting updates final_v2 without creating _v3 and still leaves user's final.jpg intact
+    res_ext2 = stages.st_export(ctx_e, ep2, {'image': str(fin_tif)})
+    check('item1 re-export updates app-owned _v2 without touching user file',
+          user_file.read_bytes() == b'USER_OWN_PHOTO_DO_NOT_OVERWRITE'
+          and [Path(x).name for x in res_ext2['outputs']] == ['final_v2.jpg', 'final_v2_preview.jpg'],
+          str([Path(x).name for x in res_ext2['outputs']]))
+    # web_size=0 exports original dimensions; web_size=4096 does not upscale 2400x1600
+    res_orig = stages.st_export(ctx_e, {'name': 'origtest', 'dir': str(ext_dir), 'formats': ['web'], 'web_size': 0}, {'image': str(fin_tif)})
+    im_orig = cv2.imdecode(np.fromfile(res_orig['outputs'][0], np.uint8), cv2.IMREAD_COLOR)
+    res_4k = stages.st_export(ctx_e, {'name': 'k4test', 'dir': str(ext_dir), 'formats': ['web'], 'web_size': 4096}, {'image': str(fin_tif)})
+    im_4k = cv2.imdecode(np.fromfile(res_4k['outputs'][0], np.uint8), cv2.IMREAD_COLOR)
+    check('item1 web_size=0 keeps full size and web_size=4096 does not upscale',
+          im_orig.shape[:2] == (1600, 2400) and im_4k.shape[:2] == (1600, 2400),
+          f'orig={im_orig.shape[:2]}, 4k={im_4k.shape[:2]}')
+    w._close_project()
 
     # (b1) closeEvent waits for QThreads in self._workers
     slow_done = []

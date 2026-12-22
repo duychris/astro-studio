@@ -1201,18 +1201,87 @@ def st_devignette(ctx, p, art):
 @stage('export')
 def st_export(ctx, p, art):
     src = _need(art, 'image', 'export')
-    outdir = Path(p.get('dir', 'output'))
+    outdir = Path(p.get('dir') or 'output')
     if not outdir.is_absolute():
         outdir = ctx.root / outdir
     outdir.mkdir(parents=True, exist_ok=True)
     name = p.get('name', 'final')
-    a = read_tif16(src)
-    tif = outdir / f'{name}_16bit.tif'
-    shutil.copyfile(src, tif)
-    write_jpg(outdir / f'{name}.jpg', a, int(p.get('quality', 95)))
-    write_jpg(outdir / f'{name}_preview.jpg', a, 92, 1600)
-    ctx.log(f'   -> {tif}')
-    return {'outputs': [str(tif), str(outdir / f'{name}.jpg'), str(outdir / f'{name}_preview.jpg')]}
+    fmts = [k for k in ('tif', 'jpg', 'web') if k in p.get('formats', ('tif', 'jpg', 'web'))]
+    if not fmts:
+        raise RuntimeError('chưa chọn định dạng tệp nào để xuất')
+    web_size = p.get('web_size', None)      # None = legacy default (1600 px width), 0 = original, >0 = long edge
+    rec_file = ctx.work / 'exported.json'
+    try:
+        owned = {str(Path(x).resolve()).lower() for x in json.loads(rec_file.read_text(encoding='utf-8'))}
+    except (OSError, ValueError, TypeError):
+        owned = set()
+    default_dir = outdir.resolve() == (ctx.root / 'output').resolve()
+    has_rec = rec_file.exists()
+
+    def _targets(base):
+        out = {}
+        if 'tif' in fmts:
+            out['tif'] = outdir / f'{base}_16bit.tif'
+        if 'jpg' in fmts:
+            out['jpg'] = outdir / f'{base}.jpg'
+        if 'web' in fmts:
+            out['web'] = outdir / f'{base}_preview.jpg'
+        return out
+
+    def _collides(targets):
+        if default_dir and not has_rec:     # legacy project re-exporting to its own output/
+            return False
+        return any(t.exists() and str(t.resolve()).lower() not in owned for t in targets.values())
+
+    base = name
+    targets = _targets(base)
+    if _collides(targets):
+        v = 2
+        while _collides(_targets(f'{name}_v{v}')):
+            v += 1
+        base = f'{name}_v{v}'
+        targets = _targets(base)
+        ctx.log(f'   ! tệp đã có trong thư mục đích, đổi tên thành {base} để không ghi đè')
+
+    a = read_tif16(src) if ('jpg' in targets or 'web' in targets) else None
+
+    def _save_jpg(dst, img, q, width=None, long_edge=None):
+        if long_edge is None and str(dst).isascii():
+            return write_jpg(dst, img, q, width)
+        bgr = np.clip(img[..., ::-1], 0, 1)
+        h, w = bgr.shape[:2]
+        if long_edge and max(h, w) > long_edge:
+            s = long_edge / max(h, w)
+            bgr = cv2.resize(bgr, (max(1, int(round(w * s))), max(1, int(round(h * s)))), interpolation=cv2.INTER_AREA)
+        elif width:
+            bgr = cv2.resize(bgr, (width, int(width * h / w)), interpolation=cv2.INTER_AREA)
+        ok, buf = cv2.imencode('.jpg', (bgr * 255).round().astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, q])
+        if not ok:
+            raise RuntimeError(f'không ghi được tệp {dst}')
+        buf.tofile(str(dst))
+
+    outputs = []
+    if 'tif' in targets:
+        shutil.copyfile(src, targets['tif'])
+        outputs.append(str(targets['tif']))
+    if 'jpg' in targets:
+        _save_jpg(targets['jpg'], a, int(p.get('quality', 95)))
+        outputs.append(str(targets['jpg']))
+    if 'web' in targets:
+        if web_size is None:
+            _save_jpg(targets['web'], a, 92, width=1600)
+        elif int(web_size) <= 0:
+            _save_jpg(targets['web'], a, 92, long_edge=0)
+        else:
+            _save_jpg(targets['web'], a, 92, long_edge=int(web_size))
+        outputs.append(str(targets['web']))
+    owned.update(str(Path(o).resolve()).lower() for o in outputs)
+    try:
+        rec_file.write_text(json.dumps(sorted(owned), ensure_ascii=False), encoding='utf-8')
+    except OSError:
+        pass
+    ctx.log(f'   -> {outputs[0]}')
+    return {'outputs': outputs}
 
 
 from . import stages_camera, stages_milkyway, stages_pano, stages_trails  # noqa: E402,F401  (registers stack_camera, mw_*, pano*, trails)

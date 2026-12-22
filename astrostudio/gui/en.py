@@ -958,6 +958,40 @@ WINDOW = {
         '{n} frames · {a} to {b} · {s:g} s',
     'Tất cả {n} ảnh Light':
         'All {n} Light frames',
+    'Mặc định (1600 px)':
+        'Default (1600 px)',
+    'Cỡ gốc':
+        'Original size',
+    'Cỡ JPG web:':
+        'Web JPG size:',
+    'Cỡ cạnh dài JPG web':
+        'Web JPG long edge',
+    'Cạnh dài tối đa của bản JPG web. Mặc định giữ đúng 1600 px như trước.':
+        'Maximum long edge of the web JPG. Default keeps 1600 px width as before.',
+    'Định dạng':
+        'Formats',
+    'Giữ đủ 16-bit màu để chỉnh tiếp trong Photoshop, Lightroom':
+        'Keeps full 16-bit color for further editing in Photoshop or Lightroom',
+    'JPG gốc':
+        'Full JPG',
+    'Độ phân giải đầy đủ, dùng chất lượng JPG ở trên':
+        'Full resolution, using the JPG quality above',
+    'JPG web':
+        'Web JPG',
+    'Bản nhẹ để xem nhanh và chia sẻ, theo cỡ cạnh dài đã chọn':
+        'Smaller file for quick viewing and sharing, at the chosen long edge',
+    'Thư mục lưu':
+        'Save folder',
+    'Chọn thư mục…':
+        'Choose folder…',
+    'Chọn thư mục xuất ảnh':
+        'Choose export folder',
+    'Chọn ít nhất một định dạng để xuất.':
+        'Select at least one format to export.',
+    'Ước tính dung lượng sẽ hiện sau khi hoàn thiện ảnh.':
+        'Estimated size appears after the image is finished.',
+    'Ước tính: khoảng {p0} ({n} tệp)':
+        'Estimate: about {p0} ({n} files)',
 }
 
 ENGINE = {
@@ -1272,4 +1306,10 @@ ENGINE = {
         'the stacks do not overlap, so they cannot be combined',
     'không có vùng ảnh hợp lệ đủ lớn để ghép':
         'no valid area large enough to combine',
+    'chưa chọn định dạng tệp nào để xuất':
+        'no output file format selected',
+    '   ! tệp đã có trong thư mục đích, đổi tên thành {base} để không ghi đè':
+        '   ! file already exists in destination folder, renamed to {base} to avoid overwriting',
+    'không ghi được tệp {dst}':
+        'could not write file {dst}',
 }
