@@ -18,7 +18,7 @@ import cv2
 from astropy.io import fits
 
 from . import finishing, post, tools
-from .imageio import load_fits_rgb, read_tif16, write_tif16, write_jpg
+from .imageio import imwrite, load_fits_rgb, read_tif16, write_tif16, write_jpg
 from .siril import SirilError, parse_fwhm, path_arg
 
 REGISTRY = {}
@@ -216,11 +216,34 @@ def _chunk(files, size):
     return [files[i * per:(i + 1) * per] for i in range(n) if files[i * per:(i + 1) * per]]
 
 
+def _dwarf_cal_cmd(dk, ir, has_bias=True, has_flat=True):
+    """Siril calibrate command for a Dwarf batch; omits missing masters while keeping the full case unchanged."""
+    args = ['calibrate', 'light']
+    if dk:
+        args.append(f'-dark=../calib/{dk}')
+    elif has_bias:
+        args.append('-bias=../calib/bias.fits')
+    if has_flat:
+        args.append(f'-flat=../calib/master_flat_ir{ir}.fits')
+    if dk or (has_bias and has_flat):
+        args.append('-cc=dark 3 3')
+    args.append('-cfa')
+    if has_flat:
+        args.append('-equalize_cfa')
+    args.extend(('-debayer', '-prefix=pp_'))
+    return ' '.join(args)
+
+
 @stage('stack_dwarf', version=5)
 def st_stack_dwarf(ctx, p, art):
     """Calibrate + register every frame onto ONE shared reference + stack per batch.
     Darks are matched per frame by exposure, gain and nearest temperature; flats by filter."""
-    calib = Path(p['calib_dir'])
+    calib = Path(p['calib_dir']) if p.get('calib_dir') else None
+    if calib is not None and not calib.is_dir():
+        ctx.log(f'   ! không thấy thư mục hiệu chuẩn {calib}: chạy không dùng dark, flat, bias')
+        calib = None
+    elif calib is None:
+        ctx.log('   ! không có thư mục hiệu chuẩn (CALI_FRAME): chạy không dùng dark, flat, bias')
     include_failed = p.get('include_failed', True)
     size = int(p.get('batch_size', 160))
     max_frames = int(p.get('max_frames', 0))           # >0 only for quick tests
@@ -229,8 +252,11 @@ def st_stack_dwarf(ctx, p, art):
     is_ref = lambda name: ref_filter in str(name).lower()
     cdir = ctx.work / 'calib'
     cdir.mkdir(exist_ok=True)
-    bias = calib / 'bias' / 'cam_0' / 'bias_gain_2_bin_1.fits'
-    darks = _dark_list(calib)
+    bias = calib / 'bias' / 'cam_0' / 'bias_gain_2_bin_1.fits' if calib else None
+    has_bias = bool(bias and bias.exists())
+    if calib is not None and not has_bias:
+        ctx.log('   ! thiếu ảnh bias trong CALI_FRAME: bỏ qua bias')
+    darks = _dark_list(calib) if calib else []
 
     groups = {}          # (dark name, flat ir, filter) -> files
     dsrc = {}            # short dark name -> source file
@@ -243,8 +269,9 @@ def st_stack_dwarf(ctx, p, art):
         ir = next((v for k, v in DWARF_FILTER_FLAT.items() if k in fname.lower()), 0)
         exp, gain = float(info['exp']), int(info['gain'])
         cands = [d for d in darks if abs(d['exp'] - exp) < 1e-3 and d['gain'] == gain]
-        if not cands:
-            ctx.log(f'   ! no master dark for {exp:g}s gain {gain}: bias only for {Path(folder).name}')
+        if not cands and calib is not None:
+            ctx.log(f'   ! no master dark for {exp:g}s gain {gain}: '
+                    f'{"bias only" if has_bias else "no dark or bias"} for {Path(folder).name}')
         for f in files:
             if cands:
                 t = _frame_temp(f, info)
@@ -262,21 +289,34 @@ def st_stack_dwarf(ctx, p, art):
         raise RuntimeError('no frames found')
 
     # calibration masters into the stage folder (no spaces in paths for Siril)
+    flats_ok = set()
+    warned_flat = set()
     for (dk, ir, _), _f in groups.items():
         if dk and not (cdir / dk).exists():
             _copy_retry(dsrc[dk], cdir / dk, ctx.log)
         mf = cdir / f'master_flat_ir{ir}.fits'
-        if not mf.exists():
-            flat = fits.getdata(calib / 'flat' / 'cam_0' / f'flat_gain_2_bin_1_ir_{ir}.fits').astype(np.int32)
-            b = fits.getdata(bias).astype(np.int32)
-            fits.writeto(mf, np.clip(flat - b, 0, 65535).astype(np.uint16), overwrite=True)
-            ctx.log(f'   master flat ir_{ir} = flat - bias')
-    if not (cdir / 'bias.fits').exists():
+        if mf.exists():
+            flats_ok.add(ir)
+        elif calib is not None:
+            fsrc = calib / 'flat' / 'cam_0' / f'flat_gain_2_bin_1_ir_{ir}.fits'
+            if fsrc.exists():
+                if has_bias:
+                    flat = fits.getdata(fsrc).astype(np.int32)
+                    b = fits.getdata(bias).astype(np.int32)
+                    fits.writeto(mf, np.clip(flat - b, 0, 65535).astype(np.uint16), overwrite=True)
+                    ctx.log(f'   master flat ir_{ir} = flat - bias')
+                else:
+                    _copy_retry(fsrc, mf, ctx.log)
+                    ctx.log(f'   ! thiếu ảnh bias: dùng flat ir_{ir} chưa trừ bias')
+                flats_ok.add(ir)
+            elif ir not in warned_flat:
+                ctx.log(f'   ! thiếu ảnh flat ir_{ir}: bỏ qua flat cho bộ lọc này')
+                warned_flat.add(ir)
+    if has_bias and not (cdir / 'bias.fits').exists():
         _copy_retry(bias, cdir / 'bias.fits', ctx.log)
 
     def cal_cmd(dk, ir):
-        d = f'-dark=../calib/{dk}' if dk else '-bias=../calib/bias.fits'
-        return f'calibrate light {d} -flat=../calib/master_flat_ir{ir}.fits -cc=dark 3 3 -cfa -equalize_cfa -debayer -prefix=pp_'
+        return _dwarf_cal_cmd(dk, ir, has_bias, ir in flats_ok)
 
     # raws fetched for the reference pick are kept and reused by their batch (slow NAS: never fetch twice)
     rawc = ctx.work / 'rawcache'
@@ -299,11 +339,12 @@ def st_stack_dwarf(ctx, p, art):
     plan = []
     for (dk, ir, fname), files in sorted(groups.items(), key=lambda kv: (not is_ref(kv[0][2]), -len(kv[1]))):
         tag = re.sub(r'[^A-Za-z]', '', fname)[:5] or 'F'
-        dshort = dk[5:-5] if dk else 'bias'
+        dshort = dk[5:-5] if dk else ('bias' if has_bias else 'raw')
         for j, c in enumerate(_chunk(files, size), 1):     # names depend only on the group, so adding sessions keeps them
             plan.append({'name': f'{tag}{ir}_{dshort}_{j:02d}', 'files': c, 'dark': dk, 'ir': ir, 'filter': fname})
     for b in plan:
-        ctx.log(f"   plan {b['name']}: {len(b['files'])} frames, dark {b['dark']}, flat ir_{b['ir']}")
+        fl = f'ir_{b["ir"]}' if b['ir'] in flats_ok else 'none'
+        ctx.log(f"   plan {b['name']}: {len(b['files'])} frames, dark {b['dark']}, flat {fl}")
 
     # shared reference: best of up to 40 frames spread over the largest group
     ref = ctx.work / 'ref.fits'
@@ -505,6 +546,8 @@ def st_combine(ctx, p, art):
         val = [cv2.morphologyEx((~np.any(s > 0, 0)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((15, 15), np.uint8),
                                 borderType=cv2.BORDER_REPLICATE) == 0 for s in st]
     common = np.logical_and.reduce(val)
+    if not common.any():
+        raise RuntimeError('các ảnh stack không chồng lên nhau nên không ghép được')
     ref = int(np.argmax(cnt))
     out = np.zeros_like(st[0])
     wsum = np.zeros(st[0].shape[1:], np.float32)
@@ -515,8 +558,8 @@ def st_combine(ctx, p, art):
             a, r = s[c][common], st[ref][c][common]
             ma, mr = np.median(a), np.median(r)
             sa, sr = np.median(np.abs(a - ma)), np.median(np.abs(r - mr))
-            n[c] = (s[c] - ma) * (sr / sa) + mr
-        wgt = cnt[i] / fw[i] ** 2
+            n[c] = (s[c] - ma) * (sr / sa) + mr if sa > 0 else s[c] - ma + mr
+        wgt = cnt[i] / (fw[i] ** 2 if fw[i] > 0 else 1.0)
         m = cv2.erode(val[i].astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32)
         m = cv2.GaussianBlur(m, (0, 0), 6) * m
         if p.get('edge_depth'):
@@ -528,11 +571,14 @@ def st_combine(ctx, p, art):
                       'fwhm': float(fw[i]), 'weight': float(wgt)})
     good = wsum > 0
     out[:, good] /= wsum[good]
-    frac = wsum / wsum.max()
+    wmax = wsum.max()
+    if not wmax > 0:
+        raise RuntimeError('không có vùng ảnh hợp lệ đủ lớn để ghép')
+    frac = wsum / wmax
     ok = frac >= float(p.get('coverage', 0.45))
     H, W = ok.shape
     y0, y1, x0, x1 = 0, H, 0, W
-    while True:
+    while y1 - y0 > 2 and x1 - x0 > 2:
         sub = ok[y0:y1, x0:x1]
         bad = {'t': 1 - sub[0].mean(), 'b': 1 - sub[-1].mean(), 'l': 1 - sub[:, 0].mean(), 'r': 1 - sub[:, -1].mean()}
         k, v = max(bad.items(), key=lambda kv: kv[1])
@@ -551,7 +597,7 @@ def st_combine(ctx, p, art):
     h0['STACKCNT'] = sum(cnt)
     dst = d / 'combined.fits'
     fits.writeto(dst, out[:, y0:y1, x0:x1].astype(np.float32), h0, overwrite=True)
-    cv2.imwrite(str(d / 'coverage.png'), (np.flipud(frac) * 255).astype(np.uint8)[::4, ::4])   # top-down, like the photo
+    imwrite(d / 'coverage.png', (np.flipud(frac) * 255).astype(np.uint8)[::4, ::4])   # top-down, like the photo
     for f in list(d.glob('stk_*')) + list(d.glob('r_stk_*')):
         f.unlink()
     res = {'linear': str(dst), 'combine_info': cinfo}
@@ -590,9 +636,9 @@ def _bge_astro(ctx, p, src):
     fits.writeto(out, res[0] if mono else res, hdr, overwrite=True)
     model = surf.mean(0)[::-1]
     mm = (model - model.min()) / (np.ptp(model) + 1e-12)
-    cv2.imwrite(str(ctx.work / 'removed_model.png'),
-                cv2.applyColorMap((mm * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS)[::4, ::4])
-    cv2.imwrite(str(ctx.work / 'sky_tiles.png'), np.kron(keep[::-1], np.ones((8, 8))).astype(np.uint8) * 255)
+    imwrite(ctx.work / 'removed_model.png',
+            cv2.applyColorMap((mm * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS)[::4, ::4])
+    imwrite(ctx.work / 'sky_tiles.png', np.kron(keep[::-1], np.ones((8, 8))).astype(np.uint8) * 255)
     return {'linear': str(out)}
 
 
@@ -613,8 +659,8 @@ def st_bge(ctx, p, art):
     a, b = fits.getdata(src).astype(np.float32), fits.getdata(out).astype(np.float32)
     model = (a - b).mean(0)[::-1]
     mm = (model - model.min()) / (np.ptp(model) + 1e-12)
-    cv2.imwrite(str(ctx.work / 'removed_model.png'),
-                cv2.applyColorMap((mm * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS)[::4, ::4])
+    imwrite(ctx.work / 'removed_model.png',
+            cv2.applyColorMap((mm * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS)[::4, ::4])
     ctx.log(f'   {method}: removed model range {np.ptp(model):.2e} (see removed_model.png)')
     return {'linear': out}
 
@@ -1092,19 +1138,17 @@ def st_flatten_bg(ctx, p, art):
         model += _dust_shadow(sl - model, cx, cy, r, ctx.log)
     ctx.log(f'   sky surface range {np.ptp(model.mean(2)):.2e}, {keep.mean() * 100:.0f} % of tiles used as sky')
     out = {}
-    d = (model - ped).transpose(2, 0, 1)
+    d = (model - ped).transpose(2, 0, 1)[:, ::-1]
     for key, src in (('linear', f_full), ('starless', f_sl)):
         with fits.open(src) as hd:
             raw, hdr = hd[0].data.astype(np.float32), hd[0].header
-        ref = load_fits_rgb(src)
-        flip = not np.array_equal(raw.transpose(1, 2, 0)[0, :50], ref[0, :50])
         dst = ctx.work / f'{key}.fits'
-        fits.writeto(dst, np.clip(raw - (d[:, ::-1] if flip else d), 0, None).astype(np.float32), hdr, overwrite=True)
+        fits.writeto(dst, np.clip(raw - d, 0, None).astype(np.float32), hdr, overwrite=True)
         out[key] = str(dst)
     mm = model.mean(2)[::4, ::4]
-    cv2.imwrite(str(ctx.work / 'removed_model.png'),
-                cv2.applyColorMap(((mm - mm.min()) / (np.ptp(mm) + 1e-12) * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS))
-    cv2.imwrite(str(ctx.work / 'sky_tiles.png'), keep.astype(np.uint8) * 255)
+    imwrite(ctx.work / 'removed_model.png',
+            cv2.applyColorMap(((mm - mm.min()) / (np.ptp(mm) + 1e-12) * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS))
+    imwrite(ctx.work / 'sky_tiles.png', keep.astype(np.uint8) * 255)
     return out
 
 

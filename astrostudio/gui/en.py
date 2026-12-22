@@ -1248,4 +1248,20 @@ ENGINE = {
         'first frame {p0} pixels, last frame {p1}',
     'mẻ {j} có quá ít ảnh khớp sao. Bỏ bớt ảnh mây, ảnh rung rồi chạy lại':
         'part {j} has too few frames whose stars match. Leave out cloudy or shaken frames and run again',
+    '   dựng lại ảnh mặt đất từ {p0} ảnh khớp sao':
+        '   land stacked again from the {p0} frames whose stars match',
+    '   ! không thấy thư mục hiệu chuẩn {calib}: chạy không dùng dark, flat, bias':
+        '   ! calibration folder {calib} not found: running without darks, flats and bias',
+    '   ! không có thư mục hiệu chuẩn (CALI_FRAME): chạy không dùng dark, flat, bias':
+        '   ! no calibration folder (CALI_FRAME): running without darks, flats and bias',
+    '   ! thiếu ảnh bias trong CALI_FRAME: bỏ qua bias':
+        '   ! no bias frame in CALI_FRAME: going on without bias',
+    '   ! thiếu ảnh bias: dùng flat ir_{ir} chưa trừ bias':
+        '   ! no bias frame: flat ir_{ir} is used without subtracting bias',
+    '   ! thiếu ảnh flat ir_{ir}: bỏ qua flat cho bộ lọc này':
+        '   ! no flat ir_{ir}: going on without a flat for this filter',
+    'các ảnh stack không chồng lên nhau nên không ghép được':
+        'the stacks do not overlap, so they cannot be combined',
+    'không có vùng ảnh hợp lệ đủ lớn để ghép':
+        'no valid area large enough to combine',
 }

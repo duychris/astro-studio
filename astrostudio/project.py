@@ -267,7 +267,7 @@ def _write_preview(work, out, log, width=1600):
     try:
         import cv2
         import numpy as np
-        from .imageio import autostretch, load_fits_rgb, read_tif16
+        from .imageio import autostretch, imwrite, load_fits_rgb, read_tif16
         src = out.get('image') or out.get('linear')
         if not src and out.get('stacks'):
             src = out['stacks'][0]
@@ -289,7 +289,7 @@ def _write_preview(work, out, log, width=1600):
                 a = np.maximum(a * (mid.mean() / mid), 0).astype(np.float32)
             # linked: colour casts stay visible
             a = autostretch(a, plain=step in ('stack_camera', 'combine', 'mw_split', 'pano_view', 'star_trails'))
-        cv2.imwrite(str(work / 'preview.jpg'), cv2.cvtColor((np.clip(a, 0, 1) * 255).astype(np.uint8),
-                                                             cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
+        imwrite(work / 'preview.jpg', cv2.cvtColor((np.clip(a, 0, 1) * 255).astype(np.uint8),
+                                                   cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
     except Exception as e:  # noqa: BLE001 - a preview must never fail the run
         log(f'   (no preview: {type(e).__name__}: {e})')

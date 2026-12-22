@@ -161,8 +161,9 @@ def tiff_info(path):
     """Size and bit depth of a TIFF. 8-bit is taken as an already-processed (stretched) picture."""
     import cv2
     import numpy as np
+    from .imageio import imread
     p = Path(path)
-    a = cv2.imread(str(p), cv2.IMREAD_UNCHANGED)
+    a = imread(p, cv2.IMREAD_UNCHANGED)
     if a is None:
         return None
     info = _blank_info(p, 'tiff')
