@@ -355,9 +355,28 @@ def regions(rgb, sl, mask):
     check('regions: at the defaults the picture is the file under one curve',
           np.abs(base - np.minimum(R.curve(rgb - .002, c['s0'], c['white']), 1)).max() < 1e-5)
     check('regions: the hydrogen cloud is found', c['has_ha'])
+    d, dl = rgb.copy(), sl.copy()
+    for a in (d, dl):
+        a[..., 0] -= .08 * glow
+        a += (np.array([.08, .035, .005], np.float32) * glow[..., None])                              # starlight reddened by dust
+    found = float(R.prepare(d, dl, mask)['ha'].sum() / max(c['ha'].sum(), 1e-9))
+    check('regions: starlight reddened by dust is not taken for hydrogen', found < .1, f'{found:.3f} of the hydrogen cloud')
     S, land = c['S'] == 1, c['S'] == 0
+    H = np.arange(0, 360, .5)
+    check('regions: every hue belongs to one colour range', np.abs(sum(R.hue_weight(H, h) for h in R.HUES) - 1).max() < 1e-6)
+    chart, L = np.zeros((40, 60, 3), np.float32), np.full((40, 60), .2, np.float32)
+    chart[:, :30], chart[:, 30:] = (.05, -.02, -.03), (-.03, -.02, .05)                               # red beside blue
+    k = R._saturation({**R.DEFAULTS, 'mw_sat_red': 1.}, 'mw_sat', chart, L)
+    check('regions: a colour range leaves the other colours alone', k[:, :30].min() > 1 and np.abs(k[:, 30:]).max() == 0)
+    rng = np.random.default_rng(5)
+    r = 1 + rng.normal(0, .02, (100, 100))
+    r[:20] = 2
+    g = R._above(r, r < 1.5, 1.)
+    check('regions: the guard keeps the background, not the light over it', g[:20].min() == 1 and g[20:].mean() < .05)
     bad, idle, off = [], [], 0.
     for k, d in R.DEFAULTS.items():
+        if k.endswith('_guard') or k.rsplit('_', 1)[-1] in R.HUES:                                    # hue by hue: checked above
+            continue
         p = {k: {'cool': 1.5, 'stars': .3, 'small_stars': 0.}.get(k, .8)}
         q = R.develop(c, p)
         diff = np.abs(q - base).max(2)
@@ -375,6 +394,14 @@ def regions(rgb, sl, mask):
 def milkyway_split(tmp):
     """The mw_split step itself, run the way a project runs it, on a made-up fixed-tripod stack with a pink lamp."""
     from astrostudio import stages_milkyway as SM
+    lum, line = np.full((1000, 800), .01, np.float32), np.full(800, .7, np.float32)
+    lum[:700] = .1
+    line[300:380] = .78
+    lit, valley = lum.copy(), lum.copy()
+    lit[730:780, 300:380] = .2                                                # a tent under the ridge
+    valley[:780, 300:380] = .1                                                # sky down to the valley floor
+    check('mw_split: a tent lit under the ridge is land', SM.no_pits(line, lit).max() < .71)
+    check('mw_split: a real valley stays sky', np.array_equal(SM.no_pits(line, valley), line))
     odd = [k for k, f in stages.REGISTRY.items() if not f.__name__.startswith('st_')]
     check('every step name leads to a step function', not odd, str(odd or ''))
     rng = np.random.default_rng(7)

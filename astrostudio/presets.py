@@ -104,7 +104,7 @@ def template(kind, **kw):
             tail = copy.deepcopy(MW_TAIL)
             # burnt lamps white, not pink; no flats: vignetting and light pollution divided out before the look
             tail[0]['params'] = {'lamps': True, **({} if sp.get('flats') else {'flatten': True})}
-            return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE, edge_depth=False)}] + tail
+            return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE, edge_depth=False, dark_land=True)}] + tail
         pl = [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE)}] + \
             linear_chain(kw.get('bge', 'subsky'), preset=preset)
         auto = not sp.get('flats')               # no flats: vignetting stays in the stack, so flatten the sky

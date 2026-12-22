@@ -485,6 +485,9 @@ def st_combine(ctx, p, art):
     hd = [fits.getheader(q) for q in ps]
     cnt = [int(h.get('STACKCNT', 1)) for h in hd]
     val = [np.all(s > 0, 0) for s in st]
+    if p.get('dark_land'):                        # night land has pixels at 0 inside the frame: only a solid empty area is border
+        val = [cv2.morphologyEx((~np.any(s > 0, 0)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((15, 15), np.uint8),
+                                borderType=cv2.BORDER_REPLICATE) == 0 for s in st]
     common = np.logical_and.reduce(val)
     ref = int(np.argmax(cnt))
     out = np.zeros_like(st[0])
@@ -536,6 +539,8 @@ def st_combine(ctx, p, art):
     for f in list(d.glob('stk_*')) + list(d.glob('r_stk_*')):
         f.unlink()
     res = {'linear': str(dst), 'combine_info': cinfo}
+    if p.get('dark_land'):
+        res['frame'] = [W, H, x0, H - y1]         # the whole frame and where this cut lies in it, top-down: the lens axis is its middle
     if art.get('land_stack'):                    # the land of a fixed tripod, cut the same way
         with fits.open(art['land_stack'], memmap=False) as hl:
             lh, ld = hl[0].header.copy(), np.array(hl[0].data)

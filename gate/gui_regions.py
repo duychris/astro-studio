@@ -53,24 +53,39 @@ try:
     pump(90, lambda: w.v_caption.text().startswith('Xem trước'))
     print(w.v_caption.text(), '| Ha:', w.preview.prev.has_ha)
     q = w.land['mw_layers']
-    base, _ = drawn(w._request_preview)
+    plain, _ = drawn(w._request_preview)
     shot('0_Ảnh')
     for i, (name, view) in enumerate(A.REGION_VIEWS):
         q.view.button(i).click()
         pump(1.2)
         shown = [k for k, r in q.rows.items() if not r.isHidden()]
-        if shown != [s[0] for s in A.REGION_SLIDERS[i][1]]:
+        rows = [s[0] for s in A.REGION_SLIDERS[i][1]]
+        hidden = {f'{b}_{n}' for b in q.hues for n, *_ in A.HUE_BANDS if n}
+        if shown != [k for k in rows if k not in hidden]:
             fails.append(f'{name}: {shown}')
-        for key in shown:
+        for key in rows:
+            base = next((b for b in q.hues if key.startswith(b)), None)
+            if base:                                    # choose the colour first; only its slider may show
+                q.hues[base].select(key[len(base) + 1:])
+                pump(.1)
+                if [k for k in rows if k.startswith(base) and not q.rows[k].isHidden()] != [key]:
+                    fails.append(f'{key}: not the only colour slider')
+            if key.endswith('guard'):                   # acts only on colour that is being added
+                b = key.replace('guard', 'sat')
+                ref, _ = drawn(lambda: q.rows[b].set_value(1, emit=True))
             s = next(s for s in A.REGION_SLIDERS[i][1] if s[0] == key)
             y, _ = drawn(lambda: q.rows[key].set_value(s[2] if w.ui_vals[key] != s[2] else s[3], emit=True))
-            d = abs(y - base).mean() * 255
+            d = abs(y - (ref if key.endswith('guard') else plain)).max() * 255                # a nebula is a few points: not the mean
             print(f'{name:8s} {key:18s} {d:.2f}')
-            if d < .01 and not (key.startswith('ha') and not w.preview.prev.has_ha):
+            if d < 2 and not (key.startswith('ha') and not w.preview.prev.has_ha) and not (base and key != base):   # a hue may be missing
                 fails.append(f'{key}: nothing changed')
             if '•' not in q.view.button(i).text():
                 fails.append(f'{key}: no dot on {name}')
             drawn(w.undo)                       # wait for it: a late picture must not be taken for the next one
+            if key.endswith('guard'):
+                drawn(w.undo)
+            if base:
+                q.hues[base].select('')
         if i:
             _, v = drawn(q.solo.click)
             if v != view:
@@ -83,6 +98,13 @@ try:
     q.view.button(1).click()
     drawn(lambda: q.rows['mw'].set_value(.8, emit=True))
     w.resize(1100, 640)
+    low = []
+    t = time.time()
+    while time.time() - t < 1.5:                        # no moment with the rows squeezed into each other
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 5)
+        low.append(min(r.height() - r.minimumSizeHint().height() for r in q.rows.values() if not r.isHidden()))
+    if min(low) < 0:
+        fails.append(f'small window: rows squeezed by {-min(low)} px')
     shot('small')
     w._stop_preview()
 finally:

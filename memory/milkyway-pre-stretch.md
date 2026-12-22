@@ -23,4 +23,6 @@ Chủ dự án nhắc lại cùng ngày, khi Claude lại đi chỉnh cho đẹp
 - So với Sequator bằng `d4/app/compare.py` (cùng cách xem, không cân màu riêng từng kênh). Cách xem trừ mức đen theo từng kênh làm góc ám xanh giả.
 - Ảnh đã `flatten` thì đừng khớp lại mặt nền ở `mw_finish`: đa thức chạy hoang ở góc, ra đen và đỏ. Cờ `flat` trong `sky.json` báo việc này.
 - Thêm hàm vào `stages*.py` thì coi chừng chèn giữa `@stage(...)` và hàm của nó. Gate xanh không có nghĩa là chuỗi chạy được: chạy trọn một dự án thật.
+- Chủ dự án muốn thanh màu học theo Color Saturation của Siril (2026-12-22). Số đo từ `satu`: dải 346-20, 20-60, 60-200, 170-200, 200-280, 280-346 độ; nhân (1 + amount); ngưỡng = hệ số x (trung vị + sigma); cả hai đều cắt cứng. App làm mềm.
+- Ha thật có phần sáng dư ngả hồng (lam ≥ lục); ánh sao bị bụi làm đỏ thì hụt lam. Kiểm Ha bằng toạ độ tinh vân, đừng chỉ nhìn mặt nạ.
 - Liên quan: [[gu-anh-cua-chu-du-an]], [[go-nen-tu-viet]], [[gate-va-cache]].

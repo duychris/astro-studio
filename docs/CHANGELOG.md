@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 (Claude, Dải Ngân Hà: thanh màu theo dải, sửa lỗi bộ D600)
+
+- Ngân Hà, Nền trời và Mặt đất có thanh bão hoà theo dải màu, học từ Color Saturation của Siril: chọn tất cả hoặc một trong sáu dải màu.
+  Thanh "Bảo vệ nền" chỉ tăng màu ở chỗ sáng hơn nền. Ranh giới dải màu và ngưỡng nền chuyển mềm, không cắt cứng như Siril.
+- Ảnh có mặt đất rất tối không còn bị cắt mất phần dưới. Ảnh bị cắt vẫn định vị được theo sao.
+- Lều hoặc nhà sáng dưới sống núi được tính là đất. Quầng đèn chân trời không còn bị tính là dải Ngân Hà.
+- Vùng Ha nhận đúng tinh vân, bỏ qua mây sáng và ánh sao bị bụi làm đỏ.
+- Gate lên 85 mục.
+
 ## 2026-12-22 (Claude, Dải Ngân Hà: ảnh gốc trung tính, thanh trượt theo vùng)
 
 - Dự án Dải Ngân Hà mới mở ra ảnh trung tính, giống file Sequator: một đường cong sáng chung cho trời và đất, không tô màu, không khử nhiễu.

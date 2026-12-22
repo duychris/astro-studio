@@ -331,17 +331,30 @@ MW_STYLES = [('natural', 'Màu thật', 'Màu máy ghi được, kéo sáng mề
              ('blue', 'Xanh lam', 'Trời xanh sáng, dải hồng tím, đất xám.'),
              ('warm', 'Ấm', 'Đỉnh trời tối, chân trời ngả vàng và cam hồng, đất nâu.')]
 # the same picture edited region by region ('mw_layers'): keys and defaults of mwlayers.py. 0 (stars: 100) = the clean file
+# Siril's Color Saturation, one for each region: which colours, how much, and how far above the background
+HUE_BANDS = [('', 'Tất cả màu', ''), ('red', 'Hồng – cam', '#E5534B'), ('orange', 'Cam – vàng', '#E0A23C'),
+             ('green', 'Vàng – lục', '#7FBF5A'), ('cyan', 'Lam ngọc', '#45C1C1'), ('blue', 'Lam – tím', '#5A8CF0'),
+             ('purple', 'Tím – hồng', '#C065D8')]
+
+
+def hue_rows(key, hint):
+    return [(f'{key}_{k}' if k else key, 'Độ bão hoà' + (f': {name}' if k else ''), -1.0, 1.0, 0,
+             f'Chỉ các màu {name.lower()}. Trái hết: xám' if k else hint, PCT, 'Saturation') for k, name, _ in HUE_BANDS]
+
+
+GUARD = 'Kéo phải: chỉ tăng màu ở chỗ sáng hơn nền, để nhiễu không bị nhuộm màu'
 REGION_SLIDERS = [
     ('Cả ảnh', [('exposure', 'Phơi sáng', -2.0, 4.0, 2, 'Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi', EV, 'Exposure'),
                 *PANO_SLIDERS[2][1]]),
     ('Ngân Hà', [('mw', 'Làm nổi Dải Ngân Hà', -1.0, 1.0, 0, 'Phải: dải sáng nổi khỏi nền trời · Trái hết: chìm vào nền', PCT, ''),
                  ('mw_detail', 'Độ nổi chi tiết', -1.0, 1.0, 0, 'Phải: rõ dải bụi tối và đám sao · Trái: mềm hơn', PCT, 'Clarity'),
-                 ('mw_sat', 'Độ bão hoà Ngân Hà', -1.0, 1.0, 0, 'Chỉ màu của dải. Trái hết: xám', PCT, 'Saturation')]),
+                 *hue_rows('mw_sat', 'Mọi màu của dải. Trái hết: xám'),
+                 ('mw_guard', 'Bảo vệ nền', 0.0, 1.0, 0, GUARD, PCT, '')]),
     ('Ha', [('ha_gain', 'Độ sáng Ha', -1.0, 1.0, 0, 'Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 6', PCT, ''),
             ('ha_hue', 'Sắc đỏ Ha', -1.0, 1.0, 0, 'Trái: đỏ cam · Phải: đỏ hồng', PCT, '')]),
     ('Nền trời', [('sky_ev', 'Độ sáng nền trời', -2.0, 2.0, 2, 'Chỉ phần trời ngoài dải. Đơn vị EV: +1 là sáng gấp đôi', EV, 'Exposure'),
                   ('cool', 'Màu nền trời', -2.0, 2.0, 0, 'Trái: xanh lạnh · 0: như ảnh gốc · Phải: vàng ấm', COOL, ''),
-                  ('bg_sat', 'Độ bão hoà nền trời', -1.0, 1.0, 0, 'Kéo trái khi nền loang màu', PCT, 'Saturation'),
+                  *hue_rows('bg_sat', 'Mọi màu của nền. Kéo trái khi nền loang màu'),
                   ('haze', 'Giảm ô nhiễm ánh sáng', 0.0, 1.0, 0, 'Bớt quầng sáng đô thị trên trời, nhất là sát chân trời', PCT, ''),
                   ('bg_smooth', 'Khử nhiễu nền trời', 0.0, 1.0, 0, 'Làm mịn nền trời. Dải Ngân Hà và sao giữ nguyên', PCT, '')]),
     ('Sao', [('stars', 'Độ sáng sao', 0.0, 2.0, 0, 'Độ sáng của mọi ngôi sao. 100: giữ nguyên', PCT, ''),
@@ -351,7 +364,8 @@ REGION_SLIDERS = [
                  ('ground_shadows', 'Vùng tối', -1.0, 1.0, 0, 'Kéo phải để thấy chi tiết ở núi và cây', PCT, 'Shadows'),
                  ('ground_highlights', 'Vùng sáng', -1.0, 1.0, 0, 'Kéo trái để dịu đèn và mây sáng', PCT, 'Highlights'),
                  ('ground_temp', 'Nhiệt độ màu', -1.0, 1.0, 0, 'Chỉ mặt đất. Trái: xanh lạnh · Phải: vàng ấm', PCT, 'Temperature'),
-                 ('ground_sat', 'Độ bão hoà mặt đất', -1.0, 1.0, 0, 'Trái hết: xám', PCT, 'Saturation')])]
+                 *hue_rows('ground_sat', 'Mọi màu của mặt đất. Trái hết: xám'),
+                 ('ground_guard', 'Bảo vệ nền', 0.0, 1.0, 0, GUARD, PCT, '')])]
 # buttons over the sliders, in the order of REGION_SLIDERS: (name, what the preview draws for it alone)
 REGION_VIEWS = [('Ảnh', 'final'), ('Ngân Hà', 'mw'), ('Ha', 'ha'), ('Nền', 'sky'), ('Sao', 'stars'), ('Đất', 'land')]
 MW_NAME = 'Dải Ngân Hà có tiền cảnh'
@@ -1194,7 +1208,7 @@ class MainWindow(QMainWindow):
         regions = stage == 'mw_layers'
         v.addWidget(label('Vùng chỉnh' if regions else 'Xem', 'headline'))
         box, q.view = seg([x[0] for x in REGION_VIEWS] if regions else ['Ảnh', 'Đường chân trời'])
-        q.solo, q.groups = None, []
+        q.solo, q.groups, q.hues = None, [], {}
         if regions:
             for b, (gname, _) in zip(q.view.buttons(), REGION_SLIDERS):
                 b.setToolTip(f'Các thanh của vùng: {gname}')
@@ -1219,6 +1233,11 @@ class MainWindow(QMainWindow):
             v.addWidget(head)
             q.groups.append((head, [x[0] for x in rows]))
             for key, lab, lo, hi, dec, hint, show, en in rows:
+                if regions and key in mwlayers.HUE_SLIDERS:
+                    q.hues[key] = HueBands(HUE_BANDS)
+                    q.hues[key].setAccessibleName(f'Chọn màu để chỉnh: {gname}')
+                    q.hues[key].bandChanged.connect(lambda _: self._show_region(q))
+                    v.addWidget(q.hues[key])
                 w = SliderRow(key, lab, lo, hi, defaults[key], decimals=dec, hint=hint, show=show, en=en)
                 w.valueChanged.connect(self._slider_changed)
                 q.rows[key] = w
@@ -1233,10 +1252,15 @@ class MainWindow(QMainWindow):
     def _show_region(self, q):
         """only the sliders of the chosen region; a dot on every region that has been adjusted"""
         i = max(0, q.view.checkedId())
+        off = {f'{base}_{n}' if n else base for base, b in q.hues.items() for n, *_ in HUE_BANDS if n != b.current}
         for k, (head, keys) in enumerate(q.groups):
             head.setVisible(k == i)
-            for key in keys:
-                q.rows[key].setVisible(k == i)
+            for key in keys:                     # set once: a row shown and hidden again squeezes the others for a moment
+                q.rows[key].setVisible(k == i and key not in off)
+            for base, b in q.hues.items():
+                if base in keys:
+                    b.setVisible(k == i)
+                    b.set_edited(n for n, *_ in HUE_BANDS if not q.rows[f'{base}_{n}' if n else base].is_default())
         q.solo.setVisible(i > 0)
         prev = self.preview.prev if getattr(self, 'preview', None) else None
         q.note.setVisible(REGION_VIEWS[i][1] == 'ha' and not getattr(prev, 'has_ha', True))

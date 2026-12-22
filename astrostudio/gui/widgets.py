@@ -3,7 +3,7 @@ import time
 
 import numpy as np
 from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
+from PyQt6.QtGui import QColor, QConicalGradient, QFont, QImage, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout,
                              QWidget)
 
@@ -563,9 +563,10 @@ class HueBands(QWidget):
              ('green', 'Lục', '#5FBF6A'), ('teal', 'Lam ngọc', '#45C1C1'), ('blue', 'Lam', '#5A8CF0'),
              ('purple', 'Tím', '#9A6BEA'), ('magenta', 'Hồng tím', '#E05BC6')]
 
-    def __init__(self):
+    def __init__(self, bands=None):
         super().__init__()
-        self.current = 'red'
+        self.BANDS = bands or self.BANDS
+        self.current = self.BANDS[0][0]
         self.edited = set()
         self.setMinimumHeight(30)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -589,7 +590,13 @@ class HueBands(QWidget):
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 p.drawEllipse(c, rad + 4, rad + 4)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(col))
+            if col:
+                p.setBrush(QColor(col))
+            else:                                                # every colour at once
+                g = QConicalGradient(c, 0)
+                for i in range(7):
+                    g.setColorAt(i / 6, QColor.fromHsv(i * 60 % 360, 150, 225))
+                p.setBrush(g)
             p.drawEllipse(c, rad, rad)
             if key in self.edited:
                 p.setBrush(QColor(C['label']))

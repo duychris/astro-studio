@@ -2,6 +2,26 @@
 
 Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Dải Ngân Hà: chạy bộ D600, thanh màu kiểu Siril (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
+
+Chạy từ NEF hai bộ D600 (`d600a lc` 6 ảnh, `D600` 11 ảnh, 20 mm, không dark/flat). Lỗi lộ ra và đã sửa:
+- `combine` coi điểm 0 trong đất tối là viền, cắt mất hơn 1000 hàng, làm lệch tâm ống kính nên không định vị được. Tham số mới `dark_land`
+  (chỉ dự án Dải Ngân Hà mới) và `frame` để `mw_split` biết ảnh nằm đâu trong khung.
+- Lều sáng dưới sống núi bị tính là trời: `no_pits` nhận ra dải tối nằm giữa trời và lều.
+- Mức trời đo dính quầng đèn làm ảnh tối đi; quầng đèn chân trời bị tính là dải Ngân Hà; mây sáng và ánh sao bị bụi làm đỏ bị tính là Ha.
+- Thanh màu cho Ngân Hà, Nền, Đất: chọn dải màu (Tất cả + 6 dải của Siril) rồi kéo; "Bảo vệ nền" cho Ngân Hà và Đất. Mặc định 0.
+
+VERIFIED:
+- Hai bộ chạy trọn, định vị được (103 và 123 sao). Ha nằm đúng M8 ở cả hai bộ (đối chiếu toạ độ); d600a có thêm M16, M17, IC4628. D4 vẫn báo không có Ha.
+- Dải màu và ngưỡng của Siril đo bằng cách chạy `satu` trên bảng màu.
+- Gate 85 mục đạt, M31 và Orion lệch 0. `gate/gui_regions.py` trên d600a: ok. Chạy nó một mình: máy bận thì ảnh về trễ và nó báo trượt oan.
+
+PENDING:
+- Chủ dự án chưa dùng thử trong app.
+- Giá đỡ bám sao làm đất nhoè: kéo đất từ +1 EV thì lộ viền sáng dọc chân trời, rõ nhất ở bộ 11 ảnh.
+- Ha rất nhỏ ở 20 mm. "Độ sáng Ha" -100 chỉ bớt sắc đỏ quanh M8, chưa tắt hẳn vì phần sáng của tinh vân dính với sao.
+- D4 chưa chạy lại từ NEF với `dark_land`; mới dựng lại bước `mw_layers`.
+
 ## Dải Ngân Hà: ảnh gốc trung tính, thanh trượt theo vùng (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
 
 Chủ dự án chốt: mặc định là ảnh trung tính như Sequator, người dùng tự sửa từng vùng. Bước mới `mw_layers` (`mwlayers.py`) thay `mw_finish`
@@ -16,7 +36,6 @@ VERIFIED:
 
 PENDING:
 - Chủ dự án chưa dùng thử trong app. App chỉ có giao diện tối nên chưa xem bản sáng.
-- Ha chỉ mới thử trên cảnh giả. Cần một bộ Dải Ngân Hà từ máy đã độ (astro mod), ví dụ D600.
 - Kéo mạnh nền trời hoặc mặt đất (từ 1 EV) thì lộ đường chân trời ở chỗ núi xa mờ vào sương (giữa ảnh D4) và chỗ núi xa bên phải bị tính là trời.
 - Đất kéo sáng nhiều thì lộ ám tím, xanh lá trong vùng tối của D4.
 

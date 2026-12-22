@@ -203,7 +203,8 @@ def galactic_latitude(sol, w, h):
     gw = 96
     gh = max(8, int(round(gw * h / w)))
     y, x = np.mgrid[0:gh, 0:gw].astype(np.float64)
-    p = np.stack([(x.ravel() + .5) / gw * sol['w'], (y.ravel() + .5) / gh * sol['h']], 1)
+    x0, y0, cw, ch = sol.get('cut') or (0, 0, sol['w'], sol['h'])                 # a picture cut out of the frame that was solved
+    p = np.stack([(x.ravel() + .5) / gw * cw + x0, (y.ravel() + .5) / gh * ch + y0], 1)
     v = pix2vec(p, sol['w'], sol['h'], sol['f'], sol['k1'], sol['k2'], sol['parity']) @ np.array(sol['R']).T
     b = np.degrees(np.arcsin(np.clip(v @ POLE, -1, 1))).reshape(gh, gw).astype(np.float32)
     return cv2.resize(b, (w, h), interpolation=cv2.INTER_CUBIC)

@@ -66,18 +66,49 @@ def land_line(half, land, h, w):
         pinned = cv2.dilate((np.abs(row - hi) < .01).astype(np.uint8)[None], np.ones((1, milkyway.COLS // 40 | 1), np.uint8))[0] > 0
         if pinned.any():
             row, clear = milkyway.skyline(land, stars, floor=np.where(pinned, hi + .2, hi), ceil=lo)
-    return row, clear
+    return no_pits(row, hb), clear
 
 
-def solve_wide(half, meta, log, pct=lambda *_: None):
+def no_pits(row, lum):
+    """A narrow pit in the skyline with a dark ridge between the sky and what shines in it is not a valley but something
+    lit on the land: a tent, a house. lum: brightness of the land stack. -> the line, closed over such pits"""
+    n = len(row)
+    r = np.asarray(row, np.float32)
+    k = np.ones((1, n // 5 | 1), np.uint8)
+    lid = cv2.dilate(cv2.erode(r[None], k, borderType=cv2.BORDER_REPLICATE), k, borderType=cv2.BORDER_REPLICATE)[0]
+    H = 1000
+    g = cv2.resize(lum, (n, H), interpolation=cv2.INTER_AREA)
+    g = g - np.percentile(g, .2)
+    m, lab = cv2.connectedComponents((r - lid > .004).astype(np.uint8)[None])
+    for i in range(1, m):
+        on = lab[0] == i
+        if (r - lid)[on].max() < .02:
+            continue
+        top, end = int(lid[on].mean() * H), int(r[on].max() * H)
+        v = cv2.blur(np.median(g[:, on], 1).astype(np.float32)[:, None], (1, 5))[:, 0]
+        sky = v[max(0, top - 40):max(1, top - 15)].max()
+        q = np.maximum(v[max(0, top - 15):max(end, top + 1)], 1e-6)
+        under = np.maximum.accumulate(q[::-1])[::-1]                # the brightest thing below each row
+        if ((q < .3 * sky) & (under > 3 * q) & (under > .1 * sky)).any():
+            r = np.where(on, lid, r)
+    return r
+
+
+def solve_wide(half, meta, log, pct=lambda *_: None, frame=None):
     """Wide-angle plate solve. Focal length and pixel size are tried first when known; without them every usual angle of
-    view is tried. -> solution with the size it belongs to, or None"""
+    view is tried. frame: width, height of the whole frame and the corner of this cut in it, in pixels of half.
+    -> solution with the size it belongs to, or None"""
     h, w = half.shape
     xy = detect(half, 400)
     if len(xy) < 16:
         return None, xy
     cat, idx = build_index()
     pts = xy[:150, :2].astype(np.float64)
+    cut = None
+    if frame and tuple(frame) != (w, h, 0, 0):
+        cut = [frame[2], frame[3], w, h]
+        pts = pts + frame[2:]
+        w, h = frame[:2]
     tries = []                                                  # focal length / width of the sensor
     f = float(meta.get('focal') or 0)
     if f:
@@ -93,7 +124,7 @@ def solve_wide(half, meta, log, pct=lambda *_: None):
         pct(10 + 60 * k / len(tries), 'định vị dải Ngân Hà')
         s = solve_frame(pts, w, h, t * w, cat, idx)
         if s and s['stars'] >= ENOUGH:
-            s.update(w=w, h=h)
+            s.update(w=w, h=h, **({'cut': cut} if cut else {}))
             log(f"   định vị được theo {s['stars']} sao, góc nhìn ngang {2 * np.degrees(np.arctan(w / 2 / s['f'])):.0f}°")
             return s, xy
     return None, xy
@@ -179,9 +210,9 @@ def st_mw_split(ctx, p, art):
         ctx.log(f'   cắt viền stack: trên {t}, dưới {b}, trái {l}, phải {r} điểm ảnh')
     h, w = a.shape[:2]
     half = cv2.resize(a.mean(2), (w // 2, h // 2), interpolation=cv2.INTER_AREA).astype(np.float32) * 65535
-    meta = art.get('meta', {})
+    meta, fr = art.get('meta', {}), art.get('frame')
     sol, xy = solve_wide(half, {**meta, 'full_width': full_width, **{k: p[k] for k in ('focal', 'pixelsize') if p.get(k)}},
-                         ctx.log, pct)
+                         ctx.log, pct, [v / 2 for v in (fr[0], fr[1], fr[2] + l, fr[3] + t)] if fr else None)
     if sol is None:
         ctx.log(f'   ! không định vị được ({len(xy)} sao): app tìm dải Ngân Hà theo độ sáng')
     pct(75, 'tìm đường chân trời')
