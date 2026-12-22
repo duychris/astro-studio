@@ -466,6 +466,7 @@ WINDOW = {
         'This image has almost no Ha. Unmodified cameras usually cannot record it.',
     'Chọn màu để chỉnh: {gname}': 'Choose a color to adjust: {gname}',
     'Bỏ chỉnh sửa vừa rồi (Ctrl+Z)': 'Undo the last edit (Ctrl+Z)',
+    'Khôi phục chỉnh sửa vừa hoàn tác (Ctrl+Y)': 'Redo the undone edit (Ctrl+Y)',
     'Trả mọi thanh về mặc định. Có thể hoàn tác.': 'Reset every slider to its default. Can be undone.',
     'Chỉnh ảnh gốc đúng như bản xem trước rồi xuất tệp (Ctrl+R)':
         'Edit the original exactly like the preview, then export the files (Ctrl+R)',

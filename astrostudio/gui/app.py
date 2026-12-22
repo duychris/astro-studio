@@ -107,8 +107,8 @@ def page(title, subtitle=''):
     return sc, v
 
 
-def with_footer(sc, *buttons):
-    """page + a bar under it that does not scroll away. Returns (widget, banner, its text, status line)."""
+def with_banner(sc):
+    """page + an optional mild banner at the top that stays in sight. Returns (widget, banner, its text)."""
     w = QWidget()
     w.setObjectName('pane')
     v = QVBoxLayout(w)
@@ -129,25 +129,7 @@ def with_footer(sc, *buttons):
     bx.hide()
     v.addWidget(bx)
     v.addWidget(sc, 1)
-    foot = QFrame()
-    foot.setObjectName('footer')
-    fv = QVBoxLayout(foot)
-    fv.setContentsMargins(16, 8, 16, 12)
-    fv.setSpacing(8)
-    note = label('', 'caption', wrap=True)
-    note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-    note.ensurePolished()
-    note.setMinimumHeight(2 * QFontMetrics(theme.font(11)).lineSpacing() + 2)      # the buttons must not move when it changes
-    fv.addWidget(note)
-    row = QHBoxLayout()
-    row.setSpacing(8)
-    for b in buttons[:-1]:
-        row.addWidget(b)
-    row.addStretch()
-    row.addWidget(buttons[-1])
-    fv.addLayout(row)
-    v.addWidget(foot)
-    return w, bx, text, note
+    return w, bx, text
 
 
 def load_qimage(path):
@@ -568,15 +550,16 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.stack.setObjectName('panel')
         self.stack.setMinimumWidth(300)
+        foot = self._next_bar()                 # one footer bar shared by every page (actions + next step)
         for build in (self._p_project, self._p_import, self._p_qc, self._p_run, self._p_color, self._p_finish,
                       self._p_export):
             self.stack.addWidget(build())
-        self.side = QWidget()                   # the page and, under it, the way to the next step
+        self.side = QWidget()                   # the page and, under it, the single footer bar
         sv = QVBoxLayout(self.side)
         sv.setContentsMargins(0, 0, 0, 0)
         sv.setSpacing(0)
         sv.addWidget(self.stack, 1)
-        sv.addWidget(self._next_bar())
+        sv.addWidget(foot)
         self.split.addWidget(self.side)
         self.split.setSizes([208, 900, 340])
         self.split.setStretchFactor(1, 1)
@@ -588,16 +571,77 @@ class MainWindow(QMainWindow):
     def _next_bar(self):
         w = self.n_bar = QFrame()
         w.setObjectName('footer')
-        h = QHBoxLayout(w)
-        h.setContentsMargins(16, 8, 16, 8)
-        h.setSpacing(12)
+        fv = QVBoxLayout(w)
+        fv.setContentsMargins(16, 8, 16, 10)
+        fv.setSpacing(6)
+        line_h = 2 * QFontMetrics(theme.font(11)).lineSpacing() + 2
+        self.f_status = label('', 'caption', wrap=True)
+        self.f_status.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.f_status.setMinimumHeight(line_h)
+        self.f_status.hide()
+        fv.addWidget(self.f_status)
+        self.w_info = label('', 'caption', wrap=True)
+        self.w_info.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.w_info.setMinimumHeight(line_h)
+        self.w_info.hide()
+        fv.addWidget(self.w_info)
+        self.f_edit_bar = QWidget()
+        eh = QHBoxLayout(self.f_edit_bar)
+        eh.setContentsMargins(0, 0, 0, 0)
+        eh.setSpacing(6)
+        self.b_undo = QPushButton(tr('Hoàn tác'))
+        self.b_undo.setToolTip(tr('Bỏ chỉnh sửa vừa rồi (Ctrl+Z)'))
+        self.b_undo.clicked.connect(self.undo)
+        self.b_redo = QPushButton(tr('Làm lại'))
+        self.b_redo.setToolTip(tr('Khôi phục chỉnh sửa vừa hoàn tác (Ctrl+Y)'))
+        self.b_redo.clicked.connect(self.redo)
+        self.b_reset = QPushButton(tr('Về mặc định'))
+        self.b_reset.setToolTip(tr('Trả mọi thanh về mặc định. Có thể hoàn tác.'))
+        self.b_reset.clicked.connect(self._defaults)
+        for b in (self.b_undo, self.b_redo, self.b_reset):
+            eh.addWidget(b)
+        eh.addStretch()
+        self.f_edit_bar.hide()
+        fv.addWidget(self.f_edit_bar)
+        row = QHBoxLayout()
+        row.setSpacing(8)
         self.n_note = label('', 'secondary', wrap=True)
         self.n_note.ensurePolished()
         self.n_note.setMinimumHeight(2 * self.n_note.fontMetrics().lineSpacing() + 2)     # the bar must not move when it changes
-        h.addWidget(self.n_note, 1)
+        row.addWidget(self.n_note, 1)
+        self.w_foot = QWidget()
+        wh = QHBoxLayout(self.w_foot)
+        wh.setContentsMargins(0, 0, 0, 0)
+        wh.setSpacing(6)
+        self.w_reset = QPushButton(tr('Về mặc định'))
+        self.w_reset.clicked.connect(lambda: (self._set_framing({}), self._framing_changed()))
+        self.w_apply = QPushButton(tr('Dựng ảnh'))
+        self.w_apply.setObjectName('primary')
+        self.w_apply.setToolTip(tr('Không phải căn lại các tấm: chạy từ bước Dựng khung hình'))
+        self.w_apply.clicked.connect(self._apply_framing)
+        wh.addWidget(self.w_reset)
+        wh.addWidget(self.w_apply)
+        self.w_foot.hide()
+        row.addWidget(self.w_foot)
+        self.b_apply = QPushButton(tr('Lưu và xuất'))
+        self.b_apply.setObjectName('primary')
+        self.b_apply.setToolTip(tr('Chỉnh ảnh gốc đúng như bản xem trước rồi xuất tệp (Ctrl+R)'))
+        self.b_apply.clicked.connect(self.apply_finish)
+        self.b_apply.hide()
+        row.addWidget(self.b_apply)
+        self._n_stretch = QWidget()
+        self._n_stretch.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self._n_stretch.hide()
+        row.addWidget(self._n_stretch, 1)
         self.b_next = QPushButton()
         self.b_next.clicked.connect(self.go_next)
-        h.addWidget(self.b_next)
+        row.addWidget(self.b_next)
+        fv.addLayout(row)
+        self._undo_btns = [self.b_undo]
+        self._redo_btns = [self.b_redo]
+        self._reset_btns = [self.b_reset]
+        self._apply_btns = [self.b_apply]
+        self._show_undo()
         w.hide()
         return w
 
@@ -1330,21 +1374,12 @@ class MainWindow(QMainWindow):
         pv.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
         self.q_pano.hide()
         v.addWidget(self.q_pano)
-        self.w_apply = QPushButton(tr('Dựng ảnh'))
-        self.w_apply.setObjectName('primary')
-        self.w_apply.setToolTip(tr('Không phải căn lại các tấm: chạy từ bước Dựng khung hình'))
-        self.w_apply.clicked.connect(self._apply_framing)
-        self.w_reset = QPushButton(tr('Về mặc định'))
-        self.w_reset.clicked.connect(lambda: (self._set_framing({}), self._framing_changed()))
         self.q_view = self._p_framing()
         self.q_view.hide()
         v.insertWidget(v.indexOf(self.q_table), self.q_view)
         v.addStretch()
-        w, _, _, self.w_info = with_footer(sc, self.w_reset, self.w_apply)
-        self.w_foot = self.w_info.parentWidget()
-        self.w_foot.hide()
         self.q_scroll = sc
-        return w
+        return sc
 
     def _has(self, stage):
         return bool(self.proj) and any(x['stage'] == stage for x in self.proj.data['pipeline'])
@@ -1870,7 +1905,8 @@ class MainWindow(QMainWindow):
                 v.addWidget(w)
         v.addStretch()
         q.body = sc.widget()
-        q.page, q.miss, q.miss_text, q.status = with_footer(sc, *self._finish_buttons())
+        q.page, q.miss, q.miss_text = with_banner(sc)
+        q.status = self.f_status
         if regions:
             self._show_region(q)
         return q
@@ -1898,21 +1934,6 @@ class MainWindow(QMainWindow):
         q = self.land[self._land()]
         i = max(0, q.view.checkedId())
         return (REGION_VIEWS[i][1] if q.solo.isChecked() else 'final') if q.solo else ('final', 'line')[i]
-
-    def _finish_buttons(self):
-        out = []
-        for text, tip, fn in ((tr('Hoàn tác'), tr('Bỏ chỉnh sửa vừa rồi (Ctrl+Z)'), self.undo),
-                              (tr('Về mặc định'), tr('Trả mọi thanh về mặc định. Có thể hoàn tác.'), self._defaults),
-                              (tr('Lưu và xuất'), tr('Chỉnh ảnh gốc đúng như bản xem trước rồi xuất tệp (Ctrl+R)'), self.apply_finish)):
-            b = QPushButton(text)
-            b.setToolTip(tip)
-            b.clicked.connect(lambda _=False, f=fn: f())
-            out.append(b)
-        out[-1].setObjectName('primary')
-        self._undo_btns.append(out[0])
-        self._reset_btns.append(out[1])
-        self._apply_btns.append(out[-1])
-        return out
 
     def _set_land_ui(self, p):
         stage = self._land()
@@ -2059,7 +2080,7 @@ class MainWindow(QMainWindow):
         self._settle.setSingleShot(True)
         self._settle.setInterval(700)
         self.f_body = body
-        w, self.f_miss, self.f_miss_text, self.f_status = with_footer(body, *self._finish_buttons())
+        w, self.f_miss, self.f_miss_text = with_banner(body)
         return w
 
     def _p_export(self):
@@ -2146,7 +2167,17 @@ class MainWindow(QMainWindow):
     def _show_next(self):
         ready = bool(self.proj) and self._ready_to_edit()
         n = self._next_step(ready)
-        self.n_bar.setVisible(n is not None)
+        framing = bool(self.proj) and self.rail.current == 2 and self._has('pano_align')
+        fin = bool(self.proj) and self.rail.current == 5 and self._has(self._finish_stage())
+        self.n_bar.setVisible(n is not None or framing or fin)
+        self.f_status.setVisible(fin)
+        self.f_edit_bar.setVisible(fin)
+        self.b_apply.setVisible(fin)
+        self.w_info.setVisible(framing)
+        self.w_foot.setVisible(framing)
+        self.n_note.setVisible(not fin and not framing)
+        self._n_stretch.setVisible(fin or framing)
+        self.b_next.setVisible(n is not None)
         back = self.rail.current not in self.rail.order
         open_ = n is not None and (self.rail.current != 3 or (ready and self.proc is None))
         if n is not None:
@@ -2157,7 +2188,7 @@ class MainWindow(QMainWindow):
                             tr('Chạy xong thì sang được bước sau.'))
         # one main button at a time: running comes first, then moving on; a page with its own main button keeps it
         done = bool(self.proj) and self.proc is None and all(r[1] == 'done' for r in self.proj.status())
-        own = self.rail.current in (0, 5) or (self.rail.current == 2 and self._has('pano_align'))
+        own = self.rail.current in (0, 5) or framing
         _set_main(self.b_next, open_ and ready and done and not own and not back)
         for b in self._run_btns:
             _set_main(b, not done)
@@ -3032,8 +3063,7 @@ class MainWindow(QMainWindow):
         self.q_sub.setText(tr('Chọn cách trải pano lên ảnh. Ảnh giữa đổi theo ngay; các tấm không phải căn lại.') if self._has('pano_align')
                            else self.QC_HELP[3 if self._has('star_trails') else 2 if mw else int(pano)])
         self.q_pano.setVisible(self._has('pano'))
-        for x in (self.q_view, self.w_foot):
-            x.setVisible(self._has('pano_align'))
+        self.q_view.setVisible(self._has('pano_align'))
         if self._has('star_trails'):
             return self._fill_qc_trails()
         if mw:
@@ -3590,7 +3620,7 @@ class MainWindow(QMainWindow):
         self._ui_root, self._dirty = root, False
         self._undo, self._redo = [], []
         if not hasattr(self, '_undo_btns'):
-            self._undo_btns, self._reset_btns, self._apply_btns = [], [], []
+            self._undo_btns, self._redo_btns, self._reset_btns, self._apply_btns = [], [], [], []
         self._show_undo()
 
     def _mine(self):
@@ -3647,6 +3677,7 @@ class MainWindow(QMainWindow):
         ok = done and all(Path(art[k]).exists() for k in need)
         q = self.land.get(self._land())
         (q.body if q else self.f_body).setEnabled(ok)
+        self.f_edit_bar.setEnabled(ok)
         for b in self._apply_btns:
             b.setEnabled(ok and self.proc is None)
         for b in self._reset_btns:
@@ -3681,6 +3712,8 @@ class MainWindow(QMainWindow):
     def _show_undo(self):
         for b in self._undo_btns:
             b.setEnabled(bool(self._undo))
+        for b in self._redo_btns:
+            b.setEnabled(bool(self._redo))
 
     def _step_back(self, src, dst):
         if self.rail.current != 5 or not src or not self._mine():
