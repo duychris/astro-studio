@@ -22,6 +22,8 @@ class ImageViewer(QWidget):
     """Shows 'after' with an optional 'before' on the left of a draggable vertical split.
     Wheel = zoom about the pointer, drag = pan, double-click = fit. Hold '\\' to see 'before' alone."""
     hovered = pyqtSignal(object)          # (x, y, r, g, b) on the 8-bit displayed image, or None
+    crop_changed = pyqtSignal()
+    crop_done = pyqtSignal(bool)          # Enter: True, Esc: False
 
     def __init__(self):
         super().__init__()
@@ -35,6 +37,8 @@ class ImageViewer(QWidget):
         self._last_pos = None
         self.unit = None
         self.empty_text = tr('Chưa có ảnh')
+        self.crop = None          # QRectF as fractions of the picture while the frame is being dragged
+        self.crop_ratio = None    # width / height in pixels, None = free
         self.brand = None         # (QPixmap, name, slogan): start screen, until a project is open
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -114,10 +118,103 @@ class ImageViewer(QWidget):
             p.setPen(QColor(C['label2']))
             p.drawText(QRectF(x - 80, 8, 72, 20), Qt.AlignmentFlag.AlignRight, tr('Trước'))
             p.drawText(QRectF(x + 8, 8, 72, 20), Qt.AlignmentFlag.AlignLeft, tr('Sau'))
+        if self.crop is not None:
+            self._paint_crop(p, r)
         if self.unit:
             p.setFont(font(11))
             p.setPen(QColor(C['label2']))
             p.drawText(QRectF(8, self.height() - 22, 200, 18), Qt.AlignmentFlag.AlignLeft, f'{s * self.unit * 100:.0f}%')
+
+    # ---------- crop frame
+    HANDLES = ('lt', 't', 'rt', 'r', 'rb', 'b', 'lb', 'l')
+    CROP_MIN = 0.05
+
+    def begin_crop(self, rect, ratio=None):
+        self.crop, self.crop_ratio = QRectF(rect), ratio
+        self.fit()
+        self.setFocus()
+
+    def end_crop(self):
+        self.crop = self._drag = None
+        self.update()
+
+    def set_crop(self, rect):
+        self.crop = QRectF(rect)
+        self.crop_changed.emit()
+        self.update()
+
+    def set_crop_ratio(self, ratio):
+        """the largest frame of that shape inside the present one, about its middle"""
+        self.crop_ratio = ratio
+        if ratio and self.crop is not None and self.after is not None:
+            k = ratio * self.after.height() / self.after.width()         # the same shape in fractions
+            c, w, h = self.crop.center(), self.crop.width(), self.crop.height()
+            w, h = (w, w / k) if w / h < k else (h * k, h)
+            self.set_crop(QRectF(c.x() - w / 2, c.y() - h / 2, w, h))
+
+    def _crop_px(self, r=None):
+        r = r or self._geom()[0]
+        c = self.crop
+        return QRectF(r.x() + c.x() * r.width(), r.y() + c.y() * r.height(), c.width() * r.width(), c.height() * r.height())
+
+    def _handle_at(self, pos):
+        c = self._crop_px()
+        near = min(12.0, c.width() / 3, c.height() / 3)
+        x = 'l' if abs(pos.x() - c.left()) <= near else 'r' if abs(pos.x() - c.right()) <= near else ''
+        y = 't' if abs(pos.y() - c.top()) <= near else 'b' if abs(pos.y() - c.bottom()) <= near else ''
+        inside = c.adjusted(-near, -near, near, near).contains(pos)
+        return (x + y or 'move') if inside else None
+
+    def _drag_crop(self, kind, start, d):
+        """start: the frame when the drag began, d: how far the pointer has gone, both as fractions"""
+        l, t, r, b = start.left(), start.top(), start.right(), start.bottom()
+        if kind == 'move':
+            x = min(max(l + d.x(), 0.0), 1.0 - start.width())
+            y = min(max(t + d.y(), 0.0), 1.0 - start.height())
+            return self.set_crop(QRectF(x, y, start.width(), start.height()))
+        m = self.CROP_MIN
+        if 'l' in kind:
+            l = min(max(l + d.x(), 0.0), r - m)
+        if 'r' in kind:
+            r = max(min(r + d.x(), 1.0), l + m)
+        if 't' in kind:
+            t = min(max(t + d.y(), 0.0), b - m)
+        if 'b' in kind:
+            b = max(min(b + d.y(), 1.0), t + m)
+        if self.crop_ratio:
+            k = self.crop_ratio * self.after.height() / self.after.width()
+            across, down = kind in ('l', 'r'), kind in ('t', 'b')
+            cx, cy = start.center().x(), start.center().y()
+            # room from the side that stands still; a side alone grows evenly about its middle
+            room_w = 2 * min(cx, 1 - cx) if down else r if 'l' in kind else 1 - l
+            room_h = 2 * min(cy, 1 - cy) if across else b if 't' in kind else 1 - t
+            w = r - l if across else (b - t) * k if down else max(r - l, (b - t) * k)
+            w = min(max(w, m, m * k), room_w, room_h * k)
+            h = w / k
+            l, r = (cx - w / 2, cx + w / 2) if down else (r - w, r) if 'l' in kind else (l, l + w)
+            t, b = (cy - h / 2, cy + h / 2) if across else (b - h, b) if 't' in kind else (t, t + h)
+        self.set_crop(QRectF(l, t, r - l, b - t))
+
+    def _paint_crop(self, p, r):
+        c = self._crop_px(r)
+        shade = QPainterPath()
+        shade.addRect(r)
+        hole = QPainterPath()
+        hole.addRect(c)
+        p.fillPath(shade.subtracted(hole), QColor(0, 0, 0, 160))
+        p.setPen(QPen(QColor(255, 255, 255, 90), 1))
+        for i in (1, 2):
+            p.drawLine(QPointF(c.x() + c.width() * i / 3, c.top()), QPointF(c.x() + c.width() * i / 3, c.bottom()))
+            p.drawLine(QPointF(c.left(), c.y() + c.height() * i / 3), QPointF(c.right(), c.y() + c.height() * i / 3))
+        p.setPen(QPen(QColor(C['label']), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRect(c)
+        p.setPen(QPen(QColor(C['bg.viewer']), 1))
+        p.setBrush(QColor(C['label']))
+        for h in self.HANDLES:
+            x = c.left() if 'l' in h else c.right() if 'r' in h else c.center().x()
+            y = c.top() if 't' in h else c.bottom() if 'b' in h else c.center().y()
+            p.drawRect(QRectF(x - 5, y - 5, 10, 10))
 
     def _paint_brand(self, p):
         logo, name, slogan = self.brand
@@ -156,16 +253,33 @@ class ImageViewer(QWidget):
 
     def mousePressEvent(self, e):
         x = e.position().x()
+        if self.crop is not None and self.after is not None:
+            h = self._handle_at(e.position())
+            if h:
+                self._drag = ('crop', e.position(), h, QRectF(self.crop))
+                return
         self._drag = ('split' if self._near_split(x) else 'pan', e.position())
 
     def mouseMoveEvent(self, e):
         pos = e.position()
         self._last_pos = pos
         x = pos.x()
-        self.setCursor(Qt.CursorShape.SplitHCursor if self._near_split(x) or (self._drag and self._drag[0] == 'split')
-                       else Qt.CursorShape.ArrowCursor)
+        if self.crop is not None and self.after is not None:
+            if self._drag and self._drag[0] == 'crop':
+                _, start, kind, rect = self._drag
+                r, _ = self._geom()
+                self._drag_crop(kind, rect, QPointF((pos.x() - start.x()) / r.width(), (pos.y() - start.y()) / r.height()))
+                return
+            h = self._handle_at(pos) if not self._drag else None
+            S = Qt.CursorShape
+            self.setCursor({'move': S.SizeAllCursor, 'l': S.SizeHorCursor, 'r': S.SizeHorCursor, 't': S.SizeVerCursor, 'b': S.SizeVerCursor,
+                            'lt': S.SizeFDiagCursor, 'rb': S.SizeFDiagCursor, 'rt': S.SizeBDiagCursor,
+                            'lb': S.SizeBDiagCursor}.get(h, S.ArrowCursor))
+        else:
+            self.setCursor(Qt.CursorShape.SplitHCursor if self._near_split(x) or (self._drag and self._drag[0] == 'split')
+                           else Qt.CursorShape.ArrowCursor)
         if self._drag:
-            kind, start = self._drag
+            kind, start = self._drag[:2]
             if kind == 'split':
                 self.split = min(max(x / max(1, self.width()), 0.02), 0.98)
             elif self.after is not None:
@@ -186,7 +300,8 @@ class ImageViewer(QWidget):
         self._drag = None
 
     def mouseDoubleClickEvent(self, _):
-        self.fit()
+        if self.crop is None:
+            self.fit()
 
     def wheelEvent(self, e):
         if self.after is None or not e.angleDelta().y():
@@ -207,7 +322,9 @@ class ImageViewer(QWidget):
         self.update()
 
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key.Key_Backslash and not e.isAutoRepeat():
+        if self.crop is not None and e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape):
+            self.crop_done.emit(e.key() != Qt.Key.Key_Escape)
+        elif e.key() == Qt.Key.Key_Backslash and not e.isAutoRepeat():
             self._hold_before = True
             if self._last_pos is not None and self.underMouse():
                 self.hovered.emit(self._pixel_at(self._last_pos))

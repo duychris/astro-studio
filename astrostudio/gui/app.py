@@ -260,6 +260,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.b_split.setToolTip(tr('So sánh trước/sau (giữ phím \\ để xem riêng ảnh trước)'))
         self.b_split.toggled.connect(self.viewer.set_split)
         h.addWidget(self.b_split)
+        self.b_crop = QPushButton(tr('Cắt'))
+        self.b_crop.setToolTip(tr('Kéo khung để cắt ảnh khi xuất. Ảnh gốc không bị cắt, lúc nào cũng mở rộng lại được.'))
+        self.b_crop.clicked.connect(self.start_crop)
+        self.b_crop.hide()
+        h.addWidget(self.b_crop)
         b_fit = QPushButton(tr('Vừa khung'))
         b_fit.setToolTip('Ctrl+0')
         b_fit.clicked.connect(self.viewer.fit)
@@ -268,6 +273,10 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         b_100.setToolTip(tr('Ctrl+1. Ở trang Hoàn thiện: xem ảnh gốc của lần xuất gần nhất'))
         b_100.clicked.connect(self.view_actual)
         h.addWidget(b_100)
+        self._view_tools = [self.v_caption, self.b_split, b_fit, b_100]
+        self.crop_bar = self._crop_tools()
+        self.crop_bar.hide()
+        h.addWidget(self.crop_bar, 1)
         return w
 
     def _hist_bar(self):
@@ -435,6 +444,9 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.stack.setMinimumWidth(440 if i == 1 else 300)
         self.stack.setCurrentIndex(i)
         QTimer.singleShot(0, self._fit_panel)
+        if i != 5:
+            self.end_crop(False)
+        self.b_crop.setVisible(i == 5)
         self.b_split.setEnabled(i == 5)
         if i != 5:
             self.b_split.setChecked(False)
@@ -514,14 +526,16 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         # at most one primary button per screen: the page's own active action wins, else Run all, else Next
         done = bool(self.proj) and self.proc is None and all(r[1] == 'done' for r in self.proj.status())
         w_main = framing and self.w_apply.isEnabled() and self.proc is None
-        f_main = fin and self.b_apply.isEnabled() and self.proc is None
+        f_main = fin and self.b_apply.isEnabled() and self.proc is None and self.viewer.crop is None
         e_can = bool(self.proj) and self.proc is None and bool(self._export_formats())
         e_main = self.rail.current == 6 and e_can
         _set_main(self.w_apply, w_main)
         _set_main(self.b_apply, f_main)
         self.b_export.setEnabled(e_can)
         _set_main(self.b_export, e_main)
-        own = self.rail.current in (0, 1) or w_main or f_main or e_main
+        cropping = self.viewer.crop is not None
+        _set_main(self.b_crop_ok, cropping)
+        own = self.rail.current in (0, 1) or w_main or f_main or e_main or cropping
         _set_main(self.b_next, open_ and ready and done and not own and not back)
         for b in self._run_btns:
             _set_main(b, bool(self.proj) and self.proc is None and not done and not own)

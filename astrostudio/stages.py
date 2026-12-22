@@ -18,7 +18,7 @@ import cv2
 from astropy.io import fits
 
 from . import finishing, post, tools
-from .imageio import imwrite, load_fits_rgb, read_tif16, write_tif16, write_jpg
+from .imageio import imwrite, load_fits_rgb, read_tif16, to_u16, write_tif16, write_jpg
 from .siril import SirilError, parse_fwhm, path_arg
 
 REGISTRY = {}
@@ -1243,7 +1243,11 @@ def st_export(ctx, p, art):
         targets = _targets(base)
         ctx.log(f'   ! tệp đã có trong thư mục đích, đổi tên thành {base} để không ghi đè')
 
-    a = read_tif16(src) if ('jpg' in targets or 'web' in targets) else None
+    cut = p.get('crop')                     # [left, top, right, bottom] parts, set by dragging a frame on the finished picture
+    a = read_tif16(src) if (cut or 'jpg' in targets or 'web' in targets) else None
+    if cut:
+        x0, y0, x1, y1 = post.crop_box(a.shape[1], a.shape[0], cut)
+        a = a[y0:y1, x0:x1].copy()
 
     def _save_jpg(dst, img, q, width=None, long_edge=None):
         if long_edge is None and str(dst).isascii():
@@ -1262,7 +1266,13 @@ def st_export(ctx, p, art):
 
     outputs = []
     if 'tif' in targets:
-        shutil.copyfile(src, targets['tif'])
+        if cut:
+            ok, buf = cv2.imencode('.tif', to_u16(a)[..., ::-1])
+            if not ok:
+                raise RuntimeError(f"không ghi được tệp {targets['tif']}")
+            buf.tofile(str(targets['tif']))
+        else:
+            shutil.copyfile(src, targets['tif'])
         outputs.append(str(targets['tif']))
     if 'jpg' in targets:
         _save_jpg(targets['jpg'], a, int(p.get('quality', 95)))

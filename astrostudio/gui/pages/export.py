@@ -7,6 +7,7 @@ from PyQt6.QtGui import QDesktopServices, QImageReader
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QPushButton,
                              QSizePolicy, QSpinBox)
 
+from ...post import crop_box
 from ..common import _short, label, load_qimage, page
 from ..i18n import tr
 
@@ -49,6 +50,7 @@ class ExportPageMixin:
         self._export_dir = ''
         self._export_src = None
         self._export_dims = None
+        self._export_part = 1.0
         g = QGridLayout()
         g.setHorizontalSpacing(8)
         g.setVerticalSpacing(8)
@@ -174,7 +176,7 @@ class ExportPageMixin:
             self.e_est.setText(tr('Ước tính dung lượng sẽ hiện sau khi hoàn thiện ảnh.'))
             return
         total = 0.0
-        tif_bytes = Path(src).stat().st_size
+        tif_bytes = Path(src).stat().st_size * self._export_part
         dims = self._export_dims
         w, h = dims if dims else (0, 0)
         px = (w * h) if dims else (tif_bytes / 6.0)
@@ -236,6 +238,11 @@ class ExportPageMixin:
         src = prev_art.get('image')
         self._export_src = src if src and Path(src).is_file() else None
         self._export_dims = _image_dims(self._export_src)
+        self._export_part = 1.0
+        if p.get('crop') and self._export_dims:
+            x0, y0, x1, y1 = crop_box(*self._export_dims, p['crop'])
+            self._export_part = (x1 - x0) * (y1 - y0) / (self._export_dims[0] * self._export_dims[1])
+            self._export_dims = x1 - x0, y1 - y0
         self._export_opts_changed()
 
     def _export(self):

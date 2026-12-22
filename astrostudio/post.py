@@ -3,6 +3,13 @@ import numpy as np
 import cv2
 
 
+def crop_box(W, H, cut):
+    """[left, top, right, bottom] parts of a picture to cut away -> x0, y0, x1, y1; at least one pixel stays"""
+    l, t, r, b = (min(max(float(x), 0.0), 1.0) for x in cut)
+    x0, y0 = min(round(W * l), W - 1), min(round(H * t), H - 1)
+    return x0, y0, max(W - round(W * r), x0 + 1), max(H - round(H * b), y0 + 1)
+
+
 def crop_frac(a, top=0.0, bottom=0.0, left=0.0, right=0.0):
     H, W = a.shape[:2]
     y0, y1 = int(H * top), H - int(H * bottom)
