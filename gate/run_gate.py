@@ -480,6 +480,43 @@ def camera_landscape(tmp):
     check('camera RAW as a Milky Way landscape', [s['stage'] for s in pl] == ['stack_camera', 'combine', 'mw_split', 'starnet', 'mw_layers', 'export'])
 
 
+def wide_files(tmp):
+    """32-bit files as DeepSkyStacker saves them, integer or float, open at the same brightness."""
+    import struct
+    g = np.random.default_rng(0).uniform(.05, .95, (60, 80, 3)).astype(np.float32)
+    u = (g.astype(np.float64) * 4294967295).astype(np.uint32)
+
+    def tif(p, a, kind):
+        h, w, _ = a.shape
+        data = a.tobytes()
+        ifd = 8 + len(data)
+        ext = ifd + 2 + 11 * 12 + 4
+        tags = [(256, 4, 1, w), (257, 4, 1, h), (258, 3, 3, ext), (259, 3, 1, 1), (262, 3, 1, 2), (273, 4, 1, 8), (277, 3, 1, 3),
+                (278, 4, 1, h), (279, 4, 1, len(data)), (284, 3, 1, 1), (339, 3, 3, ext + 6)]
+        p.write_bytes(b'II*\0' + struct.pack('<I', ifd) + data + struct.pack('<H', len(tags))
+                      + b''.join(struct.pack('<HHII', *t) for t in tags) + struct.pack('<I6H', 0, 32, 32, 32, *[kind] * 3))
+    planes = lambda a: np.flipud(a).transpose(2, 0, 1)  # noqa: E731
+    tif(tmp / 'float.tif', g, 3)
+    tif(tmp / 'int.tif', u, 1)
+    hdr = fits.Header({'FOCALLEN': 135.0, 'CRVAL1': 83.8})
+    fits.writeto(tmp / 'float.fits', planes(g), hdr)
+    fits.writeto(tmp / 'int.fits', planes(u), hdr)
+    fits.writeto(tmp / 'narrow.fits', planes((g * 65535).astype(np.int32)), hdr)
+    work = tmp / 'wide'
+    work.mkdir()
+    ctx = stages.Context(root=tmp, work=work, tools={}, siril=None, log=lambda *_: None)
+    err, kept = {}, True
+    for n in ('float.tif', 'int.tif', 'float.fits', 'int.fits', 'narrow.fits'):
+        out = stages.REGISTRY['load'](ctx, {'linear': str(tmp / n)}, {})
+        err[n] = float(np.abs(fits.getdata(out['linear']) - planes(g)).max())
+        kept &= n.endswith('.tif') or fits.getheader(out['linear']).get('CRVAL1') == 83.8
+    out = stages.REGISTRY['load'](ctx, {'stacks': [str(tmp / 'float.fits'), str(tmp / 'int.fits')]}, {})
+    err['stacks'] = max(float(np.abs(fits.getdata(f) - planes(g)).max()) for f in out['stacks'])
+    err['load_fits_rgb'] = float(np.abs(imageio.load_fits_rgb(tmp / 'int.fits') - g).max())
+    check('32-bit integer and float files open at the same brightness', kept and max(err.values()) < 2e-5,
+          ', '.join(f'{k} {v:.1e}' for k, v in err.items()))
+
+
 def chain(tmp, name, ref, limit):
     """Run gate/<name>.json and compare its 16-bit TIF with the approved one (limit in 1/65535 steps)."""
     text = (GATE / f'{name}.json').read_text(encoding='utf-8').replace('{GATE_DATA}', DATA.as_posix())
@@ -499,6 +536,7 @@ if __name__ == '__main__':
     flatten()
     milkyway_scene()
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
+        wide_files(Path(d))
         sliders(Path(d))
         camera_landscape(Path(d))
         milkyway_split(Path(d))

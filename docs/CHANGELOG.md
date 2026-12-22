@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22 (Claude, mở file 32-bit integer)
+
+- TIFF và FITS lưu dạng 32-bit integer (DeepSkyStacker) mở đúng độ sáng. Trước đây app chia theo thang 16-bit nên ảnh sáng gấp khoảng
+  65 nghìn lần. Dự án đã tạo từ file như vậy: tạo lại hoặc chạy lại từ bước đầu. File 32-bit số thực và 16-bit không đổi.
+
 ## 2026-12-22 (Claude, Hoàn thiện ảnh DSO: chọn lớp vẫn thấy cả ảnh)
 
 - Bấm lớp Ha, RGB, Nền, Sao không còn làm mất ảnh tổng quan. Nút "Xem: Cả ảnh | Chỉ lớp này" thay ô tích cũ; mặc định Cả ảnh.

@@ -4,10 +4,31 @@ import cv2
 from astropy.io import fits
 
 
+def int32_to_unit(raw):
+    """32-bit integer pixels (DeepSkyStacker's '32-bit integer' files) -> float32 in [0, 1]. Full scale is the whole integer
+    range, unless every value fits 16 bits: then it is 16-bit data in a wider file."""
+    top = 65535.0 if raw.max() <= 65535 else float(np.iinfo(raw.dtype).max)
+    return raw.astype(np.float32) / np.float32(top)
+
+
+def fits_int32_to_float(src, dst):
+    """A 32-bit integer FITS -> a float copy in [0, 1] at `dst`, header kept (WCS, camera). False = other kind, nothing written."""
+    if fits.getheader(src).get('BITPIX') != 32:
+        return False
+    raw, hdr = fits.getdata(src, header=True)
+    for k in ('BZERO', 'BSCALE', 'DATAMIN', 'DATAMAX'):
+        hdr.remove(k, ignore_missing=True)
+    fits.writeto(dst, int32_to_unit(raw), hdr, overwrite=True)
+    return True
+
+
 def load_fits_rgb(path):
     raw = fits.getdata(path)
-    a = raw.astype(np.float32)
-    if np.issubdtype(raw.dtype, np.integer) or a.max() > 2.0:   # 16-bit FITS -> [0, 1]
+    wide = raw.dtype.kind in 'iu' and raw.dtype.itemsize == 4
+    a = int32_to_unit(raw) if wide else raw.astype(np.float32)
+    if wide:
+        pass
+    elif np.issubdtype(raw.dtype, np.integer) or a.max() > 2.0:   # 16-bit FITS -> [0, 1]
         a /= 65535.0
     if a.ndim == 2:
         a = np.stack([a] * 3)
@@ -44,6 +65,8 @@ def read_tiff_any(path):
     if a.ndim == 2:
         a = np.stack([a] * 3, -1)
     a = a[..., :3][..., ::-1]                                  # drop alpha, BGR -> RGB
+    if a.dtype.kind in 'iu' and bits == 32:
+        a = int32_to_unit(a.view(np.uint32) if a.dtype == np.int32 else a)      # some OpenCV versions hand unsigned over as signed
     a = a.astype(np.float32)
     if bits == 8:
         a /= 255.0

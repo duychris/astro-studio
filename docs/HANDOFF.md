@@ -2,6 +2,13 @@
 
 Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Mở file 32-bit integer (Claude, 2026-12-22, nhánh feat/mw-mau-that)
+
+- `imageio.int32_to_unit` chia theo cả thang số nguyên; mọi giá trị ≤ 65535 thì coi là 16-bit. Bước `load` đổi FITS 32-bit integer (ảnh đơn và nhiều
+  stack) sang bản số thực trong thư mục dự án, file gốc chỉ đọc. Không tăng `version`: file loại khác ra y như cũ.
+- VERIFIED: file giả lập TIFF/FITS, số nguyên và số thực, khớp nhau (`wide_files` trong `gate/run_gate.py`); M31 và Orion lệch 0.
+- PENDING: chưa thử file 32-bit integer thật do DSS lưu.
+
 ## Hoàn thiện ảnh DSO: chọn lớp giữ ảnh tổng quan (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
 
 - Mặc định đổi từ xem riêng lớp sang xem cả ảnh; nút "Xem: Cả ảnh | Chỉ lớp này" trong `_p_finish_deep`. Trang Dải Ngân Hà không đổi.

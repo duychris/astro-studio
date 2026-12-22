@@ -138,12 +138,21 @@ def st_load(ctx, p, art):
             out[k] = str(f)
     if out.get('linear') and Path(out['linear']).suffix.lower() not in ('.fit', '.fits', '.fts'):
         out['linear'] = _open_single(ctx, Path(out['linear']), p.get('orient'))
+    from .imageio import fits_int32_to_float
+    for k in ('linear', 'starless'):
+        if out.get(k) and fits_int32_to_float(out[k], ctx.work / f'{k}_float.fits'):
+            ctx.log(f'   {Path(out[k]).name}: 32-bit integer FITS, converted to float')
+            out[k] = str(ctx.work / f'{k}_float.fits')
     if p.get('stacks'):
         files = []
         for g in p['stacks']:
             files += sorted(glob.glob(g if os.path.isabs(g) else str(ctx.root / g)))
         if not files:
             raise FileNotFoundError(f'no stacks match {p["stacks"]}')
+        for i, f in enumerate(files):
+            if fits_int32_to_float(f, ctx.work / f'stack_float_{i + 1:02d}.fits'):
+                ctx.log(f'   {Path(f).name}: 32-bit integer FITS, converted to float')
+                files[i] = str(ctx.work / f'stack_float_{i + 1:02d}.fits')
         out['stacks'] = files
         out['stacks_aligned'] = bool(p.get('aligned', False))
     hdr = {}
