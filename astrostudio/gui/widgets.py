@@ -21,6 +21,7 @@ def to_qimage(rgb):
 class ImageViewer(QWidget):
     """Shows 'after' with an optional 'before' on the left of a draggable vertical split.
     Wheel = zoom about the pointer, drag = pan, double-click = fit. Hold '\\' to see 'before' alone."""
+    hovered = pyqtSignal(object)          # (x, y, r, g, b) on the 8-bit displayed image, or None
 
     def __init__(self):
         super().__init__()
@@ -31,6 +32,7 @@ class ImageViewer(QWidget):
         self.offset = QPointF(0, 0)
         self._drag = None
         self._hold_before = False
+        self._last_pos = None
         self.unit = None
         self.empty_text = tr('Chưa có ảnh')
         self.brand = None         # (QPixmap, name, slogan): start screen, until a project is open
@@ -50,6 +52,11 @@ class ImageViewer(QWidget):
         if not keep_view:
             self.zoom = None
             self.offset = QPointF(0, 0)
+        if after is None:
+            self._last_pos = None
+            self.hovered.emit(None)
+        elif self._last_pos is not None and self.underMouse():
+            self.hovered.emit(self._pixel_at(self._last_pos))
         self.update()
 
     def set_split(self, on):
@@ -131,26 +138,49 @@ class ImageViewer(QWidget):
     def _near_split(self, x):
         return self.show_split and abs(x - self.width() * self.split) < 10
 
+    def _pixel_at(self, pos):
+        if self.after is None or pos is None:
+            return None
+        r, _ = self._geom()
+        if not r.contains(pos):
+            return None
+        src = self.before if (self._hold_before and self.before is not None) else self.after
+        if self.show_split and not self._hold_before and self.before is not None and pos.x() < self.width() * self.split:
+            src = self.before
+        ix = int((pos.x() - r.left()) / max(r.width(), 1e-6) * src.width())
+        iy = int((pos.y() - r.top()) / max(r.height(), 1e-6) * src.height())
+        if not (0 <= ix < src.width() and 0 <= iy < src.height()):
+            return None
+        c = src.pixelColor(ix, iy)
+        return ix, iy, c.red(), c.green(), c.blue()
+
     def mousePressEvent(self, e):
         x = e.position().x()
         self._drag = ('split' if self._near_split(x) else 'pan', e.position())
 
     def mouseMoveEvent(self, e):
-        x = e.position().x()
+        pos = e.position()
+        self._last_pos = pos
+        x = pos.x()
         self.setCursor(Qt.CursorShape.SplitHCursor if self._near_split(x) or (self._drag and self._drag[0] == 'split')
                        else Qt.CursorShape.ArrowCursor)
-        if not self._drag:
-            return
-        kind, start = self._drag
-        if kind == 'split':
-            self.split = min(max(x / max(1, self.width()), 0.02), 0.98)
-        elif self.after is not None:
-            if self.zoom is None:
-                _, s = self._geom()
-                self.zoom = s
-            self.offset += e.position() - start
-            self._drag = (kind, e.position())
-        self.update()
+        if self._drag:
+            kind, start = self._drag
+            if kind == 'split':
+                self.split = min(max(x / max(1, self.width()), 0.02), 0.98)
+            elif self.after is not None:
+                if self.zoom is None:
+                    _, s = self._geom()
+                    self.zoom = s
+                self.offset += pos - start
+                self._drag = (kind, pos)
+            self.update()
+        self.hovered.emit(self._pixel_at(pos))
+
+    def leaveEvent(self, e):
+        self._last_pos = None
+        self.hovered.emit(None)
+        super().leaveEvent(e)
 
     def mouseReleaseEvent(self, _):
         self._drag = None
@@ -172,11 +202,15 @@ class ImageViewer(QWidget):
         W, H = self.width(), self.height()
         self.offset = QPointF(new_tl.x() - (W - self.after.width() * ns) / 2,
                               new_tl.y() - (H - self.after.height() * ns) / 2)
+        self._last_pos = pos
+        self.hovered.emit(self._pixel_at(pos))
         self.update()
 
     def keyPressEvent(self, e):
         if e.key() == Qt.Key.Key_Backslash and not e.isAutoRepeat():
             self._hold_before = True
+            if self._last_pos is not None and self.underMouse():
+                self.hovered.emit(self._pixel_at(self._last_pos))
             self.update()
         else:
             super().keyPressEvent(e)
@@ -184,6 +218,8 @@ class ImageViewer(QWidget):
     def keyReleaseEvent(self, e):
         if e.key() == Qt.Key.Key_Backslash and not e.isAutoRepeat():
             self._hold_before = False
+            if self._last_pos is not None and self.underMouse():
+                self.hovered.emit(self._pixel_at(self._last_pos))
             self.update()
         else:
             super().keyReleaseEvent(e)

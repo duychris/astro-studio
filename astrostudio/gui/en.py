@@ -192,6 +192,10 @@ WINDOW = {
     'Tuyến tính': 'Linear',
     'Thang logarit: dễ thấy vùng mờ và sao yếu': 'Logarithmic scale: easier to see faint regions and dim stars',
     'Thang tuyến tính: đúng tỉ lệ số điểm ảnh': 'Linear scale: proportional to pixel counts',
+    'Toạ độ và giá trị R G B (0–255) của ảnh xem trước 8 bit, không phải ảnh gốc.':
+        'Coordinates and R G B values (0–255) of the 8-bit preview image, not the original file.',
+    'Toạ độ và màu điểm ảnh dưới con trỏ': 'Cursor pixel coordinates and color',
+    '{x}, {y} · R {r} G {g} B {b} (xem trước 8 bit)': '{x}, {y} · R {r} G {g} B {b} (8-bit preview)',
     'Bước tiếp theo': 'Next step',
     'Xoá dự án…': 'Delete project…',
     'Xoá dự án': 'Delete project',

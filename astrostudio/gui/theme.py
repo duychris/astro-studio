@@ -46,6 +46,7 @@ QMainWindow, #stepRail, #pane {{ background: {C['bg.window']}; }}
 #secondary {{ color: {C['label2']}; }}
 #caption {{ color: {C['label3']}; font-size: 11px; }}
 #value {{ color: {C['label2']}; font-size: 12px; }}
+#probe {{ color: {C['label2']}; font-size: 11px; }}
 #banner {{ background: #3A2624; border: 1px solid {C['err']}; border-radius: 8px; padding: 8px 12px; }}
 #bannerText {{ color: {C['err']}; }}
 #banner[mild="true"] {{ background: #332D1E; border-color: {C['warn']}; }}

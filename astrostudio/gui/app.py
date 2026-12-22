@@ -542,6 +542,7 @@ class MainWindow(QMainWindow):
         self.viewer = ImageViewer()
         self.viewer.brand = (QPixmap(LOGO), APP_NAME, SLOGAN)
         self.viewer.setAccessibleDescription(f'{APP_NAME}. {SLOGAN}')
+        self.viewer.hovered.connect(self._set_probe)
         cv.addWidget(self.viewer, 1)
         self.view_bar = self._view_bar()
         cv.addWidget(self.view_bar)
@@ -697,8 +698,13 @@ class MainWindow(QMainWindow):
         h.setContentsMargins(8, 4, 8, 4)
         h.setSpacing(8)
         self.v_caption = label('', 'caption')
-        h.addWidget(self.v_caption)
-        h.addStretch()
+        self.v_caption.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        h.addWidget(self.v_caption, 1)
+        self.v_probe = label('', 'probe')
+        self.v_probe.setToolTip(tr('Toạ độ và giá trị R G B (0–255) của ảnh xem trước 8 bit, không phải ảnh gốc.'))
+        self.v_probe.setAccessibleName(tr('Toạ độ và màu điểm ảnh dưới con trỏ'))
+        self.v_probe.hide()
+        h.addWidget(self.v_probe)
         self.b_split = QPushButton(tr('Trước / sau'))
         self.b_split.setCheckable(True)
         self.b_split.setToolTip(tr('So sánh trước/sau (giữ phím \\ để xem riêng ảnh trước)'))
@@ -738,6 +744,15 @@ class MainWindow(QMainWindow):
         on = i == 0
         self.hist.set_log(on)
         QSettings('AstroStudio', 'AstroStudio').setValue('hist_log', on)
+
+    def _set_probe(self, info):
+        if info is None:
+            self.v_probe.clear()
+            self.v_probe.hide()
+            return
+        x, y, r, g, b = info
+        self.v_probe.setText(tr('{x}, {y} · R {r} G {g} B {b} (xem trước 8 bit)').format(x=x, y=y, r=r, g=g, b=b))
+        self.v_probe.show()
 
     def _sync_view_bars(self):
         has_img = self.viewer.after is not None
@@ -2297,6 +2312,7 @@ class MainWindow(QMainWindow):
             self.viewer.empty_text = caption if img is None else self.viewer.empty_text
             self.viewer.set_images(img, before, keep_view=False)
         self.v_caption.setText(caption)
+        self.v_caption.setToolTip(caption)
         if not hist:
             self.hist.set_image(None)
         elif rgb is not None:
