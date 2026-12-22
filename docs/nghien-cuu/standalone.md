@@ -4,7 +4,7 @@
 
 ## Bản thư mục (bước 1)
 
-- `dist/SkyRadar Astro Studio/`: `python/` (355 MB), `siril/` (305 MB), `app/`, `bundle.json`, file `.cmd` để mở. Có `bundle.json` thì `tools.BUNDLE` khác None.
+- `dist/SkyRadar Astro Studio/`: `python/` (355 MB), `siril/` (305 MB), `app/`, `bundle.json`, `SkyRadar Astro Studio.exe` để mở (app nhỏ, dịch bằng `csc.exe` có sẵn trong Windows, mang icon). Có `bundle.json` thì `tools.BUNDLE` khác None.
 - `python312._pth` khoá đường tìm thư viện: Python của người dùng, `PYTHONPATH`, thư mục hiện hành đều không lọt vào.
 - Siril đi kèm giữ dữ liệu ở `%LOCALAPPDATA%\AstroStudio\siril` (qua `XDG_*`), không đụng Siril người dùng đã cài. Phải mang theo `siril-spcc-database`:
   thiếu nó thì Siril không biết cảm biến nào.
@@ -86,7 +86,7 @@ Bộ cài chưa ký số thì Windows SmartScreen có thể cảnh báo. Với n
 3. **Bỏ `pyscript`.** Chạy Cosmic Clarity (hoặc thứ thay nó) bằng Python của app thay vì venv của Siril, vì venv đó cần mạng và torch.
    Phải khớp gate M31. Chỉ làm khi đã có quyền dùng model.
 4. **Thử trên Windows sạch** (Windows Sandbox cần bản Pro, máy này là Home, nên cần máy khác hoặc máy ảo), rồi gửi 2–3 người.
-5. **Trình cài, ký số, trang tải.** Mở repo hoặc gửi kèm mã nguồn trước khi đưa app cho bất kỳ ai (GPL).
+5. **Trình cài (đã làm 2026-12-22: `setup/build_installer.py`), ký số, trang tải.** Mở repo hoặc gửi kèm mã nguồn trước khi đưa app cho bất kỳ ai (GPL).
 
 Bước 1 và 2 không phụ thuộc câu trả lời về giấy phép.
 

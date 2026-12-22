@@ -25,12 +25,19 @@ Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; l
   bẫy: [standalone.md](nghien-cuu/standalone.md). Phần trong app: `tools.BUNDLE`, `ai_ready`, `siril_env`, `siril_share`; chạy từ repo thì không đổi gì.
 - VERIFIED: 4 NEF D600 chạy trọn từ RAW tới ảnh cuối bằng bản dựng; một TIF chạy bằng bản dựng và bằng repo, ảnh cuối lệch 0; hồ sơ người dùng trống
   không có Gaia: chạy tới hết bước khử nhiễu (cân màu theo sao trong ảnh); `gate/portable.py` đạt; đã xem ảnh chụp trang Chạy (offscreen). `gate/run_gate.py` đạt hết, M31 và Orion lệch 0.
-- PENDING: chưa thử trên máy Windows sạch thật; pano và Milky Way có tiền cảnh chưa chạy bằng bản dựng; chủ dự án chưa dùng thử.
-- **Bước 2 (cùng ngày, CHƯA commit)**: máy chưa có danh mục sao Gaia thì trang Dự án và trang Chạy hiện khối mời tải (1,2 GB, zenodo.org); bấm mới tải,
+- PENDING: chưa thử trên máy Windows sạch thật; chủ dự án chưa dùng thử.
+- **Bước 2 (cùng ngày)**: máy chưa có danh mục sao Gaia thì trang Dự án và trang Chạy hiện khối mời tải (1,2 GB, zenodo.org); bấm mới tải,
   dừng và tải tiếp được, kiểm SHA-256, giải nén xong mới mang tên thật. `downloads.py` (chỉ thư viện chuẩn, thêm `certifi` vào bản dựng), `gui/data.py`.
   Ảnh đã chạy lúc chưa có danh mục: trang Chạy cho "Định vị lại" không cần tên. Nhật ký nói đúng lý do là thiếu danh mục.
   VERIFIED bằng máy chủ giả trên máy (`gate/download_synthetic.py`, `gate/gui_data.py`), và bản dựng nối được tới Zenodo, đọc được một đoạn của tệp thật.
   Chưa tải trọn tệp thật 1,2 GB, chưa thử trên máy sạch.
+- **Icon (cùng ngày)**: `setup/make_icon.py` vẽ `astrostudio/gui/icon.ico`; `app.py` dùng làm icon cửa sổ; `build_portable.py` dịch `.exe` mở app
+  mang icon đó. VERIFIED trên Windows thật: thanh tiêu đề, thanh tác vụ, file .exe.
+- **File setup (cùng ngày)**: chủ dự án chọn `.exe`. `setup/build_installer.py` + `setup/installer/` đóng `dist/` thành
+  `dist/SkyRadar-Astro-Studio-0.2.0-setup.exe` (176 MB, nén mất 10 phút lúc máy bận). Cài cho người dùng hiện tại, không cần quyền quản trị.
+  VERIFIED trên máy này: cài im lặng 85 giây, `gate/portable.py` đạt trên bản đã cài, mở từ menu Start, gỡ sạch, giữ danh mục Gaia. Mới xem ảnh trang đầu của trình cài.
+  PENDING: máy Windows sạch, cài đè bản cũ, chưa ký số (SmartScreen có thể cảnh báo). Gửi người khác thì phải kèm mã nguồn (GPL).
+- Milky Way có tiền cảnh (6 NEF D600) đã chạy trọn từ RAW bằng bản dựng, 340 giây; pano 8 tấm 829 giây; đã xem cả hai ảnh.
 - Tải phổ sao theo vùng trời: chủ dự án bỏ 2026-12-22 ("Thế thì thôi, mất công"), vì D4, D600, A7 không có trong danh sách cảm biến SPCC của Siril.
 - Ổ C chỉ còn khoảng 5-7 GB khi nhiều phiên cùng chạy: dọn dự án thử ngay sau khi xong.
 

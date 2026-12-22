@@ -36,6 +36,7 @@ TOOL_NAMES = {'siril_cli': 'Siril', 'cosmic_clarity_script': tr('Cosmic Clarity 
               'starnet_exe': tr('StarNet2 (dự án cũ)'), 'starnet_weights': tr('Trọng số StarNet (dự án cũ)'),
               'graxpert_exe': tr('GraXpert (dự án cũ)'), 'siril_scripts': tr('Thư mục script của Siril')}
 LOGO = str(Path(__file__).with_name('logo.png'))
+ICON = str(Path(__file__).with_name('icon.ico'))      # drawn by setup/make_icon.py
 STEPS = [tr('Dự án'), tr('Nhập ảnh'), tr('Kiểm tra khung'), tr('Chạy'), tr('Màu & nền'), tr('Hoàn thiện'), tr('Xuất ảnh')]
 PKG_ROOT = Path(__file__).resolve().parents[2]       # folder that holds the astrostudio package
 # typical relative duration of a step on a 24 MP image (first run, before real timings exist)
@@ -3840,7 +3841,7 @@ def main(argv=None, run=False):
     os.environ.setdefault('QT_ENABLE_HIGHDPI_SCALING', '1')
     app = QApplication(argv)
     app.setApplicationName(APP_NAME)
-    app.setWindowIcon(QIcon(LOGO))
+    app.setWindowIcon(QIcon(ICON))
     if sys.platform == 'win32':         # its own taskbar button and icon instead of Python's
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('SkyRadar.AstroStudio')

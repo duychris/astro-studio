@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 (Claude, file setup)
+
+- Có file setup `.exe`: tiếng Việt và tiếng Anh, không cần quyền quản trị, có gỡ cài đặt. Gỡ app thì dự án và danh mục sao vẫn giữ. Chưa ký số.
+
+## 2026-12-22 (Claude, icon app)
+
+- App có icon riêng: vòng vàng và ngôi sao của SkyRadar trên dải Ngân Hà, chủ dự án chọn trong ba hướng. Logo trong app giữ nguyên.
+- Bản standalone mở bằng `SkyRadar Astro Studio.exe` thay file `.cmd`: có icon, không nháy cửa sổ đen.
+
 ## 2026-12-22 (Claude, bản standalone, bước 2)
 
 - Máy chưa có danh mục sao Gaia: app báo ngay ở trang Dự án và cho tải trong app (1,2 GB, một lần). Dừng, mất mạng hay đóng app thì lần sau tải tiếp.

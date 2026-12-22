@@ -19,5 +19,7 @@ Xong thì chạy `python -s -m astrostudio tools`. Đường dẫn khác mặc �
 & "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe" -s gate/portable.py
 ```
 
-Lệnh đầu dựng `dist/SkyRadar Astro Studio/` (661 MB, khoảng 15 giây, không tải gì), lệnh sau kiểm bản đó. Mở app bằng file `.cmd` trong thư mục.
+Lệnh đầu dựng `dist/SkyRadar Astro Studio/` (661 MB, khoảng 15 giây, không tải gì), lệnh sau kiểm bản đó. Mở app bằng `SkyRadar Astro Studio.exe` trong thư mục.
+Đóng thành file setup: `python -s setup/build_installer.py` (cần Inno Setup 6: `winget install JRSoftware.InnoSetup`), mất vài phút tới 10 phút.
+Icon do `setup/make_icon.py` vẽ ra `astrostudio/gui/icon.ico`; chỉ chạy lại khi muốn đổi hình.
 Mỗi lần dựng thay hẳn bản cũ trong `dist/`; script không đụng thư mục nào không phải do nó tạo. Còn thiếu gì: [standalone.md](../docs/nghien-cuu/standalone.md).

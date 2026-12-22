@@ -117,6 +117,31 @@ def git(*a):
     return subprocess.run(['git', *a], cwd=REPO, capture_output=True, text=True, encoding='utf-8').stdout.strip()
 
 
+# What people double-click. A .cmd cannot carry an icon and flashes a black window. The compiler comes with Windows.
+LAUNCHER = r"""using System; using System.Diagnostics; using System.IO; using System.Reflection; using System.Text; using System.Windows.Forms;
+[assembly: AssemblyTitle("SkyRadar Astro Studio")] [assembly: AssemblyProduct("SkyRadar Astro Studio")]
+static class P { [STAThread] static void Main(string[] a) {
+  string d = AppDomain.CurrentDomain.BaseDirectory, py = Path.Combine(d, "python", "pythonw.exe");
+  var s = new StringBuilder("-m astrostudio gui");
+  foreach (string x in a) s.Append(" \"").Append(x.EndsWith("\\") ? x + "\\" : x).Append('"');
+  try { Process.Start(new ProcessStartInfo(py, s.ToString()) { WorkingDirectory = d, UseShellExecute = false }); }
+  catch (Exception e) { MessageBox.Show("Không mở được app. Thư mục có thể bị thiếu file, hãy chép lại cả thư mục.\n\n" + e.Message, "SkyRadar Astro Studio"); } } }
+"""
+
+
+def launcher(exe):
+    csc = Path(os.environ['WINDIR']) / 'Microsoft.NET' / 'Framework64' / 'v4.0.30319' / 'csc.exe'
+    src = exe.with_suffix('.cs')
+    src.write_text(LAUNCHER, encoding='utf-8-sig')
+    try:
+        r = subprocess.run([str(csc), '/nologo', '/target:winexe', '/optimize', f'/win32icon:{REPO / "astrostudio" / "gui" / "icon.ico"}',
+                            '/reference:System.Windows.Forms.dll', f'/out:{exe}', str(src)], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(f'launcher: {r.stdout}{r.stderr}')
+    finally:
+        src.unlink()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=str(REPO / 'dist'))
@@ -162,7 +187,7 @@ def main():
     ver = subprocess.run([str(siril / 'bin' / 'siril-cli.exe'), '--version'], capture_output=True, text=True).stdout.strip()
     (app / 'PACKAGES.txt').write_text('\n'.join([f'Python {sys.version.split()[0]}  PSF-2.0', f'{ver}  GPL-3.0-or-later'] +
                                                 [f'{n} {v}  {lic}' for n, v, lic in rows]) + '\n', encoding='utf-8')
-    (root / f'{NAME}.cmd').write_text('@echo off\nstart "" "%~dp0python\\pythonw.exe" -m astrostudio gui %*\n', encoding='ascii')
+    launcher(root / f'{NAME}.exe')
     (root / 'bundle.json').write_text(json.dumps({'commit': git('rev-parse', 'HEAD'), 'modified': bool(git('status', '--porcelain', 'astrostudio')),
                                                   'built': time.strftime('%Y-%m-%d %H:%M')}, indent=1), encoding='utf-8')
     for d in sorted(root.iterdir()):
