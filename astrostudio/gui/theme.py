@@ -63,7 +63,7 @@ QPushButton#primary:hover {{ background: {C['accent.fill.hover']}; }}
 QPushButton#primary:disabled {{ background: #34385A; color: {C['label2']}; border-color: #34385A; }}
 #segTrack {{ background: {C['bg.viewer']}; border: 1px solid {C['line']}; border-radius: 7px; }}
 QPushButton#seg {{ background: transparent; border: 1px solid transparent; border-radius: 5px;
-                   min-height: 24px; min-width: 0px; padding: 0 8px; color: {C['label2']}; }}
+                   min-height: 26px; min-width: 0px; padding: 0 8px; color: {C['label2']}; }}
 QPushButton#seg:hover:!checked {{ background: #2A2A2A; color: {C['label']}; }}
 QPushButton#seg:checked {{ background: {C['bg.hover']}; border-color: {C['accent']};
                            color: {C['label']}; font-weight: 600; }}

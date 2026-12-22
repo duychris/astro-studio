@@ -78,6 +78,15 @@ Chủ dự án đã đồng ý giao Gemini làm. Làm trong worktree này, nhán
   - Màn `mw_layers` (6 vùng) và Kiểm tra khung `pano_align` mới kiểm trên bản dựng giả lập tối thiểu vì 3 bản sao trong `scratchpad/du-an` dùng `pano_finish` cũ; chưa thử trên dự án `pano_align` thật có ảnh RAW.
   - Chờ Claude rà soát và chủ dự án duyệt trước khi gộp/push hoặc dựng bộ cài.
 
+### Claude rà soát đợt 1 (2026-12-23)
+
+- VERIFIED: đọc hết thay đổi code; `gui_dot1.py` vi/en và `i18n_check.py` đạt sau khi sửa; mở dự án pano kiểu mới thật (`thu-loi-0.3.0/pano_moi`, qua bản liên kết,
+  không ghi vào gốc) ở 1100×680 và 1440×900: mỗi trang một nút xanh, không chữ nào bị cắt. `run_gate.py` đạt trọn ở bản của Gemini, trước hai sửa nhỏ dưới đây.
+- Claude sửa thêm: chữ "Tuyến tính" bị cắt khi đang chọn; hàng nút chọn cao lại bằng cũ (26 px).
+- Còn nhỏ, chưa sửa: ở 1100×680 chú thích dưới ảnh bị cắt cụt, không có dấu "…" (rê chuột thấy đủ).
+- PENDING: bấm tay trên cửa sổ Windows thật; chủ dự án duyệt. Ghép: commit phần dở của `feat/mw-mau-that` trước, rồi
+  `git rebase --onto feat/mw-mau-that 7748510 feat/giao-dien-dot1` (7748510 là ảnh chụp tạm, không được gộp).
+
 ## Góp ý app & bản mẫu giao diện mới (Gemini, 2026-12-23, nhánh feat/mw-mau-that, CHƯA sửa code — chờ Claude duyệt)
 
 - Mục đích: Chủ dự án nhờ góp ý tổng thể app + giao diện và dựng bản mẫu giao diện hiện đại để xem thử; yêu cầu lưu bàn giao cho Claude rà soát và chốt phương án trước khi sửa code thật.
