@@ -16,6 +16,9 @@ Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái 
   Ngoài ra ảnh chỉ có trời mà bước này vẫn nhận 6 % là đất.
 - Đã gộp `main` 74f2498 (sửa lỗi Làm nét) vào nhánh này theo lời chủ dự án ở phiên "Lỗi gì đây?": 0.3.4 ra chung một bản. VERIFIED sau khi gộp: `run_parallel.py` 296/296, có `sharpen_land` 4 mục,
   M31 và Orion lệch 0; `i18n_check` đạt.
+- **Bộ cài 0.3.4 đúng**: `dist/SkyRadar-Astro-Studio-0.3.4-setup.exe` ở worktree `stack-tif`, 242,016,782 byte, dựng từ commit 4d4b73a, SHA-256
+  `dbc29abbf6cd5632ffea1069ee252066b3382d486a6cf831d76a4e1328b6d1d2`. VERIFIED: `gate/portable.py` đạt trên thư mục dựng, mã khớp nguồn. PENDING: chưa cài thử file setup này
+  (file dựng lần đầu, cùng trình cài, thì đã cài đè 0.3.2 được); chờ chủ dự án đồng ý cài lại.
 - Bộ cài 0.3.4 dựng lần đầu (SHA-256 `c28f4bad…f477`) THIẾU bản sửa Làm nét: đừng phát hành. Máy chủ dự án đang cài đúng bản này.
 - Bản sửa này cũng còn nằm chưa commit ở thư mục repo chính (nhánh `feat/timelapse`, cũ hơn `main`): bản đúng là nhánh này, đừng gộp bản kia.
 - `setup/release_notes.json` đã viết cho 0.3.4. Phát hành còn phải chạy `release.py prepare` và `publish`; chủ dự án CHƯA đồng ý.
