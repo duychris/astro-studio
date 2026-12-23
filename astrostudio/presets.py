@@ -145,6 +145,11 @@ def template(kind, **kw):
         if kw.get('clean') is False:             # keep aircraft and satellites
             sp['clean'] = False
         return [{'stage': 'star_trails', 'params': sp}, {'stage': 'trails_finish', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
+    if kind == 'timelapse':                      # timelapse video (RAW or JPG/TIF sequence -> MP4)
+        sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
+        sp.update(fringe=True, even=True)
+        return [{'stage': 'timelapse_prep', 'params': sp}, {'stage': 'timelapse_finish', 'params': {}},
+                {'stage': 'timelapse_export', 'params': {'name': 'timelapse'}}]
     if kind in ('milkyway', 'linear'):
         load = {'linear': kw['linear'], 'meta': kw.get('meta', {}), **_orient([kw['linear']])}
     if kind == 'milkyway':

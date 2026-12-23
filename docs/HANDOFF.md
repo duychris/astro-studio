@@ -2,6 +2,22 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Timelapse (Gemini, 2026-12-23, nhánh `feat/timelapse`, đã commit — CHƯA push/gộp/dựng bộ cài)
+
+- Đã xong đủ 4 tính năng theo lựa chọn của chủ dự án: Timelapse thường + deflicker, vệt sao mọc dần / đuôi sao chổi (chỉ trên bầu trời), Holy Grail (tự bù bước nhảy EXIF + keyframes PCHIP), lia/phóng mượt Ken Burns. Xuất MP4 (H.264 `yuv420p`, `faststart`) qua FFmpeg (`tools.py`, `OPTIONAL`).
+- Mục tiêu thứ 5 `Timelapse` ở trang Nhập ảnh (lưới 2 hàng, hỗ trợ RAW và JPG/TIF; giữ nguyên 0..3). Nút "Tạo Timelapse từ bộ ảnh này…" ở trang Hoàn thiện và Xuất ảnh của dự án Vệt sao tạo dự án song song dùng lại đúng ảnh gốc.
+- File mới: `astrostudio/video.py`, `astrostudio/timelapse.py`, `astrostudio/stages_timelapse.py`, `gate/timelapse_synthetic.py`, `gate/gui_timelapse.py`, `memory/timelapse.md`. Không tăng `version` bước cũ nào.
+- VERIFIED:
+  - `gate/run_parallel.py`: `all passed 226 PASS` (gồm `timelapse_synthetic` 9/9; M31 và Orion lệch `0/65535`).
+  - `gate/i18n_check.py`: `915 window texts, 228 engine texts`, `ok`.
+  - `gate/gui_dot4_import.py` (vi & en): 22/22 `all ok`.
+  - `gate/gui_timelapse.py` (vi & en): `all ok`; đã xem ảnh chụp `1440×900` và `1100×680`, không cắt chữ.
+  - Dữ liệu thật 20 tấm RAW Nikon D4 (`CHI_6699.NEF`–`CHI_6718.NEF`, trong thư mục tạm): `00_timelapse_prep` (114,2 s, 790 sao, đất 31 %, bù lệch màu ống kính R 0,43 px / B 0,15 px, cân màu theo 1.500 sao), `timelapse.mp4` (`1920×1080`, 20 khung, 1,59 MB, 333,9 s), `timelapse_comet.mp4` (`1280×720`, 20 khung, 0,46 MB, 13,6 s từ proxy). Đã xem trực tiếp 4 khung trích ra: trời/Ngân Hà/mây/đèn bản sạch, đuôi sao chổi mượt không nhoè núi hay mây.
+- PENDING / ghi chú:
+  - Tốc độ xuất `1080p` từ RAW gốc 16 MP hiện ~14 s/khung (do giải mã RAW + `lens.apply_colours` Lanczos4 ở full-res trước khi thu nhỏ); có thể tối ưu sau bằng cách thu nhỏ sớm trước `develop_frame` khi xuất `1080p`.
+  - Chưa thử thực tế bộ Holy Grail thật có đổi phơi sáng/ISO (mới kiểm trên số liệu giả), chưa thử bấm tay trên cửa sổ Windows thật, chưa đóng gói kèm FFmpeg trong bộ cài.
+  - Chưa push, chưa gộp `main`, chưa dựng bộ cài.
+
 ## Nút ủng hộ (Claude, 2026-12-23, nhánh `feat/nut-ung-ho`)
 
 - Code xong. `gate/gui_donate.py` (vi, en), `gui_dot3.py` (vi), `i18n_check.py`, `gui_delete.py` đạt; thẻ đã mở trên cửa sổ Windows thật và mã QR đọc lại đúng từ ảnh chụp. Chỉ sửa `gui/`, không đụng engine, nên `run_gate.py` dừng giữa chừng (các mục đã chạy đều đạt).

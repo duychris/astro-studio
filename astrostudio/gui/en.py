@@ -1070,6 +1070,173 @@ WINDOW = {
         'Sliders for: {gname}',
     'Nhóm {gname}':
         '{gname} group',
+    # timelapse
+    'FFmpeg (xuất video timelapse)':
+        'FFmpeg (timelapse video export)',
+    'Chuẩn bị timelapse':
+        'Prepare timelapse',
+    'Xuất video':
+        'Export video',
+    'Biểu đồ độ sáng timelapse':
+        'Timelapse luminance chart',
+    'Chưa có dữ liệu':
+        'No data yet',
+    'Chuỗi ảnh chụp liên tục ghép thành video MP4 mượt':
+        'A continuous sequence of frames turned into a smooth MP4 video',
+    'Thư mục ảnh RAW (hoặc JPG/TIF) chụp liên tục. App tự khử nhấp nháy, hỗ trợ chuyển ngày/đêm (Holy Grail), vệt sao chổi và lia khung hình mượt ra video MP4.':
+        'A folder of continuous RAW (or JPG/TIF) frames. The app deflickers, supports day-to-night transitions (Holy Grail), comet star trails, and smooth pan/zoom to MP4.',
+    'Tự gom các ảnh chụp liên tục kể cả khi phơi sáng/ISO đổi dần (Holy Grail). Dark và flat có thì dùng, không bắt buộc.':
+        'Automatically groups continuous frames even as exposure/ISO changes (Holy Grail). Darks and flats are used if present, but optional.',
+    'Chuỗi ảnh JPG/TIF: {n} tấm.':
+        'JPG/TIF sequence: {n} frames.',
+    'Ảnh đầu tiên: {p0}':
+        'First frame: {p0}',
+    'Timelapse cần ít nhất 5 ảnh chụp liên tục.':
+        'Timelapse needs at least 5 continuous frames.',
+    'Timelapse thường':
+        'Standard timelapse',
+    'Mỗi khung giữ nguyên sao thành điểm tròn, trôi mượt theo thời gian.':
+        'Each frame keeps crisp round stars gliding smoothly over time.',
+    'Vệt sao mọc dần':
+        'Growing star trails',
+    'Các ngôi sao vẽ thành vệt dài dần từ khung đầu tới khung cuối. Mặt đất giữ nguyên.':
+        'Stars draw lengthening trails from the first frame to the last. The land stays sharp.',
+    'Đuôi sao chổi':
+        'Comet star trails',
+    'Mỗi ngôi sao kéo theo một vệt ngắn mờ dần phía sau. Mặt đất giữ nguyên.':
+        'Each star leaves a short fading tail behind it. The land stays sharp.',
+    'Chuyển động':
+        'Motion',
+    'Độ dài đuôi sao':
+        'Trail length',
+    'Số khung hình của đuôi sao chổi':
+        'Tail length in frames',
+    'Độ sáng vệt sao':
+        'Trail brightness',
+    'Mờ dần vệt cũ':
+        'Fade old trails',
+    'Chỉ cho kiểu mọc dần: kéo phải để vệt cũ phai bớt':
+        'Growing mode only: move right so older trails fade softly',
+    'Phóng to / thu nhỏ':
+        'Zoom',
+    'Phải: phóng dần vào · Trái: thu dần ra':
+        'Right: slow zoom in · Left: slow zoom out',
+    'Lia ngang':
+        'Pan horizontal',
+    'Phải: lia sang phải · Trái: lia sang trái':
+        'Right: pan right · Left: pan left',
+    'Lia dọc':
+        'Pan vertical',
+    'Phải: lia xuống · Trái: lia lên':
+        'Right: pan down · Left: pan up',
+    'Độ mượt tăng tốc':
+        'Easing',
+    '0: đều tay · 100: bắt đầu và kết thúc chậm dần':
+        '0: constant speed · 100: ease in and out',
+    'Nhấp nháy':
+        'Deflicker',
+    'Khử nhấp nháy':
+        'Deflicker strength',
+    'Làm phẳng dao động sáng giữa các khung liên tiếp':
+        'Smooths brightness flicker between consecutive frames',
+    'Độ mượt đường sáng':
+        'Smoothing',
+    'Càng cao càng mượt, càng ít bám dao động nhanh':
+        'Higher is smoother and tracks slower changes only',
+    'Khử bước nhảy sáng':
+        'Holy Grail leveling',
+    'Tự cân các bước đổi phơi sáng / ISO (Holy Grail)':
+        'Levels exposure / ISO jumps automatically (Holy Grail)',
+    'Ổn định cân trắng':
+        'White balance deflicker',
+    'Giảm nhấp nháy màu bầu trời giữa các khung':
+        'Reduces sky color flicker between frames',
+    'Trái hết: trời đen trắng':
+        'Far left: black-and-white sky',
+    'Độ bão hoà bầu trời':
+        'Sky saturation',
+    'Động':
+        'Motion',
+    'Nhấp':
+        'Flicker',
+    'Kiểu timelapse':
+        'Timelapse mode',
+    'Tạo Timelapse từ bộ ảnh này…':
+        'Create Timelapse from these frames…',
+    'Tạo dự án timelapse mới dùng lại đúng bộ ảnh gốc của dự án vệt sao này.':
+        'Creates a new timelapse project reusing the exact source frames of this star trail project.',
+    'Chọn nơi lưu dự án Timelapse':
+        'Choose folder for Timelapse project',
+    'Phát hiện bộ ảnh có thay đổi phơi sáng / ISO (Holy Grail). Kéo "Khử bước nhảy sáng" để cân mượt.':
+        'Exposure / ISO changes detected (Holy Grail). Raise "Holy Grail leveling" to smooth the steps.',
+    '▶ Phát':
+        '▶ Play',
+    '⏸ Dừng':
+        '⏸ Pause',
+    'Phát / tạm dừng xem trước chuỗi khung timelapse':
+        'Play / pause timelapse preview',
+    'Vị trí khung timelapse':
+        'Timelapse frame position',
+    'Mốc chỉnh màu trước':
+        'Previous color keyframe',
+    '+ Mốc':
+        '+ Key',
+    'Xoá mốc':
+        'Remove key',
+    'Lưu các thanh màu hiện tại làm mốc Holy Grail tại khung này':
+        'Save current color sliders as a Holy Grail keyframe at this frame',
+    'Mốc chỉnh màu tiếp theo':
+        'Next color keyframe',
+    '{n} mốc':
+        '{n} keys',
+    'Khung {i}/{n}':
+        'Frame {i}/{n}',
+    '720p (xem nhanh)':
+        '720p (fast)',
+    '16:9 (lấp đầy)':
+        '16:9 (fill)',
+    'Giữ tỉ lệ ảnh gốc':
+        'Original aspect ratio',
+    'Cao':
+        'High',
+    'Chuẩn':
+        'Normal',
+    'Nhẹ':
+        'Web / small',
+    'Độ phân giải:':
+        'Resolution:',
+    'Độ phân giải video':
+        'Video resolution',
+    'Tỉ lệ khung:':
+        'Aspect ratio:',
+    'Tỉ lệ khung video':
+        'Video aspect ratio',
+    'Tốc độ khung:':
+        'Frame rate:',
+    'Tốc độ khung hình':
+        'Frame rate',
+    'Chất lượng:':
+        'Quality:',
+    'Chất lượng nén video':
+        'Video compression quality',
+    'Giữ chuỗi ảnh đã chỉnh':
+        'Keep graded image sequence',
+    'Lưu thêm từng khung hình JPG đã chỉnh trong thư mục con để dựng lại bằng phần mềm khác.':
+        'Also saves each graded JPG frame in a subfolder for other video editors.',
+    'Chưa tìm thấy FFmpeg trên máy: cần cài FFmpeg để xuất file MP4.':
+        'FFmpeg was not found on this computer: install FFmpeg to export MP4 video.',
+    'Mở video':
+        'Open video',
+    'Ước tính dung lượng sẽ hiện sau khi chuẩn bị timelapse.':
+        'Estimated size appears after the timelapse is prepared.',
+    '{w}×{h} · {n} khung · khoảng {dur:.1f} giây · ước tính {sz}':
+        '{w}×{h} · {n} frames · about {dur:.1f} s · est. {sz}',
+    'Xuất video MP4 (H.264) sẵn sàng chia sẻ, có thể giữ thêm chuỗi ảnh đã chỉnh.':
+        'Exports a shareable MP4 (H.264) video, optionally keeping the graded image sequence.',
+    'Xem trước video':
+        'Video preview',
+    'Chưa xuất video':
+        'No video exported yet',
 }
 
 ENGINE = {
@@ -1390,4 +1557,43 @@ ENGINE = {
         '   ! file already exists in destination folder, renamed to {base} to avoid overwriting',
     'không ghi được tệp {dst}':
         'could not write file {dst}',
+    # timelapse & video
+    'chưa tìm thấy FFmpeg để xuất video MP4: cài FFmpeg hoặc chỉ đường dẫn trong cấu hình công cụ':
+        'FFmpeg was not found for MP4 video export: install FFmpeg or set its path in the tool config',
+    'FFmpeg dừng bất ngờ: {p0}':
+        'FFmpeg stopped unexpectedly: {p0}',
+    'FFmpeg xuất video thất bại (mã {code}): {p1}':
+        'FFmpeg video export failed (code {code}): {p1}',
+    'không ghi được proxy {path}':
+        'could not write proxy {path}',
+    'không đọc được proxy {path}':
+        'could not read proxy {path}',
+    'không đọc được ảnh {p0}':
+        'could not read image {p0}',
+    'không ghi được {path}':
+        'could not write {path}',
+    'timelapse cần ít nhất 5 ảnh chụp liên tục':
+        'timelapse needs at least 5 continuous frames',
+    '   ! bộ ảnh lẫn RAW và ảnh thường: chỉ dùng {p0} file RAW':
+        '   ! mixed RAW and standard images: using {p0} RAW files only',
+    '   {p0}: {n} tấm trong {minutes:.0f} phút, nghỉ khoảng {pause:.1f} giây giữa hai tấm':
+        '   {p0}: {n} frames in {minutes:.0f} minutes, about {pause:.1f} s pause between frames',
+    '   ! {p0} chỗ máy ngừng chụp lâu hơn (lâu nhất {p1:.0f} giây)':
+        '   ! camera paused longer in {p0} places (longest {p1:.0f} s)',
+    '   phát hiện thay đổi phơi sáng / ISO (Holy Grail): bật Khử bước nhảy ở trang Hoàn thiện để làm mượt':
+        '   exposure / ISO changes detected (Holy Grail): raise Holy Grail leveling on the Finish page to smooth them',
+    'đọc ảnh RAW {p0}/{n}':
+        'reading RAW frame {p0}/{n}',
+    'chuẩn hoá màu {p0}/{n}':
+        'calibrating color {p0}/{n}',
+    'đọc ảnh {p0}/{n}':
+        'reading image {p0}/{n}',
+    'đo độ sáng {p0}/{n}':
+        'measuring brightness {p0}/{n}',
+    'sẵn sàng':
+        'ready',
+    '   xuất video {out_w}×{out_h}, {fps} fps, {n} khung ({p3:.1f}s) -> {p4}':
+        '   exporting video {out_w}×{out_h}, {fps} fps, {n} frames ({p3:.1f}s) -> {p4}',
+    'xuất video {p0}/{n}':
+        'exporting video {p0}/{n}',
 }

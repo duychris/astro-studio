@@ -53,6 +53,7 @@ def main(argv=None):
     n.add_argument('--camera', nargs='*', metavar='LIGHTS', help='camera RAW lights: folders and/or files (main path)')
     n.add_argument('--pano', nargs='*', metavar='LIGHTS', help='RAW frames of a Milky Way panorama from a fixed tripod')
     n.add_argument('--trails', nargs='*', metavar='LIGHTS', help='RAW frames shot in a row from a fixed tripod: star trails')
+    n.add_argument('--timelapse', nargs='*', metavar='LIGHTS', help='RAW or JPG/TIF sequence -> MP4 timelapse video')
     n.add_argument('--darks', nargs='*')
     n.add_argument('--flats', nargs='*')
     n.add_argument('--bias', nargs='*')
@@ -124,6 +125,8 @@ def main(argv=None):
                                   bge=a.bge, preset=a.preset, flatten=a.flatten, mosaic=a.mosaic)
         elif a.trails:
             pl = presets.template('trails', lights=a.trails, darks=a.darks, flats=a.flats, pixelsize=a.pixelsize, focal=a.focal)
+        elif a.timelapse:
+            pl = presets.template('timelapse', lights=a.timelapse, darks=a.darks, flats=a.flats, pixelsize=a.pixelsize, focal=a.focal)
         elif a.pano:
             pl = presets.template('pano', lights=a.pano, pixelsize=a.pixelsize)
         elif a.milkyway:
@@ -146,7 +149,7 @@ def main(argv=None):
             if info and scan.needs_flatten(info):
                 presets.set_flatten(pl, True)
         else:
-            ap.error('give --camera, --pano, --trails, --milkyway, --dwarf, --stacks, --linear or --pipeline')
+            ap.error('give --camera, --pano, --trails, --timelapse, --milkyway, --dwarf, --stacks, --linear or --pipeline')
         if a.flatten is not None:
             presets.set_flatten(pl, a.flatten)
         p = Project.create(a.dir, name, pl, overwrite=a.force)
@@ -173,7 +176,7 @@ def main(argv=None):
         print('ok; stages from', a.stage, 'will re-run')
         return 0
     if a.cmd == 'finish':
-        st = next(x['stage'] for x in p.data['pipeline'] if x['stage'] in ('finish', 'pano_finish', 'mw_finish', 'mw_layers', 'trails_finish'))
+        st = next(x['stage'] for x in p.data['pipeline'] if x['stage'] in ('finish', 'pano_finish', 'mw_finish', 'mw_layers', 'trails_finish', 'timelapse_finish'))
         for k, v in _kv(a.pairs).items():
             p.set_param(st, k, v)
         return 0 if p.run(start=st) else 1

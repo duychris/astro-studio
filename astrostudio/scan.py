@@ -147,6 +147,7 @@ def stacked_fits(folder, limit=400):
 
 
 TIFF_EXT = ('.tif', '.tiff')
+IMAGE_EXT = ('.jpg', '.jpeg', '.tif', '.tiff')
 OPEN_EXT = FITS_EXT + TIFF_EXT + camera.RAW_EXT        # what 'Mở ảnh' takes
 
 
@@ -335,7 +336,67 @@ def scan(folder):
         every = [f for g in groups if g['role'] == 'light' for f in g['files']]
         return {**base, 'kind': 'camera', 'groups': groups, 'target': guess_target(lights + [str(folder)]),
                 'stacks': stacks, 'pano': is_pano(every)}
+    imgs = scan_images(folder)
+    if imgs:
+        return {**base, 'kind': 'images', 'groups': imgs}
     return {**base, 'kind': 'none', 'stacks': stacks}
+
+
+def scan_images(folder, least=5):
+    """JPG/TIF sequence folder for timelapse when no RAW frames are present."""
+    folder = Path(folder)
+    files = sorted(f for f in folder.iterdir() if f.is_file() and f.suffix.lower() in IMAGE_EXT)
+    if len(files) < least:
+        return []
+    from . import timelapse
+    ex0 = timelapse.read_exif_any(files[0])
+    return [{'folder': str(folder), 'role': 'light', 'camera': ex0.get('camera', ''), 'exp': float(ex0.get('exposure') or 0),
+             'iso': int(ex0.get('iso') or 0), 'focal': ex0.get('focal'), 'files': [str(f) for f in files], 'n': len(files),
+             'date': ex0.get('date', '')}]
+
+
+def timelapse_runs(files, least=5):
+    """Group continuous timelapse frames allowing gradual exposure/ISO changes (Holy Grail).
+    Splits only on long pauses or camera/focal changes."""
+    from datetime import datetime
+    import numpy as np
+    from . import timelapse
+    rows = []
+    for f in files:
+        e = timelapse.read_exif_any(f)
+        try:
+            t = datetime.strptime(e['date'], '%Y:%m:%d %H:%M:%S').timestamp()
+        except (KeyError, ValueError):
+            t = Path(f).stat().st_mtime
+        rows.append((t, Path(f).name, str(f), float(e.get('exposure') or 0), e.get('camera', ''), e.get('focal')))
+    rows.sort()
+    if not rows:
+        return []
+    gaps = [b[0] - a[0] - a[3] for a, b in zip(rows, rows[1:]) if a[4] == b[4] and a[5] == b[5]]
+    usual = float(np.median(gaps)) if gaps else 0.0
+    limit = max(usual + 15.0, 45.0)
+    runs = []
+    for i, r in enumerate(rows):
+        same_cam = i > 0 and r[4] == rows[i - 1][4] and r[5] == rows[i - 1][5]
+        gap = (r[0] - rows[i - 1][0] - rows[i - 1][3]) if i > 0 else 0.0
+        if i and same_cam and gap <= limit:
+            runs[-1].append(r)
+        else:
+            runs.append([r])
+    out = [{'files': [r[2] for r in x], 'start': datetime.fromtimestamp(x[0][0]), 'end': datetime.fromtimestamp(x[-1][0]),
+            'exp': x[0][3], 'focal': x[0][5]} for x in runs if len(x) >= least]
+    return sorted(out, key=lambda x: -len(x['files']))
+
+
+def estimate_timelapse(files):
+    """Rough disk and time needs for a timelapse sequence."""
+    n = len(files)
+    raw = sum(Path(f).stat().st_size for f in files)
+    is_raw = any(Path(f).suffix.lower() in camera.RAW_EXT for f in files[:3])
+    per_proxy = 2.0e6
+    peak = (n * per_proxy + (raw / max(n, 1)) * 16 * 6) / 1e9 if is_raw else (n * per_proxy * 1.2) / 1e9
+    minutes = (raw / 1e9 * 2.8 + 0.8) if is_raw else (n * 0.03 + 0.3)
+    return {'frames': n, 'input_gb': raw / 1e9, 'peak_gb': max(peak, 0.3), 'minutes': minutes}
 
 
 def estimate_pano(files):

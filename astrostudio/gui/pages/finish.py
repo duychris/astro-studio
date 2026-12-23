@@ -9,14 +9,14 @@ from PyQt6.QtGui import QFont, QFontMetrics
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QPushButton, QScrollArea, QSizePolicy,
                              QStackedWidget, QVBoxLayout, QWidget)
 
-from ... import cleanlook, milkyway, mwlayers, nightscape, presets, trails
+from ... import cleanlook, milkyway, mwlayers, nightscape, presets, timelapse, trails
 from ...post import crop_box
 from ...project import Project
 from .. import i18n, theme
 from ..common import PreviewThread, _plain_error, label, load_qimage, page, seg, steady, with_banner
 from ..i18n import tr
 from ..theme import C
-from ..widgets import HueBands, SliderRow, to_qimage
+from ..widgets import DeflickerPlot, HueBands, SliderRow, to_qimage
 
 # ------------------------------------------------------------------ finish slider model
 # One rule for all of them: right is brighter or more, and 0 in the middle leaves the picture as it is. Values with no
@@ -185,6 +185,34 @@ LAND = {'pano_finish': (PANO_SLIDERS, nightscape.DEFAULTS, ('linear', 'sky_mask'
                       ('linear', 'starless', 'sky_mask', 'sky_info')),
         'mw_layers': (REGION_SLIDERS, mwlayers.DEFAULTS, ('linear', 'starless', 'sky_mask', 'sky_info')),
         'trails_finish': (TRAIL_SLIDERS, trails.DEFAULTS, ('linear', 'trail', 'light', 'when', 'sky_mask'))}
+# timelapse ('timelapse_finish'): keys and defaults of timelapse.py
+TL_TRAIL_MODES = [('none', tr('Timelapse thường'), tr('Mỗi khung giữ nguyên sao thành điểm tròn, trôi mượt theo thời gian.')),
+                  ('grow', tr('Vệt sao mọc dần'), tr('Các ngôi sao vẽ thành vệt dài dần từ khung đầu tới khung cuối. Mặt đất giữ nguyên.')),
+                  ('comet', tr('Đuôi sao chổi'), tr('Mỗi ngôi sao kéo theo một vệt ngắn mờ dần phía sau. Mặt đất giữ nguyên.'))]
+TIMELAPSE_SLIDERS = [
+    (tr('Chuyển động'), [('trail_len', tr('Độ dài đuôi sao'), 3.0, 120.0, 0, tr('Số khung hình của đuôi sao chổi'), (1, 0), ''),
+                         ('trail_ev', tr('Độ sáng vệt sao'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                         ('trail_fade', tr('Mờ dần vệt cũ'), 0.0, 1.0, 0, tr('Chỉ cho kiểu mọc dần: kéo phải để vệt cũ phai bớt'), PCT, ''),
+                         ('kb_zoom', tr('Phóng to / thu nhỏ'), -0.5, 0.8, 0, tr('Phải: phóng dần vào · Trái: thu dần ra'), PCT, ''),
+                         ('kb_pan_x', tr('Lia ngang'), -1.0, 1.0, 0, tr('Phải: lia sang phải · Trái: lia sang trái'), PCT, ''),
+                         ('kb_pan_y', tr('Lia dọc'), -1.0, 1.0, 0, tr('Phải: lia xuống · Trái: lia lên'), PCT, ''),
+                         ('kb_ease', tr('Độ mượt tăng tốc'), 0.0, 1.0, 0, tr('0: đều tay · 100: bắt đầu và kết thúc chậm dần'), PCT, '')]),
+    (tr('Nhấp nháy'), [('deflicker', tr('Khử nhấp nháy'), 0.0, 1.0, 0, tr('Làm phẳng dao động sáng giữa các khung liên tiếp'), PCT, ''),
+                       ('deflicker_smooth', tr('Độ mượt đường sáng'), 0.0, 1.0, 0, tr('Càng cao càng mượt, càng ít bám dao động nhanh'), PCT, ''),
+                       ('holy_grail', tr('Khử bước nhảy sáng'), 0.0, 1.0, 0, tr('Tự cân các bước đổi phơi sáng / ISO (Holy Grail)'), PCT, ''),
+                       ('deflicker_wb', tr('Ổn định cân trắng'), 0.0, 1.0, 0, tr('Giảm nhấp nháy màu bầu trời giữa các khung'), PCT, '')]),
+    (tr('Ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                 *PANO_SLIDERS[2][1]]),
+    (tr('Trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                  ('sky_sat', tr('Độ bão hoà bầu trời'), -1.0, 1.0, 0, tr('Trái hết: trời đen trắng'), PCT, 'Saturation'),
+                  ('sky_temp', tr('Nhiệt độ màu trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+                  ('sky_tint', tr('Lục – hồng trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint')]),
+    (tr('Đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
+                 ('ground_sat', tr('Độ bão hoà mặt đất'), -1.0, 1.0, 0, tr('Trái hết: mặt đất đen trắng'), PCT, 'Saturation'),
+                 ('ground_temp', tr('Nhiệt độ màu đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+                 ('ground_tint', tr('Lục – hồng đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint')])]
+TIMELAPSE_GROUPS = [tr('Động'), tr('Nhấp'), tr('Ảnh'), tr('Trời'), tr('Đất')]
+LAND['timelapse_finish'] = (TIMELAPSE_SLIDERS, timelapse.DEFAULTS, ('timelapse_meta', 'sky_mask'))
 PRESETS = ('nebula', 'galaxy', 'clean')          # what a saved project may name; new ones always get presets.DEFAULT
 UI_ONLY = ('cool', 'halo', 'flatten', 'hsl_h', 'hsl_s', 'hsl_l')
 
@@ -263,7 +291,7 @@ class FinishPageMixin:
 
     def _p_finish_land(self, stage):
         """-> the page and the parts of it that change"""
-        q = SimpleNamespace(rows={}, style=None, look=None)
+        q = SimpleNamespace(rows={}, style=None, look=None, tl_mode=None, df_plot=None, hg_note=None)
         sc, v = page(tr('Hoàn thiện'))
         if stage == 'trails_finish':
             v.addWidget(label(tr('Kiểu vệt'), 'headline'))
@@ -277,6 +305,21 @@ class FinishPageMixin:
             v.addWidget(q.look)
             q.look_hint = label('', 'caption', wrap=True)
             v.addWidget(q.look_hint)
+            b_tl = QPushButton(tr('Tạo Timelapse từ bộ ảnh này…'))
+            b_tl.setToolTip(tr('Tạo dự án timelapse mới dùng lại đúng bộ ảnh gốc của dự án vệt sao này.'))
+            b_tl.clicked.connect(self.create_timelapse_from_trails)
+            v.addWidget(b_tl, 0, Qt.AlignmentFlag.AlignLeft)
+        if stage == 'timelapse_finish':
+            v.addWidget(label(tr('Kiểu timelapse'), 'headline'))
+            q.tl_mode = QComboBox()
+            q.tl_mode.setAccessibleName(tr('Kiểu timelapse'))
+            for val, name, tip in TL_TRAIL_MODES:
+                q.tl_mode.addItem(name, val)
+                q.tl_mode.setItemData(q.tl_mode.count() - 1, tip, Qt.ItemDataRole.ToolTipRole)
+            q.tl_mode.activated.connect(self._set_tl_mode)
+            v.addWidget(q.tl_mode)
+            q.look_hint = label('', 'caption', wrap=True)
+            v.addWidget(q.look_hint)
         if stage == 'mw_finish':
             v.addWidget(label(tr('Kiểu ảnh'), 'headline'))
             box, q.style = seg([x[1] for x in MW_STYLES])
@@ -288,6 +331,7 @@ class FinishPageMixin:
             v.addWidget(q.style_hint)
         regions = stage == 'mw_layers'
         trails_tabs = stage == 'trails_finish'
+        tl_tabs = stage == 'timelapse_finish'
         v.addWidget(label(tr('Vùng chỉnh') if regions else tr('Xem'), 'headline'))
         box, q.view = seg([x[0] for x in REGION_VIEWS] if regions else [tr('Ảnh'), tr('Đường chân trời')])
         q.solo, q.group, q.groups, q.hues = None, None, [], {}
@@ -303,17 +347,19 @@ class FinishPageMixin:
             q.view.buttons()[1].setToolTip(tr('Vẽ ranh giới app dùng để tách trời và đất'))
         q.view.idClicked.connect(self._set_view)
         v.addWidget(box)
-        if trails_tabs:
+        if trails_tabs or tl_tabs:
+            tab_names = TIMELAPSE_GROUPS if tl_tabs else TRAIL_GROUPS
+            tab_sliders = TIMELAPSE_SLIDERS if tl_tabs else TRAIL_SLIDERS
             v.addWidget(label(tr('Nhóm'), 'headline'))
-            gbox, q.group = seg(TRAIL_GROUPS)
+            gbox, q.group = seg(tab_names)
             fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
-            for b, (gname, _) in zip(q.group.buttons(), TRAIL_SLIDERS):
+            for b, (gname, _) in zip(q.group.buttons(), tab_sliders):
                 b.setToolTip(tr('Các thanh của nhóm: {gname}').format(gname=gname))
                 b.setAccessibleName(tr('Nhóm {gname}').format(gname=gname))
                 b.setStyleSheet('padding: 0 5px;')
                 b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
                 gbox.layout().setStretchFactor(b, fm.horizontalAdvance(b.text() + ' •') + 14)
-            q.group.idClicked.connect(lambda _: self._show_trail_group(q))
+            q.group.idClicked.connect(lambda _: self._show_tl_group(q) if tl_tabs else self._show_trail_group(q))
             v.addWidget(gbox)
         if regions:
             q.solo = QCheckBox(tr('Làm tối các vùng khác'))
@@ -326,7 +372,16 @@ class FinishPageMixin:
         for gname, rows in sliders:
             head = label(gname, 'headline')
             v.addWidget(head)
-            q.groups.append((head, [x[0] for x in rows]))
+            extra_w = []
+            if tl_tabs and gname == tr('Nhấp nháy'):
+                q.df_plot = DeflickerPlot()
+                v.addWidget(q.df_plot)
+                q.hg_note = label(tr('Phát hiện bộ ảnh có thay đổi phơi sáng / ISO (Holy Grail). Kéo "Khử bước nhảy sáng" để cân mượt.'),
+                                  'caption', wrap=True)
+                q.hg_note.hide()
+                v.addWidget(q.hg_note)
+                extra_w = [q.df_plot, q.hg_note]
+            q.groups.append((head, [x[0] for x in rows], extra_w))
             for key, lab, lo, hi, dec, hint, show, en in rows:
                 if regions and key in mwlayers.HUE_SLIDERS:
                     q.hues[key] = HueBands(HUE_BANDS)
@@ -345,23 +400,47 @@ class FinishPageMixin:
             self._show_region(q)
         elif trails_tabs:
             self._show_trail_group(q)
+        elif tl_tabs:
+            self._show_tl_group(q)
         return q
+
+    def _show_tl_group(self, q):
+        i = max(0, q.group.checkedId())
+        for k, (head, keys, extra_w) in enumerate(q.groups):
+            head.setVisible(k == i)
+            for key in keys:
+                q.rows[key].setVisible(k == i)
+            for ew in extra_w:
+                if ew is q.hg_note:
+                    ew.setVisible(k == i and bool(getattr(self, '_tl_has_hg', False)))
+                else:
+                    ew.setVisible(k == i)
+        mode = self.ui_vals.get('trail_mode', 'none') if self._land() == 'timelapse_finish' else 'none'
+        if 'trail_len' in q.rows:
+            q.rows['trail_len'].setEnabled(mode == 'comet')
+            q.rows['trail_ev'].setEnabled(mode != 'none')
+            q.rows['trail_fade'].setEnabled(mode == 'grow')
+        for b, name, (_, keys, _) in zip(q.group.buttons(), TIMELAPSE_GROUPS, q.groups):
+            on = any(not q.rows[x].is_default() for x in keys)
+            if name == TIMELAPSE_GROUPS[0] and mode != 'none':
+                on = True
+            b.setText(f'{name} •' if on else name)
 
     def _show_trail_group(self, q):
         """only the sliders of the chosen star-trail group; a dot on every group that has been adjusted"""
         i = max(0, q.group.checkedId())
-        for k, (head, keys) in enumerate(q.groups):
+        for k, (head, keys, _) in enumerate(q.groups):
             head.setVisible(k == i)
             for key in keys:
                 q.rows[key].setVisible(k == i)
-        for b, name, (_, keys) in zip(q.group.buttons(), TRAIL_GROUPS, q.groups):
+        for b, name, (_, keys, _) in zip(q.group.buttons(), TRAIL_GROUPS, q.groups):
             b.setText(f'{name} •' if any(not q.rows[x].is_default() for x in keys) else name)
 
     def _show_region(self, q):
         """only the sliders of the chosen region; a dot on every region that has been adjusted"""
         i = max(0, q.view.checkedId())
         off = {f'{base}_{n}' if n else base for base, b in q.hues.items() for n, *_ in HUE_BANDS if n != b.current}
-        for k, (head, keys) in enumerate(q.groups):
+        for k, (head, keys, _) in enumerate(q.groups):
             head.setVisible(k == i)
             for key in keys:                     # set once: a row shown and hidden again squeezes the others for a moment
                 q.rows[key].setVisible(k == i and key not in off)
@@ -372,7 +451,7 @@ class FinishPageMixin:
         q.solo.setVisible(i > 0)
         prev = self.preview.prev if getattr(self, 'preview', None) else None
         q.note.setVisible(REGION_VIEWS[i][1] == 'ha' and not getattr(prev, 'has_ha', True))
-        for b, (name, _), (_, keys) in zip(q.view.buttons(), REGION_VIEWS, q.groups):
+        for b, (name, _), (_, keys, _) in zip(q.view.buttons(), REGION_VIEWS, q.groups):
             b.setText(f'{name} •' if any(not q.rows[x].is_default() for x in keys) else name)
 
     def _land_view(self):
@@ -385,12 +464,22 @@ class FinishPageMixin:
         stage = self._land()
         q, defaults = self.land[stage], LAND[stage][1]
         self.ui_vals = {**defaults, **{k: x for k, x in p.items() if k in defaults}}
+        if stage == 'timelapse_finish' and p.get('keyframes'):
+            self.ui_vals['keyframes'] = timelapse.clean_keyframes(p.get('keyframes'))
         for k, w in q.rows.items():
             w.set_value(self.ui_vals[k])
         if q.solo:
             self._show_region(q)
         if q.group:
-            self._show_trail_group(q)
+            if stage == 'timelapse_finish':
+                self._show_tl_group(q)
+            else:
+                self._show_trail_group(q)
+        if q.tl_mode:
+            mode = self.ui_vals.get('trail_mode', 'none')
+            idx = q.tl_mode.findData(mode)
+            q.tl_mode.setCurrentIndex(idx if idx >= 0 else 0)
+            q.look_hint.setText(TL_TRAIL_MODES[idx][2] if idx >= 0 else '')
         if q.look:
             self._show_look(q)
         if q.style:
@@ -398,6 +487,17 @@ class FinishPageMixin:
             q.style.button(i).setChecked(True)
             q.style_hint.setText(MW_STYLES[i][2] + ('' if MW_STYLES[i][0] == 'natural' else
                                                    tr(' Màu trời là màu của kiểu ảnh, không phải màu máy ghi được.')))
+
+    def _set_tl_mode(self, i):
+        q = self.land['timelapse_finish']
+        val = q.tl_mode.itemData(i) or 'none'
+        if self._mine() and self.ui_vals.get('trail_mode', 'none') != val:
+            self._before_edit('trail_mode')
+            self.ui_vals['trail_mode'] = val
+            q.look_hint.setText(TL_TRAIL_MODES[i][2])
+            self._show_tl_group(q)
+            self._finish_busy()
+            self._debounce.start()
 
     def _show_look(self, q):
         name = trails.style_of(self.ui_vals)
@@ -583,8 +683,24 @@ class FinishPageMixin:
         """the slider values as they are stored in the project: only what differs from the preset"""
         if self._land():
             base = LAND[self._land()][1]
-            return {**({'style': self.ui_vals['style']} if 'style' in base else {}),
-                    **{k: round(x, 4) for k, x in self.ui_vals.items() if k != 'style' and abs(x - base[k]) > 1e-9}}
+            out = {}
+            if 'style' in base:
+                out['style'] = self.ui_vals['style']
+            for k, x in self.ui_vals.items():
+                if k in ('style', '_frame', 'keyframes'):
+                    continue
+                if k not in base:
+                    continue
+                if isinstance(base[k], str):
+                    if x != base[k]:
+                        out[k] = x
+                elif abs(float(x) - float(base[k])) > 1e-9:
+                    out[k] = round(float(x), 4)
+            if self._land() == 'timelapse_finish':
+                kfs = timelapse.clean_keyframes(self.ui_vals.get('keyframes'))
+                if kfs:
+                    out['keyframes'] = kfs
+            return out
         preset = self._preset
         base = preset_params(preset)
         return {'preset': preset, **{k: v for k, v in params_from_ui(self.ui_vals).items() if base.get(k) != v}}
@@ -597,7 +713,8 @@ class FinishPageMixin:
         self.proj = Project(self.proj.root)
         step = self.proj.data['pipeline'][self.proj.index_of(self._finish_stage())]
         new = self._finish_params()
-        out = self.proj.data['pipeline'][self.proj.index_of('export')].setdefault('params', {}) if self._has('export') else {}
+        est = self._export_stage()
+        out = self.proj.data['pipeline'][self.proj.index_of(est)].setdefault('params', {}) if self._has(est) else {}
         if step.get('params', {}) != new or out.get('crop') != self.crop_cut:
             step['params'] = new
             if self.crop_cut:
@@ -846,13 +963,28 @@ class FinishPageMixin:
         elif self._land() == 'trails_finish':
             self._show_look(self.land['trails_finish'])
             self._show_trail_group(self.land['trails_finish'])
+        elif self._land() == 'timelapse_finish':
+            self._show_tl_group(self.land['timelapse_finish'])
+            # if cursor is sitting on an existing keyframe, update that keyframe smoothly
+            if key in timelapse.GRADE_KEYS:
+                cur = self._tl_frame()
+                kfs = timelapse.clean_keyframes(self.ui_vals.get('keyframes'))
+                for kf in kfs:
+                    if kf['frame'] == cur:
+                        kf['vals'][key] = float(val)
+                        self.ui_vals['keyframes'] = kfs
+                        break
+            self._refresh_tl_ui()
         self._finish_busy()
         if not self._debounce.isActive():
             self._debounce.start()
 
     def _request_preview(self):
         if self.preview and self.preview.prev is not None and self.preview.stage in LAND:
-            self.preview.request(dict(self.ui_vals), self._land_view())
+            req = dict(self.ui_vals)
+            if self.preview.stage == 'timelapse_finish':
+                req['_frame'] = self._tl_frame()
+            self.preview.request(req, self._land_view())
         elif self.preview and self.preview.prev is not None:
             self.preview.request(params_from_ui(self.ui_vals), self._view())
 
@@ -882,13 +1014,16 @@ class FinishPageMixin:
             x0, y0, x1, y1 = crop_box(final.shape[1], final.shape[0], cut)
             final = final[y0:y1, x0:x1]
         self.hist.set_image(final)
-        self.b_crop.setEnabled(self._has('export'))
+        self.b_crop.setEnabled(self._has(self._export_stage()))
         self._sync_view_bars()
+        if self._land() == 'timelapse_finish':
+            self._refresh_tl_ui()
 
     # ---------- crop: parts cut from each side [left, top, right, bottom], kept as a parameter of 'export'
     def _saved_crop(self):
         try:
-            c = self.proj.data['pipeline'][self.proj.index_of('export')].get('params', {}).get('crop')
+            est = self._export_stage()
+            c = self.proj.data['pipeline'][self.proj.index_of(est)].get('params', {}).get('crop')
         except (AttributeError, KeyError):
             return None
         return [float(x) for x in c] if c else None
@@ -1025,3 +1160,27 @@ class FinishPageMixin:
                                        + (tr(', chưa có các chỉnh sửa mới') if self.rail.current == 5 and self._dirty else ''))
                 self._sync_view_bars()
         self.viewer.actual_size()
+
+    def create_timelapse_from_trails(self):
+        """Create a sibling timelapse project pointing at the exact same source frames as this star trails project."""
+        if not self.proj or not self._has('star_trails'):
+            return
+        from PyQt6.QtWidgets import QFileDialog
+        src = next(s.get('params', {}) for s in self.proj.data['pipeline'] if s['stage'] == 'star_trails')
+        default_dir = self.proj.root.parent / f'{self.proj.root.name}_timelapse'
+        d = QFileDialog.getExistingDirectory(self, tr('Chọn nơi lưu dự án Timelapse'), str(self.proj.root.parent))
+        if not d:
+            return
+        dest = Path(d)
+        if dest == self.proj.root or dest == self.proj.root.parent:
+            dest = default_dir
+        v = 2
+        while (dest / 'project.json').exists():
+            dest = Path(f'{dest}_{v}') if v == 2 else Path(str(default_dir) + f'_{v}')
+            v += 1
+        pl = presets.template('timelapse', lights=src.get('lights', []), darks=src.get('darks'),
+                              flats=src.get('flats'), skip=src.get('skip'))
+        pl[-1]['params']['name'] = dest.name
+        Project.create(dest, dest.name, pl)
+        self.open_project(str(dest))
+        self.rail.select(3)

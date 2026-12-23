@@ -8,8 +8,8 @@ from pathlib import Path
 
 from . import stackfile, stages as S
 
-FINISH = ('finish', 'mw_finish', 'mw_layers', 'pano_finish', 'trails_finish')
-SHOWN = ('stack_camera', 'stack_dwarf', 'combine', 'mw_split', 'pano_align', 'pano_view', 'pano', 'star_trails')   # read by the window
+FINISH = ('finish', 'mw_finish', 'mw_layers', 'pano_finish', 'trails_finish', 'timelapse_finish')
+SHOWN = ('stack_camera', 'stack_dwarf', 'combine', 'mw_split', 'pano_align', 'pano_view', 'pano', 'star_trails', 'timelapse_prep')   # read by the window
 
 
 def _files(rec):

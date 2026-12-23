@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-23 (Gemini, timelapse — nhánh `feat/timelapse`)
+
+- Thêm mục tiêu thứ 5 **Timelapse** trên trang Nhập ảnh (nhận chuỗi RAW máy ảnh lẫn JPG/TIF) và nút **"Tạo Timelapse từ bộ ảnh này…"** trên dự án Vệt sao (tạo dự án song song dùng lại đúng ảnh gốc, không sao chép).
+- Ba bước mới `timelapse_prep` → `timelapse_finish` → `timelapse_export` (`timelapse.py`, `stages_timelapse.py`, `video.py`), không đổi `version` bất kỳ bước cũ nào:
+  - Proxy tuyến tính 16-bit nén căn bậc hai cho tua xem nhanh và xuất nhanh `720p`.
+  - **Khử nhấp nháy (deflicker)** tuyến tính bền ngoại lai + **tự giữ dốc sáng bình minh/hoàng hôn** + ổn định cân trắng; **Holy Grail** tự bù bước nhảy EXIF phơi sáng/ISO và nội suy **keyframes PCHIP** mượt giữa nhiều mốc màu.
+  - **Vệt sao mọc dần / đuôi sao chổi** hoạt hình chỉ trên nền trời (`sky_mask`), mặt đất và mây giữ nguyên sắc nét.
+  - **Ken Burns** (lia / phóng sub-pixel mượt, có lọc chống moiré cho sao và giảm tốc hai đầu).
+  - Xuất **MP4 (H.264 `yuv420p`, `faststart`)** qua FFmpeg (tuỳ chọn trong `tools.py`), chọn `720p` / `1080p` / `4K` / cỡ gốc, tỉ lệ `16:9` / gốc, `24–60 fps`, chất lượng, và tuỳ chọn giữ chuỗi ảnh JPG đã chỉnh.
+- Trang Hoàn thiện có thanh timeline (`▶ Phát`, kéo khung, `+ Mốc` / `Xoá mốc`, `◀` / `▶`) và biểu đồ `DeflickerPlot` vẽ đường sáng gốc vs sau khử nhấp nháy cùng dấu mốc Holy Grail. Trang Xuất tự đổi sang **Xuất video** cho dự án Timelapse.
+- Kiểm thử: `gate/timelapse_synthetic.py` (9/9), `gate/gui_timelapse.py` (vi/en), `gate/gui_dot4_import.py` (22/22 vi/en), `gate/i18n_check.py` (915 window / 228 engine), `gate/run_parallel.py` (226/226, M31 và Orion lệch 0/65535), và thử trên 20 tấm RAW Nikon D4 thật (`1080p` thường + `720p` sao chổi + Ken Burns).
+
 ## 2026-12-23 (Claude, nút ủng hộ)
 
 - Nút nhỏ "♡ Ủng hộ tác giả" ở đáy cột bước, mục cùng tên trong menu Trợ giúp và hộp Giới thiệu. Rê chuột vào nút thì hiện thẻ có mã VietQR và lời mời, rời chuột 5 giây thì tự đóng; bấm thì thẻ đứng yên, Esc hoặc bấm chỗ khác thì đóng. Mã vẽ ngay trong app, không cần mạng. Tài khoản, link nước ngoài: `gui/donate.py`.

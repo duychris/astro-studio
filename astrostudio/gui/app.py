@@ -7,10 +7,10 @@ from pathlib import Path
 from PyQt6.QtCore import QFile, QProcess, QSettings, Qt, QTimer, QUrl
 from PyQt6.QtGui import QAction, QActionGroup, QDesktopServices, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap
 from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit,
-                             QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QToolButton,
-                             QVBoxLayout, QWidget)
+                             QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSlider, QSplitter, QStackedWidget,
+                             QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile, trails
+from .. import APP_NAME, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile, timelapse, trails
 from ..project import OWN, Project, running, to_remove
 from . import donate, i18n, theme
 from .common import (ICON, LOGO, PKG_ROOT, SLOGAN, STAGE_NAMES, STAGE_WEIGHT, STEPS, TOOL_NAMES, BadFrames,
@@ -97,6 +97,9 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.viewer.setAccessibleDescription(f'{APP_NAME}. {SLOGAN}')
         self.viewer.hovered.connect(self._set_probe)
         cv.addWidget(self.viewer, 1)
+        self.tl_bar = self._timeline_bar()
+        self.tl_bar.hide()
+        cv.addWidget(self.tl_bar)
         self.view_bar = self._view_bar()
         cv.addWidget(self.view_bar)
         self.hist_bar = self._hist_bar()
@@ -283,6 +286,158 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         h.addWidget(self.crop_bar, 1)
         return w
 
+    def _timeline_bar(self):
+        w = QFrame()
+        w.setObjectName('histBar')
+        h = QHBoxLayout(w)
+        h.setContentsMargins(8, 4, 8, 4)
+        h.setSpacing(6)
+        self._tl_play_timer = QTimer(self)
+        self._tl_play_timer.setInterval(85)
+        self._tl_play_timer.timeout.connect(self._tl_step_play)
+        self._tl_has_hg = False
+        self.b_tl_play = QPushButton(tr('▶ Phát'))
+        self.b_tl_play.setCheckable(True)
+        self.b_tl_play.setMinimumWidth(78)
+        self.b_tl_play.setToolTip(tr('Phát / tạm dừng xem trước chuỗi khung timelapse'))
+        self.b_tl_play.toggled.connect(self._tl_toggle_play)
+        h.addWidget(self.b_tl_play)
+        self.tl_slider = QSlider(Qt.Orientation.Horizontal)
+        self.tl_slider.setRange(0, 0)
+        self.tl_slider.setAccessibleName(tr('Vị trí khung timelapse'))
+        self.tl_slider.valueChanged.connect(self._tl_scrub)
+        h.addWidget(self.tl_slider, 1)
+        self.tl_info = label('', 'caption')
+        self.tl_info.setMinimumWidth(140)
+        h.addWidget(self.tl_info)
+        self.b_kf_prev = QPushButton('◀')
+        self.b_kf_prev.setFixedWidth(28)
+        self.b_kf_prev.setStyleSheet('padding: 0;')
+        self.b_kf_prev.setToolTip(tr('Mốc chỉnh màu trước'))
+        self.b_kf_prev.clicked.connect(lambda: self._tl_jump_kf(-1))
+        h.addWidget(self.b_kf_prev)
+        self.b_kf_add = QPushButton(tr('+ Mốc'))
+        self.b_kf_add.setToolTip(tr('Lưu các thanh màu hiện tại làm mốc Holy Grail tại khung này'))
+        self.b_kf_add.clicked.connect(self._tl_toggle_kf)
+        h.addWidget(self.b_kf_add)
+        self.b_kf_next = QPushButton('▶')
+        self.b_kf_next.setFixedWidth(28)
+        self.b_kf_next.setStyleSheet('padding: 0;')
+        self.b_kf_next.setToolTip(tr('Mốc chỉnh màu tiếp theo'))
+        self.b_kf_next.clicked.connect(lambda: self._tl_jump_kf(1))
+        h.addWidget(self.b_kf_next)
+        self.tl_kf_lbl = label('', 'caption')
+        h.addWidget(self.tl_kf_lbl)
+        return w
+
+    def _tl_frame(self):
+        return int(self.tl_slider.value()) if hasattr(self, 'tl_slider') else 0
+
+    def _tl_toggle_play(self, on):
+        self.b_tl_play.setText(tr('⏸ Dừng') if on else tr('▶ Phát'))
+        if on:
+            self._tl_play_timer.start()
+        else:
+            self._tl_play_timer.stop()
+
+    def _tl_stop_play(self):
+        if hasattr(self, '_tl_play_timer'):
+            self._tl_play_timer.stop()
+        if hasattr(self, 'b_tl_play') and self.b_tl_play.isChecked():
+            self.b_tl_play.blockSignals(True)
+            self.b_tl_play.setChecked(False)
+            self.b_tl_play.setText(tr('▶ Phát'))
+            self.b_tl_play.blockSignals(False)
+
+    def _tl_step_play(self):
+        mx = self.tl_slider.maximum()
+        if mx <= 0:
+            self._tl_stop_play()
+            return
+        nxt = (self.tl_slider.value() + 1) % (mx + 1)
+        self.tl_slider.setValue(nxt)
+
+    def _tl_scrub(self, idx):
+        if self._land() != 'timelapse_finish':
+            return
+        kfs = timelapse.clean_keyframes(self.ui_vals.get('keyframes'))
+        if kfs and not self.b_tl_play.isChecked():
+            fp = timelapse.resolve_frame_params(self.ui_vals, idx, self.tl_slider.maximum() + 1)
+            q = self.land.get('timelapse_finish')
+            if q:
+                for k in timelapse.GRADE_KEYS:
+                    if k in q.rows:
+                        q.rows[k].set_value(fp[k])
+                        self.ui_vals[k] = fp[k]
+        self._refresh_tl_ui()
+        self._request_preview()
+
+    def _tl_toggle_kf(self):
+        if self._land() != 'timelapse_finish' or not self._mine():
+            return
+        cur = self._tl_frame()
+        kfs = timelapse.clean_keyframes(self.ui_vals.get('keyframes'))
+        self._before_edit('keyframes')
+        if any(kf['frame'] == cur for kf in kfs):
+            kfs = [kf for kf in kfs if kf['frame'] != cur]
+        else:
+            vals = {k: float(self.ui_vals.get(k, timelapse.DEFAULTS[k])) for k in timelapse.GRADE_KEYS}
+            kfs.append({'frame': cur, 'vals': vals})
+            kfs = timelapse.clean_keyframes(kfs)
+        self.ui_vals['keyframes'] = kfs
+        self._refresh_tl_ui()
+        self._request_preview()
+
+    def _tl_jump_kf(self, delta):
+        kfs = [kf['frame'] for kf in timelapse.clean_keyframes(self.ui_vals.get('keyframes'))]
+        if not kfs:
+            return
+        cur = self._tl_frame()
+        if delta > 0:
+            nxt = next((x for x in kfs if x > cur), kfs[0])
+        else:
+            nxt = next((x for x in reversed(kfs) if x < cur), kfs[-1])
+        self.tl_slider.setValue(nxt)
+
+    def _refresh_tl_ui(self):
+        on = bool(self.proj) and self.rail.current == 5 and self._land() == 'timelapse_finish'
+        self.tl_bar.setVisible(on)
+        if not on:
+            return
+        prev = self.preview.prev if self.preview and self.preview.stage == 'timelapse_finish' else None
+        n = getattr(prev, 'frame_count', 0)
+        if n > 0 and self.tl_slider.maximum() != n - 1:
+            self.tl_slider.blockSignals(True)
+            self.tl_slider.setRange(0, n - 1)
+            if self.tl_slider.value() == 0:
+                self.tl_slider.setValue(n // 2)
+            self.tl_slider.blockSignals(False)
+        cur = self._tl_frame()
+        kfs = timelapse.clean_keyframes(self.ui_vals.get('keyframes'))
+        kf_frames = [kf['frame'] for kf in kfs]
+        on_kf = cur in kf_frames
+        self.b_kf_add.setText(tr('Xoá mốc') if on_kf else tr('+ Mốc'))
+        self.b_kf_prev.setEnabled(bool(kfs))
+        self.b_kf_next.setEnabled(bool(kfs))
+        self.tl_kf_lbl.setText(tr('{n} mốc').format(n=len(kfs)) if kfs else '')
+        if prev is not None and n > 0:
+            fm = prev.frame_info(cur)
+            t_str = (fm.get('date') or '').split(' ')[-1]
+            exp = fm.get('exp') or 0
+            e_str = f'{exp:g}s' if exp >= 1 else (f'1/{round(1 / exp)}s' if exp > 0 else '')
+            i_str = f"ISO {fm['iso']}" if fm.get('iso') else ''
+            parts = [tr('Khung {i}/{n}').format(i=cur + 1, n=n), t_str, e_str, i_str]
+            self.tl_info.setText(' · '.join(x for x in parts if x))
+            df = prev.curves(self.ui_vals)
+            self._tl_has_hg = bool(df.get('has_hg'))
+            q = self.land.get('timelapse_finish')
+            if q and q.df_plot is not None:
+                q.df_plot.set_data(df['raw_curve'], df['final_curve'], df['steps'], kf_frames, cur)
+            if q and q.hg_note is not None:
+                q.hg_note.setVisible(q.group.checkedId() == 1 and self._tl_has_hg)
+        else:
+            self.tl_info.setText('')
+
     def _hist_bar(self):
         w = QFrame()
         w.setObjectName('histBar')
@@ -464,11 +619,13 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         QTimer.singleShot(0, self._fit_panel)
         if i != 5:
             self.end_crop(False)
+            self._tl_stop_play()
         self.b_crop.setVisible(i == 5)
         self.b_split.setEnabled(i == 5)
         if i != 5:
             self.b_split.setChecked(False)
         self.refresh_step(i)
+        self._refresh_tl_ui()
         self._show_next()
 
     def _has(self, stage):
@@ -483,6 +640,9 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
 
     def _finish_stage(self):
         return self._land() or 'finish'
+
+    def _export_stage(self):
+        return 'timelapse_export' if self._has('timelapse_export') else 'export'
 
     # ---------- the way to the next step
     def _ready_to_edit(self):
@@ -659,7 +819,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
     def _outputs(self):
         """exported files of the last run that still exist"""
         try:
-            rec = self.proj.data['state'].get(self.proj.stage_id(self.proj.index_of('export')), {})
+            est = self._export_stage()
+            rec = self.proj.data['state'].get(self.proj.stage_id(self.proj.index_of(est)), {})
         except KeyError:
             return []
         return [o for o in (rec.get('art') or {}).get('outputs') or [] if Path(o).exists()]
@@ -673,7 +834,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
     def _gone_text(self):
         """why the sliders or steps are not available, and how long getting them back takes"""
         gone = self.proj.missing()
-        secs = sum(float(r[2] or 0) for r in self.proj.status() if r[0] in gone and r[0][3:] != 'export')
+        secs = sum(float(r[2] or 0) for r in self.proj.status() if r[0] in gone and r[0][3:] not in ('export', 'timelapse_export'))
         kept = tr(' Ảnh đã xuất vẫn còn.') if self._outputs() else ''
         return (tr('Tệp trung gian của {p0} bước không còn trong thư mục dự án.{kept} Bấm "Chạy tất cả" để tạo lại').format(p0=len(gone), kept=kept)
                 + (tr(', lần trước mất khoảng {p0}.').format(p0=_dur(secs)) if secs >= 1 else '.'))
@@ -702,8 +863,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
                 return 'stale', tr('mất tệp trung gian') if gone & set(sids) else tr('đã đổi, cần chạy lại')
             return 'todo', ''
         self.rail.set_state(0, 'done', self.proj.data['name'][:28])
-        self.rail.set_state(1, 'done' if stages[0] in ('stack_dwarf', 'stack_camera', 'pano', 'pano_align', 'star_trails', 'load') else 'todo', tr('đã nhập'))
-        self.rail.set_state(2, *agg({'stack_dwarf', 'combine', 'load', 'pano', 'pano_align', 'pano_view', 'mw_split', 'star_trails'}))
+        self.rail.set_state(1, 'done' if stages[0] in ('stack_dwarf', 'stack_camera', 'pano', 'pano_align', 'star_trails', 'timelapse_prep', 'load') else 'todo', tr('đã nhập'))
+        self.rail.set_state(2, *agg({'stack_dwarf', 'combine', 'load', 'pano', 'pano_align', 'pano_view', 'mw_split', 'star_trails', 'timelapse_prep'}))
         allst = [r[0] for r in rows.values()]
         if running_sid:
             self.rail.set_state(3, 'running', tr('{p0}/{p1} bước').format(p0=self._run_done, p1=self._run_total))
@@ -716,7 +877,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
             self.rail.set_state(3, 'todo', tr('{n}/{p1} bước xong').format(n=n, p1=len(allst)))
         self.rail.set_state(4, *agg({'bge', 'solve', 'spcc', 'flatten_bg'}))
         self.rail.set_state(5, *agg({'finish', *LAND}))
-        self.rail.set_state(6, *agg({'export'}))
+        self.rail.set_state(6, *agg({'export', 'timelapse_export'}))
         self._show_steps()
         self._show_next()
 
@@ -786,6 +947,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
                 proc.waitForFinished(5000)
                 self.proc = None
         self._commit_finish()
+        self._tl_stop_play()
         self._stop_preview()
         self._release_pano_align()
         self.stars.stop(wait=True)              # what was fetched stays, the next start continues it

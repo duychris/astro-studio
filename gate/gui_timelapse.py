@@ -1,0 +1,192 @@
+"""Offscreen GUI test for Timelapse:
+  python -s gate/gui_timelapse.py [vi|en] [folder_for_screenshots]
+Tests:
+  - 5-goal Import page (no cut-off labels at 1440x900 and 1100x680)
+  - scanning JPG sequence auto-selects goal 4 (Timelapse) and creates timelapse project
+  - Timelapse finish page: DeflickerPlot, timeline scrub, play/pause, Holy Grail keyframe add/remove,
+    trail mode switch, Ken Burns slider, undo/redo
+  - Export video page: resolution/aspect/fps/quality/keep_frames, estimate text
+  - "Create Timelapse from these frames..." button on star_trails project
+"""
+import json
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'gate'))
+sys.stdout.reconfigure(encoding='utf-8')
+
+lang = 'en' if 'en' in sys.argv[1:] else 'vi'
+shots = next((Path(a) for a in sys.argv[1:] if a not in ('vi', 'en')), None)
+if shots:
+    shots.mkdir(parents=True, exist_ok=True)
+
+os.environ['ASTRO_LANG'] = lang
+os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+os.environ.setdefault('QT_QPA_FONTDIR', 'C:/Windows/Fonts')
+
+from PyQt6.QtWidgets import QApplication, QFileDialog, QPushButton  # noqa: E402
+from astrostudio import presets  # noqa: E402
+from astrostudio.gui import app as A, theme  # noqa: E402
+from astrostudio.project import Project  # noqa: E402
+import timelapse_synthetic as TS  # noqa: E402
+
+A.QSettings = lambda *_: type('Q', (), {'value': lambda s, k, d=None, **_: d, 'setValue': lambda *_: None})()
+A.remember_project, A.recent_projects = lambda *_: None, lambda: []
+A.MainWindow.start_run = lambda *a, **k: None
+
+app = QApplication([])
+theme.font.__defaults__ = (*theme.font.__defaults__[:2], 'Segoe UI')
+theme.apply(app)
+
+fails = []
+
+
+def check(name, ok, note=''):
+    print(f"{'PASS' if ok else 'FAIL'}  {name}  {note}", flush=True)
+    if not ok:
+        fails.append(name)
+
+
+def pump(until=None, sec=6.0):
+    end = time.time() + sec
+    while time.time() < end:
+        app.processEvents()
+        if until and until():
+            break
+        time.sleep(0.01)
+    app.processEvents()
+
+
+def cut_buttons(w):
+    bad = []
+    for b in w.findChildren(QPushButton):
+        if b.isVisible() and b.text().strip():
+            txt = b.text().replace('&&', '&').replace('&', '')
+            if b.fontMetrics().horizontalAdvance(txt) > b.width() - 2:
+                bad.append((txt, b.fontMetrics().horizontalAdvance(txt), b.width()))
+    return bad
+
+
+def snap(w, name):
+    if shots:
+        w.grab().save(str(shots / f'{lang}_{name}.png'))
+
+
+with tempfile.TemporaryDirectory(prefix='gui_tl_', ignore_cleanup_errors=True) as d:
+    tmp = Path(d)
+    seq = tmp / 'imgs'
+    seq.mkdir()
+    files = TS._make_scene_frames(seq, n=10, w=480, h=320, flicker=True)
+
+    w = A.MainWindow()
+    for sz in ((1440, 900), (1100, 680)):
+        w.resize(*sz)
+        w.show()
+        w.rail.select(1)
+        pump(sec=0.3)
+        cuts = cut_buttons(w)
+        check(f'import 5 goals no cut-off ({sz[0]}x{sz[1]})', not cuts, str(cuts))
+    w.resize(1440, 900)
+    w.import_path(str(seq))
+    pump(lambda: w.scan_result is not None, sec=5.0)
+    check('JPG sequence auto-selects goal 4 (Timelapse)', w.i_goal.checkedId() == 4, str(w.i_goal.checkedId()))
+    snap(w, '01_import_1440')
+    w.resize(1100, 680)
+    pump(sec=0.2)
+    snap(w, '01_import_1100')
+
+    # create and run prep + finish (mocked off-GUI via Project.run)
+    proj_dir = tmp / 'TL_GUI'
+    w.i_dest.setText(str(proj_dir))
+    w._create_project()
+    pump(sec=0.3)
+    check('timelapse project created with 3 stages',
+          w.proj is not None and [s['stage'] for s in w.proj.data['pipeline']] ==
+          ['timelapse_prep', 'timelapse_finish', 'timelapse_export'])
+
+    p = Project(proj_dir)
+    ok = p.run(until='timelapse_finish')
+    if p._logf:
+        p._logf.close()
+        p._logf = None
+    check('timelapse_prep + timelapse_finish ran', ok)
+
+    # open on finish page
+    w.resize(1440, 900)
+    w.open_project(str(proj_dir))
+    w.rail.select(5)
+    pump(lambda: w.preview is not None and w.preview.prev is not None and w._last_final is not None, sec=8.0)
+    check('timeline bar visible on finish page', w.tl_bar.isVisible() and w.tl_slider.maximum() == 9,
+          f'vis={w.tl_bar.isVisible()}, max={w.tl_slider.maximum()}')
+
+    # switch to flicker tab, raise deflicker, add 2 keyframes
+    q = w.land['timelapse_finish']
+    q.group.button(1).click()
+    pump(sec=0.2)
+    q.rows['deflicker'].set_value(0.8)
+    w._slider_changed('deflicker', 0.8)
+    w.tl_slider.setValue(1)
+    pump(sec=0.3)
+    w._tl_toggle_kf()
+    w.tl_slider.setValue(8)
+    pump(sec=0.3)
+    w._tl_toggle_kf()
+    pump(sec=0.4)
+    check('Holy Grail keyframes added', len(w.ui_vals.get('keyframes') or []) == 2)
+    snap(w, '02_finish_flicker_1440')
+    w.resize(1100, 680)
+    pump(sec=0.25)
+    snap(w, '02_finish_flicker_1100')
+
+    # switch to motion tab, choose comet trails & Ken Burns
+    w.resize(1440, 900)
+    q.group.button(0).click()
+    q.tl_mode.setCurrentIndex(2)
+    w._set_tl_mode(2)
+    pump(sec=0.5)
+    check('trail mode switched to comet', w.ui_vals.get('trail_mode') == 'comet')
+    snap(w, '03_finish_motion_1440')
+
+    # undo / redo
+    w.undo()
+    pump(sec=0.2)
+    check('undo restores trail mode', w.ui_vals.get('trail_mode') == 'none')
+    w.redo()
+    pump(sec=0.2)
+    check('redo reapplies comet mode', w.ui_vals.get('trail_mode') == 'comet')
+
+    # commit finish and open Export page
+    w._commit_finish()
+    w.rail.select(6)
+    pump(sec=0.4)
+    check('export page shows video options', w.e_vid_box.isVisible() and not w.e_still_box.isVisible())
+    check('export estimate populated', '×' in w.e_est.text(), w.e_est.text())
+    snap(w, '04_export_1440')
+    w.resize(1100, 680)
+    pump(sec=0.2)
+    snap(w, '04_export_1100')
+
+    # test star_trails -> create_timelapse_from_trails
+    tr_dir = tmp / 'TR_SRC'
+    Project.create(tr_dir, 'TR_SRC', presets.template('trails', lights=[str(f) for f in files]))
+    w.open_project(str(tr_dir))
+    w.rail.select(6)
+    pump(sec=0.2)
+    check('star_trails export shows Create Timelapse button', w.b_export_tl.isVisible())
+    tl_sibling = tmp / 'TR_SRC_timelapse'
+    QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: str(tl_sibling))
+    w.create_timelapse_from_trails()
+    pump(sec=0.2)
+    check('create_timelapse_from_trails creates sibling timelapse project',
+          (tl_sibling / 'project.json').is_file() and w.proj.root == tl_sibling.resolve())
+    w._stop_preview()
+    w.close()
+
+print(f'\n{len(fails)} failed' if fails else '\nall ok')
+sys.stdout.flush()
+os._exit(1 if fails else 0)

@@ -393,6 +393,84 @@ class Histogram(QWidget):
             p.drawPath(path)
 
 
+class DeflickerPlot(QWidget):
+    """Compact luminance curve plot for timelapse deflicker, Holy Grail steps, keyframes and playhead."""
+
+    def __init__(self):
+        super().__init__()
+        self.raw = []
+        self.final = []
+        self.steps = []
+        self.keyframes = []
+        self.cursor = 0
+        self.setFixedHeight(78)
+        self.setAccessibleName(tr('Biểu đồ độ sáng timelapse'))
+
+    def set_data(self, raw=(), final=(), steps=(), keyframes=(), cursor=0):
+        self.raw = list(raw or ())
+        self.final = list(final or ())
+        self.steps = list(steps or ())
+        self.keyframes = list(keyframes or ())
+        self.cursor = int(cursor or 0)
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        r = self.rect()
+        p.fillRect(r, QColor(C['bg.viewer']))
+        p.setPen(QPen(QColor(C['line']), 1))
+        p.drawRect(r.adjusted(0, 0, -1, -1))
+        n = len(self.raw)
+        if n < 2:
+            p.setPen(QColor(C['label3']))
+            p.setFont(font(11))
+            p.drawText(r, Qt.AlignmentFlag.AlignCenter, tr('Chưa có dữ liệu'))
+            return
+        vals = list(self.raw) + list(self.final)
+        lo, hi = min(vals), max(vals)
+        pad = max((hi - lo) * 0.14, 0.2)
+        lo -= pad
+        hi += pad
+        W, H = r.width() - 8, r.height() - 10
+        x_of = lambda i: 4.0 + i * W / max(n - 1, 1)  # noqa: E731
+        y_of = lambda v: 5.0 + (1.0 - (v - lo) / max(hi - lo, 1e-6)) * H  # noqa: E731
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # Holy Grail step markers
+        p.setPen(QPen(QColor(224, 162, 60, 120), 1, Qt.PenStyle.DashLine))
+        for si in self.steps:
+            sx = x_of(si)
+            p.drawLine(QPointF(sx, 2), QPointF(sx, r.height() - 2))
+        # raw luminance (muted)
+        path_raw = QPainterPath(QPointF(x_of(0), y_of(self.raw[0])))
+        for i in range(1, n):
+            path_raw.lineTo(QPointF(x_of(i), y_of(self.raw[i])))
+        p.setPen(QPen(QColor(180, 180, 190, 150), 1.2))
+        p.drawPath(path_raw)
+        # corrected luminance (accent)
+        if len(self.final) == n:
+            path_fin = QPainterPath(QPointF(x_of(0), y_of(self.final[0])))
+            for i in range(1, n):
+                path_fin.lineTo(QPointF(x_of(i), y_of(self.final[i])))
+            p.setPen(QPen(QColor(C['accent']), 1.8))
+            p.drawPath(path_fin)
+        # keyframe diamonds
+        p.setBrush(QColor('#E0A23C'))
+        p.setPen(Qt.PenStyle.NoPen)
+        for ki in self.keyframes:
+            kx = x_of(max(0, min(n - 1, int(ki))))
+            d = QPainterPath()
+            d.moveTo(kx, 2)
+            d.lineTo(kx + 4, 6)
+            d.lineTo(kx, 10)
+            d.lineTo(kx - 4, 6)
+            d.closeSubpath()
+            p.drawPath(d)
+        # playhead
+        cx = x_of(max(0, min(n - 1, self.cursor)))
+        p.setPen(QPen(QColor(C['label']), 1))
+        p.drawLine(QPointF(cx, 1), QPointF(cx, r.height() - 1))
+
+
 def _swipe_sign():
     """+1 when two fingers moving right come in as a positive wheel step (the Windows default), -1 when the user has
     reversed the touchpad direction in Settings: the handle must follow the fingers either way"""
