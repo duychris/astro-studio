@@ -2,6 +2,13 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Mây sáng sát đồi bị nhận thành đất (Claude, 2026-12-23, nhánh `fix/may-sang-chan-troi`, từ d6c2ca0)
+
+- Nguyên nhân: `milkyway.skyline` phạt mọi chỗ sáng dần xuống dưới vùng có sao, để không lấy sương hay đèn dưới núi làm trời. Mây sáng che hết sao cũng bị phạt, nên đường nhảy lên mép trên của mây.
+- Sửa: `_cloud_in_sky` bỏ mức phạt khi chưa đi qua phần nào tối hơn trời và bên dưới còn đất tối hơn hẳn. Tham số `cloud` mặc định tắt, `presets.py` bật cho dự án mới, nên không tăng `version`.
+- VERIFIED: sáu tấm D600 CHI_7028-7033, năm tấm bị lỗi nay bám đúng đồi, tấm còn lại không đổi. Đường không đổi trên stack D4 (kể cả `land_line`), 129NC, D600 đã ghép, ba pano và 15 mảnh cắt của chúng. `run_parallel.py`: 219/219, M31 và Orion lệch 0. Chạy thật `mw_split` trên CHI_7028: mặt nạ và ảnh đúng.
+- PENDING: `star_trails`, timelapse và bước giấu đất khi căn sao (`stages_camera`) gọi cùng hàm nhưng chưa bật `cloud`. Chưa push, chưa gộp, chưa vào bộ cài.
+
 ## Nút ủng hộ (Claude, 2026-12-23, nhánh `feat/nut-ung-ho`)
 
 - Code xong. `gate/gui_donate.py` (vi, en), `gui_dot3.py` (vi), `i18n_check.py`, `gui_delete.py` đạt; thẻ đã mở trên cửa sổ Windows thật và mã QR đọc lại đúng từ ảnh chụp. Chỉ sửa `gui/`, không đụng engine, nên `run_gate.py` dừng giữa chừng (các mục đã chạy đều đạt).

@@ -50,7 +50,7 @@ def with_land(a, land, m):
     return (a * (1 - wb) + land * wb).astype(np.float32)
 
 
-def land_line(half, land, h, w):
+def land_line(half, land, h, w, cloud=False):
     """Skyline of a fixed-tripod set: drawn on the land stack, kept near where the stars of the aligned stack end. A point
     that is a star in the aligned stack and a point in the land stack too is a lamp, not a star."""
     hb = cv2.resize(land.mean(2), (w // 2, h // 2), interpolation=cv2.INTER_AREA).astype(np.float32)
@@ -61,11 +61,11 @@ def land_line(half, land, h, w):
         xy = xy[pb[q[:, 1], q[:, 0]] < .3 * pa[q[:, 1], q[:, 0]]] * 2
     lo, hi = milkyway.star_floor(xy, w, h, slack=-.06), milkyway.star_floor(xy, w, h, slack=.14)
     stars = xy / [w, h] if len(xy) else np.zeros((0, 2))
-    row, clear = milkyway.skyline(land, stars, floor=hi, ceil=lo)
+    row, clear = milkyway.skyline(land, stars, floor=hi, ceil=lo, cloud=cloud)
     if hi is not None:                           # where the line sits on the bound, the stars ended at a cloud: let it go lower
         pinned = cv2.dilate((np.abs(row - hi) < .01).astype(np.uint8)[None], np.ones((1, milkyway.COLS // 40 | 1), np.uint8))[0] > 0
         if pinned.any():
-            row, clear = milkyway.skyline(land, stars, floor=np.where(pinned, hi + .2, hi), ceil=lo)
+            row, clear = milkyway.skyline(land, stars, floor=np.where(pinned, hi + .2, hi), ceil=lo, cloud=cloud)
     return no_pits(row, hb), clear
 
 
@@ -220,9 +220,10 @@ def st_mw_split(ctx, p, art):
     if land is not None:                         # fixed tripod: the land from the frames stacked as shot, the sky from the star-aligned stack
         land = land * (np.median(a[::4, ::4], (0, 1)) / np.maximum(np.median(land[::4, ::4], (0, 1)), 1e-9)).astype(np.float32)
     if land is None:
-        row, clear = milkyway.skyline(a, xy[:, :2] / [w // 2, h // 2] if len(xy) else np.zeros((0, 2)))
+        row, clear = milkyway.skyline(a, xy[:, :2] / [w // 2, h // 2] if len(xy) else np.zeros((0, 2)),
+                                    cloud=bool(p.get('cloud')))
     else:
-        row, clear = land_line(half / 65535, land, h, w)
+        row, clear = land_line(half / 65535, land, h, w, cloud=bool(p.get('cloud')))
     m = milkyway.line_mask(row, clear, w, h)
     if land is not None:
         a = with_land(a, land, m)

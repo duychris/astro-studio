@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-23 (Claude, mây sáng sát đồi)
+
+- Ảnh Dải Ngân Hà có tiền cảnh: mây được đèn chiếu sáng, che hết sao và nằm ngay trên đồi không còn bị nhận nhầm là đất (ảnh ra có một cột màu lạ đứng trên đồi). Bước `mw_split` có tham số `cloud`, chỉ bật cho dự án tạo mới; dự án cũ giữ nguyên ảnh và cache, muốn sửa thì tạo lại dự án.
+- `gate/run_gate.py` thêm hai mục `cloud_over_hill`: mây trên đồi là trời, sương dưới dãy núi vẫn là đất.
+
 ## 2026-12-23 (Claude, nút ủng hộ)
 
 - Nút nhỏ "♡ Ủng hộ tác giả" ở đáy cột bước, mục cùng tên trong menu Trợ giúp và hộp Giới thiệu. Rê chuột vào nút thì hiện thẻ có mã VietQR và lời mời, rời chuột 5 giây thì tự đóng; bấm thì thẻ đứng yên, Esc hoặc bấm chỗ khác thì đóng. Mã vẽ ngay trong app, không cần mạng. Tài khoản, link nước ngoài: `gui/donate.py`.
