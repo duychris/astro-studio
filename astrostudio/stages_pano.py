@@ -5,6 +5,7 @@ scaled to the output resolution and kept as a small temporary file until the pan
 import json
 import os
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -48,6 +49,52 @@ def _prepare(ctx, files, exif, black, res, pct):
     e_min = min(e for _, e in times) or 1.0
     focal = next((float(e['focal']) for e in exif if e.get('focal')), None)
     frames, hot, size, top = [], None, None, 0.0
+    def _proc(item, expected):
+        idx, f, src = item
+        a = load_fits_rgb(src)
+        a *= 65535.0
+        src.unlink()
+        sz = (a.shape[1], a.shape[0])
+        if expected is not None and sz != expected:
+            raise RuntimeError(f'{f.name} khác cỡ ảnh với các tấm còn lại')
+        p9999 = float(np.percentile(a[::7, ::7], 99.99))
+        a -= black
+        half = cv2.resize(a.mean(2), (sz[0] // 2, sz[1] // 2), interpolation=cv2.INTER_AREA)
+        fr_file = d / f'{idx:04d}.npy'
+        np.save(fr_file, cv2.resize(a, None, fx=res, fy=res, interpolation=cv2.INTER_AREA).astype(np.float16))
+        # hot pixels sit at the same place in every frame: free the float32 frame before medianBlur to bound RAM
+        a += 2048
+        np.clip(a, 0, 65535, out=a)
+        u = a.astype(np.uint16)
+        del a
+        med = cv2.medianBlur(u, 5)
+        cv2.subtract(u, med, dst=u)
+        del med
+        t0, expo = times[idx]
+        px_um = camera.pixel_size(exif[idx].get('camera', '')) or 36000.0 / sz[0]
+        trail = expo * 15.04 / (206.265 * 2 * px_um / (focal or 14))        # star trail in pixels of 'half'
+        xy = detect(half, n=400) if trail < 5 else detect_trails(half, trail, n=400)
+        del half
+        fr = Frame(f.name, t0 + expo / 2, xy[:, :2].astype(np.float64), sz[0] // 2, sz[1] // 2)
+        fr.exp, fr.level = expo, (light[idx] / ref_light) or 1.0
+        fr.short = expo <= 1.5 * e_min                                      # only these make the sky layer
+        fr.weight = max(expo / e_min, 1.0) if e_min else 1.0
+        fr.held = exif[idx].get('orientation') or 1
+        fr.file = fr_file
+        return f.name, sz, p9999, u, fr
+
+    def _apply(results):
+        nonlocal size, top, hot
+        for fname, sz, p9999, ex_, fr in results:
+            size = size or sz
+            if sz != size:
+                raise RuntimeError(f'{fname} khác cỡ ảnh với các tấm còn lại')
+            top = max(top, p9999)
+            hot = ex_ if hot is None else np.minimum(hot, ex_, out=hot)
+            del ex_
+            frames.append(fr)
+            pct(45 * len(frames) / len(files), f'đọc RAW {len(frames)}/{len(files)}')
+
     for i in range(0, len(files), BATCH):
         part = files[i:i + BATCH]
         b = d / 'b'
@@ -59,34 +106,14 @@ def _prepare(ctx, files, exif, black, res, pct):
         out = sorted(b.glob('f_*.fits'))
         if len(out) != len(part):
             raise RuntimeError(f'Siril chỉ đọc được {len(out)}/{len(part)} file RAW')
-        for k, (f, src) in enumerate(zip(part, out)):
-            a = load_fits_rgb(src) * 65535.0
-            src.unlink()
-            size = size or (a.shape[1], a.shape[0])
-            if (a.shape[1], a.shape[0]) != size:
-                raise RuntimeError(f'{f.name} khác cỡ ảnh với các tấm còn lại')
-            top = max(top, float(np.percentile(a[::7, ::7], 99.99)))
-            a -= black
-            # hot pixels sit at the same place in every frame: keep the smallest excess over the neighbours seen so far
-            u = np.clip(a + 2048, 0, 65535).astype(np.uint16)
-            ex_ = cv2.subtract(u, cv2.medianBlur(u, 5))
-            hot = ex_ if hot is None else np.minimum(hot, ex_)
-            del u, ex_
-            t0, expo = times[i + k]
-            half = cv2.resize(a.mean(2), (size[0] // 2, size[1] // 2), interpolation=cv2.INTER_AREA)
-            px_um = camera.pixel_size(exif[i + k].get('camera', '')) or 36000.0 / size[0]
-            trail = expo * 15.04 / (206.265 * 2 * px_um / (focal or 14))        # star trail in pixels of 'half'
-            xy = detect(half, n=400) if trail < 5 else detect_trails(half, trail, n=400)
-            fr = Frame(f.name, t0 + expo / 2, xy[:, :2].astype(np.float64), half.shape[1], half.shape[0])
-            fr.exp, fr.level = expo, (light[i + k] / ref_light) or 1.0
-            fr.short = expo <= 1.5 * e_min                                      # only these make the sky layer
-            fr.weight = max(expo / e_min, 1.0) if e_min else 1.0
-            fr.held = exif[i + k].get('orientation') or 1
-            fr.file = d / f'{i + k:04d}.npy'
-            np.save(fr.file, cv2.resize(a, None, fx=res, fy=res, interpolation=cv2.INTER_AREA).astype(np.float16))
-            frames.append(fr)
-            pct(45 * len(frames) / len(files), f'đọc RAW {len(frames)}/{len(files)}')
-            del a, half
+        items = [(i + k, f, src) for k, (f, src) in enumerate(zip(part, out))]
+        n_workers = max(1, min(4, os.cpu_count() or 1, len(items)))
+        expected = size
+        if n_workers > 1:
+            with ThreadPoolExecutor(n_workers) as pool:
+                _apply(pool.map(lambda it: _proc(it, expected), items))
+        else:
+            _apply(_proc(it, expected) for it in items)
         shutil.rmtree(b, ignore_errors=True)
     hot = hot.astype(np.float32)
     hot[hot < max(30.0, 6 * float(np.percentile(hot[::5, ::5], 99)))] = 0
