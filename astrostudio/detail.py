@@ -186,7 +186,8 @@ def denoise(rgb, luma=1.0, colour=1.0, keep=0.25, log=print):
 
 # ---------------------------------------------------------------- sharpening
 def star_shape(L, sig, r=10, most=60):
-    """Average picture of clear, unburnt, lonely stars: (2r+1)^2 kernel with sum 1, and how many there were"""
+    """Average picture of clear, unburnt, lonely stars: (2r+1)^2 kernel with sum 1, and how many there were.
+    None and under 6: too few stars. None and 6 or more: they have no shape in common"""
     H, W = L.shape
     s = blur(L, .8)
     sky = cv2.medianBlur(cv2.resize(L, (W // 4, H // 4), interpolation=cv2.INTER_AREA), 5)
@@ -218,8 +219,12 @@ def star_shape(L, sig, r=10, most=60):
     acc = np.array(acc)
     wide = (acc > .5 * acc[:, r, r][:, None, None]).sum((1, 2))
     good = np.abs(wide - np.median(wide)) <= max(2, .35 * np.median(wide))     # galaxies, double stars and hot pixels out
-    k = np.median(acc[good][:most], 0)
+    # lit stones and lamps on the land pass for stars: half stars and half stones leave none near the middle width, and
+    # patches of one level (shadows cut off at black) have no light to weigh, so the kernel is nan
+    k = np.median(acc[good][:most], 0) if good.any() else np.zeros_like(rho)
     k = np.maximum(k, 0) * np.clip((r - rho) / 2, 0, 1)
+    if not k.sum() > 0:
+        return None, len(acc)
     return (k / k.sum()).astype(np.float32), int(good.sum())
 
 
@@ -292,8 +297,8 @@ def sharpen(rgb, sigma, target=.7, amount=1.0, soft=5.0, rounds=14, block=1000, 
     L = rgb.mean(2)
     sig = sigma / np.sqrt(3)                              # of the mean of three colours
     sky = float(np.median(L[::4, ::4]))
-    whole, _ = star_shape(L[:, :], sig)
-    if whole is None:
+    whole, found = star_shape(L[:, :], sig)
+    if whole is None and found < 6:
         log('   làm nét: quá ít sao để đo, bỏ qua')
         return was
     ny, nx = max(1, round(H / block)), max(1, round(W / block))
@@ -307,6 +312,8 @@ def sharpen(rgb, sigma, target=.7, amount=1.0, soft=5.0, rounds=14, block=1000, 
         a, s = L[y0:y1, x0:x1], sig[y0:y1, x0:x1]
         k, n = star_shape(a, s)
         k = whole if k is None else k
+        if k is None:                                     # no star shape here nor in the whole picture: left as it is
+            return np.zeros_like(a), None
         w = width(k)
         q = spread_between(k, max(1.5, target * w))
         d = np.maximum(a - low, 1e-9)
@@ -341,7 +348,10 @@ def sharpen(rgb, sigma, target=.7, amount=1.0, soft=5.0, rounds=14, block=1000, 
             f = (up(y0, y1, H)[:, None] * up(x0, x1, W)[None]).astype(np.float32)
             add[y0:y1, x0:x1] += p * f
             weight[y0:y1, x0:x1] += f
-            wid.append(w)
+            wid += [w] if w else []
+    if not wid:
+        log('   làm nét: quá ít sao để đo, bỏ qua')
+        return was
     add /= np.maximum(weight, 1e-6)
     med = np.median(rgb[::4, ::4], (0, 1)).astype(np.float32)
     over, l0 = rgb - med, L - sky

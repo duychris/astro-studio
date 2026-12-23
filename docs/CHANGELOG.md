@@ -1,9 +1,19 @@
 # Changelog
 
-## 0.3.4, 2026-12-23 (Claude, stack ảnh TIF, nhánh `feat/stack-tif`)
+## 0.3.4, 2026-12-23
+
+Stack ảnh TIF và sửa lỗi dừng ở bước Làm nét (hai mục ngay bên dưới).
+
+## 2026-12-23 (Claude, stack ảnh TIF)
 
 - Thư mục ảnh TIF (từ Lightroom, điện thoại…) tạo được dự án stack Deep-sky và Ngân Hà một hướng, không chỉ Timelapse. Cần ít nhất 3 ảnh; dark, flat, bias nếu có cũng phải là TIF.
 - App bỏ đường cong màu của file theo hồ sơ màu trước khi stack, không debayer, không áp thêm ma trận màu máy ảnh. Vệt sao và ghép pano vẫn chỉ nhận RAW.
+
+## 2026-12-23 (Claude, sửa lỗi Làm nét người dùng báo ở 0.3.3)
+
+- Ảnh Dải Ngân Hà có tiền cảnh không còn dừng ở bước Làm nét với lỗi OpenCV `ksize.width > 0`. App đo cỡ sao theo từng ô; ô có đá sáng, đèn hoặc bóng đen có thể đo ra 0. Ô đó nay dùng cỡ sao đo trên cả ảnh; cả ảnh cũng không đo được thì giữ nguyên phần đó.
+- Ảnh nào trước đây chạy được thì kết quả không đổi, nên không tăng `version` và dự án cũ không phải chạy lại.
+- `gate/run_gate.py` thêm bốn mục `sharpen_land`.
 
 ## 0.3.3, 2026-12-23
 

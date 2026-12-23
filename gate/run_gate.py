@@ -840,6 +840,42 @@ def noise_and_detail(tmp):
           (1, ['denoise', 'sharpen'], []), i)
 
 
+def sharpen_land():
+    """Blocks of land where the star shape cannot be measured (a user's picture of the Milky Way over a stone pier, 0.3.3: the
+    width came out as 0 and OpenCV stopped the run): 'stones', as many small stars as round lit stones; 'shadows', patches of one level."""
+    def night(kind):
+        rng = np.random.default_rng(4)
+        H, W = 1600, 700
+        st, big = np.zeros((2, H, W), np.float32)
+        y, x = (v.ravel() for v in np.mgrid[60:700:80, 40:680:60])
+        st[y, x] = rng.uniform(.3, 3, y.size)
+        a = np.full((H, W), .02, np.float32)
+        a[752:] = .003
+        if kind == 'stones':
+            y, x = (v.ravel() for v in np.mgrid[900:1540:120, 60:660:140])
+            st[y[::2], x[::2]], big[y[1::2], x[1::2]] = .3, 3
+        else:
+            for i in (930, 1150, 1370):
+                for j in (120, 350, 580):
+                    cv2.circle(a, (j, i), 75, 0, -1)
+        a += cv2.GaussianBlur(st, (0, 0), 1.2) + cv2.GaussianBlur(big, (0, 0), 4)
+        a[1590:1595, 30:35] = .9                                          # a lamp
+        a = np.repeat(a[..., None], 3, 2)
+        return np.where(a > 0, np.maximum(a + rng.normal(0, 5e-5, a.shape), 1e-6), 0).astype(np.float32)
+    for kind in ('stones', 'shadows'):
+        a, why = night(kind), ''
+        noise = np.full(a.shape[:2], 5e-5, np.float32)
+        with np.errstate(all='ignore'):
+            k, n = detail.star_shape(detail.filled(a)[0][752:].mean(2), noise[752:] / 3 ** .5)
+            try:
+                out, alone = (detail.sharpen(i, noise[-len(i):], log=lambda *_: None) for i in (a, a[752:]))
+            except cv2.error as e:
+                why = str(e)[-90:].strip()
+        check(f'sharpening, {kind} on the land: no star shape there, taken from the whole picture', not why and k is None and n >= 6
+              and np.isfinite(out).all() and out[:700].max() > 1.05 * a[:700].max(), why or f'{n} samples')
+        check(f'sharpening, {kind} and nothing else: the picture stays as it is', not why and np.array_equal(alone, a[752:]), why)
+
+
 def chain(tmp, name, ref, limit):
     """Run gate/<name>.json and compare its 16-bit TIF with the approved one (limit in 1/65535 steps)."""
     text = (GATE / f'{name}.json').read_text(encoding='utf-8').replace('{GATE_DATA}', DATA.as_posix())
@@ -864,6 +900,7 @@ if __name__ == '__main__':
     flatten()
     milkyway_scene()
     cloud_over_hill()
+    sharpen_land()
     camera_colours()
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         wide_files(Path(d))

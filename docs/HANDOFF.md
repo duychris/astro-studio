@@ -14,12 +14,23 @@ Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái 
   30/30 ảnh khớp sao, đủ 8 bước trong 484 giây; độ sáng của stack khớp ảnh gốc ở mọi vùng đo. Gate chưa có mục nào cho đường TIF. Chưa thử: TIF kèm dark/flat, Deep-sky, mosaic, TIF 8/32-bit.
 - PENDING: ở dự án đó mép phải sáng bệt, hai góc phải nhiễu. Không phải do stack: ảnh gốc tối dần còn khoảng 14 % ở mép phải, `mw_split` (`flatten`) bù quá tay (nền kênh lục 0,0040 ở giữa, 0,0054 đến 0,0067 ở mép phải).
   Ngoài ra ảnh chỉ có trời mà bước này vẫn nhận 6 % là đất.
-- Bộ cài: `dist/SkyRadar-Astro-Studio-0.3.4-setup.exe` ở worktree `stack-tif`, 242 MB, SHA-256 `c28f4bad…f477`, dựng từ 61d5cf9 cộng đúng các sửa đổi của nhánh này, trước khi commit. Mã trong bản dựng khớp mã nguồn.
-  VERIFIED: đã cài đè lên 0.3.2 trên máy chủ dự án (`/SILENT`, chạy từ Terminal của app Claude vì tiến trình của agent ghi AppData, HKCU vào bản sao riêng); mọi file khớp bản dựng,
-  `gate/portable.py` đạt trên thư mục cài. Chưa thử trên máy Windows sạch.
+- Đã gộp `main` 74f2498 (sửa lỗi Làm nét) vào nhánh này theo lời chủ dự án ở phiên "Lỗi gì đây?": 0.3.4 ra chung một bản. VERIFIED sau khi gộp: `run_parallel.py` 296/296, có `sharpen_land` 4 mục,
+  M31 và Orion lệch 0; `i18n_check` đạt.
+- Bộ cài 0.3.4 dựng lần đầu (SHA-256 `c28f4bad…f477`) THIẾU bản sửa Làm nét: đừng phát hành. Máy chủ dự án đang cài đúng bản này.
 - Bản sửa này cũng còn nằm chưa commit ở thư mục repo chính (nhánh `feat/timelapse`, cũ hơn `main`): bản đúng là nhánh này, đừng gộp bản kia.
-- Muốn phát hành thì còn phải viết `setup/release_notes.json` cho 0.3.4, dựng lại từ commit rồi mới `release.py prepare` và `publish`; cần chủ dự án đồng ý.
+- `setup/release_notes.json` đã viết cho 0.3.4. Phát hành còn phải chạy `release.py prepare` và `publish`; chủ dự án CHƯA đồng ý.
 - `run_parallel.py` in "parts failed" nhưng vẫn thoát mã 0: phải đọc dòng cuối, đừng tin mã thoát.
+
+## Lỗi Làm nét người dùng báo ở ảnh Dải Ngân Hà có tiền cảnh (Claude, 2026-12-23, nhánh `fix/lam-net-mat-dat`, đã gộp vào `main` theo lời chủ dự án, CHƯA phát hành)
+
+- Người dùng gửi ảnh chụp: bước Làm nét dừng, OpenCV báo `ksize.width > 0`. Không có ảnh gốc hay dự án của họ.
+- Nguyên nhân: `detail.star_shape()` đo cỡ sao theo từng ô. Ở ô có mặt đất, đá sáng và đèn bị nhận là sao: nửa sao nửa đá thì không mẫu nào được giữ; mảng đen phẳng thì
+  mẫu đo là NaN. Cả hai cho cỡ sao 0. Chưa biết ảnh của người dùng rơi vào kiểu nào.
+- Đã sửa: ô không đo được thì dùng cỡ sao của cả ảnh; cả ảnh cũng không đo được thì để nguyên ô đó. Không tăng `version`.
+- VERIFIED: `run_parallel.py` 296/296, M31 và Orion lệch 0; `i18n_check.py` đạt; bốn mục `sharpen_land` hỏng trên mã 0.3.3 và đạt trên mã mới; một mảnh ảnh D600 thật (2000×2000, sát chân trời) ra giống từng bit; tách sao chạy tiếp được sau đó.
+- Chưa thử: ảnh gốc của người dùng, cửa sổ app thật.
+- Thấy thêm, chưa sửa: ô toàn đất có khi vẫn đo ra "sao" rộng 9 tới 18 điểm ảnh (sao thật khoảng 2,8), nên mặt đất bị làm nét bằng cỡ sai. Muốn sửa thì cho `st_sharpen` dùng `sky_mask`;
+  ảnh sẽ đổi nên phải tăng `version` hoặc thêm tham số chỉ bật cho dự án mới.
 
 ## Bản 0.3.3: ĐÃ PHÁT HÀNH (Claude, 2026-12-23, nhánh `feat/cap-nhat`, đã gộp vào `main` theo lời chủ dự án)
 
