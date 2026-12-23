@@ -606,6 +606,10 @@ class SliderRow(QWidget):
         if emit:
             self.valueChanged.emit(self.key, self.value())
 
+    def text_of(self, x):
+        """an engine value the way the box shows it"""
+        return f'{self._shown(x):.{self.decimals}f}'
+
     def set_default(self, d):
         self.default = float(d)
         self.sl.tick = self._to_pos(self._shown(d))

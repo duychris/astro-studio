@@ -9,7 +9,7 @@ from PyQt6.QtGui import QFont, QFontMetrics
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QPushButton, QScrollArea, QSizePolicy,
                              QStackedWidget, QVBoxLayout, QWidget)
 
-from ... import cleanlook, milkyway, mwlayers, nightscape, presets, timelapse, trails
+from ... import autotune, cleanlook, milkyway, mwlayers, nightscape, presets, timelapse, trails
 from ...post import crop_box
 from ...project import Project
 from .. import i18n, theme
@@ -213,6 +213,10 @@ TIMELAPSE_SLIDERS = [
                  ('ground_tint', tr('Lục – hồng đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint')])]
 TIMELAPSE_GROUPS = [tr('Động'), tr('Nhấp'), tr('Ảnh'), tr('Trời'), tr('Đất')]
 LAND['timelapse_finish'] = (TIMELAPSE_SLIDERS, timelapse.DEFAULTS, ('timelapse_meta', 'sky_mask'))
+# groups with a button 'Tự động' beside their name: name on the page -> name in autotune.GROUPS
+AUTO = {'finish': {tr('Ánh sáng'): 'light', tr('Màu'): 'colour', tr('Nền trời'): 'sky'},
+        'mw_layers': {tr('Cả ảnh'): 'whole', tr('Nền trời'): 'sky', tr('Mặt đất'): 'land'},
+        'trails_finish': {tr('Cân trắng'): 'balance', tr('Bầu trời'): 'sky', tr('Mặt đất'): 'land', tr('Cả ảnh'): 'whole'}}
 PRESETS = ('nebula', 'galaxy', 'clean')          # what a saved project may name; new ones always get presets.DEFAULT
 UI_ONLY = ('cool', 'halo', 'flatten', 'hsl_h', 'hsl_s', 'hsl_l')
 
@@ -233,9 +237,7 @@ def ui_from_params(p):
 
 def params_from_ui(ui):
     p = {**ui.get('_rest', {}), **{k: v for k, v in ui.items() if k not in UI_ONLY and k != '_rest'}}
-    v = ui.get('cool', 1.0)
-    p['tint'] = ([round(1 + 0.04 * v, 4), round(1 - 0.03 * v, 4), round(1 + 0.18 * v, 4)] if v >= 0 else
-                 [round(1 - 0.08 * v, 4), 1.0, round(1 + 0.14 * v, 4)])
+    p['tint'] = autotune.sky_tint(ui.get('cool', 1.0))
     h = ui.get('halo', 0.0)
     p['lc_edge'] = h > 0
     p['lc_eps'] = 10 ** (-2 - 2 * h) if h > 0 else 1e-3
@@ -370,7 +372,7 @@ class FinishPageMixin:
             v.addWidget(q.note)
         sliders, defaults, _ = LAND[stage]
         for gname, rows in sliders:
-            head = label(gname, 'headline')
+            head = self._group_head(stage, gname, {x[0]: x[1] for x in rows})
             v.addWidget(head)
             extra_w = []
             if tl_tabs and gname == tr('Nhấp nháy'):
@@ -505,6 +507,71 @@ class FinishPageMixin:
         q.look.setCurrentIndex(i)
         q.look_hint.setText(TRAIL_STYLES[i][2] if i >= 0 else tr('Các thanh Vệt sao đang ở mức riêng của bạn.'))
 
+    # ---------- 'Tự động' beside the name of a group (autotune.py)
+    def _group_head(self, stage, gname, names):
+        """the name of a group of sliders, with its button when the group has something to measure. names: {slider: its label}"""
+        head = label(gname, 'headline')
+        group = AUTO.get(stage, {}).get(gname)
+        if not group:
+            return head
+        w = QWidget()
+        h = QHBoxLayout(w)
+        h.setContentsMargins(0, 8, 0, 0)
+        head.setStyleSheet('padding-top: 0px;')
+        h.addWidget(head, 1)
+        b = QPushButton(tr('Tự động'))
+        b.setObjectName('auto')
+        b.setAccessibleName(tr('Tự động chỉnh nhóm {gname}').format(gname=gname))
+        moved = [names[k] for k in autotune.GROUPS[stage][group] if k in names]
+        b.setToolTip(tr('Đo ảnh rồi đặt: {names}.\nCác thanh khác giữ nguyên. Ctrl+Z để trở lại.').format(names=', '.join(moved)))
+        b.clicked.connect(lambda: self._auto(stage, gname))
+        h.addWidget(b)
+        w.auto = b
+        return w
+
+    def _auto(self, stage, gname):
+        """measure in the thread of the preview; _auto_done moves the sliders"""
+        t = self.preview
+        if not self._mine() or getattr(self, '_auto_job', None):
+            return
+        if t is None or t.stage != stage or t.prev is None:
+            self._finish_note(tr('Ảnh xem trước chưa mở xong. Chờ một chút rồi bấm lại.'))
+            return
+        group = AUTO[stage][gname]
+        if self._land():
+            params, rest, rows = dict(self.ui_vals), LAND[stage][1], self.land[stage].rows
+        else:
+            params, rest, rows = {**params_from_ui(self.ui_vals), 'cool': self.ui_vals.get('cool', 0.0)}, self._default_ui(self._preset), self.f_rows
+        keys = [k for k in autotune.GROUPS[stage][group] if k in rows and not rows[k].isHidden()]      # one out of sight must not move
+        self._auto_job = SimpleNamespace(root=self.proj.root, gname=gname, was=copy.deepcopy(self.ui_vals), rows=rows)
+        self._finish_note(tr('Đang đo ảnh…'))
+        t.measure(self._auto_job, group, params, {k: rest.get(k) or 0.0 for k in keys}, keys, self.crop_cut)
+
+    def _auto_done(self, job, vals, why):
+        if job is not getattr(self, '_auto_job', None):
+            return
+        self._auto_job = None
+        if not self._mine() or self.proj.root != job.root or self.rail.current != 5:
+            return
+        if vals is None:
+            self._finish_note(tr('Không đo được ảnh: {p0}').format(p0=_plain_error(why)))
+            return
+        if self.ui_vals != job.was:                      # somebody went on dragging: the sliders are theirs
+            self._finish_note(tr('Bạn vừa kéo thanh trong lúc app đo. Bấm Tự động lần nữa.'))
+            return
+        new = {k: x for k, x in vals.items() if abs(x - float(self.ui_vals.get(k) or 0.0)) > .005}
+        if not new:
+            self._finish_note(tr('{gname}: đã vừa, không cần chỉnh thêm.').format(gname=job.gname))
+            return
+        self._settle.stop()                              # a step of its own for undo
+        self._before_edit('auto')
+        self._settle.stop()
+        self._auto_note = tr('Tự động: {names}. Ctrl+Z để trở lại.').format(
+            names=', '.join([f'{job.rows[k].lab.text()} {job.rows[k].text_of(x)}' for k, x in new.items()][:3] + ['…'] * (len(new) > 3)))
+        (self._set_land_ui if self._land() else self._set_ui)({**self.ui_vals, **new})
+        self._finish_busy()
+        self._debounce.start()
+
     def _set_look(self, i):
         """a look sets the sliders that shape a trail; brightness and colour stay as they are"""
         if self._mine() and trails.style_of(self.ui_vals) != TRAIL_STYLES[i][0]:
@@ -597,7 +664,7 @@ class FinishPageMixin:
         self.f_rows, self.f_heads = {}, {}
         spec = {s[0]: s for s in SLIDERS}
         for gname, keys in GROUPS.items():
-            heads = [label(gname, 'headline')]
+            heads = [self._group_head('finish', gname, {k: spec[k][1] for k in keys})]
             if gname == tr('Màu từng dải'):
                 self.f_bands = HueBands()
                 self.f_bands.bandChanged.connect(self._band_changed)
@@ -831,6 +898,7 @@ class FinishPageMixin:
             self.preview.loaded.connect(self._preview_loaded)
             self.preview.ready.connect(self._preview_ready)
             self.preview.failed.connect(lambda m: self._finish_note(tr('Không tạo được ảnh xem trước: {p0}').format(p0=_plain_error(m))))
+            self.preview.tuned.connect(self._auto_done)
             self.preview.start()
         else:
             self._request_preview()
@@ -918,8 +986,8 @@ class FinishPageMixin:
                      and not (k == 'neb_k' and pinned)]
             for k in keys:
                 self.f_rows[k].setVisible(k in shown)
-            for w in self.f_heads[g]:                    # one group needs no name: the layer button above says it
-                w.setVisible(bool(shown) and i == 0)
+            for w in self.f_heads[g]:                    # one group needs no name, the layer button above says it; its button does
+                w.setVisible(bool(shown) and (i == 0 or g in AUTO['finish']))
         self.f_flatten.setVisible(tr('Nền trời') in groups and full)
         self.f_show_box.setVisible(i > 0)
         dimmed = LAYERS[i][1] == 'sky' and self._alone()
@@ -1001,8 +1069,9 @@ class FinishPageMixin:
             self._show_region(q)
         what = tr('Xem trước') if vi == 0 else tr('Vùng {p0}').format(p0=REGION_SLIDERS[vi][0]) if q and q.solo else view.button(vi).text() if q else tr('Lớp {p0}').format(p0=LAYERS[vi][0])
         self.v_caption.setText(tr('{what}, bản thu nhỏ').format(what=what))
-        self._finish_note(tr('App đang chạy. Chờ xong mới xuất được.') if self.proc else
-                          tr('Đây là bản xem trước thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.'))
+        note, self._auto_note = getattr(self, '_auto_note', ''), ''
+        self._finish_note(note or (tr('App đang chạy. Chờ xong mới xuất được.') if self.proc else
+                                   tr('Đây là bản xem trước thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.')))
 
     def _show_final(self, keep_view=True):
         """the last preview: cut as it will be exported, or whole while the crop frame is being dragged"""
@@ -1128,7 +1197,8 @@ class FinishPageMixin:
         self._busy.stop()
         if t is None:
             return
-        for sig in (t.loaded, t.ready, t.failed):        # a picture finished late must not land in the next project
+        self._auto_job, self._auto_note = None, ''
+        for sig in (t.loaded, t.ready, t.failed, t.tuned):        # a picture finished late must not land in the next project
             sig.disconnect()
         t.stop()
         if not t.wait(3000):                             # still rendering: keep the object until the thread has ended

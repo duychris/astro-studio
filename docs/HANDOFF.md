@@ -2,6 +2,20 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Nút Tự động theo nhóm (Claude, 2026-12-23, nhánh `feat/nut-tu-dong`, tách từ `8275268`)
+
+- Chủ dự án chốt: một nút cho mỗi **nhóm** thanh, không phải mỗi thanh. Code ở `astrostudio/autotune.py` (đo và tính), `gui/pages/finish.py` (`AUTO`, `_group_head`, `_auto`, `_auto_done`),
+  `gui/common.py` (`PreviewThread.measure`, tín hiệu `tuned`: đo ngay trong luồng của ảnh xem trước, vì đối tượng xem trước không dùng được từ hai luồng).
+- Mức nhắm tới nằm ở `autotune.LEVELS`, lấy từ ảnh đã duyệt và ảnh mẫu của chủ dự án. Đổi gu thì sửa ở đó.
+- VERIFIED: `gate/run_parallel.py`: all passed 254 PASS, M31 và Orion lệch 0/65535. Sau đó thêm 2 mục vào `gate/autotune_synthetic.py` (nay 30 mục, đạt), engine không đổi. `gate/gui_auto.py` trên bản thay thế: M42_D600 (en), mw_d4, vệt sao D4 (vi), và M31 trên cửa sổ
+  Windows thật. `gui_layers`, `gui_finish`, `gui_regions`, `gui_trails project`, `gui_timelapse`, `gui_dot3`, `i18n_check` đạt. Đã đo trên 10 dự án thật (6 DSO, 3 Ngân Hà, 1 vệt sao) và xem ảnh trước/sau.
+  Vùng tối, Vùng trắng, Vùng đen của DSO mới kiểm trên cảnh giả: không ảnh thật nào trong 10 dự án cần tới.
+- PENDING:
+  - **Timelapse chưa có nút**: màu theo mốc (keyframes) cần cách đặt riêng, và phần timelapse đang được sửa dở ở thư mục chính. Làm sau khi phần đó commit.
+  - Dự án cũ dùng `pano_finish`, `mw_finish` không có nút.
+  - Chủ dự án chưa chấm mức sáng app tự đặt.
+  - Chưa gộp. Bản sửa dở ở thư mục chính cũng đụng `gui/pages/finish.py`, `gui/en.py`: ghép thì giữ cả hai bên.
+
 ## Timelapse (Gemini, 2026-12-23, nhánh `feat/timelapse`, đã commit — CHƯA push/gộp/dựng bộ cài)
 
 - Đã xong đủ 4 tính năng theo lựa chọn của chủ dự án: Timelapse thường + deflicker, vệt sao mọc dần / đuôi sao chổi (chỉ trên bầu trời), Holy Grail (tự bù bước nhảy EXIF + keyframes PCHIP), lia/phóng mượt Ken Burns. Xuất MP4 (H.264 `yuv420p`, `faststart`) qua FFmpeg (`tools.py`, `OPTIONAL`).
