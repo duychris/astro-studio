@@ -17,6 +17,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Mosaic DSO](mosaic-dso.md) — chỉnh vị trí theo Gaia trước, cân nền mọi ô cùng lúc; phân biệt với dither và trời trôi
 - [Tách Ha và RGB](tach-ha-rgb.md) — Ha = đỏ dư so với màu sao; thiên hà so với màu quanh nó
 - [Miễn phí, mở mã nguồn](mien-phi-ma-nguon-mo.md) — GPL-3.0-or-later, thư viện mới phải hợp GPL
+- [Ủng hộ tác giả](ung-ho-tac-gia.md) — Astro Studio nhận donate VietQR; SkyRadar chỉ thu qua store
 - [Nhập hai chế độ](nhap-hai-che-do.md) — màn hình có bốn mục tiêu, bên dưới là Mở ảnh (FITS đã stack) và Stack (ảnh thô)
 - [Bỏ Cosmic Clarity, StarNet2](bo-cosmic-clarity-starnet.md) — khử nhiễu, làm nét, tách sao tự viết; dự án cũ đổi lúc chạy lại
 - [Gỡ nền tự viết](go-nen-tu-viet.md) — cách astro thay GraXpert; ngưỡng đo một lần, không lặp với mặt nền mềm

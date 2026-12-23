@@ -4,8 +4,8 @@ import time
 import numpy as np
 from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QConicalGradient, QFont, QImage, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSizePolicy, QSlider,
-                             QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+                             QSlider, QVBoxLayout, QWidget)
 
 from .i18n import LANG, tr
 from .theme import C, font
@@ -695,6 +695,33 @@ class StepRail(QWidget):
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName(tr('Các bước'))
+        self.donate = None
+
+    def add_donate(self, clicked):
+        """A quiet button at the foot of the column, apart from the steps. A real button: keyboard and screen reader reach it."""
+        b = self.donate = QPushButton(self)
+        b.setObjectName('donate')
+        b.setAccessibleName(tr('Ủng hộ tác giả'))
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        b.clicked.connect(lambda: clicked())
+        self._place_donate()
+
+    def _place_donate(self):
+        b = self.donate
+        if b is None:
+            return
+        compact = self.width() < 120
+        b.setText('♡' if compact else '♡   ' + tr('Ủng hộ tác giả'))
+        if b.property('compact') != compact:
+            b.setProperty('compact', compact)
+            b.style().unpolish(b)
+            b.style().polish(b)
+        b.setGeometry(8, self.height() - 52, self.width() - 16, 44)
+        b.setVisible(b.y() >= self._row(len(self.order) - 1).bottom() + 8)      # a low window: the steps come first
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._place_donate()
 
     def sizeHint(self):
         return QSize(56 if self.compact else 208, 400)
@@ -711,6 +738,7 @@ class StepRail(QWidget):
 
     def set_order(self, order):
         self.order = tuple(order)
+        self._place_donate()
         self.update()
 
     def _row(self, i):

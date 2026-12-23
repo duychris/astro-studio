@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWin
 
 from .. import APP_NAME, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile, trails
 from ..project import OWN, Project, running, to_remove
-from . import i18n, theme
+from . import donate, i18n, theme
 from .common import (ICON, LOGO, PKG_ROOT, SLOGAN, STAGE_NAMES, STAGE_WEIGHT, STEPS, TOOL_NAMES, BadFrames,
                      PreviewThread, Worker, _dur, _fits_thumb, _log_summary, _plain_error, _qcolor, _qimage_rgb,
                      _set_main, _set_prop, _short, _size, _solve_state, label, load_qimage, page, recent_projects,
@@ -84,6 +84,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.rail = StepRail(STEPS)
         self.rail.setMinimumWidth(208)
         self.rail.selected.connect(self._on_step)
+        if donate.enabled():
+            self.rail.add_donate(self.donate)
         self.split.addWidget(self.rail)
 
         center = QWidget()
@@ -121,6 +123,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         v.addWidget(self.split, 1)
         v.addWidget(self._log_panel())
         self.setCentralWidget(root)
+        if donate.enabled():
+            self.donate_card = donate.DonateCard(self.rail.donate, self)
 
     def _next_bar(self):
         w = self.n_bar = QFrame()
@@ -403,6 +407,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         m = mb.addMenu(tr('Trợ &giúp'))
         act(m, tr('Kiểm tra công cụ (Siril, danh mục sao…)'), self.check_tools)
         m.addSeparator()
+        if donate.enabled():
+            act(m, tr('Ủng hộ tác giả…'), lambda: self.donate_card.open(pin=True))
         act(m, tr('Giới thiệu {APP_NAME}').format(APP_NAME=APP_NAME), self.about)
 
     def set_language(self, lang):
@@ -426,15 +432,27 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         else:
             self.say(tr('Đã lưu. Ngôn ngữ mới dùng từ lần mở app sau.', lang))
 
+    def donate(self):
+        self.donate_card.toggle()
+
     def about(self):
         m = QMessageBox(self)
         m.setWindowTitle(tr('Giới thiệu {APP_NAME}').format(APP_NAME=APP_NAME))
         m.setIconPixmap(QPixmap(LOGO).scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio,
                                              Qt.TransformationMode.SmoothTransformation))
         m.setText(f'<b>{APP_NAME}</b><br>{SLOGAN}')
-        m.setInformativeText(tr('Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.'))
-        m.addButton(tr('Đóng'), QMessageBox.ButtonRole.AcceptRole)
+        parts = [tr('Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.'),
+                 tr('Ghép và xử lý ảnh có dùng {siril} của nhóm Free-Astro, giấy phép GPL-3.0 trở lên. '
+                    'Astro Studio là dự án độc lập, không phải sản phẩm của nhóm Siril.').format(
+                        siril=f'<a style="color:{theme.C["accent"]}" href="https://siril.org">Siril</a>')]
+        m.setInformativeText('<br><br>'.join(parts))
+        give = m.addButton(tr('Ủng hộ tác giả'), QMessageBox.ButtonRole.ActionRole) if donate.enabled() else None
+        b = m.addButton(tr('Đóng'), QMessageBox.ButtonRole.AcceptRole)
+        m.setDefaultButton(b)
+        m.setEscapeButton(b)
         m.exec()
+        if give and m.clickedButton() is give:
+            self.donate_card.open(pin=True)
 
     # ---------- step switching / viewer content
     def _on_step(self, i):

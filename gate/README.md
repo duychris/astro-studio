@@ -38,6 +38,7 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `i18n_check.py [dự án] [thư mục ra]` | Tìm chữ chưa có tiếng Anh trong code; thêm dự án thì mở đủ 7 trang ở tiếng Anh, tìm chữ Việt còn sót và nút bị cắt |
 | `compare.py a b` | So hai ảnh bất kỳ, in PSNR |
 | `gui_next.py <dự án đã xong> <thư mục mới>` | Nút "Tiếp" qua các trang, trên bản thay thế của dự án (thêm `window` để mở cửa sổ thật; thêm dự án khác để xem đường đi) |
+| `gui_donate.py <vi\|en> <thư mục ra>` | Nút ủng hộ, thẻ VietQR (đọc lại mã từ ảnh chụp cửa sổ, tài khoản giả), menu Trợ giúp, hộp Giới thiệu; không mở trình duyệt |
 | `gui_delete.py <thư mục mới>` | Nút "Xoá dự án" trên các dự án giả tự tạo (thêm `window` để mở cửa sổ thật và thử Thùng rác thật) |
 | `gui_shots.py <dự án> <thư mục ra>` | Mở app ẩn, chụp cả 7 trang |
 | `gui_finish.py <dự án> <thư mục ra>` | Thử thanh trượt |

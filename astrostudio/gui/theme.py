@@ -61,6 +61,13 @@ QPushButton#primary {{ background: {C['accent.fill']}; border: 1px solid {C['acc
                       font-weight: 600; }}
 QPushButton#primary:hover {{ background: {C['accent.fill.hover']}; }}
 QPushButton#primary:disabled {{ background: #34385A; color: {C['label2']}; border-color: #34385A; }}
+QPushButton#donate {{ background: transparent; border: 1px solid transparent; border-radius: 8px; text-align: left;
+                      padding: 0 10px; color: {C['label2']}; font-size: 13px; }}
+QPushButton#donate[compact="true"] {{ text-align: center; padding: 0; font-size: 15px; }}
+QPushButton#donate:hover {{ background: {C['bg.hover']}; color: {C['label']}; }}
+QPushButton#donate:focus {{ border-color: {C['accent']}; }}
+#donateCard {{ background: {C['bg.panel']}; border: 1px solid #4A4A4A; border-radius: 8px; }}
+#donateTitle {{ font-size: 15px; font-weight: 600; }}
 #segTrack {{ background: {C['bg.viewer']}; border: 1px solid {C['line']}; border-radius: 7px; }}
 QPushButton#seg {{ background: transparent; border: 1px solid transparent; border-radius: 5px;
                    min-height: 26px; min-width: 0px; padding: 0 8px; color: {C['label2']}; }}

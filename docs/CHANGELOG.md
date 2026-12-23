@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-23 (Claude, nút ủng hộ)
+
+- Nút nhỏ "♡ Ủng hộ tác giả" ở đáy cột bước, mục cùng tên trong menu Trợ giúp và hộp Giới thiệu. Rê chuột vào nút thì hiện thẻ có mã VietQR và lời mời, rời chuột 5 giây thì tự đóng; bấm thì thẻ đứng yên, Esc hoặc bấm chỗ khác thì đóng. Mã vẽ ngay trong app, không cần mạng. Tài khoản, link nước ngoài: `gui/donate.py`.
+- Hộp Giới thiệu ghi rõ app dùng Siril (GPL-3.0) và không phải sản phẩm của nhóm Siril.
+
 ## 2026-12-23 (Claude và Gemini, giao diện đợt 3 và 4)
 
 - Xuất ảnh: chọn thư mục, định dạng (TIF 16-bit, JPG gốc, JPG web), cỡ cạnh dài của JPG web; có ước tính dung lượng. Không đổi gì thì ra đúng ba tệp như cũ. Tệp có sẵn của người dùng ở thư mục khác không bị ghi đè (tên mới thêm `_v2`).

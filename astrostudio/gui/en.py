@@ -297,6 +297,21 @@ WINDOW = {
     'Giới thiệu {APP_NAME}': 'About {APP_NAME}',
     'Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.':
         'Free, open-source software under the GPL-3.0 license or later.',
+    'Ghép và xử lý ảnh có dùng {siril} của nhóm Free-Astro, giấy phép GPL-3.0 trở lên. Astro Studio là dự án độc lập, không phải sản phẩm của nhóm Siril.':
+        'Stacking and processing use {siril} by the Free-Astro team, licensed under GPL-3.0 or later. Astro Studio is an independent project, not a product of the Siril team.',
+    'Ủng hộ tác giả': 'Support the author',
+    'Ủng hộ tác giả…': 'Support the author…',
+    'Mời tác giả ly cà phê?': 'Buy the author a coffee?',
+    'Astro Studio miễn phí và mở mã nguồn. Nếu app giúp bạn có thêm một tấm ảnh ưng ý, một ly cà phê sẽ giúp tác giả tỉnh táo làm tiếp vào những đêm mây mù.':
+        'Astro Studio is free and open source. If it helped you get a photo you love, a coffee keeps the author awake to improve it on cloudy nights.',
+    'Mã VietQR để chuyển khoản': 'VietQR code for a bank transfer',
+    'Quét bằng app ngân hàng, số tiền tuỳ bạn.': 'In Vietnam: scan with your bank app, any amount.',
+    'Chép': 'Copy',
+    'Chép tài khoản nhận': 'Copy the account',
+    'Đã chép': 'Copied',
+    'Ủng hộ từ nước ngoài…': 'Donate online…',
+    'Bao nhiêu cũng quý. Không ủng hộ cũng không sao, app vẫn đủ mọi tính năng.':
+        'Any amount is appreciated. If not, no worries: every feature stays yours.',
     'Đóng': 'Close',
     'Mở dự án đã có, hoặc tạo dự án mới từ ảnh thô hay ảnh đã stack.':
         'Open an existing project, or create one from raw frames or a stacked image.',

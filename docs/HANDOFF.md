@@ -2,6 +2,13 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Nút ủng hộ (Claude, 2026-12-23, nhánh `feat/nut-ung-ho`)
+
+- Code xong. `gate/gui_donate.py` (vi, en), `gui_dot3.py` (vi), `i18n_check.py`, `gui_delete.py` đạt; thẻ đã mở trên cửa sổ Windows thật và mã QR đọc lại đúng từ ảnh chụp. Chỉ sửa `gui/`, không đụng engine, nên `run_gate.py` dừng giữa chừng (các mục đã chạy đều đạt).
+- Thẻ VietQR dùng nickname TPBank `duychris` do chủ dự án chọn (`BANK` trong `gui/donate.py`), không ghi số tài khoản thật vào repo.
+- PENDING: quét thử bằng app ngân hàng thật; người nước ngoài chưa có kênh (đề xuất GitHub Sponsors), có link thì điền `URL` trong `gui/donate.py`.
+- Nhánh `feat/vong-3` cũng đang sửa `gui/app.py`, `en.py`, `theme.py`: ghép thì giữ cả hai bên.
+
 ## GIAO DIỆN ĐỢT 1-4: chủ dự án ĐÃ DUYỆT, ghép vào feat/mw-mau-that (Claude, 2026-12-23)
 
 Gemini làm đợt 1, 2 và phần lớn đợt 3; hết hạn mức lúc 02:27 nên Claude làm nốt: dọn tệp trung gian, cắt ảnh, trang Nhập ảnh.
