@@ -4,6 +4,7 @@
   python gate/gui_pano.py framing <new pano project, aligned> <out dir>  (projection, straightening, crop; nothing is saved)"""
 import os, sys, time
 from pathlib import Path
+os.environ['ASTRO_LANG'] = 'vi'           # the checks read Vietnamese text, whatever the owner's app is set to
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 os.environ.setdefault('QT_QPA_FONTDIR', 'C:/Windows/Fonts')
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -79,11 +80,12 @@ try:
                 bad.append(f'{key} not taken')
         w._set_framing({})
         w._framing_changed()
-        if now()[0] != {}:
+        fixed = {k: True for k in ('even', 'whole') if k in w._framing()}      # no control of their own: carried over
+        if now()[0] != fixed:
             bad.append(f'defaults are not empty: {w._framing()}')
         w.w_frame.button(1).click()
         w.w_flat.click()
-        if now()[0] != {'frame': 'all', 'flatten': False}:
+        if now()[0] != {'frame': 'all', 'flatten': False, **fixed}:
             bad.append(str(w._framing()))
         shot('framing_all')
         w.resize(1100, 640)

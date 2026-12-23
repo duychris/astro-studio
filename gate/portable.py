@@ -1,0 +1,95 @@
+"""Check the standalone folder made by setup/build_portable.py, about a minute:
+
+  python -s gate/portable.py [folder] [--image picture.tif]
+
+1. its Python takes nothing from outside the folder;  2. it finds its own Siril, and Siril knows the camera sensors;
+3. with an empty user profile and no other Python in reach, Siril works and builds no Python environment of its own;
+4. the window opens.  With --image: also runs a whole project on that picture in the empty profile (minutes)."""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+PROBE = r'''
+import json, sys, os
+import cv2, scipy.ndimage, scipy.optimize, astropy.io.fits, astropy.wcs
+from PyQt6 import QtWidgets
+from astrostudio import tools, camera, colour, presets, siril
+from pathlib import Path
+import tempfile
+root = str(tools.BUNDLE)
+cfg = tools.load()
+out = siril.Siril(cfg['siril_cli'], log=lambda *a: None, cfg=cfg).run(Path(tempfile.mkdtemp()), ['spcc_list oscsensor'], quiet=True)
+mods = {n: getattr(m, '__file__', None) for n, m in list(sys.modules.items())}
+print('@@' + json.dumps({
+    'root': root, 'siril': cfg['siril_cli'], 'path': sys.path,
+    'outside': sorted(f for f in mods.values() if f and not os.path.abspath(f).startswith(root)),
+    'sensors': out.count('Sony'), 'objects': len(camera._catalog()), 'curves': str(colour._database()),
+    'venv': [str(p) for p in tools.SIRIL_HOME.rglob('pyvenv.cfg')],
+    'own': [s['params'].get('off') for s in presets.linear_chain() if s['stage'] in ('sharpen', 'denoise')]}))
+'''
+
+
+def clean_env(home):
+    """This computer's environment with an empty user profile and without the Python and Siril installed here."""
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(('PYTHON', 'MSYS', 'XDG_', 'VIRTUAL_ENV'))}
+    win = os.environ['SystemRoot']
+    for d in ('Local', 'Roaming'):
+        (home / d).mkdir(parents=True, exist_ok=True)
+    env.update(PATH=f'{win}\\System32;{win}', USERPROFILE=str(home), LOCALAPPDATA=str(home / 'Local'), APPDATA=str(home / 'Roaming'),
+               PYTHONIOENCODING='utf-8')
+    return env
+
+
+def main():
+    sys.stdout.reconfigure(encoding='utf-8')
+    ap = argparse.ArgumentParser()
+    ap.add_argument('folder', nargs='?', default=str(REPO / 'dist' / 'SkyRadar Astro Studio'))
+    ap.add_argument('--image')
+    a = ap.parse_args()
+    root, bad = Path(a.folder).resolve(), []
+    py = str(root / 'python' / 'python.exe')
+
+    def ok(name, good, note=''):
+        print(f"{'ok  ' if good else 'FAIL'} {name}  {note}")
+        if not good:
+            bad.append(name)
+
+    with tempfile.TemporaryDirectory(prefix='portable_', ignore_cleanup_errors=True) as tmp:
+        env = clean_env(Path(tmp) / 'Hồ sơ trống')
+        env['PYTHONPATH'] = str(REPO)                 # must be ignored
+        r = subprocess.run([py, '-c', PROBE], env=env, cwd=tmp, capture_output=True, text=True, encoding='utf-8', timeout=180)
+        line = next((s for s in r.stdout.splitlines() if s.startswith('@@')), None)
+        if not line:
+            print(r.stdout[-1500:], r.stderr[-3000:])
+            sys.exit('FAIL the folder\'s Python does not run')
+        d = json.loads(line[2:])
+        ok('only its own files are loaded', not d['outside'], str(d['outside'][:3] or ''))
+        ok('its own Siril', Path(d['siril']).is_relative_to(root), d['siril'])
+        ok('camera sensors for SPCC', d['sensors'] > 0, f"{d['sensors']} Sony")
+        ok('object names', d['objects'] > 1000, str(d['objects']))
+        ok('sensitivity curves', Path(d['curves']).is_relative_to(root))
+        ok('no Python environment made by Siril', not d['venv'], str(d['venv'] or ''))
+        ok('noise reduction and sharpening on in new projects', d['own'] == [None, None])
+        code = ('import sys; from PyQt6.QtWidgets import QApplication; app = QApplication(["x"]); from astrostudio.gui import app as g, theme; '
+                'theme.apply(app); w = g.MainWindow(); w.show(); app.processEvents(); print("opened", w.windowTitle()); '
+                'sys.stdout.flush(); import os; os._exit(0)')
+        r = subprocess.run([py, '-c', code], env={**env, 'QT_QPA_PLATFORM': 'offscreen'}, cwd=tmp, capture_output=True, text=True,
+                           encoding='utf-8', errors='replace', timeout=120)
+        ok('the window opens', 'opened' in r.stdout and 'Traceback' not in r.stderr, f'exit {r.returncode} {r.stderr[-600:]}')
+        if a.image and not bad:
+            p = str(Path(tmp) / 'thử')
+            for args in (['new', p, '--linear', a.image], ['run', p]):
+                r = subprocess.run([py, '-m', 'astrostudio', *args], env=env, cwd=tmp)
+            ok('a whole project, empty profile', r.returncode == 0 and bool(list((Path(p) / 'output').glob('final*.tif'))),
+               ', '.join(f.name for f in (Path(p) / 'output').glob('*')))
+    print('FAILED: ' + ', '.join(bad) if bad else 'all good')
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,5 +1,6 @@
 """Offscreen self-test: open a project, visit every step, grab screenshots."""
 import os, sys, time
+os.environ['ASTRO_LANG'] = 'vi'           # the checks read Vietnamese text, whatever the owner's app is set to
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 os.environ.setdefault('QT_QPA_FONTDIR', 'C:/Windows/Fonts')
 from PyQt6.QtWidgets import QApplication

@@ -5,9 +5,9 @@
  {"stage": "bge", "params": {"method": "subsky", "degree": 1}},
  {"stage": "solve", "params": {}},
  {"stage": "spcc", "params": {}},
- {"stage": "sharpen", "params": {"stellar": 0.4, "nonstellar": 0.55}},
- {"stage": "denoise", "params": {"strength": 0.6, "mode": "full"}},
- {"stage": "starnet", "params": {}},
+ {"stage": "denoise", "params": {"method": "own"}},
+ {"stage": "sharpen", "params": {"method": "own"}},
+ {"stage": "starnet", "params": {"method": "own"}},
  {"stage": "finish", "params": {"preset": "nebula"}},
  {"stage": "export", "params": {"name": "M42_Astro"}}
 ]

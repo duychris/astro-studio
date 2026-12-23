@@ -7,12 +7,12 @@ Dec 18, 2026 · @Duy Chris
 Nên làm một app desktop Windows (Python + PyQt6) gói lại đúng quy trình đã làm cho Orion và M31. App chạy không cần agent, cho ra ảnh theo gu riêng: màu SPCC, nền trời sáng xanh lạnh, bớt sao nhỏ. Bản dùng được đầu tiên (v0.2) cần khoảng 3 tuần, bản v1.0 khoảng 6 tuần; đây là ước lượng.
 
 - **Phạm vi bản đầu:** Dwarf 3 và DSLR, một mục tiêu, một hoặc nhiều đêm. Chưa làm mosaic, narrowband hay ảnh phong cảnh.
-- **Lõi:** Siril 1.4 lo calibrate, register, stack, plate solve và SPCC. StarNet2, Cosmic Clarity và GraXpert lo các bước AI. Python (numpy/OpenCV) lo phần hoàn thiện ảnh.
+- **Lõi:** Siril 1.4 lo calibrate, register, stack, plate solve và SPCC. Khử nhiễu, làm nét, tách sao, gỡ nền là code tự viết (2026-12-22 bỏ StarNet2, Cosmic Clarity). Python (numpy/OpenCV) lo phần hoàn thiện ảnh.
 - **Ghép nhiều đêm:** giữ cách ghép có trọng số bằng Python. Chế độ maximize của Siril để dành cho mosaic.
 - **Gradient:** app tự chọn giữa subsky và GraXpert AI theo cỡ mục tiêu, và luôn cho xem phần nền đã bị trừ.
 - **Tương phản cục bộ:** giữ bộ lọc Gaussian làm mặc định, thêm thanh trượt “Chống quầng” dùng guided filter.
 
-**Cách phát hành: standalone dạng đóng gói.** Bản phát hành mang sẵn Siril portable, StarNet2 và các model AI trong một bộ cài, hoặc tự tải chúng từ nguồn chính thức ở lần chạy đầu, để ai cũng dùng được. Trong lúc build và test (v0.1–v0.3), app gọi các công cụ đã cài sẵn trên máy; đường dẫn công cụ nằm trong file cấu hình của adapter, nên lúc chuyển sang bộ cài không phải sửa pipeline. Giấy phép phân phối của StarNet2 và các model AI phải kiểm tra trước v1.0.
+**Cách phát hành: standalone dạng đóng gói.** Bản phát hành mang sẵn Siril portable trong một bộ cài, hoặc tự tải chúng từ nguồn chính thức ở lần chạy đầu, để ai cũng dùng được. Trong lúc build và test (v0.1–v0.3), app gọi các công cụ đã cài sẵn trên máy; đường dẫn công cụ nằm trong file cấu hình của adapter, nên lúc chuyển sang bộ cài không phải sửa pipeline. Giấy phép phân phối của StarNet2 và các model AI phải kiểm tra trước v1.0.
 
 ## Bài học từ Orion, M31 và 3 thử nghiệm
 

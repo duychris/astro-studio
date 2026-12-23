@@ -1,0 +1,384 @@
+"""Shared constants, helpers, background threads and small widgets for the GUI pages."""
+import json
+import re
+import sys
+import threading
+from pathlib import Path
+
+from PyQt6.QtCore import QSettings, Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QColor, QImage
+from PyQt6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+                             QPushButton, QScrollArea, QVBoxLayout, QWidget)
+
+from .. import SLOGAN as _RAW_SLOGAN
+from .i18n import engine_text, tr
+from .theme import C
+
+SLOGAN = tr(_RAW_SLOGAN)
+TOOL_NAMES = {'siril_cli': 'Siril', 'graxpert_script': tr('Script GraXpert (dự án cũ)'),
+              'gaia_astro_catalog': tr('Danh mục sao Gaia (định vị, PCC)'), 'gaia_photo_catalog': tr('Phổ sao Gaia (SPCC)'),
+              'graxpert_exe': tr('GraXpert (dự án cũ)'), 'siril_scripts': tr('Thư mục script của Siril')}
+LOGO = str(Path(__file__).with_name('logo.png'))
+ICON = str(Path(__file__).with_name('icon.ico'))      # drawn by setup/make_icon.py
+STEPS = [tr('Dự án'), tr('Nhập ảnh'), tr('Kiểm tra khung'), tr('Chạy'), tr('Màu & nền'), tr('Hoàn thiện'), tr('Xuất ảnh')]
+PKG_ROOT = Path(__file__).resolve().parents[2]       # folder that holds the astrostudio package
+# typical relative duration of a step on a 24 MP image (first run, before real timings exist)
+STAGE_WEIGHT = {'load': 0.2, 'stack_dwarf': 600, 'stack_camera': 300, 'combine': 30, 'bge': 10, 'solve': 20,
+                'spcc': 40, 'sharpen': 30, 'denoise': 75, 'starnet': 300, 'finish': 20, 'crop': 5,
+                'flatten_bg': 10, 'dustfix': 10, 'devignette': 10, 'export': 10, 'pano': 400, 'pano_finish': 40,
+                'mw_split': 10, 'mw_finish': 40, 'mw_layers': 20, 'pano_align': 300, 'pano_view': 120,
+                'star_trails': 300, 'trails_finish': 15}
+STAGE_NAMES = {'load': tr('Mở ảnh'), 'stack_dwarf': 'Stack Dwarf', 'stack_camera': tr('Stack ảnh máy ảnh'), 'combine': tr('Ghép các stack'), 'bge': tr('Gỡ nền sáng'),
+               'solve': tr('Định vị sao'), 'spcc': tr('Cân màu theo sao'), 'sharpen': tr('Làm nét'), 'denoise': tr('Khử nhiễu'),
+               'starnet': tr('Tách sao'), 'flatten_bg': tr('San nền'), 'finish': tr('Hoàn thiện'), 'crop': tr('Cắt viền'), 'dustfix': tr('Xoá bụi'),
+               'devignette': tr('Khử tối góc'), 'export': tr('Xuất ảnh'), 'pano': tr('Ghép pano'), 'pano_finish': tr('Hoàn thiện'),
+               'mw_split': tr('Tách trời và đất'), 'mw_finish': tr('Hoàn thiện'), 'mw_layers': tr('Hoàn thiện'),
+               'pano_align': tr('Căn các tấm pano'), 'pano_view': tr('Dựng khung hình'),
+               'star_trails': tr('Ghép vệt sao'), 'trails_finish': tr('Hoàn thiện')}
+
+
+def app_attr(name, default):
+    """Look up a name on astrostudio.gui.app if loaded, so test monkeypatches on app.<name> apply across split pages."""
+    mod = sys.modules.get('astrostudio.gui.app')
+    return getattr(mod, name, default) if mod is not None else default
+
+
+def settings():
+    return app_attr('QSettings', QSettings)('AstroStudio', 'AstroStudio')
+
+
+def label(text, kind=None, wrap=False):
+    w = QLabel(text)
+    w.setIndent(0)                  # a style sheet would push styled labels 3 px to the right of plain ones
+    if kind:
+        w.setObjectName(kind)
+    w.setWordWrap(wrap)
+    return w
+
+
+def seg(options, checked=0):
+    """Segmented control: exclusive checkable buttons inside a dark rounded track. Returns (widget, QButtonGroup)."""
+    box = QFrame()
+    box.setObjectName('segTrack')
+    h = QHBoxLayout(box)
+    h.setContentsMargins(3, 3, 3, 3)
+    h.setSpacing(2)
+    g = QButtonGroup(box)
+    for i, t in enumerate(options):
+        b = QPushButton(t)
+        b.setObjectName('seg')
+        b.setCheckable(True)
+        b.setChecked(i == checked)
+        g.addButton(b, i)
+        h.addWidget(b, 1)
+    return box, g
+
+
+def steady(sc, v):
+    """Keep the rows in place when the scroll bar comes and goes: it takes its width from the right margin."""
+    bar = sc.verticalScrollBar()
+    m = v.contentsMargins()
+
+    def fit(*_):
+        w = bar.sizeHint().width() if bar.maximum() > 0 else 0
+        v.setContentsMargins(m.left(), m.top(), max(0, m.right() - w), m.bottom())
+    bar.rangeChanged.connect(fit)
+
+
+def page(title, subtitle=''):
+    """Scrollable right-panel page with a title. Returns (scroll widget, body layout)."""
+    body = QWidget()
+    v = QVBoxLayout(body)
+    v.setContentsMargins(16, 16, 16, 16)
+    v.setSpacing(12)
+    v.addWidget(label(title, 'title'))
+    if subtitle:
+        v.addWidget(label(subtitle, 'secondary', wrap=True))
+    sc = QScrollArea()
+    sc.setWidgetResizable(True)
+    sc.setWidget(body)
+    sc.setFrameShape(QFrame.Shape.NoFrame)
+    sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    steady(sc, v)
+    return sc, v
+
+
+def with_banner(sc):
+    """page + an optional mild banner at the top that stays in sight. Returns (widget, banner, its text)."""
+    w = QWidget()
+    w.setObjectName('pane')
+    v = QVBoxLayout(w)
+    v.setContentsMargins(0, 0, 0, 0)
+    v.setSpacing(0)
+    bx = QWidget()
+    h = QVBoxLayout(bx)
+    h.setContentsMargins(16, 12, 16, 0)
+    box = QWidget()
+    box.setObjectName('banner')
+    bv = QVBoxLayout(box)
+    bv.setContentsMargins(12, 8, 12, 8)
+    text = label('', 'bannerText', wrap=True)
+    bv.addWidget(text)
+    _set_prop(box, 'mild', True)
+    _set_prop(text, 'mild', True)
+    h.addWidget(box)
+    bx.hide()
+    v.addWidget(bx)
+    v.addWidget(sc, 1)
+    return w, bx, text
+
+
+def load_qimage(path):
+    if path and Path(path).exists():
+        im = QImage(str(path))
+        return None if im.isNull() else im
+    return None
+
+
+def recent_projects():
+    s = settings()
+    return [p for p in (s.value('recent', []) or []) if Path(p, 'project.json').exists()]
+
+
+def remember_project(root):
+    s = settings()
+    r = [str(root)] + [p for p in (s.value('recent', []) or []) if p != str(root)]
+    s.setValue('recent', r[:10])
+
+
+# ------------------------------------------------------------------ background helpers
+class Worker(QThread):
+    done = pyqtSignal(object)
+    failed = pyqtSignal(str)
+
+    def __init__(self, fn, *a):
+        super().__init__()
+        self.fn, self.a = fn, a
+
+    def run(self):
+        try:
+            self.done.emit(self.fn(*self.a))
+        except Exception as e:  # noqa: BLE001 - shown to the user
+            self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
+
+
+class PreviewThread(QThread):
+    """Loads FinishPreview once, then renders only the latest requested params."""
+    ready = pyqtSignal(object, object, int)     # picture, which view it is, ms
+    loaded = pyqtSignal(object)                  # before image
+    failed = pyqtSignal(str)
+
+    def __init__(self, paths, crops=(), stage='finish'):
+        super().__init__()
+        self.paths = tuple(paths)                # what they are depends on the stage: see _enter_finish and LAND
+        self.stage = stage
+        self.crops = crops                       # crop steps that follow 'finish', so the preview shows the final frame
+        self._params = None
+        self._ev = threading.Event()
+        self._stop = False
+        self.prev = None
+
+    def request(self, params, view='final'):
+        self._params = dict(params)
+        self._view = view
+        self._ev.set()
+
+    def stop(self):
+        self._stop = True
+        self._ev.set()
+
+    def run(self):
+        from ..preview import FinishPreview, LayersPreview, MilkyWayPreview, PanoPreview, TrailsPreview
+        try:
+            kind = {'pano_finish': PanoPreview, 'mw_finish': MilkyWayPreview, 'mw_layers': LayersPreview,
+                    'trails_finish': TrailsPreview}.get(self.stage, FinishPreview)
+            self.prev = kind(*self.paths, crops=self.crops)
+            before = self.prev.linear_view()
+            self.loaded.emit(before)
+        except Exception as e:  # noqa: BLE001
+            self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
+            return
+        while not self._stop:
+            if not self._ev.wait(timeout=1.5):
+                if self.stage == 'finish' and self.prev.ha_ref is None:          # idle: measure the Ha / RGB reference now, not on first use
+                    try:
+                        self.prev.ensure_ref()
+                    except Exception as e:  # noqa: BLE001
+                        self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
+                        self.prev.ha_ref = {'k': 1.0, 'k_spread': [1.0, 1.0], 'stars': 0,
+                                            'b': [0.0, 0.0, 0.0], 'noise': [1e-4] * 3}
+                continue
+            self._ev.clear()
+            if self._stop:
+                break
+            p, view = self._params, getattr(self, '_view', 'final')
+            try:
+                if self.prev.slow(p, view):
+                    final, _ = self.prev.quick(p, view)
+                    self.ready.emit(final, view, self.prev.last_ms)
+                    if self._ev.wait(timeout=0.2):           # the slider is still moving: the fine one can wait
+                        continue
+                final, _ = self.prev.render(p, view)
+                self.ready.emit(final, view, self.prev.last_ms)
+            except Exception as e:  # noqa: BLE001
+                self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
+
+
+class BadFrames(QWidget):
+    """Frames with light in them that is not sky, to look at and to leave out: a list with a tick box each."""
+    looked = pyqtSignal(object)              # the entry clicked, for the centre view
+    changed = pyqtSignal()
+    WHY = {'band': tr('vạch sáng'), 'glow': tr('mảng sáng lạ'), 'skip': tr('đã bỏ')}
+
+    def __init__(self):
+        super().__init__()
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(8)
+        self.title = label('', 'headline')
+        v.addWidget(self.title)
+        self.help = label('', 'caption', wrap=True)
+        v.addWidget(self.help)
+        self.list = QListWidget()
+        self.list.setAccessibleName(tr('Ảnh nghi hỏng'))
+        self.list.currentItemChanged.connect(lambda it, _old: it and self.looked.emit(it.data(Qt.ItemDataRole.UserRole)))
+        self.list.itemClicked.connect(lambda it: self.looked.emit(it.data(Qt.ItemDataRole.UserRole)))
+        self.list.itemChanged.connect(lambda _it: self.changed.emit())
+        v.addWidget(self.list)
+        self.hide()
+
+    def fill(self, bad, ticked=()):
+        self.list.blockSignals(True)
+        self.list.clear()
+        for b in bad:
+            it = QListWidgetItem(f"{Path(b['file']).name}  ·  {self.WHY.get(b['why'], '')}")
+            it.setData(Qt.ItemDataRole.UserRole, b)
+            it.setToolTip(b['file'])
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Checked if b['file'] in ticked else Qt.CheckState.Unchecked)
+            self.list.addItem(it)
+        self.list.blockSignals(False)
+        row = self.list.sizeHintForRow(0) if bad else 0
+        self.list.setFixedHeight(min(len(bad), 6) * max(row, 28) + 10)
+        self.title.setText(tr('{p0} ảnh nghi hỏng').format(p0=len(bad)))
+
+    def entries(self):
+        return [self.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.list.count())]
+
+    def ticked(self):
+        return [self.list.item(i).data(Qt.ItemDataRole.UserRole)['file'] for i in range(self.list.count())
+                if self.list.item(i).checkState() == Qt.CheckState.Checked]
+
+
+# ------------------------------------------------------------------ small utils
+def _size(n):
+    return f'{n / 1e9:.1f} GB' if n >= 1e9 else f'{max(n / 1e6, 1):.0f} MB'
+
+
+def _short(path):
+    """a folder under the user's own one without the long start of its path"""
+    try:
+        return str(Path(path).relative_to(Path.home()))
+    except ValueError:
+        return str(path)
+
+
+def _solve_state(info, has_target):
+    if info['solved']:
+        return tr('Có sẵn')
+    return tr('App sẽ định vị') if info['has_coords'] or has_target else tr('App tự dò')
+
+
+def _fits_thumb(path, width=1600):
+    """Auto-stretched preview of a linear FITS stack (runs in a worker thread)."""
+    import cv2
+    import numpy as np
+    from ..imageio import autostretch, load_fits_rgb
+    a = load_fits_rgb(path)
+    h, w = a.shape[:2]
+    step = max(1, w // width)
+    a = cv2.resize(a, (w // step, h // step), interpolation=cv2.INTER_AREA).astype(np.float32)
+    return np.clip(autostretch(a), 0, 1)
+
+
+def _dur(sec):
+    sec = float(sec)
+    if sec < 60:
+        return tr('{sec:.0f} giây').format(sec=sec)
+    if sec < 3600:
+        return tr('{p0:.0f} phút').format(p0=sec / 60)
+    return tr('{p0} giờ {p1} phút').format(p0=int(sec // 3600), p1=int(sec % 3600 // 60))
+
+
+def _log_summary(line):
+    """Short, readable one-line summary for the collapsed log bar (replaces raw '== finished in 2041.2s' etc.)."""
+    s = re.sub(r'^\[\d{2}:\d{2}:\d{2}\]\s*', '', (line or '').strip())
+    if not s:
+        return ''
+    m = re.match(r'^==\s*finished in\s+([0-9.]+)s$', s)
+    if m:
+        return tr('Hoàn tất trong {p0}').format(p0=_dur(float(m.group(1))))
+    m = re.match(r'^done in\s+([0-9.]+)s$', s)
+    if m:
+        return tr('Xong bước trong {p0}').format(p0=_dur(float(m.group(1))))
+    m = re.match(r'^--\s*(\d\d_(\w+)):\s*cached,\s*skip$', s)
+    if m:
+        return tr('Bỏ qua (đã có): {p0}').format(p0=STAGE_NAMES.get(m.group(2), m.group(2)))
+    m = re.match(r'^--\s*(\d\d_(\w+))\b', s)
+    if m:
+        return tr('Đang chạy: {name}').format(name=STAGE_NAMES.get(m.group(2), m.group(2)))
+    m = re.match(r'^!!\s*(\d\d_(\w+))\s+failed:\s*(.*)$', s)
+    if m:
+        return tr('{p0} bị lỗi: {p1}').format(p0=STAGE_NAMES.get(m.group(2), m.group(2)), p1=_plain_error(m.group(3)))
+    m = re.match(r'^==\s*(.+?):\s*stages\s+(\d+)\.\.(\d+)\s+of\s+(\d+)$', s)
+    if m:
+        n = int(m.group(3)) - int(m.group(2)) + 1
+        return tr('Bắt đầu chạy {name} ({n} bước)').format(name=m.group(1), n=n)
+    m = re.match(r'^%%\s*(\d+)\s*(.*)$', s)
+    if m:
+        rest = engine_text(m.group(2).strip())
+        return f'{m.group(1)}% · {rest}' if rest else f'{m.group(1)}%'
+    return engine_text(s)
+
+
+def _qcolor(key):
+    return QColor(C[key])
+
+
+def _qimage_rgb(img):
+    import numpy as np
+    im = img.convertToFormat(QImage.Format.Format_RGB888)
+    if im.width() > 800:
+        im = im.scaledToWidth(800)
+    ptr = im.constBits()
+    ptr.setsize(im.sizeInBytes())
+    a = np.frombuffer(ptr, np.uint8).reshape(im.height(), im.bytesPerLine())[:, :im.width() * 3]
+    return a.reshape(im.height(), im.width(), 3).astype(np.float32) / 255
+
+
+def _set_prop(w, name, value):
+    """A property the stylesheet looks at; Qt re-reads the style only when told to"""
+    w.setProperty(name, bool(value))
+    w.style().unpolish(w)
+    w.style().polish(w)
+
+
+def _set_main(b, on):
+    """the filled button of the view, or a plain one"""
+    name = 'primary' if on else ''
+    if b.objectName() != name:
+        b.setObjectName(name)
+        b.style().unpolish(b)
+        b.style().polish(b)
+
+
+def _plain_error(e):
+    e = engine_text(str(e or ''))
+    if 'Fitsio' in e or 'FITS' in e:
+        return tr('không đọc được một tệp ảnh (có thể tải dở). ') + e[:160]
+    if 'No such file' in e or 'FileNotFound' in e:
+        return tr('thiếu tệp. ') + e[:160]
+    if 'SirilError' in e:
+        why = [x.split(':', 1)[-1].strip() for x in e.splitlines()[1:] if 'Script execution' not in x]
+        return tr('Siril báo: ') + ('; '.join(why)[:200] or tr('không rõ nguyên nhân, xem Nhật ký'))
+    return re.sub(r'^\w*(Error|Exception): ', '', e)[:240]

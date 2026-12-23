@@ -1,13 +1,41 @@
-# Phần mềm và model của bên khác
+# Phần mềm và dữ liệu của bên khác / Third-party software and data
 
-| Thành phần | Cách dùng | Giấy phép | Lưu ý khi phát hành |
+SkyRadar Astro Studio là dự án độc lập, không phải sản phẩm của nhóm Siril, Riverbank, Qt hay ESA, và không được các bên đó bảo trợ.
+Code của app theo **GPL-3.0-or-later** ([LICENSE](LICENSE)). Mã nguồn: <https://github.com/duychris/astro-studio>.
+Mỗi bản dựng ghi commit của nó trong `bundle.json` và phiên bản từng gói trong `app/PACKAGES.txt`.
+
+*SkyRadar Astro Studio is an independent project. Its own code is GPL-3.0-or-later; the source is at the address above.*
+
+## Đi kèm bộ cài / Bundled with the installer
+
+| Thành phần | Dùng để | Giấy phép | Mã nguồn |
 |---|---|---|---|
-| `astrostudio/vendor/CosmicClarity_Native.py` | Chép trong repo, có sửa. Engine gốc © SetiAstro, bản Siril © Adrian Knagg-Baugh 2026, v1.3.0 | GPL-3.0-or-later (ghi trong file) | Giữ nguyên phần bản quyền; phát hành phải kèm mã nguồn và nói rõ chỗ sửa (`vendor/astrostudio.patch`) |
-| PyQt6 | Thư viện giao diện | GPL-3.0 hoặc bản thương mại | Đã hợp: Astro Studio theo GPL, không cần mua giấy phép |
-| Siril | Gọi qua `siril-cli` | GPL-3.0 | Kèm bộ cài được nếu theo GPL |
-| StarNet2 | Cài riêng, app gọi qua Siril | Riêng của tác giả (bản 2026-09-07) | **Cấm gói kèm.** App được tải giúp từ trang chính thức sau khi người dùng đọc và đồng ý điều khoản |
-| Model Cosmic Clarity AI4 | Cài riêng trên máy | Độc quyền; README của SASpro ghi chỉ được dùng trong SASpro | **Chưa được dùng trong bản phát hành** khi chưa có đồng ý bằng văn bản. Chi tiết: [docs/nghien-cuu/standalone.md](docs/nghien-cuu/standalone.md) |
-| GraXpert | Cài riêng, chỉ cho dự án cũ | Phần mềm GPL-3.0; model chưa kiểm | Bộ cài không cần kèm: gỡ nền nay có cách tự viết (`background.py`) |
+| Siril 1.4.5 (Free-Astro) | Hiệu chuẩn, căn và ghép ảnh, cân màu; gọi qua `siril-cli` | GPL-3.0-or-later | <https://gitlab.com/free-astro/siril/-/tree/1.4.5> |
+| Dữ liệu cảm biến SPCC của Siril | Cân màu theo cảm biến | GPL-3.0 | <https://gitlab.com/free-astro/siril-spcc-database> |
+| Thư viện trong `siril/bin` (GTK, FFmpeg, x264, x265, OpenCV, LibRaw…) | Đi cùng bản Siril cho Windows, giữ nguyên | Riêng từng thư viện, gồm GPL và LGPL | Theo Siril ở trên; các gói MSYS2: <https://packages.msys2.org/> |
+| Python 3.12.9 | Chạy app | PSF-2.0 | <https://www.python.org/downloads/release/python-3129/> |
+| PyQt6 6.12.1 (Riverbank) | Giao diện | GPL-3.0-only | <https://pypi.org/project/PyQt6/6.12.1/> |
+| Qt 6.12.1 (gói PyQt6-Qt6) | Giao diện | LGPL-3.0 | <https://download.qt.io/official_releases/qt/6.12/6.12.1/single/> |
+| PyQt6-sip 13.13.1 | Giao diện | BSD-2-Clause | <https://pypi.org/project/PyQt6-sip/> |
+| NumPy 2.5.5 | Tính toán | BSD-3-Clause và các giấy phép đi kèm | <https://pypi.org/project/numpy/2.5.5/> |
+| SciPy 1.18.1 | Tính toán | BSD-3-Clause | <https://pypi.org/project/scipy/1.18.1/> |
+| OpenCV (opencv-python 5.1.0.95) | Xử lý ảnh | Apache-2.0 | <https://pypi.org/project/opencv-python/5.1.0.95/> |
+| Astropy 8.0.3, astropy-iers-data, PyERFA 2.0.1.5 | Toạ độ, FITS | BSD-3-Clause | <https://pypi.org/project/astropy/8.0.3/> |
+| certifi 2026.11.20 | Chứng chỉ khi tải dữ liệu | MPL-2.0 | <https://pypi.org/project/certifi/2026.11.20/> |
+| PyYAML 6.0.5, packaging 26.4 | Astropy cần | MIT; Apache-2.0 hoặc BSD-2-Clause | <https://pypi.org/project/PyYAML/6.0.5/>, <https://pypi.org/project/packaging/26.4/> |
 
-Code Astro Studio: **GPL-3.0-or-later** (file [LICENSE](LICENSE)). Chốt 2026-12-18: app miễn phí và mở mã nguồn.
-Thư viện thêm vào sau phải hợp GPL-3 (MIT, BSD, Apache-2.0, LGPL, GPL đều được).
+Các phần trên không bị sửa mã. Bản dựng chỉ bỏ bớt tệp không dùng (xem `setup/build_portable.py`). Văn bản giấy phép nằm trong
+`python/Lib/site-packages/*.dist-info`, `python/LICENSE.txt` và `siril/share/doc/siril`.
+
+## Không đi kèm / Not bundled
+
+| Thành phần | Cách dùng | Giấy phép |
+|---|---|---|
+| Danh mục sao Gaia DR4 rút gọn cho Siril ([10.5281/zenodo.24910089](https://doi.org/10.5281/zenodo.24910089)) | App hỏi rồi tải từ Zenodo (1,2 GB) để định vị sao | Trang Zenodo không ghi giấy phép (kiểm 2026-12-23), nên app không phân phối lại |
+| Danh mục phổ sao Gaia DR3 cho Siril ([10.5281/zenodo.14738271](https://doi.org/10.5281/zenodo.14738271)) | Không bắt buộc, tự cài bằng `setup/install_gaia.py` | CC BY 4.0 |
+| GraXpert | Cài riêng, chỉ dự án cũ cần | Phần mềm GPL-3.0; model chưa kiểm |
+
+Danh mục Gaia trên Zenodo do Ian Cass, Adrian Knagg-Baugh, Cécile Melis, Cyril Richard và Vincent Hourdin (bản DR4) soạn từ dữ liệu của ESA Gaia.
+Dữ liệu gốc: ESA, sứ mệnh Gaia (<https://www.cosmos.esa.int/gaia>), xử lý bởi Gaia DPAC.
+
+Thư viện thêm vào sau phải hợp GPL-3 (MIT, BSD, Apache-2.0, LGPL, GPL đều được) và phải thêm một dòng ở đây.

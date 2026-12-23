@@ -2,6 +2,7 @@
   python gate/gui_milkyway.py <wide colour FITS> <finished milkyway project> <out dir> [<folder of wide camera RAW>]"""
 import os, sys, time
 from pathlib import Path
+os.environ['ASTRO_LANG'] = 'vi'           # the checks read Vietnamese text, whatever the owner's app is set to
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 os.environ.setdefault('QT_QPA_FONTDIR', 'C:/Windows/Fonts')
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

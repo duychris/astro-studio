@@ -36,13 +36,16 @@ def load_fits_rgb(path):
     return np.flipud(np.transpose(a, (1, 2, 0))).copy()
 
 
-def autostretch(a, sky=0.2):
+def autostretch(a, sky=0.2, plain=False):
     """Linked auto-stretch of a linear RGB image for previews: one black point and one asinh for all channels,
-    so colour casts stay visible; the sky median lands near `sky`."""
+    so colour casts stay visible; the sky median lands near `sky`. plain: the black point is the darkest place, so shadows are
+    not cut off, for pictures shown as they left the stack."""
     lum = a.mean(2)
     med = float(np.median(lum))
     mad = float(np.median(np.abs(lum - med))) * 1.4826
     bp = med - 2.8 * mad
+    if plain:
+        bp = min(bp, .9 * float(np.percentile(lum, .1)))
     y = np.clip((a - bp) / max(1e-6, 1 - bp), 0, 1)
     m = float(np.median(np.clip((lum - bp) / max(1e-6, 1 - bp), 0, 1)))
     k = 1.0
@@ -55,11 +58,87 @@ def autostretch(a, sky=0.2):
 
 
 TIFF_EXT = ('.tif', '.tiff')
+TIFF_COLOR_MARK = 'Astro Studio ASTCOLOR'
+
+
+def imread(path, flags=cv2.IMREAD_COLOR):
+    """cv2.imread that works on non-ASCII Windows paths; returns None on missing or unreadable files."""
+    try:
+        buf = np.fromfile(str(path), np.uint8)
+    except OSError:
+        return None
+    if buf.size == 0:
+        return None
+    try:
+        return cv2.imdecode(buf, flags)
+    except cv2.error:
+        return None
+
+
+def imwrite(path, img, params=()):
+    """cv2.imwrite that works on non-ASCII Windows paths; raises OSError on failure."""
+    p = Path(path)
+    ext = p.suffix
+    if not ext:
+        raise OSError(f'cannot write {path}: missing file extension')
+    try:
+        ok, buf = cv2.imencode(ext, img, list(params)) if params else cv2.imencode(ext, img)
+    except cv2.error as e:
+        raise OSError(f'cannot encode {path}: {e}') from e
+    if not ok:
+        raise OSError(f'cannot encode {path}')
+    buf.tofile(str(p))
+    return True
+
+
+def set_tiff_software(buf, text=TIFF_COLOR_MARK):
+    """Append a new IFD to a classic 32-bit TIFF buffer with Software (tag 305) set to `text`, keeping all existing tags."""
+    import struct
+    data = bytearray(buf)
+    if len(data) < 8 or bytes(data[:2]) not in (b'II', b'MM'):
+        raise ValueError('not a TIFF buffer')
+    end = '<' if data[:2] == b'II' else '>'
+    if struct.unpack_from(end + 'H', data, 2)[0] != 42:
+        raise ValueError('not a classic 32-bit TIFF')
+    ifd_off = struct.unpack_from(end + 'I', data, 4)[0]
+    if ifd_off + 2 > len(data):
+        raise ValueError('truncated TIFF IFD')
+    n = struct.unpack_from(end + 'H', data, ifd_off)[0]
+    pos = ifd_off + 2
+    if pos + 12 * n + 4 > len(data):
+        raise ValueError('truncated TIFF IFD')
+    entries = []
+    for i in range(n):
+        raw = bytes(data[pos + 12 * i:pos + 12 * i + 12])
+        tag = struct.unpack_from(end + 'H', raw, 0)[0]
+        if tag != 305:
+            entries.append((tag, raw))
+    next_ifd = struct.unpack_from(end + 'I', data, pos + 12 * n)[0]
+    val = text.encode('ascii') + b'\x00'
+    if len(val) <= 4:
+        ent = struct.pack(end + 'HHI', 305, 2, len(val)) + val.ljust(4, b'\x00')
+    else:
+        if len(data) % 2:
+            data.append(0)
+        val_off = len(data)
+        data.extend(val)
+        ent = struct.pack(end + 'HHII', 305, 2, len(val), val_off)
+    entries.append((305, ent))
+    entries.sort(key=lambda e: e[0])
+    if len(data) % 2:
+        data.append(0)
+    new_ifd_off = len(data)
+    data.extend(struct.pack(end + 'H', len(entries)))
+    for _, raw in entries:
+        data.extend(raw)
+    data.extend(struct.pack(end + 'I', next_ifd))
+    struct.pack_into(end + 'I', data, 4, new_ifd_off)
+    return bytes(data)
 
 
 def read_tiff_any(path):
     """8 / 16 / 32-bit TIFF, grey or colour -> (float32 H x W x 3 in [0, 1] top-down, bits per sample)."""
-    a = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    a = imread(path, cv2.IMREAD_UNCHANGED)
     if a is None:
         raise ValueError(f'cannot read {path}')
     bits = {np.dtype(np.uint8): 8, np.dtype(np.uint16): 16}.get(a.dtype, 32)
@@ -79,17 +158,43 @@ def read_tiff_any(path):
 
 
 def has_profile(path):
-    """Does this TIFF carry a colour profile? Then a photo program has already turned its colours into real ones"""
+    """Does this TIFF carry a colour profile or our Software mark? Then its colours are already real sRGB.
+    So has the app itself in a stack it exported (stackfile.py marks that FITS and TIFF)."""
+    if Path(path).suffix.lower() in ('.fit', '.fits', '.fts'):
+        return bool(fits.getheader(path).get('ASTCOLOR'))
     if Path(path).suffix.lower() not in TIFF_EXT:
         return False
     import struct
     try:
         with open(path, 'rb') as fh:
             head = fh.read(8)
+            if len(head) < 8:
+                return False
             end = {b'II': '<', b'MM': '>'}[head[:2]]
+            if struct.unpack(end + 'H', head[2:4])[0] != 42:
+                return False
             fh.seek(struct.unpack(end + 'I', head[4:8])[0])
-            n = struct.unpack(end + 'H', fh.read(2))[0]
-            return any(struct.unpack(end + 'H', fh.read(12)[:2])[0] == 34675 for _ in range(n))
+            n_raw = fh.read(2)
+            if len(n_raw) < 2:
+                return False
+            n = struct.unpack(end + 'H', n_raw)[0]
+            raw = fh.read(12 * n)
+            if len(raw) < 12 * n:
+                return False
+            for i in range(n):
+                ent = raw[12 * i:12 * i + 12]
+                tag, typ, cnt = struct.unpack_from(end + 'HHI', ent, 0)
+                if tag == 34675:
+                    return True
+                if tag == 305 and typ == 2 and 0 < cnt <= 4096:
+                    if cnt <= 4:
+                        val = ent[8:8 + cnt]
+                    else:
+                        fh.seek(struct.unpack_from(end + 'I', ent, 8)[0])
+                        val = fh.read(cnt)
+                    if TIFF_COLOR_MARK in val.decode('ascii', 'ignore'):
+                        return True
+            return False
     except (OSError, KeyError, struct.error):
         return False
 
@@ -114,7 +219,7 @@ def write_fits_rgb(path, rgb, header=None):
 
 def read_tif16(path):
     """-> float32 RGB in [0, 1]"""
-    a = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    a = imread(path, cv2.IMREAD_UNCHANGED)
     if a is None:
         raise FileNotFoundError(path)
     return a[..., ::-1].astype(np.float32) / 65535
@@ -126,11 +231,11 @@ def to_u16(rgb):
 
 
 def write_tif16(path, rgb):
-    cv2.imwrite(str(path), to_u16(rgb)[..., ::-1])
+    imwrite(path, to_u16(rgb)[..., ::-1])
 
 
 def write_jpg(path, rgb, quality=95, width=None):
     bgr = np.clip(rgb[..., ::-1], 0, 1)
     if width:
         bgr = cv2.resize(bgr, (width, int(width * bgr.shape[0] / bgr.shape[1])), interpolation=cv2.INTER_AREA)
-    cv2.imwrite(str(path), (bgr * 255).round().astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, quality])
+    imwrite(path, (bgr * 255).round().astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, quality])

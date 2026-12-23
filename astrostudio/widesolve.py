@@ -49,6 +49,8 @@ def detect(lum, n=150):
     peak = (sm == cv2.dilate(sm, np.ones((9, 9), np.uint8))) & (sm > 8 * sd)
     peak[:6], peak[-7:], peak[:, :6], peak[:, -7:] = False, False, False, False
     ys, xs = np.nonzero(peak)
+    if not len(ys):                              # cloud, fog: the callers know what to do without stars
+        return np.zeros((0, 3))
     gy, gx = np.mgrid[-4:5, -4:5]
     win = np.stack([d[y - 4:y + 5, x - 4:x + 5] for y, x in zip(ys, xs)]).clip(0)
     f = win.sum((1, 2)) + 1e-9

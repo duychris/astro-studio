@@ -11,8 +11,8 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
+from . import presets, stackfile, tools
 from . import stages as S
-from . import tools
 from .siril import Siril
 
 
@@ -31,13 +31,47 @@ def _lock(fh):
         return False
 
 
+# what the app itself makes in a project folder; anything else there is the user's. project.json goes last: while it is
+# there the folder still opens as a project
+OWN = ('cache', 'output', 'run.log', 'run.lock', 'stack_export.json', 'project.json')
+
+
+def running(root):
+    """another window or command is running this project now"""
+    f = Path(root) / 'run.lock'
+    if not f.exists():
+        return False
+    with open(f, 'a+') as fh:
+        return not _lock(fh)
+
+
+def to_remove(root, keep_output):
+    """-> the paths that go when the project is deleted: the folder itself when nothing in it is to stay"""
+    root = Path(root)
+    there = {p.name for p in root.iterdir()}
+    keep = keep_output and (root / 'output').is_dir() and any((root / 'output').iterdir())
+    if there <= set(OWN) and not keep:
+        return [root]
+    return [root / n for n in OWN if n in there and not (keep and n == 'output')]
+
+
 class Project:
     def __init__(self, root):
         self.root = Path(root).resolve()
         self.file = self.root / 'project.json'
-        self.data = json.loads(self.file.read_text(encoding='utf-8'))
+        self.data = json.loads(self._read())
         self.data.setdefault('state', {})
         self._logf = None
+
+    def _read(self):
+        """The window reads while a run in another process replaces the file: Windows refuses for some milliseconds, see save"""
+        for i in range(50):
+            try:
+                return self.file.read_text(encoding='utf-8')
+            except PermissionError:
+                if i == 49:
+                    raise
+                time.sleep(0.01 + 0.005 * i)
 
     # ---------- creation / persistence
     @classmethod
@@ -91,7 +125,8 @@ class Project:
         prev, out = '', []
         for st in self.data['pipeline']:
             fn = S.REGISTRY[st['stage']]
-            h = hashlib.sha1(json.dumps([prev, st['stage'], st.get('params', {}), fn.version],
+            own = getattr(fn, 'own', None) if st.get('params', {}).get('method') == 'own' else None
+            h = hashlib.sha1(json.dumps([prev, st['stage'], st.get('params', {}), own or fn.version],
                                         sort_keys=True).encode()).hexdigest()[:12]
             out.append(h)
             prev = h
@@ -102,6 +137,38 @@ class Project:
         if not rec or rec.get('status') != 'done' or rec.get('key') != key:
             return False
         return all(Path(p).exists() for p in S.artifact_files(rec.get('art', {})))
+
+    def valid(self, keys=None):
+        """One flag per step. A step whose files were cleaned away (cleanup.py) is done only while the step after it is:
+        once that one has to run again it needs those files, so they are made again first."""
+        keys = keys or self.keys()
+        out, after = [False] * len(keys), False
+        for i in reversed(range(len(keys))):
+            sid = self.stage_id(i)
+            rec = self.data['state'].get(sid) or {}
+            after = self._valid(sid, keys[i]) or bool(
+                after and rec.get('cleaned') and rec.get('status') == 'done' and rec.get('key') == keys[i]
+                and {str(Path(p).resolve()) for p in S.artifact_files(rec.get('art', {})) if not Path(p).exists()} <= set(rec['cleaned']))
+            out[i] = after
+        return out
+
+    def old_steps(self):
+        """steps made with Cosmic Clarity or StarNet2, which the app no longer has"""
+        return [i for i, s in enumerate(self.data['pipeline']) if s['stage'] in presets.OWN_STEPS
+                and s.get('params', {}).get('method') != 'own' and not s.get('params', {}).get('off')]
+
+    def modernise(self, i0=0, i1=None, force=False):
+        """Old steps that are about to run (from i0 to i1) change to ours; finished ones stay as they are, with their files.
+        -> the step to start from: noise reduction and sharpening change together and trade places"""
+        pl = self.data['pipeline']
+        for group in (('denoise', 'sharpen'), ('starnet',)):          # new sharpening means new star removal: judged after it
+            valid = self.valid()
+            if any(pl[i]['stage'] in group and i0 <= i <= (len(pl) - 1 if i1 is None else i1)
+                   and (force or not valid[i]) for i in self.old_steps()):
+                presets.modernise(pl, group)
+                i0 = min([i0] + [i for i, s in enumerate(pl) if s['stage'] in group])
+                self.save()
+        return i0
 
     # ---------- run
     def run(self, start=None, until=None, force=False):
@@ -116,10 +183,14 @@ class Project:
     def _run(self, start, until, force):
         cfg = tools.load()
         siril = Siril(cfg.get('siril_cli'), log=self.log, cfg=cfg)
-        keys = self.keys()
         pl = self.data['pipeline']
         i0 = self.index_of(start) if start is not None else 0
         i1 = self.index_of(until) if until is not None else len(pl) - 1
+        before = len(self.old_steps())
+        i0 = self.modernise(i0, i1, force)
+        if len(self.old_steps()) < before:
+            self.log('   ! dự án cũ: khử nhiễu, làm nét, tách sao nay làm bằng cách của Astro Studio, ảnh sẽ khác bản trước đôi chút')
+        keys = self.keys()
         art = {}
         # artifacts flowing into the first stage that will run
         if i0 > 0:
@@ -132,10 +203,11 @@ class Project:
             self.log(f'   ! project folder path is {len(str(self.root))} characters; Windows tools (Siril) may fail '
                      f'past 260 - prefer a short folder such as D:\\astro\\<name>')
         t_all = time.time()
+        valid = self.valid(keys)
         for i in range(i0, i1 + 1):
             st = pl[i]
             sid = self.stage_id(i)
-            if not force and self._valid(sid, keys[i]):
+            if not force and valid[i]:
                 art = dict(self.data['state'][sid]['art'])
                 self.log(f'-- {sid}: cached, skip')
                 continue
@@ -161,23 +233,37 @@ class Project:
                                        'art': {k: v for k, v in art.items()}}
             self.save()
             _write_preview(work, out, self.log)
+            if i == stackfile.source_index(pl):
+                self._export_stack()
             self.log(f'   done in {time.time() - t0:.1f}s')
         self.log(f'== finished in {time.time() - t_all:.1f}s')
         return True
 
+    def _export_stack(self):
+        """The stack as files of its own, before the editing steps. Never fails the run: the picture is still in the cache."""
+        try:
+            for f in stackfile.export(self, stackfile.KEEP_FREE):
+                self.log(f'   ảnh đã ghép -> {f}')
+            self.save()
+        except Exception as e:  # noqa: BLE001
+            self.log(f'   ! chưa xuất ảnh đã ghép: {e if isinstance(e, stackfile.DiskFull) else f"{type(e).__name__}: {e}"}')
+
     def missing(self):
         """Stages that were finished with these very params, but whose files are gone (cache folder emptied)."""
-        return {self.stage_id(i) for i, k in enumerate(self.keys())
+        keys = self.keys()
+        valid = self.valid(keys)
+        return {self.stage_id(i) for i, k in enumerate(keys)
                 if (r := self.data['state'].get(self.stage_id(i), {})).get('status') == 'done' and r.get('key') == k
-                and not self._valid(self.stage_id(i), k)}
+                and not valid[i]}
 
     def status(self):
         keys = self.keys()
+        valid = self.valid(keys)
         rows = []
         for i, st in enumerate(self.data['pipeline']):
             sid = self.stage_id(i)
             rec = self.data['state'].get(sid, {})
-            if self._valid(sid, keys[i]):
+            if valid[i]:
                 s = 'done'
             elif rec.get('status') == 'failed' and rec.get('key') == keys[i]:
                 s = 'FAILED'
@@ -199,7 +285,7 @@ def _write_preview(work, out, log, width=1600):
     try:
         import cv2
         import numpy as np
-        from .imageio import autostretch, load_fits_rgb, read_tif16
+        from .imageio import autostretch, imwrite, load_fits_rgb, read_tif16
         src = out.get('image') or out.get('linear')
         if not src and out.get('stacks'):
             src = out['stacks'][0]
@@ -210,11 +296,18 @@ def _write_preview(work, out, log, width=1600):
         else:
             a = load_fits_rgb(src)
         h, w = a.shape[:2]
-        step = max(1, w // width)
-        a = cv2.resize(a, (w // step, h // step), interpolation=cv2.INTER_AREA).astype(np.float32)
+        cut = max(1, w // width)
+        a = cv2.resize(a, (w // cut, h // cut), interpolation=cv2.INTER_AREA).astype(np.float32)
         if out.get('linear') and not out.get('image'):
-            a = autostretch(a)              # linked: colour casts stay visible
-        cv2.imwrite(str(work / 'preview.jpg'), cv2.cvtColor((np.clip(a, 0, 1) * 255).astype(np.uint8),
-                                                             cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
+            step = Path(work).name.split('_', 1)[-1]
+            if step in ('stack_camera', 'combine'):
+                # as the sensor counts light, green twice as strong as red: only this look is balanced, the file is not touched
+                a = a - np.percentile(a[::3, ::3], .1, axis=(0, 1))
+                mid = np.maximum(np.median(a[::3, ::3], (0, 1)), 1e-9)
+                a = np.maximum(a * (mid.mean() / mid), 0).astype(np.float32)
+            # linked: colour casts stay visible
+            a = autostretch(a, plain=step in ('stack_camera', 'combine', 'mw_split', 'pano_view', 'star_trails'))
+        imwrite(work / 'preview.jpg', cv2.cvtColor((np.clip(a, 0, 1) * 255).astype(np.uint8),
+                                                   cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
     except Exception as e:  # noqa: BLE001 - a preview must never fail the run
         log(f'   (no preview: {type(e).__name__}: {e})')

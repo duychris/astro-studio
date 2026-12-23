@@ -52,6 +52,71 @@ def solve(n=7, step=28.0, alt=24.0):
     return len(ok), float(err), max(x.sol['resid_arcsec'] for x in ok)
 
 
+def stacked_burst(rows=(24.0, 50.0), panels=5, burst=4, step=28.0):
+    """Multi-frame-per-panel pano (2 rows x 5 panels x 4 exposures, 3 s burst idle, 30 s pan idle, 60 s row pause),
+    with 3/4 of one panel and all 4/4 of another panel blinded by town lights.
+    -> (solved, total, n_sweeps, zenith_err_deg, fallback_err_deg, stationary_raised)"""
+    cat, mag, _ = catalogue()
+    rng = np.random.default_rng(7)
+    ra, dec = rad(265.0), rad(22.0)
+    zen = np.array([np.cos(dec) * np.cos(ra), np.cos(dec) * np.sin(ra), np.sin(dec)])
+    north = np.array([0, 0, 1.0]) - zen[2] * zen
+    north /= np.linalg.norm(north)
+    east = np.cross(north, zen)
+    w, h, f, exp = 4140, 2760, 1610.0, 30.0
+    frames, t = [], 0.0
+    for ri, alt in enumerate(rows):
+        if ri:
+            t += 60.0
+        for pi in range(panels):
+            if pi:
+                t += 30.0
+            az, a = rad(100 + step * pi), rad(alt)
+            hor = np.cos(az) * north + np.sin(az) * east
+            fwd, up = np.cos(a) * hor + np.sin(a) * zen, np.cos(a) * zen - np.sin(a) * hor
+            cam = np.stack([np.cross(up, fwd), up, fwd], 1)
+            for bi in range(burst):
+                R = Rz(SID * t) @ cam
+                ground_up = cat @ (Rz(SID * t) @ zen)
+                v = cat @ R
+                k = (v[:, 2] > 0.2) & (ground_up > 0.03) & (mag < 5.6)
+                xy = vec2pix(v[k], w, h, f, k1=-0.02, parity=-1, cx=6.0, cy=-12.0)
+                m = mag[k]
+                inside = (xy > 5).all(1) & (xy[:, 0] < w - 5) & (xy[:, 1] < h - 5)
+                xy, m = xy[inside] + rng.normal(0, 0.3, (inside.sum(), 2)), m[inside]
+                xy = xy[np.argsort(m + rng.normal(0, 0.2, len(m)))]
+                # 3/4 of panel 1 and all 4/4 of panel 2 have town lights hiding them from blind solve
+                if (ri == 0 and pi == 1 and bi >= 1) or (ri == 0 and pi == 2):
+                    xy = np.concatenate([np.c_[rng.uniform(400, 3600, 25), rng.uniform(1900, 2600, 25)], xy])
+                fr = Frame(f'r{ri}_p{pi}_b{bi}', t + exp / 2, xy, w, h)
+                fr.exp = exp
+                frames.append(fr)
+                t += exp + 3.0
+    quiet = lambda *_: None  # noqa: E731
+    lens, t_ref = panosolve.solve_frames(frames, f * 1.04, quiet)
+    n_sweeps = max(x.sweep for x in frames) + 1
+    H, _ = panosolve.horizon_frame(frames, t_ref, quiet)
+    err = float(np.degrees(np.arccos(np.clip(H[2] @ (Rz(SID * t_ref) @ zen), -1, 1))))
+    # Fallback: artificially distinct sweeps still recover the zenith across matching exposures
+    for k, x in enumerate(frames):
+        x.sweep = k
+    H_fb, _ = panosolve.horizon_frame(frames, t_ref, quiet)
+    fb_err = float(np.degrees(np.arccos(np.clip(H_fb[2] @ (Rz(SID * t_ref) @ zen), -1, 1))))
+    # Stationary frames (all pointing at the same spot) must still fail horizon_frame
+    stay = []
+    for k in range(8):
+        fr = Frame(f's{k}', k * 33.0, frames[0].xy, w, h)
+        fr.exp, fr.sweep, fr.sol = exp, 0, dict(frames[0].sol)
+        stay.append(fr)
+    raised = False
+    try:
+        panosolve.horizon_frame(stay, 0.0, quiet)
+    except RuntimeError:
+        raised = True
+    ok = [x for x in frames if x.sol]
+    return len(ok), len(frames), n_sweeps, err, fb_err, raised
+
+
 def zenith_of_rows(lat=-23.0, held=1):
     """Rows of frames high over the horizon, no land in them, south of the equator, and a last pair after a long pause:
     held: EXIF orientation, 6 and 8 are upright.
@@ -233,6 +298,7 @@ def finish():
 if __name__ == '__main__':
     print(finish())
     print(solve())
+    print(stacked_burst())
     print(zenith_of_rows(), views(), same_as_before())
     if len(sys.argv) > 1:
         a, m, *_ = scene()

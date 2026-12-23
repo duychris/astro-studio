@@ -4,9 +4,10 @@ import time
 import numpy as np
 from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QConicalGradient, QFont, QImage, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout,
-                             QWidget)
+from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+                             QSlider, QVBoxLayout, QWidget)
 
+from .i18n import LANG, tr
 from .theme import C, font
 
 
@@ -20,6 +21,9 @@ def to_qimage(rgb):
 class ImageViewer(QWidget):
     """Shows 'after' with an optional 'before' on the left of a draggable vertical split.
     Wheel = zoom about the pointer, drag = pan, double-click = fit. Hold '\\' to see 'before' alone."""
+    hovered = pyqtSignal(object)          # (x, y, r, g, b) on the 8-bit displayed image, or None
+    crop_changed = pyqtSignal()
+    crop_done = pyqtSignal(bool)          # Enter: True, Esc: False
 
     def __init__(self):
         super().__init__()
@@ -30,13 +34,16 @@ class ImageViewer(QWidget):
         self.offset = QPointF(0, 0)
         self._drag = None
         self._hold_before = False
+        self._last_pos = None
         self.unit = None
-        self.empty_text = 'Chưa có ảnh'
+        self.empty_text = tr('Chưa có ảnh')
+        self.crop = None          # QRectF as fractions of the picture while the frame is being dragged
+        self.crop_ratio = None    # width / height in pixels, None = free
         self.brand = None         # (QPixmap, name, slogan): start screen, until a project is open
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMinimumSize(320, 240)
-        self.setAccessibleName('Ảnh xem trước')
+        self.setAccessibleName(tr('Ảnh xem trước'))
 
     def set_images(self, after=None, before=None, keep_view=True, unit=None):
         """unit: size of this picture / size of the real one; None when it is not known (no % is shown then)"""
@@ -49,6 +56,11 @@ class ImageViewer(QWidget):
         if not keep_view:
             self.zoom = None
             self.offset = QPointF(0, 0)
+        if after is None:
+            self._last_pos = None
+            self.hovered.emit(None)
+        elif self._last_pos is not None and self.underMouse():
+            self.hovered.emit(self._pixel_at(self._last_pos))
         self.update()
 
     def set_split(self, on):
@@ -104,12 +116,105 @@ class ImageViewer(QWidget):
             p.drawRoundedRect(QRectF(x - 10, self.height() / 2 - 16, 20, 32), 4, 4)
             p.setFont(font(11))
             p.setPen(QColor(C['label2']))
-            p.drawText(QRectF(x - 80, 8, 72, 20), Qt.AlignmentFlag.AlignRight, 'Trước')
-            p.drawText(QRectF(x + 8, 8, 72, 20), Qt.AlignmentFlag.AlignLeft, 'Sau')
+            p.drawText(QRectF(x - 80, 8, 72, 20), Qt.AlignmentFlag.AlignRight, tr('Trước'))
+            p.drawText(QRectF(x + 8, 8, 72, 20), Qt.AlignmentFlag.AlignLeft, tr('Sau'))
+        if self.crop is not None:
+            self._paint_crop(p, r)
         if self.unit:
             p.setFont(font(11))
             p.setPen(QColor(C['label2']))
             p.drawText(QRectF(8, self.height() - 22, 200, 18), Qt.AlignmentFlag.AlignLeft, f'{s * self.unit * 100:.0f}%')
+
+    # ---------- crop frame
+    HANDLES = ('lt', 't', 'rt', 'r', 'rb', 'b', 'lb', 'l')
+    CROP_MIN = 0.05
+
+    def begin_crop(self, rect, ratio=None):
+        self.crop, self.crop_ratio = QRectF(rect), ratio
+        self.fit()
+        self.setFocus()
+
+    def end_crop(self):
+        self.crop = self._drag = None
+        self.update()
+
+    def set_crop(self, rect):
+        self.crop = QRectF(rect)
+        self.crop_changed.emit()
+        self.update()
+
+    def set_crop_ratio(self, ratio):
+        """the largest frame of that shape inside the present one, about its middle"""
+        self.crop_ratio = ratio
+        if ratio and self.crop is not None and self.after is not None:
+            k = ratio * self.after.height() / self.after.width()         # the same shape in fractions
+            c, w, h = self.crop.center(), self.crop.width(), self.crop.height()
+            w, h = (w, w / k) if w / h < k else (h * k, h)
+            self.set_crop(QRectF(c.x() - w / 2, c.y() - h / 2, w, h))
+
+    def _crop_px(self, r=None):
+        r = r or self._geom()[0]
+        c = self.crop
+        return QRectF(r.x() + c.x() * r.width(), r.y() + c.y() * r.height(), c.width() * r.width(), c.height() * r.height())
+
+    def _handle_at(self, pos):
+        c = self._crop_px()
+        near = min(12.0, c.width() / 3, c.height() / 3)
+        x = 'l' if abs(pos.x() - c.left()) <= near else 'r' if abs(pos.x() - c.right()) <= near else ''
+        y = 't' if abs(pos.y() - c.top()) <= near else 'b' if abs(pos.y() - c.bottom()) <= near else ''
+        inside = c.adjusted(-near, -near, near, near).contains(pos)
+        return (x + y or 'move') if inside else None
+
+    def _drag_crop(self, kind, start, d):
+        """start: the frame when the drag began, d: how far the pointer has gone, both as fractions"""
+        l, t, r, b = start.left(), start.top(), start.right(), start.bottom()
+        if kind == 'move':
+            x = min(max(l + d.x(), 0.0), 1.0 - start.width())
+            y = min(max(t + d.y(), 0.0), 1.0 - start.height())
+            return self.set_crop(QRectF(x, y, start.width(), start.height()))
+        m = self.CROP_MIN
+        if 'l' in kind:
+            l = min(max(l + d.x(), 0.0), r - m)
+        if 'r' in kind:
+            r = max(min(r + d.x(), 1.0), l + m)
+        if 't' in kind:
+            t = min(max(t + d.y(), 0.0), b - m)
+        if 'b' in kind:
+            b = max(min(b + d.y(), 1.0), t + m)
+        if self.crop_ratio:
+            k = self.crop_ratio * self.after.height() / self.after.width()
+            across, down = kind in ('l', 'r'), kind in ('t', 'b')
+            cx, cy = start.center().x(), start.center().y()
+            # room from the side that stands still; a side alone grows evenly about its middle
+            room_w = 2 * min(cx, 1 - cx) if down else r if 'l' in kind else 1 - l
+            room_h = 2 * min(cy, 1 - cy) if across else b if 't' in kind else 1 - t
+            w = r - l if across else (b - t) * k if down else max(r - l, (b - t) * k)
+            w = min(max(w, m, m * k), room_w, room_h * k)
+            h = w / k
+            l, r = (cx - w / 2, cx + w / 2) if down else (r - w, r) if 'l' in kind else (l, l + w)
+            t, b = (cy - h / 2, cy + h / 2) if across else (b - h, b) if 't' in kind else (t, t + h)
+        self.set_crop(QRectF(l, t, r - l, b - t))
+
+    def _paint_crop(self, p, r):
+        c = self._crop_px(r)
+        shade = QPainterPath()
+        shade.addRect(r)
+        hole = QPainterPath()
+        hole.addRect(c)
+        p.fillPath(shade.subtracted(hole), QColor(0, 0, 0, 160))
+        p.setPen(QPen(QColor(255, 255, 255, 90), 1))
+        for i in (1, 2):
+            p.drawLine(QPointF(c.x() + c.width() * i / 3, c.top()), QPointF(c.x() + c.width() * i / 3, c.bottom()))
+            p.drawLine(QPointF(c.left(), c.y() + c.height() * i / 3), QPointF(c.right(), c.y() + c.height() * i / 3))
+        p.setPen(QPen(QColor(C['label']), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRect(c)
+        p.setPen(QPen(QColor(C['bg.viewer']), 1))
+        p.setBrush(QColor(C['label']))
+        for h in self.HANDLES:
+            x = c.left() if 'l' in h else c.right() if 'r' in h else c.center().x()
+            y = c.top() if 't' in h else c.bottom() if 'b' in h else c.center().y()
+            p.drawRect(QRectF(x - 5, y - 5, 10, 10))
 
     def _paint_brand(self, p):
         logo, name, slogan = self.brand
@@ -130,32 +235,73 @@ class ImageViewer(QWidget):
     def _near_split(self, x):
         return self.show_split and abs(x - self.width() * self.split) < 10
 
+    def _pixel_at(self, pos):
+        if self.after is None or pos is None:
+            return None
+        r, _ = self._geom()
+        if not r.contains(pos):
+            return None
+        src = self.before if (self._hold_before and self.before is not None) else self.after
+        if self.show_split and not self._hold_before and self.before is not None and pos.x() < self.width() * self.split:
+            src = self.before
+        ix = int((pos.x() - r.left()) / max(r.width(), 1e-6) * src.width())
+        iy = int((pos.y() - r.top()) / max(r.height(), 1e-6) * src.height())
+        if not (0 <= ix < src.width() and 0 <= iy < src.height()):
+            return None
+        c = src.pixelColor(ix, iy)
+        return ix, iy, c.red(), c.green(), c.blue()
+
     def mousePressEvent(self, e):
         x = e.position().x()
+        if self.crop is not None and self.after is not None:
+            h = self._handle_at(e.position())
+            if h:
+                self._drag = ('crop', e.position(), h, QRectF(self.crop))
+                return
         self._drag = ('split' if self._near_split(x) else 'pan', e.position())
 
     def mouseMoveEvent(self, e):
-        x = e.position().x()
-        self.setCursor(Qt.CursorShape.SplitHCursor if self._near_split(x) or (self._drag and self._drag[0] == 'split')
-                       else Qt.CursorShape.ArrowCursor)
-        if not self._drag:
-            return
-        kind, start = self._drag
-        if kind == 'split':
-            self.split = min(max(x / max(1, self.width()), 0.02), 0.98)
-        elif self.after is not None:
-            if self.zoom is None:
-                _, s = self._geom()
-                self.zoom = s
-            self.offset += e.position() - start
-            self._drag = (kind, e.position())
-        self.update()
+        pos = e.position()
+        self._last_pos = pos
+        x = pos.x()
+        if self.crop is not None and self.after is not None:
+            if self._drag and self._drag[0] == 'crop':
+                _, start, kind, rect = self._drag
+                r, _ = self._geom()
+                self._drag_crop(kind, rect, QPointF((pos.x() - start.x()) / r.width(), (pos.y() - start.y()) / r.height()))
+                return
+            h = self._handle_at(pos) if not self._drag else None
+            S = Qt.CursorShape
+            self.setCursor({'move': S.SizeAllCursor, 'l': S.SizeHorCursor, 'r': S.SizeHorCursor, 't': S.SizeVerCursor, 'b': S.SizeVerCursor,
+                            'lt': S.SizeFDiagCursor, 'rb': S.SizeFDiagCursor, 'rt': S.SizeBDiagCursor,
+                            'lb': S.SizeBDiagCursor}.get(h, S.ArrowCursor))
+        else:
+            self.setCursor(Qt.CursorShape.SplitHCursor if self._near_split(x) or (self._drag and self._drag[0] == 'split')
+                           else Qt.CursorShape.ArrowCursor)
+        if self._drag:
+            kind, start = self._drag[:2]
+            if kind == 'split':
+                self.split = min(max(x / max(1, self.width()), 0.02), 0.98)
+            elif self.after is not None:
+                if self.zoom is None:
+                    _, s = self._geom()
+                    self.zoom = s
+                self.offset += pos - start
+                self._drag = (kind, pos)
+            self.update()
+        self.hovered.emit(self._pixel_at(pos))
+
+    def leaveEvent(self, e):
+        self._last_pos = None
+        self.hovered.emit(None)
+        super().leaveEvent(e)
 
     def mouseReleaseEvent(self, _):
         self._drag = None
 
     def mouseDoubleClickEvent(self, _):
-        self.fit()
+        if self.crop is None:
+            self.fit()
 
     def wheelEvent(self, e):
         if self.after is None or not e.angleDelta().y():
@@ -171,11 +317,17 @@ class ImageViewer(QWidget):
         W, H = self.width(), self.height()
         self.offset = QPointF(new_tl.x() - (W - self.after.width() * ns) / 2,
                               new_tl.y() - (H - self.after.height() * ns) / 2)
+        self._last_pos = pos
+        self.hovered.emit(self._pixel_at(pos))
         self.update()
 
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key.Key_Backslash and not e.isAutoRepeat():
+        if self.crop is not None and e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape):
+            self.crop_done.emit(e.key() != Qt.Key.Key_Escape)
+        elif e.key() == Qt.Key.Key_Backslash and not e.isAutoRepeat():
             self._hold_before = True
+            if self._last_pos is not None and self.underMouse():
+                self.hovered.emit(self._pixel_at(self._last_pos))
             self.update()
         else:
             super().keyPressEvent(e)
@@ -183,6 +335,8 @@ class ImageViewer(QWidget):
     def keyReleaseEvent(self, e):
         if e.key() == Qt.Key.Key_Backslash and not e.isAutoRepeat():
             self._hold_before = False
+            if self._last_pos is not None and self.underMouse():
+                self.hovered.emit(self._pixel_at(self._last_pos))
             self.update()
         else:
             super().keyReleaseEvent(e)
@@ -194,8 +348,13 @@ class Histogram(QWidget):
     def __init__(self):
         super().__init__()
         self.h = None
+        self.log_scale = False
         self.setFixedHeight(56)
         self.setAccessibleName('Histogram RGB')
+
+    def set_log(self, on):
+        self.log_scale = bool(on)
+        self.update()
 
     def set_image(self, rgb):
         if rgb is None:
@@ -204,20 +363,23 @@ class Histogram(QWidget):
             a = (np.clip(rgb[::2, ::2], 0, 1) * 255).astype(np.uint8)
             self.h = [np.bincount(a[..., c].ravel(), minlength=256).astype(np.float32) for c in range(3)]
             sky = [np.argmax(x[8:]) + 8 for x in self.h]
-            self.setToolTip('Đỉnh nền trời (R, G, B): ' + ', '.join(str(int(v)) for v in sky))
+            self.setToolTip(tr('Đỉnh nền trời (R, G, B): ') + ', '.join(str(int(v)) for v in sky))
         self.update()
 
     def paintEvent(self, _):
         p = QPainter(self)
         p.fillRect(self.rect(), QColor(C['bg.viewer']))
-        p.setPen(QPen(QColor(C['line']), 1))
-        p.drawLine(0, 0, self.width(), 0)
         if self.h is None:
             return
         W, H = self.width(), self.height() - 6
-        top = max(float(np.percentile(np.concatenate([x[2:254] for x in self.h]), 99.5)), 1.0)
+        if self.log_scale:
+            ys = [np.log1p(x) for x in self.h]
+            top = max(float(max(y[2:254].max() for y in ys)), 1.0)
+        else:
+            ys = self.h
+            top = max(float(np.percentile(np.concatenate([x[2:254] for x in self.h]), 99.5)), 1.0)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        for x, col in zip(self.h, ('#FF6B6B', '#5FD38D', '#6FA8FF')):
+        for x, col in zip(ys, ('#FF6B6B', '#5FD38D', '#6FA8FF')):
             path = QPainterPath(QPointF(0, H + 4))
             for i in range(256):
                 path.lineTo(QPointF(i * W / 255, H + 4 - min(x[i] / top, 1.0) * (H - 4)))
@@ -296,6 +458,7 @@ class SliderRow(QWidget):
         self.key, self.lo, self.hi, self.decimals = key, lo, hi, decimals
         self.default = value if default is None else default
         self.steps = 1000
+        en = '' if LANG == 'en' else en                  # the label says it already
         self.hint = f'{en}. {hint}' if en and hint else en or hint
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
@@ -368,7 +531,8 @@ class SliderRow(QWidget):
     def set_default(self, d):
         self.default = float(d)
         self.sl.tick = self._to_pos(self._shown(d))
-        tip = f'Mặc định: {self._shown(d):.{self.decimals}f}. Nhấp đúp vào thanh để trả về.'
+        value = f'{self._shown(d):.{self.decimals}f}'
+        tip = tr('Mặc định: {value}. Nhấp đúp vào thanh để trả về.').format(value=value)
         self.sl.setToolTip(f'{self.hint}\n{tip}' if self.hint else tip)
         self.lab.setToolTip(self.sl.toolTip())
         self._mark()
@@ -476,9 +640,41 @@ class WheelGuard(QObject):
 
 
 STATE_STYLE = {  # icon, colour, accessible word
-    'todo': ('○', 'label3', 'chưa chạy'), 'running': ('◐', 'accent', 'đang chạy'), 'done': ('✓', 'ok', 'xong'),
-    'stale': ('●', 'warn', 'cần chạy lại'), 'failed': ('✕', 'err', 'lỗi'), 'off': ('–', 'label3', ''),
+    'todo': ('○', 'label3', tr('chưa chạy')), 'running': ('◐', 'accent', tr('đang chạy')), 'done': ('✓', 'ok', tr('xong')),
+    'stale': ('●', 'warn', tr('cần chạy lại')), 'failed': ('✕', 'err', tr('lỗi')), 'off': ('–', 'label3', ''),
 }
+
+
+class ElidedLabel(QLabel):
+    """Single-line label that elides with '…' when narrower than its text, keeping the full text in its tooltip."""
+
+    def __init__(self, text='', kind=None, mode=Qt.TextElideMode.ElideRight):
+        super().__init__('')
+        self._full = ''
+        self._mode = mode
+        self.setIndent(0)
+        if kind:
+            self.setObjectName(kind)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        if text:
+            self.setText(text)
+
+    def fullText(self):
+        return self._full
+
+    def setText(self, text):
+        self._full = text or ''
+        self.setToolTip(self._full)
+        self._sync()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._sync()
+
+    def _sync(self):
+        w = max(0, self.contentsRect().width())
+        elided = self.fontMetrics().elidedText(self._full, self._mode, w) if w > 0 else self._full
+        super().setText(elided)
 
 
 class StepRail(QWidget):
@@ -489,13 +685,43 @@ class StepRail(QWidget):
         super().__init__()
         self.setObjectName('stepRail')
         self.names = names
+        self.order = tuple(range(len(names)))       # the pages listed, by index; the others have no row
+        self.home = 3                               # the row lit while one of the others is open
         self.states = ['todo'] * len(names)
         self.notes = [''] * len(names)
         self.current = 0
         self.compact = False
         self.setMinimumWidth(56)
+        self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setAccessibleName('Các bước')
+        self.setAccessibleName(tr('Các bước'))
+        self.donate = None
+
+    def add_donate(self, clicked):
+        """A quiet button at the foot of the column, apart from the steps. A real button: keyboard and screen reader reach it."""
+        b = self.donate = QPushButton(self)
+        b.setObjectName('donate')
+        b.setAccessibleName(tr('Ủng hộ tác giả'))
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        b.clicked.connect(lambda: clicked())
+        self._place_donate()
+
+    def _place_donate(self):
+        b = self.donate
+        if b is None:
+            return
+        compact = self.width() < 120
+        b.setText('♡' if compact else '♡   ' + tr('Ủng hộ tác giả'))
+        if b.property('compact') != compact:
+            b.setProperty('compact', compact)
+            b.style().unpolish(b)
+            b.style().polish(b)
+        b.setGeometry(8, self.height() - 52, self.width() - 16, 44)
+        b.setVisible(b.y() >= self._row(len(self.order) - 1).bottom() + 8)      # a low window: the steps come first
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._place_donate()
 
     def sizeHint(self):
         return QSize(56 if self.compact else 208, 400)
@@ -510,6 +736,11 @@ class StepRail(QWidget):
         self.update()
         self.selected.emit(i)
 
+    def set_order(self, order):
+        self.order = tuple(order)
+        self._place_donate()
+        self.update()
+
     def _row(self, i):
         return QRectF(8, 12 + i * 52, self.width() - 16, 46)
 
@@ -518,39 +749,54 @@ class StepRail(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.fillRect(self.rect(), QColor(C['bg.window']))
         compact = self.width() < 120
-        for i, name in enumerate(self.names):
-            r = self._row(i)
-            if i == self.current:
+        lit = self.current if self.current in self.order else self.home
+        for k, i in enumerate(self.order):
+            name = self.names[i]
+            r = self._row(k)
+            if i == lit:
                 p.setBrush(QColor(C['bg.hover']))
                 p.setPen(Qt.PenStyle.NoPen)
                 p.drawRoundedRect(r, 8, 8)
             icon, col, word = STATE_STYLE[self.states[i]]
             p.setFont(font(15))
             p.setPen(QColor(C[col]))
-            p.drawText(QRectF(r.x() + 6, r.y(), 24, r.height()), Qt.AlignmentFlag.AlignCenter, icon)
+            p.drawText(r if compact else QRectF(r.x() + 6, r.y(), 24, r.height()), Qt.AlignmentFlag.AlignCenter, icon)
             if compact:
                 continue
-            p.setFont(font(13, 600 if i == self.current else 400))
+            p.setFont(font(13, 600 if i == lit else 400))
             p.setPen(QColor(C['label']))
             note = self.notes[i] or word
             p.drawText(QRectF(r.x() + 36, r.y() + 5 if note else r.y(), r.width() - 40, 20 if note else r.height()),
-                       Qt.AlignmentFlag.AlignLeft if note else Qt.AlignmentFlag.AlignVCenter, f'{i + 1}  {name}')
+                       Qt.AlignmentFlag.AlignLeft if note else Qt.AlignmentFlag.AlignVCenter, f'{k + 1}  {name}')
             p.setFont(font(11))
             p.setPen(QColor(C[col] if self.states[i] in ('failed', 'stale') else C['label3']))
             p.drawText(QRectF(r.x() + 36 + 14, r.y() + 25, r.width() - 54, 16), Qt.AlignmentFlag.AlignLeft,
                        p.fontMetrics().elidedText(note, Qt.TextElideMode.ElideRight, int(r.width() - 54)))
 
     def mousePressEvent(self, e):
-        for i in range(len(self.names)):
-            if self._row(i).contains(e.position()):
+        for k, i in enumerate(self.order):
+            if self._row(k).contains(e.position()):
                 self.select(i)
                 return
 
+    def mouseMoveEvent(self, e):
+        for k, i in enumerate(self.order):
+            if self._row(k).contains(e.position()):
+                _, _, word = STATE_STYLE[self.states[i]]
+                note = self.notes[i] or word
+                tip = f'{k + 1}  {self.names[i]} — {note}' if note else f'{k + 1}  {self.names[i]}'
+                if self.toolTip() != tip:
+                    self.setToolTip(tip)
+                return
+        if self.toolTip():
+            self.setToolTip('')
+
     def keyPressEvent(self, e):
+        k = self.order.index(self.current if self.current in self.order else self.home)
         if e.key() == Qt.Key.Key_Down:
-            self.select(min(self.current + 1, len(self.names) - 1))
+            self.select(self.order[min(k + 1, len(self.order) - 1)])
         elif e.key() == Qt.Key.Key_Up:
-            self.select(max(self.current - 1, 0))
+            self.select(self.order[max(k - 1, 0)])
         else:
             super().keyPressEvent(e)
 
@@ -559,9 +805,9 @@ class HueBands(QWidget):
     """Lightroom-style colour targets for the nebula-colour mixer: 8 round swatches, one selected.
     Selection is shown by a ring and by the band name below, never by colour alone; an edited band gets a dot."""
     bandChanged = pyqtSignal(str)
-    BANDS = [('red', 'Đỏ', '#E5534B'), ('orange', 'Cam', '#E8893A'), ('yellow', 'Vàng', '#E3C64A'),
-             ('green', 'Lục', '#5FBF6A'), ('teal', 'Lam ngọc', '#45C1C1'), ('blue', 'Lam', '#5A8CF0'),
-             ('purple', 'Tím', '#9A6BEA'), ('magenta', 'Hồng tím', '#E05BC6')]
+    BANDS = [('red', tr('Đỏ'), '#E5534B'), ('orange', tr('Cam'), '#E8893A'), ('yellow', tr('Vàng'), '#E3C64A'),
+             ('green', tr('Lục'), '#5FBF6A'), ('teal', tr('Lam ngọc'), '#45C1C1'), ('blue', tr('Lam'), '#5A8CF0'),
+             ('purple', tr('Tím'), '#9A6BEA'), ('magenta', tr('Hồng tím'), '#E05BC6')]
 
     def __init__(self, bands=None):
         super().__init__()
@@ -571,7 +817,7 @@ class HueBands(QWidget):
         self.setMinimumHeight(30)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
-        self.setAccessibleName('Dải màu')
+        self.setAccessibleName(tr('Dải màu'))
         self._update_tip()
 
     def _cells(self):
@@ -637,4 +883,4 @@ class HueBands(QWidget):
         self.update()
 
     def _update_tip(self):
-        self.setAccessibleDescription(f'Đang chọn: {self.name()}. Mũi tên trái/phải để đổi.')
+        self.setAccessibleDescription(tr('Đang chọn: {p0}. Mũi tên trái/phải để đổi.').format(p0=self.name()))

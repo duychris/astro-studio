@@ -161,8 +161,9 @@ def tiff_info(path):
     """Size and bit depth of a TIFF. 8-bit is taken as an already-processed (stretched) picture."""
     import cv2
     import numpy as np
+    from .imageio import imread
     p = Path(path)
-    a = cv2.imread(str(p), cv2.IMREAD_UNCHANGED)
+    a = imread(p, cv2.IMREAD_UNCHANGED)
     if a is None:
         return None
     info = _blank_info(p, 'tiff')
@@ -286,7 +287,8 @@ def is_pano(files, most=14):
     if not all(0 < f <= PANO_FOCAL for f in focal) or max(focal) > 1.05 * min(focal):
         return False
     order = sorted(range(len(files)), key=lambda i: (ex[i].get('date', ''), files[i]))
-    views = [_view(files[i]) for i in order[:most]]
+    pick = order if len(order) <= most else [order[int(round(k))] for k in np.linspace(0, len(order) - 1, most)]
+    views = [_view(files[i]) for i in pick]
     moved = told = 0
     for a, b in zip(views, views[1:]):
         if not a or not b or min(a[1], b[1]) < 0.7 or a[0].shape != b[0].shape:
@@ -295,6 +297,19 @@ def is_pano(files, most=14):
         told += 1
         moved += cv2.matchTemplate(b[0], a[0][my:-my, mx:-mx], cv2.TM_CCOEFF_NORMED).max() < 0.58
     return bool(told >= 3 and moved >= 0.6 * told)
+
+
+def find_mosaic(groups, focal=None, pixelsize=None):
+    """Do the lights show several fields side by side? A sample of the frames is compared by star pattern (a few seconds).
+    -> mosaic.split's answer, or None where the question does not arise: a wide lens drifts through the sky on a fixed
+    tripod and has the pano box."""
+    from . import mosaic, tools
+    lights = [g for g in groups if g['role'] == 'light']
+    files = [f for g in lights for f in g['files']]
+    if len(files) < 2 or any(0 < (g.get('focal') or 0) <= PANO_FOCAL for g in lights):
+        return None
+    return mosaic.split(files, tools.load().get('gaia_astro_catalog'), focal, pixelsize, sample=mosaic.SAMPLE,
+                        log=lambda m: None)
 
 
 def scan(folder):
@@ -329,6 +344,45 @@ def estimate_pano(files):
     raw = sum(Path(f).stat().st_size for f in files)
     return {'frames': n, 'input_gb': raw / 1e9, 'peak_gb': (n * 110e6 + 4 * 400e6) * 1.15 / 1e9 + 1.0,
             'minutes': n * 0.3 + 8}
+
+
+def trail_runs(files, least=5):
+    """Frames shot one right after the other with the same settings belong together; the camera may have been turned between
+    two such runs. -> [{'files', 'start', 'end' (datetime), 'exp', 'focal'}], the longest first"""
+    from datetime import datetime
+
+    import numpy as np
+    rows = []
+    for f in files:
+        e = camera.read_exif(f)
+        try:
+            t = datetime.strptime(e['date'], '%Y:%m:%d %H:%M:%S')
+        except (KeyError, ValueError):
+            continue
+        rows.append((t, Path(f).name, str(f), float(e.get('exposure') or 0), e.get('focal'), e.get('iso')))
+    rows.sort()
+    same = [a[3:] == b[3:] for a, b in zip(rows, rows[1:])]
+    rest = [(b[0] - a[0]).total_seconds() - a[3] for a, b in zip(rows, rows[1:])]
+    usual = {}                                            # long-exposure noise reduction pauses as long as the exposure
+    for k in {r[3:] for r in rows}:
+        x = [p for p, s, a in zip(rest, same, rows) if s and a[3:] == k]
+        usual[k] = float(np.median(x)) if x else 0.0
+    runs = []
+    for i, r in enumerate(rows):
+        if i and same[i - 1] and rest[i - 1] <= usual[r[3:]] + 8:
+            runs[-1].append(r)
+        else:
+            runs.append([r])
+    out = [{'files': [r[2] for r in x], 'start': x[0][0], 'end': x[-1][0], 'exp': x[0][3], 'focal': x[0][4]} for x in runs if len(x) >= least]
+    return sorted(out, key=lambda x: -len(x['files']))
+
+
+def estimate_trails(files):
+    """Rough disk and time needs of star trails (measured: 105 frames of 16 MP on a laptop CPU)."""
+    n = len(files)
+    raw = sum(Path(f).stat().st_size for f in files)
+    per = raw / n
+    return {'frames': n, 'input_gb': raw / 1e9, 'peak_gb': (16 * per * 6 + 5 * per * 11) / 1e9, 'minutes': raw / 1e9 * 2.4 + 1.5}
 
 
 def estimate_camera(groups):

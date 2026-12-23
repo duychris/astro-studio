@@ -4,6 +4,11 @@ import copy
 # new projects: weigh thin stack borders by their real depth and crop them away
 COMBINE = {'edge_depth': True, 'coverage': 0.65}
 
+# noise reduction, sharpening (detail.py) and star removal (starless.py) of our own. Projects made with Cosmic Clarity and StarNet2,
+# which the owner had taken out of the app 2026-12-22, have no such key: see modernise
+STARLESS = {'method': 'own'}
+OWN_STEPS = ('denoise', 'sharpen', 'starnet')
+
 COOL_SKY = [1.04, 0.97, 1.18]    # user taste: bright, cool blue-magenta sky
 
 FINISH = {
@@ -19,8 +24,8 @@ FINISH = {
                # Read only when a Ha / RGB slider moves, so the approved look is untouched.
                'ha_local': True},
     # after the owner's hand-finished M42 (2026-12-19): dark smooth sky, deep colour (cleanlook.py)
-    'clean': {'look': 'clean', 'neb_k': 0.20, 'star_k': 0.10, 'sat': 1.2, 'star_scale': 1.0, 'small_keep': 0.45,
-              'bg_keep': 0.25, 'tint': [1.02, 0.985, 1.09]},
+    'clean': {'look': 'clean', 'neb_k': 0.20, 'star_k': 0.10, 'sat': 1.0, 'star_scale': 1.0, 'small_keep': 0.45,
+              'bg_keep': 0.25, 'tint': [1.0, 1.0, 1.0]},
 }
 
 # the look of every new project (the owner dropped the choice 2026-12-22; the other two stay for older projects). Saved projects name their
@@ -50,8 +55,22 @@ def set_flatten(pipeline, on):
     return pipeline
 
 
+def modernise(pipeline, stages=OWN_STEPS):
+    """Steps made for Cosmic Clarity or StarNet2 become ours, in place; switched-off ones stay off. Noise reduction now comes
+    before sharpening."""
+    for s in pipeline:
+        q = s.get('params', {})
+        if s['stage'] in stages and q.get('method') != 'own':
+            s['params'] = {**STARLESS, **({'off': True} if q.get('off') else {})}
+    names = [s['stage'] for s in pipeline]
+    for i in range(len(names) - 1):
+        if names[i:i + 2] == ['sharpen', 'denoise'] and 'denoise' in stages:
+            pipeline[i], pipeline[i + 1] = pipeline[i + 1], pipeline[i]
+    return pipeline
+
+
 def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
-    spcc = {'colour': True}                      # real colours (colour.py); older projects have no key and stay as they are
+    spcc = {'colour': True, 'fringe': True}                      # real colours (colour.py); older projects have no key and stay as they are
     if sensor:
         spcc['sensor'] = sensor
     if spcc_filter:
@@ -60,18 +79,17 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
         {'stage': 'bge', 'params': {'method': bge}},
         {'stage': 'solve', 'params': {}},
         {'stage': 'spcc', 'params': spcc},
-        # 'fastest': CPU or GPU, whichever is quicker here (see stages._cc_device); old projects keep 'auto'.
-        # 'lite' ("Nhanh"): the light denoise network; the owner chose it for new projects (24 MP: 524 s instead of
-        # 1577 s, no visible difference at 100 %). Old projects have no key and keep the full network.
-        {'stage': 'sharpen', 'params': {'stellar': 0.4, 'nonstellar': 0.55, 'device': 'fastest'}},
-        {'stage': 'denoise', 'params': {'strength': 0.6, 'mode': 'full', 'device': 'fastest', 'lite': True}},
-        {'stage': 'starnet', 'params': {}},
+        {'stage': 'denoise', 'params': dict(STARLESS)},
+        {'stage': 'sharpen', 'params': dict(STARLESS)},
+        {'stage': 'starnet', 'params': dict(STARLESS)},
         {'stage': 'finish', 'params': {'preset': preset}},
         {'stage': 'export', 'params': {'name': 'final'}},
     ]
 
 
-MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'starnet', 'params': {}},
+# sharpening of the stars only ('nebula': 0): the picture is to come out neutral, contrast is for the sliders
+MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'denoise', 'params': dict(STARLESS)},
+           {'stage': 'sharpen', 'params': {**STARLESS, 'nebula': 0}}, {'stage': 'starnet', 'params': dict(STARLESS)},
            {'stage': 'mw_layers', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
 
 
@@ -86,7 +104,7 @@ def _orient(files):
 
 
 def template(kind, **kw):
-    """kind: camera (DSLR/mirrorless RAW, the main path) | pano (Milky Way panorama) | dwarf (raw Dwarf 3 sessions) | stacks (batch stacks) | linear (one stacked FITS) |
+    """kind: camera (DSLR/mirrorless RAW, the main path) | pano (Milky Way panorama) | trails (star trails) | dwarf (raw Dwarf 3 sessions) | stacks (batch stacks) | linear (one stacked FITS) |
     milkyway (one picture of the Milky Way above a landscape)."""
     preset = kw.get('preset', DEFAULT)
     if kind == 'dwarf':
@@ -99,30 +117,44 @@ def template(kind, **kw):
         sp.update(_orient(kw['lights']))
         if preset == 'milkyway':                 # the Milky Way above a landscape: the stack goes to mw_split
             sp['land'] = True                    # and the same frames stacked as shot, for a sharp land
+            sp['lens_align'] = True              # stars followed with the bend of the lens (lens.py)
             sp['land_mean'] = True               # a plain mean of them: drifting cloud stays smooth
             # no edge depth: the land hidden for the star alignment and lit cloud fool it; the land stack fills the land
             tail = copy.deepcopy(MW_TAIL)
             # burnt lamps white, not pink; no flats: vignetting and light pollution divided out before the look
-            tail[0]['params'] = {'lamps': True, 'colour': str(kw['lights'][0]), **({} if sp.get('flats') else {'flatten': True})}
+            tail[0]['params'] = {'lamps': True, 'fringe': True, 'whole': True, 'colour': str(kw['lights'][0]), **({'even': True} if sp.get('flats') else {'flatten': True})}
             return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE, edge_depth=False, dark_land=True)}] + tail
-        pl = [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE)}] + \
+        sp['check_frames'] = True                # names frames with a lamp or a lit band in them; changes no pixel
+        if kw.get('skip'):
+            sp['skip'] = list(kw['skip'])
+        comb = dict(COMBINE)
+        if kw.get('mosaic'):                     # several fields: a stack for each, joined by plate solve (mosaic.py)
+            sp['mosaic'] = True
+            comb.update(align='wcs', frame='auto', **({} if sp.get('flats') else {'level_sky': True}))
+        pl = [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': comb}] + \
             linear_chain(kw.get('bge', 'subsky'), preset=preset)
         next(s for s in pl if s['stage'] == 'spcc')['params']['colour'] = str(kw['lights'][0])      # its camera's real colours
         auto = not sp.get('flats')               # no flats: vignetting stays in the stack, so flatten the sky
         return set_flatten(pl, auto if kw.get('flatten') is None else bool(kw['flatten']))
     if kind == 'pano':                           # fixed-tripod Milky Way panorama, RAW frames
         sp = {k: kw[k] for k in ('lights', 'pixelsize', 'focal') if kw.get(k) not in (None, '', [])}
-        return [{'stage': 'pano_align', 'params': sp}, {'stage': 'pano_view', 'params': {}}, *copy.deepcopy(MW_TAIL[1:])]
+        return [{'stage': 'pano_align', 'params': sp}, {'stage': 'pano_view', 'params': {'even': True, 'whole': True}}, *copy.deepcopy(MW_TAIL[3:])]
+    if kind == 'trails':                         # star trails: one direction, many frames in a row
+        sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
+        sp.update(fringe=True, even=True)        # red and cyan sides of the trails closed; no cyan corners, no red middle
+        if kw.get('clean') is False:             # keep aircraft and satellites
+            sp['clean'] = False
+        return [{'stage': 'star_trails', 'params': sp}, {'stage': 'trails_finish', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
     if kind in ('milkyway', 'linear'):
         load = {'linear': kw['linear'], 'meta': kw.get('meta', {}), **_orient([kw['linear']])}
-    if kind == 'milkyway':                       # no AI sharpening or denoising: it made the star clouds look painted
+    if kind == 'milkyway':
         tail = copy.deepcopy(MW_TAIL)
-        tail[0]['params'] = {'colour': True}
+        tail[0]['params'] = {'colour': True, 'fringe': True, 'even': True, 'whole': True}
         return [{'stage': 'load', 'params': load}] + tail
     if kind == 'stacks':
         comb = dict(COMBINE)
         if kw.get('align'):                     # 'wcs': stacks from any camera / night, matched by plate solve
-            comb.update({k: kw[k] for k in ('align', 'frame', 'ref', 'scale') if kw.get(k) is not None})
+            comb.update({k: kw[k] for k in ('align', 'frame', 'ref', 'scale', 'level_sky') if kw.get(k) is not None})
             comb.pop('coverage', None)          # that mode crops to the reference frame or to the mosaic instead
         return [{'stage': 'load', 'params': {'stacks': kw['stacks'], 'meta': kw.get('meta', {})}},
                 {'stage': 'combine', 'params': comb}] + linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'),

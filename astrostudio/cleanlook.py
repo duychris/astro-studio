@@ -11,6 +11,8 @@ Sliders of finishing.DEFAULTS read here, with a meaning close to the older look:
 import cv2
 import numpy as np
 
+from .starless import pull_push
+
 TOE = 0.575                 # share of the stretched sky level taken off again: sets how dark the sky ends
 CONTRAST = 0.15
 # sliders with nothing to do in this look; the app hides them
@@ -78,6 +80,31 @@ def levels(p, an):
     return off, _solve_k(float(np.clip(p['neb_k'], 0.02, 0.9)), off)
 
 
+def _points(d, mad, s):
+    """Sharp bright points left in the starless picture (a small galaxy, a star that was missed), alone in dark sky. The smoothing
+    of the sky would spread their light into a disc with a rim, a circle round the star. -> their light, or None"""
+    Y = _blur(d.mean(2), max(.7 * s, .3))
+    r = max(3, int(round(14 * s)))
+    low = cv2.morphologyEx(Y, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+    up = Y - low
+    n, lab, box, _ = cv2.connectedComponentsWithStats((up > 5 * mad).astype(np.uint8))
+    if n < 2:
+        return None
+    top, under = np.zeros(n), np.zeros(n)
+    on = lab > 0
+    np.maximum.at(top, lab[on], up[on])
+    np.maximum.at(under, lab[on], low[on])
+    good = (top > 60 * mad) & (under < .15 * top) & (np.maximum(box[:, 2], box[:, 3]) < 4 * r)
+    good[0] = False
+    if not good.any():
+        return None
+    k = 2 * max(1, int(round(3 * s))) + 1
+    hole = cv2.dilate(good[lab].astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))) > 0
+    out = np.zeros_like(d)
+    out[hole] = (d - pull_push(d, hole))[hole]
+    return out
+
+
 def core(full, sl, p, an, log=print):
     """an: measure() of the full-size pair, before any slider touched it"""
     s = float(p.get('scale') or 1.0)
@@ -94,6 +121,9 @@ def core(full, sl, p, an, log=print):
 
     # --- starless: the weaker the signal, the more smoothing and the less colour
     d = (sl - med).astype(np.float32)
+    points = _points(d, mad, s)
+    if points is not None:
+        d = d - points
     snr = _blur(d.mean(2), 4 * s) / nz
     q = _step(snr, 8, 60)[..., None]
     e = _blur(d, 6 * s)
@@ -114,6 +144,9 @@ def core(full, sl, p, an, log=print):
         num, den = (cv2.resize(x, size, interpolation=cv2.INTER_AREA) for x in ((lim * w).astype(np.float32), w))
         bg = _blur(num, 5) / _blur(den, 5)
         Y = Y - cv2.resize(bg, (W, H), interpolation=cv2.INTER_CUBIC) * (1 - m)
+    if points is not None:
+        lum = points.mean(2)
+        Y, C = Y + lum, C + points - lum[..., None]
     off, k = levels(p, an)
     toe = TOE * float(np.clip(p['neb_k'], 0.02, 0.9))
     sat = float(p['sat']) * mc + float(p['bg_keep']) * (1 - mc)
@@ -129,7 +162,7 @@ def core(full, sl, p, an, log=print):
     tint = np.array([float(x) for x in p['tint']], np.float32)
     neb = np.clip(neb * (1 + (tint / tint.mean() - 1) * (1 - mc)[..., None]), 0, 1)
 
-    # --- stars: what StarNet took out, on a curve of its own
+    # --- stars: what the star removal took out, on a curve of its own
     st = np.clip(np.clip(white(full, 0.45, 0.8) - white(sl, 0.45, 0.8), 0, None) - 4 * mad, 0, None)
     top = st.max(2)
     stars = _tint_back(st, top, _asinh(top, max(2000 * float(p['star_k']), 1.0)) ** 1.1)

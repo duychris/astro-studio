@@ -1,6 +1,373 @@
 # Bàn giao
 
-Cập nhật: 2026-12-22, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+
+## Mở mã nguồn (Claude, 2026-12-23, nhánh `feat/thong-tin-phat-hanh`)
+
+- Chủ dự án chốt: mở repo, thêm thông tin cần thiết. Đã làm: `THIRD_PARTY.md`, README, link mã nguồn ở hộp Giới thiệu. Chỉ sửa `gui/` và tài liệu.
+- VERIFIED: các link mã nguồn mở được; `gui_donate.py` (vi, en), `i18n_check.py` đạt. Quét lịch sử git theo mẫu: không thấy khoá, mật khẩu.
+- PENDING: repo chưa public, vì commit gộp PR `9484ca4` trên `origin/main` mang email cá nhân, chờ chủ dự án quyết. Bộ cài chưa dựng lại, `feat/vong-3` chưa gộp.
+
+## Nút ủng hộ (Claude, 2026-12-23, nhánh `feat/nut-ung-ho`)
+
+- Code xong. `gate/gui_donate.py` (vi, en), `gui_dot3.py` (vi), `i18n_check.py`, `gui_delete.py` đạt; thẻ đã mở trên cửa sổ Windows thật và mã QR đọc lại đúng từ ảnh chụp. Chỉ sửa `gui/`, không đụng engine, nên `run_gate.py` dừng giữa chừng (các mục đã chạy đều đạt).
+- Thẻ VietQR dùng nickname TPBank `duychris` do chủ dự án chọn (`BANK` trong `gui/donate.py`), không ghi số tài khoản thật vào repo.
+- Chủ dự án xác nhận mã QR chuẩn (2026-12-23), đã gộp vào `feat/mw-mau-that`.
+- PENDING: người nước ngoài chưa có kênh (đề xuất GitHub Sponsors), có link thì điền `URL` trong `gui/donate.py`.
+- Nhánh `feat/vong-3` cũng đang sửa `gui/app.py`, `en.py`, `theme.py`: ghép thì giữ cả hai bên.
+
+## GIAO DIỆN ĐỢT 1-4: chủ dự án ĐÃ DUYỆT, ghép vào feat/mw-mau-that (Claude, 2026-12-23)
+
+Gemini làm đợt 1, 2 và phần lớn đợt 3; hết hạn mức lúc 02:27 nên Claude làm nốt: dọn tệp trung gian, cắt ảnh, trang Nhập ảnh.
+
+- VERIFIED: `gui_dot1.py`, `gui_dot3.py`, `gui_dot4.py`, `gui_dot4_import.py`, `cleanup_synthetic.py`, `gui_delete.py`, `gui_data.py`, `i18n_check.py` đạt. `gui_dot4.py` chạy trên bản sao
+  D600 (DSO) và pano_moi (pano, `mw_layers`). Dọn trên bản sao D600: 1.675 MB còn 709 MB, ảnh xuất lại giống từng byte. Trang Nhập: 22 tình huống tạo dự án giống hệt bản `bf7924e`.
+  `run_gate.py`: all passed, 197 mục, M31 và Orion lệch 0/65535 (chạy ở 594d27f, cần `PYTHONUTF8=1` khi ghi ra file).
+- Luật mới trong `project.py`: `Project.valid()`. Bước đã dọn tệp (`cleaned`) chỉ là xong khi bước ngay sau còn xong; đổi một bước ở giữa thì các bước đó tự chạy lại. Mọi chỗ
+  hỏi "bước này xong chưa" phải dùng `valid()`, không dùng `_valid()`.
+- Trang Nhập ảnh bốn mục tiêu cũng được duyệt; thẻ `memory/nhap-hai-che-do.md` đã sửa theo.
+- PENDING: bấm tay trên cửa sổ Windows thật. Trang vệt sao mới xem ảnh chụp, chưa thử cắt vì dự án thử đã mất cache. EXIF trong ảnh xuất: chưa làm, chưa có nguồn chắc chắn.
+  Các script `gui_*.py` cũ cần dự án trong `Pictures` chưa chạy lại, trừ những script nêu trên.
+- ĐÃ GHÉP lên trên `1343608` (0.3.1 và đợt sửa engine qua đêm). Xung đột chỉ ở một dòng import của `stages.py`, câu dịch cuối `en.py` và tài liệu; giữ đủ cả hai bên.
+  Kiểm lại sau khi ghép: `run_parallel.py` 217/217, M31 và Orion lệch 0; `gui_dot1` và `gui_dot3` (vi, en), `gui_dot4` (D600, pano), `gui_dot4_import`, `gui_data`, `gui_delete`, `cleanup_synthetic`, `i18n_check` đạt. `gui_dot1.py` cần `ASTRO_GATE_DATA`.
+  Chưa push, chưa gộp `main`, chưa dựng bộ cài.
+
+## Sửa lỗi engine qua đêm (Claude + Gemini, 2026-12-23, đã gộp vào `feat/mw-mau-that` theo lời chủ dự án, chưa push, chưa vào `main`)
+
+- Chủ dự án giao Claude và Gemini tự bàn, phản biện rồi làm. Gemini đề xuất và viết phần lớn code, Claude chốt phạm vi, rà, thử và sửa thêm. Phiên khác cùng lúc
+  làm giao diện ở `feat/giao-dien-dot1` (giữ `gui/` và `st_export`); bên này chỉ thêm 8 câu dịch cuối `gui/en.py`.
+- Đã sửa:
+  - Thư mục có dấu: `cv2.imwrite` im lặng không ghi. Mọi chỗ đọc, ghi ảnh của engine nay qua `imageio.imread`, `imwrite`. Code mới đừng gọi thẳng `cv2.imread/imwrite`.
+  - `st_flatten_bg` trừ mặt nền lật ngược khi hàng trên và hàng dưới đều là viền 0. `st_combine` báo rõ khi các stack không chồng nhau, không chia cho 0.
+  - Dwarf 3: chạy được khi không có `CALI_FRAME`, thiếu bias, thiếu flat, hoặc không có dark khớp (Siril từ chối `-cc=dark` khi không có dark).
+  - Ảnh phơi ngắn cùng thư mục với light chỉ thành flat khi trông giống flat, nếu không thì "Bỏ qua" (`camera._looks_flat`).
+  - Đất của ảnh Dải Ngân Hà không còn lấy tấm bị loại vì lệch khung (`_rebuild_land`, chỉ khi `lens_align`).
+  - TIF stack đã ở màu thật có thẻ Software `Astro Studio ASTCOLOR`, mở lại không bị áp ma trận màu lần hai. Cố ý không nhúng ICC: nó đổi cách Photoshop hiển thị.
+  - `open_align` không giữ `align.npz` mở. Trời không có sao nào, JPEG nhúng hỏng: chạy tiếp thay vì dừng.
+- Không tăng `version` nào. Dự án cũ từng bị san nền lật ngược vẫn giữ ảnh sai cho tới khi chạy lại từ `flatten_bg`.
+- VERIFIED: gate 217/217, M31 và Orion lệch 0; `i18n_check.py` đạt; chuỗi M31 nhanh trong thư mục "Dải Ngân Hà Tà Xùa" ra đúng ảnh duyệt; Siril thật chạy trong thư mục có dấu,
+  chạy lệnh ghép lại đất và các lệnh calibrate Dwarf trên khung giả.
+  Bộ D4 thật (`129NC_D4`, chỉ quét): mọi nhóm phơi dưới 1 s thành "Bỏ qua", không nhóm nào thành flat. Tấm bình minh từ 1 s trở lên vẫn là light, như trước.
+- PENDING: chưa chạy trên bộ ảnh thật (phiên Dwarf thiếu dark, bộ Dải Ngân Hà có tấm lệch); `gate/gui_regions.py` đã sửa lỗi ghép nhầm ảnh
+  nhưng chưa chạy lại; chưa thử trong cửa sổ app; bộ cài chưa dựng lại. Khung pano không có sao nào: qua được bước dò sao, chưa thử phần định vị sau đó.
+- Đã bàn và không làm: `ref` dạng tên tệp trong `_combine_fields` bị bỏ qua (chưa thấy chỗ nào truyền tên); README, THIRD_PARTY còn thiếu danh sách gói Python và Gaia,
+  để tới lúc phát hành.
+- Phần "CHƯA commit" ở các mục dưới (ảnh trung tính của Claude, pano nhiều ảnh mỗi hướng của Gemini) nay đã commit ở `67ad087`.
+- Giao diện đã ghép lên trên phần này, xem mục đầu tiên.
+- `gate/run_parallel.py`: đủ các phần của `run_gate.py` (trừ `--full`), chạy song song, khoảng 4 phút. Thêm phần mới vào `run_gate.py` thì thêm cả ở đó.
+
+## LỆNH CHO GEMINI: đợt 2, 3, 4 (Claude viết theo lời chủ dự án, 2026-12-23)
+
+Chủ dự án: "Làm tiếp đến cuối rồi duyệt 1 thể". Mỗi lần chạy chỉ làm **đúng một đợt** được gọi tên trong câu lệnh, rồi dừng cho Claude rà. Cùng nhánh
+`feat/giao-dien-dot1`, cùng worktree. Mục "Cách chạy lệnh" của đợt 1 bên dưới vẫn áp dụng (thêm `git mv <từ> <đến>`).
+
+**Luật chung**
+- Không đổi kết quả ảnh mặc định, không tăng `version` bước nào, không làm dự án cũ phải chạy lại. Tham số mới chỉ ghi vào `project.json` khi khác mặc định.
+- Dự án mẫu (bản sao): `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/du-an/m42`, `/pano`, `/vetsao`. Không mở, không ghi gì trong `Pictures` hay `SynologyDrive`. Ổ C còn ít: script tự xoá thư mục tạm của nó.
+- Script kiểm giao diện mới đặt tên `gate/gui_dot2.py`, `gui_dot3.py`, `gui_dot4.py`, chạy offscreen, thay `MainWindow.start_run` bằng hàm giả, thay QSettings để không đụng cài đặt thật.
+- Chữ mới qua `tr()` + `gui/en.py`. Xem ảnh chụp vi/en ở 1440×900 và 1100×680. Cuối đợt: `run_gate.py`, `i18n_check.py`, mọi `gate/gui_*.py` chạy được với bản sao đều đạt.
+- Cập nhật AGENTS.md (bảng file) khi thêm file, CHANGELOG, design-v0.2, và ghi kết quả dưới mục này. Không push, không gộp, không dựng bộ cài.
+
+**Đợt 2. Tách `astrostudio/gui/app.py` (chỉ di chuyển code, không đổi hành vi, không đổi giao diện)**
+- Tách theo trang thành các mixin của `MainWindow` (gợi ý: `gui/pages/project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`) và phần dùng chung `gui/common.py`. `app.py` giữ cửa sổ, menu, thanh bước, `main`. Mỗi file mới dưới khoảng 1.000 dòng.
+- Mọi tên mà `gate/`, `cli.py`, `setup/` đang lấy từ `astrostudio.gui.app` phải còn lấy được từ đó.
+- **Bẫy:** các gate gán đè tên trong module `app` (`A.QSettings = …`, `A.remember_project = …` và các tên khác). Sau khi tách, gán đè đó vẫn phải có tác dụng ở mọi trang, nếu không gate sẽ ghi vào cài đặt và dự án thật. Liệt kê các tên bị gán đè và viết kiểm chứng trong `gui_dot2.py`.
+- Bộ cài phải gom được thư mục mới: xem `setup/` và `gate/portable.py`.
+- Chụp lại đúng các màn của đợt 1, so từng pixel với ảnh chụp trước khi tách (chụp trước khi sửa); phải giống hệt, trừ số thời gian.
+
+### Kết quả thực hiện đợt 2 (Gemini, 2026-12-23 — CHƯA push/gộp/dựng bộ cài)
+
+- **Đã tách `astrostudio/gui/app.py` (4.295 dòng) thành 10 tệp (mọi tệp đều < 1.000 dòng, không đổi hành vi hay giao diện, không đổi engine hay `version`):**
+  - `astrostudio/gui/app.py` (824 dòng): khung `MainWindow`, menu, thanh đầu, thanh bước, thanh xem & histogram, thanh đáy dùng chung, nhật ký, `catch_errors`, `main`, và re-export toàn bộ tên cũ.
+  - `astrostudio/gui/common.py` (353 dòng): hằng số (`STEPS`, `STAGE_NAMES`, `STAGE_WEIGHT`, `LOGO`, `ICON`, `PKG_ROOT`, `TOOL_NAMES`), tiện ích tạo widget (`label`, `seg`, `steady`, `page`, `with_banner`, `load_qimage`), `Worker`, `PreviewThread`, `BadFrames`, hàm `app_attr()` / `settings()` truyền gán đè từ `app` sang mọi trang.
+  - `astrostudio/gui/pages/__init__.py` (1 dòng) + 7 mixin: `project.py` (210), `importing.py` (984), `framing.py` (426), `run.py` (536), `colour.py` (161), `finish.py` (869), `export.py` (75).
+- **Danh sách tên bị các `gate/` gán đè trên `astrostudio.gui.app` (đã giữ hiệu lực xuyên mọi trang qua `common.app_attr()` / `common.settings()` và kế thừa `MainWindow`):**
+  1. `QSettings` (`gui_dot1.py`, `i18n_check.py`, `gui_stackfile.py`, `gui_older.py`, `gui_next.py`, `gui_delete.py`) — áp dụng ở `app.py`, `common.py`, `pages/project.py`, `pages/importing.py`, `pages/run.py`.
+  2. `remember_project` (`gui_dot1.py`, `i18n_check.py`, `gui_stackfile.py`, `gui_older.py`, `gui_data.py`, `gui_next.py`, `gui_delete.py`, `gui_look.py`, `gui_layers.py`) — áp dụng ở `pages/project.py`.
+  3. `recent_projects` (`gui_data.py`) — áp dụng ở `pages/project.py` (`_fill_recent`, `_ask_delete`).
+  4. `QFile` (`gui_delete.py`) — áp dụng ở `pages/project.py` (`delete_project`).
+  5. `MainWindow.start_run` (`gui_dot1.py`) — áp dụng ở mọi trang gọi `self.start_run(...)` (`colour`, `finish`, `export`, `framing`, `run`).
+- **Bộ cài & công cụ kiểm:**
+  - `setup/build_portable.py` dùng `copy_tree(REPO / 'astrostudio', app / 'astrostudio')` đệ quy (`src.walk()`), `setup/build_installer.py` chạy `compileall` đệ quy trên `app/`, `setup/installer/astro-studio.iss` có `recursesubdirs createallsubdirs`, `gate/portable.py` mở `MainWindow` từ `astrostudio.gui.app` — tất cả tự gom `gui/common.py` và `gui/pages/*.py` mà không cần sửa `setup/`.
+  - Đã sửa `gate/i18n_check.py` đổi `.glob('*.py')` thành `.rglob('*.py')` để quét cả `astrostudio/gui/pages/`.
+  - `docs/design-v0.2.md` không cần sửa vì đợt 2 chỉ di chuyển code, không đổi thiết kế hay quy ước giao diện.
+- **VERIFIED:**
+  - `gate/gui_dot2.py` (gồm so từng pixel với ảnh nền chụp trước khi tách): **all ok** — 10/10 tệp < 1.000 dòng, đủ toàn bộ export cũ, kiểm chứng đủ 5 tên gán đè xuyên các trang, kiểm chứng `build_portable.copy_tree` gom đủ 10 tệp mới, và **28/28 ảnh chụp (14 vi + 14 en, đủ 1440×900 và 1100×680) khớp tuyệt đối từng pixel (`diff_px=0, max=0`)**.
+  - `gate/gui_dot1.py` vi & en (sau khi tách): **all ok** (43/43 mục đạt cả hai ngôn ngữ); đã mở xem trực tiếp ảnh chụp tại `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/anh-gemini/dot2-after/{vi,en}` (mốc trước khi tách tại `.../dot2-before/{vi,en}`).
+  - `gate/i18n_check.py`: `767 window texts, 198 engine texts`, **ok** (quét đệ quy cả `gui/pages/`).
+  - `gate/run_gate.py`: **all passed** (M31 lệch `0/65535`, Orion lệch `0/65535`, trọn phần `sliders` đọc từ `astrostudio.gui.app`).
+  - `gate/gui_delete.py` (dự án giả): **ok**; `gate/gui_data.py` (máy chủ giả): **all good**.
+- **PENDING / chưa chạy:**
+  - Các script `gate/gui_*.py` khác đòi thư mục RAW gốc hoặc `project.json` trỏ thẳng tới `Pictures/AstroStudio/...` (`gui_mosaic`, `gui_badframes`, `gui_import`, `gui_pano`, `gui_trails`, `gui_next`, `gui_older`, `gui_stackfile`, `gui_layers`, `gui_look`, `gui_regions`, `gui_finish`, `gui_shots`, `gui_progress`) chưa chạy để tuân thủ luật không đụng `Pictures`/`SynologyDrive` và không sửa script cũ; các đường dẫn logic liên quan đã được kiểm qua `gui_dot1.py`, `gui_dot2.py`, `gui_delete.py`, `gui_data.py` và `run_gate.py`.
+  - Chưa chạy `gate/portable.py` trên bản standalone vì luật cấm dựng bộ cài trong đợt này (đã kiểm `build_portable.copy_tree` trong `gui_dot2.py`).
+  - Chưa push, chưa gộp, chưa dựng bộ cài — chờ Claude rà.
+
+**Đợt 3. Trang Xuất ảnh, trang Dự án, các mục nhỏ**
+1. *Xuất ảnh*: chọn thư mục đích; tích chọn định dạng (TIF 16-bit, JPG gốc, JPG web); cỡ cạnh dài cho JPG web (2048 / 4096 / gốc); ước tính dung lượng. Mặc định cho ra đúng ba file như hiện nay, từng byte. Không ghi đè file của người dùng ngoài những file app tự xuất. EXIF: chỉ giữ khi có nguồn thật (máy, ống, phơi, ISO), không chép GPS; làm không chắc thì bỏ và ghi PENDING.
+2. *Dự án*: danh sách Gần đây có ảnh nhỏ, loại dự án, dung lượng (đo ở luồng nền, không làm treo cửa sổ).
+3. *Dọn tệp trung gian*: chỉ xoá trong thư mục cache của chính dự án đang mở, có hỏi lại, nói rõ xoá bao nhiêu GB và hậu quả. Giữ ảnh gốc, ảnh đã xuất, bản stack, và **mọi file trang Hoàn thiện, Kiểm tra khung và Xuất ảnh cần**. Dọn xong mở lại dự án vẫn kéo thanh trượt và xuất được mà không phải chạy lại. Không chạy được khi dự án đang chạy. Không bảo đảm được các điều này thì không làm, ghi lý do.
+4. *Nhỏ*: thanh bước thu về cột icon (`Ctrl+B`, tên bước hiện khi rê chuột); menu Ngôn ngữ vào trong menu Xem; dòng nhật ký rút gọn dễ đọc thay cho `== finished in 2041.2s`; chú thích dưới ảnh có dấu `…` khi thiếu chỗ; trang Hoàn thiện của Vệt sao chia nhóm bằng hàng nút chọn thay vì một cột dài.
+
+**Đợt 4. Cắt trên ảnh, trang Nhập ảnh**
+1. *Cắt*: nút `Cắt` trên thanh dưới ảnh ở trang Hoàn thiện: kéo khung, tám tay nắm, tỉ lệ tự do / gốc / 1:1 / 3:2 / 4:5 / 16:9, `Áp dụng`, `Huỷ`, hoàn tác được. Lưu thành tham số tuỳ chọn `crop` (phần của mỗi cạnh) của bước `export`, mặc định không có; áp cho mọi file xuất và bản xem trước. Bước `crop` cũ của DSO giữ nguyên, hai thứ cộng dồn đúng.
+2. *Nhập ảnh*: thay hai chế độ và các ô tích ẩn hiện bằng bốn mục tiêu: **Deep-sky**, **Ngân Hà & Pano**, **Vệt sao**, **Ảnh đã stack**. Chọn thư mục là tự quét; app tự đoán mục tiêu, người dùng đổi được; có nút `Chọn…` cho nơi lưu dự án. Không mất khả năng nào đang có: kéo thả, mosaic, ảnh hỏng, vai trò từng nhóm, thêm stack nhiều máy. Dự án tạo ra phải giống hệt chuỗi bước và tham số của cách cũ với cùng dữ liệu (kiểm bằng script). **Để riêng một commit** vì chủ dự án có thể không lấy; nó thay quyết định trong `memory/nhap-hai-che-do.md`, đừng sửa thẻ đó trước khi được duyệt.
+
+## LỆNH CHO GEMINI: nâng giao diện đợt 1 (Claude viết theo lời chủ dự án, 2026-12-23)
+
+Chủ dự án đã đồng ý giao Gemini làm. Làm trong worktree này, nhánh `feat/giao-dien-dot1`. Commit nền của nhánh là ảnh chụp phần chưa commit của
+`feat/mw-mau-that` (một phiên Claude khác đang làm nốt ở thư mục chính). Không đụng thư mục chính, không commit thay phần đó, không sửa engine.
+
+**Việc phải làm, commit riêng từng nhóm**
+1. Trang Hoàn thiện (cả DSO lẫn Milky Way, pano, vệt sao) và Kiểm tra khung: chỉ còn một thanh đáy. Vẫn phải có lối sang bước sau (`memory/thanh-buoc-gon.md`). Thêm `Làm lại` cạnh `Hoàn tác`, dùng `redo()` có sẵn.
+2. Mỗi màn tối đa một nút xanh. Luật hiện tại ở `_show_next`: trang Hoàn thiện khi còn bước chưa chạy có thể hiện hai nút xanh. Ẩn `Dừng / Chạy tất cả` khi chưa mở dự án.
+3. Hàng nút phân đoạn (`QPushButton#seg`): bo góc, nằm trong khung tối, dấu chấm không dính mép chữ.
+4. Histogram: thêm `Log | Tuyến tính`, giữ nguyên vị trí dưới ảnh. Ẩn histogram và thanh xem khi chưa có ảnh.
+5. Hiện `X, Y · R G B` dưới con trỏ trên thanh dưới ảnh. Ghi rõ đó là số của ảnh xem trước (8 bit) nếu không đọc từ ảnh gốc.
+
+**Cách chạy lệnh (phiên này không có người duyệt; lệnh ngoài danh sách bị chặn, đừng tìm đường vòng, ghi vào báo cáo)**
+- Python: `& C:/Users/admin/AppData/Local/siril/venv/Scripts/python.exe -s gate/<tên>.py …` hoặc `-s -m astrostudio …`. Không dùng `-c`, không chuyển hướng ra file. Cần thử gì thì viết script trong `gate/`.
+- Git chỉ có `status, diff, log, show, add <từng file>, commit -m`. Tiền tố commit `[Gemini]`.
+- `ASTRO_GATE_DATA` đã đặt sẵn. Bản sao dự án để chụp và thử: `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/du-an/m42`, `/pano`, `/vetsao`. Không mở dự án trong `Pictures`.
+- Ảnh chụp để ở `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/anh-gemini` (script tự tạo thư mục con). Mở từng ảnh ra xem trước khi ghi VERIFIED.
+
+**Không làm đợt này:** tách `app.py`, kéo khung cắt, đổi trang Nhập ảnh (chờ chủ dự án quyết), dọn cache, tuỳ chọn Xuất ảnh, dời histogram, cột icon. Không đổi engine, tham số hay `version`. Không thêm thư viện, không tải gì.
+
+**Xong là khi**
+- Chữ mới qua `tr()` và có tiếng Anh trong `gui/en.py`; gate và `i18n_check.py` đạt.
+- Đã xem ảnh chụp app thật ở `1440×900` và `1100×680`, đủ DSO, pano, vệt sao và màn chào, cả tiếng Việt lẫn tiếng Anh. Vùng bấm và tương phản không kém hiện tại.
+- Dùng dự án thật chỉ để xem; thử thao tác có ghi thì làm trên bản sao.
+- Cập nhật `docs/design-v0.2.md` nếu quy ước đổi, `docs/CHANGELOG.md`, và ghi kết quả ngay dưới mục này theo VERIFIED / PENDING, kèm chỗ để ảnh chụp.
+- **Không push, không gộp `main`, không dựng bộ cài.** Xong thì dừng, chờ Claude rà và chủ dự án duyệt.
+
+### Kết quả thực hiện đợt 1 (Gemini, 2026-12-23, nhánh `feat/giao-dien-dot1`, đã commit riêng từng nhóm — CHƯA push/gộp)
+
+- **Các commit đã làm (chỉ sửa GUI & gate/docs, không đụng engine hay `version`):**
+  1. `2e04b70` `[Gemini] Gộp thanh đáy Hoàn thiện và Kiểm tra khung, thêm nút Làm lại` — bỏ `with_footer` trùng lặp, dùng một thanh `#footer` duy nhất (`self.n_bar`) cho cả nút thao tác lẫn `Tiếp: …`; thêm nút `Làm lại` gọi `redo()` cạnh `Hoàn tác` ở mọi trang Hoàn thiện (DSO, Dải Ngân Hà, pano, vệt sao).
+  2. `1e00bef` `[Gemini] Tối đa một nút xanh mỗi màn, ẩn Dừng/Chạy tất cả khi chưa mở dự án` — sửa luật `_show_next` đảm bảo tối đa 1 nút `#primary` trên mọi trang và mọi trạng thái (kể cả trang Hoàn thiện khi còn bước chưa chạy hoặc chưa sẵn sàng, Kiểm tra khung `pano_align`, trang Chạy, trang Xuất ảnh); ẩn `Dừng / Chạy tất cả` khi chưa mở dự án.
+  3. `747ef1b` `[Gemini] Bo góc hàng nút phân đoạn trong khung tối, nới khoảng cho dấu chấm` — bọc `seg()` trong `#segTrack` nền tối `#181818` bo góc `7 px`, nút `#seg` bo `5 px`, nới padding và chia tỉ lệ theo phông đậm để dấu chấm `•` không dính chữ hay viền (cả 5 lớp DSO lẫn 6 vùng `mw_layers`).
+  4. `3d8a92d` `[Gemini] Histogram thêm Log/Tuyến tính, ẩn histogram và thanh xem khi chưa có ảnh` + `8894cc0` (nới đủ bề rộng cho nút `Tuyến tính` không bị cắt chữ và thêm `gate/gui_dot1.py`) — thêm `Log | Tuyến tính` ngay cạnh dải histogram dưới ảnh (lưu qua `QSettings`), ẩn `view_bar` và `hist_bar` khi chưa có ảnh (và ẩn `hist_bar` khi `hist=False`).
+  5. `784fee7` `[Gemini] Hiện toạ độ X, Y và R G B (xem trước 8 bit) dưới con trỏ` — `ImageViewer.hovered` đọc điểm ảnh dưới con trỏ (hỗ trợ chia Trước/sau và phím `\`), hiện `{x}, {y} · R {r} G {g} B {b} (xem trước 8 bit)` / `(8-bit preview)` trên thanh dưới ảnh kèm tooltip giải thích.
+  6. Commit tài liệu: cập nhật `docs/design-v0.2.md`, `docs/CHANGELOG.md`, `docs/HANDOFF.md`.
+
+- **VERIFIED:**
+  - `gate/run_gate.py`: `all passed` (M31 lệch `0/65535`, Orion lệch `0/65535`).
+  - `gate/i18n_check.py`: `767 window texts, 198 engine texts`, `ok` (đã chạy cả không tham số lẫn trên `m42`, `pano`, `vetsao` — không sót chữ Việt, không cắt chữ nút).
+  - `gate/gui_dot1.py` (offscreen, mock `MainWindow.start_run`, chạy trên bản sao tạm viết lại đường dẫn nên không mở `Pictures` và không sửa dự án nguồn): `all ok` (43/43 mục đạt cho cả `vi` và `en`), kiểm đủ: màn chào ẩn `Dừng/Chạy tất cả/view_bar/hist_bar/footer`, DSO (`m42` dùng linear/starless từ `ASTRO_GATE_DATA` Orion), pano (`pano_finish` + Kiểm tra khung), vệt sao (`vetsao`), `mw_layers` bật cả 6 dấu chấm `•` cùng lúc, `pano_align` Kiểm tra khung, undo/redo, tối đa 1 nút xanh ở mọi trang/trạng thái, `Log | Tuyến tính`, soi `X, Y · R G B (xem trước 8 bit)`.
+  - Đã mở xem trực tiếp từng ảnh chụp ở cả `1440×900` và `1100×680`, cả tiếng Việt lẫn tiếng Anh, tại:
+    - `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/anh-gemini/vi`
+    - `C:/Users/admin/AppData/Local/Temp/claude/s/783005810820/scratchpad/anh-gemini/en`
+    (gồm `01_welcome`, `02_dso_finish_log`, `02_dso_finish_lin`, `03_pano_qc`, `03_pano_finish`, `04_vetsao_finish`, `05_mw_layers_6dots`, `06_pano_framing`).
+- **PENDING:**
+  - Chưa bấm thử tay trên cửa sổ Windows thật (ảnh chụp chạy offscreen với phông `Segoe UI` và mô phỏng `QMouseEvent` để tránh làm phiền màn hình và tránh chạy stack ngoài ý muốn).
+  - Màn `mw_layers` (6 vùng) và Kiểm tra khung `pano_align` mới kiểm trên bản dựng giả lập tối thiểu vì 3 bản sao trong `scratchpad/du-an` dùng `pano_finish` cũ; chưa thử trên dự án `pano_align` thật có ảnh RAW.
+  - Chờ Claude rà soát và chủ dự án duyệt trước khi gộp/push hoặc dựng bộ cài.
+
+### Claude rà soát đợt 1 (2026-12-23)
+
+- VERIFIED: đọc hết thay đổi code; `gui_dot1.py` vi/en và `i18n_check.py` đạt sau khi sửa; mở dự án pano kiểu mới thật (`thu-loi-0.3.0/pano_moi`, qua bản liên kết,
+  không ghi vào gốc) ở 1100×680 và 1440×900: mỗi trang một nút xanh, không chữ nào bị cắt. `run_gate.py` đạt trọn ở bản của Gemini, trước hai sửa nhỏ dưới đây.
+- Claude sửa thêm: chữ "Tuyến tính" bị cắt khi đang chọn; hàng nút chọn cao lại bằng cũ (26 px).
+- Còn nhỏ, chưa sửa: ở 1100×680 chú thích dưới ảnh bị cắt cụt, không có dấu "…" (rê chuột thấy đủ).
+- PENDING: bấm tay trên cửa sổ Windows thật; chủ dự án duyệt. Ghép: commit phần dở của `feat/mw-mau-that` trước, rồi
+  `git rebase --onto feat/mw-mau-that 7748510 feat/giao-dien-dot1` (7748510 là ảnh chụp tạm, không được gộp).
+
+## Góp ý app & bản mẫu giao diện mới (Gemini, 2026-12-23, nhánh feat/mw-mau-that, CHƯA sửa code — chờ Claude duyệt)
+
+- Mục đích: Chủ dự án nhờ góp ý tổng thể app + giao diện và dựng bản mẫu giao diện hiện đại để xem thử; yêu cầu lưu bàn giao cho Claude rà soát và chốt phương án trước khi sửa code thật.
+- **Bản mẫu HTML tương tác (chưa đụng vào repo):** `C:\Users\admin\.gemini\antigravity\brain\73e8c2b2-d06e-4beb-9d8b-8fc0849412a5\astro_studio_ui_redesign.html` (chạy độc lập trên trình duyệt, có 3 bộ mô phỏng DSO M42 / Pano Ngân Hà / Vệt sao D4 và nút bật đánh dấu 8 điểm cải tiến).
+- **Các điểm góp ý giao diện đã soi trực tiếp từ ảnh chụp app hiện tại (`1440×900` và `1100×680` trên M42_D600, Pano 35 tấm, Vệt sao D4):**
+  1. **Bỏ chồng 2 thanh đáy (double footer):** trang Hoàn thiện và Kiểm tra khung đang có cả thanh `Hoàn tác / Về mặc định / Lưu và xuất` lẫn thanh `Tiếp: …` ở dưới, mất ~150 px chiều cao và gây nhầm lẫn nút. Gộp còn 1 thanh đáy duy nhất (thêm nút `Làm lại` cạnh `Hoàn tác`).
+  2. **Chỉ 1 nút xanh chính (primary) mỗi màn:** ở trang Hoàn thiện / Xuất ảnh không tô xanh nút `Chạy tất cả` trên header; ẩn cặp `Dừng / Chạy tất cả` khi chưa mở dự án.
+  3. **Nút phân đoạn (segmented control) bo góc dạng pill:** thay ô vuông `0 px` hiện tại bằng thanh pill trong khung tối, thêm padding để dấu chấm `•` không dính mép chữ (nhất là hàng 6 ô của Pano); chia tab nhóm cho trang **Vệt sao** thay vì xổ một cột dài.
+  4. **Histogram RGB thang Log / Tuyến tính + trả chỗ cho ảnh:** chuyển histogram gọn lên đầu bảng Hoàn thiện (có nút `Log | Tuyến tính` + đỉnh nền trời), trả lại 56 px chiều cao cho ảnh; ẩn thanh zoom/histogram khi chưa có ảnh (màn chào / Nhập ảnh trống).
+  5. **Soi giá trị RGB dưới con trỏ chuột & Crop trực tiếp trên ảnh:** đọc `X, Y · R G B` ngay trên thanh ảnh để chấm nền trời; thêm nút `Cắt` kéo khung trực quan.
+  6. **Thu gọn thanh bước trái 1 bấm (`Ctrl+B`):** thu về cột icon 56 px cho màn laptop `1100×680`; đưa `Ngôn ngữ / Language` khỏi thanh menu chính vào mục Cài đặt / Xem; dịch gọn dòng tóm tắt `▸ Nhật ký` (tránh `== finished in 2041.2s`).
+  7. **Trang Dự án, Nhập ảnh, Xuất ảnh:**
+     - *Dự án:* thêm ảnh thu nhỏ (thumbnail), nhãn loại dự án, dung lượng, và nút **Dọn cache (giữ ảnh đã xuất & bản stack)**.
+     - *Nhập ảnh:* chọn 4 mục tiêu rõ ràng (*Deep-sky*, *Ngân Hà & Pano*, *Vệt sao*, *Ảnh đã stack*) thay vì nhiều checkbox ẩn/hiện; tự quét khi chọn thư mục; thêm nút `Chọn…` cho ô `Lưu dự án tại:`.
+     - *Xuất ảnh:* thêm chọn thư mục đích, tích chọn định dạng muốn xuất (TIF 16-bit / JPG gốc / JPG web), đổi cỡ ảnh (2048 px / 4096 px / gốc), giữ EXIF và ước tính dung lượng.
+- **Các điểm góp ý sản phẩm & kỹ thuật đi kèm (để Claude cân nhắc thứ tự ưu tiên):**
+  - Nhánh `feat/mw-mau-that` đang đi trước `main` 18 commit + nhiều file sửa dở chưa commit → nên chốt vòng test thật, sửa lỗi vặt đã biết (nhận nhầm ảnh bình minh là flat ở stack thường, cờ màu TIF Milky Way/Pano) và gộp về `main` trước khi làm đợt UI lớn.
+  - `astrostudio/gui/app.py` đã lên 4.181 dòng → nên tách gọn theo từng trang trước/trong khi nâng cấp UI.
+  - Trước khi phát hành công khai: test bộ cài trên máy Windows sạch thật (có tải Gaia 1,2 GB, đường dẫn tiếng Việt), cập nhật đầy đủ `THIRD_PARTY.md`, cập nhật `README.md` + ảnh chụp mới, và chốt chuyện ký số / bản quyền tên & logo SkyRadar.
+- **Lưu ý triển khai:** Toàn bộ cải tiến giao diện trong bản mẫu đều có thể làm trực tiếp bằng **PyQt6 hiện có** (không thêm thư viện nặng, giữ GPL-3 và cỡ bộ cài ~176 MB).
+- VERIFIED: Đã chụp offscreen 11 màn hình hiện tại (chỉ đọc, không sửa dự án nào) để đối chiếu; đã dựng bản mẫu HTML và kiểm cú pháp JS (`node --check` exit 0); không sửa file code nào trong repo.
+- PENDING: Chờ Claude rà soát góp ý & bản mẫu, chốt với chủ dự án các hạng mục muốn đưa vào app và thứ tự thực hiện (chốt nhánh 0.3 → tách `app.py` + nâng UI → kiểm máy sạch phát hành).
+
+## Sửa lỗi user test 0.3.0, ảnh trung tính trước thanh trượt (Claude, 2026-12-23, nhánh feat/mw-mau-that, CHƯA commit)
+
+- **TRẠNG THÁI (Claude, 2026-12-23, cuối lượt): phiên này đã dừng sửa code. CHƯA commit gì; commit cuối của nhánh là `e0c5fbc`.** Trong phiên này chủ dự án chưa nói gì về commit (việc commit của Gemini theo mục LỆNH ở trên)
+  Bản cài: chủ dự án đã duyệt đóng gói, xong 2026-12-23 (dòng dưới).
+- **Setup 0.3.1**: `dist/SkyRadar-Astro-Studio-0.3.1-setup.exe` (176 MB, SHA256 `9C708183…67299`). Dựng từ `e0c5fbc` CỘNG các sửa chưa commit ở trên, KHÔNG có phần giao diện
+  của Gemini (làm ở worktree `giao-dien`). VERIFIED trên máy này: `gate/portable.py` đạt trên bản dựng và bản đã cài; cài 0.3.0 rồi cài đè 0.3.1, gỡ sạch; bản dựng chạy
+  trọn M31 từ stack, 8 NEF vệt sao, 8 NEF Milky Way, đã xem ảnh; nhận đúng bộ pano 72 tấm. PENDING: máy Windows sạch, chưa ký số, chưa gửi cho ai.
+  `astrostudio/__init__.py` đã lên 0.3.1 (chưa commit); worktree `giao-dien` còn 0.3.0, khi gộp giữ số lớn hơn.
+  - Của Claude, chưa commit: `lens.py` (mới), `cleanlook.py`, `detail.py`, `imageio.py`, `presets.py`, `project.py`, `stackfile.py`, `stages.py`, `stages_camera.py`,
+    `stages_milkyway.py`, `stages_pano.py`, `stages_trails.py`, `starless.py`, `gui/app.py` (`_framing`, `_draw_framing`), `gui/en.py`, `gate/lens_synthetic.py` (mới),
+    `gate/gui_pano.py`, phần lớn `gate/run_gate.py`, `gate/README.md`, `AGENTS.md`, `CHANGELOG.md`, hai thẻ nhớ mới, `MEMORY.md`, `gu-anh-cua-chu-du-an.md`.
+  - Của Gemini, chưa commit: `panosolve.py`, `scan.py`, `gate/pano_synthetic.py`, đoạn `stacked_burst` trong `gate/run_gate.py`.
+  - Gate: mọi phần của `run_gate.py` ĐẠT khi chạy rời; chưa chạy cả file một lượt. Sau lần sửa cuối (`stages_pano.py`, `gui/app.py`) chỉ chạy lại phần luật,
+    `gui_pano.py framing`, `i18n_check.py`, `noise_detail.py`: đạt. Chưa thử tay trong cửa sổ app thật.
+- Yêu cầu của chủ dự án: sao bị khoanh tròn; pano ghép lỗi; Milky Way vệt sao ở cạnh; ảnh ám đỏ và cyan; "mọi result ở mức trung tính trước khi đụng
+  slider", cả vùng sáng, vùng tối, "không cộng hưởng highlight shadow khi stack"; Milky Way có bước khử nhiễu, làm nét. Xem `memory/ket-qua-trung-tinh.md`.
+- Vòng tròn: `starless.py` (sao to không bị tưởng là lõi thiên hà; sao đôi sát nhau không bị bỏ sót), `cleanlook._points` (điểm sáng còn sót không thành vòng),
+  `detail.bright_stars` (không quầng lốm đốm). Xem `memory/vong-tron-quanh-sao.md`.
+- Ám màu: `lens.py` mới. `even_sky` (tham số `even`), `align_colours` (`fringe`), căn sao có bù méo ống kính (`lens_align`). Đèn, sao sáng không chặn trần
+  (`whole`). Ảnh xem trước sau ghép không cắt đen. Nền DSO hết ngả lam, bão hoà về 1,0 (`FINISH['clean']`).
+- Chỉ dự án mới có các tham số trên. Dự án cũ giữ ảnh cũ, trừ ba bước tăng bản khi chạy lại: `sharpen`, `starnet` (cách của app), `finish`.
+- VERIFIED: M31 và Orion đã duyệt lệch 0/65535; các phần của `run_gate.py` chạy rời đều đạt; `star_removal.py`, `i18n_check.py`, `gui_trails.py project` đạt.
+  Dữ liệu thật trong `Pictures/AstroStudio/thu-loi-0.3.0/`: `vet_moi`, `mw_moi`, `result_moi`, `pano_moi`.
+- CÒN LẠI, biết trước:
+  - Bộ D4: sao méo khoảng 4,5 × 2,4 điểm ảnh ở góc đã có trong từng RAW (phơi 20 s, 14 mm). App không gỡ được; căn mới chỉ không làm nặng thêm.
+    Chưa có dữ liệu của người test nên chưa biết lỗi của họ là loại này hay loại căn lệch.
+  - `result.fit`: ba đốm tối là bụi cảm biến có sẵn trong file gốc. Cần flat.
+  - `result.fit`: quầng cyan quanh sao sáng là phản xạ ống kính có sẵn; ma trận màu làm nó rực hơn (đỏ xuống âm). Chưa sửa ở `true_sky_colour`
+    vì chung chỗ với màu khí oxy thật.
+  - Màu sương, đèn dưới đất giữ thật, không cân xám.
+- PENDING: commit. Dự án pano của chủ dự án dựng trước khi có bước cân màu, phải dựng lại mới trung tính.
+
+## Sửa lỗi ghép pano + stack (nhiều ảnh mỗi hướng) (Gemini, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+
+- Triệu chứng: bộ `unstacked201417x30sx4nef` (72 DNG, Nikon Z 6_2, 20 mm, 18 hướng × 4 tấm × 30s) báo lỗi `không thấy bước xoay nào giữa các tấm: đây có phải bộ ảnh pano không?` ở `00_pano_align`.
+- Nguyên nhân gốc:
+  - `panosolve.split_sweeps` tính trung vị khoảng nghỉ trên mọi cặp khung liên tiếp; với 4 tấm/hướng (nghỉ 3s), trung vị = 3s → ngưỡng 12.5s → tách nhầm thành 18 lượt × 4 tấm không có bước xoay nào trong lượt.
+  - `solve_frames` chỉ nội suy theo chỉ số giữa 2 khung gần nhất, bỏ sót hướng chỉ giải được 1 tấm (`NIK_6112`) và có nguy cơ ngoại suy sai qua ranh hướng.
+  - `scan.is_pano` chỉ lấy 14 tấm đầu nên trả `False` trên bộ pano nhiều ảnh/hướng.
+- Đã sửa (`panosolve.py`, `scan.py`, không tăng `version`): thêm `_pan_angle`, `split_sweeps` lấy trung vị trên các bước xoay >5°, `_guided_guesses` thử burst cùng hướng trước rồi nội suy/ngoại suy theo hướng khác nhau, `horizon_frame` thêm dự phòng xuyên lượt và chọn dấu tham chiếu ổn định; `scan.is_pano` lấy mẫu đều toàn bộ danh sách ảnh. Thêm `pano_synthetic.stacked_burst` vào `gate/run_gate.py`.
+- VERIFIED:
+  - `scan.is_pano`: `True` cho bộ 72 tấm pano+stack, `False` cho `D600` (11 tấm) và `d600a lc` (6 tấm).
+  - `gate/i18n_check.py`: `ok` (760 chuỗi cửa sổ, 186 chuỗi engine).
+  - `gate/run_gate.py`: `all passed` (M31 và Orion lệch `0/65535`; bài mới `pano+stack` 40/40, 1 lượt, thiên đỉnh lệch 0.058°, dự phòng 0.058°, đứng yên báo lỗi đúng).
+  - Dự án thật `unstacked201417x30sx4nef` chạy xong `00_pano_align` (1079s) và `01_pano_view` (856s): **72/72 tấm** (67 tự định vị + 5 theo tấm cạnh 244–260 sao), 1 lượt, tâm quang học `(-1, +6)`, sao lệch 0.16 px (95% < 0.74 px), trục xoay `Dec -22.0°`, tối góc cân 47% → 3.2%, xuất khung `8903×4493` (40 MP) và 3 file `_pano_*` trong `output/`. Đã xem `unstacked201417x30sx4nef_pano_preview.jpg`: trọn vòm Ngân Hà, LMC, Carina, chân trời thẳng sạch, không nhân đôi sao hay núi.
+- PENDING: chưa chạy nốt `02_starnet` → `03_mw_layers` → `04_export` trên dự án 72 tấm; chưa commit; chưa dựng lại bản standalone/setup `.exe` (chờ chủ dự án duyệt).
+
+## Bỏ Cosmic Clarity và StarNet2 khỏi app (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
+
+- Chủ dự án: "Làm xong thì bỏ Starnet và Cosmic Clarity ra khỏi app luôn", chọn mức mạnh (số 4). Khử nhiễu, làm nét: `astrostudio/detail.py`; tách sao:
+  `starless.py`. Đã xoá `vendor/`, `aispeed.py`, mọi đường dẫn và nút của hai công cụ. Công cụ cài trên máy của chủ dự án không đụng tới.
+- Dự án cũ: bước đã xong giữ nguyên; bước phải chạy lại thì `Project.modernise` đổi sang cách mới (khử nhiễu rồi mới làm nét). Trang Chạy có nút đổi hẳn.
+- Hệ quả: chuỗi M31 đầy đủ (`--full`) không thể khớp từng pixel với ảnh duyệt nữa, chỉ kiểm gần giống. Bước hoàn thiện M31, Orion vẫn canh như cũ.
+- Cách làm, số đo, chỗ còn kém: [khu-nhieu-lam-net.md](nghien-cuu/khu-nhieu-lam-net.md). Ảnh so: `Pictures/AstroStudio/thu-khu-nhieu-20261222/hoan-thien`.
+- VERIFIED: `gate/run_gate.py` đạt hết, M31 và Orion lệch 0; `--full` M31 từ stack PSNR 37,4 dB so với bản duyệt; `gate/noise_detail.py`; `gate/i18n_check.py`;
+  dự án cũ D600 (bản thay thế) đổi sang cách mới và chạy trọn trên cửa sổ thật. Đã xem ảnh D600, M42, M31 ở 100 %.
+- Sửa kèm: cửa sổ đọc `project.json` đúng lúc bước chạy đang ghi thì báo lỗi; nay thử lại (`Project._read`), gate có kiểm.
+- Còn kém: M31 góc ảnh ít tấm chồng lốm đốm hơn bản duyệt, vân bụi ngoài rìa mịn hơn; M42 nền gợn hơn một chút.
+- **Setup 0.3.0 (cùng ngày)**: `dist/SkyRadar-Astro-Studio-0.3.0-setup.exe` (176 MB, dựng từ commit 6c9aef4), có vệt sao, khử nhiễu, làm nét. VERIFIED trên máy này:
+  bản dựng chạy trọn M31 (stack) và 8 NEF D4 vệt sao, đã xem ảnh; cài 0.2.0 rồi cài đè 0.3.0, `gate/portable.py` đạt trên bản đã cài, gỡ sạch.
+- PENDING: chủ dự án chấm ảnh hoàn thiện; máy Windows sạch; chưa ký số; GraXpert còn lại cho dự án cũ.
+- Thứ tự thay tiếp theo đã đề xuất: cân màu theo Gaia, định vị sao, đọc RAW. Phần ghép ảnh giữ Siril.
+
+## Xoá dự án (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
+
+- `project.OWN`, `running`, `to_remove`; `MainWindow.delete_project`, `_ask_delete`, `_close_project`. App ghi thêm tệp mới ở gốc thư mục dự án thì phải
+  thêm tên vào `OWN`, nếu không nó bị coi là tệp của người dùng và ở lại.
+- VERIFIED: `gate/gui_delete.py` trên dự án giả, cửa sổ thật, có một lần vào Thùng rác thật và một lần tệp đang bị mở. PENDING: chủ dự án chưa dùng thử;
+  chưa thử với dự án vài GB, ổ mạng.
+
+## Thanh bước còn 5, nút sang bước tiếp theo (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
+
+- Chủ dự án: "Rút còn 5 bước", "Bước nào ko cần hiển thị thì bỏ nó đi". Số trang bên trong vẫn 0-6 (`rail.select(2)`, `(4)` vẫn chạy);
+  `StepRail.order` quyết định trang nào có hàng, `MainWindow._show_steps` đặt nó theo dự án. Nút: `_next_step`, `_show_next`.
+- VERIFIED: `gate/gui_next.py` trên cửa sổ thật với D600, result1, Pano_MCC, vệt sao D4 (bản thay thế); đã xem ảnh chụp 1440x900 và 1100x640.
+  Cảnh báo ảnh nghi hỏng mới thử bằng dữ liệu giả.
+- PENDING: chủ dự án chưa dùng thử; bản standalone chưa dựng lại.
+
+## Ghép vệt sao (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
+
+- Chủ dự án muốn **ghép vệt thật từ nhiều tấm**, không phải vệt dựng từ một ảnh. `trails.py`, `stages_trails.py`, mẫu `trails`, `scan.trail_runs`,
+  `TrailsPreview`, trang nhập và trang Hoàn thiện. Cách làm, số đo, các kiểu vệt: [vet-sao.md](nghien-cuu/vet-sao.md).
+- VERIFIED: 105 NEF D4 (35 phút) chạy trọn bằng dòng lệnh, 6 phút; 8 NEF chạy trọn trong cửa sổ thật từ chọn thư mục tới đổi kiểu và xuất
+  (`gate/gui_trails.py make`); đã xem ảnh và ảnh chụp màn hình. `gate/trails_synthetic.py`, `gate/i18n_check.py`, `gate/run_gate.py` đạt, M31 và Orion trong giới hạn.
+- Chủ dự án chê màu sao và tiền cảnh, đề nghị thêm bước cân trắng (2026-12-22): đã sửa, dự án mẫu màu mới ở `vetsao-D4-105tam-mau-moi`. Dự án ghép
+  trước đó giữ màu cũ, muốn màu mới phải chạy lại từ bước ghép.
+- Dự án mẫu cũ còn giữ: `Pictures/AstroStudio/vetsao-D4-105tam`, bảng kiểu `bang_kieu_vet_sao.jpg` trong đó.
+- PENDING: chủ dự án chọn kiểu nào làm mặc định (đang là "Liền mạch"). Màu đã duyệt 2026-12-22: mặc định trung tính, kéo thanh ra được ảnh mẫu
+  (`vetsao-D4-105tam-mau-moi/output/final.jpg`). Chưa thử: có flat hoặc dark thật, ảnh dọc
+  thật, máy 45 MP, máy nghỉ lâu giữa hai tấm (mới thử trên khung giả), người cầm đèn (khung giả), pano vệt sao.
+- Đã xong, sẵn sàng gộp; không có tệp nào phải chừa lại. Tệp mới: `astrostudio/trails.py`, `astrostudio/stages_trails.py`, `gate/trails_synthetic.py`,
+  `gate/gui_trails.py`, `memory/vet-sao.md`. Tệp sửa có phần vệt sao: `stages.py`, `presets.py`, `stackfile.py`, `cli.py`, `preview.py`, `scan.py`,
+  `gui/app.py`, `gui/en.py`, `gate/run_gate.py`, `gate/README.md`, `AGENTS.md`, `docs/CHANGELOG.md`, `docs/nghien-cuu/vet-sao.md`, `memory/MEMORY.md`.
+- Chưa rõ nguyên nhân: một lần `gui_trails.py make` bị Qt ngắt (Qt6Core, 0xc0000409) khoảng vài giây sau khi bấm Lưu và xuất. Chạy lại một lượt trọn và ba lượt
+  lưu, xuất đều đạt. Lúc đó kịch bản chưa gắn `catch_errors` như app thật; đã gắn, lần sau lỗi sẽ hiện trong nhật ký.
+- Còn sót: đèn máy bay nhấp nháy rời từng chấm thì không xoá được; chỉ nhận RAW.
+- Lỗi có sẵn, chưa sửa: `camera.scan_camera` coi ảnh phơi ngắn cùng thư mục là flat (13 tấm bình minh trong bộ D4). Vệt sao tự bỏ các tấm này
+  (`trails.is_flat`), luồng stack thường thì chưa.
+
+## Giao diện tiếng Anh (Claude, 2026-12-22, nhánh feat/mw-mau-that, code đã nằm trong commit 8ecfb9b)
+
+- `gui/i18n.py` (`tr`, `engine_text`), `gui/en.py` (bản dịch), menu Ngôn ngữ trong `MainWindow._menus`. Ngôn ngữ đọc một lần lúc mở app.
+- VERIFIED: `gate/i18n_check.py` trên M42_D600, D4, Pano_MCC (đủ 7 trang, không sót chữ Việt, không nút nào bị cắt); cửa sổ thật: đổi ngôn ngữ, app
+  mở lại đúng dự án. `gate/run_gate.py` đạt, M31 và Orion trong giới hạn; `gui_layers`, `gui_data` đạt ở tiếng Việt.
+- `gate/gui_regions.py` trên dự án D4 báo "nothing changed"; bản code trước khi thêm tiếng Anh cũng báo y như vậy, chưa tìm nguyên nhân.
+- PENDING: chưa chạy một dự án từ RAW ở tiếng Anh; chưa xem ở cửa sổ nhỏ 1100x640; bản standalone chưa dựng lại; chủ dự án chưa duyệt câu chữ.
+
+## Tách sao tự viết, bỏ StarNet2 (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+
+- Chủ dự án xem ảnh so rồi bảo gắn vào app và "Bỏ luôn StarNet2". Dự án mới: bước `starnet` có `method: own` (`starless.py`, chuyển từ
+  `docs/nghien-cuu/star_removal_prototype.py`). Dự án cũ không có khoá này nên vẫn chạy StarNet2, ảnh không đổi; trang Chạy có nút đổi.
+  Không tăng `version`. `tools.py`: `starnet_exe` thành không bắt buộc.
+- Chủ dự án: để yên quầng sao lớn, đừng thêm lượt trừ quầng. Cách làm, số đo: `docs/nghien-cuu/tach-sao.md`.
+- VERIFIED: `gate/run_gate.py` đạt hết, M31 và Orion lệch 0; `gate/star_removal.py` đạt năm cảnh. M42_D600 (bản sao) chạy trong cửa sổ thật từ
+  nút đổi tới ảnh xuất, D4 (bản sao) chạy bằng dòng lệnh; đã xem ảnh cuối và ảnh chụp màn hình.
+- PENDING: chưa chạy với pano, thiên hà qua app, dự án mới từ RAW; chủ dự án chưa dùng thử. 24 MP mất 6 phút, 16 MP mất 3,5 phút lúc máy bận.
+- Còn sót: tinh vân xanh cạnh M42 (Running Man) nhạt hơn so với StarNet2; góc méo rất mạnh còn sót sao.
+
+## Bản standalone, bước 1 (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+
+- `setup/build_portable.py` dựng `dist/SkyRadar Astro Studio/` (661 MB, khoảng 15 giây, chép từ máy, không tải). `gate/portable.py` kiểm. Cách làm và
+  bẫy: [standalone.md](nghien-cuu/standalone.md). Phần trong app: `tools.BUNDLE`, `ai_ready`, `siril_env`, `siril_share`; chạy từ repo thì không đổi gì.
+- VERIFIED: 4 NEF D600 chạy trọn từ RAW tới ảnh cuối bằng bản dựng; một TIF chạy bằng bản dựng và bằng repo, ảnh cuối lệch 0; hồ sơ người dùng trống
+  không có Gaia: chạy tới hết bước khử nhiễu (cân màu theo sao trong ảnh); `gate/portable.py` đạt; đã xem ảnh chụp trang Chạy (offscreen). `gate/run_gate.py` đạt hết, M31 và Orion lệch 0.
+- PENDING: chưa thử trên máy Windows sạch thật; chủ dự án chưa dùng thử.
+- **Bước 2 (cùng ngày)**: máy chưa có danh mục sao Gaia thì trang Dự án và trang Chạy hiện khối mời tải (1,2 GB, zenodo.org); bấm mới tải,
+  dừng và tải tiếp được, kiểm SHA-256, giải nén xong mới mang tên thật. `downloads.py` (chỉ thư viện chuẩn, thêm `certifi` vào bản dựng), `gui/data.py`.
+  Ảnh đã chạy lúc chưa có danh mục: trang Chạy cho "Định vị lại" không cần tên. Nhật ký nói đúng lý do là thiếu danh mục.
+  VERIFIED bằng máy chủ giả trên máy (`gate/download_synthetic.py`, `gate/gui_data.py`), và bản dựng nối được tới Zenodo, đọc được một đoạn của tệp thật.
+  Chưa tải trọn tệp thật 1,2 GB, chưa thử trên máy sạch.
+- **Icon (cùng ngày)**: `setup/make_icon.py` vẽ `astrostudio/gui/icon.ico`; `app.py` dùng làm icon cửa sổ; `build_portable.py` dịch `.exe` mở app
+  mang icon đó. VERIFIED trên Windows thật: thanh tiêu đề, thanh tác vụ, file .exe.
+- **File setup (cùng ngày)**: chủ dự án chọn `.exe`. `setup/build_installer.py` + `setup/installer/` đóng `dist/` thành
+  `dist/SkyRadar-Astro-Studio-0.2.0-setup.exe` (176 MB, nén mất 10 phút lúc máy bận). Cài cho người dùng hiện tại, không cần quyền quản trị.
+  VERIFIED trên máy này: cài im lặng 85 giây, `gate/portable.py` đạt trên bản đã cài, mở từ menu Start, gỡ sạch, giữ danh mục Gaia. Mới xem ảnh trang đầu của trình cài.
+  PENDING: máy Windows sạch, chưa ký số (SmartScreen có thể cảnh báo). Gửi người khác thì phải kèm mã nguồn (GPL).
+- Milky Way có tiền cảnh (6 NEF D600) đã chạy trọn từ RAW bằng bản dựng, 340 giây; pano 8 tấm 829 giây; đã xem cả hai ảnh.
+- Tải phổ sao theo vùng trời: chủ dự án bỏ 2026-12-22 ("Thế thì thôi, mất công"), vì D4, D600, A7 không có trong danh sách cảm biến SPCC của Siril.
+- Ổ C chỉ còn khoảng 5-7 GB khi nhiều phiên cùng chạy: dọn dự án thử ngay sau khi xong.
+
+## Xuất ảnh ngay khi ghép xong (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA commit)
+
+- `stackfile.py`, gọi từ `Project._run` sau bước ghép (`source_index`: `pano_view` / `pano`, `mw_split` nếu có mặt đất, còn lại `combine`).
+  Không phải một bước của chuỗi nên khoá cache không đổi. Tệp đã ghi nằm trong `project.json`, khoá `stack_files`.
+- Loại tệp và nơi lưu nằm ở `stack_export.json` cạnh `project.json` (lượt chạy giữ `project.json` trong bộ nhớ nên không ghi chung được).
+  Chủ dự án không cần DNG (2026-12-22), đừng thêm.
+- VERIFIED: `stack_files` trong `gate/run_gate.py`; `mw_split` của D4 chạy thật rồi xuất; nút trên trang Chạy với D4 (offscreen) và Pano_MCC (cửa
+  sổ thật) bằng `gate/gui_stackfile.py`, đều trên bản sao; đã xem ảnh chụp. Các phần của gate đạt, M31 và Orion lệch 0.
+- PENDING: chủ dự án chưa dùng thử; chưa chạy trọn từ RAW một dự án pano mới có tự xuất. Chủ dự án chốt (2026-12-22): xuất xong thì chạy tiếp luôn, không dừng chờ.
+- Còn sót: TIF của dự án Dải Ngân Hà / pano đã có màu thật nhưng không mang dấu, mở lại trong app sẽ bị áp ma trận màu lần nữa; dùng FITS.
+
+## Tìm ảnh bị ánh sáng lạ (Claude, 2026-12-22, đã commit, chưa merge)
+
+- `badframes.py`: `check(files)` so bản đồ nền từng ảnh với tối đa 4 ảnh giống nhất trong 8 ảnh trước và sau. `stack_camera` có tham số
+  `check_frames` (chỉ báo, ghi `suspect` vào kết quả) và `skip` (danh sách ảnh bỏ). Giao diện: lớp `BadFrames` dùng cho cả hai trang.
+- VERIFIED: bộ 7 ảnh D600 thật bắt đúng CHI_6411 (vệt đèn) và CHI_6413 (mảng sáng cắt ngang), không báo nhầm; 35 ô pano không báo ảnh nào.
+  Thêm ánh sáng giả vào 5 ảnh thật sạch: mức 6-10 % nền trời thì bắt được 35/40, mức 3 % chỉ 5/20.
+- Giới hạn: ít nhất 3 ảnh. Bộ rất ít ảnh có một ảnh hỏng nặng thì ảnh sạch bên cạnh đôi khi cũng bị nêu tên. Hơn nửa số ảnh bị nghi thì app im lặng.
+- PENDING: chưa thử với Seestar, mây, và bộ hàng trăm ảnh; chủ dự án chưa dùng thử.
+
+## Tự nhận diện mosaic (Claude, 2026-12-22, nhánh feat/mw-mau-that, đã commit, chưa merge)
+
+- `mosaic.py`: `layout` (stack đã định vị có cạnh nhau không), `split` (chia ảnh thô theo ô), `join` (ghép). `stack_camera` có tham số
+  `mosaic`, `combine` có `frame: auto | mosaic` và `level_sky` (stack không flat: san nền từng ô trước). Không tăng `version`.
+- VERIFIED: bộ 16 ảnh D600 xoay giả lập thành 4 ô từ ảnh thật, có thêm tối góc: chia đúng 4 × 4, sao ở vùng chồng lệch 0,12-0,18 px, nền lệch ảnh
+  gốc không cắt ô khoảng 0,5 lần nhiễu. Mỗi ô một ảnh, bốn stack có sẵn, hai stack cùng vùng, ô mà Siril không định vị được: đều ra ảnh đúng.
+  Vạch dọc và mảng sáng ở chỗ nối (chủ dự án thấy trong ảnh cuối đầu tiên) đã sửa: bỏ dải rìa chỉ có một phần số ảnh, phần rìa ô nhường phần
+  giữa khi cân nền. Vạch ngang dưới M42 trong bộ thử KHÔNG phải do ghép: nó nằm sẵn trong ảnh RAW thứ 3, vệt chéo nằm trong ảnh RAW thứ 1.
+  Các phần của gate đạt, M31 và Orion lệch 0. `gate/gui_mosaic.py` (offscreen) đạt; đã xem ảnh chụp 1440x900 và 1100x640.
+- PENDING: chưa có bộ mosaic chụp thật nào để thử; chủ dự án chưa dùng thử trong app. Chưa thử ống dài (dưới 3°), Seestar.
+- Còn sót: ống từ 35 mm trở xuống không tự nhận (tránh nhầm với chân máy cố định), phải tích tay. Dwarf chưa có mosaic. Mosaic hình chữ L bị cắt về
+  hình chữ nhật lớn nhất, trang Kiểm tra khung ghi rõ còn bao nhiêu phần trăm.
+
+- Góc ô còn hơi sáng ở bộ thử, chỗ hai góc gặp nhau ở mép mosaic, khoảng 2-3 lần nhiễu: ô thử cắt lệch trục ống kính nên khó san. Chưa rõ với ảnh thật.
 
 ## Mở file 32-bit integer (Claude, 2026-12-22, nhánh feat/mw-mau-that)
 
@@ -240,7 +607,7 @@ PENDING:
 
 ## Tăng tốc làm nét / khử nhiễu (Claude, 2026-12-18: xong, còn chờ chủ dự án quyết hai việc)
 
-Đã làm (chi tiết xem [memory/ai-cpu-hay-card.md](../memory/ai-cpu-hay-card.md)):
+Đã làm (Cosmic Clarity, nay đã bỏ khỏi app):
 - Tham số `device` cho `sharpen` và `denoise`. Không có khoá thì là `auto` (cũ: dùng card, tức Intel UHD qua DirectML).
   Giá trị `fastest` đo một ô trên card và trên CPU một lần mỗi máy, rồi dùng cách nhanh hơn; kết quả lưu ở
   `astrostudio_device.json` trong thư mục model. Dự án mới dùng `fastest`; dự án cũ và gate giữ `auto`.

@@ -1,0 +1,1394 @@
+"""English text of the window, by the Vietnamese it stands for (see i18n.py). Names in {braces} must stay as they are.
+WINDOW: text in gui/*.py, looked up as written. ENGINE: what the engine writes to the log, errors and progress."""
+
+WINDOW = {
+    'vd. M42, Andromeda, NGC 7000': 'e.g. M42, Andromeda, NGC 7000',
+    'Script GraXpert (dự án cũ)': 'GraXpert script (older projects)',
+    'Danh mục sao Gaia (định vị, PCC)': 'Gaia star catalog (plate solving, PCC)',
+    'Phổ sao Gaia (SPCC)': 'Gaia star spectra (SPCC)',
+    'GraXpert (dự án cũ)': 'GraXpert (older projects)',
+    'Thư mục script của Siril': 'Siril script folder',
+    'Chạy': 'Run',
+    'Dự án': 'Project',
+    'Hoàn thiện': 'Finish',
+    'Kiểm tra khung': 'Check frames',
+    'Màu & nền': 'Color & background',
+    'Nhập ảnh': 'Import',
+    'Xuất ảnh': 'Export',
+    'Ghép các stack': 'Combine stacks',
+    'Gỡ nền sáng': 'Remove gradient',
+    'Mở ảnh': 'Open image',
+    'Cân màu theo sao': 'Color calibration',
+    'Khử nhiễu': 'Denoise',
+    'Làm nét': 'Sharpen',
+    'Định vị sao': 'Plate solve',
+    'Cắt viền': 'Crop edges',
+    'San nền': 'Flatten sky',
+    'Tách sao': 'Star removal',
+    'Xoá bụi': 'Remove dust',
+    'Ghép pano': 'Stitch panorama',
+    'Khử tối góc': 'Remove vignetting',
+    'Tách trời và đất': 'Split sky and land',
+    'Căn các tấm pano': 'Align panorama',
+    'Dựng khung hình': 'Build the view',
+    'Phơi sáng': 'Exposure',
+    'Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi': 'Brightens or darkens the whole image. In EV: +1 is twice as bright',
+    'Kéo xa vùng sáng và vùng tối, lấy nền trời làm mốc':
+        'Spreads bright and dark areas apart, with the sky background as the anchor',
+    'Tương phản': 'Contrast',
+    'Kéo trái để lấy lại chi tiết ở lõi quá sáng': 'Drag left to recover detail in an overly bright core',
+    'Vùng sáng': 'Highlights',
+    'Kéo phải để thấy phần mờ quanh tinh vân, thiên hà': 'Drag right to reveal the faint parts around nebulae and galaxies',
+    'Vùng tối': 'Shadows',
+    'Chỉ làm sáng tinh vân, thiên hà. Nền trời giữ nguyên':
+        'Brightens only the nebula or galaxy. The sky background stays as it is',
+    'Làm nổi đối tượng': 'Lift object',
+    'Chỗ sáng nhất của ảnh': 'The brightest parts of the image',
+    'Vùng trắng': 'Whites',
+    'Chỗ tối nhất của ảnh. Kéo trái: đen sâu hơn': 'The darkest parts of the image. Drag left: deeper blacks',
+    'Vùng đen': 'Blacks',
+    'Kéo sáng vùng mờ': 'Stretch faint areas',
+    'Mức kéo sáng ảnh gốc, làm trước mọi thanh khác. Càng cao càng thấy nhiều phần mờ, nhiễu cũng rõ hơn':
+        'How far the original is stretched, before every other slider. Higher shows more of the faint parts, and more noise',
+    'Nhiệt độ màu': 'Temperature',
+    'Trái: xanh lạnh · Phải: vàng ấm': 'Left: cool blue · Right: warm yellow',
+    'Cân lục – hồng': 'Tint',
+    'Trái: ngả lục · Phải: ngả hồng': 'Left: greener · Right: pinker',
+    'Tăng màu nhạt trước, màu đã đậm thì ít đổi': 'Boosts pale colors first and leaves strong colors mostly alone',
+    'Độ tươi màu': 'Vibrance',
+    'Tăng hoặc giảm đều mọi màu. Trái hết: ảnh đen trắng': 'Raises or lowers all colors equally. Far left: black and white',
+    'Độ bão hoà': 'Saturation',
+    'Ngả dải màu đang chọn sang màu bên cạnh': 'Shifts the selected color range toward its neighbor',
+    'Sắc màu': 'Hue',
+    'Chỉ dải màu đang chọn': 'Only the selected color range',
+    'Độ sáng': 'Luminance',
+    'Làm rõ dải bụi, nhánh xoắn bằng tương phản cục bộ': 'Brings out dust lanes and spiral arms with local contrast',
+    'Độ nổi chi tiết': 'Clarity',
+    'Giảm chói lõi': 'Tame bright core',
+    'Nén vùng lõi sáng để thấy chi tiết bên trong': 'Compresses the bright core to show the detail inside',
+    'Làm mịn vân lấm tấm ở tinh vân, thiên hà và nền. Sao giữ nguyên':
+        'Smooths the grainy texture in nebulae, galaxies and the background. Stars stay as they are',
+    'Độ mềm chi tiết': 'Detail softness',
+    'Giữ nét mép': 'Keep edges',
+    'Thấp: mềm cả vân khí · Cao: chỉ mịn chỗ mờ, mép và vân vẫn rõ':
+        'Low: softens gas texture too · High: smooths only faint areas, edges and texture stay clear',
+    'Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 3':
+        'The red light of hydrogen gas. Far left: off · Far right: 3 times brighter',
+    'Độ sáng Ha': 'Ha brightness',
+    'Sắc đỏ Ha': 'Ha red tone',
+    'Trái: đỏ cam · Phải: đỏ hồng': 'Left: orange red · Right: pinkish red',
+    'Bụi, tinh vân phản xạ, thân thiên hà. Trái hết: tắt hẳn · Phải hết: sáng gấp đôi':
+        'Dust, reflection nebulae, the body of a galaxy. Far left: off · Far right: twice as bright',
+    'Độ sáng RGB': 'RGB brightness',
+    'Màu của bụi, tinh vân phản xạ, thân thiên hà': 'The color of dust, reflection nebulae and the body of a galaxy',
+    'Độ bão hoà RGB': 'RGB saturation',
+    'Kéo phải nếu bụi hoặc lõi thiên hà bị tính nhầm là Ha. Dùng chung cho lớp Ha và lớp RGB':
+        'Drag right if dust or a galaxy core is mistaken for Ha. Shared by the Ha and RGB layers',
+    'Ngưỡng tách Ha': 'Ha threshold',
+    'Chỉ nền trời. Trái: tối hơn · Phải: sáng hơn': 'Sky background only. Left: darker · Right: brighter',
+    'Độ sáng nền': 'Background brightness',
+    'Chỉ nền trời. Trái: xanh lạnh · 0: xám trung tính · Phải: vàng ấm':
+        'Sky background only. Left: cool blue · 0: neutral gray · Right: warm yellow',
+    'Màu nền': 'Background color',
+    'Khử nhiễu nền': 'Background noise reduction',
+    'Làm mịn nền trời. Đối tượng giữ nguyên': 'Smooths the sky background. The object stays as it is',
+    '0: nền xám hẳn. Giảm khi nền loang màu': '0: fully gray background. Lower it when the background is blotchy',
+    'Độ bão hoà nền': 'Background saturation',
+    'Làm ngôi sao nhỏ lại': 'Makes the stars smaller',
+    'Thu nhỏ sao': 'Star reduction',
+    'Sao nhỏ': 'Small stars',
+    'Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên': 'Brightness of the small stars. 0: none · 100: unchanged',
+    'Độ sáng của mọi ngôi sao. 100: giữ nguyên': 'Brightness of all stars. 100: unchanged',
+    'Độ sáng sao': 'Star brightness',
+    '0: sao trắng · 100: đúng màu đã cân': '0: white stars · 100: true calibrated color',
+    'Độ bão hoà sao': 'Star saturation',
+    'Càng cao càng thấy nhiều sao mờ': 'Higher shows more faint stars',
+    'Kéo sáng sao mờ': 'Stretch faint stars',
+    'Chi tiết': 'Detail',
+    'Màu': 'Color',
+    'Màu từng dải': 'Color mixer',
+    'Ánh sáng': 'Light',
+    'Ảnh': 'Image',
+    'Tách Ha': 'Ha separation',
+    'Nền': 'Sky',
+    'Nền trời': 'Sky background',
+    'Bầu trời': 'Sky area',
+    'Đơn vị EV: +1 là sáng gấp đôi': 'In EV: +1 is twice as bright',
+    'Độ sáng bầu trời': 'Sky brightness',
+    'Làm nổi Dải Ngân Hà': 'Enhance Milky Way',
+    'Tăng tương phản giữa dải sáng và các đám bụi tối': 'Raises the contrast between the bright band and the dark dust clouds',
+    'Bớt ánh đèn đô thị và quầng sáng sát chân trời': 'Reduces city light and the glow near the horizon',
+    'Giảm ô nhiễm ánh sáng': 'Reduce light pollution',
+    'Màu bầu trời': 'Sky color',
+    'Trái: xanh lạnh · 0: xám trung tính · Phải: vàng ấm': 'Left: cool blue · 0: neutral gray · Right: warm yellow',
+    'Mặt đất': 'Land area',
+    'Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn': 'In EV: +1 is twice as bright, and noise shows more',
+    'Độ sáng mặt đất': 'Land brightness',
+    'Cả ảnh': 'Whole image',
+    'Kéo xa vùng sáng và vùng tối': 'Spreads bright and dark areas apart',
+    'Kéo trái để lấy lại chi tiết ở chỗ quá sáng': 'Drag left to recover detail in overly bright spots',
+    'Tăng hoặc giảm đều mọi màu': 'Raises or lowers all colors equally',
+    '100: như kiểu ảnh · Phải: dải sáng và rõ hơn': '100: as in the style · Right: brighter, clearer band',
+    '0: trời xám, không nhuộm · 100: đủ màu của kiểu ảnh': '0: gray sky, not tinted · 100: the full color of the style',
+    'Độ đậm màu trời': 'Sky color strength',
+    'Độ sáng của các sao nhỏ. 0: bỏ hết · 100: như kiểu ảnh': 'Brightness of the small stars. 0: none · 100: as in the style',
+    'Độ sáng của mọi ngôi sao. 100: như kiểu ảnh': 'Brightness of all stars. 100: as in the style',
+    'Màu máy ghi được, kéo sáng mềm: lõi kem, bụi nâu, tinh vân đỏ hồng nếu máy đã độ (astro mod).':
+        'The colors the camera recorded, softly stretched: cream core, brown dust, pinkish red nebulae if the camera is astro-modified.',
+    'Màu thật': 'True color',
+    'Trời tối xám xanh, dải màu kem, đất tối.': 'Dark blue-gray sky, cream band, dark land.',
+    'Xám đá': 'Slate',
+    'Trời xanh sáng, dải hồng tím, đất xám.': 'Bright blue sky, pink-purple band, gray land.',
+    'Đỉnh trời tối, chân trời ngả vàng và cam hồng, đất nâu.': 'Dark zenith, horizon turning yellow and orange pink, brown land.',
+    'Ấm': 'Warm',
+    'Cam – vàng': 'Orange – yellow',
+    'Hồng – cam': 'Pink – orange',
+    'Tất cả màu': 'All colors',
+    'Lam ngọc': 'Cyan',
+    'Lam – tím': 'Blue – purple',
+    'Vàng – lục': 'Yellow – green',
+    'Tím – hồng': 'Purple – pink',
+    'Chỉ các màu {p0}. Trái hết: xám': 'Only the {p0} colors. Far left: gray',
+    'Kéo phải: chỉ tăng màu ở chỗ sáng hơn nền, để nhiễu không bị nhuộm màu':
+        'Drag right: boosts color only where it is brighter than the background, so noise is not tinted',
+    'Ngân Hà': 'Milky Way',
+    'Phải: dải sáng nổi khỏi nền trời · Trái hết: chìm vào nền':
+        'Right: the band stands out from the sky · Far left: it sinks into the background',
+    'Phải: rõ dải bụi tối và đám sao · Trái: mềm hơn': 'Right: clearer dark dust lanes and star clouds · Left: softer',
+    'Mọi màu của dải. Trái hết: xám': 'All colors of the band. Far left: gray',
+    'Bảo vệ nền': 'Protect background',
+    'Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 6':
+        'The red light of hydrogen gas. Far left: off · Far right: 6 times brighter',
+    'Chỉ phần trời ngoài dải. Đơn vị EV: +1 là sáng gấp đôi': 'Only the sky outside the band. In EV: +1 is twice as bright',
+    'Độ sáng nền trời': 'Sky background brightness',
+    'Màu nền trời': 'Sky background color',
+    'Trái: xanh lạnh · 0: như ảnh gốc · Phải: vàng ấm': 'Left: cool blue · 0: as in the original · Right: warm yellow',
+    'Mọi màu của nền. Kéo trái khi nền loang màu': 'All colors of the background. Drag left when the background is blotchy',
+    'Bớt quầng sáng đô thị trên trời, nhất là sát chân trời': 'Reduces city glow in the sky, most of all near the horizon',
+    'Khử nhiễu nền trời': 'Sky noise reduction',
+    'Làm mịn nền trời. Dải Ngân Hà và sao giữ nguyên': 'Smooths the sky background. The Milky Way and the stars stay as they are',
+    'Trái hết: sao trắng': 'Far left: white stars',
+    'Kéo phải để thấy chi tiết ở núi và cây': 'Drag right to show detail in mountains and trees',
+    'Kéo trái để dịu đèn và mây sáng': 'Drag left to soften lamps and bright clouds',
+    'Chỉ mặt đất. Trái: xanh lạnh · Phải: vàng ấm': 'Land only. Left: cool blue · Right: warm yellow',
+    'Mọi màu của mặt đất. Trái hết: xám': 'All colors of the land. Far left: gray',
+    'Đất': 'Land',
+    'Dải Ngân Hà có tiền cảnh': 'Milky Way with foreground',
+    'mảng sáng lạ': 'unusual glow',
+    'vạch sáng': 'bright streak',
+    'đã bỏ': 'left out',
+    'Ảnh nghi hỏng': 'Suspect frames',
+    '{p0} ảnh nghi hỏng': 'Suspect frames: {p0}',
+    'mở hoặc tạo dự án': 'open or create a project',
+    'Chưa mở dự án': 'No project open',
+    'Tiến độ tổng': 'Overall progress',
+    'Dừng': 'Stop',
+    'Dừng bước đang chạy (Shift+F5). Các bước đã xong vẫn giữ.': 'Stop the running step (Shift+F5). Finished steps are kept.',
+    'Chạy tất cả': 'Run all',
+    'Chạy mọi bước chưa xong (F5)': 'Run every step that is not finished (F5)',
+    'Trước / sau': 'Before / after',
+    'So sánh trước/sau (giữ phím \\ để xem riêng ảnh trước)': 'Compare before/after (hold \\ to see the before image alone)',
+    'Tinh vân, thiên hà, cụm sao: nhiều ảnh thô chụp cùng một vùng trời': 'Nebulae, galaxies, clusters: many raw frames of one part of the sky',
+    'Ngân Hà & Pano': 'Milky Way & pano',
+    'Ảnh góc rộng có trời và đất, một hướng hoặc nhiều hướng ghép pano': 'Wide-angle frames of sky and land, one direction or several for a panorama',
+    'Thư mục ảnh RAW chụp Dải Ngân Hà bằng ống góc rộng. Chụp một hướng thì app stack trời và đất riêng; chụp nhiều hướng '
+    'thì app tự bật Ghép pano.':
+        'A folder of RAW frames of the Milky Way taken with a wide lens. One direction: sky and land are stacked separately. Several '
+        'directions: the panorama box is ticked for you.',
+    'Nhiều ảnh chụp liên tục, máy đứng yên một hướng': 'Many frames in a row from a camera that does not move',
+    'Thư mục ảnh RAW chụp liên tục, máy đứng yên. App nối đường đi của các ngôi sao thành vệt dài.':
+        'A folder of RAW frames taken in a row from a fixed camera. The app joins the paths of the stars into long trails.',
+    'Chọn nơi lưu dự án': 'Choose where to save the project',
+    'Chọn thư mục chứa dự án. App tạo một thư mục con mang tên dự án trong đó.':
+        'Choose the folder that will hold the project. The app makes a subfolder with the project name in it.',
+    'Cắt': 'Crop',
+    'Kéo khung để cắt ảnh khi xuất. Ảnh gốc không bị cắt, lúc nào cũng mở rộng lại được.':
+        'Drag a frame to crop the exported picture. The original is never cropped; you can widen the frame again at any time.',
+    'Tỉ lệ khung cắt': 'Crop shape',
+    'Tự do': 'Free',
+    'Tỉ lệ gốc': 'Original shape',
+    'Toàn ảnh': 'Whole',
+    'Bỏ cắt: khung trùm hết ảnh': 'No crop: the frame covers the whole picture',
+    'Áp dụng': 'Apply',
+    'Vừa khung': 'Fit',
+    'Tuyến tính': 'Linear',
+    'Thang logarit: dễ thấy vùng mờ và sao yếu': 'Logarithmic scale: easier to see faint regions and dim stars',
+    'Thang tuyến tính: đúng tỉ lệ số điểm ảnh': 'Linear scale: proportional to pixel counts',
+    'Toạ độ và giá trị R G B (0–255) của ảnh xem trước 8 bit, không phải ảnh gốc.':
+        'Coordinates and R G B values (0–255) of the 8-bit preview image, not the original file.',
+    'Toạ độ và màu điểm ảnh dưới con trỏ': 'Cursor pixel coordinates and color',
+    '{x}, {y} · R {r} G {g} B {b} (xem trước 8 bit)': '{x}, {y} · R {r} G {g} B {b} (8-bit preview)',
+    'Bước tiếp theo': 'Next step',
+    'Xoá dự án…': 'Delete project…',
+    'Dọn tệp trung gian…': 'Free up space…',
+    'Xoá ảnh của các bước giữa chừng để ổ đĩa trống thêm. Vẫn chỉnh và xuất ảnh được như thường.':
+        'Deletes the pictures of the steps in between to free disk space. You can still adjust and export as usual.',
+    'Dự án này đang chạy. Dừng hoặc chờ xong rồi mới dọn được.': 'This project is running. Stop it or wait until it is done, then free up space.',
+    'Còn bước chưa chạy xong. Chạy hết rồi mới dọn được.': 'Some steps have not run yet. Run them all first, then free up space.',
+    'Không còn tệp trung gian nào dọn được: các tệp còn lại đều cần để chỉnh và xuất ảnh.':
+        'Nothing left to free up: the remaining files are all needed to adjust and export.',
+    'Đã dọn {p0}.': 'Freed {p0}.',
+    ' {n} tệp đang được chương trình khác mở nên vẫn còn.': ' {n} files stayed because another program has them open.',
+    'Xoá hẳn {p0} tệp trung gian của dự án này?': 'Permanently delete {p0} of this project\'s intermediate files?',
+    'Không lấy lại được từ Thùng rác.\n\nGiữ nguyên: ảnh gốc, ảnh đã ghép, ảnh đã xuất và mọi tệp cần để kéo thanh '
+    'trượt rồi xuất ảnh.\n\nNếu sau này đổi một bước ở giữa (san nền, khử nhiễu, tách sao…), các bước từ sau '
+    'khi ghép sẽ chạy lại. Không phải ghép lại từ ảnh thô.':
+        'They do not go to the Recycle Bin.\n\nKept: your original frames, the stack, exported pictures and everything needed to move the '
+        'sliders and export.\n\nIf you later change a step in between (background, noise reduction, star removal…), the steps after stacking '
+        'run again. The raw frames are not stacked again.',
+    'Dọn': 'Free up',
+    'Xoá dự án': 'Delete project',
+    'Mở dự án': 'Open project',
+    'Huỷ': 'Cancel',
+    'Chuyển dự án đang mở vào Thùng rác. Ảnh gốc không bị đụng tới.':
+        'Move the open project to the Recycle Bin. The original frames are not touched.',
+    'Xoá dự án "{name}"?': 'Delete the project "{name}"?',
+    'Các thiết lập, chỉnh sửa và tệp trung gian ({p0}) chuyển vào Thùng rác của Windows. Muốn lấy lại thì khôi phục từ đó; '
+    'dọn Thùng rác rồi ổ đĩa mới trống thêm.\n\nẢnh gốc đã nhập không bị đụng tới.':
+        'Its settings, edits and working files ({p0}) go to the Windows Recycle Bin. Restore them from there if you want them back; '
+        'disk space is freed once the bin is emptied.\n\nThe original frames are not touched.',
+    'Dự án khác đang dùng ảnh trong dự án này và có thể không chạy lại được: {p0}':
+        'Other projects use pictures in this one and may not run again: {p0}',
+    'Giữ lại ảnh đã xuất ({n} tệp)': 'Keep the exported pictures ({n} files)',
+    'Dự án này đang chạy. Dừng hoặc chờ xong rồi mới xoá được.': 'This project is running. Stop it or wait before deleting it.',
+    'Không chuyển được vào Thùng rác: {p0}. Có thể chương trình khác đang mở tệp, hoặc ổ này không có '
+    'Thùng rác. Phần còn lại vẫn giữ nguyên.':
+        'Could not move to the Recycle Bin: {p0}. Another program may have a file open, or this drive has no '
+        'Recycle Bin. The rest is still in place.',
+    'Đã chuyển dự án "{name}" vào Thùng rác.': 'The project "{name}" is in the Recycle Bin.',
+    ' Ảnh đã xuất còn ở {p0}': ' The exported pictures are still in {p0}',
+    'Stack ảnh máy ảnh': 'Stack camera frames',
+    'Về trang Chạy': 'Back to Run',
+    'Xem các ảnh này': 'Look at them',
+    '{n} ảnh có ánh sáng lạ, có thể để lại vạch hay mảng sáng trong ảnh cuối.':
+        '{n} frames have stray light that may leave streaks or bright patches in the final picture.',
+    'Sang bước tiếp theo (Alt+→)': 'Go to the next step (Alt+→)',
+    'Tiếp: {p0}': 'Next: {p0}',
+    'Đang chạy, xong thì sang được bước sau.': 'Running. You can go on when it is done.',
+    'Chạy xong thì sang được bước sau.': 'You can go on once the run is done.',
+    'Ctrl+1. Ở trang Hoàn thiện: xem ảnh gốc của lần xuất gần nhất':
+        'Ctrl+1. On the Finish page: shows the latest export at full size',
+    '▸ Nhật ký': '▸ Log',
+    'Mở rộng nhật ký': 'Expand the log',
+    ' Nhật ký': ' Log',
+    '&Tệp': '&File',
+    'Dự án mới…': 'New project…',
+    'Mở dự án…': 'Open project…',
+    'Mở thư mục dự án': 'Open project folder',
+    'Thoát': 'Exit',
+    '&Sửa': '&Edit',
+    'Hoàn tác': 'Undo',
+    'Làm lại': 'Redo',
+    'Về mặc định': 'Reset',
+    'So sánh trước / sau': 'Compare before / after',
+    'Ẩn/hiện thanh bước': 'Show/hide step list',
+    'Ẩn/hiện bảng điều khiển': 'Show/hide control panel',
+    'Ẩn/hiện nhật ký': 'Show/hide log',
+    '&Chạy': '&Run',
+    'Lưu và xuất': 'Save and export',
+    'Trợ &giúp': '&Help',
+    'Kiểm tra công cụ (Siril, danh mục sao…)': 'Check tools (Siril, star catalogs…)',
+    'Khử nhiễu và làm nét': 'Denoise and sharpen',
+    'Mỗi bước mất khoảng một phút với ảnh 24 MP. Tắt bước nào thì app bỏ qua bước đó và chạy lại các bước sau.':
+        'Each step takes about a minute for a 24 MP image. Switch one off and the app skips it and runs the later steps again.',
+    'Dự án cũ': 'Older project',
+    'Dự án này khử nhiễu, làm nét hoặc tách sao bằng Cosmic Clarity, StarNet2. App không dùng hai công cụ đó nữa. Kết quả đã có vẫn dùng được; muốn làm lại bằng cách của Astro Studio thì bấm nút dưới, ảnh sẽ khác đi đôi chút. Ảnh đã xuất vẫn giữ.':
+        'This project was denoised, sharpened or had its stars removed with Cosmic Clarity or StarNet2, which the app no longer uses. The results you have still work. To redo them the Astro Studio way, press the button below; the image will look slightly different. Exported images are kept.',
+    'Giới thiệu {APP_NAME}': 'About {APP_NAME}',
+    'Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.':
+        'Free, open-source software under the GPL-3.0 license or later.',
+    'Mã nguồn và giấy phép của các phần đi kèm: {link}': 'Source code and licenses of the bundled parts: {link}',
+    'Ghép và xử lý ảnh có dùng {siril} của nhóm Free-Astro, giấy phép GPL-3.0 trở lên. Astro Studio là dự án độc lập, không phải sản phẩm của nhóm Siril.':
+        'Stacking and processing use {siril} by the Free-Astro team, licensed under GPL-3.0 or later. Astro Studio is an independent project, not a product of the Siril team.',
+    'Ủng hộ tác giả': 'Support the author',
+    'Ủng hộ tác giả…': 'Support the author…',
+    'Mời tác giả ly cà phê?': 'Buy the author a coffee?',
+    'Astro Studio miễn phí và mở mã nguồn. Nếu app giúp bạn có thêm một tấm ảnh ưng ý, một ly cà phê sẽ giúp tác giả tỉnh táo làm tiếp vào những đêm mây mù.':
+        'Astro Studio is free and open source. If it helped you get a photo you love, a coffee keeps the author awake to improve it on cloudy nights.',
+    'Mã VietQR để chuyển khoản': 'VietQR code for a bank transfer',
+    'Quét bằng app ngân hàng, số tiền tuỳ bạn.': 'In Vietnam: scan with your bank app, any amount.',
+    'Chép': 'Copy',
+    'Chép tài khoản nhận': 'Copy the account',
+    'Đã chép': 'Copied',
+    'Ủng hộ từ nước ngoài…': 'Donate online…',
+    'Bao nhiêu cũng quý. Không ủng hộ cũng không sao, app vẫn đủ mọi tính năng.':
+        'Any amount is appreciated. If not, no worries: every feature stays yours.',
+    'Đóng': 'Close',
+    'Mở dự án đã có, hoặc tạo dự án mới từ ảnh thô hay ảnh đã stack.':
+        'Open an existing project, or create one from raw frames or a stacked image.',
+    'Gần đây': 'Recent',
+    'Chưa có dự án nào. Bấm "Dự án mới…" để bắt đầu.': 'No projects yet. Click "New project…" to start.',
+    'Ảnh FITS hoặc TIFF đã stack sẵn (từ Siril, DSS, PixInsight…), hoặc một file RAW đơn của máy ảnh. App bỏ qua bước stack, bắt đầu từ gỡ nền. Chọn nhiều FITS, khác máy hay khác đêm cũng được, thì app ghép chúng theo vị trí sao. File gốc không bị sửa.':
+        'A FITS or TIFF image that is already stacked (from Siril, DSS, PixInsight…), or a single camera RAW file. The app skips stacking and starts with gradient removal. Pick several FITS files, even from different cameras or nights, and the app combines them by star positions. Your original files are never changed.',
+    'Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được nhận tự động; app nhận sai thì đổi loại của nhóm đó. Dwarf 3 và Seestar cũng dùng được.':
+        'A folder of camera RAW files. Subfolders named lights / darks / flats / bias are recognized automatically; if the app gets one wrong, change the type of that group. Dwarf 3 and Seestar work too.',
+    'Mở một ảnh (FITS, TIFF, RAW) hoặc ghép nhiều FITS': 'Open one image (FITS, TIFF, RAW) or combine several FITS',
+    'Stack thư mục ảnh thô': 'Stack a folder of raw frames',
+    'Chọn…': 'Browse…',
+    'Quét': 'Scan',
+    'Ghép pano Dải Ngân Hà': 'Stitch a Milky Way panorama',
+    'Máy đặt trên chân cố định, xoay dần giữa các khung. App ghép trời theo vị trí sao, ghép đất theo giờ chụp.':
+        'The camera stays on a fixed tripod and is turned between frames. The app joins the sky by star positions and the land by capture time.',
+    'Ghép mosaic': 'Join a mosaic',
+    'Ảnh chụp nhiều ô trời cạnh nhau. App chia ảnh theo ô, stack từng ô rồi ghép thành một ảnh lớn.':
+        'Frames that cover several fields of sky side by side. The app sorts them by field, stacks each one, then joins them into one large image.',
+    'Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, ví dụ đèn rọi vào ống kính. Bấm vào một ảnh để xem, tích để bỏ khỏi stack.':
+        'These have light in them that the neighboring frames do not, such as a lamp shining into the lens. Click a frame to view it, tick it to leave it out of the stack.',
+    'Dùng cả khung Dwarf đánh dấu "failed" (app tự loại khung mờ)':
+        'Also use frames Dwarf marked "failed" (the app drops blurred ones itself)',
+    'Thêm ảnh để ghép…': 'Add images to combine…',
+    'Ghép thêm ảnh đã stack từ máy, ống kính hay đêm chụp khác': 'Combine with stacked images from another camera, lens or night',
+    'App định vị sao cho từng ảnh, đặt tất cả lên cùng một lưới pixel, rồi cân độ sáng và màu theo các ngôi sao chung. Máy, ống kính hay đêm chụp khác nhau đều được.':
+        'The app locates the stars in each image, places all images on one pixel grid, then matches brightness and color using the stars they share. Different cameras, lenses and nights are fine.',
+    'Thêm ảnh…': 'Add images…',
+    'Bỏ ảnh đang chọn': 'Remove selected',
+    'Máy': 'Camera',
+    'Tỉ lệ': 'Scale',
+    'Khung ảnh theo:': 'Frame from:',
+    'Ảnh mốc': 'Reference image',
+    'Kiểu ghép:': 'Combine as:',
+    'Tự động': 'Automatic',
+    'Tự động: các ảnh chụp những ô trời cạnh nhau thì ghép mosaic, chụp cùng một vùng thì gộp theo ảnh mốc. Ảnh mốc: giữ đúng khung và độ phân giải của ảnh mốc. Mosaic: khung mở rộng để chứa mọi ô. Độ sáng và màu luôn lấy theo ảnh mốc.':
+        'Automatic: images of fields side by side are joined as a mosaic, images of the same field are combined on the reference image. Reference image: keeps the exact frame and resolution of the reference image. Mosaic: the frame grows to hold every field. Brightness and color always follow the reference image.',
+    'Đối tượng:': 'Object:',
+    'Kích thước pixel:': 'Pixel size:',
+    'chưa biết': 'unknown',
+    'Dùng để định vị sao. App tự điền với máy ảnh phổ biến.': 'Used for plate solving. The app fills it in for common cameras.',
+    'Tiêu cự:': 'Focal length:',
+    'Tiêu cự ống kính hoặc kính thiên văn. Không biết thì để trống: app tìm theo hình sao (riêng ghép pano thì cần điền).':
+        "Focal length of the lens or telescope. Leave it empty if you don't know: the app works it out from the star pattern (panoramas do need it).",
+    'Loại ảnh:': 'Image type:',
+    'Tinh vân, thiên hà': 'Nebula, galaxy',
+    'Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. Không biết tiêu cự thì để trống.':
+        "For one wide-angle image with both sky and land. The app separates sky and land so each can be adjusted on its own. Leave the focal length empty if you don't know it.",
+    'Lưu dự án tại:': 'Save project in:',
+    'Tạo dự án': 'Create project',
+    'File ảnh: FITS, TIFF hoặc RAW…': 'Image file: FITS, TIFF or RAW…',
+    'Thư mục ảnh…': 'Image folder…',
+    'Mở': 'Open',
+    'Cho các ảnh RAW chụp góc rộng có cả trời và đất, chụp cùng một hướng. App stack theo sao, tách trời và đất rồi chỉnh riêng từng phần. Nhiều hướng ghép lại thì tích Ghép pano.':
+        'For wide-angle RAW frames with both sky and land, all shot in the same direction. The app stacks them on the stars, then separates sky and land so each can be adjusted on its own. To join several directions, tick Stitch a Milky Way panorama.',
+    ', khung cam là chỗ nghi hỏng': ', orange box marks the suspect area',
+    '{name} (kéo sáng để xem{p1})': '{name} (stretched for viewing{p1})',
+    '{name}: không mở được ảnh này': '{name}: this image could not be opened',
+    'Đang xem ảnh chụp một hay nhiều ô trời…': 'Checking whether the frames show one field or several…',
+    ' nên đã tự bật. Mỗi ô được stack riêng rồi ghép lại.':
+        ', so this is switched on. Each field is stacked on its own, then joined.',
+    'App thấy {n} ô trời cạnh nhau': 'The app found {n} fields of sky side by side',
+    '. Không ghép mosaic thì chỉ còn vùng trời của một ô.': '. Without the mosaic, only one field remains.',
+    'Ảnh chụp {n} hướng khác nhau nhưng app chưa định vị được nên không tự bật. Nếu là các ô cạnh nhau thì tích vào đây.':
+        'The frames point in {n} different directions, but the app could not locate them yet, so this stays off. If they are fields side by side, tick this box.',
+    'Ảnh chụp {n} hướng khác nhau. App stack từng hướng rồi ghép những ô định vị được.':
+        'The frames point in {n} different directions. The app stacks each one, then joins the fields it can locate.',
+    'App xem lại từng ảnh lúc stack. Nếu mọi ảnh chụp cùng một ô thì stack như thường.':
+        'The app checks every frame while stacking. If they all show the same field, it stacks them as usual.',
+    'Có {p0} ảnh chụp vùng trời khác hẳn: nên tách ra thư mục riêng.':
+        'Frames showing a completely different part of the sky: {p0}. Better to move them to a folder of their own.',
+    'App thấy các khung chụp nhiều hướng bằng ống góc rộng nên đã tự bật. ':
+        'The app saw wide-angle frames pointing in several directions, so this is switched on. ',
+    'Chỉ dùng các nhóm Light. Không cần dark, flat hay toạ độ GPS.':
+        'Uses only the Light groups. No darks, flats or GPS position needed.',
+    'Các stack và trọng số khi ghép. Stack có sao to, mờ (FWHM cao) thì trọng số thấp hơn.':
+        'The stacks and their weight in the combination. A stack with large, soft stars (high FWHM) weighs less.',
+    'Từng khung của pano: số sao dùng để định vị và sai số. Khung ít sao vẫn ghép được nhờ khung bên cạnh.':
+        'Each frame of the panorama: stars used for plate solving, and the error. Frames with few stars can still be joined through their neighbors.',
+    'Vạch cam trên ảnh là ranh giới app dùng để tách trời và đất.':
+        'The orange line on the image is the border the app uses between sky and land.',
+    'Trọng số': 'Weight',
+    'Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, nên có thể để lại vạch hay mảng sáng trong ảnh cuối. Bấm vào một ảnh để xem, tích để bỏ. Stack lại chạy từ đầu.':
+        'These have light in them that the neighboring frames do not, so they may leave a streak or a glow in the final image. Click a frame to view it, tick it to leave it out. Stacking then starts over.',
+    'Stack lại': 'Stack again',
+    'Chân trời': 'Horizon',
+    'Nghiêng chân trời': 'Tilt horizon',
+    'Đơn vị độ. Kéo phải: bên phải ảnh hạ xuống': 'In degrees. Drag right: the right side of the image goes down',
+    'Cong chân trời': 'Curve horizon',
+    'Đơn vị độ. Kéo phải: giữa ảnh nhô lên, hai đầu hạ xuống': 'In degrees. Drag right: the middle rises and both ends go down',
+    'Chỉ cần chỉnh khi chân trời bị nghiêng hoặc uốn cong. Ghép lại chạy từ đầu bước Ghép pano.':
+        'Only needed when the horizon is tilted or curved. Stitching again reruns the whole Stitch panorama step.',
+    'Ghép lại': 'Stitch again',
+    'Dự án này ghép bằng cách cũ, chỉ có một kiểu trải ảnh. Cách mới cho chọn kiểu chiếu, khung hình, cỡ ảnh và chỉnh riêng từng vùng. App căn lại từ ảnh RAW; ảnh đã xuất vẫn giữ.':
+        'This project was stitched the older way, with only one projection. The new way lets you choose the projection, framing and image size, and adjust each region on its own. The app aligns the RAW files again; exported images are kept.',
+    'Chuyển sang cách mới': 'Switch to the new way',
+    'Dựng ảnh': 'Build image',
+    'Không phải căn lại các tấm: chạy từ bước Dựng khung hình':
+        'No need to align the frames again: runs from the Build the view step',
+    'App chọn theo phần trời đã chụp.': 'The app chooses based on how much sky was captured.',
+    'Tự chọn': 'Automatic choice',
+    'Chân trời thẳng. Hợp với pano rộng và thấp; gần đỉnh trời bị kéo ngang.':
+        'Straight horizon. Good for wide, low panoramas; stretched sideways near the zenith.',
+    'Trải phẳng': 'Flat',
+    'Chân trời thẳng, chòm sao và Dải Ngân Hà không bị bẹt. Phần trên cao to ra.':
+        'Straight horizon; constellations and the Milky Way are not squashed. High parts grow larger.',
+    'Giữ hình dạng': 'Keep shapes',
+    'Chân trời cong, trời cao tự nhiên hơn. Hợp với pano nhiều tầng.':
+        'Curved horizon, a more natural high sky. Good for panoramas with several rows.',
+    'Mắt cá mềm': 'Soft fisheye',
+    'Toàn bầu trời': 'Full sky',
+    'Đỉnh trời ở giữa, chân trời chạy vòng quanh. Hợp khi chụp gần kín bầu trời.':
+        'Zenith in the middle, horizon all around. Good when nearly the whole sky was captured.',
+    'Lớn, 40 MP': 'Large, 40 MP',
+    'Nhỏ, 12 MP': 'Small, 12 MP',
+    'Rất lớn, 80 MP': 'Very large, 80 MP',
+    'Vừa, 24 MP': 'Medium, 24 MP',
+    'Hướng nhìn': 'View direction',
+    'Đơn vị độ. Kéo phải: nhìn sang phải': 'In degrees. Drag right: look to the right',
+    'Đơn vị độ. 0: chân trời ở giữa · 90: đỉnh trời ở giữa': 'In degrees. 0: horizon in the middle · 90: zenith in the middle',
+    'Độ cao tâm ảnh': 'Center altitude',
+    'Cắt bên phải': 'Crop right',
+    'Cắt bên trái': 'Crop left',
+    'Phần trăm bề ngang': 'Percent of the width',
+    'Cắt phía dưới': 'Crop bottom',
+    'Cắt phía trên': 'Crop top',
+    'Phần trăm chiều cao': 'Percent of the height',
+    'Kiểu chiếu': 'Projection',
+    'Kiểu chiếu của pano': 'Panorama projection',
+    'Khung hình': 'Framing',
+    'Giữ hết ảnh': 'Keep everything',
+    'Không viền đen': 'No black edges',
+    'Ảnh xuất': 'Output image',
+    'Cỡ ảnh pano': 'Panorama image size',
+    'San nền trời': 'Flatten the sky',
+    'Bớt loang màu và chênh sáng giữa các vùng trời. Tắt để giữ đúng ánh trời máy ghi được. Ảnh xem nhanh ở trang này không thể hiện tuỳ chọn này.':
+        'Evens out color blotches and brightness differences across the sky. Turn it off to keep the sky glow exactly as recorded. The quick view on this page does not show this option.',
+    'Không còn phần ảnh nào trong khung này. Giảm bớt mức nghiêng hoặc mức cắt.':
+        'Nothing of the image is left in this frame. Use less tilt or less cropping.',
+    'Ảnh xuất {p0}×{p1}, {p2:.0f} MP. ': 'Output {p0}×{p1}, {p2:.0f} MP. ',
+    'Khung này chưa được dựng.': 'This view has not been built yet.',
+    'Đây là khung đang dùng.': 'This is the view in use.',
+    '{name}, xem nhanh · nét đứt cam: đường chân trời ngang': '{name}, quick view · orange dashes: level horizon line',
+    'Không tìm thấy ảnh RAW gốc của dự án này. Nối lại ổ đĩa hoặc trả thư mục ảnh về chỗ cũ rồi thử lại.':
+        'The original RAW files of this project were not found. Reconnect the drive or put the image folder back, then try again.',
+    'Lượt': 'Sweep',
+    'Sai số': 'Error',
+    'chỉ mặt đất': 'land only',
+    'trời và đất': 'sky and land',
+    'không rõ': 'unknown',
+    'Chưa ghép pano. Bấm "Chạy tất cả" trước.': 'The panorama is not stitched yet. Click "Run all" first.',
+    'Chưa có ảnh pano': 'No panorama yet',
+    'Sai số tính bằng phút cung, càng nhỏ càng khớp.': 'The error is in arcminutes; smaller is better.',
+    ' Không định vị được nên bỏ: {p0}.': ' Could not be located and was left out: {p0}.',
+    'Tệp trung gian không còn. Bấm "Chạy tất cả" để tạo lại.':
+        'Intermediate files are gone. Click "Run all" to create them again.',
+    'Sai số tính bằng phút cung, càng nhỏ càng khớp. Vạch cam trên ảnh giữa là ranh giới app dùng để tách trời và đất.':
+        'The error is in arcminutes; smaller is better. The orange line on the center image is the border the app uses between sky and land.',
+    'Pano đã ghép, chưa chỉnh màu': 'Stitched panorama, colors not adjusted',
+    'Chưa tách trời và đất. Bấm "Chạy tất cả" trước.': 'Sky and land are not separated yet. Click "Run all" first.',
+    'Chưa có ảnh: bấm "Chạy tất cả"': 'No image yet: click "Run all"',
+    'Ảnh chưa chỉnh (kéo sáng tự động)': 'Unedited image (auto stretch)',
+    'App đã định vị được sao nên biết Dải Ngân Hà nằm ở đâu.': 'The app located the stars, so it knows where the Milky Way is.',
+    'App không định vị được sao nên tìm Dải Ngân Hà theo độ sáng. Ảnh vẫn chỉnh được bình thường.':
+        'The app could not locate the stars, so it finds the Milky Way by brightness. You can still edit the image as usual.',
+    'Ảnh đã mở, chưa chỉnh màu': 'Opened image, colors not adjusted',
+    'Không có ảnh xem nhanh': 'No quick view available',
+    'Bước đã xong được giữ lại. Đổi thiết lập của bước nào thì chỉ chạy lại từ bước đó.':
+        "Finished steps are kept. When you change a step's settings, only that step and the ones after it run again.",
+    'Bước': 'Step',
+    'Thời gian': 'Time',
+    'Trạng thái': 'Status',
+    'Đối tượng, vd. M42': 'Object, e.g. M42',
+    'Tên đối tượng để định vị sao': 'Object name for plate solving',
+    'Định vị lại': 'Solve again',
+    'Đầy đủ dữ liệu nhất, cho Siril, PixInsight': 'The most complete data, for Siril, PixInsight',
+    'JPG nhỏ': 'Small JPG',
+    'Đã kéo sáng, để xem nhanh': 'Stretched, for a quick look',
+    'Lưu vào thư mục output của dự án': "Save in the project's output folder",
+    'Đổi nơi lưu…': 'Change folder…',
+    'Xuất ảnh đã ghép': 'Export combined image',
+    'Lưu ảnh ngay sau khi ghép, chưa chỉnh gì': 'Save the image right after combining, with no edits',
+    'Mở thư mục': 'Open folder',
+    'Đổi sang cách của Astro Studio': "Switch to Astro Studio's method",
+    'Chạy lại từ bước đã chọn': 'Run from selected step',
+    'Chọn một dòng trong bảng trên trước': 'Select a row in the table above first',
+    'Ảnh giữa là phần nền sáng (ô nhiễm ánh sáng, gradient) đã được gỡ. Nếu thấy hình tinh vân hay thiên hà trong đó thì là đã gỡ quá tay: tăng độ mượt, giảm bậc hoặc đổi cách gỡ.':
+        'The center image is the sky glow (light pollution, gradient) that was removed. If you can see the shape of the nebula or galaxy in it, too much was removed: raise the smoothness, lower the degree or change the method.',
+    'Cách gỡ nền:': 'Method:',
+    'Đa thức (Siril subsky)': 'Polynomial (Siril subsky)',
+    'Tự động (Astro Studio)': 'Automatic (Astro Studio)',
+    'Bậc đa thức:': 'Polynomial degree:',
+    'Độ mượt:': 'Smoothness:',
+    'San nền (ảnh chụp không có flat)': 'Flatten sky (shot without flats)',
+    'Khử tối góc còn sót. App tự bật khi ảnh máy ảnh không có flat. Nên tắt nếu tinh vân phủ gần kín khung, vì phần mờ có thể bị trừ theo.':
+        'Removes leftover vignetting. Switched on automatically for camera images without flats. Better off when a nebula nearly fills the frame, because its faint parts could be subtracted too.',
+    'Gỡ nền lại và chạy tiếp': 'Redo gradient and continue',
+    'Định vị & cân màu': 'Plate solve & color',
+    'Màu thật của máy ảnh': 'True camera colors',
+    'Tách phần màu bị lẫn trong cảm biến, nên tinh vân và sao rực đúng màu. Tắt nếu ảnh đã được phần mềm khác chuyển màu. Bật cho dự án cũ sẽ đổi màu ảnh; các ảnh đã xuất vẫn giữ.':
+        'Separates the colors that mix in the sensor, so nebulae and stars show their proper, vivid color. Turn it off if other software has already converted the colors. Turning it on for an older project changes its colors; exported images are kept.',
+    'Cân màu lại và chạy tiếp': 'Redo color and continue',
+    'Kiểu ảnh': 'Style',
+    'Vùng chỉnh': 'Region',
+    'Đường chân trời': 'Horizon line',
+    'Các thanh của vùng: {gname}': 'Sliders of the region: {gname}',
+    'Vùng {gname}': '{gname} region',
+    'Vẽ ranh giới app dùng để tách trời và đất': 'Draw the border the app uses between sky and land',
+    'Làm tối các vùng khác': 'Dim the other regions',
+    'Chỉ để nhìn vùng đang chỉnh. Ảnh xuất ra không bị ảnh hưởng.':
+        'Only to help you see the region you are editing. The exported image is not affected.',
+    'Ảnh này hầu như không có Ha. Máy ảnh chưa độ thường không ghi được.':
+        'This image has almost no Ha. Unmodified cameras usually cannot record it.',
+    'Chọn màu để chỉnh: {gname}': 'Choose a color to adjust: {gname}',
+    'Bỏ chỉnh sửa vừa rồi (Ctrl+Z)': 'Undo the last edit (Ctrl+Z)',
+    'Khôi phục chỉnh sửa vừa hoàn tác (Ctrl+Y)': 'Redo the undone edit (Ctrl+Y)',
+    'Trả mọi thanh về mặc định. Có thể hoàn tác.': 'Reset every slider to its default. Can be undone.',
+    'Chỉnh ảnh gốc đúng như bản xem trước rồi xuất tệp (Ctrl+R)':
+        'Edit the original exactly like the preview, then export the files (Ctrl+R)',
+    ' Màu trời là màu của kiểu ảnh, không phải màu máy ghi được.': ' The sky color comes from the style, not from the camera.',
+    'Cơ bản': 'Basic',
+    'Nâng cao': 'Advanced',
+    'Chỉ các thanh hay dùng': 'Only the common sliders',
+    'Thêm các thanh ít dùng': 'Adds the less common sliders',
+    'Cơ bản: chỉ các thanh hay dùng': 'Basic: only the common sliders',
+    'Nâng cao: mọi thanh': 'Advanced: every slider',
+    'Lớp': 'Layer',
+    'Chỉ lớp này': 'This layer',
+    'Chỉ hiện lớp đang chỉnh. Ảnh xuất ra không bị ảnh hưởng':
+        'Shows only the layer you are editing. The exported image is not affected',
+    'Vừa kéo vừa thấy cả ảnh': 'See the whole image while you drag',
+    'Đang chọn: Đỏ. Khí hydro (Ha)': 'Selected: Red. Hydrogen gas (Ha)',
+    'Làm đều nền trời': 'Even out the sky background',
+    'Đang cập nhật…': 'Updating…',
+    'TIF 16-bit để chỉnh tiếp (Photoshop, Lightroom), JPG để chia sẻ.':
+        '16-bit TIF for further editing (Photoshop, Lightroom), JPG for sharing.',
+    'Tên tệp:': 'File name:',
+    'Chất lượng JPG:': 'JPG quality:',
+    'Tệp đã xuất': 'Exported files',
+    'Chưa có.': 'None yet.',
+    'Mở hoặc tạo dự án để xem ảnh': 'Open or create a project to see an image',
+    'Ảnh mới nhất của dự án': 'Latest image of the project',
+    'Chưa có ảnh': 'No image yet',
+    'Mở hoặc tạo dự án để bắt đầu': 'Open or create a project to start',
+    '{p0} · {done}/{p2} bước xong': '{p0} · {done}/{p2} steps done',
+    'Đang mở dự án "{p0}". Phần dưới để tạo một dự án khác.':
+        'The project "{p0}" is open. Use the form below to create another one.',
+    'Chưa có bước nào xong': 'No finished steps yet',
+    'Ảnh đã xuất lần trước': 'Previously exported image',
+    'Sau bước {p0}: {p1}': 'After step {p0}: {p1}',
+    'Đang chạy dự án này. Bấm "Dừng" hoặc chờ xong rồi mở dự án khác.':
+        'This project is running. Click "Stop" or wait until it finishes before opening another one.',
+    'Không mở được dự án: {e}. Chọn thư mục có tệp project.json.':
+        'Could not open the project: {e}. Choose a folder that contains project.json.',
+    'đang chạy · {p0}': 'running · {p0}',
+    'lỗi, xem trang Chạy': 'error, see the Run page',
+    'mất tệp trung gian': 'intermediate files missing',
+    'đã đổi, cần chạy lại': 'changed, needs rerun',
+    'đã nhập': 'imported',
+    '{p0}/{p1} bước': '{p0}/{p1} steps',
+    'lỗi, bấm để xem': 'error, click to view',
+    'tất cả đã xong': 'all done',
+    '{n}/{p1} bước xong': '{n}/{p1} steps done',
+    'Chọn một ảnh, hoặc nhiều FITS để ghép': 'Choose one image, or several FITS to combine',
+    'Ảnh FITS, TIFF, RAW ({p0});;FITS ({p1});;TIFF ({p2});;RAW máy ảnh ({p3})':
+        'FITS, TIFF, RAW images ({p0});;FITS ({p1});;TIFF ({p2});;Camera RAW ({p3})',
+    'Chọn thư mục ảnh': 'Choose the image folder',
+    'Chọn ảnh đã stack để ghép': 'Choose stacked images to combine',
+    'Ảnh FITS (*.fit *.fits *.fts *.FIT *.FITS *.FTS)': 'FITS images (*.fit *.fits *.fts *.FIT *.FITS *.FTS)',
+    'Không đọc được: ': 'Could not read: ',
+    'Tự chọn: phủ rộng nhất ({auto})': 'Automatic: widest coverage ({auto})',
+    '{n} ảnh': 'Images: {n}',
+    '{p0} máy ({p1})': 'Cameras: {p0} ({p1})',
+    '{todo} ảnh chưa định vị sao: app tự định vị, vài giây mỗi ảnh':
+        'Not plate solved yet: {todo}, the app does it itself in a few seconds per image',
+    ' Định vị xong app mới biết các ảnh có phải mosaic không.':
+        ' The app can tell whether this is a mosaic once they are solved.',
+    ' Thấy {p0} ô trời cạnh nhau: app sẽ ghép mosaic.': ' Found {p0} fields side by side: the app will join them as a mosaic.',
+    ' Các ảnh chụp cùng một vùng trời.': ' All images show the same field.',
+    ' {p0} ảnh chụp vùng trời khác, không chạm các ảnh còn lại nên không ghép vào được.':
+        ' Images of a different part of the sky, not touching the others, so they cannot be combined: {p0}.',
+    'Đang mở {p0}…': 'Opening {p0}…',
+    '{p0} (kéo sáng tự động, chưa xử lý)': '{p0} (auto stretch, unprocessed)',
+    '{p0}: không mở được ({m})': '{p0}: could not be opened ({m})',
+    'Chọn ít nhất hai ảnh để ghép.': 'Choose at least two images to combine.',
+    'Chọn nơi lưu dự án.': 'Choose where to save the project.',
+    'Thư mục này đã có dự án. Mở dự án đó, hoặc chọn thư mục khác.':
+        'This folder already has a project. Open that project, or choose another folder.',
+    'Không tạo được dự án: {e}': 'Could not create the project: {e}',
+    'Không thấy file hay thư mục này. Kiểm tra lại đường dẫn.': 'This file or folder was not found. Check the path.',
+    'Đang quét…': 'Scanning…',
+    'Đang đọc ảnh…': 'Reading the image…',
+    'Không đọc được: {m}': 'Could not read: {m}',
+    'Loại khung': 'Frame type',
+    'Thư mục không có ảnh thô để stack nên app chuyển sang Ảnh đã stack. ':
+        'The folder has no raw frames to stack, so the app switched to Stacked image. ',
+    'Loại': 'Type',
+    'Nhóm': 'Group',
+    'Máy ảnh': 'Camera',
+    ' Không có dark: app tự xoá điểm nóng.': ' No darks: the app removes hot pixels itself.',
+    ' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.':
+        ' No flats: vignetting is handled in the Flatten sky step, but dust spots remain.',
+    ' Bỏ qua {p0} ảnh đã stack ({p1}{p2}); muốn xử lý ảnh đó thì chọn Ảnh đã stack.':
+        ' Skipped images that are already stacked: {p0} ({p1}{p2}); to process those, choose Stacked image.',
+    'Bộ lọc': 'Filter',
+    'Dùng': 'Use',
+    'Phiên': 'Session',
+    'Phơi / gain': 'Exposure / gain',
+    'Có thư mục hiệu chuẩn CALI_FRAME.': 'A CALI_FRAME calibration folder was found.',
+    'Không thấy CALI_FRAME nên stack không có dark và flat.': 'No CALI_FRAME found, so the stack has no darks or flats.',
+    'Dwarf 3: {p0} phiên. {cal}': 'Dwarf 3, sessions: {p0}. {cal}',
+    'màu': 'color',
+    'đơn sắc': 'mono',
+    'một khung RAW, chưa stack': 'a single RAW frame, not stacked',
+    ' Chỉ có một khung nên nhiều nhiễu hơn ảnh stack. Không có flat nên tối góc được xử lý ở bước San nền.':
+        ' A single frame has more noise than a stack. There are no flats, so vignetting is handled in the Flatten sky step.',
+    ' Ảnh 8-bit thường là ảnh đã chỉnh xong: app còn kéo sáng thêm nên dễ cháy. Nên dùng TIFF 16 hoặc 32-bit chưa kéo sáng.':
+        ' An 8-bit image has usually been edited already: the app stretches it further, so it may burn out. Better to use a 16 or 32-bit TIFF that is not stretched.',
+    ' App coi file TIFF là ảnh tuyến tính (chưa kéo sáng).': ' The app treats a TIFF file as a linear image (not stretched).',
+    ' File còn ở dạng CFA (chưa debayer) nên ảnh sẽ ra đen trắng; nên stack lại từ ảnh thô.':
+        ' The file is still CFA data (not debayered), so the result will be black and white; better to stack the raw frames again.',
+    ' File không ghi số khung. Nếu đây chỉ là một khung thì nên chọn thư mục ảnh thô.':
+        ' The file does not say how many frames it holds. If this is a single frame, choose the folder of raw frames instead.',
+    ' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở menu Xem → Màu & nền.':
+        ' Camera stack: the app switches on Flatten sky. If flats were used in stacking, turn it off in View → Color & background.',
+    ' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới để bước định vị sao nhanh hơn.':
+        ' The file has no focal length or pixel size: the app works them out from the star pattern. If you know them, fill them in below to speed up plate solving.',
+    'Không thấy ảnh RAW, FITS, Dwarf hay Seestar trong thư mục này.': 'No RAW, FITS, Dwarf or Seestar images in this folder.',
+    'Kéo một file ảnh (FITS, TIFF, RAW), hoặc nhiều FITS để ghép, vào cửa sổ, hoặc bấm "Chọn…"':
+        'Drag an image file (FITS, TIFF, RAW), or several FITS to combine, into the window, or click "Browse…"',
+    'Kéo thư mục ảnh vào cửa sổ, hoặc bấm "Chọn…"': 'Drag an image folder into the window, or click "Browse…"',
+    'ảnh gốc': 'original image',
+    'ảnh xem trước nhúng của máy': "the camera's embedded preview",
+    'xem nhanh, kéo sáng tự động': 'quick view, auto stretch',
+    '{p0} ({p1}, chưa xử lý)': '{p0} ({p1}, unprocessed)',
+    '{p0}: không có ảnh xem trước': '{p0}: no preview image',
+    'Ảnh light đầu tiên: {p0} (ảnh xem trước của máy, chưa xử lý)': 'First light frame: {p0} (camera preview, unprocessed)',
+    '{p0}: không có ảnh xem trước nhúng': '{p0}: no embedded preview image',
+    'Không có trong danh mục Messier/NGC/IC. Vẫn chạy được: app tự dò vị trí theo các sao trong ảnh.':
+        'Not in the Messier/NGC/IC catalogs. It still works: the app finds the position from the stars in the image.',
+    'Có thể để trống: app tự dò vị trí theo các sao trong ảnh.':
+        'Can be left empty: the app finds the position from the stars in the image.',
+    'Chưa chọn phiên nào.': 'No session selected.',
+    ' Các phiên khác bộ lọc sẽ được stack riêng rồi ghép.':
+        ' Sessions with different filters are stacked separately, then combined.',
+    'Chưa có nhóm nào là Light.': 'No group is set to Light.',
+    '{p0} ảnh light · dữ liệu vào {p1:.1f} GB · cần trống tạm ~{p2} GB · ước tính {p3}.{warn}':
+        'Light frames: {p0} · input {p1:.1f} GB · temporary space ~{p2} GB · estimated {p3}.{warn}',
+    'Ảnh đơn sắc không dùng được loại "{MW_NAME}". Chọn loại ảnh khác.':
+        'A mono image cannot use the type "{MW_NAME}". Choose another image type.',
+    'Chọn ít nhất một phiên.': 'Select at least one session.',
+    'Cần ít nhất một nhóm là Light.': 'At least one group must be Light.',
+    'Ảnh không ghi tiêu cự. Điền tiêu cự ống kính ở ô bên dưới để app định vị sao.':
+        'The images have no focal length. Enter the focal length of the lens below so the app can locate the stars.',
+    'Chọn cách trải pano lên ảnh. Ảnh giữa đổi theo ngay; các tấm không phải căn lại.':
+        'Choose how the panorama is laid out. The center image follows at once; the frames are not aligned again.',
+    ' (mốc)': ' (reference)',
+    'Dự án này mở từ một ảnh đã stack sẵn nên không có stack nào để kiểm tra. Ảnh giữa là ảnh đã mở.':
+        'This project was opened from a stacked image, so there are no stacks to check. The center image is the opened image.',
+    'Chưa mở ảnh': 'Image not opened yet',
+    'Ảnh đã mở (kéo sáng tự động, chưa xử lý)': 'Opened image (auto stretch, unprocessed)',
+    'Chưa có stack nào. Bấm "Chạy tất cả" để stack trước.': 'No stacks yet. Click "Run all" to stack first.',
+    'Ghép theo toạ độ sao (plate solve): sau khi khớp, sao của các stack lệch nhau {p0:.2f} px (trung vị). Trọng số tính theo nhiễu và độ nét đo bằng giây cung, nên so được giữa các máy. Ảnh giữa: độ phủ sau khi ghép.':
+        'Combined by star coordinates (plate solve): once matched, stars in the stacks differ by {p0:.2f} px (median). Weights come from noise and sharpness in arcseconds, so different cameras can be compared. Center image: coverage after combining.',
+    'Mosaic {p0} ô, giữ {p1:.0f} % vùng trời đã chụp sau khi cắt viền trống. Sao của các ô lệch nhau nhiều nhất {p2:.2f} px. Ảnh giữa: độ phủ sau khi ghép.':
+        'Mosaic of {p0} fields, keeping {p1:.0f}% of the captured sky after the empty edges are cropped. Stars in the fields differ by {p2:.2f} px at most. Center image: coverage after combining.',
+    ' {out} stack không ghép vào được, xem lý do ở nhật ký trang Chạy.':
+        ' Stacks that could not be joined: {out}, see the reason in the log on the Run page.',
+    'Ảnh giữa: độ phủ sau khi ghép (càng sáng càng nhiều khung chồng lên). Viền được cắt ở vùng phủ dưới 45%.':
+        'Center image: coverage after combining (brighter means more overlapping frames). Edges with coverage below 45% are cropped.',
+    'Chưa có ảnh độ phủ': 'No coverage image yet',
+    'Độ phủ của ảnh ghép': 'Coverage of the combined image',
+    '○ chưa chạy': '○ not run',
+    '● cần chạy lại': '● needs rerun',
+    '✕ lỗi': '✕ error',
+    '– đã tắt': '– switched off',
+    '! bỏ qua': '! skipped',
+    '◐ đang chạy': '◐ running',
+    '{p0} bị lỗi: {p1}': '{p0} failed: {p1}',
+    '\nSửa nguyên nhân rồi bấm "Chạy tất cả": các bước đã xong được giữ, app chạy tiếp từ bước lỗi.':
+        '\nFix the cause, then click "Run all": finished steps are kept and the app continues from the failed step.',
+    'Chưa định vị được sao trong ảnh này. App vẫn chạy tiếp và cân màu theo các sao trong ảnh. Muốn màu chuẩn hơn: nhập tên đối tượng rồi bấm "Định vị lại".':
+        'The stars in this image could not be located. The app carries on and calibrates color from the stars in the image. For more accurate color, enter the object name and click "Solve again".',
+    'Lần chạy trước chưa có danh mục sao nên app cân màu theo các sao trong ảnh. ':
+        'There was no star catalog during the last run, so the app calibrated color from the stars in the image. ',
+    'Tải danh mục ở dưới rồi định vị lại để có màu chuẩn hơn.':
+        'Download the catalog below, then solve again for more accurate color.',
+    'Danh mục đã có: bấm "Định vị lại" để có màu chuẩn hơn.':
+        'The catalog is here now: click "Solve again" for more accurate color.',
+    'ảnh đã stack': 'stacked image',
+    'Lưu vào: {p0}': 'Save in: {p0}',
+    'output của dự án': "the project's output folder",
+    'Đang xuất…': 'Exporting…',
+    'Không chọn loại tệp nào: app không xuất ở bước này.': 'No file type selected: the app exports nothing at this step.',
+    '\nFITS và TIF chưa kéo sáng nên mở ra nhìn tối.': '\nFITS and TIF are not stretched, so they look dark when opened.',
+    '\nĐây là bản trước khi đổi thiết lập.': '\nThis version was made before the settings changed.',
+    'Chưa có tệp {what}.': 'No {what} files yet.',
+    'Ghép xong là app xuất ngay các tệp đã chọn, chưa chỉnh gì, rồi chạy tiếp.':
+        'As soon as combining is done, the app exports the selected files with no edits, then carries on.',
+    'Pano đã ghép': 'Stitched panorama',
+    'Ảnh đã stack': 'Stacked image',
+    'Xuất pano đã ghép': 'Export stitched panorama',
+    'Xuất ảnh đã stack': 'Export stacked image',
+    'Nơi lưu ảnh đã ghép': 'Folder for the combined image',
+    'Không xuất được: {error}': 'Could not export: {error}',
+    'Đã xuất vào {p0}': 'Exported to {p0}',
+    'Đã có danh mục sao Gaia': 'The Gaia star catalog is ready',
+    'Không có "{name}" trong danh mục Messier/NGC/IC. Thử tên khác, vd. M42 hay NGC 7000.':
+        '"{name}" is not in the Messier/NGC/IC catalogs. Try another name, e.g. M42 or NGC 7000.',
+    'Đang xuất ảnh đã ghép. Chờ xong rồi bấm chạy lại.':
+        'The combined image is being exported. Wait until it is done, then click run again.',
+    'Đang chuẩn bị…': 'Preparing…',
+    'Đã dừng. Bước đang chạy dở sẽ chạy lại từ đầu lần sau.': 'Stopped. The interrupted step starts over next time.',
+    'Có lỗi, xem trang Chạy': 'Something went wrong, see the Run page',
+    'Đang chạy: {name}': 'Running: {name}',
+    'còn ~{p0} phút': '~{p0} min left',
+    'sắp xong': 'almost done',
+    '  (bước {p0}/{p1})': '  (step {p0}/{p1})',
+    '◐ đang chạy {p0}{p1}%': '◐ running {p0}{p1}%',
+    'Đã xong tất cả các bước': 'All steps are done',
+    'Có bước bị lỗi, xem trang Chạy': 'A step failed, see the Run page',
+    'Chạy bị ngắt (mã {code})': 'The run was interrupted (code {code})',
+    'Chạy bị ngắt (mã {code}): {p1}': 'The run was interrupted (code {code}): {p1}',
+    'Ảnh này đã cân màu theo sao lúc tách trời và đất; màu chỉnh ở trang Hoàn thiện.':
+        'This image was color calibrated when sky and land were separated; adjust colors on the Finish page.',
+    'Dự án pano cân màu theo sao lúc ghép; quầng sáng chỉnh ở trang Hoàn thiện.':
+        'Panoramas are color calibrated while stitching; adjust the glow on the Finish page.',
+    'Chưa chạy bước gỡ nền': 'The gradient step has not run yet',
+    'Phần nền đã gỡ: màu càng vàng là nền càng sáng (đã phóng đại)':
+        'Removed background: more yellow means brighter (exaggerated)',
+    'AI (GraXpert, dự án cũ)': 'AI (GraXpert, older projects)',
+    'Tâm ảnh RA {p0:.3f}°, Dec {p1:.3f}°': 'Image center RA {p0:.3f}°, Dec {p1:.3f}°',
+    'Cảm biến {p0}, bộ lọc {p1}': 'Sensor {p0}, filter {p1}',
+    '! không định vị được, đã bỏ qua': '! could not be located, skipped',
+    'Định vị sao: ': 'Plate solve: ',
+    '✓ thành công': '✓ succeeded',
+    'Cân màu theo màu sao (PCC): ': 'Color from star colors (PCC): ',
+    'Cân màu theo sao trong ảnh: ': 'Color from the stars in the image: ',
+    'Cân màu theo nền trời: ': 'Color from the sky background: ',
+    'Ảnh đơn sắc, không cân màu: ': 'Mono image, no color calibration: ',
+    'Cân màu theo phổ sao (SPCC): ': 'Color from star spectra (SPCC): ',
+    '✓ đã áp dụng': '✓ applied',
+    'Tự tìm vùng tinh vân, thiên hà rồi gỡ ánh sáng đô thị và tối góc quanh nó, kể cả nền cong. Chạy vài giây, không cần công cụ ngoài. Tinh vân phủ gần kín khung: tăng độ mượt.':
+        'Finds the nebula or galaxy by itself, then removes city light and vignetting around it, curved backgrounds included. Takes a few seconds and needs no other tools. If a nebula nearly fills the frame, raise the smoothness.',
+    'Một mặt phẳng hoặc đa thức bậc thấp: an toàn khi vật thể phủ gần kín khung, nhưng không gỡ được tối góc hay nền cong.':
+        'A flat plane or a low-degree polynomial: safe when the object nearly fills the frame, but it cannot remove vignetting or a curved background.',
+    'Dự án này đang dùng GraXpert. Chọn cách khác thì không cần GraXpert nữa.':
+        'This project uses GraXpert. Choose another method and GraXpert is no longer needed.',
+    'Dự án này không có bước hoàn thiện': 'This project has no finish step',
+    ' Ảnh đã xuất vẫn còn.': ' Exported images are still there.',
+    'Tệp trung gian của {p0} bước không còn trong thư mục dự án.{kept} Bấm "Chạy tất cả" để tạo lại':
+        'Intermediate files of {p0} steps are no longer in the project folder.{kept} Click "Run all" to create them again',
+    ', lần trước mất khoảng {p0}.': ', last time it took about {p0}.',
+    'Chưa có ảnh để chỉnh. Bấm "Chạy tất cả" trước.': 'There is no image to edit yet. Click "Run all" first.',
+    'App đang chạy các bước trước. Xong là chỉnh được.': 'The app is running the earlier steps. You can edit once they are done.',
+    'Chưa có ảnh để chỉnh': 'No image to edit yet',
+    'Đang mở ảnh để xem trước…': 'Opening the image for the preview…',
+    'Đang mở bản xem trước…': 'Opening the preview…',
+    'Không tạo được ảnh xem trước: {p0}': 'Could not create the preview: {p0}',
+    'Chỉnh cả ảnh': 'Adjusts the whole image',
+    'Ánh sáng đỏ của khí hydro trong tinh vân.': 'The red light of hydrogen gas in nebulae.',
+    'Phần còn lại của đối tượng: bụi, tinh vân phản xạ, thân thiên hà.':
+        'The rest of the object: dust, reflection nebulae, the body of a galaxy.',
+    'Chỉ chỉnh nền trời.': 'Adjusts only the sky background.',
+    'Chỉ chỉnh các ngôi sao.': 'Adjusts only the stars.',
+    ' Đối tượng được làm tối bớt để dễ nhìn nền.': ' The object is dimmed to make the background easier to see.',
+    ', đã chỉnh': ', adjusted',
+    'Lớp {name}': '{name} layer',
+    'Bụi, lõi thiên hà': 'Dust, galaxy cores',
+    'Khí hydro (Ha)': 'Hydrogen gas (Ha)',
+    'Sao già, lõi thiên hà': 'Old stars, galaxy cores',
+    'Khí oxy (OIII), tinh vân hành tinh': 'Oxygen gas (OIII), planetary nebulae',
+    'Thường là nhiễu màu, nên giảm': 'Usually color noise, so reduce it',
+    'Nền trời xanh lạnh': 'Cool blue sky background',
+    'Tinh vân phản xạ, nhánh xoắn': 'Reflection nebulae, spiral arms',
+    'Chỗ Ha lẫn OIII': 'Where Ha and OIII mix',
+    'Đang chọn: {p0}. {p1}': 'Selected: {p0}. {p1}',
+    'Lớp {p0}': '{p0} layer',
+    'Vùng {p0}': '{p0} region',
+    'Xem trước': 'Preview',
+    '{what}, bản thu nhỏ': '{what}, reduced size',
+    'App đang chạy. Chờ xong mới xuất được.': 'The app is running. You can export once it is done.',
+    'Đây là bản xem trước thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.':
+        'This is a reduced-size preview. Click "Save and export" to apply it to the original.',
+    'lần xuất gần nhất': 'latest export',
+    ', chưa cắt viền': ', edges not cropped',
+    'Ảnh đầy đủ {p0}×{p1} ({when})': 'Full image {p0}×{p1} ({when})',
+    ', chưa có các chỉnh sửa mới': ', without the newest edits',
+    'Chưa xuất ảnh': 'Not exported yet',
+    'Ảnh đã xuất': 'Exported image',
+    'Kiểm tra công cụ:': 'Checking tools:',
+    ' (có {n}/48 vùng trời, vùng khác cân màu bằng PCC)': ' ({n}/48 sky regions present, the others use PCC for color)',
+    ' (không có, không bắt buộc)': ' (not installed, optional)',
+    '✕ THIẾU': '✕ MISSING',
+    'Thiếu công cụ: ': 'Missing tools: ',
+    'Đủ công cụ, sẵn sàng chạy': 'All tools found, ready to run',
+    'Dự án đang chạy. Dừng và đóng app?': 'The project is running. Stop it and close the app?',
+    'Bước đang chạy dở sẽ phải chạy lại từ đầu lần sau. Các bước đã xong vẫn giữ.':
+        'The interrupted step starts over next time. Finished steps are kept.',
+    'Dừng và đóng': 'Stop and close',
+    'Chạy tiếp': 'Keep running',
+    'Có sẵn': 'Solved',
+    'App sẽ định vị': 'App will solve it',
+    'App tự dò': 'App will find it',
+    '{sec:.0f} giây': '{sec:.0f} s',
+    '{p0:.0f} phút': '{p0:.0f} min',
+    '{p0} giờ {p1} phút': '{p0} h {p1} min',
+    'không đọc được một tệp ảnh (có thể tải dở). ': 'an image file could not be read (the download may be incomplete). ',
+    'thiếu tệp. ': 'a file is missing. ',
+    'Siril báo: ': 'Siril reports: ',
+    'không rõ nguyên nhân, xem Nhật ký': 'unknown cause, see the Log',
+    'App gặp lỗi ở thao tác vừa rồi ({p0}: {e}). Chi tiết nằm trong Nhật ký.':
+        'The app hit an error in the last action ({p0}: {e}). Details are in the Log.',
+    'App chưa có danh mục sao Gaia. Cần nó để định vị ảnh, cân màu chuẩn theo sao, ghép pano, mosaic và ảnh từ nhiều máy. Chưa tải thì ảnh thường vẫn chạy được, app cân màu theo các sao trong ảnh.':
+        'The app does not have the Gaia star catalog yet. It is needed to plate solve images, calibrate color accurately from the stars, and join panoramas, mosaics and images from several cameras. Ordinary images still work without it; the app then calibrates color from the stars in the image.',
+    'Mất kết nối, đang thử lại…': 'Connection lost, trying again…',
+    'Đang kiểm tra và giải nén {p0}%': 'Checking and unpacking {p0}%',
+    'Đã tải {p0} / {p1}': 'Downloaded {p0} / {p1}',
+    ' · còn khoảng {p0} phút': ' · about {p0} min left',
+    ' · sắp xong': ' · almost done',
+    'Tải không được: {e}': 'Download failed: {e}',
+    'Đang nối tới zenodo.org…': 'Connecting to zenodo.org…',
+    'Đang dừng…': 'Stopping…',
+    'Tiến độ tải danh mục sao': 'Star catalog download progress',
+    'Dừng tải': 'Stop download',
+    'Đã tải {p0} / {p1}, phần này được giữ.': 'Downloaded {p0} / {p1}, this part is kept.',
+    'Tải một lần, {p0}, từ zenodo.org (nhóm Siril, dữ liệu Gaia DR4). Ổ đĩa cần trống {p1}.':
+        'A one-time download of {p0} from zenodo.org (Siril team, Gaia DR4 data). Needs {p1} of free disk space.',
+    'Tải danh mục sao ({p0})': 'Download star catalog ({p0})',
+    'Tải tiếp': 'Continue download',
+    'Ảnh xem trước': 'Preview image',
+    'Trước': 'Before',
+    'Đỉnh nền trời (R, G, B): ': 'Sky background peak (R, G, B): ',
+    'chưa chạy': 'not run',
+    'đang chạy': 'running',
+    'cần chạy lại': 'needs rerun',
+    'lỗi': 'error',
+    'Các bước': 'Steps',
+    'Vàng': 'Yellow',
+    'Đỏ': 'Red',
+    'Lục': 'Green',
+    'Hồng tím': 'Magenta',
+    'Tím': 'Purple',
+    'Dải màu': 'Color ranges',
+    'Đang chọn: {p0}. Mũi tên trái/phải để đổi.': 'Selected: {p0}. Left/right arrows to change.',
+    'Mặc định: {value}. Nhấp đúp vào thanh để trả về.': 'Default: {value}. Double-click the slider to reset it.',
+    'Sao': 'Stars',
+    'Xanh lam': 'Blue',
+    '&Xem': '&View',
+    'Xem': 'View',
+    'Xem 100%': 'View 100%',
+    'Cho Photoshop, Lightroom': 'For Photoshop, Lightroom',
+    'Khung': 'Frame',
+    'xong': 'done',
+    '✓ xong': '✓ done',
+    'Cam': 'Orange',
+    'Lam': 'Blue',
+    'Sau': 'After',
+    'Ghep': 'Combined',
+    '_ghep': '_combined',
+    'Du_an': 'Project',
+    ' · {p0} khung': ' · {p0} frames',
+    '{p0} khung': '{p0} frames',
+    'Đồng hành cùng nhiếp ảnh gia': "The astrophotographer's companion",
+    'Khởi động lại để đổi ngôn ngữ?': 'Restart the app to change the language?',
+    'App sẽ đóng và mở lại ngay, dự án đang mở vẫn giữ nguyên.':
+        'The app closes and opens again right away. Your open project is kept as it is.',
+    'Khởi động lại': 'Restart now',
+    'Để sau': 'Later',
+    'Đã lưu. Ngôn ngữ mới dùng từ lần mở app sau.': 'Saved. The new language is used the next time you open the app.',
+    'Ghép vệt sao':
+        'Star trails',
+    'Vệt sao':
+        'Trails',
+    'Độ sáng vệt':
+        'Trail brightness',
+    'Vệt mờ':
+        'Faint trails',
+    'Kéo trái: chỉ còn vệt của các sao sáng, trời thoáng hơn':
+        'Left: only the trails of bright stars stay, for a calmer sky',
+    'Độ bão hoà vệt':
+        'Trail saturation',
+    'Màu thật của từng ngôi sao: lam, trắng, vàng, cam':
+        'The real color of each star: blue, white, yellow, orange',
+    'Đuôi sao chổi':
+        'Comet tail',
+    'Phải: vệt mờ ở đầu, sáng dần về cuối · Trái: ngược lại':
+        'Right: faint at the start, brighter to the end · Left: the other way round',
+    'Thon hai đầu':
+        'Tapered ends',
+    'Vệt mờ dần ở cả hai đầu':
+        'Trails fade out at both ends',
+    'Nét đứt':
+        'Dashed',
+    'Chia mỗi vệt thành nhiều nét ngắn':
+        'Breaks each trail into short strokes',
+    'Sao ở cuối vệt':
+        'Star at the end',
+    'Ngôi sao sáng rõ ở cuối, vệt phía sau dịu đi':
+        'A clear star at the end, with a softer trail behind it',
+    'Chỉ nền trời phía sau, vệt sao giữ nguyên':
+        'Only the sky behind; the trails stay as they are',
+    'Độ bão hoà nền trời':
+        'Sky saturation',
+    'Trái hết: nền trời xám':
+        'Far left: a gray sky',
+    'Độ bão hoà mặt đất':
+        'Land saturation',
+    'Trái hết: mặt đất đen trắng':
+        'Far left: black-and-white land',
+    'Giữ ánh đèn rọi':
+        'Keep light painting',
+    'Đèn, đèn xe hay người được rọi sáng chỉ có trong vài tấm. Kéo phải để giữ lại':
+        'Lamps, car lights or a lit person are only in a few frames. Move right to keep them',
+    'Liền mạch':
+        'Continuous',
+    'Vệt sáng đều từ đầu tới cuối.':
+        'Even brightness from start to end.',
+    'Sao chổi':
+        'Comet',
+    'Đuôi mờ, sáng dần về phía cuối vệt.':
+        'A faint tail that gets brighter towards the end.',
+    'Sáng ở giữa, tan dần ở hai đầu.':
+        'Bright in the middle, fading out at both ends.',
+    'Sao kéo đuôi':
+        'Star with a tail',
+    'Ngôi sao rõ ở cuối, kéo theo một vệt dịu.':
+        'A clear star at the end with a soft trail behind it.',
+    'Mỗi vệt là một chuỗi nét ngắn.':
+        'Each trail is a row of short strokes.',
+    'Cân trắng':
+        'White balance',
+    'Nhiệt độ màu trời':
+        'Sky temperature',
+    'Nền trời và vệt sao. Trái: xanh lạnh · Phải: vàng ấm':
+        'Sky and trails. Left: cool blue · Right: warm yellow',
+    'Lục – hồng trời':
+        'Sky tint',
+    'Nền trời và vệt sao. Trái: ngả lục · Phải: ngả hồng':
+        'Sky and trails. Left: greener · Right: pinker',
+    'Nhiệt độ màu đất':
+        'Ground temperature',
+    'Mức 0 là màu máy ảnh đã ghi. Trái: xanh lạnh · Phải: vàng ấm':
+        '0 is the colour the camera recorded. Left: cool blue · Right: warm yellow',
+    'Lục – hồng đất':
+        'Ground tint',
+    'Mức 0 là màu máy ảnh đã ghi. Trái: ngả lục · Phải: ngả hồng':
+        '0 is the colour the camera recorded. Left: greener · Right: pinker',
+    'Xoáy':
+        'Swirl',
+    'Bẻ vệt thành đường xoắn ốc. Phải: toả ra ngoài · Trái: cuộn vào trong':
+        'Bends the trails into spirals. Right: running outwards · Left: inwards',
+    'Vệt cuộn thành xoắn ốc quanh tâm quay của trời. Đây là hiệu ứng, không phải đường đi thật của sao.':
+        'Trails wind into spirals around the point the sky turns about. An effect, not the real path of the stars.',
+    'Tối giản':
+        'Minimal',
+    'Chỉ giữ vệt của các sao sáng.':
+        'Only the trails of bright stars.',
+    'Nhiều ảnh chụp liên tục, máy đứng yên một hướng. App nối đường đi của các ngôi sao thành vệt dài.':
+        'Many frames shot in a row with the camera fixed. The app joins the paths of the stars into long trails.',
+    'Nối các ảnh Light theo giờ chụp, càng nhiều ảnh vệt càng dài. Dark và flat có thì dùng, không bắt buộc.':
+        'Joins the Light frames in the order they were taken; more frames make longer trails. Darks and flats are used if present, but not required.',
+    'Xoá vệt vệ tinh, máy bay':
+        'Remove satellite and aircraft trails',
+    'Vệt sao cần ít nhất 5 ảnh chụp liên tục.':
+        'Star trails need at least 5 frames shot in a row.',
+    'Thông tin của chuỗi ảnh. Vạch cam là ranh giới trời và đất: vệt sao chỉ nằm phía trên vạch.':
+        'Facts about the series. The orange line is the border between sky and land: trails lie above it only.',
+    'Chưa ghép vệt sao. Bấm "Chạy tất cả" trước.':
+        'The star trails are not made yet. Click "Run all" first.',
+    'Chưa có ảnh vệt sao':
+        'No star trail image yet',
+    '{n} ảnh trong {m:.0f} phút: vệt dài khoảng {d:.0f}°.':
+        '{n} frames in {m:.0f} minutes: trails about {d:.0f}° long.',
+    'Máy nghỉ khoảng {s:.1f} giây giữa hai ảnh.':
+        'The camera paused about {s:.1f} s between frames.',
+    'Nghỉ lâu như vậy vệt có thể bị đứt: lần sau tắt khử nhiễu phơi sáng lâu trong máy.':
+        'Such long pauses can break the trails: next time turn off long-exposure noise reduction in the camera.',
+    'Có {n} chỗ máy ngừng chụp lâu hơn, vệt hở ở đó.':
+        'The camera stopped for longer in {n} places; the trails have gaps there.',
+    'Đã xoá {n} vệt vệ tinh, máy bay.':
+        '{n} satellite or aircraft trails removed.',
+    'Vệt sao đã ghép, chưa chỉnh màu':
+        'Star trails joined, colors not adjusted yet',
+    'Kiểu vệt':
+        'Trail style',
+    'Tự chỉnh':
+        'Custom',
+    'Các thanh Vệt sao đang ở mức riêng của bạn.':
+        'The Trails sliders are at your own settings.',
+    'Dự án vệt sao đã cân màu theo sao lúc ghép; màu chỉnh ở trang Hoàn thiện.':
+        'This star trail project was color-balanced on the stars while joining; adjust color on the Finish page.',
+    'Chuỗi ảnh':
+        'Series',
+    'App tách các đoạn chụp liên tục: giữa hai đoạn có thể máy đã xoay hướng khác, ghép chung sẽ hỏng.':
+        'The app separates the runs shot without a break: the camera may have been turned between two runs, and joining them would spoil the trails.',
+    '{n} ảnh · {a} đến {b} · {s:g} giây':
+        '{n} frames · {a} to {b} · {s:g} s',
+    'Tất cả {n} ảnh Light':
+        'All {n} Light frames',
+    'Mặc định (1600 px)':
+        'Default (1600 px)',
+    'Cỡ gốc':
+        'Original size',
+    'Cỡ JPG web:':
+        'Web JPG size:',
+    'Cỡ cạnh dài JPG web':
+        'Web JPG long edge',
+    'Cạnh dài tối đa của bản JPG web. Mặc định giữ đúng 1600 px như trước.':
+        'Maximum long edge of the web JPG. Default keeps 1600 px width as before.',
+    'Định dạng':
+        'Formats',
+    'Giữ đủ 16-bit màu để chỉnh tiếp trong Photoshop, Lightroom':
+        'Keeps full 16-bit color for further editing in Photoshop or Lightroom',
+    'JPG gốc':
+        'Full JPG',
+    'Độ phân giải đầy đủ, dùng chất lượng JPG ở trên':
+        'Full resolution, using the JPG quality above',
+    'JPG web':
+        'Web JPG',
+    'Bản nhẹ để xem nhanh và chia sẻ, theo cỡ cạnh dài đã chọn':
+        'Smaller file for quick viewing and sharing, at the chosen long edge',
+    'Thư mục lưu':
+        'Save folder',
+    'Chọn thư mục…':
+        'Choose folder…',
+    'Chọn thư mục xuất ảnh':
+        'Choose export folder',
+    'Chọn ít nhất một định dạng để xuất.':
+        'Select at least one format to export.',
+    'Ước tính dung lượng sẽ hiện sau khi hoàn thiện ảnh.':
+        'Estimated size appears after the image is finished.',
+    'Ước tính: khoảng {p0} ({n} tệp)':
+        'Estimate: about {p0} ({n} files)',
+    'Pano Ngân Hà':
+        'Milky Way panorama',
+    'Dải Ngân Hà':
+        'Milky Way',
+    'đang đo…':
+        'measuring…',
+    'Thu gọn / mở rộng thanh bước':
+        'Collapse / expand step rail',
+    'Hoàn tất trong {p0}':
+        'Finished in {p0}',
+    'Xong bước trong {p0}':
+        'Step done in {p0}',
+    'Bỏ qua (đã có): {p0}':
+        'Skipped (cached): {p0}',
+    'Bắt đầu chạy {name} ({n} bước)':
+        'Starting {name} ({n} steps)',
+    'Trời':
+        'Sky',
+    'Nhóm':
+        'Group',
+    'Các thanh của nhóm: {gname}':
+        'Sliders for: {gname}',
+    'Nhóm {gname}':
+        '{gname} group',
+}
+
+ENGINE = {
+    'card đồ hoạ': 'graphics card',
+    'đã đo, chạy bằng {p0}': 'measured, runs on the {p0}',
+    '   tự dò vị trí: chỉ thấy {p0} sao, không đủ': '   blind solve: only {p0} stars found, not enough',
+    '   tự dò vị trí: ': '   blind solve: ',
+    'tiêu cự / kích thước pixel đã cho không khớp hình sao, ':
+        'the given focal length / pixel size does not fit the star pattern, ',
+    'chưa biết tiêu cự, ': 'focal length unknown, ',
+    'thử lần lượt các cỡ khung': 'trying one field size after another',
+    ' quanh đối tượng đã nhập': ' around the given object',
+    ' trên cả bầu trời': ' over the whole sky',
+    '   tự dò vị trí trong {p0:.0f} giây: ': '   blind solve in {p0:.0f} s: ',
+    'RA {p0:.2f}°, Dec {p1:+.2f}° ({p2}/{p3} sao sáng khớp, khung rộng {p4:.1f}°)':
+        'RA {p0:.2f}°, Dec {p1:+.2f}° ({p2}/{p3} bright stars match, field {p4:.1f}° wide)',
+    'không tìm ra (thấy {p0} sao tròn, {p1} đốm sáng)': 'not found ({p0} round stars, {p1} bright spots seen)',
+    'Light (ảnh chính)': 'Light (main frames)',
+    'Bỏ qua': 'Skip',
+    '   ảnh chụp {p0}: đã xoay cho đứng như lúc cầm máy': '   picture taken {p0}: turned the way the camera was held',
+    'dọc': 'upright',
+    'ngược': 'upside down',
+    '   ảnh đã được chuyển màu sẵn (có hồ sơ màu): giữ nguyên màu':
+        '   the picture already has converted colors (it has a color profile): colors kept',
+    '   màu thật: áp ma trận màu của ': '   true colors: applying the color matrix of ',
+    'máy ảnh': 'the camera',
+    '   màu thật: không rõ máy nào chụp, dùng ma trận màu trung bình của nhiều máy':
+        '   true colors: camera unknown, using an average color matrix of many cameras',
+    'Không tạo được thư mục {folder}: {p1}': 'Could not create the folder {folder}: {p1}',
+    'Ổ đĩa không đủ chỗ: cần {p0}, đang trống {p1}. Dọn bớt rồi tải tiếp, phần đã tải vẫn giữ.':
+        'Not enough disk space: {p0} needed, {p1} free. Free some space and continue; what was downloaded is kept.',
+    'Tệp trên máy chủ khác với tệp app đang chờ. Cần bản app mới hơn.':
+        'The file on the server differs from the one the app expects. A newer version of the app is needed.',
+    'Máy chủ không cho tải tệp này (mã {p0}). Thử lại sau.': 'The server refused the download (code {p0}). Try again later.',
+    'mã {p0}': 'code {p0}',
+    'Ổ đĩa đầy. Dọn bớt rồi tải tiếp, phần đã tải vẫn giữ.':
+        'The disk is full. Free some space and continue; what was downloaded is kept.',
+    'Mất kết nối tới máy chủ ({last}). Kiểm tra mạng rồi bấm tải tiếp, phần đã tải vẫn giữ.':
+        'Lost the connection to the server ({last}). Check the network and click continue; what was downloaded is kept.',
+    'Tệp tải về bị hỏng nên app đã bỏ đi. Bấm tải lại.':
+        'The downloaded file was damaged, so the app removed it. Click download again.',
+    'Ổ đĩa đầy khi giải nén. Dọn bớt rồi tải tiếp, phần đã tải vẫn giữ.':
+        'The disk filled up while unpacking. Free some space and continue; what was downloaded is kept.',
+    'không thấy phần trời nào đủ rộng trong ảnh': 'no large enough part of sky was found in the image',
+    '   mức: trời x{f_sky:.2f}, dải x{f_band:.2f}, sao x{f_star:.2f}; {p3}':
+        '   levels: sky x{f_sky:.2f}, band x{f_band:.2f}, stars x{f_star:.2f}; {p3}',
+    'không định vị được, tìm dải theo độ sáng': 'could not be located, looking for the band by brightness',
+    'theo định vị sao': 'from the plate solve',
+    '   {p0} hướng chụp khác nhau: định vị từng hướng': '   {p0} different directions: locating each one',
+    '   mosaic {W}x{H} px quá lớn cho các bước sau: thu còn {p2:.0f}x{p3:.0f} px':
+        '   mosaic {W}x{H} px is too large for the next steps: reduced to {p2:.0f}x{p3:.0f} px',
+    '   mosaic {W}x{H} px, {scale:.2f}"/px, màu và độ sáng theo {p3}':
+        '   mosaic {W}x{H} px, {scale:.2f}"/px, color and brightness follow {p3}',
+    'chỉnh vị trí theo {p0} sao Gaia, sai số {p1:.2f} còn {p2:.2f} px':
+        'position refined with {p0} Gaia stars, error {p1:.2f} down to {p2:.2f} px',
+    'không đủ sao Gaia để chỉnh thêm vị trí': 'not enough Gaia stars to refine the position',
+    '   ! {name}: phần chồng quá nhỏ, bỏ ra ngoài': '   ! {name}: the overlap is too small, left out',
+    '   {name}: chồng {p1:.0f} %, sao lệch {p2:.2f} px ({p3} sao), hệ số màu {p4}':
+        '   {name}: overlap {p1:.0f} %, stars differ by {p2:.2f} px ({p3} stars), color factors {p4}',
+    '   cân nền {p0} ảnh cùng lúc: chỗ chồng còn lệch {p1:.2f} lần nhiễu':
+        '   background of {p0} images leveled together: overlaps still differ by {p1:.2f} times the noise',
+    '   cắt viền trống: còn {p0}x{p1} px, giữ {p2:.0f} % vùng trời đã chụp':
+        '   empty edges cropped: {p0}x{p1} px left, keeping {p2:.0f} % of the captured sky',
+    '   mức trời {s0:.4f}; {p1}; khí hydro (Ha) phủ {p2:.3f} % bầu trời':
+        '   sky level {s0:.4f}; {p1}; hydrogen gas (Ha) covers {p2:.3f} % of the sky',
+    'dải Ngân Hà theo định vị sao': 'Milky Way from the plate solve',
+    'dải Ngân Hà theo độ sáng': 'Milky Way by brightness',
+    'không đọc được {path}': 'could not read {path}',
+    '   tối góc của ống kính: góc ảnh còn {p0:.0f} % độ sáng; các tấm lệch nhau {p1:.0f} %, sau khi cân còn {p2:.1f} %':
+        '   lens vignetting: corners at {p0:.0f} % brightness; frames differ by {p1:.0f} %, {p2:.1f} % after leveling',
+    '   ! quá ít sao để cân trắng: giữ màu gốc của máy': "   ! too few stars for white balance: keeping the camera's colors",
+    '   cân trắng theo {p0} sao: R x{p1:.2f}, B x{p2:.2f}': '   white balance from {p0} stars: R x{p1:.2f}, B x{p2:.2f}',
+    '   ống kính chung cho cả bộ: tâm quang học lệch ({p0:+.0f}, {p1:+.0f}) điểm ảnh; sao còn lệch {p2:.2f} điểm ảnh, 95 % dưới {p3:.2f}':
+        '   one lens model for the whole set: optical center off by ({p0:+.0f}, {p1:+.0f}) pixels; stars still differ by {p2:.2f} pixels, 95 % under {p3:.2f}',
+    'không định vị được sao trong bộ ảnh pano này: cần ít nhất hai tấm có trời sao rõ':
+        'the stars in this panorama set could not be located: at least two frames with a clear starry sky are needed',
+    '   {p0}/{p1} tấm tự định vị được; {n_sweeps} lượt xoay': '   {p0}/{p1} frames located on their own; {n_sweeps} sweeps',
+    '   {p0}: định vị theo tấm bên cạnh, {p1} sao': '   {p0}: located from the neighboring frame, {p1} stars',
+    '   {p0}: ! không định vị được, bỏ tấm này': '   {p0}: ! could not be located, frame left out',
+    '   lượt {p0}: trục xoay Dec {p1:+.1f}°': '   sweep {p0}: rotation axis Dec {p1:+.1f}°',
+    'không thấy bước xoay nào giữa các tấm: đây có phải bộ ảnh pano không?':
+        'no turning between the frames was found: is this a panorama set?',
+    'không có phần ảnh nào nằm trong khung đã chọn': 'no part of the image lies in the chosen frame',
+    '!! Dự án này đang chạy ở cửa sổ khác. Chờ nó xong rồi chạy lại.':
+        '!! This project is running in another window. Wait for it to finish, then run again.',
+    '   ảnh đã ghép -> {f}': '   combined image -> {f}',
+    '   ! chưa xuất ảnh đã ghép: {p0}': '   ! combined image not exported: {p0}',
+    'Thư mục này không có file FITS đã stack. Chọn thẳng file ảnh.':
+        'This folder has no stacked FITS file. Choose the image file itself.',
+    '{p0}: chỉ mở được ảnh FITS, TIFF hoặc RAW máy ảnh.': '{p0}: only FITS, TIFF or camera RAW images can be opened.',
+    '{p0}: không đọc được ảnh trong file này.': '{p0}: the image in this file could not be read.',
+    'dự án này mở từ một ảnh có sẵn, không có bước ghép':
+        'this project was opened from an existing image, it has no combining step',
+    'chưa có ảnh ghép, hoặc tệp trung gian đã bị xoá': 'there is no combined image yet, or the intermediate file was deleted',
+    'ổ đĩa còn ít chỗ (cần khoảng {p0:.1f} GB)': 'not enough disk space (about {p0:.1f} GB needed)',
+    '{p0}: chỉ mở được FITS, TIFF hoặc RAW máy ảnh': '{p0}: only FITS, TIFF or camera RAW can be opened',
+    '   ! stack đất {p0}x{p1} lệch cỡ stack {W}x{H}: bỏ qua':
+        '   ! land stack {p0}x{p1} differs in size from the stack {W}x{H}: skipped',
+    '   ! không định vị được sao: {e}': '   ! the stars could not be located: {e}',
+    '   app vẫn chạy tiếp: bước cân màu sẽ dựa vào các sao trong ảnh, không cần vị trí':
+        '   the app carries on: color calibration will use the stars in the image, no position needed',
+    '   ! không định vị được quanh toạ độ đã cho (tên đối tượng có thể không đúng): app tự dò':
+        '   ! not found around the given position (the object name may be wrong): the app searches by itself',
+    '   ảnh không ghi tiêu cự hoặc kích thước pixel: app tự dò theo hình sao':
+        '   the image has no focal length or pixel size: the app works them out from the star pattern',
+    '   ảnh không ghi toạ độ và chưa có tên đối tượng: app tự dò vị trí trên trời':
+        '   the image has no coordinates and no object name was given: the app searches the sky by itself',
+    'app không tự dò ra ảnh chụp vùng trời nào: ảnh có thể quá ít sao, hoặc sao bị kéo vệt dài':
+        'the app could not find which part of the sky this is: the image may have too few stars, or the stars are trailed',
+    '   ! ảnh không chụp {p0}: tâm ảnh cách đó {off:.0f}°. App dùng vị trí dò được':
+        '   ! the image does not show {p0}: its center is {off:.0f}° away. The app uses the position it found',
+    'toạ độ đã cho': 'the given position',
+    '   ! Siril đặt tâm ảnh lệch {off:.1f}° so với hình sao: bỏ kết quả đó':
+        '   ! Siril placed the image center {off:.1f}° off the star pattern: result dropped',
+    'Siril không định vị được ảnh này': 'Siril could not locate this image',
+    '   Siril không định vị được: app ghi toạ độ tự đo ({p0} sao, sai số {p1:.1f} px)':
+        '   Siril could not locate it: the app writes the coordinates it measured itself ({p0} stars, error {p1:.1f} px)',
+    '   tiêu cự theo hình sao: {p0:g} mm': '   focal length from the star pattern: {p0:g} mm',
+    ' (quy về cảm biến full-frame)': ' (as on a full-frame sensor)',
+    'máy này chưa có danh mục sao Gaia. Tải ở trang Dự án của app rồi định vị lại':
+        "this computer has no Gaia star catalog yet. Download it on the app's Project page, then solve again",
+    '   ! tự dò vị trí: {e}': '   ! blind solve: {e}',
+    'cần toạ độ hoặc tên đối tượng (vd. M42) để định vị sao: nhập ở trang Nhập ảnh hoặc tham số "target"':
+        'coordinates or an object name (e.g. M42) are needed for plate solving: enter it on the Import page or as the parameter "target"',
+    '   ảnh chưa định vị được: cân màu theo các sao trong ảnh, không dùng danh mục':
+        '   the image is not located yet: calibrating color from the stars in the image, without a catalog',
+    '   ! máy chưa có dữ liệu phổ sao (SPCC) cho vùng trời này: cân màu bằng màu sao (PCC)':
+        '   ! no star spectra (SPCC) on this computer for this part of the sky: calibrating with star colors (PCC)',
+    '   ! cân màu theo phổ sao (SPCC) không chạy được, thử màu sao (PCC): {e}':
+        '   ! calibration from star spectra (SPCC) could not run, trying star colors (PCC): {e}',
+    '   ! cân màu theo danh mục không chạy được: {e}': '   ! calibration from a catalog could not run: {e}',
+    '   app cân màu theo các sao trong ảnh': '   the app calibrates color from the stars in the image',
+    'tách sao': 'star removal',
+    '   khử nhiễu {p0:.1f} s; nhiễu theo cỡ (độ sáng): ': '   denoised in {p0:.1f} s; noise by size (brightness): ',
+    '   làm nét: quá ít sao để đo, bỏ qua': '   sharpening: too few stars to measure, skipped',
+    '   làm nét {p0:.1f} s; cỡ sao đo được {p1:.1f} đến {p2:.1f} px, {p3} ô': '   sharpened in {p0:.1f} s; stars measure {p1:.1f} to {p2:.1f} px, {p3} blocks',
+    '   làm nét tinh vân {p0:.1f} s': '   nebula sharpened in {p0:.1f} s',
+    '   ! dự án cũ: khử nhiễu, làm nét, tách sao nay làm bằng cách của Astro Studio, ảnh sẽ khác bản trước đôi chút':
+        '   ! older project: denoising, sharpening and star removal are now done the Astro Studio way, the image will differ slightly from before',
+    '   xem {p0} ảnh chụp mấy ô trời': '   checking how many fields of sky {p0} frames show',
+    '   ! {p0} ảnh chụp vùng trời khác, không chạm mosaic ({p1}…): bỏ qua':
+        '   ! {p0} frames show another part of the sky, not touching the mosaic ({p1}…): skipped',
+    '   ! {p0} ảnh ít sao, không rõ thuộc ô nào: bỏ qua ({p1}{p2})':
+        '   ! {p0} frames with few stars, unclear which field they belong to: skipped ({p1}{p2})',
+    '   mọi ảnh chụp cùng một ô trời: stack như thường': '   all frames show the same field: stacking as usual',
+    '   {p0} ô: ': '   {p0} fields: ',
+    ' ảnh': ' frames',
+    '   -- ô {j}/{p1}: {p2} ảnh': '   -- field {j}/{p1}: {p2} frames',
+    ' mẻ {i}': ' batch {i}',
+    'Ô {j}': 'Field {j}',
+    'không thấy ảnh light nào': 'no light frames found',
+    'mọi ảnh light đều bị bỏ: giữ lại ít nhất một ảnh': 'all light frames are left out: keep at least one',
+    '   bỏ {p0} ảnh theo lựa chọn, còn {p1}': '   {p0} frames left out as chosen, {p1} remain',
+    '   ! {p0} ảnh có ánh sáng lạ, nên xem ở trang Kiểm tra khung: {p1}{p2}':
+        '   ! {p0} frames have unusual light in them, see the Check frames page: {p1}{p2}',
+    'không tạo được master {kind}': 'could not create the master {kind}',
+    '   ! không tách được đất trước khi căn sao': '   ! the land could not be separated before star alignment',
+    '   đất che {p0:.0f} % khung khi đo phép căn sao (đèn dưới đất không bị tưởng là sao)':
+        '   land covers {p0:.0f} % of the frame while star alignment is measured (so lamps on the ground are not taken for stars)',
+    '   ! mẻ {j}: chỉ canh sao được {got}/{p2} ảnh': '   ! batch {j}: only {got}/{p2} frames could be aligned',
+    'mẻ {j} chỉ canh sao được {p1}/{p2} ảnh. Dọn thêm chỗ trống trên ổ đĩa để ghép một mẻ, hoặc bỏ bớt ảnh mây, ảnh rung':
+        'batch {j}: only {p1}/{p2} frames could be aligned. Free more disk space so everything fits in one batch, or leave out cloudy and shaken frames',
+    'định vị dải Ngân Hà': 'locating the Milky Way',
+    '   định vị được theo {p0} sao, góc nhìn ngang {p1:.0f}°': '   located with {p0} stars, horizontal field of view {p1:.0f}°',
+    '   ! quá ít trời để gỡ tối góc: bỏ qua': '   ! too little sky to remove vignetting: skipped',
+    '   gỡ tối góc và ô nhiễm: góc trên còn {p0:.0f} % sáng so với giữa':
+        "   vignetting and light pollution removed: upper corners at {p0:.0f} % of the center's brightness",
+    'ảnh đen trắng: kiểu Dải Ngân Hà cần ảnh màu': 'black and white image: the Milky Way type needs a color image',
+    '   ! stack đất {p0}x{p1} lệch cỡ ảnh: bỏ qua': '   ! land stack {p0}x{p1} differs in size from the image: skipped',
+    '   cắt viền stack: trên {t}, dưới {b}, trái {l}, phải {r} điểm ảnh':
+        '   stack edges cropped: top {t}, bottom {b}, left {l}, right {r} pixels',
+    '   ! không định vị được ({p0} sao): app tìm dải Ngân Hà theo độ sáng':
+        '   ! could not be located ({p0} stars): the app finds the Milky Way by brightness',
+    'tìm đường chân trời': 'finding the horizon',
+    '   đất lấy từ stack không căn sao (máy đứng yên): núi và cây giữ nét':
+        '   land taken from the stack without star alignment (camera standing still): mountains and trees stay sharp',
+    '   đất chiếm {p0:.0f} % ảnh; mép rõ ở {p1:.0f} % bề ngang':
+        '   land takes up {p0:.0f} % of the image; clear edge over {p1:.0f} % of the width',
+    '   đèn cháy đưa về trắng ấm: {p0:.2f} % ảnh': '   blown-out lamps turned warm white: {p0:.2f} % of the image',
+    'ảnh {p0}x{p1}, ảnh không sao và mặt nạ trời lệch cỡ': 'image {p0}x{p1}, starless image and sky mask differ in size',
+    'ổ đĩa còn {p0:.1f} GB trống, bước ghép pano cần khoảng {p1:.1f} GB':
+        '{p0:.1f} GB free on the disk, stitching the panorama needs about {p1:.1f} GB',
+    'Siril chỉ đọc được {p0}/{p1} file RAW': 'Siril could read only {p0}/{p1} RAW files',
+    '{p0} khác cỡ ảnh với các tấm còn lại': '{p0} differs in size from the other frames',
+    'đọc RAW {p0}/{p1}': 'reading RAW {p0}/{p1}',
+    '   {p0} điểm nóng của cảm biến được xoá': '   {p0} hot pixels of the sensor removed',
+    'pano cần ít nhất 3 tấm': 'a panorama needs at least 3 frames',
+    'pano hiện chỉ nhận file RAW của máy ảnh': 'panoramas currently accept camera RAW files only',
+    'file RAW không ghi tiêu cự: đặt tham số "focal" (mm) cho bước ghép pano':
+        'the RAW file has no focal length: set the parameter "focal" (mm) of the stitching step',
+    '   ! không biết mức đen của {p0}: tối góc có thể cân chưa hết':
+        '   ! black level of {p0} unknown: vignetting may not be fully leveled',
+    'máy này': 'this camera',
+    '   {cam}: {p1} tấm, mức đen {black:g}': '   {cam}: {p1} frames, black level {black:g}',
+    'định vị sao {k}/{n}': 'locating stars {k}/{n}',
+    'cần ít nhất hai tấm phơi ngắn có sao để làm lớp trời':
+        'at least two short exposures with stars are needed for the sky layer',
+    '   {n_long} tấm phơi dài hơn: chỉ dùng cho mặt đất, vì sao trong đó đã thành vệt':
+        '   {n_long} longer exposures: used for the land only, their stars are trailed',
+    '   ! trục xoay các lượt lệch nhau {p0:.0f}°: chân trời chỉ là ước lượng, chỉnh bằng "Nghiêng chân trời" và "Cong chân trời" ở trang Kiểm tra khung nếu cần':
+        '   ! rotation axes of the sweeps differ by {p0:.0f}°: the horizon is only an estimate, adjust "Tilt horizon" and "Curve horizon" on the Check frames page if needed',
+    'trời + đất': 'sky + land',
+    '   khung {p0}×{p1} ({p2:.0f} MP), {p3:.0f}° × {p4:.0f}°, {p5:.1f}′ mỗi điểm ảnh':
+        '   frame {p0}×{p1} ({p2:.0f} MP), {p3:.0f}° × {p4:.0f}°, {p5:.1f}′ per pixel',
+    'ghép tấm {k}/{n}': 'joining frame {k}/{n}',
+    '   {p0}, khung {p1}×{p2} ({p3:.0f} MP), {p4:.1f}′ mỗi điểm ảnh ở giữa':
+        '   {p0}, frame {p1}×{p2} ({p3:.0f} MP), {p4:.1f}′ per pixel in the middle',
+    '   màu thật: áp ma trận màu của máy ảnh': "   true colors: applying the camera's color matrix",
+    '   san nền trời: bớt loang màu và chênh sáng giữa các vùng trời':
+        '   flattening the sky: evening out color blotches and brightness differences',
+    'giữ hình dạng': 'keep shapes',
+    'mắt cá mềm': 'soft fisheye',
+    'toàn bầu trời': 'full sky',
+    'trải phẳng': 'flat',
+    'pano_finish cần kết quả của bước ghép pano': 'pano_finish needs the result of the stitching step',
+    'ảnh {p0}x{p1} và mặt nạ trời {p2}x{p3} lệch cỡ': 'image {p0}x{p1} and sky mask {p2}x{p3} differ in size',
+    '   ! {name}: không định vị được nên không ghép vào ({p1})':
+        '   ! {name}: could not be located, so it is not combined ({p1})',
+    '   ! {name}: không có toạ độ sao nên không ghép vào': '   ! {name}: no star coordinates, so it is not combined',
+    'không định vị sao được cho ảnh nào: thiếu toạ độ, tiêu cự hoặc cỡ pixel':
+        'no image could be located: coordinates, focal length or pixel size are missing',
+    '   ! không định vị được ô nào nên không ghép được mosaic: dùng ô có nhiều ảnh nhất':
+        '   ! no field could be located, so no mosaic can be made: using the field with the most frames',
+    '   các ảnh chụp cùng một vùng trời: gộp theo ảnh mốc':
+        '   the images show the same part of the sky: combined on the reference image',
+    '   ! {p0}: vùng trời không chạm các ô còn lại nên không ghép vào':
+        '   ! {p0}: does not touch the other fields, so it is not joined',
+    '   mosaic: {p0} ô từ {p1} ảnh stack': '   mosaic: {p0} fields from {p1} stacks',
+    'không định vị sao được cho {p0}: thiếu toạ độ, tiêu cự hoặc cỡ pixel':
+        '{p0} could not be located: coordinates, focal length or pixel size are missing',
+    'khung ghép quá lớn ({W}x{H} px): chọn tỉ lệ pixel thô hơn':
+        'the combined frame is too large ({W}x{H} px): choose a coarser pixel scale',
+    '   cân màu theo {p0} sao trong ảnh: R {p1:.3f}, G {p2:.3f}, B {p3:.3f}':
+        '   color from {p0} stars in the image: R {p1:.3f}, G {p2:.3f}, B {p3:.3f}',
+    '   ! chỉ có {p0} sao đo được màu: chỉ cân nền trời về xám':
+        '   ! only {p0} stars with a measurable color: only the sky background is balanced to gray',
+    '{label}, ước tính': '{label}, estimated',
+    '{p0} ghép tấm {k}/{n}': '{p0} joining frame {k}/{n}',
+    'làm nét': 'sharpening',
+    'khử nhiễu': 'denoising',
+    'ghép vệt sao cần ít nhất 5 tấm chụp liên tục':
+        'star trails need at least 5 frames shot in a row',
+    'ghép vệt sao hiện chỉ nhận file RAW của máy ảnh':
+        'star trails take camera RAW files only for now',
+    '   {cam}: {n} tấm trong {minutes:.0f} phút, vệt dài khoảng {p3:.1f}°; máy nghỉ khoảng {pause:.1f} giây giữa hai tấm':
+        '   {cam}: {n} frames in {minutes:.0f} minutes, trails about {p3:.1f}° long; the camera paused about {pause:.1f} s between frames',
+    '   ! máy nghỉ lâu giữa hai tấm nên vệt có thể bị đứt: lần sau tắt khử nhiễu phơi sáng lâu trong máy':
+        '   ! long pauses between frames can break the trails: next time turn off long-exposure noise reduction in the camera',
+    '   ! {p0} chỗ máy ngừng chụp lâu hơn (lâu nhất {p1:.0f} giây): vệt có khoảng hở ở đó':
+        '   ! the camera stopped for longer in {p0} places (at most {p1:.0f} s): the trails have gaps there',
+    '   ! các tấm có thời gian phơi khác nhau: vệt có thể sáng tối không đều':
+        '   ! the frames have different exposure times: trails may vary in brightness',
+    'ghép vệt sao {seen}/{n}':
+        'joining star trails {seen}/{n}',
+    'nối vệt sao':
+        'closing the trails',
+    'ghi ảnh':
+        'writing images',
+    '   xoá {p0} vệt máy bay, vệ tinh ở {p1} tấm':
+        '   removed {p0} aircraft or satellite trails in {p1} frames',
+    '   {p0} điểm nóng, điểm chết của cảm biến được xoá':
+        '   removed {p0} hot or dead pixels of the sensor',
+    '   ! quá ít sao để tìm đường chân trời: coi cả ảnh là trời':
+        '   ! too few stars to find the skyline: the whole picture counts as sky',
+    '   {p0} sao đang di chuyển, nhanh nhất {speed:.1f} điểm ảnh mỗi tấm':
+        '   {p0} moving stars, the fastest {speed:.1f} pixels per frame',
+    '   đất chiếm {p0:.0f} % ảnh':
+        '   land takes {p0:.0f} % of the picture',
+    '   ! ảnh được xếp loại flat trông như ảnh chụp cảnh: không dùng':
+        '   ! the frames marked as flats look like pictures of a scene: not used',
+    '   mặt đất: không đọc được màu máy ảnh, dùng chung cân trắng với trời':
+        "   land: the camera's colours could not be read, same white balance as the sky",
+    '   cân trắng mặt đất theo màu máy ảnh: R x{p0:.2f}, G x{p1:.2f}, B x{p2:.2f}':
+        "   land white balance from the camera's colours: R x{p0:.2f}, G x{p1:.2f}, B x{p2:.2f}",
+    '   ít sao quá, không đo được độ lệch màu của ống kính':
+        '   too few stars to measure the colour offset of the lens',
+    '   ống kính vẽ lệch màu: đỏ {p0:.2f}, lam {p1:.2f} điểm ảnh so với lục ({p2} sao)':
+        '   the lens shifts colours: red {p0:.2f}, blue {p1:.2f} pixels from green ({p2} stars)',
+    '   màu nền trời: đỏ/lục từ {p0:.2f} đến {p1:.2f} qua khung hình, đưa về xám đều':
+        '   sky colour: red/green from {p0:.2f} to {p1:.2f} across the frame, evened to grey',
+    '; không cần chỉnh':
+        '; no correction needed',
+    '{n} sao, lệch {s:.2f}':
+        '{n} stars, off by {s:.2f}',
+    'không khớp':
+        'no match',
+    '   ! chỉ {p0}/{p1} ảnh khớp sao theo cách bù méo ống kính: dùng cách căn thường':
+        '   ! only {p0}/{p1} frames matched with lens distortion corrected: using the usual alignment',
+    '   căn sao có bù méo ống kính: {p0}/{p1} ảnh khớp; ':
+        '   stars aligned with lens distortion corrected: {p0}/{p1} frames matched; ',
+    '   xoá {p0} điểm nóng đứng yên trên nền trời':
+        '   removed {p0} hot pixels standing still in the sky',
+    'bỏ {p0}':
+        'left out {p0}',
+    'ảnh đầu {p0} điểm ảnh, ảnh cuối {p1}':
+        'first frame {p0} pixels, last frame {p1}',
+    'mẻ {j} có quá ít ảnh khớp sao. Bỏ bớt ảnh mây, ảnh rung rồi chạy lại':
+        'part {j} has too few frames whose stars match. Leave out cloudy or shaken frames and run again',
+    '   dựng lại ảnh mặt đất từ {p0} ảnh khớp sao':
+        '   land stacked again from the {p0} frames whose stars match',
+    '   ! không thấy thư mục hiệu chuẩn {calib}: chạy không dùng dark, flat, bias':
+        '   ! calibration folder {calib} not found: running without darks, flats and bias',
+    '   ! không có thư mục hiệu chuẩn (CALI_FRAME): chạy không dùng dark, flat, bias':
+        '   ! no calibration folder (CALI_FRAME): running without darks, flats and bias',
+    '   ! thiếu ảnh bias trong CALI_FRAME: bỏ qua bias':
+        '   ! no bias frame in CALI_FRAME: going on without bias',
+    '   ! thiếu ảnh bias: dùng flat ir_{ir} chưa trừ bias':
+        '   ! no bias frame: flat ir_{ir} is used without subtracting bias',
+    '   ! thiếu ảnh flat ir_{ir}: bỏ qua flat cho bộ lọc này':
+        '   ! no flat ir_{ir}: going on without a flat for this filter',
+    'các ảnh stack không chồng lên nhau nên không ghép được':
+        'the stacks do not overlap, so they cannot be combined',
+    'không có vùng ảnh hợp lệ đủ lớn để ghép':
+        'no valid area large enough to combine',
+    'chưa chọn định dạng tệp nào để xuất':
+        'no output file format selected',
+    '   ! tệp đã có trong thư mục đích, đổi tên thành {base} để không ghi đè':
+        '   ! file already exists in destination folder, renamed to {base} to avoid overwriting',
+    'không ghi được tệp {dst}':
+        'could not write file {dst}',
+}

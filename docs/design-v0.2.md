@@ -13,9 +13,10 @@ sẽ làm lệch cảm nhận màu của ảnh, nên mọi bề mặt là xám *
 app xem media có thể dùng giao diện tối cố định (`dark-mode.md › Best practices`: "consider using only
 a dark appearance"), nên app chỉ có giao diện tối, không có nút đổi sáng/tối.
 
-**Dấu ấn duy nhất:** dải histogram RGB sống dưới ảnh, nằm ngay trên thanh trượt và cập nhật khi kéo
+**Dấu ấn duy nhất:** dải histogram RGB sống dưới ảnh, kèm công tắc `Log | Tuyến tính` và cập nhật khi kéo
 thanh trượt. Dân chụp thiên văn đọc ảnh qua histogram, nên đây là thứ của riêng loại app này, không
-phải trang trí. Mọi thứ còn lại im lặng.
+phải trang trí. Khi chưa có ảnh thì ẩn cả thanh xem và histogram; thanh dưới ảnh hiện thêm `X, Y · R G B`
+(ghi rõ là ảnh xem trước 8 bit) dưới con trỏ chuột. Mọi thứ còn lại im lặng.
 
 ## Màu (token)
 
@@ -86,13 +87,20 @@ Không dùng weight Light/Thin cho chữ nhỏ (`typography.md › Ensuring legi
 ```
 
 - Thanh bước bên trái là sidebar 1 cấp (`sidebars.md › Best practices`: tối đa hai cấp, cho ẩn được,
-  không để hành động quan trọng ở đáy). Ẩn/hiện bằng menu Xem → Thanh bước (Ctrl+B).
+  không để hành động quan trọng ở đáy). Thu gọn / mở rộng bằng menu Xem (Ctrl+B); lúc thu gọn, rê chuột thấy tên bước.
 - Cửa sổ hẹp (< 1100 px): thanh bước thu còn biểu tượng 56 px; bảng phải thu được (Ctrl+I).
 - Mọi lệnh có trong menu, có phím tắt: Ctrl+N dự án mới, Ctrl+O mở, F5 chạy tất cả, Shift+F5 dừng,
   Ctrl+E xuất, Ctrl+0 vừa khung, Ctrl+1 xem 100%, \\ giữ để xem "trước" (`designing-for-macos.md ›
   Best practices`: dùng menu và phím tắt cho mọi lệnh).
 
 ## Màn Nhập: máy ảnh trước
+
+**Từ 2026-12-23 (chờ chủ dự án duyệt):** đầu màn là bốn mục tiêu **Deep-sky | Ngân Hà & Pano | Vệt sao | Ảnh đã stack** (`GOALS` trong
+`gui/pages/importing.py`). Chúng chỉ điều khiển các công tắc cũ (Mở ảnh / Stack, Ghép pano, Ghép vệt sao, Loại ảnh), nên dự án tạo ra không đổi.
+App tự đoán sau khi quét; mục tiêu bấm trước khi quét thì được giữ. Đoạn dưới mô tả hai chế độ nằm bên dưới.
+
+**Khung cắt** (trang Hoàn thiện): lúc kéo khung, hàng nút dưới ảnh đổi thành cỡ ảnh · tỉ lệ · Toàn ảnh · Huỷ · Áp dụng (Esc, Enter), và Áp dụng là nút
+xanh duy nhất. Lưu ở tham số `crop` của bước `export`: phần cắt mỗi cạnh [trái, trên, phải, dưới].
 
 Đầu màn có segmented control **Mở ảnh | Stack** (`segmented-controls.md`: một lựa chọn, các ô rộng bằng nhau, nhớ lựa
 chọn lần trước). Mở ảnh nhận một FITS đã stack: hiện kích thước, số frame, phần mềm tạo, ảnh xem nhanh kéo giãn tự động,
@@ -127,10 +135,10 @@ trước khi kéo giãn, nên chạy lại cả hai nửa (khoảng 1 s trên �
 **Xem: Cả ảnh | Chỉ lớp này** (không có ở lớp Ảnh). Mặc định Cả ảnh: bấm chọn lớp không làm mất ảnh tổng quan, để khi kéo còn biết điểm
 dừng (chủ dự án yêu cầu 2026-12-22). Chọn Chỉ lớp này thì ảnh giữa hiện riêng lớp đang chỉnh, giữ nguyên khi đổi lớp: Ha và RGB hiện trên nền đen; Nền hiện
 ảnh hoàn chỉnh với đối tượng bị làm tối 60 %; Sao là lớp sao. Một control chỉ chọn trạng thái, tối đa 5–7 ô
-(`segmented-controls.md › Best practices`). Hoàn tác đưa về đúng lớp có thay đổi. Ba nút Hoàn tác · Về mặc định · Lưu và xuất và dòng
-trạng thái nằm ở thanh đáy, không cuộn mất.
+(`segmented-controls.md › Best practices`), nằm trong khung tối bo góc (`#segTrack`), nút đang chọn bo góc có viền nhấn và đủ khoảng cho dấu chấm `•`.
+Hoàn tác đưa về đúng lớp có thay đổi. Thanh đáy duy nhất của bảng phải gộp dòng trạng thái, hàng nút `Hoàn tác · Làm lại · Về mặc định`, nút `Lưu và xuất` và nút `Tiếp: Xuất ảnh` (không chồng hai thanh đáy).
 
-**Dự án pano** dùng cùng 7 bước, đổi nội dung: Nhập (Stack) có ô tích "Ghép pano Dải Ngân Hà", app tự tích khi nhận ra
+**Dự án pano** có 6 bước: Nhập (Stack) có ô tích "Ghép pano Dải Ngân Hà", app tự tích khi nhận ra
 và ẩn Đối tượng / Kích thước pixel / Loại ảnh; Kiểm tra khung là bảng từng khung (lượt, số sao, sai số) cùng hai thanh Nghiêng chân trời,
 Cong chân trời và nút Ghép lại; Màu & nền không dùng; Hoàn thiện có bảng thanh riêng **Bầu trời · Mặt đất · Cả ảnh**
 và ô Xem (Ảnh · Đường chân trời). Màu bầu trời cùng nghĩa với Màu nền ở ảnh thường (-50 = tông đã duyệt).
@@ -156,6 +164,15 @@ lăn chuột và vuốt dọc chỉ cuộn trang, vuốt ngang hai ngón thì ch
 **Tiến trình** (`progress-indicators.md`): thanh xác định khi biết số frame/batch, kèm mô tả cụ thể
 ("Đang tải 120/259 frame"), không dùng chữ chung chung như "Đang xử lý"; luôn có nút Dừng; dừng không
 mất phần đã xong (cache) nên không cần hộp xác nhận.
+
+**Ảnh đã stack / Pano đã ghép** (trang Chạy): app tự xuất ngay khi ghép xong, trước các bước chỉnh. Mục này có ba ô chọn loại
+tệp, nơi lưu, tên tệp và nút Mở thư mục;
+nút xuất chỉ hiện khi chưa có tệp hoặc tệp là bản cũ.
+
+**Năm bước** (chủ dự án chốt 2026-12-22): Dự án · Nhập ảnh · Chạy · Hoàn thiện · Xuất ảnh; pano thêm Kiểm tra khung sau Chạy. Chỉ bước mà người dùng
+phải làm gì đó mới có hàng trên thanh. Kiểm tra khung và Màu & nền của dự án khác nằm trong menu Xem, nút dưới là "Về trang Chạy".
+
+**Sang bước tiếp theo và nút chính**: chỉ có một thanh đáy cố định dưới bảng phải, dùng chung cho nút "Tiếp: <tên bước>" và các nút thao tác của trang Hoàn thiện / Kiểm tra khung pano. Mỗi màn tối đa một nút xanh: trang có nút hành động đang bật (`Dự án mới…`, `Tạo dự án`, `Dựng ảnh`, `Lưu và xuất`, `Xuất ảnh`) giữ nút xanh và `Chạy tất cả` trên thanh đầu về nút thường; chưa chạy xong ở các trang khác là `Chạy tất cả`, xong hết là `Tiếp`. Khi chưa mở dự án thì ẩn cặp `Dừng / Chạy tất cả`. Nút bị khoá thì có câu nói lý do ngay cạnh.
 
 **Lỗi** (`feedback.md`): hiện ngay tại bước lỗi trong sidebar + dải báo trong bảng phải, lời thường
 kèm cách sửa ("Siril không đọc được light_00033 — file tải dở, bấm Chạy để tải lại"); không popup.

@@ -1,6 +1,16 @@
-# Bản standalone: nghiên cứu lần 1
+# Bản standalone
 
-2026-12-22, Claude. Mới nghiên cứu và thử trong thư mục tạm; chưa sửa code app, chưa dựng bộ cài.
+2026-12-22, Claude. Bước 1 của lộ trình đã làm: `setup/build_portable.py` dựng bản thư mục tự chạy (661 MB), `gate/portable.py` kiểm. Chưa có trình cài.
+
+## Bản thư mục (bước 1)
+
+- `dist/SkyRadar Astro Studio/`: `python/` (355 MB), `siril/` (305 MB), `app/`, `bundle.json`, `SkyRadar Astro Studio.exe` để mở (app nhỏ, dịch bằng `csc.exe` có sẵn trong Windows, mang icon). Có `bundle.json` thì `tools.BUNDLE` khác None.
+- `python312._pth` khoá đường tìm thư viện: Python của người dùng, `PYTHONPATH`, thư mục hiện hành đều không lọt vào.
+- Siril đi kèm giữ dữ liệu ở `%LOCALAPPDATA%\AstroStudio\siril` (qua `XDG_*`), không đụng Siril người dùng đã cài. Phải mang theo `siril-spcc-database`:
+  thiếu nó thì Siril không biết cảm biến nào.
+- **Bẫy:** Siril thấy bất kỳ Python nào trên máy là tự dựng venv và gọi pip ở lần chạy đầu, chậm hơn một phút. Đặt `MSYSTEM` thì nó bỏ qua phần Python.
+- Khử nhiễu, làm nét, tách sao là code của app (2026-12-22), nên bản standalone có đủ; bản dựng trước ngày này còn tắt hai bước đầu.
+- Bỏ khỏi bản dựng: phần Qt không dùng, ffmpeg của OpenCV, bản dịch của Siril. Giấy phép từng gói: `app/PACKAGES.txt`.
 
 ## Kết luận
 
@@ -22,8 +32,7 @@ văn bản đồng ý của SetiAstro hoặc có cách thay thế.
 | Nút kiểm tra công cụ khi máy trống | Báo đúng 4 món thiếu, không sập |
 | `pyscript` của Siril, hồ sơ trống, không có mạng cho pip | **Hỏng**: Siril phải tải gói từ mạng để dựng venv |
 
-Chưa thử: chạy trọn một dự án từ bản chép; máy Windows thật sự sạch; bản nén và trình cài.
-Phép thử vẫn thấy Siril ở `C:\Program Files`, nên chưa chứng minh `tools.py` tự tìm ra bản đi kèm.
+Chưa thử: máy Windows thật sự sạch; bản nén và trình cài.
 
 ## Từng thành phần
 
@@ -35,7 +44,7 @@ Phép thử vẫn thấy Siril ở `C:\Program Files`, nên chưa chứng minh `
 | StarNet2 2.6.2 CLI | khoảng 350 MB | Riêng, bản 2026-09-07 | Tải từ trang chính thức sau khi người dùng đồng ý |
 | Model Cosmic Clarity AI4 | tải 2,55 GB | Độc quyền | **Chưa được dùng** khi chưa có đồng ý bằng văn bản |
 | Gaia định vị | tải 1,15 GB, giải nén 1,45 GB | Chưa thấy ghi trên Zenodo | Tải lần đầu từ Zenodo |
-| Gaia SPCC, đủ mọi vùng | tải 9,8 GB | CC BY 4.0 | Không tải sẵn; tải vùng trời của ảnh khi cần, thiếu thì dùng PCC |
+| Gaia SPCC, đủ mọi vùng | tải 9,8 GB | CC BY 4.0 | Không tải trong app (bỏ 2026-12-22); thiếu thì dùng PCC |
 
 ## Giấy phép: chi tiết
 
@@ -45,7 +54,7 @@ Phép thử vẫn thấy Siril ở `C:\Program Files`, nên chưa chứng minh `
   lấy đồng ý rõ ràng trước khi dùng.
 - Cấm dùng kết quả StarNet2 để phát triển hoặc kiểm thử phần mềm khác, trừ việc tích hợp nói trên. Gate của ta có chạy StarNet rồi so
   với ảnh chuẩn: vùng xám, nên hỏi tác giả trong cùng lá thư.
-- App bắt buộc có StarNet2: thiếu nó thì bước `starnet` báo lỗi và dừng, không có đường vòng.
+- 2026-12-22: app bỏ hẳn StarNet2 (`starless.py`, xem [tach-sao.md](tach-sao.md)) và Cosmic Clarity (`detail.py`, xem [khu-nhieu-lam-net.md](khu-nhieu-lam-net.md)). Phần giấy phép dưới đây chỉ để tra lại.
 
 **Cosmic Clarity**: hai nguồn nói khác nhau.
 - README của SASpro: model là độc quyền, chỉ cấp phép dùng trong SASpro, muốn dùng ngoài phải có văn bản đồng ý.
@@ -66,14 +75,18 @@ Bộ cài chưa ký số thì Windows SmartScreen có thể cảnh báo. Với n
 
 ## Lộ trình
 
-1. **Bản thư mục chạy được trên máy chủ dự án.** Script dựng `dist/`: Siril + Python + thư viện + app. `tools.py` ưu tiên công cụ cạnh app.
+1. **Bản thư mục chạy được trên máy chủ dự án. (Đã làm 2026-12-22.)** Script dựng `dist/`: Siril + Python + thư viện + app. `tools.py` ưu tiên công cụ cạnh app.
    Đạt khi chạy trọn một dự án mà không đụng Siril đã cài.
 2. **Màn hình lần đầu mở app.** Liệt kê món thiếu, cỡ tải, nguồn; tải tiếp được khi rớt mạng, kiểm checksum. StarNet2 có trang điều khoản và
    nút đồng ý. Không có model thì hai bước AI tự tắt và app nói rõ.
+   - ĐÃ LÀM: khối mời tải danh mục định vị (`downloads.py`, `gui/data.py`).
+   - Phổ sao SPCC theo vùng trời: chủ dự án bỏ 2026-12-22. Chỉ máy có cảm biến trong danh sách của Siril mới dùng được; D4, D600, A7 dùng PCC.
+   - Chuỗi Milky Way có tiền cảnh và pano chưa có bước cân màu theo danh mục. Phải thêm cho dự án mới rồi đưa chủ dự án xem màu trước.
+   - ĐÃ SỬA: thiếu danh mục định vị thì nhật ký nói đúng lý do, không còn đổ cho ảnh ít sao.
 3. **Bỏ `pyscript`.** Chạy Cosmic Clarity (hoặc thứ thay nó) bằng Python của app thay vì venv của Siril, vì venv đó cần mạng và torch.
    Phải khớp gate M31. Chỉ làm khi đã có quyền dùng model.
 4. **Thử trên Windows sạch** (Windows Sandbox cần bản Pro, máy này là Home, nên cần máy khác hoặc máy ảo), rồi gửi 2–3 người.
-5. **Trình cài, ký số, trang tải.** Mở repo hoặc gửi kèm mã nguồn trước khi đưa app cho bất kỳ ai (GPL).
+5. **Trình cài (đã làm 2026-12-22: `setup/build_installer.py`), ký số, trang tải.** Mở repo hoặc gửi kèm mã nguồn trước khi đưa app cho bất kỳ ai (GPL).
 
 Bước 1 và 2 không phụ thuộc câu trả lời về giấy phép.
 

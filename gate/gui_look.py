@@ -2,6 +2,7 @@
   python gate/gui_look.py <COPY of a finished project with preset nebula or galaxy> <one stacked FITS> <empty out dir>"""
 import json, os, sys, time
 from pathlib import Path
+os.environ['ASTRO_LANG'] = 'vi'           # the checks read Vietnamese text, whatever the owner's app is set to
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('QT_QPA_FONTDIR', 'C:/Windows/Fonts')
 from PyQt6.QtWidgets import QApplication, QLabel

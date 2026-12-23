@@ -79,11 +79,12 @@ def make_frame(ref_wcs, ref_shape, others=(), mode='ref', scale=None):
     return out, (H, W)
 
 
-def pixel_map(w_in, in_shape, w_out, out_shape, step=16):
+def pixel_map(w_in, in_shape, w_out, out_shape, step=16, warp=None):
     """For every output pixel, its (x, y) position in the input image (float32 maps for cv2.remap).
 
     The WCS round trip runs on a coarse grid (every `step` px) and is interpolated bilinearly in between;
-    the mapping is smooth, so the error is far below 0.01 px. Points far outside the input map to -1."""
+    the mapping is smooth, so the error is far below 0.01 px. Points far outside the input map to -1.
+    warp(x, y) -> (x, y): what the plate solve left over, measured on the stars (mosaic.refine)."""
     H, W = out_shape
     gx = np.arange(0, W - 1 + step, step, dtype=np.float64)
     gy = np.arange(0, H - 1 + step, step, dtype=np.float64)
@@ -101,7 +102,7 @@ def pixel_map(w_in, in_shape, w_out, out_shape, step=16):
             px, py = w_in.all_world2pix(ra[near], dec[near], 0, quiet=True, maxiter=60, tolerance=1e-5)
         else:
             px, py = lx[near], ly[near]
-        mx[near], my[near] = px, py
+        mx[near], my[near] = (px, py) if warp is None else warp(px, py)
     # coarse grid -> full resolution: cv2.remap of the coarse maps at fractional positions (x/step, y/step)
     fx, fy = np.meshgrid(np.arange(W, dtype=np.float32) / step, np.arange(H, dtype=np.float32) / step)
     big_x = cv2.remap(mx.astype(np.float32), fx, fy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
@@ -109,7 +110,7 @@ def pixel_map(w_in, in_shape, w_out, out_shape, step=16):
     return big_x, big_y
 
 
-def reproject(data, w_in, w_out, out_shape, valid=None, step=16):
+def reproject(data, w_in, w_out, out_shape, valid=None, step=16, warp=None):
     """Resample a (C, H, W) stack onto the output grid.
 
     Lanczos interpolation clamped to the local 3x3 range (no dark rings around stars), with an anti-alias
@@ -121,7 +122,7 @@ def reproject(data, w_in, w_out, out_shape, valid=None, step=16):
     C, hi, wi = data.shape
     if valid is None:
         valid = np.all(data > 0, 0)
-    mx, my = pixel_map(w_in, (hi, wi), w_out, out_shape, step)
+    mx, my = pixel_map(w_in, (hi, wi), w_out, out_shape, step, warp)
     f = pixel_scale(w_out) / pixel_scale(w_in)              # > 1: output pixels are bigger
     k3 = np.ones((3, 3), np.uint8)
     out = np.zeros((C,) + tuple(out_shape), np.float32)
