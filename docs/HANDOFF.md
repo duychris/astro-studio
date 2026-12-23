@@ -2,11 +2,18 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Mở mã nguồn (Claude, 2026-12-23, nhánh `feat/thong-tin-phat-hanh`)
+
+- Chủ dự án chốt: mở repo, thêm thông tin cần thiết. Đã làm: `THIRD_PARTY.md`, README, link mã nguồn ở hộp Giới thiệu. Chỉ sửa `gui/` và tài liệu.
+- VERIFIED: các link mã nguồn mở được; `gui_donate.py` (vi, en), `i18n_check.py` đạt. Quét lịch sử git theo mẫu: không thấy khoá, mật khẩu.
+- PENDING: repo chưa public, vì commit gộp PR `9484ca4` trên `origin/main` mang email cá nhân, chờ chủ dự án quyết. Bộ cài chưa dựng lại, `feat/vong-3` chưa gộp.
+
 ## Nút ủng hộ (Claude, 2026-12-23, nhánh `feat/nut-ung-ho`)
 
 - Code xong. `gate/gui_donate.py` (vi, en), `gui_dot3.py` (vi), `i18n_check.py`, `gui_delete.py` đạt; thẻ đã mở trên cửa sổ Windows thật và mã QR đọc lại đúng từ ảnh chụp. Chỉ sửa `gui/`, không đụng engine, nên `run_gate.py` dừng giữa chừng (các mục đã chạy đều đạt).
 - Thẻ VietQR dùng nickname TPBank `duychris` do chủ dự án chọn (`BANK` trong `gui/donate.py`), không ghi số tài khoản thật vào repo.
-- PENDING: quét thử bằng app ngân hàng thật; người nước ngoài chưa có kênh (đề xuất GitHub Sponsors), có link thì điền `URL` trong `gui/donate.py`.
+- Chủ dự án xác nhận mã QR chuẩn (2026-12-23), đã gộp vào `feat/mw-mau-that`.
+- PENDING: người nước ngoài chưa có kênh (đề xuất GitHub Sponsors), có link thì điền `URL` trong `gui/donate.py`.
 - Nhánh `feat/vong-3` cũng đang sửa `gui/app.py`, `en.py`, `theme.py`: ghép thì giữ cả hai bên.
 
 ## GIAO DIỆN ĐỢT 1-4: chủ dự án ĐÃ DUYỆT, ghép vào feat/mw-mau-that (Claude, 2026-12-23)

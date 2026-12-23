@@ -1,4 +1,4 @@
-# SkyRadar Astro Studio — v0.2
+# SkyRadar Astro Studio
 
 *Đồng hành cùng nhiếp ảnh gia*
 
@@ -66,6 +66,17 @@ tham chiếu được dùng lại.
 
 Có sửa engine thì chạy `& $py -s gate/run_gate.py`: dựng lại M31 và Orion đã duyệt rồi so từng pixel. Chỉ sửa giao diện thì chạy các bài `gui_*.py` liên quan, xem [AGENTS.md](AGENTS.md) mục 3. Chi tiết: [gate/README.md](gate/README.md).
 
+## Dữ liệu và mạng
+
+App xử lý ảnh ngay trên máy, không tải ảnh của bạn lên đâu. App chỉ tự tải một thứ, sau khi hỏi: danh mục sao Gaia từ Zenodo (1,2 GB).
+
 ## Giấy phép
 
-Astro Studio miễn phí và mở mã nguồn theo [GPL-3.0-or-later](LICENSE). Phần mềm của bên khác: [THIRD_PARTY.md](THIRD_PARTY.md).
+- **Mã nguồn:** miễn phí và mở theo [GPL-3.0-or-later](LICENSE). Bản quyền © 2026 duychris.
+- **Phần mềm và dữ liệu của bên khác:** [THIRD_PARTY.md](THIRD_PARTY.md), kèm chỗ lấy mã nguồn của từng phần.
+- **Tên và logo:** GPL cho phép dùng, sửa và phân phối lại code, nhưng không cấp quyền dùng tên, nhãn hiệu "SkyRadar", "SkyRadar Astro Studio" và logo.
+  Bản đã sửa mà phát hành lại thì đổi tên và logo, và thay thông tin nhận ủng hộ trong `astrostudio/gui/donate.py`.
+- App được cung cấp nguyên trạng, không kèm bảo hành (GPL-3.0, mục 15 và 16). Nên giữ bản sao ảnh gốc.
+
+*In English: the code is free software under GPL-3.0-or-later, without warranty. The licence does not grant rights to the "SkyRadar" and
+"SkyRadar Astro Studio" names or logo; please rename modified versions. Your photos stay on your computer.*

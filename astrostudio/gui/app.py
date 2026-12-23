@@ -32,6 +32,9 @@ from .pages.run import RunPageMixin
 from .theme import C
 from .widgets import ElidedLabel, Histogram, ImageViewer, StepRail, WheelGuard
 
+SOURCE = 'https://github.com/duychris/astro-studio'      # the GPL needs people to find the source from the app
+
+
 __all__ = [
     'APP_NAME', 'BASE', 'BadFrames', 'COOL', 'EV', 'FLIP', 'GROUPS', 'GUARD', 'HUE_BANDS', 'ICON', 'LAND', 'LAYERS',
     'LOGO', 'MW_NAME', 'MW_SLIDERS', 'MW_STYLES', 'MainWindow', 'OWN', 'PANO_SLIDERS', 'PCT', 'PKG_ROOT', 'PRESETS',
@@ -442,6 +445,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
                                              Qt.TransformationMode.SmoothTransformation))
         m.setText(f'<b>{APP_NAME}</b><br>{SLOGAN}')
         parts = [tr('Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.'),
+                 tr('Mã nguồn và giấy phép của các phần đi kèm: {link}').format(
+                     link=f'<a style="color:{theme.C["accent"]}" href="{SOURCE}">github.com/duychris/astro-studio</a>'),
                  tr('Ghép và xử lý ảnh có dùng {siril} của nhóm Free-Astro, giấy phép GPL-3.0 trở lên. '
                     'Astro Studio là dự án độc lập, không phải sản phẩm của nhóm Siril.').format(
                         siril=f'<a style="color:{theme.C["accent"]}" href="https://siril.org">Siril</a>')]

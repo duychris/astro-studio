@@ -297,6 +297,7 @@ WINDOW = {
     'Giới thiệu {APP_NAME}': 'About {APP_NAME}',
     'Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.':
         'Free, open-source software under the GPL-3.0 license or later.',
+    'Mã nguồn và giấy phép của các phần đi kèm: {link}': 'Source code and licenses of the bundled parts: {link}',
     'Ghép và xử lý ảnh có dùng {siril} của nhóm Free-Astro, giấy phép GPL-3.0 trở lên. Astro Studio là dự án độc lập, không phải sản phẩm của nhóm Siril.':
         'Stacking and processing use {siril} by the Free-Astro team, licensed under GPL-3.0 or later. Astro Studio is an independent project, not a product of the Siril team.',
     'Ủng hộ tác giả': 'Support the author',

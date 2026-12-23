@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-23 (Claude, thông tin để mở mã nguồn)
+
+- `THIRD_PARTY.md`: đủ các phần đi kèm bộ cài, giấy phép và chỗ lấy mã nguồn; nguồn của danh mục sao Gaia. README: bảo hành, dữ liệu và mạng, tên và logo không theo GPL.
+- Hộp Giới thiệu có link tới mã nguồn.
+
 ## 2026-12-23 (Claude, nút ủng hộ)
 
 - Nút nhỏ "♡ Ủng hộ tác giả" ở đáy cột bước, mục cùng tên trong menu Trợ giúp và hộp Giới thiệu. Rê chuột vào nút thì hiện thẻ có mã VietQR và lời mời, rời chuột 5 giây thì tự đóng; bấm thì thẻ đứng yên, Esc hoặc bấm chỗ khác thì đóng. Mã vẽ ngay trong app, không cần mạng. Tài khoản, link nước ngoài: `gui/donate.py`.
