@@ -135,6 +135,8 @@ with tempfile.TemporaryDirectory(prefix='astro_goal_', ignore_cleanup_errors=Tru
     a, b = (json.loads((t / f'{k}.json').read_text(encoding='utf-8')) for k in ('old', 'new'))
 for name, _r, _m, _o, _n, goal in CASES:
     x, y = a[name], b[name]
+    if x['pipeline'] and x['pipeline'][0]['stage'] == 'star_trails':      # added on purpose since OLD: portrait frames are turned first
+        x['pipeline'][0]['params']['upright'] = True
     ok = x['pipeline'] is not None and x['pipeline'] == y['pipeline'] and y['goal'] == goal and not y['cut']
     ok = ok and (y['odd'][1:3] == ['False', 'False']) == (name.split()[0] in ('seestar', 'dwarf'))
     bad += not ok

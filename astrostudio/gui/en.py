@@ -1071,6 +1071,52 @@ WINDOW = {
         'Sliders for: {gname}',
     'Nhóm {gname}':
         '{gname} group',
+    'Công thức':
+        'Recipes',
+    'Lưu hoặc áp dụng công thức chỉnh thanh trượt':
+        'Save or apply slider adjustment recipes',
+    'Lưu công thức hiện tại…':
+        'Save current recipe…',
+    'Lưu công thức':
+        'Save recipe',
+    'Tên công thức:':
+        'Recipe name:',
+    'Chưa có công thức nào':
+        'No recipes yet',
+    'Xoá công thức':
+        'Delete recipe',
+    'Đã lưu công thức "{name}".':
+        'Saved recipe "{name}".',
+    'Đã xoá công thức "{name}".':
+        'Deleted recipe "{name}".',
+    'Tệp công thức bị hỏng, đã giữ nguyên tệp cũ ({p0}).':
+        'Recipe file is damaged; the old file was kept ({p0}).',
+    'Không lưu được công thức: {p0}':
+        'Could not save recipe: {p0}',
+    'Không tìm thấy công thức "{name}".':
+        'Recipe "{name}" not found.',
+    'Đánh dấu vết bụi trên ảnh để xoá khi xuất. Ảnh gốc không bị sửa.':
+        'Mark dust spots on the image to remove on export. The original is never changed.',
+    'Bấm lên vết bụi để xoá · lăn chuột để đổi cỡ':
+        'Click a dust spot to remove it · scroll to change size',
+    '{n} vết bụi · bấm lại vòng để bỏ':
+        '{n} dust spots · click a circle to remove it',
+    'Cỡ:':
+        'Size:',
+    'Cỡ vòng xoá bụi':
+        'Dust circle size',
+    'Xoá hết':
+        'Clear all',
+    'Bỏ mọi vòng xoá bụi đang đặt':
+        'Remove all placed dust circles',
+    'Báo cháy':
+        'Clipping',
+    'Tô đỏ điểm cháy sáng (≥254) và tô lam điểm chết đen (≤1) trên ảnh xem trước (phím J). Không ảnh hưởng ảnh xuất.':
+        'Highlights blown pixels (>=254) in red and crushed blacks (<=1) in blue on the preview (J key). Does not affect exported files.',
+    'Báo cháy sáng và chết đen':
+        'Highlight and shadow clipping warning',
+    'Báo cháy / chết đen':
+        'Highlight / shadow clipping',
 }
 
 ENGINE = {

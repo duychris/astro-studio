@@ -2,12 +2,21 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Bản 0.3.2 (Claude, 2026-12-23, nhánh `feat/ban-0.3.2`)
+
+- Gộp `feat/vong-3` vào `main` theo lời chủ dự án.
+- VERIFIED sau khi gộp: `run_parallel.py` 236/236, M31 và Orion lệch 0; `gui_round3`, `gui_dot3` (vi, en), `gui_dot4` (bản sao D600), `gui_dot4_import`, `gui_data`, `gui_delete`,
+  `gui_donate` (vi, en), `cleanup_synthetic`, `i18n_check` đạt; `gui_dot1` (vi) đạt với dự án M42.
+- `gui_dot4_import.py` nay chấp nhận `upright` của vệt sao, thêm có chủ ý ở vòng 3.
+- Lỗi có từ trước, chưa sửa: `gui_dot1.py` hỏng một mục (nút xanh khi thiếu bước `starnet`) với dự án có `flatten_bg`; `gui_dot2.py` báo hai tệp quá 1000 dòng.
+- PENDING: chủ dự án thử Công thức, Xoá bụi, Báo cháy trên bộ cài; các mục PENDING của vòng 3 bên dưới.
+
 ## Mở mã nguồn (Claude, 2026-12-23, nhánh `feat/thong-tin-phat-hanh`)
 
 - Chủ dự án chốt: mở repo, thêm thông tin cần thiết. Đã làm: `THIRD_PARTY.md`, README, link mã nguồn ở hộp Giới thiệu. Chỉ sửa `gui/` và tài liệu.
 - VERIFIED: các link mã nguồn mở được; `gui_donate.py` (vi, en), `i18n_check.py` đạt. Quét lịch sử git theo mẫu: không thấy khoá, mật khẩu.
 - XONG: PR #2 đã gộp vào `main`, repo public từ 2026-12-23. Từ nay mọi thứ push lên đều công khai ngay: xem kỹ trước khi push, không ghi thông tin riêng vào `docs/`, `memory/`.
-- PENDING: `feat/vong-3` chưa gộp; bộ cài chưa dựng lại; chưa thử máy Windows sạch; chưa mở tải.
+- PENDING: chưa thử máy Windows sạch; chưa mở tải.
 
 ## Nút ủng hộ (Claude, 2026-12-23, nhánh `feat/nut-ung-ho`)
 
@@ -16,6 +25,19 @@ Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái 
 - Chủ dự án xác nhận mã QR chuẩn (2026-12-23), đã gộp vào `feat/mw-mau-that`.
 - PENDING: người nước ngoài chưa có kênh (đề xuất GitHub Sponsors), có link thì điền `URL` trong `gui/donate.py`.
 - Nhánh `feat/vong-3` cũng đang sửa `gui/app.py`, `en.py`, `theme.py`: ghép thì giữ cả hai bên.
+
+## Vòng 3: sửa lỗi, tối ưu, tính năng mới (Claude + Gemini, 2026-12-23, đã gộp vào `main`)
+
+- Tính năng (chờ chủ dự án xem): nút **Công thức** ở trang Hoàn thiện (lưu và áp bộ thanh trượt, `recipes.json` cạnh `tools.json`, lọc theo loại trang, không lưu khung cắt hay
+  bụi); **Xoá bụi** cạnh Cắt (tham số tuỳ chọn `dust` của `export`, `post.remove_dust`, áp trước khi cắt, cho cả xem trước và mọi tệp xuất); **Báo cháy** cạnh biểu đồ, phím J.
+  Code của Công thức và Xoá bụi ở `gui/pages/retouch.py`. Không dùng tới thì ảnh không đổi, không tăng `version`.
+- Lỗi đã sửa: vệt sao chụp dọc bị tìm chân trời, cân màu khi ảnh còn nằm ngang (`upright`, chỉ dự án mới); chạy lại bước ghép nay ghép lại thật (không xoá bản ghép cũ khi ổ chứa
+  ảnh gốc đang rút); RAW cụt không làm dừng quét; xem trước không còn hiện ảnh cũ; lần xuất đầu không ghi đè tệp có sẵn; đóng app chờ luồng đang ghi; không xoá được dự án đang ghi ảnh ghép.
+- Tối ưu, giống từng bit: khử nhiễu nhanh hơn khoảng 15-35 % (M31 thật, máy có việc khác chạy cùng nên số dao động), làm nét nhanh hơn chút; chuẩn bị ảnh pano 4 khung một lúc (mới đo
+  trên khung giả nhỏ). ĐÃ THỬ VÀ BỎ: tách sao 12 luồng, `solve_frames` song song, đo không nhanh hơn, có lúc chậm hơn.
+- `gui_dot2.py` báo `importing.py`, `finish.py` quá 1000 dòng: đã quá từ trước vòng này. `gui_stackfile.py` hỏng nếu đưa dự án phiên bản cũ, code gốc cũng vậy.
+- Gemini rà lại diff, tìm thêm 4 lỗi đã sửa: xem 100 % khi đang chấm bụi, xem 100 % ở dự án có bước `crop` (chỗ này chưa có bài kiểm riêng), luồng mới mở lúc đóng app, công thức áp thanh bị ẩn.
+- PENDING: bấm tay trên cửa sổ thật; Xoá bụi trên vết bụi thật (mới thử vết giả trên ảnh M31 thật); vệt sao chụp dọc từ RAW thật; pano thật với bản tối ưu.
 
 ## GIAO DIỆN ĐỢT 1-4: chủ dự án ĐÃ DUYỆT, ghép vào feat/mw-mau-that (Claude, 2026-12-23)
 

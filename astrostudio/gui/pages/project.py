@@ -195,11 +195,34 @@ class ProjectPageMixin:
         parts = [x for x in (kind, _fmt_disk_size(size_bytes) if size_bytes is not None else tr('đang đo…')) if x]
         return f"{name}\n{' · '.join(parts)}"
 
-    def _fill_recent(self):
-        if getattr(self, '_recent_loader', None) is not None:
-            self._recent_loader.stop()
-            self._recent_loader = None
+    def _stack_writing(self, root=None):
+        """True when 'Export combined image' is writing (to `root`, if given)."""
+        if not getattr(self, '_stack_busy', False):
+            return False
+        target = getattr(self, '_stack_root', None)
+        if root is None:
+            return True
+        root = Path(root).resolve()
+        if target is not None:
+            return Path(target).resolve() == root
+        return bool(self.proj) and self.proj.root == root
+
+    def _stop_recent_loader(self, wait=False):
         self._recent_gen = getattr(self, '_recent_gen', 0) + 1
+        loaders = [w for w in list(getattr(self, '_workers', ())) if isinstance(w, _RecentLoader)]
+        cur = getattr(self, '_recent_loader', None)
+        if cur is not None and cur not in loaders:
+            loaders.append(cur)
+        self._recent_loader = None
+        for loader in loaders:
+            loader.stop()
+        if wait:
+            for loader in loaders:
+                if hasattr(loader, 'isRunning') and loader.isRunning():
+                    loader.wait(5000)
+
+    def _fill_recent(self):
+        self._stop_recent_loader(wait=False)
         self.recent.clear()
         self._recent_meta = {}
         items = app_attr('recent_projects', recent_projects)()
@@ -251,7 +274,7 @@ class ProjectPageMixin:
     def open_project(self, root):
         if not root:
             return
-        if self.proc:
+        if self.proc or self._stack_writing():
             return self.say(tr('Đang chạy dự án này. Bấm "Dừng" hoặc chờ xong rồi mở dự án khác.'))
         self._commit_finish()
         try:
@@ -339,7 +362,7 @@ class ProjectPageMixin:
         if not self.proj:
             return
         busy = tr('Dự án này đang chạy. Dừng hoặc chờ xong rồi mới dọn được.')
-        if self.proc or getattr(self, '_stack_busy', False) or running(self.proj.root):
+        if self.proc or self._stack_writing(self.proj.root) or running(self.proj.root):
             return self.say(busy)
         if not cleanup.ready(self.proj):
             return self.say(tr('Còn bước chưa chạy xong. Chạy hết rồi mới dọn được.'))
@@ -348,7 +371,7 @@ class ProjectPageMixin:
             return self.say(tr('Không còn tệp trung gian nào dọn được: các tệp còn lại đều cần để chỉnh và xuất ảnh.'))
         if not self._ask_clean(cleanup.size(todo)):
             return
-        if self.proc or getattr(self, '_stack_busy', False) or running(self.proj.root):         # started while the question was open
+        if self.proc or self._stack_writing(self.proj.root) or running(self.proj.root):         # started while the question was open
             return self.say(busy)
         freed, left = cleanup.clean(self.proj, todo)
         self.refresh_step(0)
@@ -386,7 +409,7 @@ class ProjectPageMixin:
             return
         mine = bool(self.proj) and self.proj.root == root
         busy = tr('Dự án này đang chạy. Dừng hoặc chờ xong rồi mới xoá được.')
-        if (mine and (self.proc or getattr(self, '_stack_busy', False))) or running(root):
+        if (mine and self.proc) or self._stack_writing(root) or running(root):
             return self.say(busy)
         try:
             name = Project(root).data.get('name') or root.name
@@ -395,10 +418,11 @@ class ProjectPageMixin:
         keep = self._ask_delete(root, name)
         if keep is None:
             return
-        if (mine and (self.proc or getattr(self, '_stack_busy', False))) or running(root):      # started while the question was open
+        if (mine and self.proc) or self._stack_writing(root) or running(root):      # started while the question was open
             return self.say(busy)
         if mine:
             self._close_project()                  # lets go of its files
+        self._stop_recent_loader(wait=True)        # wait for background recent-list scanner before moving files to trash
         qfile = app_attr('QFile', QFile)
         for p in to_remove(root, keep):
             if not qfile.moveToTrash(str(p))[0]:

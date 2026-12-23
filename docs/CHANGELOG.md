@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2, 2026-12-23
+
+Gồm mọi mục ghi ngày 2026-12-23 bên dưới, trừ mục 0.3.1.
+
 ## 2026-12-23 (Claude, thông tin để mở mã nguồn)
 
 - `THIRD_PARTY.md`: đủ các phần đi kèm bộ cài, giấy phép và chỗ lấy mã nguồn; nguồn của danh mục sao Gaia. README: bảo hành, dữ liệu và mạng, tên và logo không theo GPL.
@@ -9,6 +13,12 @@
 
 - Nút nhỏ "♡ Ủng hộ tác giả" ở đáy cột bước, mục cùng tên trong menu Trợ giúp và hộp Giới thiệu. Rê chuột vào nút thì hiện thẻ có mã VietQR và lời mời, rời chuột 5 giây thì tự đóng; bấm thì thẻ đứng yên, Esc hoặc bấm chỗ khác thì đóng. Mã vẽ ngay trong app, không cần mạng. Tài khoản, link nước ngoài: `gui/donate.py`.
 - Hộp Giới thiệu ghi rõ app dùng Siril (GPL-3.0) và không phải sản phẩm của nhóm Siril.
+
+## 2026-12-23 (Claude và Gemini, vòng 3)
+
+- Thêm: Công thức chỉnh (lưu bộ thanh trượt, áp cho ảnh khác), Xoá bụi cảm biến (bấm lên đốm bụi, hoàn tác được), Báo cháy / chết đen (phím J).
+- Sửa: vệt sao chụp dọc; chạy lại bước ghép vẫn dùng bản ghép cũ; một tệp RAW hỏng làm dừng cả lượt quét; xem trước hiện ảnh cũ sau khi chạy lại; lần xuất đầu ghi đè tệp có sẵn; đóng app hoặc xoá dự án khi đang ghi ảnh.
+- Nhanh hơn, ảnh giống từng bit: khử nhiễu, làm nét, bước đọc ảnh của pano.
 
 ## 2026-12-23 (Claude và Gemini, giao diện đợt 3 và 4)
 

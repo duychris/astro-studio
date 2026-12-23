@@ -141,7 +141,7 @@ def template(kind, **kw):
         return [{'stage': 'pano_align', 'params': sp}, {'stage': 'pano_view', 'params': {'even': True, 'whole': True}}, *copy.deepcopy(MW_TAIL[3:])]
     if kind == 'trails':                         # star trails: one direction, many frames in a row
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
-        sp.update(fringe=True, even=True)        # red and cyan sides of the trails closed; no cyan corners, no red middle
+        sp.update(fringe=True, even=True, upright=True)        # red/cyan fringes closed, even sky, portrait/upside-down turned first
         if kw.get('clean') is False:             # keep aircraft and satellites
             sp['clean'] = False
         return [{'stage': 'star_trails', 'params': sp}, {'stage': 'trails_finish', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]

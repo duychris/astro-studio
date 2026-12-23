@@ -383,7 +383,7 @@ class ImportPageMixin:
         the stack step looks too and the frame check page shows it"""
         from ... import badframes
         self.i_bad.fill([])
-        if r.get('kind') not in ('camera', 'seestar') or r.get('pano') or self._mw_import():
+        if r.get('kind') not in ('camera', 'seestar') or r.get('pano') or self._mw_import() or self._trails_import():
             return
         lights = [g for g in r['groups'] if g['role'] == 'light']
         if any(0 < (g.get('focal') or 0) <= scan.PANO_FOCAL for g in lights):
@@ -415,7 +415,7 @@ class ImportPageMixin:
         self.i_mosaic.setChecked(False)
         self.i_mosaic_help.setText('')
         self.i_bad.fill([])
-        if r.get('kind') not in ('camera', 'seestar') or r.get('pano') or self._mw_import():
+        if r.get('kind') not in ('camera', 'seestar') or r.get('pano') or self._mw_import() or self._trails_import():
             return
         self._mosaic_busy = True
         self.i_mosaic_help.setText(tr('Đang xem ảnh chụp một hay nhiều ô trời…'))

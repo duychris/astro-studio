@@ -635,7 +635,7 @@ def star_trails(tmp):
     trails_synthetic.run(check, tmp)
     pl = presets.template('trails', lights=['a'], darks=['d'], clean=False)
     check('trails template', [s['stage'] for s in pl] == ['star_trails', 'trails_finish', 'export'] and not pl[1]['params']
-          and pl[0]['params'] == {'lights': ['a'], 'darks': ['d'], 'fringe': True, 'even': True, 'clean': False})
+          and pl[0]['params'] == {'lights': ['a'], 'darks': ['d'], 'fringe': True, 'even': True, 'upright': True, 'clean': False})
     check('trail styles: each one found again from its sliders', all(trails.style_of(trails.style_values(n)) == n for n in trails.STYLES)
           and trails.style_of({}) == 'full' and trails.style_of({'comet': .33}) is None)
 
@@ -831,7 +831,7 @@ def chain(tmp, name, ref, limit):
 
 if __name__ == '__main__':
     rules()
-    for m in ('robust_synthetic', 'camera_synthetic'):
+    for m in ('robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic'):
         __import__(m).run(check)
     flatten()
     milkyway_scene()

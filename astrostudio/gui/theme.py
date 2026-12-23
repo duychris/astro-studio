@@ -55,6 +55,7 @@ QPushButton {{ background: {C['bg.control']}; border: 1px solid #4A4A4A; border-
               min-height: 26px; padding: 0 12px; }}
 QPushButton:hover {{ background: {C['bg.hover']}; }}
 QPushButton:pressed {{ background: #2A2A2A; }}
+QPushButton:checked {{ background: {C['bg.hover']}; border-color: {C['accent']}; }}
 QPushButton:disabled {{ color: {C['label3']}; border-color: {C['line']}; }}
 QPushButton:focus {{ border: 1px solid {C['accent']}; }}
 QPushButton#primary {{ background: {C['accent.fill']}; border: 1px solid {C['accent.fill']}; color: #FFFFFF;

@@ -8,6 +8,7 @@ layer is measured in the picture itself (stacked frames have blotchy, correlated
 detail is kept as far as it stands out of that noise. A second pass uses the first result to judge better.
 Sharpening: the star shape is measured in blocks and the light spread is undone towards a narrower round star
 (Richardson-Lucy), on the noise-reduced picture, only where there is signal, without dark rings. Nebulae come after star removal."""
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -172,7 +173,8 @@ def denoise(rgb, luma=1.0, colour=1.0, keep=0.25, log=print):
         if min(np.median(parts[c][2][::8, ::8]) for c in (1, 2)) > .02 * np.median(parts[0][2][::8, ::8]):       # not a grey picture
             parts[0] = (*parts[0][:3], [parts[0][3][0]] + [np.minimum(a, 1.15 * np.minimum(b, c)) for a, b, c in
                                                            zip(parts[0][3][1:], parts[1][3][1:], parts[2][3][1:])])
-        stars = [star_places(parts[0][0], *parts[0][2:], lead) for lead in (0, 8, 8)]       # faint stars: hardly any colour to save
+        s0, sc = pool.map(lambda lead: star_places(parts[0][0], *parts[0][2:], lead), (0, 8))
+        stars = [s0, sc, sc]                                                                # faint stars: hardly any colour to save
         res = list(pool.map(one, range(3)))
     out = np.dstack([r[0] for r in res]) @ YCC
     sigma = res[0][1] * spread(np.sqrt(sum(r * r for r in res[0][2])), res[0][1])
@@ -310,12 +312,13 @@ def sharpen(rgb, sigma, target=.7, amount=1.0, soft=5.0, rounds=14, block=1000, 
         d = np.maximum(a - low, 1e-9)
         # noise is not to be sharpened: differences smaller than it are damped (White 1994, simplified)
         e = d.copy()
-        q2 = q[::-1, ::-1]
+        qf = cv2.flip(q, -1)
+        q2f = cv2.flip(q[::-1, ::-1], -1)
         for _ in range(rounds):
-            m = np.maximum(cv2.filter2D(e, -1, cv2.flip(q, -1), borderType=cv2.BORDER_REFLECT_101), 1e-9)
+            m = np.maximum(cv2.filter2D(e, -1, qf, borderType=cv2.BORDER_REFLECT_101), 1e-9)
             diff = d - m
             u = np.minimum((diff / (.7 * s + 1e-12)) ** 2, 1)
-            e = e * np.maximum(cv2.filter2D(1 + diff * u / m, -1, cv2.flip(q2, -1), borderType=cv2.BORDER_REFLECT_101), 0)
+            e = e * np.maximum(cv2.filter2D(1 + diff * u / m, -1, q2f, borderType=cv2.BORDER_REFLECT_101), 0)
         # no dark rings: never far below the darkest place close by
         r = int(np.ceil(w * 1.5))
         floor = blur(cv2.erode(blur(d, .8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)), w)
@@ -330,7 +333,8 @@ def sharpen(rgb, sigma, target=.7, amount=1.0, soft=5.0, rounds=14, block=1000, 
         more, less = np.maximum(add, 0), np.maximum(-add, 0)
         return more * np.minimum(blur(less, w) / np.maximum(blur(more, w), 1e-12), 1) - less, w
     add, weight, wid = np.zeros((H, W), np.float32), np.zeros((H, W), np.float32), []
-    with ThreadPoolExecutor(4) as pool:
+    n_workers = max(1, min(12, os.cpu_count() or 1, len(jobs)))
+    with ThreadPoolExecutor(n_workers) as pool:
         for (y0, y1, x0, x1), (p, w) in zip(jobs, pool.map(run, jobs)):
             up = lambda a, b, m: np.clip(np.minimum(np.arange(b - a) + 1 if a else np.full(b - a, m),  # noqa: E731
                                                     np.arange(b - a)[::-1] + 1 if b < m else np.full(b - a, m)) / (2 * edge), 0, 1)
