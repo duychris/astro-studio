@@ -273,9 +273,11 @@ class RunPageMixin:
         sf = app_attr('stackfile', stackfile)
         proj, root = Project(self.proj.root), self.proj.root
         self._stack_busy = True
+        self._stack_root = root
 
         def end(files=None, error=''):
             self._stack_busy = False
+            self._stack_root = None
             if files:
                 p = Project(root)                    # other settings may have been saved meanwhile
                 p.data['stack_files'] = proj.data['stack_files']
@@ -367,13 +369,9 @@ class RunPageMixin:
             return self.say(tr('Đang xuất ảnh đã ghép. Chờ xong rồi bấm chạy lại.'))
         self._commit_finish()
         args = ['-s', '-u', '-m', 'astrostudio', 'run', str(self.proj.root)]
-        if start is not None:
-            if force_from:
-                # drop this stage and every stage after it: cache keys do not change, so later stages would otherwise skip
-                i0 = self.proj.index_of(start)
-                for i in range(i0, len(self.proj.data['pipeline'])):
-                    self.proj.data['state'].pop(self.proj.stage_id(i), None)
-                self.proj.save()
+        if start is not None and force_from:
+            # drop this stage and every stage after it, and clear reusable stack files of this stage
+            self.proj.force_from(start)
         self.proj.modernise()                          # as the engine will do: the step list must show the same steps
         rows = self.proj.status()
         self._run_total = sum(r[1] != 'done' for r in rows) or len(rows)

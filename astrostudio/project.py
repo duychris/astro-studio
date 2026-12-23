@@ -6,6 +6,7 @@ earlier ones intact; `run` resumes from the first stage whose key or files are m
 import hashlib
 import json
 import os
+import re
 import time
 import traceback
 from datetime import datetime
@@ -53,6 +54,37 @@ def to_remove(root, keep_output):
     if there <= set(OWN) and not keep:
         return [root]
     return [root / n for n in OWN if n in there and not (keep and n == 'output')]
+
+
+def clear_stack_cache(work, stage, params):
+    """Remove reusable stack intermediates inside a single stage cache folder (keeps rawcache). Nothing goes while a source
+    is out of reach (disk unplugged, frames moved away): the old stack could not be made again."""
+    work = Path(work)
+    src = [params.get(k) or [] for k in ('lights', 'darks', 'flats', 'bias', 'darkflats', 'sessions')]
+    if not work.is_dir() or not all(Path(f).exists() for fs in src for f in ([fs] if isinstance(fs, str) else fs)):
+        return
+    if stage == 'stack_camera':
+        dirs = [work] + [d for d in sorted(work.iterdir()) if d.is_dir() and re.fullmatch(r'o\d+', d.name)]
+        for d in dirs:
+            for pat in ('stk_*.fits', 'land_cam*.fits', 'ref.fits', 'batches.json'):
+                for f in d.glob(pat):
+                    if f.is_file():
+                        f.unlink(missing_ok=True)
+            m = d / 'masters'
+            if m.is_dir():
+                for f in m.glob('*_stacked.fits'):
+                    if f.is_file():
+                        f.unlink(missing_ok=True)
+    elif stage == 'stack_dwarf':
+        for pat in ('stk_*.fits', 'ref.fits'):
+            for f in work.glob(pat):
+                if f.is_file():
+                    f.unlink(missing_ok=True)
+        c = work / 'calib'
+        if c.is_dir():
+            for f in c.glob('*.fits'):
+                if f.is_file():
+                    f.unlink(missing_ok=True)
 
 
 class Project:
@@ -212,10 +244,13 @@ class Project:
                 self.log(f'-- {sid}: cached, skip')
                 continue
             work = self.root / 'cache' / sid
+            if force and i == i0:
+                clear_stack_cache(work, st['stage'], st.get('params', {}))
             work.mkdir(parents=True, exist_ok=True)
             ctx = S.Context(root=self.root, work=work, tools=cfg, siril=siril, log=self.log)
             self.log(f'-- {sid} {json.dumps(st.get("params", {}), ensure_ascii=False)[:300]}')
             t0 = time.time()
+            self._note_outputs(i)
             self.data['state'][sid] = {'status': 'running', 'key': keys[i], 'started': datetime.now().isoformat(timespec='seconds')}
             self.save()
             try:
@@ -273,6 +308,26 @@ class Project:
                 s = 'todo'
             rows.append((sid, s, rec.get('seconds', ''), rec.get('error', '')))
         return rows
+
+    def _note_outputs(self, i):
+        """Before the record of an export goes: a project of an earlier version has its own files listed only there, and
+        without the list the next export would write beside them instead of over them."""
+        sid = self.stage_id(i)
+        made = (self.data['state'].get(sid, {}).get('art') or {}).get('outputs')
+        rec = self.root / 'cache' / sid / 'exported.json'
+        if made and self.data['pipeline'][i]['stage'] == 'export' and not rec.exists():
+            rec.parent.mkdir(parents=True, exist_ok=True)
+            rec.write_text(json.dumps(made, ensure_ascii=False), encoding='utf-8')
+
+    def force_from(self, start):
+        """Drop state from `start` onwards and clear reusable stack files inside that stage's cache folder."""
+        i0 = self.index_of(start)
+        st = self.data['pipeline'][i0]
+        clear_stack_cache(self.root / 'cache' / self.stage_id(i0), st['stage'], st.get('params', {}))
+        for i in range(i0, len(self.data['pipeline'])):
+            self._note_outputs(i)
+            self.data['state'].pop(self.stage_id(i), None)
+        self.save()
 
     def set_param(self, stage, key, value):
         i = self.index_of(stage)
