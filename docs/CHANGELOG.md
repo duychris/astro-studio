@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-23 (Claude, trang studio.skyradar.vn theo bản 0.3.2)
+
+- Ảnh trưng bày và ảnh màn hình làm lại bằng bản 0.3.2. Thêm nội dung: mở ảnh đơn, mosaic, panorama, các công cụ ở trang Hoàn thiện, chỗ trống cần khi chạy.
+
 ## 2026-12-23 (Claude, mở tải bản 0.3.2)
 
 - Bộ cài nằm ở bucket R2 riêng `astro-studio-releases`, trang studio.skyradar.vn phát ở `/tai/<tên file>` và có nút tải.

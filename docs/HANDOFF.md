@@ -2,6 +2,16 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Trang studio.skyradar.vn: ảnh và nội dung theo 0.3.2 (Claude, 2026-12-23, nhánh `feat/portal`)
+
+- Chủ dự án: "Chụp ảnh màn hình lại, làm lại ảnh từ đầu vì các dự án cũ mang profile cũ rồi update nội dung đầy đủ vào trang portal đi".
+- Ảnh trưng bày dựng lại bằng bản 0.3.2 đã cài. Ảnh Orion Sony A7 giữ nguyên vì chủ dự án vừa làm mới.
+- Tên tệp ảnh mới (`*-d4`, `*-a7`, `*-032`) để không dính bộ nhớ đệm 1 ngày của `/img/*`.
+- Hai pano Tà Xùa, Mù Cang Chải gỡ khỏi trang: RAW không còn trên máy nên chưa dựng lại được.
+- LỖI APP CHƯA SỬA: ảnh Dải Ngân Hà có mây sáng nằm ngay trên đồi (Nikon D600, 20 mm, chụp có đế theo sao): `milkyway.skyline` cho mây là đất,
+  đường chân trời vọt lên, ảnh ra có vệt xanh lục đứng trên đồi. Ba tấm RAW thử đều bị. Trang Hoàn thiện chỉ xem được đường chân trời, chưa kéo sửa được.
+- Cùng bộ đó, stack nhiều tấm chụp có đế theo sao thì cây và lều bị nhoè (nhật ký: "không tách được đất trước khi căn sao"). Chưa kiểm giao diện có báo cho người dùng không.
+
 ## Mở tải ở studio.skyradar.vn (Claude, 2026-12-23)
 
 - Chủ dự án: "Upload lên r2, đưa link tải lên portal". Bộ cài 0.3.2 ở bucket R2 riêng `astro-studio-releases` (không mở công khai); Worker `site/src/index.js` phát ở `/tai/<tên file>`, có tải tiếp.
