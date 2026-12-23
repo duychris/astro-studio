@@ -28,6 +28,9 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `gui_older.py <dự án cũ> <thư mục mới>` | Dự án làm bằng Cosmic Clarity, StarNet2: lời báo và nút đổi sang cách của app, rồi chạy tới ảnh xuất (thêm `window` để mở cửa sổ thật, `look` để không chạy) |
 | `run_parallel.py` | Như `run_gate.py` (không có `--full`) nhưng chạy các phần song song, khoảng 4 phút |
 | `robust_synthetic.py` | Đường dẫn có dấu, san nền có viền 0, ghép stack lạ, Dwarf thiếu ảnh hiệu chuẩn, dấu màu của TIF. Gate gọi sẵn |
+| `round3_synthetic.py` | Vệt sao chụp dọc, RAW cụt, chạy lại bước ghép, xoá dự án khi đang ghi, xuất lần đầu không ghi đè, xoá bụi. Gate gọi sẵn |
+| `speed_synthetic.py` | Khử nhiễu, làm nét, chuẩn bị pano: ảnh ra giống từng bit. Đặt `ASTRO_OLD` là thư mục code cũ thì so với code đó, kèm thời gian. Gate gọi sẵn |
+| `gui_round3.py <thư mục ra>` | Công thức chỉnh, Xoá bụi, Báo cháy trên dự án giả tự tạo, chụp màn hình (offscreen) |
 | `camera_synthetic.py` | Ảnh bình minh không thành flat, ghép lại đất, `align.npz` không bị giữ, trời không có sao. Gate gọi sẵn |
 | `lens_synthetic.py` | Kiểm `lens.py`, vòng quanh sao, ám màu nền trên cảnh giả có đáp án. `run_gate.py` gọi trong phần luật |
 | `noise_detail.py` | Đo khử nhiễu và làm nét trên ba cảnh trời giả có đáp án, chưa tới 1 phút. Chạy khi sửa `detail.py` |

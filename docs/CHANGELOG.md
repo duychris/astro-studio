@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 (Claude và Gemini, vòng 3)
+
+- Thêm: Công thức chỉnh (lưu bộ thanh trượt, áp cho ảnh khác), Xoá bụi cảm biến (bấm lên đốm bụi, hoàn tác được), Báo cháy / chết đen (phím J).
+- Sửa: vệt sao chụp dọc; chạy lại bước ghép vẫn dùng bản ghép cũ; một tệp RAW hỏng làm dừng cả lượt quét; xem trước hiện ảnh cũ sau khi chạy lại; lần xuất đầu ghi đè tệp có sẵn; đóng app hoặc xoá dự án khi đang ghi ảnh.
+- Nhanh hơn, ảnh giống từng bit: khử nhiễu, làm nét, bước đọc ảnh của pano.
+
 ## 2026-12-23 (Claude và Gemini, giao diện đợt 3 và 4)
 
 - Xuất ảnh: chọn thư mục, định dạng (TIF 16-bit, JPG gốc, JPG web), cỡ cạnh dài của JPG web; có ước tính dung lượng. Không đổi gì thì ra đúng ba tệp như cũ. Tệp có sẵn của người dùng ở thư mục khác không bị ghi đè (tên mới thêm `_v2`).

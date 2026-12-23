@@ -2,6 +2,18 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Vòng 3: sửa lỗi, tối ưu, tính năng mới (Claude + Gemini, 2026-12-23, nhánh `feat/vong-3`, CHƯA gộp, chưa push)
+
+- Tính năng (chờ chủ dự án xem): nút **Công thức** ở trang Hoàn thiện (lưu và áp bộ thanh trượt, `recipes.json` cạnh `tools.json`, lọc theo loại trang, không lưu khung cắt hay
+  bụi); **Xoá bụi** cạnh Cắt (tham số tuỳ chọn `dust` của `export`, `post.remove_dust`, áp trước khi cắt, cho cả xem trước và mọi tệp xuất); **Báo cháy** cạnh biểu đồ, phím J.
+  Code của Công thức và Xoá bụi ở `gui/pages/retouch.py`. Không dùng tới thì ảnh không đổi, không tăng `version`.
+- Lỗi đã sửa: vệt sao chụp dọc bị tìm chân trời, cân màu khi ảnh còn nằm ngang (`upright`, chỉ dự án mới); chạy lại bước ghép nay ghép lại thật (không xoá bản ghép cũ khi ổ chứa
+  ảnh gốc đang rút); RAW cụt không làm dừng quét; xem trước không còn hiện ảnh cũ; lần xuất đầu không ghi đè tệp có sẵn; đóng app chờ luồng đang ghi; không xoá được dự án đang ghi ảnh ghép.
+- Tối ưu, giống từng bit: khử nhiễu nhanh hơn khoảng 15-35 % (M31 thật, máy có việc khác chạy cùng nên số dao động), làm nét nhanh hơn chút; chuẩn bị ảnh pano 4 khung một lúc (mới đo
+  trên khung giả nhỏ). ĐÃ THỬ VÀ BỎ: tách sao 12 luồng, `solve_frames` song song, đo không nhanh hơn, có lúc chậm hơn.
+- `gui_dot2.py` báo `importing.py`, `finish.py` quá 1000 dòng: đã quá từ trước vòng này. `gui_stackfile.py` hỏng nếu đưa dự án phiên bản cũ, code gốc cũng vậy.
+- PENDING: bấm tay trên cửa sổ thật; Xoá bụi trên vết bụi thật (mới thử vết giả trên ảnh M31 thật); vệt sao chụp dọc từ RAW thật; pano thật với bản tối ưu.
+
 ## GIAO DIỆN ĐỢT 1-4: chủ dự án ĐÃ DUYỆT, ghép vào feat/mw-mau-that (Claude, 2026-12-23)
 
 Gemini làm đợt 1, 2 và phần lớn đợt 3; hết hạn mức lúc 02:27 nên Claude làm nốt: dọn tệp trung gian, cắt ảnh, trang Nhập ảnh.
