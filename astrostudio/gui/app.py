@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QFile, QProcess, QSettings, Qt, QTimer, QUrl
+from PyQt6.QtCore import QEventLoop, QFile, QProcess, QSettings, Qt, QTimer, QUrl
 from PyQt6.QtGui import QAction, QActionGroup, QDesktopServices, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap
 from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit,
                              QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QToolButton,
@@ -99,6 +99,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         cv.addWidget(self.view_bar)
         self.hist_bar = self._hist_bar()
         cv.addWidget(self.hist_bar)
+        self.viewer.clip_toggled.connect(self.b_clip.toggle)
         self.split.addWidget(center)
 
         self.stack = QStackedWidget()
@@ -142,7 +143,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.f_edit_bar = QWidget()
         eh = QHBoxLayout(self.f_edit_bar)
         eh.setContentsMargins(0, 0, 0, 0)
-        eh.setSpacing(6)
+        eh.setSpacing(4)
         self.b_undo = QPushButton(tr('Hoàn tác'))
         self.b_undo.setToolTip(tr('Bỏ chỉnh sửa vừa rồi (Ctrl+Z)'))
         self.b_undo.clicked.connect(self.undo)
@@ -152,7 +153,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.b_reset = QPushButton(tr('Về mặc định'))
         self.b_reset.setToolTip(tr('Trả mọi thanh về mặc định. Có thể hoàn tác.'))
         self.b_reset.clicked.connect(self._defaults)
-        for b in (self.b_undo, self.b_redo, self.b_reset):
+        self.b_recipes = QPushButton(tr('Công thức'))
+        self.b_recipes.setToolTip(tr('Lưu hoặc áp dụng công thức chỉnh thanh trượt'))
+        self.b_recipes.clicked.connect(self._show_recipes_menu)
+        for b in (self.b_undo, self.b_redo, self.b_reset, self.b_recipes):
+            b.setStyleSheet('padding: 0 6px;')
             eh.addWidget(b)
         eh.addStretch()
         self.f_edit_bar.hide()
@@ -265,6 +270,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.b_crop.clicked.connect(self.start_crop)
         self.b_crop.hide()
         h.addWidget(self.b_crop)
+        self.b_dust = QPushButton(tr('Xoá bụi'))
+        self.b_dust.setToolTip(tr('Đánh dấu vết bụi trên ảnh để xoá khi xuất. Ảnh gốc không bị sửa.'))
+        self.b_dust.clicked.connect(self.start_dust)
+        self.b_dust.hide()
+        h.addWidget(self.b_dust)
         b_fit = QPushButton(tr('Vừa khung'))
         b_fit.setToolTip('Ctrl+0')
         b_fit.clicked.connect(self.viewer.fit)
@@ -277,6 +287,9 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.crop_bar = self._crop_tools()
         self.crop_bar.hide()
         h.addWidget(self.crop_bar, 1)
+        self.dust_bar = self._dust_tools()
+        self.dust_bar.hide()
+        h.addWidget(self.dust_bar, 1)
         return w
 
     def _hist_bar(self):
@@ -287,6 +300,12 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         h.setSpacing(8)
         self.hist = Histogram()
         h.addWidget(self.hist, 1)
+        self.b_clip = QPushButton(tr('Báo cháy'))
+        self.b_clip.setCheckable(True)
+        self.b_clip.setToolTip(tr('Tô đỏ điểm cháy sáng (≥254) và tô lam điểm chết đen (≤1) trên ảnh xem trước (phím J). Không ảnh hưởng ảnh xuất.'))
+        self.b_clip.setAccessibleName(tr('Báo cháy sáng và chết đen'))
+        self.b_clip.toggled.connect(self.viewer.set_clip)
+        h.addWidget(self.b_clip, 0, Qt.AlignmentFlag.AlignVCenter)
         v = settings().value('hist_log', False)
         log_on = v in (True, 'true', 'True', 1, '1')
         box, self.h_scale = seg(['Log', tr('Tuyến tính')], checked=0 if log_on else 1)
@@ -385,6 +404,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         act(m, tr('Vừa khung'), self.viewer.fit, 'Ctrl+0')
         act(m, tr('Xem 100%'), self.view_actual, 'Ctrl+1')
         act(m, tr('So sánh trước / sau'), lambda: self.b_split.toggle(), 'Ctrl+D')
+        act(m, tr('Báo cháy / chết đen'), self.b_clip.toggle, 'J')
         act(m, tr('Thu gọn / mở rộng thanh bước'), self._toggle_rail_compact, 'Ctrl+B')
         act(m, tr('Ẩn/hiện bảng điều khiển'), lambda: self.side.setVisible(not self.side.isVisible()), 'Ctrl+I')
         act(m, tr('Ẩn/hiện nhật ký'), lambda: self.b_log.toggle(), 'Ctrl+L')
@@ -446,7 +466,9 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         QTimer.singleShot(0, self._fit_panel)
         if i != 5:
             self.end_crop(False)
+            self.end_dust(False)
         self.b_crop.setVisible(i == 5)
+        self.b_dust.setVisible(i == 5)
         self.b_split.setEnabled(i == 5)
         if i != 5:
             self.b_split.setChecked(False)
@@ -526,16 +548,18 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         # at most one primary button per screen: the page's own active action wins, else Run all, else Next
         done = bool(self.proj) and self.proc is None and all(r[1] == 'done' for r in self.proj.status())
         w_main = framing and self.w_apply.isEnabled() and self.proc is None
-        f_main = fin and self.b_apply.isEnabled() and self.proc is None and self.viewer.crop is None
+        cropping = self.viewer.crop is not None
+        dusting = self.viewer.dust is not None
+        f_main = fin and self.b_apply.isEnabled() and self.proc is None and not cropping and not dusting
         e_can = bool(self.proj) and self.proc is None and bool(self._export_formats())
         e_main = self.rail.current == 6 and e_can
         _set_main(self.w_apply, w_main)
         _set_main(self.b_apply, f_main)
         self.b_export.setEnabled(e_can)
         _set_main(self.b_export, e_main)
-        cropping = self.viewer.crop is not None
         _set_main(self.b_crop_ok, cropping)
-        own = self.rail.current in (0, 1) or w_main or f_main or e_main or cropping
+        _set_main(self.b_dust_ok, dusting)
+        own = self.rail.current in (0, 1) or w_main or f_main or e_main or cropping or dusting
         _set_main(self.b_next, open_ and ready and done and not own and not back)
         for b in self._run_btns:
             _set_main(b, bool(self.proj) and self.proc is None and not done and not own)
@@ -744,10 +768,33 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.h_status.setText(msg)
         self.log.appendPlainText(('!! ' if error else '') + msg)
 
-    def _keep(self, w):
+    def _keep(self, w, writes=False):
+        if writes or (getattr(self, '_stack_busy', False) and isinstance(w, Worker)
+                      and getattr(w.fn, '__name__', '') == 'export'):
+            w.writes = True
         self._workers.append(w)
         w.finished.connect(lambda: self._workers.remove(w) if w in self._workers else None)
         w.start()
+
+    def _wait_workers(self):
+        """Wait for file-writing threads to finish intact; stop read-only threads and wait so Qt never aborts."""
+        writing = [w for w in list(self._workers) if getattr(w, 'writes', False)]
+        reading = [w for w in list(self._workers) if w not in writing]
+        for w in reading:
+            if hasattr(w, 'stop'):
+                w.stop()
+            w.requestInterruption()
+        for w in writing:
+            while w.isRunning():
+                w.wait(50)
+                QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+            QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+        for w in reading:
+            if w.isRunning():
+                w.wait()
+        for w in list(self._workers):
+            if not w.isRunning():
+                self._workers.remove(w)
 
     def closeEvent(self, e):
         if self.proc:
@@ -771,13 +818,9 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self._stop_preview()
         self._release_pano_align()
         self.stars.stop(wait=True)              # what was fetched stays, the next start continues it
-        for w in list(self._workers):
-            if hasattr(w, 'stop'):
-                w.stop()
-            if w.isRunning():
-                w.wait(5000)
-            if not w.isRunning() and w in self._workers:
-                self._workers.remove(w)
+        if self.stars.job and self.stars.job.isRunning():
+            self.stars.job.wait()
+        self._wait_workers()
         super().closeEvent(e)
 
     def _set_rail_compact(self, compact):

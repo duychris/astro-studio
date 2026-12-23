@@ -1211,12 +1211,37 @@ def st_export(ctx, p, art):
         raise RuntimeError('chưa chọn định dạng tệp nào để xuất')
     web_size = p.get('web_size', None)      # None = legacy default (1600 px width), 0 = original, >0 = long edge
     rec_file = ctx.work / 'exported.json'
+
+    def _norm(x):
+        try:
+            return str(Path(x).resolve()).lower()
+        except OSError:
+            return str(Path(x)).lower()
+
+    owned, stack_owned = set(), set()
     try:
-        owned = {str(Path(x).resolve()).lower() for x in json.loads(rec_file.read_text(encoding='utf-8'))}
+        raw = json.loads(rec_file.read_text(encoding='utf-8'))
+        if isinstance(raw, list):
+            owned.update(_norm(x) for x in raw if isinstance(x, str))
     except (OSError, ValueError, TypeError):
-        owned = set()
-    default_dir = outdir.resolve() == (ctx.root / 'output').resolve()
-    has_rec = rec_file.exists()
+        pass
+    if ctx.root:
+        try:
+            pdata = json.loads((Path(ctx.root) / 'project.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError, TypeError):
+            pdata = {}
+        if isinstance(pdata, dict):
+            sf = pdata.get('stack_files') or {}
+            if isinstance(sf, dict):
+                stack_owned.update(_norm(x) for x in (sf.get('last') or []) if isinstance(x, str))
+                stack_owned.update(_norm(x) for x in (sf.get('files') or {}) if isinstance(x, str))
+            for rec in (pdata.get('state') or {}).values():
+                if not isinstance(rec, dict):
+                    continue
+                for outs in ((rec.get('art') or {}).get('outputs'), rec.get('outputs')):
+                    if isinstance(outs, list):
+                        owned.update(_norm(x) for x in outs if isinstance(x, str))
+    owned -= stack_owned
 
     def _targets(base):
         out = {}
@@ -1229,9 +1254,7 @@ def st_export(ctx, p, art):
         return out
 
     def _collides(targets):
-        if default_dir and not has_rec:     # legacy project re-exporting to its own output/
-            return False
-        return any(t.exists() and str(t.resolve()).lower() not in owned for t in targets.values())
+        return any(t.exists() and _norm(t) not in owned for t in targets.values())
 
     base = name
     targets = _targets(base)
@@ -1244,7 +1267,10 @@ def st_export(ctx, p, art):
         ctx.log(f'   ! tệp đã có trong thư mục đích, đổi tên thành {base} để không ghi đè')
 
     cut = p.get('crop')                     # [left, top, right, bottom] parts, set by dragging a frame on the finished picture
-    a = read_tif16(src) if (cut or 'jpg' in targets or 'web' in targets) else None
+    dust = p.get('dust') or []              # [[x, y, r], ...] as fractions of the uncropped picture
+    a = read_tif16(src) if (dust or cut or 'jpg' in targets or 'web' in targets) else None
+    if dust:
+        a = post.remove_dust(a, dust)
     if cut:
         x0, y0, x1, y1 = post.crop_box(a.shape[1], a.shape[0], cut)
         a = a[y0:y1, x0:x1].copy()
@@ -1266,7 +1292,7 @@ def st_export(ctx, p, art):
 
     outputs = []
     if 'tif' in targets:
-        if cut:
+        if cut or dust:
             ok, buf = cv2.imencode('.tif', to_u16(a)[..., ::-1])
             if not ok:
                 raise RuntimeError(f"không ghi được tệp {targets['tif']}")
@@ -1285,9 +1311,11 @@ def st_export(ctx, p, art):
         else:
             _save_jpg(targets['web'], a, 92, long_edge=int(web_size))
         outputs.append(str(targets['web']))
-    owned.update(str(Path(o).resolve()).lower() for o in outputs)
+    owned.update(_norm(o) for o in outputs)
     try:
-        rec_file.write_text(json.dumps(sorted(owned), ensure_ascii=False), encoding='utf-8')
+        tmp = rec_file.with_suffix('.tmp')
+        tmp.write_text(json.dumps(sorted(owned), ensure_ascii=False), encoding='utf-8')
+        os.replace(tmp, rec_file)
     except OSError:
         pass
     ctx.log(f'   -> {outputs[0]}')

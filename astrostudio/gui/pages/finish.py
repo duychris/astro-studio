@@ -6,16 +6,17 @@ from types import SimpleNamespace
 
 from PyQt6.QtCore import QRectF, Qt, QTimer
 from PyQt6.QtGui import QFont, QFontMetrics
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QPushButton, QScrollArea, QSizePolicy,
-                             QStackedWidget, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QPushButton,
+                             QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from ... import cleanlook, milkyway, mwlayers, nightscape, presets, trails
-from ...post import crop_box
+from ...post import crop_box, remove_dust
 from ...project import Project
 from .. import i18n, theme
-from ..common import PreviewThread, _plain_error, label, load_qimage, page, seg, steady, with_banner
+from ..common import PreviewThread, _file_stamps, _plain_error, label, load_qimage, page, seg, steady, with_banner
 from ..i18n import tr
 from ..theme import C
+from .retouch import RetouchMixin
 from ..widgets import HueBands, SliderRow, to_qimage
 
 # ------------------------------------------------------------------ finish slider model
@@ -240,7 +241,7 @@ CROP_RATIOS = [(tr('Tự do'), None), (tr('Tỉ lệ gốc'), 'same'), ('1:1', 1
                ('16:9', 16 / 9), ('9:16', 9 / 16)]
 
 
-class FinishPageMixin:
+class FinishPageMixin(RetouchMixin):
     VIEWS = tuple(x[1] for x in LAYERS)
     VIEW_HINT = (tr('Chỉnh cả ảnh'),
                  tr('Ánh sáng đỏ của khí hydro trong tinh vân.'),
@@ -557,7 +558,9 @@ class FinishPageMixin:
         """root: the project whose values the sliders now show"""
         self._ui_root, self._dirty = root, False
         self.crop_cut = self._saved_crop() if root else None
+        self.dust_spots = self._saved_dust() if root else []
         self.end_crop(False)
+        self.end_dust(False)
         self._undo, self._redo = [], []
         if not hasattr(self, '_undo_btns'):
             self._undo_btns, self._redo_btns, self._reset_btns, self._apply_btns = [], [], [], []
@@ -598,12 +601,17 @@ class FinishPageMixin:
         step = self.proj.data['pipeline'][self.proj.index_of(self._finish_stage())]
         new = self._finish_params()
         out = self.proj.data['pipeline'][self.proj.index_of('export')].setdefault('params', {}) if self._has('export') else {}
-        if step.get('params', {}) != new or out.get('crop') != self.crop_cut:
+        saved_dust = out.get('dust') or []
+        if step.get('params', {}) != new or out.get('crop') != self.crop_cut or saved_dust != self.dust_spots:
             step['params'] = new
             if self.crop_cut:
                 out['crop'] = self.crop_cut
             else:
                 out.pop('crop', None)
+            if self.dust_spots:
+                out['dust'] = [list(s) for s in self.dust_spots]
+            else:
+                out.pop('dust', None)
             self.proj.save()
             self.update_rail()
 
@@ -626,6 +634,7 @@ class FinishPageMixin:
         self._stop_preview()
         self._last_final = None
         self.b_crop.setEnabled(False)
+        self.b_dust.setEnabled(False)
         text = self._gone_text() if done else tr('Chưa có ảnh để chỉnh. Bấm "Chạy tất cả" trước.')
         if self.proc:
             text = tr('App đang chạy các bước trước. Xong là chỉnh được.')
@@ -637,7 +646,7 @@ class FinishPageMixin:
 
     # ---------- undo
     def _snap(self):
-        return self._preset, copy.deepcopy(self.ui_vals), self.f_view.checkedId(), self.crop_cut
+        return self._preset, copy.deepcopy(self.ui_vals), self.f_view.checkedId(), self.crop_cut, copy.deepcopy(self.dust_spots)
 
     def _before_edit(self, key):
         """called before a value changes; one drag is one step"""
@@ -660,10 +669,11 @@ class FinishPageMixin:
             return
         dst.append(self._snap())
         self.end_crop(False)
-        preset, vals, view, self.crop_cut = src.pop()
+        self.end_dust(False)
+        preset, vals, view, self.crop_cut, self.dust_spots = src.pop()
         self._settle.stop()
-        if self.crop_cut != dst[-1][3] and getattr(self, '_last_final', None) is not None:
-            self._show_final(keep_view=False)
+        if (self.crop_cut != dst[-1][3] or self.dust_spots != dst[-1][4]) and getattr(self, '_last_final', None) is not None:
+            self._show_final(keep_view=self.crop_cut == dst[-1][3])
         if self._land():
             self._set_land_ui(vals)
         else:
@@ -702,15 +712,17 @@ class FinishPageMixin:
             self._busy.start()
 
     def _start_preview(self, key, stage):
-        if self.preview is None or self.preview.paths != key:
+        stamp = _file_stamps(key)
+        if self.preview is None or self.preview.paths != key or self.preview.stage != stage or self.preview.stamp != stamp:
             self._stop_preview()
             self._finish_note(tr('Đang mở ảnh để xem trước…'))
             self._last_final = None
             self.b_crop.setEnabled(False)
+            self.b_dust.setEnabled(False)
             img = self._cut(load_qimage(self._stage_dir(stage) / 'preview.jpg'))
             self._show(img, tr('Đang mở bản xem trước…') if img else tr('Đang mở ảnh để xem trước…'))
             self.preview = PreviewThread(key, crops=[s.get('params', {}) for s in self.proj.data['pipeline']
-                                                      if s['stage'] == 'crop'], stage=stage)
+                                                      if s['stage'] == 'crop'], stage=stage, stamp=stamp)
             self.preview.loaded.connect(self._preview_loaded)
             self.preview.ready.connect(self._preview_ready)
             self.preview.failed.connect(lambda m: self._finish_note(tr('Không tạo được ảnh xem trước: {p0}').format(p0=_plain_error(m))))
@@ -873,16 +885,22 @@ class FinishPageMixin:
                           tr('Đây là bản xem trước thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.'))
 
     def _show_final(self, keep_view=True):
-        """the last preview: cut as it will be exported, or whole while the crop frame is being dragged"""
-        final, cut = self._last_final, None if self.viewer.crop is not None else self.crop_cut
+        """the last preview: dust removed before crop, or whole while cropping / placing dust circles"""
+        final = self._last_final
+        spots = self.viewer.dust if self.viewer.dust is not None else self.dust_spots
+        if spots:
+            final = remove_dust(final, spots)
+        editing = self.viewer.crop is not None or self.viewer.dust is not None
+        cut = None if editing else self.crop_cut
         self.viewer.set_images(self._cut(to_qimage(final), cut), self._cut(getattr(self, '_before', None), cut), keep_view,
                                unit=self._preview_unit(final))
-        self.viewer.set_split(self.b_split.isChecked() and self.viewer.crop is None)
+        self.viewer.set_split(self.b_split.isChecked() and not editing)
         if cut:
             x0, y0, x1, y1 = crop_box(final.shape[1], final.shape[0], cut)
             final = final[y0:y1, x0:x1]
         self.hist.set_image(final)
         self.b_crop.setEnabled(self._has('export'))
+        self.b_dust.setEnabled(self._has('export'))
         self._sync_view_bars()
 
     # ---------- crop: parts cut from each side [left, top, right, bottom], kept as a parameter of 'export'
@@ -931,7 +949,8 @@ class FinishPageMixin:
         return box
 
     def start_crop(self):
-        if self.rail.current != 5 or getattr(self, '_last_final', None) is None or self.viewer.crop is not None or not self._mine():
+        if (self.rail.current != 5 or getattr(self, '_last_final', None) is None
+                or self.viewer.crop is not None or self.viewer.dust is not None or not self._mine()):
             return
         l, t, r, b = self.crop_cut or (0, 0, 0, 0)
         self.c_ratio.blockSignals(True)
@@ -963,6 +982,7 @@ class FinishPageMixin:
         for w in self._view_tools:
             w.setVisible(not on)
         self.b_crop.setVisible(not on and self.rail.current == 5)
+        self.b_dust.setVisible(not on and self.rail.current == 5)
         self.crop_bar.setVisible(on)
         self._show_next()
 
@@ -1004,6 +1024,7 @@ class FinishPageMixin:
         if not self.proj or self.proc:
             return
         self.end_crop(True)                         # what is seen is what is exported
+        self.end_dust(True)
         self.start_run()                            # stores the sliders first; from any other page the saved ones are used
 
     def view_actual(self):
@@ -1012,7 +1033,10 @@ class FinishPageMixin:
             img, when = None, tr('lần xuất gần nhất')
             if self.rail.current == 5 and d and (d / 'finish.tif').exists():
                 from ...imageio import read_tif16
-                img = to_qimage(read_tif16(d / 'finish.tif'))
+                arr = read_tif16(d / 'finish.tif')
+                if self.dust_spots:
+                    arr = remove_dust(arr, self.dust_spots)
+                img = to_qimage(arr)
                 crop = any(s['stage'] == 'crop' for s in self.proj.data['pipeline'])
                 img = img if crop else self._cut(img)
                 when += tr(', chưa cắt viền') if crop else ''

@@ -147,19 +147,43 @@ def remember_project(root):
 
 
 # ------------------------------------------------------------------ background helpers
+def _file_stamps(paths):
+    """(path, mtime_ns, size) for each file so a re-run earlier step invalidates the cached preview."""
+    out = []
+    for p in paths:
+        try:
+            st = Path(p).stat()
+            out.append((str(p), st.st_mtime_ns, st.st_size))
+        except OSError:
+            out.append((str(p), None, None))
+    return tuple(out)
+
+
 class Worker(QThread):
     done = pyqtSignal(object)
     failed = pyqtSignal(str)
 
-    def __init__(self, fn, *a):
+    def __init__(self, fn, *a, writes=None):
         super().__init__()
         self.fn, self.a = fn, a
+        self.writes = bool(writes) if writes is not None else (
+            getattr(fn, '__name__', '') == 'export' and 'stackfile' in getattr(fn, '__module__', ''))
+        self._stop = False
+
+    def stop(self):
+        self._stop = True
+        self.requestInterruption()
 
     def run(self):
+        if self._stop:
+            return
         try:
-            self.done.emit(self.fn(*self.a))
+            res = self.fn(*self.a)
+            if not self._stop:
+                self.done.emit(res)
         except Exception as e:  # noqa: BLE001 - shown to the user
-            self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
+            if not self._stop:
+                self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
 
 
 class PreviewThread(QThread):
@@ -168,9 +192,10 @@ class PreviewThread(QThread):
     loaded = pyqtSignal(object)                  # before image
     failed = pyqtSignal(str)
 
-    def __init__(self, paths, crops=(), stage='finish'):
+    def __init__(self, paths, crops=(), stage='finish', stamp=None):
         super().__init__()
         self.paths = tuple(paths)                # what they are depends on the stage: see _enter_finish and LAND
+        self.stamp = _file_stamps(self.paths) if stamp is None else stamp
         self.stage = stage
         self.crops = crops                       # crop steps that follow 'finish', so the preview shows the final frame
         self._params = None
