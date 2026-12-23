@@ -6,7 +6,8 @@ Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái 
 
 - Chủ dự án chốt: mở repo, thêm thông tin cần thiết. Đã làm: `THIRD_PARTY.md`, README, link mã nguồn ở hộp Giới thiệu. Chỉ sửa `gui/` và tài liệu.
 - VERIFIED: các link mã nguồn mở được; `gui_donate.py` (vi, en), `i18n_check.py` đạt. Quét lịch sử git theo mẫu: không thấy khoá, mật khẩu.
-- PENDING: repo chưa public, vì commit gộp PR `9484ca4` trên `origin/main` mang email cá nhân, chờ chủ dự án quyết. Bộ cài chưa dựng lại, `feat/vong-3` chưa gộp.
+- XONG: PR #2 đã gộp vào `main`, repo public từ 2026-12-23. Từ nay mọi thứ push lên đều công khai ngay: xem kỹ trước khi push, không ghi thông tin riêng vào `docs/`, `memory/`.
+- PENDING: `feat/vong-3` chưa gộp; bộ cài chưa dựng lại; chưa thử máy Windows sạch; chưa mở tải.
 
 ## Nút ủng hộ (Claude, 2026-12-23, nhánh `feat/nut-ung-ho`)
 
