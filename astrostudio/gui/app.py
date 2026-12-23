@@ -769,6 +769,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.log.appendPlainText(('!! ' if error else '') + msg)
 
     def _keep(self, w, writes=False):
+        if getattr(self, '_closing', False):    # an answer that comes in while the window closes starts nothing new
+            return
         if writes or (getattr(self, '_stack_busy', False) and isinstance(w, Worker)
                       and getattr(w.fn, '__name__', '') == 'export'):
             w.writes = True
@@ -820,6 +822,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.stars.stop(wait=True)              # what was fetched stays, the next start continues it
         if self.stars.job and self.stars.job.isRunning():
             self.stars.job.wait()
+        self._closing = True
         self._wait_workers()
         super().closeEvent(e)
 

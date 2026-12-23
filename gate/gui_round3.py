@@ -413,6 +413,22 @@ def run(check, shots=None):
 
             # 6: Clipping warning (button next to histogram + J key, red >=254, blue <=1, preview only)
             check('Clipping toggle button visible next to histogram', w.b_clip.isVisible() and not w.b_clip.isChecked())
+            was_look = w.ui_vals.get('look')
+            w.ui_vals['look'] = 'clean'
+            w.apply_recipe('x', {'exposure': 0.5, 'bg_smooth': 0.8})
+            check('recipe leaves sliders the clean look hides', w.ui_vals['exposure'] == 0.5 and w.ui_vals.get('bg_smooth') != 0.8, str(w.ui_vals.get('bg_smooth')))
+            w.undo()
+            w.ui_vals['look'] = was_look
+            w.start_dust()
+            seen = v.after
+            w.view_actual()
+            check('100% keeps the picture while dust circles are open', v.after is seen and v.dust is not None)
+            w.end_dust(False)
+            w._closing = True
+            n = len(w._workers)
+            w._keep(None)
+            check('nothing new starts while the window closes', len(w._workers) == n)
+            w._closing = False
             w._stop_preview()                                   # a late frame must not replace the probe
             probe_rgb = np.full((120, 180, 3), 0.5, np.float32)
             probe_rgb[:40, :60] = (0.2, 254.0 / 255.0, 0.2)     # one channel >= 254 -> red

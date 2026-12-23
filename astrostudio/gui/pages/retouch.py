@@ -6,7 +6,7 @@ import os
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QMenu, QPushButton, QSlider, QWidget
 
-from ... import tools
+from ... import cleanlook, tools
 from ..common import label
 from ..i18n import tr
 from ..theme import C
@@ -270,6 +270,8 @@ class RetouchMixin:
             base['look'] = self.ui_vals.get('look', '')
             base['hsl'] = {}
             valid_bands = {b[0] for b in HueBands.BANDS}
+            if base['look'] == 'clean':         # sliders this look has no row for: nobody could see or undo them
+                values = {k: v for k, v in values.items() if k not in cleanlook.UNUSED}
             for k, v in values.items():
                 if k in bounds and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
                     lo, hi = bounds[k]

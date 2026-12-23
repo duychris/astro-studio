@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QPushBut
                              QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from ... import cleanlook, milkyway, mwlayers, nightscape, presets, trails
-from ...post import crop_box, remove_dust
+from ...post import crop_box, crop_frac, remove_dust
 from ...project import Project
 from .. import i18n, theme
 from ..common import PreviewThread, _file_stamps, _plain_error, label, load_qimage, page, seg, steady, with_banner
@@ -1028,17 +1028,21 @@ class FinishPageMixin(RetouchMixin):
         self.start_run()                            # stores the sliders first; from any other page the saved ones are used
 
     def view_actual(self):
+        if self.viewer.crop is not None or self.viewer.dust is not None:       # the frame and the circles belong to the picture shown
+            return self.viewer.actual_size()
         if self.rail.current in (5, 6) and self.proj:
             d = self._stage_dir(self._finish_stage())
             img, when = None, tr('lần xuất gần nhất')
             if self.rail.current == 5 and d and (d / 'finish.tif').exists():
                 from ...imageio import read_tif16
                 arr = read_tif16(d / 'finish.tif')
+                crop = [s.get('params', {}) for s in self.proj.data['pipeline'] if s['stage'] == 'crop']
                 if self.dust_spots:
-                    arr = remove_dust(arr, self.dust_spots)
+                    for c in crop:                      # spots are placed on the picture these steps leave
+                        arr = crop_frac(arr, **{k: c.get(k, 0) for k in ('top', 'bottom', 'left', 'right')})
+                    arr, crop = remove_dust(arr, self.dust_spots), [] if not crop else None
                 img = to_qimage(arr)
-                crop = any(s['stage'] == 'crop' for s in self.proj.data['pipeline'])
-                img = img if crop else self._cut(img)
+                img = self._cut(img) if crop == [] else img
                 when += tr(', chưa cắt viền') if crop else ''
             else:
                 img = next((load_qimage(f) for f in self._outputs() if f.endswith('.jpg') and not f.endswith('_preview.jpg')), None)

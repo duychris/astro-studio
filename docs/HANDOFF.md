@@ -12,6 +12,7 @@ Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái 
 - Tối ưu, giống từng bit: khử nhiễu nhanh hơn khoảng 15-35 % (M31 thật, máy có việc khác chạy cùng nên số dao động), làm nét nhanh hơn chút; chuẩn bị ảnh pano 4 khung một lúc (mới đo
   trên khung giả nhỏ). ĐÃ THỬ VÀ BỎ: tách sao 12 luồng, `solve_frames` song song, đo không nhanh hơn, có lúc chậm hơn.
 - `gui_dot2.py` báo `importing.py`, `finish.py` quá 1000 dòng: đã quá từ trước vòng này. `gui_stackfile.py` hỏng nếu đưa dự án phiên bản cũ, code gốc cũng vậy.
+- Gemini rà lại diff, tìm thêm 4 lỗi đã sửa: xem 100 % khi đang chấm bụi, xem 100 % ở dự án có bước `crop` (chỗ này chưa có bài kiểm riêng), luồng mới mở lúc đóng app, công thức áp thanh bị ẩn.
 - PENDING: bấm tay trên cửa sổ thật; Xoá bụi trên vết bụi thật (mới thử vết giả trên ảnh M31 thật); vệt sao chụp dọc từ RAW thật; pano thật với bản tối ưu.
 
 ## GIAO DIỆN ĐỢT 1-4: chủ dự án ĐÃ DUYỆT, ghép vào feat/mw-mau-that (Claude, 2026-12-23)
