@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## GIAO DIỆN ĐỢT 1-4: xong, CHỜ CHỦ DỰ ÁN DUYỆT (Claude, 2026-12-23, nhánh feat/giao-dien-dot1)
+## GIAO DIỆN ĐỢT 1-4: chủ dự án ĐÃ DUYỆT, ghép vào feat/mw-mau-that (Claude, 2026-12-23)
 
 Gemini làm đợt 1, 2 và phần lớn đợt 3; hết hạn mức lúc 02:27 nên Claude làm nốt: dọn tệp trung gian, cắt ảnh, trang Nhập ảnh.
 
@@ -11,11 +11,12 @@ Gemini làm đợt 1, 2 và phần lớn đợt 3; hết hạn mức lúc 02:27 
   `run_gate.py`: all passed, 197 mục, M31 và Orion lệch 0/65535 (chạy ở 594d27f, cần `PYTHONUTF8=1` khi ghi ra file).
 - Luật mới trong `project.py`: `Project.valid()`. Bước đã dọn tệp (`cleaned`) chỉ là xong khi bước ngay sau còn xong; đổi một bước ở giữa thì các bước đó tự chạy lại. Mọi chỗ
   hỏi "bước này xong chưa" phải dùng `valid()`, không dùng `_valid()`.
-- Trang Nhập ảnh là một commit riêng, chủ dự án không lấy thì `git revert` mình nó (và bỏ `gate/gui_dot4_import.py`). Được duyệt thì sửa thẻ `memory/nhap-hai-che-do.md`.
+- Trang Nhập ảnh bốn mục tiêu cũng được duyệt; thẻ `memory/nhap-hai-che-do.md` đã sửa theo.
 - PENDING: bấm tay trên cửa sổ Windows thật. Trang vệt sao mới xem ảnh chụp, chưa thử cắt vì dự án thử đã mất cache. EXIF trong ảnh xuất: chưa làm, chưa có nguồn chắc chắn.
   Các script `gui_*.py` cũ cần dự án trong `Pictures` chưa chạy lại, trừ những script nêu trên.
-- GHÉP (sau khi được duyệt): commit phần dở của `feat/mw-mau-that`, rồi `git rebase --onto feat/mw-mau-that 7748510 feat/giao-dien-dot1`. Nhánh `feat/dem-2026-12-23` (phiên khác, engine)
-  cũng mọc từ `b278754` và cùng sửa `project.py`, `stages.py`, `en.py`: ghép nhánh này trước, rồi nhánh đêm, xong chạy lại trọn gate.
+- ĐÃ GHÉP: chuyển nhánh lên trên `67ad087` (0.3.1). Mã giống hệt bản được duyệt, chỉ khác số phiên bản. Chưa push, chưa gộp `main`, chưa dựng bộ cài.
+- VIỆC SAU: `feat/dem-gop` (engine, phiên khác) mọc từ `67ad087`, chưa có giao diện mới. Ghép thử thấy xung đột ở `gui/en.py`, `stages.py`, `CHANGELOG.md`, `HANDOFF.md`;
+  trong `stages.py` phải giữ cả `st_export` mới (cắt, định dạng, thư mục) lẫn phần ghi TIF của nhánh đêm. Ghép xong chạy lại trọn gate và `gate/gui_dot*.py`.
 
 ## LỆNH CHO GEMINI: đợt 2, 3, 4 (Claude viết theo lời chủ dự án, 2026-12-23)
 
