@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Lỗi Làm nét người dùng báo ở ảnh Dải Ngân Hà có tiền cảnh (Claude, 2026-12-23, nhánh `fix/lam-net-mat-dat` từ `main` 0.3.3, CHƯA push, chưa gộp, chưa phát hành)
+## Lỗi Làm nét người dùng báo ở ảnh Dải Ngân Hà có tiền cảnh (Claude, 2026-12-23, nhánh `fix/lam-net-mat-dat`, đã gộp vào `main` theo lời chủ dự án, CHƯA phát hành)
 
 - Người dùng gửi ảnh chụp: bước Làm nét dừng, OpenCV báo `ksize.width > 0`. Không có ảnh gốc hay dự án của họ.
 - Nguyên nhân: `detail.star_shape()` đo cỡ sao theo từng ô. Ở ô có mặt đất, đá sáng và đèn bị nhận là sao: nửa sao nửa đá thì không mẫu nào được giữ; mảng đen phẳng thì
