@@ -2,7 +2,16 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## App tự báo và cài bản mới (Claude, 2026-12-23, nhánh `feat/cap-nhat`, tách từ `feat/portal`, CHƯA phát hành)
+## Bản 0.3.3: ĐÃ PHÁT HÀNH (Claude, 2026-12-23, nhánh `feat/cap-nhat`, đã push, CHƯA gộp `main`)
+
+- Gồm: timelapse, app tự báo và cài bản mới, sửa mây sáng sát đồi, FFmpeg kèm bộ cài. Bộ cài 242 MB dựng từ `4adb592`, SHA-256 `a2e1418b…1ea1`.
+- VERIFIED: `gate/portable.py` đạt trên bản dựng và trên bản cài thử (mã app riêng, đã gỡ); bản cài thử, PATH không có FFmpeg, làm timelapse 12 JPG ra MP4 h264 1080p đủ 12 khung.
+  `release.py publish` chạy lần đầu: tải lại từ trang khớp SHA-256; code trong bộ cài hỏi trang thật, giả là 0.3.2 thì được mời 0.3.3, là 0.3.3 thì không.
+- Chưa thử: chính tệp setup 0.3.3 nén lzma chưa cài lần nào (bản cài thử nén kiểu khác, cùng nội dung); máy Windows sạch; tự cập nhật từ 0.3.3 lên bản sau trên trang thật.
+- PENDING: chủ dự án chép `%USERPROFILE%\.astro-studio\release.pem` ra chỗ an toàn; gộp `feat/cap-nhat` vào `main` (chưa hỏi xong).
+- Lỗi nhỏ thấy lúc thử, chưa sửa: dòng lệnh `new --timelapse <thư mục>` báo "cần ít nhất 5 ảnh", phải đưa danh sách tệp. Cửa sổ app không dính.
+
+## App tự báo và cài bản mới (Claude, 2026-12-23, nhánh `feat/cap-nhat`, tách từ `feat/portal`)
 
 - Chủ dự án: "Thêm tính năng check update và gửi bản update cho app".
 - App: `updates.py` (hỏi, kiểm chữ ký, lệnh cài), `gui/update.py` (khối ở trang Dự án, không popup), `downloads.py` nay tải được cả tệp không nén. Menu Trợ giúp: hỏi ngay, tắt tự hỏi.
