@@ -5,7 +5,7 @@ metadata:
   type: project
   status: active
   agent: Claude
-  last_verified: 2026-12-23
+  last_verified: 2026-12-24
 ---
 
 Chốt 2026-12-18: bản phát hành là bộ cài kèm sẵn công cụ ("hướng 2"). Từ v0.1 đến v0.3 thì build và test bằng công cụ đã cài trên máy ("hướng 1").
@@ -24,3 +24,5 @@ Chốt 2026-12-18: bản phát hành là bộ cài kèm sẵn công cụ ("hư�
 - Khoá ký riêng nằm ngoài repo (`%USERPROFILE%\.astro-studio\release.pem`), mất là các bản đang dùng không nhận bản mới nữa.
 - Cloudflare trả 403 cho Python không khai `User-Agent`.
 - Trình cài xoá file cũ trước khi chép: app còn mở mà cài là hỏng, nên `.iss` phải chờ `/WAITPID` và mutex `OPEN_MARK`.
+- Vừa deploy xong thì khoảng một phút đầu có máy chủ Cloudflare chưa có file mới: trang mới mà ảnh trả 404, hoặc trang cũ mà ảnh cũ đã mất. `site/public/_headers` cho `/img/*` nhớ một ngày, kể cả lỗi 404,
+  nên trình duyệt nào mở trang đúng lúc đó thấy ảnh vỡ cả ngày (tải lại cứng thì hết). Kiểm trang phải hỏi nhiều lượt tới khi khớp hết, rồi mới mở trình duyệt.
