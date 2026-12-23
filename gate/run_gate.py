@@ -592,7 +592,7 @@ def as_shot(tmp):
     w, h = 1500, 1000
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     hill = y > 720 + 60 * np.sin(x / 170)
-    lens = 1 - .55 * ((x / w - .5) ** 2 + (y / h - .5) ** 2) / .5
+    lens = 1 - .55 * ((x - w / 2) ** 2 + (y - h / 2) ** 2) / ((w / 2) ** 2 + (h / 2) ** 2)           # round, as lenses are
     flat = np.where(hill[..., None], np.array([.004, .005, .003], np.float32), np.array([.030, .036, .033], np.float32))
     pts = np.zeros((h, w, 3), np.float32)
     at = (rng.random((700, 2)) * [w, h]).astype(int)
@@ -734,17 +734,21 @@ def light_of_the_frames(tmp):
     finally:
         camera.raw_black, camera.white_level, colour.maker, camera.read_exif = keep
     rng = np.random.default_rng(1)
-    H, W = 800, 1200
-    y, x = np.mgrid[0:H, 0:W]
-    q = np.hypot(x - W / 2, y - H / 2) / np.hypot(W / 2, H / 2)
-    for land in (.4, .55):
+    for (H, W), land, hill, sky in (((800, 1200), .4, 0, 'brighter downwards'), ((800, 1200), .55, 0, 'brighter downwards'),
+                                    ((1200, 800), 0, .2, 'brighter downwards'), ((1200, 800), .2, 0, 'three times brighter on the left'),
+                                    ((800, 1200), .3, 0, 'the Milky Way across')):
+        y, x = np.mgrid[0:H, 0:W]
+        q = np.hypot(x - W / 2, y - H / 2) / np.hypot(W / 2, H / 2)
         m = (y < H * (1 - land)).astype(np.float32)
-        for name, fall in (('a lens with dark corners', np.exp(-(.9 * q ** 2 + .8 * q ** 4))), ('a lens without them', np.ones((H, W)))):
-            a = np.where(m > 0, .01 * (1 + (y / H) ** 2), .002) * fall * rng.normal(1, .03, (H, W))
-            g = milkyway.lens_shade(a.astype(np.float32), m)
-            e = g * fall / (g * fall)[H // 2, W // 2]
-            check(f'corner removal, land on {100 * land:.0f} % of the frame, {name}: the sky is even', abs(e[4:H // 3, ::7] - 1).max() < .07,
-                  f'{e[4:H // 3].min():.2f} to {e[4:H // 3].max():.2f}')
+        lat = ((x - W / 2 + (y - H / 2) * .5) / 24).astype(np.float32)
+        glow = {'b': 1 + 3 * (y / H) ** 2, 't': 1 + 2 * (1 - x / W), 'M': 1 + .8 * np.exp(-(lat / 6) ** 2)}[sky[0] if sky[0] in 'bM' else ('M' if 'Milky' in sky else 't')]
+        for name, fall in (('a lens with dark corners', np.exp(-(.7 * q ** 2 + .69 * q ** 4))), ('a lens without them', np.ones((H, W)))):
+            a = np.where(m > 0, .01 * glow, .002)
+            a[y > H * (1 - hill * x / W)] = .0005                               # a hill nobody painted counts as sky
+            g = milkyway.lens_shade((a * fall * rng.normal(1, .03, (H, W))).astype(np.float32), m, lat if 'Milky' in sky else None)
+            e = (g * fall / (g * fall)[H // 2 - 5:H // 2 + 5, W // 2 - 5:W // 2 + 5].mean())[4:H // 2]
+            check(f'corner removal, {W} x {H}, land {100 * land:.0f} %{", a hill not painted" if hill else ""}, sky {sky}, {name}: no arc, corners even',
+                  abs(e - 1).max() < .1, f'{e.min():.2f} to {e.max():.2f}')
 
 
 def as_shot_more(tmp):

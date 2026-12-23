@@ -10,6 +10,7 @@ picks the look, and the 'tint' slider takes the colour out again.
 Everything smooth is worked out at 2400 px wide, for the preview and the full picture alike, so both show the same."""
 import cv2
 import numpy as np
+from scipy.optimize import lsq_linear
 
 from . import nightscape
 from .pano import seam
@@ -297,10 +298,13 @@ def trees(sl, m, u):
 
 def lens_shade(lum, m, lat=None):
     """No flats: how much light the lens takes off towards the corners -> gain h x w, 1 in the middle, the same for all channels, so
-    no colour changes. Every point is compared with the one opposite the middle and the brighter of the two counts: what both have
-    lost is the lens, a darker side is the sky itself and stays, so nothing is pushed past the middle. The whole frame gets
-    it, like the lens profile of a RAW converter: the land has no rim, and nowhere gets darker.
-    lum: brightness; m: 1 = sky, the only part measured; lat: degrees from the plane of the galaxy, when the stars told: the Milky Way does not count"""
+    no colour changes. The whole frame gets it, like the lens profile of a RAW converter: the land has no rim, nowhere gets darker.
+    lum: brightness; m: 1 = sky, the only part measured; lat: degrees from the plane of the galaxy, when the stars told: the Milky Way
+    hardly counts.
+    log(sky) = one level for each row + a slope to the side + one curve that only falls with the distance from the middle, solved
+    together. A sky that brightens towards the horizon or to one side is no lens and stays. (Until 2026-12-24 every point was
+    compared with the one opposite the middle: the bright horizon hid the lens, the hill next to it did not, and the step
+    between the two was a pale arc in the upper corners: Nikon Z6 upright.)"""
     h, w = m.shape
     f = max(1, w // 300)
     hs, ws = h // f, w // f
@@ -308,61 +312,52 @@ def lens_shade(lum, m, lat=None):
     small = cv2.medianBlur(small.astype(np.float32), 5)
     use = cv2.erode((cv2.resize(m, (ws, hs), interpolation=cv2.INTER_AREA) > .99).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
     use &= small > 0
-    off = use if lat is None else use & (np.abs(cv2.resize(lat, (ws, hs), interpolation=cv2.INTER_AREA)) > 12)
-    both = lambda k: k & k[::-1, ::-1]  # noqa: E731
-    yy, xx = np.mgrid[0:hs, 0:ws]
-    r = np.hypot(xx - (ws - 1) / 2, yy - (hs - 1) / 2) / (np.hypot(ws, hs) / 2)
-    L = np.log(np.maximum(small, 1e-9))
-    t = np.linspace(0, 1, 200)
-    out = lambda y: np.minimum.accumulate(y - y[0])  # noqa: E731             a lens only gets darker outwards
-    pair = both(off) if both(off).mean() > .1 else both(use)
-    z, q = np.maximum(L, L[::-1, ::-1])[pair], r[pair]
-    ring = np.minimum((q * 20).astype(int), 19)                                  # every distance from the middle counts the same
-    k = [i for i in range(20) if (ring == i).sum() > 20]
-    known = 0.
-    if pair.sum() >= 400 and len(k) >= 6:
-        q, z = np.array([q[ring == i].mean() for i in k]), np.array([np.median(z[ring == i]) for i in k])
-        co = np.linalg.lstsq(np.r_[np.stack([q ** 0, q ** 2, q ** 4, q ** 6], 1), 3e-2 * np.eye(4)[1:]], np.r_[z, 0, 0, 0], rcond=None)[0]
-        fall, known = out(np.stack([t ** 2, t ** 4, t ** 6], 1) @ co[1:]), float(q.max())
-    # Land opposite the upper corners, or land over half of the frame: no pairs, and the corners stayed at half their light (Nikon D4,
-    # 2026-12-24). They are compared with their own row instead, left with right, the brighter one: how the sky brightens
-    # towards the horizon does not count
-    like = np.abs(L - L[:, ::-1]) < np.log(3)                                    # else one of the two is land that was taken for sky
-    level = off & off[:, ::-1] & like
-    level = level if level.mean() > .1 else use & use[:, ::-1] & like
-    side, seen = np.maximum(L, L[:, ::-1]), known
-    if not known and level.sum() > 400:
-        rows = np.flatnonzero(level.sum(1) > 20)
-        inrow = lambda a: np.concatenate([a[i][level[i]] - a[i][level[i]].mean() for i in rows])  # noqa: E731
-        M, v = np.stack([inrow(r ** n) for n in (2, 4, 6)], 1), inrow(side)
-        wt = np.ones(len(v))
-        for _ in range(8):
-            co = np.linalg.lstsq(np.r_[M * wt[:, None], 3e-2 * np.eye(3)], np.r_[v * wt, 0, 0, 0], rcond=None)[0]
-            e = np.abs(v - M @ co)
-            wt = 1 / np.maximum(e / (1.5 * np.median(e) + 1e-6), 1) ** .5
-        fall, known = out(np.stack([t ** 2, t ** 4, t ** 6], 1) @ co), .7
-        seen = float(r[level].max())
-    if not known:
+    L = np.log(np.maximum(small, 1e-9)).astype(np.float32)
+    box = np.ones((5, 5), np.uint8)
+    use &= cv2.dilate(L, box) - cv2.erode(L, box) < np.log(1.6)                  # no lens has edges: a hill nobody painted has
+    part = cv2.connectedComponentsWithStats(use.astype(np.uint8), connectivity=4)
+    use = part[1] == 1 + np.argmax(part[2][1:, cv2.CC_STAT_AREA]) if part[0] > 1 else use         # the sky is the largest part
+    use[1::2], use[:, 1::2] = False, False                                       # every other point is plenty
+    rows = np.flatnonzero(use.sum(1) >= 10)
+    if len(rows) < 10 or use.sum() < 400:
         return np.ones((h, w), np.float32)
-    far = level & (r > known)
-    if known < .97 and far.sum() > 20:
-        near = level & (r <= known)
-        own = side - np.interp(r, t, fall)
-        row = np.array([np.median(own[i][near[i]]) if near[i].sum() > 5 else np.nan for i in range(hs)])
-        far &= np.isfinite(row)[:, None]
-        v, d = (side - np.nan_to_num(row)[:, None])[far], r[far]
-        ring = np.minimum((d * 40).astype(int), 39)
-        k = [i for i in range(40) if (ring == i).sum() > 10]
-        if len(k) > 1:                                                           # as measured: no smooth curve is as steep as a fast wide lens
-            d, v = np.array([d[ring == i].mean() for i in k]), np.array([np.median(v[ring == i]) for i in k])
-            on = t < known - .03
-            d, v = np.r_[t[on], d, 1], np.r_[fall[on], v, v[-1] + (v[-1] - v[-2]) / (d[-1] - d[-2]) * (1 - d[-1])]
-            fall = np.interp(t, d, v)
-            fall = out(cv2.GaussianBlur(np.pad(fall, 12, 'reflect', reflect_type='odd')[None], (25, 1), 4)[0, 12:-12])
-            seen = 1.
-    fall = np.interp(np.minimum(t, seen + .1), t, fall)                       # nothing is made up where no sky was seen
+    trust = np.clip((rows.max() - np.arange(hs)) / (.5 * np.ptp(rows)), .05, 1)[:, None] * np.ones(ws)     # town glow sits on the horizon
+    if lat is not None:
+        trust = np.where(np.abs(cv2.resize(np.float32(lat), (ws, hs), interpolation=cv2.INTER_AREA)) > 12, trust, .003 * trust)
+    yy, xx = np.mgrid[0:hs, 0:ws]
+    half = np.hypot(ws, hs) / 2
+    x = (xx - (ws - 1) / 2) / half
+    r = np.hypot(x, (yy - (hs - 1) / 2) / half)
+    t = np.linspace(0, 1, 26)
+    n = len(t) - 1
+    A, v, b = [], [], []
+    for i in rows:
+        k = use[i]
+        a = np.c_[np.maximum(0, 1 - np.abs(r[i][k][:, None] - t) * n)[:, 1:], x[i][k]]       # the curve at the points t, the slope
+        g = trust[i][k] ** 2 / (trust[i][k] ** 2).sum()
+        A.append(a - g @ a)                                                      # the level of the row drops out
+        v.append(L[i][k] - g @ L[i][k])
+        b.append(trust[i][k])
+    A, v, b = np.concatenate(A), np.concatenate(v), np.concatenate(b)
+    bend = np.zeros((n, n + 1))                                                  # smooth, and level in the middle
+    bend[0, 0], bend[1:, :n] = 1, np.diff(np.eye(n + 1), 2, axis=0)[:, 1:]
+    bend *= .25 * np.sqrt((b ** 2).sum() / (n + 1))
+    T = np.eye(n + 1)
+    T[:n, :n] = -np.tril(np.ones((n, n)))                                        # solved for the steps down, none of them negative
+    wt = b
+    for _ in range(10):                                                          # clouds, lamps, land taken for sky count less and less
+        a = A * wt[:, None]
+        G = T.T @ (a.T @ a + bend.T @ bend) @ T
+        C = np.linalg.cholesky(G + 1e-9 * np.trace(G) / len(G) * np.eye(n + 1))
+        c = T @ lsq_linear(C.T, np.linalg.solve(C, T.T @ (a.T @ (v * wt))), bounds=(np.r_[np.zeros(n), -np.inf], np.inf)).x
+        e = np.abs(v - A @ c)
+        wt = b / np.maximum(e / (1.5 * np.median(e[b > .5 * b.max()]) + 1e-6), 1) ** .5
+    # A sky three times brighter on the left bends in the logarithm just as a lens does, by half the slope squared: left alone
+    lost = np.maximum.accumulate(np.maximum(np.r_[0, -c[:n]] - c[n] ** 2 / 2 * t ** 2, 0))
+    lost /= (1 + (lost / np.log(5.5)) ** 6) ** (1 / 6)                           # never more than 5.5 times: past that it is noise
+    seen = min(float(r[use].max()) + .1, 1)                                      # nothing is made up where no sky was seen
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
-    return np.exp(-np.interp(np.hypot(x - (w - 1) / 2, y - (h - 1) / 2) / (np.hypot(w, h) / 2), t, fall)).astype(np.float32)
+    return np.exp(np.interp(np.minimum(np.hypot(x - (w - 1) / 2, y - (h - 1) / 2) / (np.hypot(w, h) / 2), seen), t, lost)).astype(np.float32)
 
 
 def _lifted(x, gain):

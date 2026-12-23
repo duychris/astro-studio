@@ -13,7 +13,7 @@
 - Ảnh phong cảnh không còn cân trắng theo sao (từng làm ảnh ngả lục). Muốn đổi màu thì kéo thanh Nhiệt độ màu và Cân lục – hồng.
 - Ngân Hà từ RAW sáng đúng như tấm gốc (trước đó bộ D4 tối mất 35 %). Vệt sao hết ngả tím, đèn trong sương hết ngả hồng.
 - Ngân Hà từ RAW trừ đúng mức đen của cảm biến: máy như Z6, Sony, Canon không chụp dark từng ra vùng tối tím và sáng gấp nhiều lần.
-- Gỡ tối góc tới tận góc khi nửa dưới khung là đất (trước đó góc trên còn tối gần một nửa).
+- Gỡ tối góc đo lại theo từng hàng: hết tối ở góc trên khi nửa dưới khung là đất, hết vòng cung nhạt ở góc khi trời sáng dần xuống chân trời.
 - Pano mới bỏ ô "San nền trời". Trang Hoàn thiện của timelapse mở đúng khung đang chọn.
 
 ## 0.3.4, 2026-12-23

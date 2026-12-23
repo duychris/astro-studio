@@ -32,7 +32,9 @@ shadow luôn", "không cộng hưởng highlight shadow khi stack". Áp cho cả
 - Siril (`-output_norm`) co giãn bản stack cho điểm tối nhất bằng 0, sáng nhất bằng 1: đừng lấy hai điểm đó làm thước. Dự án phong cảnh mới bỏ cờ này, giữ số của cảm biến
   rồi trừ mức đen và chia cho mức cháy (`stages_camera`, `as_shot`). `sensor.burnt_level` chỉ còn cho dự án không có tham số đó.
 - **Thử bằng máy có mức đen khác 0** (Z6, Sony, Canon), đừng chỉ thử D4: D4 mức đen 0 nên che mất lỗi quên trừ, trên Z6 vùng tối ra tím, lục gấp 9 lần, đỏ lam gấp 17 (2026-12-24).
-- Góc trên tối dù đã gỡ: góc đối diện là đất nên không có cặp để so. `milkyway.lens_shade` so trái với phải trong cùng một hàng cho phần đó.
+- Gỡ tối góc (`milkyway.lens_shade`): đừng so điểm đối diện qua tâm. Trời sáng dần xuống chân trời che mất ống kính, tới chỗ đối diện là núi thì đường bù nhảy, thành vòng cung nhạt ở góc trên (Z6 dọc,
+  2026-12-24). Nay giải chung: mỗi hàng một độ sáng, một độ nghiêng ngang, một đường chỉ giảm theo khoảng cách tới tâm. Trời sáng lệch hẳn một bên thì cong y như ống kính: trừ nửa bình phương độ nghiêng.
+- Soi vòng cung bằng số: độ sáng góc trên theo khoảng cách tới tâm phải đổi một chiều, vọt lên rồi tụt là lỗi.
 - Đèn nhấp nháy qua sương: cắt trắng ở từng tấm rồi mới cộng (vệt sao, và `stages_camera._cut_burnt` cho Ngân Hà); cộng trước cắt sau thì đèn hồng.
 - Đèn, sao sáng: đừng chia ảnh rồi chặn trần ở 1 (tham số `whole` giữ nguyên). Ảnh xem trước sau stack không cắt đen.
 - DSO: `FINISH['clean']` có `tint` 1,1,1 và `sat` 1,0. Đừng nâng lại để ảnh "đậm" hơn, đó là việc của thanh trượt.
