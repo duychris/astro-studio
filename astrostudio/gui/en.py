@@ -1183,8 +1183,8 @@ WINDOW = {
         '+ Key',
     'Xoá mốc':
         'Remove key',
-    'Lưu các thanh màu hiện tại làm mốc Holy Grail tại khung này':
-        'Save current color sliders as a Holy Grail keyframe at this frame',
+    'Lưu các thanh màu hiện tại làm mốc Holy Grail tại khung này. Đã có mốc thì kéo thanh màu ở khung khác sẽ tự thêm mốc ở khung đó.':
+        'Save current color sliders as a Holy Grail keyframe at this frame. Once there are keyframes, moving a color slider on another frame adds one there.',
     'Mốc chỉnh màu tiếp theo':
         'Next color keyframe',
     '{n} mốc':
@@ -1562,6 +1562,8 @@ ENGINE = {
         'FFmpeg was not found for MP4 video export: install FFmpeg or set its path in the tool config',
     'FFmpeg dừng bất ngờ: {p0}':
         'FFmpeg stopped unexpectedly: {p0}',
+    'không thay được {name} vì tệp đang mở ở chương trình khác. Video mới nằm ở {part}':
+        'could not replace {name} because another program has it open. The new video is in {part}',
     'FFmpeg xuất video thất bại (mã {code}): {p1}':
         'FFmpeg video export failed (code {code}): {p1}',
     'không ghi được proxy {path}':
@@ -1580,6 +1582,8 @@ ENGINE = {
         '   {p0}: {n} frames in {minutes:.0f} minutes, about {pause:.1f} s pause between frames',
     '   ! {p0} chỗ máy ngừng chụp lâu hơn (lâu nhất {p1:.0f} giây)':
         '   ! camera paused longer in {p0} places (longest {p1:.0f} s)',
+    '   {p0}: {n} tấm, ảnh không ghi giờ chụp nên xếp theo tên file':
+        '   {p0}: {n} frames without a capture time, so they are in the order of their file names',
     '   phát hiện thay đổi phơi sáng / ISO (Holy Grail): bật Khử bước nhảy ở trang Hoàn thiện để làm mượt':
         '   exposure / ISO changes detected (Holy Grail): raise Holy Grail leveling on the Finish page to smooth them',
     'đọc ảnh RAW {p0}/{n}':

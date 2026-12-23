@@ -317,7 +317,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.b_kf_prev.clicked.connect(lambda: self._tl_jump_kf(-1))
         h.addWidget(self.b_kf_prev)
         self.b_kf_add = QPushButton(tr('+ Mốc'))
-        self.b_kf_add.setToolTip(tr('Lưu các thanh màu hiện tại làm mốc Holy Grail tại khung này'))
+        self.b_kf_add.setToolTip(tr('Lưu các thanh màu hiện tại làm mốc Holy Grail tại khung này. '
+                                      'Đã có mốc thì kéo thanh màu ở khung khác sẽ tự thêm mốc ở khung đó.'))
         self.b_kf_add.clicked.connect(self._tl_toggle_kf)
         h.addWidget(self.b_kf_add)
         self.b_kf_next = QPushButton('▶')
@@ -339,6 +340,18 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
             self._tl_play_timer.start()
         else:
             self._tl_play_timer.stop()
+            self._tl_sync_rows()
+
+    def _tl_sync_rows(self):
+        """with keyframes in use the colour sliders show what the frame under the cursor gets from them"""
+        q = self.land.get('timelapse_finish')
+        if q is None or self._land() != 'timelapse_finish' or not timelapse.clean_keyframes(self.ui_vals.get('keyframes')):
+            return
+        fp = timelapse.resolve_frame_params(self.ui_vals, self._tl_frame(), self.tl_slider.maximum() + 1)
+        for k in timelapse.GRADE_KEYS:
+            if k in q.rows:
+                q.rows[k].set_value(fp[k])
+                self.ui_vals[k] = fp[k]
 
     def _tl_stop_play(self):
         if hasattr(self, '_tl_play_timer'):
@@ -360,15 +373,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
     def _tl_scrub(self, idx):
         if self._land() != 'timelapse_finish':
             return
-        kfs = timelapse.clean_keyframes(self.ui_vals.get('keyframes'))
-        if kfs and not self.b_tl_play.isChecked():
-            fp = timelapse.resolve_frame_params(self.ui_vals, idx, self.tl_slider.maximum() + 1)
-            q = self.land.get('timelapse_finish')
-            if q:
-                for k in timelapse.GRADE_KEYS:
-                    if k in q.rows:
-                        q.rows[k].set_value(fp[k])
-                        self.ui_vals[k] = fp[k]
+        if not self.b_tl_play.isChecked():
+            self._tl_sync_rows()
         self._refresh_tl_ui()
         self._request_preview()
 
@@ -381,7 +387,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         if any(kf['frame'] == cur for kf in kfs):
             kfs = [kf for kf in kfs if kf['frame'] != cur]
         else:
-            vals = {k: float(self.ui_vals.get(k, timelapse.DEFAULTS[k])) for k in timelapse.GRADE_KEYS}
+            fp = timelapse.resolve_frame_params(self.ui_vals, cur, self.tl_slider.maximum() + 1)
+            vals = {k: float(fp[k]) for k in timelapse.GRADE_KEYS}
             kfs.append({'frame': cur, 'vals': vals})
             kfs = timelapse.clean_keyframes(kfs)
         self.ui_vals['keyframes'] = kfs
@@ -412,6 +419,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
             if self.tl_slider.value() == 0:
                 self.tl_slider.setValue(n // 2)
             self.tl_slider.blockSignals(False)
+            self._tl_sync_rows()
         cur = self._tl_frame()
         kfs = timelapse.clean_keyframes(self.ui_vals.get('keyframes'))
         kf_frames = [kf['frame'] for kf in kfs]

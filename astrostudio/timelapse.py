@@ -3,6 +3,7 @@ animated star trails (growing / comet), and sub-pixel Ken Burns pan & zoom.
 
 Every slider defaults to neutral (no change). Pipeline stages live in stages_timelapse.py."""
 from datetime import datetime
+import re
 from pathlib import Path
 import struct
 
@@ -81,6 +82,16 @@ def frame_time(ex, path):
         return Path(path).stat().st_mtime
 
 
+def shot_times(files, exif):
+    """-> ({file: seconds}, dated). A picture without a date (taken out of a RAW, saved by an editor) has only its name to go by:
+    the time the file was written is the order the copying ended in"""
+    files = [Path(f) for f in files]
+    if all(exif[f].get('date') for f in files):
+        return {f: frame_time(exif[f], f) for f in files}, True
+    by_name = sorted(files, key=lambda f: ([int(x) if x.isdigit() else x for x in re.split(r'(\d+)', f.stem.lower())], f.name))
+    return {f: float(i) for i, f in enumerate(by_name)}, False
+
+
 def frame_ev(ex):
     """Relative exposure value log2(exp * iso / fnumber^2) from EXIF, or None if exposure is unknown."""
     exp = float(ex.get('exposure') or 0)
@@ -103,16 +114,25 @@ def write_proxy(path, lin):
     buf.tofile(str(path))
 
 
-def read_proxy(path):
-    """Load sqrt-encoded 16-bit PNG back into linear float32 RGB."""
+def read_proxy_u16(path):
+    """The proxy as it is stored (sqrt-encoded uint16 RGB): half the memory of the linear picture."""
     raw = np.fromfile(str(path), dtype=np.uint8)
     img = cv2.imdecode(raw, cv2.IMREAD_UNCHANGED)
     if img is None:
         raise RuntimeError(f'không đọc được proxy {path}')
     if img.ndim == 2:
         img = np.dstack([img] * 3)
-    rgb = img[..., 2::-1].astype(np.float32) / 65535.0
+    return np.ascontiguousarray(img[..., 2::-1])
+
+
+def proxy_linear(u16):
+    rgb = u16.astype(np.float32) / 65535.0
     return 2.0 * (rgb * rgb)
+
+
+def read_proxy(path):
+    """Load sqrt-encoded 16-bit PNG back into linear float32 RGB."""
+    return proxy_linear(read_proxy_u16(path))
 
 
 # ---------------------------------------------------------------- frame stats
@@ -277,6 +297,22 @@ def resolve_frame_params(params, frame_idx, n_frames=1):
     return base
 
 
+def edit_keyframe(params, frame, key, val, n_frames=1):
+    """A colour slider moved with the cursor on `frame`. With keyframes in use the picture follows them alone, so the value
+    has to land in one: a frame without a keyframe gets its own, holding what it showed until then.
+    -> the keyframes, [] when none are in use"""
+    kfs = clean_keyframes((params or {}).get('keyframes'))
+    if not kfs or key not in GRADE_KEYS:
+        return kfs
+    at = next((kf for kf in kfs if kf['frame'] == int(frame)), None)
+    if at is None:
+        fp = resolve_frame_params(params, frame, n_frames)
+        at = {'frame': int(frame), 'vals': {k: float(fp[k]) for k in GRADE_KEYS}}
+        kfs.append(at)
+    at['vals'][key] = float(val)
+    return clean_keyframes(kfs)
+
+
 # ---------------------------------------------------------------- animated star trails
 class TrailState:
     """Progressive star trail accumulator (growing or comet) applied strictly to the sky mask."""
@@ -297,23 +333,45 @@ class TrailState:
         c.frame_idx = self.frame_idx
         return c
 
+    @staticmethod
+    def _stars(f):
+        """-> (all light above the background, the stars alone in the colour of a star). Adding up the brightest value of each
+        channel on its own also adds up the noise, which is stronger in red and blue: sky and trails turned purple with time.
+        So the grain stays out, and a star is somewhere between blue, white and orange, never pink (as in trails.star_colour)"""
+        d = f - trails.background(f)
+        above = np.maximum(d, 0.0)
+        y = trails._lum(d)
+        grain = 1.4826 * float(np.median(np.abs(y[::4, ::4]))) + 1e-9
+        on = y > 1.5 * grain
+        w = np.clip((y[on] / grain - 1.5) / 2.5, 0.0, 1.0)
+        w *= w * (3.0 - 2.0 * w)
+        near = cv2.blur(above, (3, 3))[on] + np.float32(grain)
+        warm = np.clip(0.5 * np.log(near[:, 0] / near[:, 2]), -0.45, 0.6)
+        col = np.stack([np.exp(warm), np.ones_like(warm), np.exp(-warm)], 1)
+        stars = np.zeros_like(above)
+        stars[on] = col * (trails._lum(above[on]) * w / trails._lum(col))[:, None]
+        return above, stars
+
+    def add(self, frame_lin):
+        """the stars of one more frame; -> all its light above the background"""
+        above, stars = self._stars(frame_lin)
+        decay = 0.05 ** (1.0 / self.length) if self.mode == 'comet' else 1.0 - 0.04 * self.fade
+        if self.acc is None or self.acc.shape != frame_lin.shape:
+            self.acc = stars
+        else:
+            old = self.acc if decay == 1.0 else self.acc * np.float32(decay)
+            self.acc = np.where((trails._lum(stars) > trails._lum(old))[..., None], stars, old)     # one star, whole
+        return above
+
     def update(self, frame_lin, sky_mask, trail_ev=0.0):
+        """add the frame and draw the trails over it, in the sky only"""
         if not self.active():
             return frame_lin
-        bg = trails.background(frame_lin)
-        stars = np.maximum(frame_lin - bg, 0.0)
-        if self.mode == 'comet':
-            decay = float(0.05 ** (1.0 / self.length))
-        else:
-            decay = float(1.0 - 0.04 * self.fade)
-        if self.acc is None or self.acc.shape != frame_lin.shape:
-            self.acc = stars.astype(np.float32, copy=True)
-        else:
-            self.acc = np.maximum(self.acc * np.float32(decay), stars).astype(np.float32)
-        gain = np.float32(2.0 ** float(trail_ev))
-        extra = np.maximum(self.acc * gain - stars, 0.0)
+        above = self.add(frame_lin)
+        trail = self.acc * np.float32(2.0 ** float(trail_ev))
+        shown = (trails._lum(trail) > 0.98 * trails._lum(above))[..., None] & (trail.max(-1, keepdims=True) > 0)
         sky = sky_mask[..., None].astype(np.float32) if sky_mask.ndim == 2 else sky_mask.astype(np.float32)
-        return (frame_lin + extra * sky).astype(np.float32)
+        return (frame_lin + np.where(shown, trail - above, 0.0) * sky).astype(np.float32)
 
 
 # ---------------------------------------------------------------- Ken Burns pan & zoom

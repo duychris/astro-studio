@@ -3,6 +3,7 @@
   timelapse_finish  sliders + keyframes + deflicker -> schedule.json + preview.jpg (< 1 s)
   timelapse_export  proxies (720p) or full-res frames (1080p/4K/orig) -> H.264 MP4 (+ optional JPG sequence)"""
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -244,6 +245,7 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
     frames_meta = []
     for i, fpath in enumerate(files):
         arr = np.load(tmp_dir / f'{i:05d}.npy')
+        (tmp_dir / f'{i:05d}.npy').unlink()             # 13 MB each: the proxy takes its place
         if shifts_proxy:
             from . import lens
             arr = lens.apply_colours(arr, shifts_proxy)
@@ -330,7 +332,7 @@ def _prep_images(ctx, files, ex, pct):
     pct(85, 'tìm đường chân trời')
     stars, _ = _stars(half, ctx.log)
     del half
-    sky_h = _skyline(mean, stars, ctx.log)
+    sky_h = _skyline(mean, stars / 2, ctx.log)         # the stars are in full-size pixels, `mean` is half that size
     sky = cv2.resize(sky_h, (shape[1], shape[0]), interpolation=cv2.INTER_LINEAR)
     sky_proxy = _resize_to_width(sky, timelapse.PROXY_WIDTH)
 
@@ -365,15 +367,19 @@ def st_timelapse_prep(ctx, p, art):
         ctx.log(f'   ! bộ ảnh lẫn RAW và ảnh thường: chỉ dùng {len(files)} file RAW')
 
     exif = {f: timelapse.read_exif_any(f) for f in files}
-    files.sort(key=lambda f: (timelapse.frame_time(exif[f], f), f.name))
+    when, dated = timelapse.shot_times(files, exif)
+    files.sort(key=lambda f: (when[f], f.name))
     ex = [exif[f] for f in files]
     n, cam = len(files), ex[0].get('camera', '')
     expo = [float(e.get('exposure') or 0) for e in ex]
-    times = [timelapse.frame_time(e, f) for e, f in zip(ex, files)]
+    times = [when[f] for f in files]
     focal = p.get('focal') or next((float(e['focal']) for e in ex if e.get('focal')), None)
-    pause, holes = pauses(times, expo)
-    minutes = (times[-1] - times[0] + (expo[-1] if expo else 0)) / 60.0
-    ctx.log(f'   {cam or "Timelapse"}: {n} tấm trong {minutes:.0f} phút, nghỉ khoảng {pause:.1f} giây giữa hai tấm')
+    pause, holes = pauses(times, expo) if dated else (0.0, [])
+    minutes = (times[-1] - times[0] + (expo[-1] if expo else 0)) / 60.0 if dated else 0.0
+    if dated:
+        ctx.log(f'   {cam or "Timelapse"}: {n} tấm trong {minutes:.0f} phút, nghỉ khoảng {pause:.1f} giây giữa hai tấm')
+    else:
+        ctx.log(f'   {cam or "Timelapse"}: {n} tấm, ảnh không ghi giờ chụp nên xếp theo tên file')
     if holes:
         ctx.log(f'   ! {len(holes)} chỗ máy ngừng chụp lâu hơn (lâu nhất {max(s for _, s in holes):.0f} giây)')
 
@@ -429,7 +435,7 @@ def st_timelapse_finish(ctx, p, art):
         for i in range(start, mid):
             lin_i = timelapse.read_proxy(proxy_dir / info['frames'][i]['proxy'])
             lin_i = lin_i * np.float32(2.0 ** df['ev'][i]) * np.asarray(df['wb'][i], np.float32)
-            st.update(lin_i, sky_p, fp.get('trail_ev', 0.0))
+            st.add(lin_i)
     else:
         st = None
     mid_lin = timelapse.read_proxy(proxy_dir / info['frames'][mid]['proxy'])
@@ -440,12 +446,34 @@ def st_timelapse_finish(ctx, p, art):
     return {'timelapse_schedule': str(sched_path)}
 
 
-def _unique_mp4(ctx, outdir, name, owned, has_rec, default_dir):
+def _norm(x):
+    try:
+        return str(Path(x).resolve()).lower()
+    except OSError:
+        return str(Path(x)).lower()
+
+
+def _owned(ctx):
+    """what earlier runs of this project exported: only these may be written over"""
+    out = []
+    try:
+        out += json.loads((ctx.work / 'exported.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError, TypeError):
+        pass
+    try:
+        state = json.loads((Path(ctx.root) / 'project.json').read_text(encoding='utf-8')).get('state') or {}
+        for sid, rec in state.items():
+            if sid.endswith('timelapse_export'):
+                out += (rec.get('art') or {}).get('outputs') or []
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return {_norm(x) for x in out if isinstance(x, str)}
+
+
+def _unique_mp4(ctx, outdir, name, owned, keep_frames=False):
     def _collides(base):
-        if default_dir and not has_rec:
-            return False
-        t = outdir / f'{base}.mp4'
-        return t.exists() and str(t.resolve()).lower() not in owned
+        targets = [outdir / f'{base}.mp4'] + ([outdir / f'{base}_frames'] if keep_frames else [])
+        return any(t.exists() and _norm(t) not in owned for t in targets)
 
     base = name
     if _collides(base):
@@ -457,7 +485,15 @@ def _unique_mp4(ctx, outdir, name, owned, has_rec, default_dir):
     return base, outdir / f'{base}.mp4'
 
 
-@stage('timelapse_export', version=1)
+def _work_size(w, h, out_w, out_h, params, base_crop=None):
+    """The size frames are developed at: the pixels the video shows where it is closest, not all the camera took.
+    As the preview does it, and a 1080p frame of a 16 MP camera takes 4 s instead of 19"""
+    near = min(timelapse.ken_burns_box(w, h, out_w / out_h, t, params, base_crop)[2] for t in np.linspace(0, 1, 11))
+    f = min(1.0, out_w / max(near, 1.0))
+    return (w, h) if f > 0.95 else (int(np.ceil(w * f)), int(np.ceil(h * f)))
+
+
+@stage('timelapse_export', version=2)
 def st_timelapse_export(ctx, p, art):
     meta_path = Path(_need(art, 'timelapse_meta', 'timelapse_export'))
     mask_path = Path(_need(art, 'sky_mask', 'timelapse_export'))
@@ -480,13 +516,8 @@ def st_timelapse_export(ctx, p, art):
     base_crop = p.get('crop')
 
     rec_file = ctx.work / 'exported.json'
-    try:
-        owned = {str(Path(x).resolve()).lower() for x in json.loads(rec_file.read_text(encoding='utf-8'))}
-    except (OSError, ValueError, TypeError):
-        owned = set()
-    default_dir = outdir.resolve() == (ctx.root / 'output').resolve()
-    has_rec = rec_file.exists()
-    base, mp4_path = _unique_mp4(ctx, outdir, name, owned, has_rec, default_dir)
+    owned = _owned(ctx)
+    base, mp4_path = _unique_mp4(ctx, outdir, name, owned, keep_frames)
 
     frames_dir = outdir / f'{base}_frames'
     if keep_frames:
@@ -506,7 +537,9 @@ def st_timelapse_export(ctx, p, art):
     use_proxy = (res == '720p')
     proxy_dir = meta_path.parent / 'proxies'
     sky_full = nightscape.load_mask(mask_path)
-    sky_use = _resize_to_width(sky_full, info['proxy_width']) if use_proxy else sky_full
+    ww, wh = (src_w, src_h) if use_proxy else _work_size(src_w, src_h, out_w, out_h, fp_all, base_crop)
+    sky_use = _resize_to_width(sky_full, info['proxy_width']) if use_proxy else \
+        sky_full if (ww, wh) == (src_w, src_h) else cv2.resize(sky_full, (ww, wh), interpolation=cv2.INTER_AREA)
 
     trail_mode = fp_all.get('trail_mode', 'none')
     st = timelapse.TrailState(trail_mode, fp_all.get('trail_len', 20), fp_all.get('trail_fade', 0.0)) if trail_mode != 'none' else None
@@ -527,9 +560,9 @@ def st_timelapse_export(ctx, p, art):
             dark = load_fits_rgb(cal['dark']) * 65535.0 if cal.get('dark') and Path(cal['dark']).is_file() else None
             flat = load_fits_rgb(cal['flat']) if cal.get('flat') and Path(cal['flat']).is_file() else None
             even = np.load(cal['even']) if cal.get('even') and Path(cal['even']).is_file() else None
-            shifts_arr = _load_shifts(cal.get('fringe'), info['height'] if cal.get('orient') in (6, 8) else info['width'],
-                                      info['width'] if cal.get('orient') in (6, 8) else info['height'])
             orient = cal.get('orient')
+            size = (wh, ww) if orient in (6, 8) else (ww, wh)          # as the sensor lies
+            shifts_arr = _load_shifts(cal.get('fringe'), *size)
             turn = {3: 2, 6: -1, 8: 1}.get(orient)
             files = [Path(fm['file']) for fm in frames]
             mem = max(files[0].stat().st_size * 6, 1)
@@ -540,6 +573,8 @@ def st_timelapse_export(ctx, p, art):
                 if flat is not None:
                     a = a / flat
                 a = np.maximum(a, 0.0).astype(np.float32)
+                if (a.shape[1], a.shape[0]) != size and (ww, wh) != (src_w, src_h):
+                    a = cv2.resize(a, size, interpolation=cv2.INTER_AREA)
                 if shifts_arr:
                     from . import lens
                     a = lens.apply_colours(a, shifts_arr)
@@ -555,7 +590,8 @@ def st_timelapse_export(ctx, p, art):
         else:
             orient = info.get('calib', {}).get('orient')
             for fm in frames:
-                yield _read_image_linear(fm['file'], orient)
+                a = _read_image_linear(fm['file'], orient)
+                yield a if (ww, wh) == (src_w, src_h) else cv2.resize(a, (ww, wh), interpolation=cv2.INTER_AREA)
 
     outputs = []
     with video.VideoWriter(mp4_path, out_w, out_h, fps=fps, quality=quality, cfg=ctx.tools) as vw:
@@ -578,9 +614,11 @@ def st_timelapse_export(ctx, p, art):
     outputs.append(str(mp4_path))
     if keep_frames:
         outputs.append(str(frames_dir))
-    owned.add(str(mp4_path.resolve()).lower())
+    owned.update(_norm(o) for o in outputs)
     try:
-        rec_file.write_text(json.dumps(sorted(owned), ensure_ascii=False), encoding='utf-8')
+        tmp = rec_file.with_suffix('.tmp')
+        tmp.write_text(json.dumps(sorted(owned), ensure_ascii=False), encoding='utf-8')
+        os.replace(tmp, rec_file)
     except OSError:
         pass
     ctx.log(f'   -> {mp4_path}')

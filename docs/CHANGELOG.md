@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-23 (Claude, sửa timelapse — nhánh `feat/timelapse`)
+
+- Xuất video không ghi đè MP4 mà dự án không tạo ra (tên mới thêm `_v2`). FFmpeg ghi vào `.part.mp4` rồi mới đổi tên, nên dừng giữa chừng thì video cũ còn nguyên; FFmpeg chết thì báo rõ.
+- Xuất 1080p nhanh hơn: khung thu về cỡ video trước khi chỉnh màu, bộ D4 từ khoảng 19 giây còn 4,2 giây mỗi khung. `timelapse_export` lên version 2.
+- Đã có mốc màu mà kéo thanh màu ở khung khác thì app tự thêm mốc ở khung đó. Tua khung không còn làm đổi thông số đã lưu. Vệt sao trong xem trước không mất khi vẽ lại cùng khung.
+- Tách set: máy nghỉ quá 30 giây so với nhịp thường là sang set khác (trước là 45 giây).
+- Bộ JPG: xếp theo số trong tên file khi ảnh không ghi giờ chụp; đường chân trời không còn coi biển mây sáng là trời.
+- Vệt sao mọc dần và đuôi sao chổi có màu thật của sao (lam, trắng, cam), nền trời không ngả tím dần theo thời gian.
+- Ước tính chỗ trống và thời gian theo số đo thật; bộ nhớ đệm xem trước giới hạn 768 MB; thư mục có FITS đã stack kèm JPG lại mở thành Ảnh đã stack.
+- Thử trên ba set của máy D4 (404 tấm): đủ các loại timelapse và hai ảnh startrail, kết quả ở [HANDOFF.md](HANDOFF.md).
+
 ## 2026-12-23 (Gemini, timelapse — nhánh `feat/timelapse`)
 
 - Thêm mục tiêu thứ 5 **Timelapse** trên trang Nhập ảnh (nhận chuỗi RAW máy ảnh lẫn JPG/TIF) và nút **"Tạo Timelapse từ bộ ảnh này…"** trên dự án Vệt sao (tạo dự án song song dùng lại đúng ảnh gốc, không sao chép).

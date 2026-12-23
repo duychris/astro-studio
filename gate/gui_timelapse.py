@@ -62,6 +62,21 @@ def pump(until=None, sec=6.0):
     app.processEvents()
 
 
+def drawn(w, sec=20.0):
+    """wait until the picture on screen is the one asked for last, however busy the computer is"""
+    prev = w.preview.prev
+    if not hasattr(prev, 'done'):
+        real, prev.done = prev.render, (None, None)
+
+        def render(params, view='final'):
+            out = real(params, view)
+            prev.done = (params, out[0])
+            return out
+        prev.render = render
+        w._request_preview()
+    pump(lambda: not w._debounce.isActive() and prev.done[0] is w.preview._params and w._last_final is prev.done[1], sec=sec)
+
+
 def cut_buttons(w):
     bad = []
     for b in w.findChildren(QPushButton):
@@ -139,6 +154,40 @@ with tempfile.TemporaryDirectory(prefix='gui_tl_', ignore_cleanup_errors=True) a
     pump(sec=0.4)
     check('Holy Grail keyframes added', len(w.ui_vals.get('keyframes') or []) == 2)
     snap(w, '02_finish_flicker_1440')
+
+    # a colour slider between the two keyframes: gets its own keyframe, the picture follows, undo takes it back
+    kfs = lambda: {k['frame']: k['vals'] for k in w.ui_vals.get('keyframes') or []}      # noqa: E731
+    w.tl_slider.setValue(5)
+    drawn(w)
+    was = w._last_final.copy()
+    q.rows['exposure'].set_value(1.2, emit=True)
+    drawn(w)
+    check('slider between keyframes makes one there', sorted(kfs()) == [1, 5, 8] and abs(kfs()[5]['exposure'] - 1.2) < 0.01
+          and kfs()[1]['exposure'] == 0 == kfs()[8]['exposure'], str(sorted(kfs())))
+    check('the picture follows it', float(abs(w._last_final.astype(float) - was.astype(float)).max()) > 0.02)
+    saved = w._finish_params()
+    w.tl_slider.setValue(8)
+    pump(sec=0.2)
+    check('moving along the video changes nothing that is saved', w._finish_params() == saved and len(saved['keyframes']) == 3)
+    at8 = q.rows['exposure'].value()
+    w.tl_slider.setValue(5)
+    pump(sec=0.2)
+    check('the slider shows the frame under the cursor', at8 == 0 and abs(q.rows['exposure'].value() - 1.2) < 0.01, f'{at8}')
+    w.b_tl_play.setChecked(True)
+    pump(sec=0.4)
+    q.rows['exposure'].set_value(0.5, emit=True)
+    n1 = len(kfs())
+    q.rows['exposure'].set_value(0.7, emit=True)
+    pump(sec=0.3)
+    check('a slider moved while playing stops at one frame', not w.b_tl_play.isChecked() and len(kfs()) == n1 <= 4, str(sorted(kfs())))
+    while len(kfs()) != 2 or w.ui_vals.get('exposure'):
+        if not w._undo:
+            break
+        w.undo()
+        pump(sec=0.1)
+    check('undo takes the made keyframes back', sorted(kfs()) == [1, 8], str(sorted(kfs())))
+    w.tl_slider.setValue(8)
+    pump(sec=0.3)
     w.resize(1100, 680)
     pump(sec=0.25)
     snap(w, '02_finish_flicker_1100')
@@ -147,9 +196,15 @@ with tempfile.TemporaryDirectory(prefix='gui_tl_', ignore_cleanup_errors=True) a
     w.resize(1440, 900)
     q.group.button(0).click()
     q.tl_mode.setCurrentIndex(2)
+    plain = w._last_final.copy()
     w._set_tl_mode(2)
-    pump(sec=0.5)
+    drawn(w)
     check('trail mode switched to comet', w.ui_vals.get('trail_mode') == 'comet')
+    trail, first = w._last_final.copy(), w._last_final
+    check('the comet trail is in the picture', trail.shape == plain.shape and (trail != plain).any())
+    w._request_preview()
+    drawn(w)
+    check('the trail stays when the frame is drawn again', w._last_final is not first and (w._last_final == trail).all())
     snap(w, '03_finish_motion_1440')
 
     # undo / redo
@@ -170,6 +225,22 @@ with tempfile.TemporaryDirectory(prefix='gui_tl_', ignore_cleanup_errors=True) a
     w.resize(1100, 680)
     pump(sec=0.2)
     snap(w, '04_export_1100')
+
+    # a folder with a stacked FITS and pictures of it opens the stack, as before there was a timelapse
+    import numpy as np
+    from astropy.io import fits
+    mix = tmp / 'mix'
+    mix.mkdir()
+    h = fits.Header()
+    h['STACKCNT'], h['LIVETIME'] = 40, 4000.0
+    fits.PrimaryHDU(np.random.default_rng(1).random((3, 60, 90), np.float32), h).writeto(mix / 'M42_stacked.fit')
+    for f in files[:6]:
+        (mix / f.name).write_bytes(f.read_bytes())
+    w.rail.select(1)
+    w.import_path(str(mix))
+    pump(lambda: (w.scan_result or {}).get('kind') == 'linear', sec=6.0)
+    check('stacked FITS beside JPGs opens as a stack', w.i_goal.checkedId() == 3 and (w.scan_result or {}).get('kind') == 'linear',
+          f"{w.i_goal.checkedId()} {(w.scan_result or {}).get('kind')}")
 
     # test star_trails -> create_timelapse_from_trails
     tr_dir = tmp / 'TR_SRC'

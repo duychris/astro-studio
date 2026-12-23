@@ -30,3 +30,4 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Kết quả trung tính](ket-qua-trung-tinh.md) — trước thanh trượt: không ám màu, không tự đẩy sáng, dìm tối
 - [Vòng tròn quanh sao](vong-tron-quanh-sao.md) — tách sao để sót sao; soi ảnh cuối ở 100 %
 - [Timelapse](timelapse.md) — 3 bước prep/finish/export, FFmpeg tuỳ chọn, proxy 16-bit, deflicker giữ dốc sáng, Holy Grail + PCHIP, sao chổi trên nền trời
+- [Ngừng dài là set khác](ngung-dai-la-set-khac.md) — không ghép qua chỗ ngừng dài; kiểm từng tấm dark

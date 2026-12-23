@@ -468,6 +468,8 @@ class FinishPageMixin:
             self.ui_vals['keyframes'] = timelapse.clean_keyframes(p.get('keyframes'))
         for k, w in q.rows.items():
             w.set_value(self.ui_vals[k])
+        if stage == 'timelapse_finish':
+            self._tl_sync_rows()
         if q.solo:
             self._show_region(q)
         if q.group:
@@ -686,8 +688,11 @@ class FinishPageMixin:
             out = {}
             if 'style' in base:
                 out['style'] = self.ui_vals['style']
+            kfs = timelapse.clean_keyframes(self.ui_vals.get('keyframes')) if self._land() == 'timelapse_finish' else []
+            # with keyframes the colour sliders show the frame under the cursor: moving along the video is not an edit
+            shown = {k for k in timelapse.GRADE_KEYS if all(k in kf['vals'] for kf in kfs)} if kfs else set()
             for k, x in self.ui_vals.items():
-                if k in ('style', '_frame', 'keyframes'):
+                if k in ('style', '_frame', 'keyframes') or k in shown:
                     continue
                 if k not in base:
                     continue
@@ -696,10 +701,8 @@ class FinishPageMixin:
                         out[k] = x
                 elif abs(float(x) - float(base[k])) > 1e-9:
                     out[k] = round(float(x), 4)
-            if self._land() == 'timelapse_finish':
-                kfs = timelapse.clean_keyframes(self.ui_vals.get('keyframes'))
-                if kfs:
-                    out['keyframes'] = kfs
+            if kfs:
+                out['keyframes'] = kfs
             return out
         preset = self._preset
         base = preset_params(preset)
@@ -944,7 +947,10 @@ class FinishPageMixin:
     def _slider_changed(self, key, val):
         if not self._mine():
             return
-        self._before_edit((key, self.f_bands.current))
+        moving = self._land() == 'timelapse_finish' and key in timelapse.GRADE_KEYS and bool(self.ui_vals.get('keyframes'))
+        if moving:
+            self._tl_stop_play()                 # one drag belongs to one frame
+        self._before_edit((key, self._tl_frame() if moving else self.f_bands.current))
         if key in ('hsl_h', 'hsl_s', 'hsl_l'):
             band = self.f_bands.current
             hsl = self.ui_vals.setdefault('hsl', {})
@@ -955,6 +961,9 @@ class FinishPageMixin:
             self.f_bands.set_edited(hsl.keys())
             val = None
         else:
+            if moving:
+                self.ui_vals['keyframes'] = timelapse.edit_keyframe(self.ui_vals, self._tl_frame(), key, val,
+                                                                    self.tl_slider.maximum() + 1)
             self.ui_vals[key] = val
         if not self._land():
             self._depends()
@@ -964,16 +973,9 @@ class FinishPageMixin:
             self._show_look(self.land['trails_finish'])
             self._show_trail_group(self.land['trails_finish'])
         elif self._land() == 'timelapse_finish':
+            if moving:
+                self._tl_sync_rows()             # after playing, the other sliders still show the frame it started from
             self._show_tl_group(self.land['timelapse_finish'])
-            # if cursor is sitting on an existing keyframe, update that keyframe smoothly
-            if key in timelapse.GRADE_KEYS:
-                cur = self._tl_frame()
-                kfs = timelapse.clean_keyframes(self.ui_vals.get('keyframes'))
-                for kf in kfs:
-                    if kf['frame'] == cur:
-                        kf['vals'][key] = float(val)
-                        self.ui_vals['keyframes'] = kfs
-                        break
             self._refresh_tl_ui()
         self._finish_busy()
         if not self._debounce.isActive():

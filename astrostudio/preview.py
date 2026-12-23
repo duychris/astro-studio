@@ -310,6 +310,7 @@ class TrailsPreview:
 class TimelapsePreview:
     """Fast timeline preview for timelapse ('timelapse_finish') backed by 16-bit linear proxies."""
     VIEWS = ('final', 'line')
+    CACHE = 768e6                                # bytes of proxies kept in memory, about 115 frames of 3:2
 
     def __init__(self, meta_path, mask_path, crops=()):
         from collections import OrderedDict
@@ -330,7 +331,7 @@ class TimelapsePreview:
         self._df = None
         self._trail_key = None
         self._trail = None
-        self._max_cache = 300
+        self._max_cache = max(8, int(self.CACHE / max(self.info['proxy_width'] * self.info['proxy_height'] * 6, 1)))
         self.last_ms = 0
 
     ensure_ref = staticmethod(lambda: None)
@@ -345,12 +346,11 @@ class TimelapsePreview:
     def _get_proxy(self, idx):
         if idx in self._cache:
             self._cache.move_to_end(idx)
-            return self._cache[idx]
-        a = timelapse.read_proxy(self.proxy_dir / self.frames[idx]['proxy'])
-        self._cache[idx] = a
-        if len(self._cache) > self._max_cache:
-            self._cache.popitem(last=False)
-        return a
+        else:
+            self._cache[idx] = timelapse.read_proxy_u16(self.proxy_dir / self.frames[idx]['proxy'])
+            if len(self._cache) > self._max_cache:
+                self._cache.popitem(last=False)
+        return timelapse.proxy_linear(self._cache[idx])
 
     def _deflicker(self, params):
         key = tuple(round(float(params.get(k, timelapse.DEFAULTS[k]) or 0.0), 4)
@@ -373,24 +373,17 @@ class TimelapsePreview:
         if mode != 'none':
             tkey = (mode, int(params.get('trail_len', 20) or 20), round(float(params.get('trail_fade', 0.0) or 0.0), 4),
                     self._df_key)
-            if self._trail_key != tkey or self._trail is None or idx < self._trail.frame_idx:
-                self._trail = timelapse.TrailState(mode, tkey[1], tkey[2])
-                self._trail_key = tkey
-            start = max(self._trail.frame_idx + 1, 0)
-            if mode == 'comet' and self._trail.frame_idx < idx - tkey[1]:
-                self._trail = timelapse.TrailState(mode, tkey[1], tkey[2])
-                start = max(0, idx - tkey[1])
-            for j in range(start, idx + 1):
-                lj = self._get_proxy(j) * np.float32(2.0 ** df['ev'][j]) * np.asarray(df['wb'][j], np.float32)
-                if j == idx:
-                    st_copy = self._trail.copy()
-                    # update live accumulator for sequential playback
-                    self._trail.update(lj, self.sky, fp.get('trail_ev', 0.0))
-                    self._trail.frame_idx = idx
-                    st = st_copy
-                else:
-                    self._trail.update(lj, self.sky, fp.get('trail_ev', 0.0))
-                    self._trail.frame_idx = j
+            # kept: the trail of the frames before this one. develop_frame adds this one to a copy, so drawing the same
+            # frame again (a slider moved) starts from the same trail, and the next frame goes on from it
+            t = self._trail
+            if t is None or self._trail_key != tkey or t.frame_idx >= idx or (mode == 'comet' and t.frame_idx < idx - 1 - tkey[1]):
+                t = timelapse.TrailState(mode, tkey[1], tkey[2])
+                t.frame_idx = max(0, idx - tkey[1]) - 1 if mode == 'comet' else -1
+                self._trail, self._trail_key = t, tkey
+            for j in range(t.frame_idx + 1, idx):
+                t.add(self._get_proxy(j) * np.float32(2.0 ** df['ev'][j]) * np.asarray(df['wb'][j], np.float32))
+                t.frame_idx = j
+            st = t.copy()
         lin = self._get_proxy(idx)
         y = timelapse.develop_frame(lin, self.sky, self.info, fp, df_ev=df['ev'][idx], df_wb=df['wb'][idx], trail_state=st)
         if timelapse.has_motion(params):

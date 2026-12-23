@@ -68,10 +68,13 @@ def estimate_bytes(n_frames, width, height, fps=30, quality='normal'):
 
 
 class VideoWriter:
-    """Context manager piping RGB frames to FFmpeg libx264 (yuv420p, +faststart)."""
+    """Context manager piping RGB frames to FFmpeg libx264 (yuv420p, +faststart).
+
+    Written beside the target and renamed at the end: stopping half way leaves an earlier video as it was."""
 
     def __init__(self, path, width, height, fps=30, quality='normal', ffmpeg=None, cfg=None):
         self.path = Path(path)
+        self.part = self.path.with_name(f'{self.path.stem}.part.mp4')     # becomes `path` only once it is whole
         self.width = _even(width)
         self.height = _even(height)
         self.fps = float(fps)
@@ -97,7 +100,7 @@ class VideoWriter:
             '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
             '-crf', str(crf), '-preset', preset,
             '-movflags', '+faststart',
-            str(self.path),
+            str(self.part),
         ]
         flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0
         self.proc = subprocess.Popen(
@@ -105,6 +108,22 @@ class VideoWriter:
             creationflags=flags,
         )
         return self
+
+    def _why(self):
+        """what FFmpeg said before it went"""
+        try:
+            code = self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            code = self.proc.wait(timeout=10)
+        said = self.proc.stderr.read().decode('utf-8', errors='replace').strip() if self.proc.stderr else ''
+        return said[-400:] or f'code {code}'
+
+    def _drop_part(self):
+        try:
+            self.part.unlink(missing_ok=True)
+        except OSError:
+            pass
 
     def write(self, rgb):
         """rgb: H x W x 3 float32 [0,1] or uint8."""
@@ -120,9 +139,8 @@ class VideoWriter:
             buf = np.ascontiguousarray(np.clip((rgb + dither) * 255.0 + 0.5, 0, 255).astype(np.uint8))
         try:
             self.proc.stdin.write(buf.tobytes())
-        except BrokenPipeError as e:
-            err = (self.proc.stderr.read().decode('utf-8', errors='replace') if self.proc.stderr else '').strip()
-            raise RuntimeError(f'FFmpeg dừng bất ngờ: {err or e}') from e
+        except OSError as e:                     # Windows reports the closed pipe as EINVAL, not as BrokenPipeError
+            raise RuntimeError(f'FFmpeg dừng bất ngờ: {self._why()}') from e
         self.frames += 1
 
     def __exit__(self, exc_type, exc, tb):
@@ -139,11 +157,18 @@ class VideoWriter:
             self.proc.wait(timeout=10)
             if self.proc.stderr:
                 self.proc.stderr.close()
+            self._drop_part()
             return False
         if self.proc.stderr:
             err = self.proc.stderr.read().decode('utf-8', errors='replace').strip()
             self.proc.stderr.close()
         code = self.proc.wait()
         if code != 0:
+            self._drop_part()
             raise RuntimeError(f'FFmpeg xuất video thất bại (mã {code}): {err[-400:]}')
+        try:
+            os.replace(self.part, self.path)
+        except PermissionError as e:             # a player has the old video open: the new one took long to make, keep it
+            raise RuntimeError(f'không thay được {self.path.name} vì tệp đang mở ở chương trình khác. '
+                               f'Video mới nằm ở {self.part.name}') from e
         return False

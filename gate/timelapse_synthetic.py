@@ -6,8 +6,13 @@
   - Ken Burns pan & zoom yields exact output size with no black borders
   - scan.timelapse_runs keeps gradual exposure changes together and splits on long pauses
   - full 3-stage pipeline (timelapse_prep -> timelapse_finish -> timelapse_export) encodes valid MP4
+  - the user's files: an MP4 already in the folder is not written over, stopping an export leaves the earlier video whole
+  - preview: trails stay when the same frame is drawn again, memory for proxies is bounded
+  - a colour slider moved between two keyframes changes the picture
+  - scan: a stacked FITS beside JPGs still opens as a stack; the disk estimate covers what a RAW frame really takes
 """
 import json
+import os
 import sys
 import tempfile
 from datetime import datetime, timedelta
@@ -19,7 +24,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from astrostudio import presets, scan, timelapse, video  # noqa: E402
+from astrostudio import nightscape, presets, scan, timelapse, video  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 
@@ -71,6 +76,229 @@ def _make_scene_frames(folder, n=12, w=480, h=320, flicker=True, hg=False):
         os.utime(p, (ts, ts))
         paths.append(p)
     return paths
+
+
+def _frames(path):
+    """frames of a video, 0 when it cannot be opened"""
+    cap = cv2.VideoCapture(str(path))
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) if cap.isOpened() else 0
+    cap.release()
+    return n
+
+
+def _writer(check, tmp):
+    """the video file itself: whole or untouched"""
+    rng = np.random.default_rng(3)
+    pics = [rng.integers(0, 255, (180, 320, 3), np.uint8) for _ in range(12)]
+    mp4 = tmp / 'cũ.mp4'
+    with video.VideoWriter(mp4, 320, 180) as vw:
+        for a in pics:
+            vw.write(a)
+    before = mp4.read_bytes()
+    try:
+        with video.VideoWriter(mp4, 320, 180) as vw:
+            for a in pics[:6]:
+                vw.write(a)
+            raise KeyboardInterrupt
+    except KeyboardInterrupt:
+        pass
+    check('timelapse: stopping an export leaves the earlier video and no scraps',
+          _frames(mp4) == 12 and mp4.read_bytes() == before and [f.name for f in tmp.glob('*.mp4')] == ['cũ.mp4'])
+    said = ''
+    try:
+        with video.VideoWriter(mp4, 320, 180) as vw:
+            vw.proc.kill()
+            vw.proc.wait()
+            for a in pics * 20:
+                vw.write(a)
+    except Exception as e:
+        said = f'{type(e).__name__}: {e}'
+    check('timelapse: FFmpeg gone half way is told in plain words, earlier video kept',
+          said.startswith('RuntimeError: FFmpeg dừng bất ngờ') and mp4.read_bytes() == before, said)
+
+
+def _files_kept(check, files, tmp):
+    """an MP4 the project did not write stays; its own one is written again"""
+    root = tmp / 'proj_own'
+    p = Project.create(root, 'own', presets.template('timelapse', lights=[str(f) for f in files]))
+    p.set_param('timelapse_export', 'res', '720p')
+    out = root / 'output'
+    out.mkdir(exist_ok=True)
+    (out / 'timelapse.mp4').write_bytes(b'mine')
+    ok = p.run()
+    first = sorted(f.name for f in out.glob('*.mp4'))
+    p.set_param('timelapse_export', 'fps', 24)
+    ok = p.run() and ok
+    if p._logf:
+        p._logf.close()
+        p._logf = None
+    check('timelapse: an MP4 already in the folder is kept, the own one is replaced',
+          ok and (out / 'timelapse.mp4').read_bytes() == b'mine' and first == ['timelapse.mp4', 'timelapse_v2.mp4']
+          and sorted(f.name for f in out.glob('*.mp4')) == first and _frames(out / 'timelapse_v2.mp4') == len(files), str(first))
+    art = {}
+    for r in p.data['state'].values():
+        art.update(r.get('art') or {})
+    return art
+
+
+def _preview(check, art):
+    from astrostudio.preview import TimelapsePreview
+    new = lambda: TimelapsePreview(art['timelapse_meta'], art['sky_mask'])      # noqa: E731
+    pv = new()
+    for mode in ('comet', 'grow'):
+        q = {**timelapse.DEFAULTS, 'trail_mode': mode, 'trail_len': 5}
+        plain = pv.render({**timelapse.DEFAULTS, '_frame': 8})[0].copy()
+        a, b = (pv.render({**q, '_frame': 8})[0].copy() for _ in range(2))
+        # wherever the cursor came from, a frame shows the same trail as in a preview just opened
+        way = {}
+        for i in (3, 4, 5, 9, 8, 2, 11, 8):
+            way[i] = pv.render({**q, '_frame': i})[0].copy()
+        fresh = {i: new().render({**q, '_frame': i})[0] for i in way}
+        off = max(float(np.abs(way[i] - fresh[i]).max()) for i in way)
+        check(f'timelapse: {mode} trail stays when the frame is drawn again, same from any direction',
+              float(np.abs(a - plain).max()) > 0.1 and np.array_equal(a, b) and off < (0.06 if mode == 'comet' else 1e-6),
+              f'{float(np.abs(a - plain).max()):.3f}, again {float(np.abs(a - b).max()):.3f}, way {off:.4f}')
+    size = pv.info['proxy_width'] * pv.info['proxy_height'] * 6
+    pv = new()
+    pv._max_cache = 4
+    for i in range(12):
+        pv.render({**timelapse.DEFAULTS, '_frame': i})
+    big = TimelapsePreview.CACHE / (1280 * 853 * 6)
+    check('timelapse: proxies in memory are bounded', len(pv._cache) == 4 and pv._cache[11].nbytes == size and big < 150,
+          f'{TimelapsePreview.CACHE / 1e9:.2f} GB, {big:.0f} frames of 1280x853')
+    # keyframes at both ends: a slider moved on a frame between them has to show there and leave the ends alone
+    kf = [{'frame': i, 'vals': {k: 0.0 for k in timelapse.GRADE_KEYS}} for i in (0, 11)]
+    kf[1]['vals']['contrast'] = 0.4
+    p = {**timelapse.DEFAULTS, 'keyframes': kf}
+    at5 = timelapse.resolve_frame_params(p, 5, 12)
+    p2 = {**p, 'keyframes': timelapse.edit_keyframe(p, 5, 'exposure', 1.0, 12)}
+    r5 = timelapse.resolve_frame_params(p2, 5, 12)
+    ends = [abs(timelapse.resolve_frame_params(p2, i, 12)[k] - timelapse.resolve_frame_params(p, i, 12)[k]) < 1e-9
+            for i in (0, 11) for k in timelapse.GRADE_KEYS]
+    d = float(np.abs(pv.render({**p, '_frame': 5})[0] - pv.render({**p2, '_frame': 5})[0]).max())
+    check('timelapse: a slider moved between keyframes changes the picture and only that value',
+          d > 0.05 and r5['exposure'] == 1.0 and abs(r5['contrast'] - at5['contrast']) < 1e-9 and all(ends)
+          and len(p2['keyframes']) == 3 and timelapse.edit_keyframe(timelapse.DEFAULTS, 5, 'exposure', 1.0, 12) == [], f'{d:.3f}')
+
+
+def _full_size(check, art, tmp):
+    """1080p from pictures larger than the video: developed at the video's size, and it looks like the preview"""
+    from astrostudio import stages_timelapse as S
+    neutral = timelapse.DEFAULTS
+    a = S._work_size(4928, 3280, 1920, 1080, neutral)
+    z = S._work_size(4928, 3280, 1920, 1080, {**neutral, 'kb_zoom': 0.5})
+    c = S._work_size(4928, 3280, 1920, 1080, neutral, (0.25, 0.25, 0.25, 0.25))
+    same = S._work_size(1600, 1067, 1920, 1080, neutral), S._work_size(4928, 3280, 4928, 3280, neutral)
+    check('timelapse: frames are developed at the size the video shows', a[0] == 1920 and 2800 < z[0] <= 4928 and 3800 < c[0] < 3900
+          and same == ((1600, 1067), (4928, 3280)), f'{a} zoom {z} crop {c} {same}')
+    rng = np.random.default_rng(5)
+    base = cv2.GaussianBlur(rng.random((1600, 2400, 3)).astype(np.float32), (0, 0), 40)
+    base = 0.25 + (base - base.mean()) * 8
+    d = tmp / 'big'
+    d.mkdir()
+    for i in range(5):
+        cv2.imencode('.jpg', (np.clip(base, 0, 1) * 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])[1].tofile(str(d / f'b{i}.jpg'))
+    p = Project.create(tmp / 'proj_big', 'big', presets.template('timelapse', lights=[str(f) for f in sorted(d.glob('*.jpg'))]))
+    p.set_param('timelapse_finish', 'exposure', 0.5)
+    got = {}
+    for res in ('720p', '1080p'):
+        p.set_param('timelapse_export', 'res', res)
+        ok = p.run()
+        cap = cv2.VideoCapture(next(str(f) for f in (tmp / 'proj_big' / 'output').glob('*.mp4')))
+        got[res] = cv2.resize(cap.read()[1], (640, 360), interpolation=cv2.INTER_AREA).astype(float) if ok else None
+        cap.release()
+    if p._logf:
+        p._logf.close()
+        p._logf = None
+    d = float(np.abs(got['720p'] - got['1080p']).mean())
+    check('timelapse: 1080p shows the same picture as 720p', d < 2.0, f'mean difference {d:.2f} of 255')
+
+
+def _order(check, tmp):
+    """pictures without a capture time: by the number in the name, whatever order they were copied in"""
+    d = tmp / 'undated'
+    d.mkdir()
+    for i in range(12):
+        f = d / f'IMG_{i + 1}.jpg'
+        cv2.imwrite(str(f), np.full((40, 60, 3), 20 + 15 * i, np.uint8))
+        os.utime(f, (1.7e9 + (i * 7) % 12, 1.7e9 + (i * 7) % 12))
+    want = [f'IMG_{i + 1}.jpg' for i in range(12)]
+    runs = scan.timelapse_runs([str(f) for f in d.glob('*.jpg')])
+    p = Project.create(tmp / 'proj_order', 'order', presets.template('timelapse', lights=[str(f) for f in d.glob('*.jpg')]))
+    p.run(until='timelapse_prep')
+    if p._logf:
+        p._logf.close()
+        p._logf = None
+    art = next(r['art'] for r in p.data['state'].values() if 'timelapse_meta' in (r.get('art') or {}))
+    got = [Path(f['file']).name for f in json.loads(Path(art['timelapse_meta']).read_text(encoding='utf-8'))['frames']]
+    check('timelapse: frames without a capture time go by the number in their name',
+          len(runs) == 1 and [Path(f).name for f in runs[0]['files']] == want == got, str(got[:4]))
+
+
+def _sky(check, art, files, tmp):
+    """the line between sky and land, found in JPGs: the scene has it at 72 % of the height"""
+    from astrostudio import stages_timelapse as S
+    m = nightscape.load_mask(art['sky_mask'])
+    h, w = m.shape
+    ridge = h * 0.72 + 12 * h / 320 * np.sin(np.arange(w) * 480 / w / 60.0)
+    off = float(np.abs((m > 0.5).sum(0) - ridge).mean() / h)
+    seen, real = [], S._skyline
+
+    def spy(mean, stars, log):
+        seen.append(stars.max(0) / mean.shape[1::-1] if len(stars) else np.zeros(2))
+        return real(mean, stars, log)
+    S._skyline = spy
+    try:
+        p = Project.create(tmp / 'proj_sky', 'sky', presets.template('timelapse', lights=[str(f) for f in files]))
+        p.run(until='timelapse_prep')
+    finally:
+        S._skyline = real
+    if p._logf:
+        p._logf.close()
+        p._logf = None
+    # stars near the right edge and none below the ridge: they are where the picture has them, not at twice that
+    ok = len(seen) == 1 and 0.8 < seen[0][0] <= 1 and 0.3 < seen[0][1] < 0.75
+    check('timelapse: the skyline of a JPG sequence is where the land begins', off < 0.03 and ok, f'{100 * off:.1f} % of the height off, stars to {seen}')
+
+
+def _pauses(check, tmp):
+    """a stop of more than half a minute starts another set, a short one to change the exposure does not"""
+    rows, t = {}, 1.7e9
+    for i in range(24):
+        t += 15.3 + {8: 22.0, 16: 33.0}.get(i, 0.0)
+        rows[tmp / f'P_{i:03d}.nef'] = {'date': datetime.fromtimestamp(t).strftime('%Y:%m:%d %H:%M:%S'), 'exposure': 15.0,
+                                        'camera': 'NIKON D4', 'focal': 20.0}
+    real, timelapse.read_exif_any = timelapse.read_exif_any, lambda f: rows[Path(f)]
+    try:
+        n = [len(r['files']) for r in scan.timelapse_runs([str(f) for f in rows])]
+    finally:
+        timelapse.read_exif_any = real
+    check('timelapse: a stop over half a minute starts another set', n == [16, 8], str(n))
+
+
+def _import(check, files, tmp):
+    from astropy.io import fits
+    mix = tmp / 'mix'
+    mix.mkdir()
+    h = fits.Header()
+    h['STACKCNT'], h['LIVETIME'] = 40, 4000.0
+    fits.PrimaryHDU(np.random.default_rng(1).random((3, 60, 90), np.float32), h).writeto(mix / 'M42_stacked.fit')
+    for f in files[:6]:
+        (mix / f.name).write_bytes(f.read_bytes())
+    r = scan.scan(mix)
+    check('timelapse: a stacked FITS beside JPGs still opens as a stack', r['kind'] == 'none' and len(r['stacks']) == 1, r['kind'])
+    raws = []
+    for i in range(300):
+        raws.append(tmp / f'{i}.nef')
+        raws[-1].touch()
+    gb = scan.estimate_timelapse(raws)['peak_gb']
+    need = 300 * 1280 * 853 * 12 / 1e9
+    check('timelapse: disk estimate covers the frames kept during preparation', need <= gb < 1.5 * need, f'{gb:.1f} GB, takes {need:.1f}')
+    for f in raws[:8]:
+        with open(f, 'wb') as fh:
+            fh.truncate(18_460_000)
+    t = scan.estimate_timelapse(raws[:8])['minutes']
+    check('timelapse: time estimate covers the export too', 8 * 6.7 / 60 <= t < 3 * 8 * 6.7 / 60, f'{t:.1f} min, 8 D4 frames took 0.9')
 
 
 def run(check):
@@ -127,6 +355,25 @@ def run(check):
     check('timelapse: comet trails grow in sky and leave land untouched',
           sky_trail > 0.2 and land_changed < 1e-6,
           f'sky_trail={sky_trail:.3f}, land_diff={land_changed:.2e}')
+
+    # 4b. The brightest value of 60 frames, channel by channel, is a purple sky: red and blue have the most noise
+    rng, n = np.random.default_rng(3), 60
+    # colours as the lens draws them, with a purple fringe: a blue, a white and an orange star
+    seen = {30: (0.55, 0.60, 1.10), 60: (0.80, 0.60, 0.85), 90: (0.90, 0.45, 0.30)}
+    st = timelapse.TrailState('grow')
+    sky = np.ones((120, 300), np.float32)
+    for k in range(n):
+        f = (0.05 + rng.normal(0, 1, (120, 300, 3)) * (0.006, 0.003, 0.006)).astype(np.float32)
+        for y, col in seen.items():
+            f[y - 1:y + 2, 20 + 4 * k:23 + 4 * k] += np.float32(col)
+        out = st.update(np.maximum(f, 0), sky)
+    m = lambda a: a.reshape(-1, 3).mean(0) / a.reshape(-1, 3).mean(0)[1]      # noqa: E731
+    empty = m(out[100:, 20:250])
+    t = {y: m(out[y, 40:200] - 0.05) for y in seen}
+    pink = max(float(np.sqrt(v[0] * v[2])) for v in t.values())
+    check('timelapse: long trails leave the sky grey and the stars blue, white or orange',
+          float(np.abs(empty - 1).max()) < 0.03 and pink < 1.05 and t[30][2] > 1.2 > 1.1 > t[60][2] and t[90][0] > 1.2,
+          f'sky R {empty[0]:.3f} B {empty[2]:.3f}; trails ' + ', '.join(f'{v[0]:.2f}/{v[2]:.2f}' for v in t.values()))
 
     # 5. Ken Burns pan & zoom keeps exact target size and stays inside source bounds
     img = np.zeros((400, 600, 3), np.float32)
@@ -197,6 +444,15 @@ def run(check):
         sched = json.loads((proj_dir / 'cache' / '01_timelapse_finish' / 'schedule.json').read_text(encoding='utf-8'))
         check('timelapse: schedule records per-frame deflicker curve',
               len(sched['deflicker']['ev']) == 12)
+        art = _files_kept(check, files, tmp)
+        _preview(check, art)
+        (tmp / 'vw').mkdir()
+        _writer(check, tmp / 'vw')
+        _import(check, files, tmp)
+        _full_size(check, art, tmp)
+        _order(check, tmp)
+        _sky(check, art, files, tmp)
+        _pauses(check, tmp)
 
 
 if __name__ == '__main__':
