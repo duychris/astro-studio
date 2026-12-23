@@ -204,18 +204,17 @@ try:
     w.rail.select(2)
     pump(0.1)
     loaded_align = w._pano_align[1]
-    had_handle = loaded_align is not None and getattr(loaded_align, 'z', None) is not None and loaded_align.z.fid is not None
+    was_open = loaded_align is not None              # open_align reads the file and lets go of it at once
     w._close_project()
     pump(0.05)
-    handle_closed = loaded_align is not None and loaded_align.z.fid is None
     unlink_err = ''
     try:
         npz_path.unlink()
     except OSError as e:
         unlink_err = f'{type(e).__name__}: {e}'
     check('bug(c) _close_project releases _pano_align and closes align.npz',
-          had_handle and w._pano_align == (None, None) and handle_closed and not unlink_err,
-          f'had_handle={had_handle}, released={w._pano_align == (None, None)}, closed={handle_closed}, unlink={unlink_err or "ok"}')
+          was_open and w._pano_align == (None, None) and not unlink_err,
+          f'was_open={was_open}, released={w._pano_align == (None, None)}, unlink={unlink_err or "ok"}')
 
     # =========================================================================
     # Item 1: Export page & st_export (byte-exact defaults, formats, web_size, dir, no overwrite, estimate)

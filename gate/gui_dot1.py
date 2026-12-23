@@ -119,6 +119,8 @@ def stand_in(src, name):
     p = Project(dst)
     # If m42 stand-in lacks 07_starnet linear/starless, point them to ASTRO_GATE_DATA Orion linear/starless
     gate_data = Path(os.environ.get('ASTRO_GATE_DATA') or ROOT / 'gate' / 'data')
+    if not (gate_data / 'orion' / 's04_dn.fit').exists():
+        raise SystemExit(f'no picture data in {gate_data}: set ASTRO_GATE_DATA')
     keys = p.keys()
     for i, sid in enumerate([p.stage_id(k) for k in range(len(p.data['pipeline']))]):
         rec = p.data['state'].get(sid)
@@ -163,6 +165,7 @@ try:
 
     w.rail.select(5)
     pump(40, lambda: w.preview is not None and w.preview.prev is not None and w._last_final is not None)
+    check('m42 finish: the picture to work on is there', w._last_final is not None)
     pump(0.6)
     check('m42 finish: 1 footer', len(visible_footers()) == 1, str(len(visible_footers())))
     check('m42 finish: view_bar & hist_bar shown', w.view_bar.isVisibleTo(w) and w.hist_bar.isVisibleTo(w))
