@@ -239,6 +239,20 @@ def _picture(a):
     return np.where(a.covered[..., None], np.clip(y, 0, 1) * 255, 0).astype(np.uint8)
 
 
+def even_picture(a):
+    """a.picture (open_align) with the sky brought to grey, as pano_view with 'even' will show it"""
+    from . import lens
+    from .milkyway import POLE
+    cg, z = a.cg, a.z
+    alt = (deg(cg.alt1) - np.arange(cg.H) * deg(cg.step))[:, None]
+    line, feather = np.asarray(z['alt_line'], float), np.maximum(np.asarray(z['feather'], float), 1e-3)
+    sky = np.where(a.covered, np.clip((alt - line + feather) / (2 * feather), 0, 1), 0).astype(np.float32)
+    lat = np.degrees(np.arcsin(np.clip(cg.dirs(0, cg.H, 0, cg.W) @ np.asarray(a.H) @ POLE, -1, 1))).reshape(cg.H, cg.W)
+    x = a.picture.astype(np.float32)
+    g = lens.even_sky(x, sky, lambda *_: None, near=.035, skip=np.abs(lat) < 8)
+    return a.picture if g is None else np.clip(x * g, 0, 255).astype(np.uint8)
+
+
 def open_align(folder):
     """What pano_align wrote -> everything the layout needs, without the frames themselves. Fast: the app calls it too."""
     d = json.loads((Path(folder) / 'align.json').read_text(encoding='utf-8'))
@@ -312,13 +326,20 @@ def st_pano_view(ctx, p, art):
         from .stages_milkyway import flat_sky
         rgb = np.minimum(flat_sky(rgb, sky, log=lambda *_: None), top)
         ctx.log('   san nền trời: bớt loang màu và chênh sáng giữa các vùng trời')
-    rgb /= max(min(float(np.percentile(rgb[::3, ::3][cov[::3, ::3]], 99.9)) * 1.3, top), 1e-6)       # as in mw_split
+    from .milkyway import POLE
+    lat = panoview.galactic_latitude(v, a.H, POLE)
+    if p.get('even'):                                                   # town light and air glow differ all round: grey everywhere
+        from . import lens
+        g = lens.even_sky(rgb, sky, ctx.log, near=.035, skip=np.abs(lat) < 8)
+        rgb = rgb if g is None else np.minimum(rgb * g, top)
+    if p.get('whole'):                                                  # nothing cut off at the top
+        rgb /= max(float(rgb[cov].max()) * 1.01, 1e-6)
+    else:
+        rgb /= max(min(float(np.percentile(rgb[::3, ::3][cov[::3, ::3]], 99.9)) * 1.3, top), 1e-6)       # as in mw_split
     rgb[~cov] = 0
     out, mask, info = ctx.work / 'pano.fits', ctx.work / 'sky_mask.png', ctx.work / 'sky.json'
     write_fits_rgb(out, np.clip(rgb + nightscape.PEDESTAL, 0, 1))
     cv2.imencode('.png', (sky * 65535).astype(np.uint16))[1].tofile(str(mask))
-    from .milkyway import POLE
-    lat = panoview.galactic_latitude(v, a.H, POLE)
     info.write_text(json.dumps({'sol': {'lat': np.round(lat, 2).tolist()}, 'colour': True}), encoding='utf-8')
     return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info),
             'meta': {**art.get('meta', {}), 'solved': True}}

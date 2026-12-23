@@ -36,13 +36,16 @@ def load_fits_rgb(path):
     return np.flipud(np.transpose(a, (1, 2, 0))).copy()
 
 
-def autostretch(a, sky=0.2):
+def autostretch(a, sky=0.2, plain=False):
     """Linked auto-stretch of a linear RGB image for previews: one black point and one asinh for all channels,
-    so colour casts stay visible; the sky median lands near `sky`."""
+    so colour casts stay visible; the sky median lands near `sky`. plain: the black point is the darkest place, so shadows are
+    not cut off, for pictures shown as they left the stack."""
     lum = a.mean(2)
     med = float(np.median(lum))
     mad = float(np.median(np.abs(lum - med))) * 1.4826
     bp = med - 2.8 * mad
+    if plain:
+        bp = min(bp, .9 * float(np.percentile(lum, .1)))
     y = np.clip((a - bp) / max(1e-6, 1 - bp), 0, 1)
     m = float(np.median(np.clip((lum - bp) / max(1e-6, 1 - bp), 0, 1)))
     k = 1.0

@@ -75,6 +75,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `camera.py`, `scan.py` | Đọc EXIF, nhận loại frame, quét thư mục nhập |
 | `colour.py` | Ma trận màu máy ảnh → sRGB cho mọi loại file; `camera.true_colour` và `true_sky_colour` áp nó |
 | `starless.py` | Tách sao tự viết, bước `starnet` (tên giữ từ thời StarNet2 vì dự án đã lưu có tên này) |
+| `lens.py` | Lỗi của ống kính: căn sao có bù méo, điểm nóng, lệch màu đỏ/lam, ám màu nền trời |
 | `detail.py` | Khử nhiễu, làm nét sao, làm nét tinh vân sau tách sao; không AI. Thay Cosmic Clarity. Dự án cũ: `Project.modernise` đổi bước sắp chạy lại, bước đã xong giữ nguyên |
 | `background.py` | Gỡ nền tự viết, cách `astro` của bước `bge` (thay GraXpert; dự án cũ dùng GraXpert vẫn chạy) |
 | `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |

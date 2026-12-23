@@ -125,7 +125,8 @@ class Project:
         prev, out = '', []
         for st in self.data['pipeline']:
             fn = S.REGISTRY[st['stage']]
-            h = hashlib.sha1(json.dumps([prev, st['stage'], st.get('params', {}), fn.version],
+            own = getattr(fn, 'own', None) if st.get('params', {}).get('method') == 'own' else None
+            h = hashlib.sha1(json.dumps([prev, st['stage'], st.get('params', {}), own or fn.version],
                                         sort_keys=True).encode()).hexdigest()[:12]
             out.append(h)
             prev = h
@@ -277,10 +278,17 @@ def _write_preview(work, out, log, width=1600):
         else:
             a = load_fits_rgb(src)
         h, w = a.shape[:2]
-        step = max(1, w // width)
-        a = cv2.resize(a, (w // step, h // step), interpolation=cv2.INTER_AREA).astype(np.float32)
+        cut = max(1, w // width)
+        a = cv2.resize(a, (w // cut, h // cut), interpolation=cv2.INTER_AREA).astype(np.float32)
         if out.get('linear') and not out.get('image'):
-            a = autostretch(a)              # linked: colour casts stay visible
+            step = Path(work).name.split('_', 1)[-1]
+            if step in ('stack_camera', 'combine'):
+                # as the sensor counts light, green twice as strong as red: only this look is balanced, the file is not touched
+                a = a - np.percentile(a[::3, ::3], .1, axis=(0, 1))
+                mid = np.maximum(np.median(a[::3, ::3], (0, 1)), 1e-9)
+                a = np.maximum(a * (mid.mean() / mid), 0).astype(np.float32)
+            # linked: colour casts stay visible
+            a = autostretch(a, plain=step in ('stack_camera', 'combine', 'mw_split', 'pano_view', 'star_trails'))
         cv2.imwrite(str(work / 'preview.jpg'), cv2.cvtColor((np.clip(a, 0, 1) * 255).astype(np.uint8),
                                                              cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
     except Exception as e:  # noqa: BLE001 - a preview must never fail the run

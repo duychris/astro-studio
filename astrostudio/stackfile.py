@@ -123,7 +123,7 @@ def export(proj, keep_free=0):
     def small(f):
         step = max(1, a.shape[1] // 1600)
         s = cv2.resize(a, (a.shape[1] // step, a.shape[0] // step), interpolation=cv2.INTER_AREA)
-        s = (np.clip(autostretch(s), 0, 1) * 255).astype(np.uint8)
+        s = (np.clip(autostretch(s, plain=True), 0, 1) * 255).astype(np.uint8)
         cv2.imencode('.jpg', s[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])[1].tofile(str(f))
     write = {'fits': lambda f: fits.writeto(f, np.flipud(a).transpose(2, 0, 1), hdr, overwrite=True),
              'tif': lambda f: cv2.imencode('.tif', to_u16(a)[..., ::-1])[1].tofile(str(f)),      # imwrite fails on Vietnamese paths

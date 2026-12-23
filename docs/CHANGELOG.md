@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1, 2026-12-23 (Claude, sửa lỗi người dùng báo ở 0.3.0)
+
+- Sửa: sao bị khoanh tròn. Tách sao không còn nhầm sao to là thiên hà; làm nét không vẽ quầng lốm đốm quanh sao sáng, không làm rỗng lõi sao cháy.
+- Ảnh ra trước khi chỉnh là trung tính. Ảnh mới của Dải Ngân Hà, vệt sao, pano có nền trời xám đều, không còn góc cyan và giữa đỏ. Nền ảnh tinh vân hết ngả lam, độ rực màu mặc định về 1,0 (trước 1,2).
+- Sao hết một bên đỏ, một bên cyan do ống kính (Dải Ngân Hà, tinh vân, vệt sao).
+- Ghép Dải Ngân Hà căn sao có bù méo ống kính rộng và bỏ qua đèn dưới đất, nên ít tấm bị loại và cạnh ảnh không bị kéo vệt thêm. Vệt do phơi lâu trong từng tấm thì vẫn còn.
+- Dải Ngân Hà có thêm bước Khử nhiễu và Làm nét.
+- Đèn và sao sáng không còn bị chặn trần; ảnh xem trước sau khi ghép không cắt đen vùng tối, không ám lục.
+
+## 2026-12-22 (Gemini, sửa lỗi ghép pano nhiều ảnh mỗi hướng)
+
+- Sửa lỗi `không thấy bước xoay nào giữa các tấm` khi ghép bộ pano chụp nhiều tấm liên tiếp ở mỗi hướng (pano + stack): `split_sweeps` nay tách lượt theo khoảng nghỉ của các bước xoay thật (>5°), định vị theo tấm bên cạnh ưu tiên khung cùng hướng chụp trước khi nội suy/ngoại suy, và `horizon_frame` có nhánh dự phòng khi cần.
+- `scan.is_pano` nay lấy mẫu đều toàn bộ thư mục để tự nhận diện đúng bộ pano nhiều ảnh mỗi hướng.
+- Đã kiểm trên bộ thật 72 tấm DNG `unstacked201417x30sx4nef` (72/72 tấm, `Dec -22.0°`, 40 MP) và qua toàn bộ `gate/run_gate.py`.
+
 ## 2026-12-22 (Claude, bỏ Cosmic Clarity và StarNet2)
 
 - Khử nhiễu và làm nét nay do Astro Studio tự làm, không cần AI hay model ngoài: khoảng một phút mỗi bước với ảnh 24 MP. Tinh vân được làm nét sau khi tách sao.

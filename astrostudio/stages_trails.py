@@ -225,6 +225,12 @@ def st_star_trails(ctx, p, art):
     removed = [[files[i].name, x, y] for i, x, y in removed if sky[min(y, shape[0] - 1), min(x, shape[1] - 1)] > .5]
     if removed:
         ctx.log(f'   xoá {len(removed)} vệt máy bay, vệ tinh ở {len({r[0] for r in removed})} tấm')
+    if p.get('fringe'):                                 # measured where stars are still points; the lens did the same to every frame
+        from . import lens
+        fixed, shifts = lens.align_colours(one, sky > .9, ctx.log)
+        if shifts:
+            one = fixed
+            mean, trail, light = (lens.apply_colours(a, shifts) for a in (mean, trail, light))
     bits = next((b for b in (12, 14, 16) if top < 1.25 * 2 ** b), 16)
     sat = .93 * 2 ** bits - black
     wb = pano.star_white_balance(one, sky, sat, ctx.log)
@@ -239,6 +245,11 @@ def st_star_trails(ctx, p, art):
     green = float(np.clip((med[0] + med[2]) / 2 / max(med[1], 1e-9), .8, 1))
     for a in (mean, light):                             # air glow and town light on a sky balanced for white stars: grey, not green
         a[..., 1] *= green
+    if p.get('even'):
+        from . import lens
+        g = lens.even_sky(mean, sky, ctx.log)
+        if g is not None:
+            mean, light = mean * g, light * g
     ground = None
     try:                                                # only a look at the camera's own picture: without one the land keeps the sky's balance
         own = cv2.imdecode(np.frombuffer(camera.embedded_jpeg(files[0]), np.uint8), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)

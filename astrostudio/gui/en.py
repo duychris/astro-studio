@@ -1224,4 +1224,28 @@ ENGINE = {
         "   land: the camera's colours could not be read, same white balance as the sky",
     '   cân trắng mặt đất theo màu máy ảnh: R x{p0:.2f}, G x{p1:.2f}, B x{p2:.2f}':
         "   land white balance from the camera's colours: R x{p0:.2f}, G x{p1:.2f}, B x{p2:.2f}",
+    '   ít sao quá, không đo được độ lệch màu của ống kính':
+        '   too few stars to measure the colour offset of the lens',
+    '   ống kính vẽ lệch màu: đỏ {p0:.2f}, lam {p1:.2f} điểm ảnh so với lục ({p2} sao)':
+        '   the lens shifts colours: red {p0:.2f}, blue {p1:.2f} pixels from green ({p2} stars)',
+    '   màu nền trời: đỏ/lục từ {p0:.2f} đến {p1:.2f} qua khung hình, đưa về xám đều':
+        '   sky colour: red/green from {p0:.2f} to {p1:.2f} across the frame, evened to grey',
+    '; không cần chỉnh':
+        '; no correction needed',
+    '{n} sao, lệch {s:.2f}':
+        '{n} stars, off by {s:.2f}',
+    'không khớp':
+        'no match',
+    '   ! chỉ {p0}/{p1} ảnh khớp sao theo cách bù méo ống kính: dùng cách căn thường':
+        '   ! only {p0}/{p1} frames matched with lens distortion corrected: using the usual alignment',
+    '   căn sao có bù méo ống kính: {p0}/{p1} ảnh khớp; ':
+        '   stars aligned with lens distortion corrected: {p0}/{p1} frames matched; ',
+    '   xoá {p0} điểm nóng đứng yên trên nền trời':
+        '   removed {p0} hot pixels standing still in the sky',
+    'bỏ {p0}':
+        'left out {p0}',
+    'ảnh đầu {p0} điểm ảnh, ảnh cuối {p1}':
+        'first frame {p0} pixels, last frame {p1}',
+    'mẻ {j} có quá ít ảnh khớp sao. Bỏ bớt ảnh mây, ảnh rung rồi chạy lại':
+        'part {j} has too few frames whose stars match. Leave out cloudy or shaken frames and run again',
 }

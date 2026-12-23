@@ -80,11 +80,12 @@ try:
                 bad.append(f'{key} not taken')
         w._set_framing({})
         w._framing_changed()
-        if now()[0] != {}:
+        fixed = {k: True for k in ('even', 'whole') if k in w._framing()}      # no control of their own: carried over
+        if now()[0] != fixed:
             bad.append(f'defaults are not empty: {w._framing()}')
         w.w_frame.button(1).click()
         w.w_flat.click()
-        if now()[0] != {'frame': 'all', 'flatten': False}:
+        if now()[0] != {'frame': 'all', 'flatten': False, **fixed}:
             bad.append(str(w._framing()))
         shot('framing_all')
         w.resize(1100, 640)

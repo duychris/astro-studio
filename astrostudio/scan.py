@@ -286,7 +286,8 @@ def is_pano(files, most=14):
     if not all(0 < f <= PANO_FOCAL for f in focal) or max(focal) > 1.05 * min(focal):
         return False
     order = sorted(range(len(files)), key=lambda i: (ex[i].get('date', ''), files[i]))
-    views = [_view(files[i]) for i in order[:most]]
+    pick = order if len(order) <= most else [order[int(round(k))] for k in np.linspace(0, len(order) - 1, most)]
+    views = [_view(files[i]) for i in pick]
     moved = told = 0
     for a, b in zip(views, views[1:]):
         if not a or not b or min(a[1], b[1]) < 0.7 or a[0].shape != b[0].shape:

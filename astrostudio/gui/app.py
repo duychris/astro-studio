@@ -1439,6 +1439,9 @@ class MainWindow(QMainWindow):
             p.pop('alt')
         p.update(proj=self.w_proj.currentData(), frame='all' if self.w_frame.checkedId() else 'fill', mp=self.w_size.currentData())
         out = {k: x for k, x in p.items() if x != panoview.DEFAULTS[k]}
+        if self.proj:                                   # these have no control of their own
+            had = self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {})
+            out.update({k: had[k] for k in ('even', 'whole') if k in had})
         return out if self.w_flat.isChecked() else {**out, 'flatten': False}
 
     def _uses_alt(self):
@@ -1465,7 +1468,16 @@ class MainWindow(QMainWindow):
             return self.w_apply.setEnabled(False)
         if self._alt_auto and self._uses_alt():
             self.w_rows['alt'].set_value(math.degrees(view.alt))
-        rgb = panoview.quick(a.cg, a.picture, view)
+        pic = a.picture
+        if self._framing().get('even'):
+            if not hasattr(a, 'even'):
+                from ..stages_pano import even_picture
+                try:
+                    a.even = even_picture(a)
+                except Exception:                           # only a preview: an uneven one is better than no page
+                    a.even = a.picture
+            pic = a.even
+        rgb = panoview.quick(a.cg, pic, view)
         name = next(n for k, n, _ in self.PROJ if k == q['proj'])
         new = self._framing() != self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {})
         self.w_info.setText(tr('Ảnh xuất {p0}×{p1}, {p2:.0f} MP. ').format(p0=view.W, p1=view.H, p2=view.W * view.H / 1e6)

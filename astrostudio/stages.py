@@ -26,9 +26,11 @@ FILE_KEYS = ('linear', 'starless', 'image', 'sky_mask', 'pano', 'trail', 'light'
 LIST_KEYS = ('stacks', 'outputs')
 
 
-def stage(name, version=1):
+def stage(name, version=1, own=None):
+    """own: version for steps with `method: own`, where only those changed; older projects keep what they have"""
     def deco(fn):
         fn.version = version
+        fn.own = own
         fn.stage_name = name
         REGISTRY[name] = fn
         return fn
@@ -808,6 +810,8 @@ def platesolve_args(ctx, p, meta):
 
 @stage('spcc', version=1)
 def st_spcc(ctx, p, art):
+    if p.get('fringe'):
+        art = {**art, 'linear': _no_fringe(ctx, _need(art, 'linear', 'spcc'))}
     out = _balance(ctx, p, art)
     if not p.get('colour'):                      # a RAW of this set, or its folder; older projects have none and stay as they are
         return out
@@ -823,6 +827,14 @@ def st_spcc(ctx, p, art):
     dst = ctx.work / 'colour.fits'
     fits.writeto(dst, np.moveaxis(camera.true_sky_colour(np.moveaxis(d, 0, -1), m), -1, 0), h, overwrite=True)
     return {**out, 'linear': str(dst)}
+
+
+def _no_fringe(ctx, src):
+    """The lens draws red, green and blue at slightly different sizes: red and cyan sides on every star (lens.py)"""
+    from . import lens
+    rgb = load_fits_rgb(src)
+    out, fields = lens.align_colours(rgb, log=ctx.log)
+    return src if fields is None else _write_like(ctx, 'fringe', out, src)
 
 
 def _balance(ctx, p, art):
@@ -945,7 +957,7 @@ def st_denoise(ctx, p, art):
     return {'linear': _write_like(ctx, 'dn', out, src), 'noise': str(ctx.work / 'noise.npy')}
 
 
-@stage('sharpen', version=1)
+@stage('sharpen', version=1, own=2)
 def st_sharpen(ctx, p, art):
     """Stars now; 'nebula' (amount) is done by the star removal step, once the stars are off"""
     from . import detail
@@ -960,7 +972,7 @@ def st_sharpen(ctx, p, art):
     return {'linear': _write_like(ctx, 'sharp', out, src), 'nebula': p.get('nebula', 0.8)}
 
 
-@stage('starnet', version=1)
+@stage('starnet', version=1, own=2)
 def st_starnet(ctx, p, art):
     """Star removal, starless.py. The name is from the time of StarNet2 and stays, saved projects hold it; like 'denoise' for
     projects without a 'method' key."""
@@ -1097,7 +1109,7 @@ def st_flatten_bg(ctx, p, art):
 
 
 # ---------------------------------------------------------------- finishing
-@stage('finish', version=1)
+@stage('finish', version=2)
 def st_finish(ctx, p, art):
     from .presets import FINISH
     full = load_fits_rgb(_need(art, 'linear', 'finish'))

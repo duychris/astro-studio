@@ -26,3 +26,5 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Dải Ngân Hà: file sạch trước kéo sáng](milkyway-pre-stretch.md) — app dựng file kiểu Sequator; gu ảnh để thanh trượt; land_mean, lamps, flatten
 - [Màu thật của máy ảnh](mau-that-cua-may-anh.md) — ảnh nhạt là do thiếu ma trận màu, đừng bù bằng bão hoà
 - [Vệt sao](vet-sao.md) — ghép vệt thật từ nhiều tấm, không dựng giả; kiểu vệt tính từ lớp `when`
+- [Kết quả trung tính](ket-qua-trung-tinh.md) — trước thanh trượt: không ám màu, không tự đẩy sáng, dìm tối
+- [Vòng tròn quanh sao](vong-tron-quanh-sao.md) — tách sao để sót sao; soi ảnh cuối ở 100 %
