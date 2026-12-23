@@ -39,7 +39,7 @@ def _test_scan_camera(check, tmp):
     def scan_with(paths, exif_map, jpg_map):
         old = camera.find_frames, camera.read_exif, camera.embedded_jpeg
         called = []
-        camera.find_frames = lambda folder, max_depth=2: list(paths)
+        camera.find_frames = lambda folder, max_depth=2, exts=None: list(paths)
         camera.read_exif = lambda p: dict(exif_map[str(p)])
 
         def fake_jpg(p):

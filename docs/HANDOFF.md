@@ -2,6 +2,25 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Stack từ ảnh TIF, bộ cài 0.3.4 (Claude, 2026-12-23, nhánh `feat/stack-tif` từ `main` 61d5cf9, đã commit, CHƯA push/gộp/phát hành)
+
+- Trước đây thư mục toàn TIF chỉ tạo được Timelapse. Nay từ 3 ảnh TIF trở lên thì `scan.scan` trả `kind: camera`, `tif: True`: tạo được dự án Deep-sky, Ngân Hà một hướng
+  và Timelapse. Vệt sao và pano vẫn chỉ nhận RAW nên bị khoá với TIF. Thư mục nhiều JPG hơn TIF vẫn vào Timelapse như cũ.
+- `stack_camera`: TIF được bỏ đường cong của hồ sơ màu (`imageio.read_tiff_linear`), ghi thành FITS 16-bit ba màu, căn sao rồi stack; không debayer, không xoá điểm nóng.
+  TIF 16/32-bit không có hồ sơ màu thì coi là tuyến tính. Dark, flat, bias nếu có phải cũng là TIF. Không tăng `version`.
+- VERIFIED: `run_parallel.py` 292 mục (286 lần đầu; `camera_synthetic` 6 mục chạy lại sau khi cho hàm giả `find_frames` nhận tham số `exts`), M31 và Orion lệch 0;
+  `gui_dot4_import` và `gui_timelapse` (vi, en), `i18n_check`, `portable.py` trên thư mục dựng đều đạt.
+- VERIFIED trên bộ thật, do chủ dự án tự chạy bằng cửa sổ mở từ mã (cùng phần sửa TIF, nền `feat/timelapse`): dự án `Newfolder2`, 30 TIF 16-bit Xiaomi 14 Ultra (20 giây, 8,72 mm, hồ sơ sRGB),
+  30/30 ảnh khớp sao, đủ 8 bước trong 484 giây; độ sáng của stack khớp ảnh gốc ở mọi vùng đo. Gate chưa có mục nào cho đường TIF. Chưa thử: TIF kèm dark/flat, Deep-sky, mosaic, TIF 8/32-bit.
+- PENDING: ở dự án đó mép phải sáng bệt, hai góc phải nhiễu. Không phải do stack: ảnh gốc tối dần còn khoảng 14 % ở mép phải, `mw_split` (`flatten`) bù quá tay (nền kênh lục 0,0040 ở giữa, 0,0054 đến 0,0067 ở mép phải).
+  Ngoài ra ảnh chỉ có trời mà bước này vẫn nhận 6 % là đất.
+- Bộ cài: `dist/SkyRadar-Astro-Studio-0.3.4-setup.exe` ở worktree `stack-tif`, 242 MB, SHA-256 `c28f4bad…f477`, dựng từ 61d5cf9 cộng đúng các sửa đổi của nhánh này, trước khi commit. Mã trong bản dựng khớp mã nguồn.
+  VERIFIED: đã cài đè lên 0.3.2 trên máy chủ dự án (`/SILENT`, chạy từ Terminal của app Claude vì tiến trình của agent ghi AppData, HKCU vào bản sao riêng); mọi file khớp bản dựng,
+  `gate/portable.py` đạt trên thư mục cài. Chưa thử trên máy Windows sạch.
+- Bản sửa này cũng còn nằm chưa commit ở thư mục repo chính (nhánh `feat/timelapse`, cũ hơn `main`): bản đúng là nhánh này, đừng gộp bản kia.
+- Muốn phát hành thì còn phải viết `setup/release_notes.json` cho 0.3.4, dựng lại từ commit rồi mới `release.py prepare` và `publish`; cần chủ dự án đồng ý.
+- `run_parallel.py` in "parts failed" nhưng vẫn thoát mã 0: phải đọc dòng cuối, đừng tin mã thoát.
+
 ## Bản 0.3.3: ĐÃ PHÁT HÀNH (Claude, 2026-12-23, nhánh `feat/cap-nhat`, đã gộp vào `main` theo lời chủ dự án)
 
 - Gồm: timelapse, app tự báo và cài bản mới, sửa mây sáng sát đồi, FFmpeg kèm bộ cài. Bộ cài 242 MB dựng từ `4adb592`, SHA-256 `a2e1418b…1ea1`.

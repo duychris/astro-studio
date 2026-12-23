@@ -94,7 +94,8 @@ def read_exif(path):
             out = _tiff(buf, j + 6)
     else:
         out = _tiff(buf, 0)
-        if ext == '.dng' and 'exposure' not in out and p.stat().st_size > len(buf):  # Lightroom writes this block at the end
+        # Lightroom writes this block at the very end of a DNG, many programs that of a TIFF
+        if ext in ('.dng', '.tif', '.tiff') and 'exposure' not in out and p.stat().st_size > len(buf):
             import mmap
             try:
                 with open(p, 'rb') as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as whole:
@@ -139,7 +140,7 @@ def guess_role(path, root=None):
     return None
 
 
-def find_frames(folder, max_depth=2):
+def find_frames(folder, max_depth=2, exts=RAW_EXT + FITS_EXT):
     folder = Path(folder)
     out = []
 
@@ -148,7 +149,7 @@ def find_frames(folder, max_depth=2):
             for e in sorted(d.iterdir()):
                 if e.is_dir() and depth < max_depth and not e.name.startswith(('.', '_')) and e.name not in ('cache', 'process'):
                     walk(e, depth + 1)
-                elif e.is_file() and e.suffix.lower() in RAW_EXT + FITS_EXT:
+                elif e.is_file() and e.suffix.lower() in exts:
                     out.append(e)
         except PermissionError:
             pass
@@ -175,17 +176,17 @@ def _looks_flat(files):
     return True
 
 
-def scan_camera(folder, skip=()):
+def scan_camera(folder, skip=(), exts=RAW_EXT + FITS_EXT):
     """Group camera frames by (folder, role guess, camera, exposure, ISO).
     Frames with no name hint: the most common exposure is the light; others guessed by exposure
     (very short = bias, short = flat, same as light = dark if in a different folder).
-    skip: files to leave out (already-stacked images found by scan.stacked_fits)."""
+    skip: files to leave out (already-stacked images found by scan.stacked_fits). exts: the kinds of file to look at."""
     skip = {str(s) for s in skip}
-    files = [f for f in find_frames(folder) if str(f) not in skip and (f.suffix.lower() in RAW_EXT
+    files = [f for f in find_frames(folder, exts=exts) if str(f) not in skip and (f.suffix.lower() in RAW_EXT
              or not re.search(r'stack|master|result|final|^r_|^pp_', f.stem, re.I))]
     groups = {}
     for f in files:
-        ex = read_exif(f) if f.suffix.lower() in RAW_EXT else {}
+        ex = read_exif(f) if f.suffix.lower() not in FITS_EXT else {}
         exp = round(float(ex.get('exposure') or 0), 4)
         key = (str(f.parent), guess_role(f, folder), ex.get('camera', ''), exp, int(ex.get('iso') or 0))
         g = groups.setdefault(key, {'folder': str(f.parent), 'role': key[1], 'camera': key[2], 'exp': exp,

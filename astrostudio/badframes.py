@@ -138,11 +138,11 @@ def same(path):
 def worth_checking(files, focal=None):
     """Deep-sky sets only: with a wide lens the land, the sea and people with lamps change from frame to frame anyway."""
     from . import camera
-    from .scan import PANO_FOCAL
+    from .scan import PANO_FOCAL, TIFF_EXT
     files = [Path(f) for f in files]
     if len(files) < 3:
         return False
-    if not focal and files[0].suffix.lower() in camera.RAW_EXT:
+    if not focal and files[0].suffix.lower() in camera.RAW_EXT + TIFF_EXT:
         focal = camera.read_exif(files[0]).get('focal')
     return not 0 < (focal or 0) <= PANO_FOCAL
 

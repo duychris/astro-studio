@@ -67,7 +67,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `cli.py` | Lệnh `new`, `run`, `status`, `finish`, `gui`, `tools` |
 | `project.py` | `project.json`, cache từng bước, chạy tiếp. Khoá cache = khoá bước trước + tên bước + tham số + `version` |
 | `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `denoise`, `sharpen`, `starnet`, `flatten_bg`, `finish`, `export` |
-| `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có |
+| `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có; ảnh TIF (đã có màu) thì đưa về tuyến tính theo hồ sơ màu rồi stack thẳng, không debayer |
 | `stages_pano.py` | Pano Milky Way: `pano_align` (RAW → căn các tấm, nặng, chạy một lần) và `pano_view` (dựng ảnh theo kiểu chiếu, độ xoay, khung cắt, cỡ; chạy lại nhanh), sau đó là `starnet`, `mw_layers`. Bước cũ `pano` và `pano_finish` chỉ còn cho dự án cũ |
 | `stages_trails.py`, `trails.py` | Vệt sao: `star_trails` (RAW chụp liên tục, máy đứng yên → lớp trời trung bình, vệt, ánh đèn, giờ của từng điểm vệt; nặng, chạy một lần) và `trails_finish` (thanh chỉnh, kiểu vệt) |
 | `stages_timelapse.py`, `timelapse.py`, `video.py` | Timelapse: `timelapse_prep` (RAW hoặc JPG/TIF → proxy tuyến tính 16-bit, mặt nạ trời, EXIF), `timelapse_finish` (deflicker, bù Holy Grail + keyframes PCHIP, vệt sao mọc dần / sao chổi, Ken Burns), `timelapse_export` (xuất MP4 H.264 qua FFmpeg, tuỳ chọn giữ chuỗi ảnh) |

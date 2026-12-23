@@ -336,10 +336,27 @@ def scan(folder):
         every = [f for g in groups if g['role'] == 'light' for f in g['files']]
         return {**base, 'kind': 'camera', 'groups': groups, 'target': guess_target(lights + [str(folder)]),
                 'stacks': stacks, 'pano': is_pano(every)}
-    imgs = [] if stacks else scan_images(folder)       # pictures beside a stacked FITS are most likely looks at it
+    tifs = [] if stacks else scan_tiffs(folder)        # pictures beside a stacked FITS are most likely looks at it
+    if tifs:
+        lights = [g['files'][0] for g in tifs if g['role'] == 'light']
+        return {**base, 'kind': 'camera', 'tif': True, 'groups': tifs, 'target': guess_target(lights + [str(folder)])}
+    imgs = [] if stacks else scan_images(folder)
     if imgs:
         return {**base, 'kind': 'images', 'groups': imgs}
     return {**base, 'kind': 'none', 'stacks': stacks}
+
+
+def scan_tiffs(folder, least=3):
+    """TIFF frames to stack, developed from RAW by another program or a phone, grouped like camera frames. Empty for fewer
+    than `least` lights, and for a folder that is mostly JPG (a sequence for a timelapse)."""
+    groups = camera.scan_camera(folder, exts=TIFF_EXT)
+    lights = [Path(f) for g in groups if g['role'] == 'light' for f in g['files']]
+    jpgs = sum(f.suffix.lower() in ('.jpg', '.jpeg') for f in Path(folder).iterdir())
+    if len(lights) < max(least, jpgs):
+        return []
+    for g in groups:                                   # a burst is numbered 1, 2 … 10: in the order it was shot
+        g['files'].sort(key=lambda f: [int(x) if x.isdigit() else x.lower() for x in re.split(r'(\d+)', Path(f).name)])
+    return groups
 
 
 def scan_images(folder, least=5):
@@ -450,7 +467,8 @@ def estimate_camera(groups):
     raw = sum(Path(f).stat().st_size for f in lights)
     per = raw / len(lights)
     batch = min(len(lights), 120)
-    return {'frames': len(lights), 'input_gb': raw / 1e9, 'peak_gb': 2.5 * batch * per * 6 / 1e9,
+    grow = 2 if Path(lights[0]).suffix.lower() in TIFF_EXT else 6          # a RAW file has one colour a pixel, packed
+    return {'frames': len(lights), 'input_gb': raw / 1e9, 'peak_gb': 2.5 * batch * per * grow / 1e9,
             'minutes': len(lights) * 4.0 / 60 + 20}
 
 

@@ -19,7 +19,7 @@ from .finish import MW_NAME
 # name, what it is for (tooltip), help under the buttons
 GOALS = [('Deep-sky', tr('Tinh vân, thiên hà, cụm sao: nhiều ảnh thô chụp cùng một vùng trời'),
           tr('Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được nhận tự động; app nhận sai '
-             'thì đổi loại của nhóm đó. Dwarf 3 và Seestar cũng dùng được.')),
+             'thì đổi loại của nhóm đó. Dwarf 3, Seestar và ảnh TIF cũng dùng được.')),
          (tr('Ngân Hà & Pano'), tr('Ảnh góc rộng có trời và đất, một hướng hoặc nhiều hướng ghép pano'),
           tr('Thư mục ảnh RAW chụp Dải Ngân Hà bằng ống góc rộng. Chụp một hướng thì app stack trời và đất riêng; chụp nhiều hướng '
              'thì app tự bật Ghép pano.')),
@@ -282,8 +282,9 @@ class ImportPageMixin:
         kind = (self.scan_result or {}).get('kind')
         g = self._goal_wish if self._goal_wish is not None and self.scan_result is None else self._goal()
         self.i_goal.button(g).setChecked(True)
+        tif = bool((self.scan_result or {}).get('tif'))             # star trails and panoramas are made from RAW only
         for i in (0, 1, 2):
-            self.i_goal.button(i).setEnabled(kind != 'images' and (i == 0 or kind not in ('dwarf', 'seestar')))
+            self.i_goal.button(i).setEnabled(kind != 'images' and (i == 0 or kind not in ('dwarf', 'seestar')) and not (i == 2 and tif))
         self.i_goal.button(4).setEnabled(kind not in ('dwarf', 'seestar'))
         self.i_help.setText(GOALS[g][2])
 
@@ -302,6 +303,8 @@ class ImportPageMixin:
         """on a scanned set of camera RAW (or JPG/TIF) frames"""
         if self.scan_result and self.scan_result.get('kind') == 'images':
             g = 4
+        elif g == 2 and (self.scan_result or {}).get('tif'):
+            g = 0
         self.i_timelapse.setChecked(g == 4)
         self.i_trails.setChecked(g == 2)
         self.i_pano.setChecked(g == 1 and bool((self.scan_result or {}).get('pano') if pano is None else pano))
@@ -367,7 +370,7 @@ class ImportPageMixin:
         if r.get('status_mw'):
             self.i_status.setText(r['status_mw' if mw else 'status'])
         self._show_goal()
-        self.i_pano.setVisible(camera_set and (pano or mw))
+        self.i_pano.setVisible(camera_set and (pano or mw) and not r.get('tif'))
         self.i_pano_help.setVisible(pano)
         self.i_trails_help.setVisible(trails_on)
         self.i_tl_help.setVisible(tl_on)
@@ -859,7 +862,8 @@ class ImportPageMixin:
                 r['status'] = r['status_pano'] = msg
             else:
                 self.i_status.setText(f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
-                                      + ('' if 'dark' in roles else tr(' Không có dark: app tự xoá điểm nóng.'))
+                                      + (tr(' Ảnh TIF đã có màu sẵn nên app stack thẳng.') if r.get('tif') else
+                                         '' if 'dark' in roles else tr(' Không có dark: app tự xoá điểm nóng.'))
                                       + ('' if 'flat' in roles else tr(' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.'))
                                       + (tr(" Bỏ qua {p0} ảnh đã stack ({p1}"
                                          "{p2}); muốn xử lý ảnh đó thì chọn Ảnh đã stack.").format(p0=len(r['stacks']), p1=', '.join(s['name'] for s in r['stacks'][:2]), p2=', …' if len(r['stacks']) > 2 else '')
@@ -938,7 +942,7 @@ class ImportPageMixin:
         else:
             t.setColumnCount(1)
             t.setHorizontalHeaderLabels(['—'])
-            self.i_status.setText(tr('Không thấy ảnh RAW, FITS, Dwarf hay Seestar trong thư mục này.'))
+            self.i_status.setText(tr('Không thấy ảnh RAW, FITS, TIF, Dwarf hay Seestar trong thư mục này.'))
         t.resizeColumnsToContents()
         t.horizontalHeader().setSectionResizeMode(1 if t.columnCount() > 1 else 0, QHeaderView.ResizeMode.Stretch)
         t.blockSignals(False)
@@ -978,7 +982,7 @@ class ImportPageMixin:
             self._import_view = (to_qimage(pv), tr("{p0} ({p1}, chưa xử lý)").format(p0=f['name'], p1=how or tr('xem nhanh, kéo sáng tự động')), pv) \
                 if pv is not None else (None, tr("{p0}: không có ảnh xem trước").format(p0=f['name']), None)
         first = next((g['files'][0] for g in (r or {}).get('groups', []) if g['role'] == 'light'), None)
-        if first and r.get('kind') == 'images':
+        if first and (r.get('kind') == 'images' or r.get('tif')):
             img = load_qimage(first)
             self._import_view = (img, tr('Ảnh đầu tiên: {p0}').format(p0=Path(first).name), None) \
                 if img is not None else (None, tr('{p0}: không có ảnh xem trước').format(p0=Path(first).name), None)

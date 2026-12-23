@@ -199,6 +199,71 @@ def has_profile(path):
         return False
 
 
+def _icc(path):
+    """The colour profile inside a TIFF (bytes), or None"""
+    import struct
+    try:
+        with open(path, 'rb') as fh:
+            head = fh.read(8)
+            end = {b'II': '<', b'MM': '>'}[head[:2]]
+            if struct.unpack(end + 'H', head[2:4])[0] != 42:
+                return None
+            fh.seek(struct.unpack(end + 'I', head[4:8])[0])
+            raw = fh.read(12 * struct.unpack(end + 'H', fh.read(2))[0])
+            for i in range(len(raw) // 12):
+                tag, _, n, off = struct.unpack_from(end + 'HHII', raw, 12 * i)
+                if tag == 34675:
+                    fh.seek(off)
+                    return fh.read(n)
+    except (OSError, KeyError, struct.error):
+        pass
+    return None
+
+
+def _light_curve(icc):
+    """Light (0..1) for each 16-bit value, from the green or grey tone curve of a colour profile; None when it cannot be read"""
+    import struct
+    x = np.linspace(0, 1, 65536)
+    try:
+        n = struct.unpack('>I', icc[128:132])[0]
+        tags = {icc[132 + 12 * i:136 + 12 * i]: struct.unpack('>I', icc[136 + 12 * i:140 + 12 * i])[0] for i in range(min(n, 100))}
+        t = icc[tags[b'gTRC'] if b'gTRC' in tags else tags[b'kTRC']:]
+        if t[:4] == b'curv':
+            k = struct.unpack('>I', t[8:12])[0]
+            v = np.frombuffer(t, '>u2', k, 12) if k else None
+            y = x if not k else x ** (v[0] / 256) if k == 1 else np.interp(x, np.linspace(0, 1, k), v / 65535)
+        elif t[:4] == b'para':
+            kind = struct.unpack('>H', t[8:10])[0]
+            q = np.frombuffer(t, '>i4', (1, 3, 4, 5, 7)[kind], 12) / 65536
+            g, a, b, c, d, e, f = [*q, *[0.0] * 7][:7]
+            if kind == 0:
+                y = x ** g
+            elif kind < 3:
+                y = np.where(a * x + b >= 0, np.maximum(a * x + b, 0) ** g, 0) + c
+            else:
+                y = np.where(x >= d, np.maximum(a * x + b, 0) ** g + e, c * x + f)
+        else:
+            return None
+    except (KeyError, IndexError, ValueError, struct.error):
+        return None
+    return np.clip(y, 0, 1).astype(np.float32) if np.isfinite(y).all() else None
+
+
+def read_tiff_linear(path):
+    """A TIFF as light, for stacking: float32 H x W x 3 in [0, 1] top-down. A raw converter (Lightroom, a phone) writes the
+    values bent by the tone curve of the colour profile it puts in the file; that curve is undone. 8-bit without a profile is
+    taken as sRGB, 16 and 32-bit without one as linear already."""
+    rgb, bits = read_tiff_any(path)
+    icc = _icc(path)
+    if icc is None and bits != 8:
+        return rgb
+    curve = _light_curve(icc) if icc else None
+    if curve is None:                                              # sRGB
+        x = np.linspace(0, 1, 65536)
+        curve = np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4).astype(np.float32)
+    return curve[(np.clip(rgb, 0, 1) * 65535 + 0.5).astype(np.uint16)]
+
+
 def fill_bad(a):
     """NaN / infinite pixels (DeepSkyStacker leaves some where no frame had data) -> the level around them, in place."""
     for c in range(a.shape[2]) if not np.isfinite(a).all() else ():

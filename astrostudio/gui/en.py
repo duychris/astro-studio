@@ -320,8 +320,8 @@ WINDOW = {
     'Chưa có dự án nào. Bấm "Dự án mới…" để bắt đầu.': 'No projects yet. Click "New project…" to start.',
     'Ảnh FITS hoặc TIFF đã stack sẵn (từ Siril, DSS, PixInsight…), hoặc một file RAW đơn của máy ảnh. App bỏ qua bước stack, bắt đầu từ gỡ nền. Chọn nhiều FITS, khác máy hay khác đêm cũng được, thì app ghép chúng theo vị trí sao. File gốc không bị sửa.':
         'A FITS or TIFF image that is already stacked (from Siril, DSS, PixInsight…), or a single camera RAW file. The app skips stacking and starts with gradient removal. Pick several FITS files, even from different cameras or nights, and the app combines them by star positions. Your original files are never changed.',
-    'Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được nhận tự động; app nhận sai thì đổi loại của nhóm đó. Dwarf 3 và Seestar cũng dùng được.':
-        'A folder of camera RAW files. Subfolders named lights / darks / flats / bias are recognized automatically; if the app gets one wrong, change the type of that group. Dwarf 3 and Seestar work too.',
+    'Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được nhận tự động; app nhận sai thì đổi loại của nhóm đó. Dwarf 3, Seestar và ảnh TIF cũng dùng được.':
+        'A folder of camera RAW files. Subfolders named lights / darks / flats / bias are recognized automatically; if the app gets one wrong, change the type of that group. Dwarf 3, Seestar and TIF files work too.',
     'Mở một ảnh (FITS, TIFF, RAW) hoặc ghép nhiều FITS': 'Open one image (FITS, TIFF, RAW) or combine several FITS',
     'Stack thư mục ảnh thô': 'Stack a folder of raw frames',
     'Chọn…': 'Browse…',
@@ -613,6 +613,7 @@ WINDOW = {
     'Nhóm': 'Group',
     'Máy ảnh': 'Camera',
     ' Không có dark: app tự xoá điểm nóng.': ' No darks: the app removes hot pixels itself.',
+    ' Ảnh TIF đã có màu sẵn nên app stack thẳng.': ' TIF files are already in colour, so the app stacks them as they are.',
     ' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.':
         ' No flats: vignetting is handled in the Flatten sky step, but dust spots remain.',
     ' Bỏ qua {p0} ảnh đã stack ({p1}{p2}); muốn xử lý ảnh đó thì chọn Ảnh đã stack.':
@@ -640,7 +641,7 @@ WINDOW = {
         ' Camera stack: the app switches on Flatten sky. If flats were used in stacking, turn it off in View → Color & background.',
     ' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới để bước định vị sao nhanh hơn.':
         ' The file has no focal length or pixel size: the app works them out from the star pattern. If you know them, fill them in below to speed up plate solving.',
-    'Không thấy ảnh RAW, FITS, Dwarf hay Seestar trong thư mục này.': 'No RAW, FITS, Dwarf or Seestar images in this folder.',
+    'Không thấy ảnh RAW, FITS, TIF, Dwarf hay Seestar trong thư mục này.': 'No RAW, FITS, TIF, Dwarf or Seestar images in this folder.',
     'Kéo một file ảnh (FITS, TIFF, RAW), hoặc nhiều FITS để ghép, vào cửa sổ, hoặc bấm "Chọn…"':
         'Drag an image file (FITS, TIFF, RAW), or several FITS to combine, into the window, or click "Browse…"',
     'Kéo thư mục ảnh vào cửa sổ, hoặc bấm "Chọn…"': 'Drag an image folder into the window, or click "Browse…"',
@@ -1459,6 +1460,8 @@ ENGINE = {
     '   ! {p0} ảnh có ánh sáng lạ, nên xem ở trang Kiểm tra khung: {p1}{p2}':
         '   ! {p0} frames have unusual light in them, see the Check frames page: {p1}{p2}',
     'không tạo được master {kind}': 'could not create the master {kind}',
+    'ảnh TIF chỉ stack được với dark, flat, bias cũng là TIF': 'TIF frames can only be stacked with darks, flats and bias that are TIF too',
+    '   {p0} ảnh TIF đã có màu sẵn: stack thẳng, không debayer': '   {p0} TIF frames already in colour: stacked as they are, no debayering',
     '   ! không tách được đất trước khi căn sao': '   ! the land could not be separated before star alignment',
     '   đất che {p0:.0f} % khung khi đo phép căn sao (đèn dưới đất không bị tưởng là sao)':
         '   land covers {p0:.0f} % of the frame while star alignment is measured (so lamps on the ground are not taken for stars)',

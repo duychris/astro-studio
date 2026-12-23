@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4, 2026-12-23 (Claude, stack ảnh TIF, nhánh `feat/stack-tif`)
+
+- Thư mục ảnh TIF (từ Lightroom, điện thoại…) tạo được dự án stack Deep-sky và Ngân Hà một hướng, không chỉ Timelapse. Cần ít nhất 3 ảnh; dark, flat, bias nếu có cũng phải là TIF.
+- App bỏ đường cong màu của file theo hồ sơ màu trước khi stack, không debayer, không áp thêm ma trận màu máy ảnh. Vệt sao và ghép pano vẫn chỉ nhận RAW.
+
 ## 0.3.3, 2026-12-23
 
 Timelapse, tự báo và cài bản mới, sửa mây sáng sát đồi (ba mục ngay bên dưới).
