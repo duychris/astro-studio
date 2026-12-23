@@ -68,7 +68,10 @@ Có sửa engine thì chạy `& $py -s gate/run_gate.py`: dựng lại M31 và O
 
 ## Dữ liệu và mạng
 
-App xử lý ảnh ngay trên máy, không tải ảnh của bạn lên đâu. App chỉ tự tải một thứ, sau khi hỏi: danh mục sao Gaia từ Zenodo (1,2 GB).
+App xử lý ảnh ngay trên máy, không tải ảnh của bạn lên đâu. App chỉ dùng mạng cho hai việc:
+
+- Tải danh mục sao Gaia từ Zenodo (1,2 GB), sau khi hỏi.
+- Lúc mở, bản cài đặt hỏi `studio.skyradar.vn` xem có bản mới không. Lời hỏi không kèm thông tin nào về bạn hay máy của bạn, và tắt được trong menu Trợ giúp. App chỉ tải bản mới khi bạn bấm nút.
 
 ## Giấy phép
 

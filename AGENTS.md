@@ -88,6 +88,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `cleanlook.py` | Kiểu ảnh "Nền tối" (`look: clean`): thay nửa đầu của bước hoàn thiện, đo theo nhiễu nền nên dùng chung cho mọi máy |
 | `blindsolve.py` | Tự dò ảnh chụp vùng trời nào khi thiếu toạ độ và tên; `stages.solve_image` gọi nó trước Siril |
 | `downloads.py`, `gui/data.py` | Tải danh mục sao Gaia cho máy chưa có: tải tiếp được, kiểm SHA-256; khối mời tải ở trang Dự án và trang Chạy |
+| `updates.py`, `gui/update.py` | Bản mới của app: hỏi `studio.skyradar.vn/update.json`, kiểm chữ ký RSA, tải qua `downloads.py`, đóng app rồi để trình cài chạy và mở lại. Phát hành bằng `setup/release.py` (xem `setup/README.md`) |
 | `components.py` | Tách ảnh không sao thành Ha (phần đỏ dư so với màu sao), RGB (phần còn lại của đối tượng) và nền, cho các thanh "Ha và RGB". Mọi thanh = 0 thì không chạy |
 | `stackfile.py` | Xuất ảnh vừa ghép (stack, pano) ra `output/` trước các bước chỉnh; không phải một bước nên không đổi khoá cache |
 | `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`), `clean` là mặc định (`DEFAULT`) và mẫu chuỗi bước |

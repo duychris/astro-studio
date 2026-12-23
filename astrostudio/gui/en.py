@@ -834,7 +834,28 @@ WINDOW = {
     ' · còn khoảng {p0} phút': ' · about {p0} min left',
     ' · sắp xong': ' · almost done',
     'Tải không được: {e}': 'Download failed: {e}',
-    'Đang nối tới zenodo.org…': 'Connecting to zenodo.org…',
+    'Đang nối tới {p0}…': 'Connecting to {p0}…',
+    'Đang kiểm tra {p0}%': 'Checking {p0}%',
+    'Có bản mới {v}': 'Version {v} is available',
+    'Có bản mới {v}, xem ở trang Dự án': 'Version {v} is available, see the Project page',
+    'Đang dùng bản mới nhất ({v})': 'You have the newest version ({v})',
+    'Đang kiểm tra bản mới…': 'Checking for updates…',
+    'Kiểm tra bản mới…': 'Check for updates…',
+    'Tự kiểm tra bản mới khi mở app': 'Check for updates at startup',
+    'Đã cập nhật lên bản {v}': 'Updated to version {v}',
+    'Tiến độ tải bản mới': 'Update download progress',
+    'Ẩn tới lần mở app sau. Vẫn tìm lại được trong menu Trợ giúp.': 'Hide until the app is opened again. The Help menu still finds it.',
+    'App này chạy từ thư mục chép hoặc mã nguồn nên không tự cài được. Tải bộ cài ở trang của app.':
+        'This copy runs from a copied folder or from source, so it cannot update itself. Get the setup file from the app page.',
+    'Đã tải xong. App sẽ đóng, cài trong một đến hai phút rồi tự mở lại dự án đang làm.':
+        'Downloaded. The app will close, install for one to two minutes, then open your current project again.',
+    'Đang dùng bản {v}. Trong lúc tải vẫn làm việc bình thường.': 'You have version {v}. You can keep working while it downloads.',
+    'Mở trang tải': 'Open download page',
+    'Cài và mở lại': 'Install and restart',
+    'Tải bản mới ({p0})': 'Download update ({p0})',
+    'App đang chạy dở việc khác. Xong rồi bấm lại để cài bản mới.': 'The app is still busy. Press again when it has finished to install the update.',
+    'Windows không cho mở tệp cài ({e}). Mở lại app rồi thử lại, hoặc tải bộ cài ở {p0}':
+        'Windows did not allow the setup file to start ({e}). Open the app and try again, or get the setup file from {p0}',
     'Đang dừng…': 'Stopping…',
     'Tiến độ tải danh mục sao': 'Star catalog download progress',
     'Dừng tải': 'Stop download',
@@ -1435,6 +1456,14 @@ ENGINE = {
         'no output file format selected',
     '   ! tệp đã có trong thư mục đích, đổi tên thành {base} để không ghi đè':
         '   ! file already exists in destination folder, renamed to {base} to avoid overwriting',
+    'Thông tin bản mới không đúng chữ ký của tác giả nên app bỏ qua.':
+        'The update information does not carry the author\'s signature, so the app ignores it.',
+    'Không đọc được thông tin bản mới. Thử lại sau.':
+        'The update information could not be read. Try again later.',
+    'Không hỏi được studio.skyradar.vn. Kiểm tra mạng rồi thử lại.':
+        'Could not reach studio.skyradar.vn. Check the internet connection and try again.',
+    'Tệp cài đã tải không còn nguyên vẹn nên app đã bỏ đi. Bấm tải lại.':
+        'The downloaded setup file is no longer intact, so the app removed it. Download it again.',
     'không ghi được tệp {dst}':
         'could not write file {dst}',
 }

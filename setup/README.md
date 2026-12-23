@@ -21,3 +21,19 @@ Lệnh đầu dựng `dist/SkyRadar Astro Studio/` (661 MB, khoảng 15 giây, k
 Đóng thành file setup: `python -s setup/build_installer.py` (cần Inno Setup 6: `winget install JRSoftware.InnoSetup`), mất vài phút tới 10 phút.
 Icon do `setup/make_icon.py` vẽ ra `astrostudio/gui/icon.ico`; chỉ chạy lại khi muốn đổi hình.
 Mỗi lần dựng thay hẳn bản cũ trong `dist/`; script không đụng thư mục nào không phải do nó tạo. Còn thiếu gì: [standalone.md](../docs/nghien-cuu/standalone.md).
+
+## Gửi bản mới cho người dùng
+
+Phải được chủ dự án đồng ý trước: lệnh cuối đưa bản mới lên mạng, và mọi app đang dùng (từ 0.3.3) sẽ báo có bản mới ở lần mở sau.
+
+1. Tăng `__version__` trong `astrostudio/__init__.py`, viết vài dòng "có gì mới" (vi, en) trong `setup/release_notes.json`, commit.
+2. Dựng: `build_portable.py`, `gate/portable.py`, `build_installer.py` như trên.
+3. `python -s setup/release.py prepare`: ký, ghi `site/public/update.json`, sửa link, số bản, dung lượng, SHA-256 trong `site/public/index.html`. Xem lại rồi commit.
+4. `python -s setup/release.py publish`: đẩy bộ cài lên R2, tải lại để so, rồi `wrangler deploy` cả trang lẫn `update.json`, cuối cùng hỏi trang đúng như app hỏi.
+
+**Khoá ký.** Lần đầu chạy `python -s setup/release.py key`. Khoá riêng nằm ở `%USERPROFILE%\.astro-studio\release.pem`, không bao giờ vào repo; khoá công khai được
+ghi vào `astrostudio/updates.py` (`KEY`). Phải chép khoá riêng ra chỗ an toàn: mất nó thì các bản đang dùng từ chối mọi bản sau, người dùng phải tự tải bộ cài ở trang web.
+
+**Đừng làm:** ghi đè file cũ trên R2, đổi `AppId`, hay bỏ các tham số `/WAITPID`, `/REOPEN`, `/PROJECT` trong `astro-studio.iss`. Bản đang dùng gọi trình cài bằng các tham số đó.
+
+Muốn rút lại một bản lỗi: phát hành bản cao hơn. App không bao giờ tự lùi về số bản thấp hơn.

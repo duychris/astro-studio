@@ -1,5 +1,12 @@
 # Changelog
 
+## Chưa phát hành (Claude, 2026-12-23, tự báo và cài bản mới)
+
+- Bản cài đặt tự hỏi `studio.skyradar.vn` khi mở. Có bản mới thì trang Dự án hiện một khối nhỏ: có gì mới, nút tải, dừng, tải tiếp, rồi `Cài và mở lại`. App đóng, cài, mở lại đúng dự án đang làm. Không có cửa sổ bật lên.
+- Menu Trợ giúp có `Kiểm tra bản mới…` và công tắc tự kiểm tra. Hộp Giới thiệu ghi số bản đang dùng.
+- App chỉ nhận bản có chữ ký của tác giả và đúng SHA-256. `setup/release.py` ký, đẩy lên R2 và cập nhật trang tải.
+- Trình cài không đụng tới tệp nào khi app còn mở.
+
 ## 2026-12-23 (Claude, trang studio.skyradar.vn theo bản 0.3.2)
 
 - Ảnh trưng bày và ảnh màn hình làm lại bằng bản 0.3.2. Thêm nội dung: mở ảnh đơn, mosaic, panorama, các công cụ ở trang Hoàn thiện, chỗ trống cần khi chạy.

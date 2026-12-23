@@ -14,6 +14,7 @@ from ..common import (LOGO, SLOGAN, STEPS, _short, _size, app_attr, label, page,
 from ..data import DataBox
 from ..i18n import engine_text, tr
 from ..theme import C
+from ..update import UpdateBox
 
 THUMB_SIZE = (56, 42)
 
@@ -149,6 +150,7 @@ class ProjectPageMixin:
         row.addWidget(b)
         row.addStretch()
         v.addLayout(row)
+        v.addWidget(UpdateBox(self.updates, self.install_update))      # hidden unless there is a newer version
         v.addWidget(DataBox(self.stars))            # first thing seen on a new computer; gone once the catalogue is here
         v.addWidget(label(tr('Gần đây'), 'headline'))
         self.recent = QListWidget()

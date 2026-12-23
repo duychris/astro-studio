@@ -5,7 +5,7 @@ metadata:
   type: project
   status: active
   agent: Claude
-  last_verified: 2026-12-22
+  last_verified: 2026-12-23
 ---
 
 Chốt 2026-12-18: bản phát hành là bộ cài kèm sẵn công cụ ("hướng 2"). Từ v0.1 đến v0.3 thì build và test bằng công cụ đã cài trên máy ("hướng 1").
@@ -17,3 +17,8 @@ Chốt 2026-12-18: bản phát hành là bộ cài kèm sẵn công cụ ("hư�
 **2026-12-22:** app bỏ hẳn StarNet2 và Cosmic Clarity ([[bo-cosmic-clarity-starnet]]), nên bộ cài chỉ còn phải kèm Siril. Bước 1 (bản thư mục tự chạy) đã xong cùng ngày: `setup/build_portable.py`, kiểm bằng `gate/portable.py`. Kết quả thử và lộ trình: [docs/nghien-cuu/standalone.md](../docs/nghien-cuu/standalone.md).
 
 **2026-12-22, danh mục màu:** chủ dự án bỏ ý tải phổ sao (SPCC) theo vùng trời, vì D4, D600, A7 không dùng được nó; app chỉ mời tải danh mục định vị Gaia (1,2 GB) khi máy chưa có. Đừng đề xuất lại.
+
+**2026-12-23, gửi bản mới:** app (từ 0.3.3) tự hỏi trang studio.skyradar.vn và tự cài. Phát hành chỉ bằng `setup/release.py`, các bước ở `setup/README.md`; sửa tay `update.json` thì chữ ký hỏng và app bỏ qua. Bẫy:
+- Khoá ký riêng nằm ngoài repo (`%USERPROFILE%\.astro-studio\release.pem`), mất là các bản đang dùng không nhận bản mới nữa.
+- Cloudflare trả 403 cho Python không khai `User-Agent`.
+- Trình cài xoá file cũ trước khi chép: app còn mở mà cài là hỏng, nên `.iss` phải chờ `/WAITPID` và mutex `OPEN_MARK`.

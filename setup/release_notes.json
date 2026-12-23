@@ -1,0 +1,9 @@
+{
+ "version": "0.3.3",
+ "vi": [
+  "App tự báo khi có bản mới, tải và cài ngay trong app. Tắt được trong menu Trợ giúp."
+ ],
+ "en": [
+  "The app tells you about new versions, then downloads and installs them itself. You can turn this off in the Help menu."
+ ]
+}

@@ -174,7 +174,8 @@ def rules():
     cam = t('camera', lights=['a'], mosaic=True)
     check('mosaic: a stack per field, joined by plate solve', cam[0]['params']['mosaic'] and cam[1]['params']['frame'] == 'auto')
     import download_synthetic
-    for name, ok, info in download_synthetic.checks():
+    import update_synthetic
+    for name, ok, info in download_synthetic.checks() + update_synthetic.checks():
         check(name, ok, info if not ok else '')
     # Ha / RGB split: synthetic frame, no data files needed
     import components_synthetic

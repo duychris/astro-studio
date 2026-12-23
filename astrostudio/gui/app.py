@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWin
                              QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QToolButton,
                              QVBoxLayout, QWidget)
 
-from .. import APP_NAME, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile, trails
+from .. import APP_NAME, __version__, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile, trails, updates
 from ..project import OWN, Project, running, to_remove
 from . import donate, i18n, theme
 from .common import (ICON, LOGO, PKG_ROOT, SLOGAN, STAGE_NAMES, STAGE_WEIGHT, STEPS, TOOL_NAMES, BadFrames,
@@ -18,6 +18,7 @@ from .common import (ICON, LOGO, PKG_ROOT, SLOGAN, STAGE_NAMES, STAGE_WEIGHT, ST
                      _set_main, _set_prop, _short, _size, _solve_state, label, load_qimage, page, recent_projects,
                      remember_project, seg, settings, steady, with_banner)
 from .data import StarData
+from .update import Updates, wanted
 from .i18n import tr
 from .pages.colour import ColourPageMixin
 from .pages.export import ExportPageMixin
@@ -56,6 +57,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.proj = None
         self.proc = None
         self.restart = False             # main() opens the app again after this window closed
+        self.setup = None                # main() starts this setup file after this window closed
         self.preview = None
         self.ui_vals = {}
         self._reset_edits()
@@ -67,6 +69,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self._run_total = 0
         self.stars = StarData(self)          # the star catalogue: missing, on its way, or here
         self.stars.arrived.connect(self._stars_arrived)
+        self.updates = Updates(self)         # a newer version of the app; main() asks, not the window: gates open windows too
+        self.updates.told.connect(self._update_told)
         self._build()
         self._wheel.protect(self)
         self._menus()
@@ -430,6 +434,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         m = mb.addMenu(tr('Trợ &giúp'))
         act(m, tr('Kiểm tra công cụ (Siril, danh mục sao…)'), self.check_tools)
         m.addSeparator()
+        act(m, tr('Kiểm tra bản mới…'), self.check_update)
+        a = act(m, tr('Tự kiểm tra bản mới khi mở app'), lambda on: settings().setValue('auto_update', on))
+        a.setCheckable(True)
+        a.setChecked(wanted())
+        m.addSeparator()
         if donate.enabled():
             act(m, tr('Ủng hộ tác giả…'), lambda: self.donate_card.open(pin=True))
         act(m, tr('Giới thiệu {APP_NAME}').format(APP_NAME=APP_NAME), self.about)
@@ -455,6 +464,25 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         else:
             self.say(tr('Đã lưu. Ngôn ngữ mới dùng từ lần mở app sau.', lang))
 
+    def check_update(self):
+        self.say(tr('Đang kiểm tra bản mới…'))
+        self.updates.ask(loud=True)
+
+    def _update_told(self, text, asked):
+        """The box is on the project page: go there for someone who asked, only mention it to someone at work elsewhere."""
+        if asked and self.updates.rel:
+            self.rail.select(0)
+        if asked or self.rail.current != 0:
+            self.say(text)
+
+    def install_update(self):
+        """Close the app and let setup take over; main() starts it once this window is gone."""
+        if self.proc or self.stars.job or getattr(self, '_stack_busy', False):         # never cut a run or a download short
+            return self.say(tr('App đang chạy dở việc khác. Xong rồi bấm lại để cài bản mới.'))
+        cmd = self.updates.setup(self.proj.root if self.proj else None)
+        if cmd and self.close():
+            self.setup = cmd
+
     def donate(self):
         self.donate_card.toggle()
 
@@ -463,7 +491,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         m.setWindowTitle(tr('Giới thiệu {APP_NAME}').format(APP_NAME=APP_NAME))
         m.setIconPixmap(QPixmap(LOGO).scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio,
                                              Qt.TransformationMode.SmoothTransformation))
-        m.setText(f'<b>{APP_NAME}</b><br>{SLOGAN}')
+        m.setText(f'<b>{APP_NAME}</b> {__version__}<br>{SLOGAN}')
         parts = [tr('Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.'),
                  tr('Mã nguồn và giấy phép của các phần đi kèm: {link}').format(
                      link=f'<a style="color:{theme.C["accent"]}" href="{SOURCE}">github.com/duychris/astro-studio</a>'),
@@ -842,9 +870,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self._commit_finish()
         self._stop_preview()
         self._release_pano_align()
-        self.stars.stop(wait=True)              # what was fetched stays, the next start continues it
-        if self.stars.job and self.stars.job.isRunning():
-            self.stars.job.wait()
+        for d in (self.stars, self.updates):
+            d.stop()
+        for d in (self.stars, self.updates):    # at most 30 s, the network call; what was fetched stays
+            if d.job:
+                d.job.wait()
         self._closing = True
         self._wait_workers()
         super().closeEvent(e)
@@ -904,6 +934,22 @@ def catch_errors(w):
     sys.excepthook = hook
 
 
+def _greet_version(w):
+    """After an update: say that it worked, and drop the setup file."""
+    s = settings()
+    was = str(s.value('version', '') or '')
+    if was == __version__:
+        return
+    s.setValue('version', __version__)
+    try:
+        newer = bool(was) and updates.number(was) < updates.number(__version__)
+    except ValueError:
+        newer = False
+    if newer:
+        updates.tidy()
+        w.say(tr('Đã cập nhật lên bản {v}').format(v=__version__))
+
+
 def main(argv=None, run=False):
     argv = sys.argv if argv is None else argv
     os.environ.setdefault('QT_ENABLE_HIGHDPI_SCALING', '1')
@@ -926,8 +972,19 @@ def main(argv=None, run=False):
     else:
         w.resize(min(1600, int(scr.width() * 0.9)), min(1000, int(scr.height() * 0.9)))
         w.show()
+    if updates.BUNDLE:                  # run from the source code: git brings the newer version
+        updates.mark_open()
+        _greet_version(w)
+        if wanted():
+            w.updates.ask()
     code = app.exec()
-    if w.restart:
+    if w.setup:
+        try:
+            updates.start(w.setup)
+        except OSError as e:
+            QMessageBox.critical(None, APP_NAME, tr('Windows không cho mở tệp cài ({e}). Mở lại app rồi thử lại, hoặc tải bộ cài ở {p0}').format(
+                e=e, p0=updates.PAGE))
+    elif w.restart:
         QProcess.startDetached(sys.executable, ['-s', '-m', 'astrostudio', 'gui', *([str(w.proj.root)] if w.proj else [])], str(PKG_ROOT))
     return code
 

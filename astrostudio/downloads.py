@@ -1,7 +1,7 @@
-"""The star catalogue the app can fetch on a computer that has none: a download that survives a lost connection.
-It never starts by itself: the window offers it, the user presses the button.
+"""Downloads that survive a lost connection: the star catalogue for a computer that has none, and the setup file of a newer
+version (updates.py). None starts by itself: the window offers it, the user presses the button.
 
-One file, Zenodo record 24910089 ("Siril Astrometry Catalogue extracted from Gaia DR4"). It lands where Siril itself
+The catalogue is one file, Zenodo record 24910089 ("Siril Astrometry Catalogue extracted from Gaia DR4"). It lands where Siril itself
 looks, so an installed Siril and Astro Studio share it. The star spectra by sky region (SPCC) are not offered: the owner
 dropped them 2026-12-22, they only help cameras in Siril's sensor list."""
 import bz2
@@ -37,6 +37,7 @@ class Item:
     sha256: str
     folder: str
     file: str
+    packed: bool = True         # bz2: unpacked when it is here; False: kept as it came
 
     @property
     def path(self):
@@ -45,13 +46,14 @@ class Item:
     @property
     def installed(self):
         try:
-            return self.path.stat().st_size > 0
+            n = self.path.stat().st_size
+            return n > 0 if self.packed else n == self.size
         except OSError:
             return False
 
     @property
     def part(self):
-        return Path(self.folder) / (self.file + '.bz2.part')
+        return Path(self.folder) / (self.file + ('.bz2.part' if self.packed else '.part'))
 
     @property
     def fetched(self):
@@ -95,14 +97,27 @@ def _tls():
     return ctx
 
 
-def _open(url, start):
-    req = urllib.request.Request(url, headers={'Range': f'bytes={start}-'} if start else {})
-    return urllib.request.urlopen(req, timeout=30, **({'context': _tls()} if url.startswith('https') else {}))
+def _open(url, start=0, timeout=30):
+    # the name says nothing about the user or the version; without one, Cloudflare turns Python away (403)
+    req = urllib.request.Request(url, headers={'User-Agent': 'AstroStudio', **({'Range': f'bytes={start}-'} if start else {})})
+    return urllib.request.urlopen(req, timeout=timeout, **({'context': _tls()} if url.startswith('https') else {}))
+
+
+def file_sha256(path, stop=lambda: False, progress=lambda done: None):
+    sha, done = hashlib.sha256(), 0
+    with open(path, 'rb') as f:
+        while chunk := f.read(1 << 20):
+            if stop():
+                raise Stopped
+            sha.update(chunk)
+            done += len(chunk)
+            progress(done)
+    return sha.hexdigest()
 
 
 def fetch(item, progress=lambda done, total, what: None, stop=lambda: False, tries=6, wait=3.0):
-    """Fetch, check and unpack one item. What was fetched before a stop or a lost connection is kept and continued.
-    The catalogue appears under its own name only when complete, so Siril never reads half a file."""
+    """Fetch, check and (if packed) unpack one item. What was fetched before a stop or a lost connection is kept and continued.
+    The file appears under its own name only when complete, so nobody reads or starts half a file."""
     if item.installed:
         return item.path
     folder = Path(item.folder)
@@ -155,6 +170,14 @@ def fetch(item, progress=lambda done, total, what: None, stop=lambda: False, tri
                 if stop():
                     raise Stopped
                 time.sleep(0.1)
+
+    if not item.packed:
+        good = file_sha256(part, stop, lambda done: progress(done, item.size, 'check')) == item.sha256
+        if good:
+            os.replace(part, item.path)
+            return item.path
+        part.unlink(missing_ok=True)
+        raise DownloadError('Tệp tải về bị hỏng nên app đã bỏ đi. Bấm tải lại.')
 
     sha, tmp, done = hashlib.sha256(), item.path.with_suffix('.unpack'), 0
     try:

@@ -51,6 +51,8 @@ QMainWindow, #stepRail, #pane {{ background: {C['bg.window']}; }}
 #bannerText {{ color: {C['err']}; }}
 #banner[mild="true"] {{ background: #332D1E; border-color: {C['warn']}; }}
 #bannerText[mild="true"] {{ color: {C['warn']}; }}
+#notice {{ background: {C['bg.window']}; border: 1px solid #4A4A4A; border-radius: 8px; }}
+#noticeError {{ color: {C['err']}; }}
 QPushButton {{ background: {C['bg.control']}; border: 1px solid #4A4A4A; border-radius: 4px;
               min-height: 26px; padding: 0 12px; }}
 QPushButton:hover {{ background: {C['bg.hover']}; }}

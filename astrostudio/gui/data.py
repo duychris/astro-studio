@@ -41,6 +41,8 @@ class Fetch(QThread):
                 text = tr('Mất kết nối, đang thử lại…')
             elif what == 'unpack':
                 text = tr('Đang kiểm tra và giải nén {p0}%').format(p0=done * 100 // total)
+            elif what == 'check':
+                text = tr('Đang kiểm tra {p0}%').format(p0=done * 100 // total)
             else:
                 text = tr('Đã tải {p0} / {p1}').format(p0=_size(done), p1=_size(total))
                 if now - t0 > 5 and done > b0:
@@ -58,24 +60,25 @@ class Fetch(QThread):
             self.ended.emit(tr('Tải không được: {e}').format(e=e))
 
 
-class StarData(QObject):
-    """State shared by the boxes."""
+class Download(QObject):
+    """One file on its way, and the state the boxes in the window show."""
     changed = pyqtSignal()
     arrived = pyqtSignal()
+    FROM = ''
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, item=None):
         super().__init__(parent)
-        self.item, self.job = downloads.star_catalogue(), None
+        self.item, self.job = item, None
         self.part, self.text, self.error = 0.0, '', ''
 
     @property
     def missing(self):
-        return not self.item.installed
+        return self.item is not None and not self.item.installed
 
     def start(self):
         if self.job or not self.missing:
             return self.changed.emit()
-        self.part, self.text, self.error = self.item.fetched / self.item.size, tr('Đang nối tới zenodo.org…'), ''
+        self.part, self.text, self.error = self.item.fetched / self.item.size, tr('Đang nối tới {p0}…').format(p0=self.FROM), ''
         self.job = Fetch(self.item)
         self.job.moved.connect(self._moved)
         self.job.ended.connect(self._ended)
@@ -102,6 +105,14 @@ class StarData(QObject):
         self.changed.emit()
         if not why:
             self.arrived.emit()
+
+
+class StarData(Download):
+    """The star catalogue, shared by the boxes on the project page and the run page."""
+    FROM = 'zenodo.org'
+
+    def __init__(self, parent=None):
+        super().__init__(parent, downloads.star_catalogue())
 
 
 class DataBox(QWidget):

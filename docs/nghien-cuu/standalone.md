@@ -86,7 +86,7 @@ Bộ cài chưa ký số thì Windows SmartScreen có thể cảnh báo. Với n
 3. **Bỏ `pyscript`.** Chạy Cosmic Clarity (hoặc thứ thay nó) bằng Python của app thay vì venv của Siril, vì venv đó cần mạng và torch.
    Phải khớp gate M31. Chỉ làm khi đã có quyền dùng model.
 4. **Thử trên Windows sạch** (Windows Sandbox cần bản Pro, máy này là Home, nên cần máy khác hoặc máy ảo), rồi gửi 2–3 người.
-5. **Trình cài (đã làm 2026-12-22: `setup/build_installer.py`), ký số, trang tải.** Mở repo hoặc gửi kèm mã nguồn trước khi đưa app cho bất kỳ ai (GPL).
+5. **Trình cài (đã làm 2026-12-22: `setup/build_installer.py`), tự cập nhật (2026-12-23: `updates.py`, `setup/release.py`), ký số của Windows, trang tải.** Mở repo hoặc gửi kèm mã nguồn trước khi đưa app cho bất kỳ ai (GPL).
 
 Bước 1 và 2 không phụ thuộc câu trả lời về giấy phép.
 

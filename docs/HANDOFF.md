@@ -2,6 +2,22 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## App tự báo và cài bản mới (Claude, 2026-12-23, nhánh `feat/cap-nhat`, tách từ `feat/portal`, CHƯA phát hành)
+
+- Chủ dự án: "Thêm tính năng check update và gửi bản update cho app".
+- App: `updates.py` (hỏi, kiểm chữ ký, lệnh cài), `gui/update.py` (khối ở trang Dự án, không popup), `downloads.py` nay tải được cả tệp không nén. Menu Trợ giúp: hỏi ngay, tắt tự hỏi.
+  Chỉ bản cài bằng trình cài mới tự hỏi và tự cài; chạy từ mã nguồn hay thư mục chép thì nút chỉ mở trang tải.
+- Trình cài: `/WAITPID`, `/REOPEN`, `/PROJECT`, và không đụng gì khi app còn mở (mutex). Bản đang dùng sẽ gọi các tham số này nên về sau phải giữ.
+- Phát hành: `setup/release.py key | prepare | publish`, các bước ở [setup/README.md](../setup/README.md).
+- VERIFIED: `run_parallel.py` 265/265, M31 và Orion lệch 0; `gui_update.py` (vi, en), `gui_data`, `gui_donate` (vi), `gui_delete`, `gui_round3`, `i18n_check` đạt; `update_installer.py` đạt với trình cài thật
+  và app mini. `gui_dot2.py` vẫn chỉ báo hai tệp quá 1000 dòng như trước.
+- VERIFIED trọn vòng với app thật trên máy chủ dự án (thư mục, khoá và máy chủ thử riêng): 0.3.2 tìm thấy, tải, tự đóng, cài 0.3.3 rồi mở lại đúng dự án, hết khoảng 2 phút lúc máy đang bận.
+- Trang tải và README đã thêm: app hỏi bản mới khi mở, không gửi thông tin nào. Trang chỉ đổi khi phát hành.
+- CHỐT (chủ dự án, 2026-12-23): "Merge đợi timelapse build xong thì phát hành 1 thể". Không ra 0.3.3 riêng; đợi `feat/timelapse` commit xong, gộp vào nhánh này, chạy đủ gate rồi phát hành một bản.
+- PENDING: gộp timelapse; tạo khoá ký (`KEY` trong `updates.py` đang là 0 nên app chưa nhận bản nào); thêm timelapse vào `setup/release_notes.json`; tăng lên 0.3.3, dựng và phát hành. `publish` chưa chạy lần nào.
+- Người đang dùng 0.3.2 phải tự tải 0.3.3 một lần, vì bản đó chưa biết tự hỏi.
+- `feat/timelapse` cũng sửa `gui/app.py`, `en.py`, `theme.py`, `run_gate.py`: ghép thì giữ cả hai bên.
+
 ## Trang studio.skyradar.vn: ảnh và nội dung theo 0.3.2 (Claude, 2026-12-23, nhánh `feat/portal`)
 
 - Chủ dự án: "Chụp ảnh màn hình lại, làm lại ảnh từ đầu vì các dự án cũ mang profile cũ rồi update nội dung đầy đủ vào trang portal đi".

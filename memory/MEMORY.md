@@ -8,7 +8,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Gu ảnh của chủ dự án](gu-anh-cua-chu-du-an.md) — DSO chỉ còn nền tối mịn (mẫu 2026-12-19; bỏ chọn kiểu 2026-12-22); ít sao nhỏ, SPCC; Milky Way màu thật, sáng, mép mượt (mẫu 2026-12-21)
 - [Máy ảnh trước](camera-first.md) — Dwarf/Seestar chỉ là tuỳ chọn
 - [File trên máy trước](local-files-first.md) — không tối ưu cho NAS, không dùng ổ Z:
-- [Bộ cài kèm công cụ](phat-hanh-bo-cai.md) — đích phát hành, test trên công cụ đã cài trước
+- [Bộ cài kèm công cụ, gửi bản mới](phat-hanh-bo-cai.md) — đích phát hành; app tự cập nhật, phát hành chỉ bằng `setup/release.py`, giữ khoá ký
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
 - [Gate và cache](gate-va-cache.md) — ảnh đã duyệt không đổi, khi nào tăng version
 - [Bẫy Siril](bay-siril-va-ai.md) — tiến trình, 16-bit, đường dẫn dài, tiến trình con
