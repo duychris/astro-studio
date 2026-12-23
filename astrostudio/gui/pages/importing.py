@@ -4,12 +4,13 @@ from pathlib import Path
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QImage, QTransform
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout,
-                             QHeaderView, QLineEdit, QPushButton, QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
+                             QHBoxLayout, QHeaderView, QLineEdit, QPushButton, QSizePolicy, QTableWidget,
+                             QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ... import presets, scan
 from ...project import Project
-from ..common import (BadFrames, Worker, _dur, _fits_thumb, _plain_error, _solve_state, label, page, seg, settings)
+from ..common import (BadFrames, Worker, _dur, _fits_thumb, _plain_error, _solve_state, label, load_qimage, page, seg, settings)
 from ..i18n import engine_text, tr
 from ..widgets import to_qimage
 from .finish import MW_NAME
@@ -26,7 +27,10 @@ GOALS = [('Deep-sky', tr('Tinh vân, thiên hà, cụm sao: nhiều ảnh thô c
           tr('Thư mục ảnh RAW chụp liên tục, máy đứng yên. App nối đường đi của các ngôi sao thành vệt dài.')),
          (tr('Ảnh đã stack'), tr('Mở một ảnh (FITS, TIFF, RAW) hoặc ghép nhiều FITS'),
           tr('Ảnh FITS hoặc TIFF đã stack sẵn (từ Siril, DSS, PixInsight…), hoặc một file RAW đơn của máy ảnh. App bỏ qua bước stack, '
-             'bắt đầu từ gỡ nền. Chọn nhiều FITS, khác máy hay khác đêm cũng được, thì app ghép chúng theo vị trí sao. File gốc không bị sửa.'))]
+             'bắt đầu từ gỡ nền. Chọn nhiều FITS, khác máy hay khác đêm cũng được, thì app ghép chúng theo vị trí sao. File gốc không bị sửa.')),
+         ('Timelapse', tr('Chuỗi ảnh chụp liên tục ghép thành video MP4 mượt'),
+          tr('Thư mục ảnh RAW (hoặc JPG/TIF) chụp liên tục. App tự khử nhấp nháy, hỗ trợ chuyển ngày/đêm (Holy Grail), '
+             'vệt sao chổi và lia khung hình mượt ra video MP4.'))]
 
 
 class ImportPageMixin:
@@ -43,13 +47,28 @@ class ImportPageMixin:
         self.i_mode.idClicked.connect(self._set_import_mode)
         self.i_mode_box.hide()                    # the goals below set it
         self._goal_wish = None                    # a goal chosen before there is anything to judge; the next scan follows it
-        self.i_goal_box, self.i_goal = seg([g[0].replace('&', '&&') for g in GOALS], checked=0)
-        for b, (name, tip, _) in zip(self.i_goal.buttons(), GOALS):
+        self.i_goal_box = QFrame()
+        self.i_goal_box.setObjectName('segTrack')
+        gg = QGridLayout(self.i_goal_box)
+        gg.setContentsMargins(3, 3, 3, 3)
+        gg.setHorizontalSpacing(2)
+        gg.setVerticalSpacing(2)
+        self.i_goal = QButtonGroup(self.i_goal_box)
+        # 2-row grid: (row, col, colspan) so all 5 labels stay wide and readable even at 1100x680
+        spans = ((0, 0, 2), (0, 2, 2), (0, 4, 2), (1, 0, 3), (1, 3, 3))
+        for i, ((name, tip, _), (rr, cc, cs)) in enumerate(zip(GOALS, spans)):
+            b = QPushButton(name.replace('&', '&&'))
+            b.setObjectName('seg')
+            b.setCheckable(True)
+            b.setChecked(i == 0)
             b.setToolTip(tip)
             b.setAccessibleName(name)
-            b.setMinimumHeight(32)
-            b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-            self.i_goal_box.layout().setStretchFactor(b, b.fontMetrics().horizontalAdvance(name) + 26)
+            b.setMinimumHeight(30)
+            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            self.i_goal.addButton(b, i)
+            gg.addWidget(b, rr, cc, 1, cs)
+        for c in range(6):
+            gg.setColumnStretch(c, 1)
         self.i_goal.idClicked.connect(self._set_goal)
         v.addWidget(self.i_goal_box)
         self.i_now = label('', 'caption', wrap=True)
@@ -95,10 +114,18 @@ class ImportPageMixin:
         self.i_trails.toggled.connect(self._trails_toggled)
         self.i_trails.hide()
         v.addWidget(self.i_trails)
+        self.i_timelapse = QCheckBox('Timelapse')
+        self.i_timelapse.toggled.connect(self._timelapse_toggled)
+        self.i_timelapse.hide()
+        v.addWidget(self.i_timelapse)
         self.i_trails_help = label(tr('Nối các ảnh Light theo giờ chụp, càng nhiều ảnh vệt càng dài. Dark và flat có thì dùng, không bắt buộc.'),
                                    'caption', wrap=True)
         self.i_trails_help.hide()
         v.addWidget(self.i_trails_help)
+        self.i_tl_help = label(tr('Tự gom các ảnh chụp liên tục kể cả khi phơi sáng/ISO đổi dần (Holy Grail). Dark và flat có thì dùng, không bắt buộc.'),
+                               'caption', wrap=True)
+        self.i_tl_help.hide()
+        v.addWidget(self.i_tl_help)
         self.i_run_lbl = label(tr('Chuỗi ảnh'), 'secondary')
         self.i_run = QComboBox()
         self.i_run.setAccessibleName(tr('Chuỗi ảnh'))
@@ -241,10 +268,12 @@ class ImportPageMixin:
         self._set_import_mode(self.i_mode.checkedId(), rescan=False)
         return sc
 
-    # ---------- the goal: four buttons that set the older switches (mode, pano, star trails, kind of picture) below them
+    # ---------- the goal: five buttons that set the older switches (mode, pano, star trails, timelapse, kind of picture) below them
     def _goal(self):
         if self._opening():
             return 3
+        if self._timelapse_import():
+            return 4
         if self._trails_import():
             return 2
         return 1 if self._pano_import() or self._mw_import() else 0
@@ -253,8 +282,9 @@ class ImportPageMixin:
         kind = (self.scan_result or {}).get('kind')
         g = self._goal_wish if self._goal_wish is not None and self.scan_result is None else self._goal()
         self.i_goal.button(g).setChecked(True)
-        for i in (1, 2):
-            self.i_goal.button(i).setEnabled(kind not in ('dwarf', 'seestar'))       # these need frames of a camera
+        for i in (0, 1, 2):
+            self.i_goal.button(i).setEnabled(kind != 'images' and (i == 0 or kind not in ('dwarf', 'seestar')))
+        self.i_goal.button(4).setEnabled(kind not in ('dwarf', 'seestar'))
         self.i_help.setText(GOALS[g][2])
 
     def _set_goal(self, g):
@@ -264,16 +294,19 @@ class ImportPageMixin:
             self._set_import_mode(0 if g == 3 else 1, rescan=p.is_file() if g == 3 else p.is_dir())
         elif self.scan_result is None or not self.b_scan.isEnabled():
             self._goal_wish = g
-        elif self.scan_result.get('kind') == 'camera':
+        elif self.scan_result.get('kind') in ('camera', 'images'):
             self._apply_goal(g)
         self._show_goal()
 
     def _apply_goal(self, g, pano=None):
-        """on a scanned set of camera RAW frames"""
+        """on a scanned set of camera RAW (or JPG/TIF) frames"""
+        if self.scan_result and self.scan_result.get('kind') == 'images':
+            g = 4
+        self.i_timelapse.setChecked(g == 4)
         self.i_trails.setChecked(g == 2)
         self.i_pano.setChecked(g == 1 and bool((self.scan_result or {}).get('pano') if pano is None else pano))
         self._stacks_ui()
-        if self.i_preset.count() > 1:
+        if self.i_preset.count() > 1 and g != 4:
             self.i_preset.setCurrentIndex(1 if g == 1 else 0)
         self._stacks_ui()
         self._update_estimate()
@@ -323,8 +356,8 @@ class ImportPageMixin:
         self.i_status.setVisible(not many)
         r = self.scan_result or {}
         camera_set = not opening and r.get('kind') == 'camera'
-        pano, trails_on = self._pano_import(), self._trails_import()
-        self._offer_mw((opening and not many and r.get('kind') == 'linear') or (camera_set and not pano and not trails_on))
+        pano, trails_on, tl_on = self._pano_import(), self._trails_import(), self._timelapse_import()
+        self._offer_mw((opening and not many and r.get('kind') == 'linear') or (camera_set and not pano and not trails_on and not tl_on))
         mw = self._mw_import()
         self.i_mw_hint.setVisible(mw)
         self.i_mw_hint.setText(tr('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
@@ -337,20 +370,21 @@ class ImportPageMixin:
         self.i_pano.setVisible(camera_set and (pano or mw))
         self.i_pano_help.setVisible(pano)
         self.i_trails_help.setVisible(trails_on)
+        self.i_tl_help.setVisible(tl_on)
         self.i_clean.setVisible(trails_on)
         for x in (self.i_run_lbl, self.i_run):
-            x.setVisible(trails_on and self.i_run.count() > 0)
-        many_ok = not opening and r.get('kind') in ('camera', 'seestar') and not pano and not mw and not trails_on
+            x.setVisible((trails_on or tl_on) and self.i_run.count() > 0)
+        many_ok = not opening and r.get('kind') in ('camera', 'seestar') and not pano and not mw and not trails_on and not tl_on
         self.i_mosaic.setVisible(many_ok)
         self.i_mosaic_help.setVisible(many_ok and bool(self.i_mosaic_help.text()))
         self.i_bad.setVisible(many_ok and self.i_bad.list.count() > 0)
         # a pano needs no object; pixel size and focal length are asked only when the frames do not tell
         for x in (self.i_target_lbl, self.i_target, self.i_target_hint):
-            x.setVisible(not pano and not mw and not trails_on)
+            x.setVisible(not pano and not mw and not trails_on and not tl_on)
         for x in (self.i_preset_lbl, self.i_preset):
             x.setVisible(opening and self.i_preset.count() > 1)      # for raw frames the goal says it
         no_focal = pano and not all(gr.get('focal') for gr in r['groups'])
-        pix = not many and not trails_on and not (pano and r.get('pixel_known'))   # each stack carries its own scale in the FITS header
+        pix = not many and not trails_on and not tl_on and not (pano and r.get('pixel_known'))   # each stack carries its own scale in the FITS header
         self.i_pix_label.setVisible(pix)
         self.i_pix.setVisible(pix)
         self.i_focal_lbl.setVisible(opening and not many or no_focal)
@@ -467,12 +501,17 @@ class ImportPageMixin:
         """'Stack' with the star trail box ticked on a set of camera RAW frames."""
         return not self._opening() and (self.scan_result or {}).get('kind') == 'camera' and self.i_trails.isChecked()
 
-    def _find_runs(self, lights):
+    def _timelapse_import(self):
+        """'Stack' with timelapse active on camera RAW or JPG/TIF sequence."""
+        return not self._opening() and (self.scan_result or {}).get('kind') in ('camera', 'images') and self.i_timelapse.isChecked()
+
+    def _find_runs(self, lights, mode='trails'):
         """the runs of the frames marked as Light, the longest chosen; no list when there is only one"""
-        if self._runs[0] == lights:
+        key = (mode, tuple(lights))
+        if self._runs[0] == key:
             return
-        runs = scan.trail_runs(lights)
-        self._runs = (list(lights), runs)
+        runs = scan.timelapse_runs(lights) if mode == 'timelapse' else scan.trail_runs(lights)
+        self._runs = (key, runs)
         self.i_run.blockSignals(True)
         self.i_run.clear()
         if runs and len(runs[0]['files']) < len(lights):
@@ -488,16 +527,35 @@ class ImportPageMixin:
         i = self.i_run.currentIndex()
         return [f.replace('\\', '/') for f in self._runs[1][i]['files']] if self.i_run.count() and 0 <= i < len(self._runs[1]) else lights
 
+    def _timelapse_toggled(self, on):
+        r = self.scan_result or {}
+        if on:
+            if not self.i_pano.isChecked() and not self.i_trails.isChecked():
+                self._mw_before = self._mw_import()
+            self.i_pano.blockSignals(True)
+            self.i_pano.setChecked(False)
+            self.i_pano.blockSignals(False)
+            self.i_trails.blockSignals(True)
+            self.i_trails.setChecked(False)
+            self.i_trails.blockSignals(False)
+        if r.get('kind') in ('camera', 'images') and r.get('status_pano'):
+            self.i_status.setText(r['status_pano' if on else 'status'])
+        self._stacks_ui()
+        self._update_estimate()
+
     def _trails_toggled(self, on):
         r = self.scan_result or {}
         if on:
-            if not self.i_pano.isChecked():
+            if not self.i_pano.isChecked() and not self.i_timelapse.isChecked():
                 self._mw_before = self._mw_import()             # the kind of picture comes back when the box is cleared
             self.i_pano.setChecked(False)
+            self.i_timelapse.blockSignals(True)
+            self.i_timelapse.setChecked(False)
+            self.i_timelapse.blockSignals(False)
         if r.get('kind') == 'camera':
             self.i_status.setText(r['status_pano' if on else 'status'])
         self._stacks_ui()
-        if not on and getattr(self, '_mw_before', False) and self.i_preset.count() > 1:
+        if not on and not self.i_timelapse.isChecked() and getattr(self, '_mw_before', False) and self.i_preset.count() > 1:
             self.i_preset.setCurrentIndex(1)
         self._update_estimate()
 
@@ -505,6 +563,9 @@ class ImportPageMixin:
         r = self.scan_result or {}
         if on:
             self.i_trails.setChecked(False)
+            self.i_timelapse.blockSignals(True)
+            self.i_timelapse.setChecked(False)
+            self.i_timelapse.blockSignals(False)
         if r.get('kind') == 'camera':
             self.i_status.setText(r['status_pano' if on else 'status'])      # dark / flat advice is for stacking only
         self.i_pano_help.setText((tr('App thấy các khung chụp nhiều hướng bằng ống góc rộng nên đã tự bật. ')
@@ -765,13 +826,13 @@ class ImportPageMixin:
             return
         self.scan_result = r
         t = self.i_table
-        t.setVisible(r['kind'] in ('camera', 'seestar', 'dwarf'))
+        t.setVisible(r['kind'] in ('camera', 'seestar', 'dwarf', 'images'))
         t.blockSignals(True)
         t.clear()
         t.setRowCount(0)
         kind = r['kind']
         self.i_failed.setVisible(kind == 'dwarf')
-        if kind in ('camera', 'seestar'):
+        if kind in ('camera', 'seestar', 'images'):
             t.setColumnCount(3)
             t.setHorizontalHeaderLabels([tr('Loại'), tr('Nhóm'), 'Frame'])
             for gr in r['groups']:
@@ -792,14 +853,19 @@ class ImportPageMixin:
             for gr in r['groups']:
                 roles[gr['role']] = roles.get(gr['role'], 0) + gr['n']
             parts = [f"{n} {k}" for k, n in roles.items() if k != 'skip']
-            self.i_status.setText(f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
-                                  + ('' if 'dark' in roles else tr(' Không có dark: app tự xoá điểm nóng.'))
-                                  + ('' if 'flat' in roles else tr(' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.'))
-                                  + (tr(" Bỏ qua {p0} ảnh đã stack ({p1}"
-                                     "{p2}); muốn xử lý ảnh đó thì chọn Ảnh đã stack.").format(p0=len(r['stacks']), p1=', '.join(s['name'] for s in r['stacks'][:2]), p2=', …' if len(r['stacks']) > 2 else '')
-                                     if r.get('stacks') else ''))
-            r['status'] = self.i_status.text()
-            r['status_pano'] = f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
+            if kind == 'images':
+                msg = tr("Chuỗi ảnh JPG/TIF: {n} tấm.").format(n=sum(roles.values()))
+                self.i_status.setText(msg)
+                r['status'] = r['status_pano'] = msg
+            else:
+                self.i_status.setText(f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
+                                      + ('' if 'dark' in roles else tr(' Không có dark: app tự xoá điểm nóng.'))
+                                      + ('' if 'flat' in roles else tr(' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.'))
+                                      + (tr(" Bỏ qua {p0} ảnh đã stack ({p1}"
+                                         "{p2}); muốn xử lý ảnh đó thì chọn Ảnh đã stack.").format(p0=len(r['stacks']), p1=', '.join(s['name'] for s in r['stacks'][:2]), p2=', …' if len(r['stacks']) > 2 else '')
+                                         if r.get('stacks') else ''))
+                r['status'] = self.i_status.text()
+                r['status_pano'] = f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
             from ... import camera
             pix = camera.pixel_size(cams[0]) if cams else None
             self.i_pix.setValue(pix or (2.9 if kind == 'seestar' else 0))
@@ -807,8 +873,12 @@ class ImportPageMixin:
             self.i_focal.setValue(0)
             self._mw_before = False
             self.i_trails.setChecked(False)
+            self.i_timelapse.setChecked(kind == 'images')
             self.i_pano.setChecked(bool(r.get('pano')))
             self._pano_toggled(self.i_pano.isChecked())
+            if kind == 'images':
+                self.i_timelapse.setChecked(True)
+                self._timelapse_toggled(True)
         elif kind == 'dwarf':
             t.setColumnCount(6)
             t.setHorizontalHeaderLabels([tr('Dùng'), tr('Phiên'), tr('Bộ lọc'), tr('Phơi / gain'), 'Frame', 'Dark · flat'])
@@ -888,7 +958,7 @@ class ImportPageMixin:
                 all(0 < (g.get('focal') or 0) <= scan.PANO_FOCAL for g in lights):
             self.i_preset.setCurrentIndex(1)
         wish, self._goal_wish = self._goal_wish, None
-        if kind == 'camera' and wish in (0, 1, 2):
+        if kind == 'camera' and wish in (0, 1, 2, 4):
             self._apply_goal(wish)
         self._look_for_mosaic(r)
         self._stacks_ui()
@@ -908,7 +978,11 @@ class ImportPageMixin:
             self._import_view = (to_qimage(pv), tr("{p0} ({p1}, chưa xử lý)").format(p0=f['name'], p1=how or tr('xem nhanh, kéo sáng tự động')), pv) \
                 if pv is not None else (None, tr("{p0}: không có ảnh xem trước").format(p0=f['name']), None)
         first = next((g['files'][0] for g in (r or {}).get('groups', []) if g['role'] == 'light'), None)
-        if first and r.get('kind') != 'dwarf':
+        if first and r.get('kind') == 'images':
+            img = load_qimage(first)
+            self._import_view = (img, tr('Ảnh đầu tiên: {p0}').format(p0=Path(first).name), None) \
+                if img is not None else (None, tr('{p0}: không có ảnh xem trước').format(p0=Path(first).name), None)
+        elif first and r.get('kind') != 'dwarf':
             jpg = camera.embedded_jpeg(first)
             img = QImage.fromData(jpg) if jpg else None
             turn = {3: 180, 6: 90, 8: 270}.get(camera.read_exif(first).get('orientation'))      # as the camera was held
@@ -966,10 +1040,20 @@ class ImportPageMixin:
                 return
             e = scan.estimate(ch)
             warn = tr(' Các phiên khác bộ lọc sẽ được stack riêng rồi ghép.') if len({s['filter'] for s in ch}) > 1 else ''
-        elif kind in ('camera', 'seestar'):
+        elif kind in ('camera', 'seestar', 'images'):
             gs = self._groups_with_roles()
             lights = [f for gr in gs if gr['role'] == 'light' for f in gr['files']]
-            if self._trails_import() and lights:
+            if self._timelapse_import():
+                # include skipped short dawn/dusk frames in the same folder so Holy Grail sequences stay intact
+                l_folders = {gr['folder'] for gr in gs if gr['role'] == 'light'}
+                tl_all = [f for gr in gs if gr['role'] == 'light' or (gr['role'] == 'skip' and gr['folder'] in l_folders)
+                          for f in gr['files']]
+                if tl_all:
+                    self._find_runs(tl_all, mode='timelapse')
+                    e = scan.estimate_timelapse(self._run_files(tl_all))
+                else:
+                    e = None
+            elif self._trails_import() and lights:
                 self._find_runs(lights)
                 e = scan.estimate_trails(self._run_files(lights))
             else:
@@ -1038,6 +1122,16 @@ class ImportPageMixin:
                     return
                 pl = presets.template('pano', lights=by['light'], pixelsize=None if r.get('pixel_known') else pix,
                                       focal=self.i_focal.value() if not self.i_focal.isHidden() else None)
+            elif self._timelapse_import():
+                l_folders = {gr['folder'] for gr in self._groups_with_roles() if gr['role'] == 'light'}
+                tl_all = [f.replace('\\', '/') for gr in self._groups_with_roles()
+                          if gr['role'] == 'light' or (gr['role'] == 'skip' and gr['folder'] in l_folders)
+                          for f in gr['files']]
+                picked = self._run_files(tl_all)
+                if len(picked) < 5:
+                    self.i_status.setText(tr('Timelapse cần ít nhất 5 ảnh chụp liên tục.'))
+                    return
+                pl = presets.template('timelapse', lights=picked, darks=by.get('dark'), flats=by.get('flat'))
             elif self._trails_import():
                 by['light'] = self._run_files(by['light'])
                 if len(by['light']) < 5:

@@ -1,6 +1,13 @@
 # Changelog
 
-## Chưa phát hành (Claude, 2026-12-23, tự báo và cài bản mới)
+## 0.3.3, 2026-12-23
+
+Timelapse, tự báo và cài bản mới, sửa mây sáng sát đồi (ba mục ngay bên dưới).
+
+- Bộ cài kèm FFmpeg 9.1 (bản GPL-3 của gyan.dev) để xuất video, máy người dùng không phải cài gì thêm.
+- Áp "Công thức" trong dự án timelapse giữ nguyên các mốc màu và kiểu vệt sao; màu của công thức vào khung đang xem.
+
+## 2026-12-23 (Claude, tự báo và cài bản mới)
 
 - Bản cài đặt tự hỏi `studio.skyradar.vn` khi mở. Có bản mới thì trang Dự án hiện một khối nhỏ: có gì mới, nút tải, dừng, tải tiếp, rồi `Cài và mở lại`. App đóng, cài, mở lại đúng dự án đang làm. Không có cửa sổ bật lên.
 - Menu Trợ giúp có `Kiểm tra bản mới…` và công tắc tự kiểm tra. Hộp Giới thiệu ghi số bản đang dùng.
@@ -11,6 +18,29 @@
 
 - Ảnh Dải Ngân Hà có tiền cảnh: mây được đèn chiếu sáng, che hết sao và nằm ngay trên đồi không còn bị nhận nhầm là đất (ảnh ra có một cột màu lạ đứng trên đồi). Bước `mw_split` có tham số `cloud`, chỉ bật cho dự án tạo mới; dự án cũ giữ nguyên ảnh và cache, muốn sửa thì tạo lại dự án.
 - `gate/run_gate.py` thêm hai mục `cloud_over_hill`: mây trên đồi là trời, sương dưới dãy núi vẫn là đất.
+
+## 2026-12-23 (Claude, sửa timelapse)
+
+- Xuất video không ghi đè MP4 mà dự án không tạo ra (tên mới thêm `_v2`). FFmpeg ghi vào `.part.mp4` rồi mới đổi tên, nên dừng giữa chừng thì video cũ còn nguyên; FFmpeg chết thì báo rõ.
+- Xuất 1080p nhanh hơn: khung thu về cỡ video trước khi chỉnh màu, bộ D4 từ khoảng 19 giây còn 4,2 giây mỗi khung. `timelapse_export` lên version 2.
+- Đã có mốc màu mà kéo thanh màu ở khung khác thì app tự thêm mốc ở khung đó. Tua khung không còn làm đổi thông số đã lưu. Vệt sao trong xem trước không mất khi vẽ lại cùng khung.
+- Tách set: máy nghỉ quá 30 giây so với nhịp thường là sang set khác (trước là 45 giây).
+- Bộ JPG: xếp theo số trong tên file khi ảnh không ghi giờ chụp; đường chân trời không còn coi biển mây sáng là trời.
+- Vệt sao mọc dần và đuôi sao chổi có màu thật của sao (lam, trắng, cam), nền trời không ngả tím dần theo thời gian.
+- Ước tính chỗ trống và thời gian theo số đo thật; bộ nhớ đệm xem trước giới hạn 768 MB; thư mục có FITS đã stack kèm JPG lại mở thành Ảnh đã stack.
+- Thử trên ba set của máy D4 (404 tấm): đủ các loại timelapse và hai ảnh startrail, kết quả ở [HANDOFF.md](HANDOFF.md).
+
+## 2026-12-23 (Gemini, timelapse)
+
+- Thêm mục tiêu thứ 5 **Timelapse** trên trang Nhập ảnh (nhận chuỗi RAW máy ảnh lẫn JPG/TIF) và nút **"Tạo Timelapse từ bộ ảnh này…"** trên dự án Vệt sao (tạo dự án song song dùng lại đúng ảnh gốc, không sao chép).
+- Ba bước mới `timelapse_prep` → `timelapse_finish` → `timelapse_export` (`timelapse.py`, `stages_timelapse.py`, `video.py`), không đổi `version` bất kỳ bước cũ nào:
+  - Proxy tuyến tính 16-bit nén căn bậc hai cho tua xem nhanh và xuất nhanh `720p`.
+  - **Khử nhấp nháy (deflicker)** tuyến tính bền ngoại lai + **tự giữ dốc sáng bình minh/hoàng hôn** + ổn định cân trắng; **Holy Grail** tự bù bước nhảy EXIF phơi sáng/ISO và nội suy **keyframes PCHIP** mượt giữa nhiều mốc màu.
+  - **Vệt sao mọc dần / đuôi sao chổi** hoạt hình chỉ trên nền trời (`sky_mask`), mặt đất và mây giữ nguyên sắc nét.
+  - **Ken Burns** (lia / phóng sub-pixel mượt, có lọc chống moiré cho sao và giảm tốc hai đầu).
+  - Xuất **MP4 (H.264 `yuv420p`, `faststart`)** qua FFmpeg (tuỳ chọn trong `tools.py`), chọn `720p` / `1080p` / `4K` / cỡ gốc, tỉ lệ `16:9` / gốc, `24–60 fps`, chất lượng, và tuỳ chọn giữ chuỗi ảnh JPG đã chỉnh.
+- Trang Hoàn thiện có thanh timeline (`▶ Phát`, kéo khung, `+ Mốc` / `Xoá mốc`, `◀` / `▶`) và biểu đồ `DeflickerPlot` vẽ đường sáng gốc vs sau khử nhấp nháy cùng dấu mốc Holy Grail. Trang Xuất tự đổi sang **Xuất video** cho dự án Timelapse.
+- Kiểm thử: `gate/timelapse_synthetic.py` (9/9), `gate/gui_timelapse.py` (vi/en), `gate/gui_dot4_import.py` (22/22 vi/en), `gate/i18n_check.py` (915 window / 228 engine), `gate/run_parallel.py` (226/226, M31 và Orion lệch 0/65535), và thử trên 20 tấm RAW Nikon D4 thật (`1080p` thường + `720p` sao chổi + Ken Burns).
 
 ## 2026-12-23 (Claude, trang studio.skyradar.vn theo bản 0.3.2)
 

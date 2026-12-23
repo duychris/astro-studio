@@ -1,6 +1,6 @@
 # Bản standalone
 
-2026-12-22, Claude. Bước 1 của lộ trình đã làm: `setup/build_portable.py` dựng bản thư mục tự chạy (661 MB), `gate/portable.py` kiểm. Chưa có trình cài.
+2026-12-22, Claude. Bước 1 của lộ trình đã làm: `setup/build_portable.py` dựng bản thư mục tự chạy (661 MB; từ 0.3.3 kèm FFmpeg nên 893 MB), `gate/portable.py` kiểm. Chưa có trình cài.
 
 ## Bản thư mục (bước 1)
 

@@ -859,7 +859,7 @@ def chain(tmp, name, ref, limit):
 
 if __name__ == '__main__':
     rules()
-    for m in ('robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic'):
+    for m in ('robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic'):
         __import__(m).run(check)
     flatten()
     milkyway_scene()

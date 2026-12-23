@@ -6,7 +6,7 @@ import os
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QMenu, QPushButton, QSlider, QWidget
 
-from ... import cleanlook, tools
+from ... import cleanlook, timelapse, tools
 from ..common import label
 from ..i18n import tr
 from ..theme import C
@@ -257,11 +257,18 @@ class RetouchMixin:
         self._before_edit('recipe')
         self._settle.stop()
         if stage in LAND:
-            new_vals = {**LAND[stage][1], **{k: self.ui_vals[k] for k in ('style',) if k in self.ui_vals}}
+            new_vals = {**LAND[stage][1], **{k: self.ui_vals[k] for k in ('style', 'trail_mode') if k in self.ui_vals}}
             for k, v in values.items():
                 if k in bounds and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
                     lo, hi = bounds[k]
                     new_vals[k] = min(max(float(v), lo), hi)
+            if stage == 'timelapse_finish' and self.ui_vals.get('keyframes'):
+                self._tl_stop_play()             # keyframes stay: the recipe sets the frame under the cursor, as its sliders would
+                kfs = self.ui_vals['keyframes']
+                for k in timelapse.GRADE_KEYS:
+                    kfs = timelapse.edit_keyframe({**self.ui_vals, 'keyframes': kfs}, self._tl_frame(), k, new_vals[k],
+                                                  self.tl_slider.maximum() + 1)
+                new_vals['keyframes'] = kfs
             self._set_land_ui(new_vals)
         else:
             base = self._default_ui(self._preset)

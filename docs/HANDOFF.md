@@ -13,11 +13,65 @@ Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái 
   và app mini. `gui_dot2.py` vẫn chỉ báo hai tệp quá 1000 dòng như trước.
 - VERIFIED trọn vòng với app thật trên máy chủ dự án (thư mục, khoá và máy chủ thử riêng): 0.3.2 tìm thấy, tải, tự đóng, cài 0.3.3 rồi mở lại đúng dự án, hết khoảng 2 phút lúc máy đang bận.
 - Trang tải và README đã thêm: app hỏi bản mới khi mở, không gửi thông tin nào. Trang chỉ đổi khi phát hành.
-- CHỐT (chủ dự án, 2026-12-23): "Merge đợi timelapse build xong thì phát hành 1 thể". Không ra 0.3.3 riêng; đợi `feat/timelapse` commit xong, gộp vào nhánh này, chạy đủ gate rồi phát hành một bản.
-- Đã gộp `fix/may-sang-chan-troi` (chủ dự án: "Gộp luôn"). VERIFIED sau khi gộp: 184/184 ở `rules`, `milkyway_scene`, `cloud_over_hill`, `milkyway_split`, `star_trails`, `camera_landscape`, `wide_files`; `i18n_check` đạt. Đủ gate (M31, Orion) chạy một lần sau khi có timelapse.
-- PENDING: gộp timelapse; tạo khoá ký (`KEY` trong `updates.py` đang là 0 nên app chưa nhận bản nào); thêm timelapse vào `setup/release_notes.json`; tăng lên 0.3.3, dựng và phát hành. `publish` chưa chạy lần nào.
+- CHỐT (chủ dự án, 2026-12-23): "Merge đợi timelapse build xong thì phát hành 1 thể"; "Gộp luôn" (mây sáng); "Kèm luôn" (FFmpeg). Một bản 0.3.3 gồm cả ba.
+- Đã gộp `fix/may-sang-chan-troi` và `feat/timelapse` (`ab92d10`). VERIFIED sau khi gộp: `run_parallel.py` 292/292, M31 và Orion lệch 0; `gui_timelapse`, `gui_dot4_import`, `gui_update`, `gui_donate`,
+  `gui_dot3` (vi, en), `gui_dot1` (bản sao M42, pano, vệt sao), `gui_dot4` (bản sao D600), `gui_round3`, `gui_data`, `gui_delete`, `cleanup_synthetic`, `download_synthetic`, `i18n_check` đạt.
+  `gui_dot2.py` chỉ báo ba tệp quá 1000 dòng: `app.py`, `importing.py`, `finish.py`.
+- `gui_dot4_import.py` nay chấp nhận `cloud` của `mw_split`, thêm có chủ ý ở bản sửa mây sáng.
+- Áp Công thức trong dự án timelapse từng xoá mốc màu và kiểu vệt sao (hai nhánh chạm nhau, git không báo xung đột): đã sửa trong `retouch.py`, có mục kiểm.
+- Khoá ký đã tạo 2026-12-23, khoá công khai ở `KEY` trong `updates.py`.
 - Người đang dùng 0.3.2 phải tự tải 0.3.3 một lần, vì bản đó chưa biết tự hỏi.
-- `feat/timelapse` cũng sửa `gui/app.py`, `en.py`, `theme.py`, `run_gate.py`: ghép thì giữ cả hai bên.
+
+## Timelapse (Gemini, 2026-12-23, nhánh `feat/timelapse`, đã gộp vào 0.3.3)
+
+- Đã xong đủ 4 tính năng theo lựa chọn của chủ dự án: Timelapse thường + deflicker, vệt sao mọc dần / đuôi sao chổi (chỉ trên bầu trời), Holy Grail (tự bù bước nhảy EXIF + keyframes PCHIP), lia/phóng mượt Ken Burns. Xuất MP4 (H.264 `yuv420p`, `faststart`) qua FFmpeg (`tools.py`, `OPTIONAL`).
+- Mục tiêu thứ 5 `Timelapse` ở trang Nhập ảnh (lưới 2 hàng, hỗ trợ RAW và JPG/TIF; giữ nguyên 0..3). Nút "Tạo Timelapse từ bộ ảnh này…" ở trang Hoàn thiện và Xuất ảnh của dự án Vệt sao tạo dự án song song dùng lại đúng ảnh gốc.
+- File mới: `astrostudio/video.py`, `astrostudio/timelapse.py`, `astrostudio/stages_timelapse.py`, `gate/timelapse_synthetic.py`, `gate/gui_timelapse.py`, `memory/timelapse.md`. Không tăng `version` bước cũ nào.
+- VERIFIED:
+  - `gate/run_parallel.py`: `all passed 226 PASS` (gồm `timelapse_synthetic` 9/9; M31 và Orion lệch `0/65535`).
+  - `gate/i18n_check.py`: `915 window texts, 228 engine texts`, `ok`.
+  - `gate/gui_dot4_import.py` (vi & en): 22/22 `all ok`.
+  - `gate/gui_timelapse.py` (vi & en): `all ok`; đã xem ảnh chụp `1440×900` và `1100×680`, không cắt chữ.
+  - Dữ liệu thật 20 tấm RAW Nikon D4 (`CHI_6699.NEF`–`CHI_6718.NEF`, trong thư mục tạm): `00_timelapse_prep` (114,2 s, 790 sao, đất 31 %, bù lệch màu ống kính R 0,43 px / B 0,15 px, cân màu theo 1.500 sao), `timelapse.mp4` (`1920×1080`, 20 khung, 1,59 MB, 333,9 s), `timelapse_comet.mp4` (`1280×720`, 20 khung, 0,46 MB, 13,6 s từ proxy). Đã xem trực tiếp 4 khung trích ra: trời/Ngân Hà/mây/đèn bản sạch, đuôi sao chổi mượt không nhoè núi hay mây.
+- Bộ cài từ 0.3.3 kèm FFmpeg (chủ dự án: "Kèm luôn").
+
+### Claude sửa timelapse (2026-12-23, `ab92d10`, đã gộp vào 0.3.3)
+
+Đã sửa, mỗi mục có bài kiểm trong `gate/timelapse_synthetic.py` hoặc `gate/gui_timelapse.py`:
+1. Xuất không ghi đè MP4 có sẵn mà dự án không tạo ra (đổi tên `_v2`), kể cả lần xuất đầu và thư mục `_frames`. Sổ ghi là `exported.json` cộng `outputs` trong `project.json`.
+2. FFmpeg ghi vào `<tên>.part.mp4`, xong mới đổi tên. Dừng giữa chừng thì video cũ còn nguyên. Video cũ đang mở ở trình phát: báo lỗi và giữ tệp `.part.mp4`.
+3. Xem trước giữ vệt sao khi vẽ lại đúng khung đó.
+4. Đã có mốc màu mà kéo thanh màu ở khung khác: tự thêm mốc ở khung đó. Tua khung không còn làm đổi thông số đã lưu.
+5. Ước tính chỗ trống theo số đo thật (13,2 MB mỗi khung RAW); thời gian đã gồm cả xuất 1080p.
+6. Bộ nhớ đệm xem trước giới hạn 768 MB (`TimelapsePreview.CACHE`), giữ ở 16-bit.
+7. Thư mục có FITS đã stack kèm JPG lại mở thành Ảnh đã stack.
+8. FFmpeg chết giữa chừng: báo "FFmpeg dừng bất ngờ" trên Windows.
+9. JPG không ghi giờ chụp: xếp theo số trong tên file. Trước đó xếp theo giờ lưu file, bộ JPG tách từ D4 sai chỗ 47/142 khung.
+10. Xuất lớn hơn 720p: thu khung về cỡ video trước rồi mới chỉnh màu (`_work_size`, `timelapse_export` lên version 2). D4 1080p từ khoảng 19 giây còn 4,2 giây mỗi khung.
+11. `scan.timelapse_runs()` ngắt set khi máy nghỉ quá 30 giây so với nhịp thường (trước là 45 giây). Chủ dự án chốt: ngừng dài là set khác, xem [memory/ngung-dai-la-set-khac.md](../memory/ngung-dai-la-set-khac.md).
+12. Đường chân trời của timelapse từ JPG/TIF: toạ độ sao bị nhân đôi so với ảnh dùng để dò, nên biển mây sáng bị coi là trời. `timelapse_prep` vẫn để version 1 vì tính năng chưa phát hành và trên máy không còn dự án timelapse JPG nào dựng bằng bản cũ; ảnh RAW không đổi.
+13. Vệt sao mọc dần và đuôi sao chổi: app lấy giá trị sáng nhất của từng kênh màu riêng nên cộng luôn nhiễu đỏ, lam; trời và vệt ngả tím dần. Giờ bỏ hạt nhiễu, lấy nguyên một ngôi sao theo độ sáng, màu chỉ từ lam qua trắng tới cam (`TrailState._stars`, `add`). D4 sau 40 tấm: nền trời đỏ/lục 1,10 về 0,99 (không vệt là 0,98).
+14. `gate/gui_timelapse.py` chờ đúng ảnh vừa yêu cầu (`drawn()`), không chờ theo giây nữa; trước đó hỏng khi máy bận.
+
+Còn lại:
+- Xuất mặc định 16:9 cắt trên dưới ảnh 3:2 nhưng trang Hoàn thiện không cho thấy phần bị cắt (đọc code, chưa thử).
+- `camera.embedded_jpeg()` không ra ảnh xem trước cỡ đầy đủ ở một số file NEF của D4: 1 trên 142 ở set 6140–6281 (`CHI_6160`), 12 trên 68 khi lấy mẫu cả thư mục (phần lớn ra ảnh 1632 điểm ảnh, `CHI_6612` không đọc được). Lỗi có từ trước, chưa sửa vì nhiều chỗ khác dùng chung.
+- Startrail, xem ở 100 %: chỗ trời trống sát chân trời có vân xoáy mờ. `trails.join()` làm mượt theo hướng vệt, mà ở đó không có vệt nên nó đi theo hướng của nhiễu. Có từ trước, chưa sửa; sửa thì phải tăng version bước vệt sao.
+- Một tấm sáng lẫn trong bộ dark là hỏng cả master dark (`stages_trails._master` lấy trung bình thẳng), app không báo. Gặp thật với `CHI_6964`.
+
+Thử D4 (2026-12-23, thư mục gốc chỉ đọc; kết quả ở `Pictures\AstroStudio\D4-test-2026-12-23`, video trong `video\`). 814 file NEF; tách ở chỗ nghỉ dài, dùng ba set, 404 tấm:
+- `milkyway` 6699–6862 (164 tấm, 15 s ISO 3200), `rangdong` 6333–6430 (98 tấm, ba lần đổi phơi sáng thật ở cuối), `dem1` 6140–6281 (142 tấm, startrail; 141 tấm làm bộ JPG).
+- Tám video, đọc đủ khung, 24 fps, đã xem từng cái:
+  - `1_thuong`, `2_khu_nhay` (720p, 164 khung): khử nháy giảm nhấp nháy trung bình từ 0,33 còn 0,16 mức xám.
+  - `3_milkyway` (1080p, sao là chấm), `5_sao_choi`, `8_startrail_vet_moc_dan` (1080p, 164 khung): dựng bằng code cuối, trừ `3_milkyway` dựng trước mục 13 (không dùng vệt nên không đổi).
+  - `4_holy_grail_moc_mau`, `7_zoom_lia_ken_burns` (1080p, 98 khung): không giật ở ba chỗ đổi phơi sáng.
+  - `6_tu_anh_JPG` (1080p, 141 khung): đất 41 %, trước khi sửa mục 12 là 23 %.
+- Startrail ảnh tĩnh: `startrail_milkyway` (164 tấm, 11,2°) và `startrail_dem1` (142 tấm, 12,2°), đường chân trời khớp núi.
+- Năm tấm có sương bị đèn chiếu bay qua ống kính (6712–6714, 6819–6820) thành chớp cam trong các video của set `milkyway`. Khử nháy không cứu được; timelapse chưa có chỗ bỏ khung hỏng như bên stack.
+- Kéo sáng trời mạnh thì chỗ sương mù cuối thung lũng thấy rõ mép giữa trời và đất.
+- Kiểm trên code cuối: `run_parallel.py` 242 PASS (M31, Orion 0/65535), `gui_timelapse.py` vi/en, `gui_dot4_import.py` vi/en, `i18n_check.py`: đạt. Đã mở app trong cửa sổ Windows thật với set `milkyway`: tua, phát, thêm mốc, đuôi sao chổi, vệt mọc dần, trang Xuất, cỡ 1100×680, không lỗi.
+- Xem trước (máy rảnh, 1280 điểm ảnh): 0,5 giây mỗi khung, sao chổi 0,8 giây; chọn "Vệt sao mọc dần" ở khung 147 phải chờ 28 giây vì cộng lại từ khung đầu.
+- D4 còn ba set chưa dựng: 6574–6698 (125 tấm), 6282–6332 (51), 6863–6899 (37).
 
 ## Mây sáng sát đồi bị nhận thành đất (Claude, 2026-12-23, nhánh `fix/may-sang-chan-troi`, từ d6c2ca0)
 

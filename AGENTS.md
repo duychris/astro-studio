@@ -70,6 +70,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có |
 | `stages_pano.py` | Pano Milky Way: `pano_align` (RAW → căn các tấm, nặng, chạy một lần) và `pano_view` (dựng ảnh theo kiểu chiếu, độ xoay, khung cắt, cỡ; chạy lại nhanh), sau đó là `starnet`, `mw_layers`. Bước cũ `pano` và `pano_finish` chỉ còn cho dự án cũ |
 | `stages_trails.py`, `trails.py` | Vệt sao: `star_trails` (RAW chụp liên tục, máy đứng yên → lớp trời trung bình, vệt, ánh đèn, giờ của từng điểm vệt; nặng, chạy một lần) và `trails_finish` (thanh chỉnh, kiểu vệt) |
+| `stages_timelapse.py`, `timelapse.py`, `video.py` | Timelapse: `timelapse_prep` (RAW hoặc JPG/TIF → proxy tuyến tính 16-bit, mặt nạ trời, EXIF), `timelapse_finish` (deflicker, bù Holy Grail + keyframes PCHIP, vệt sao mọc dần / sao chổi, Ken Burns), `timelapse_export` (xuất MP4 H.264 qua FFmpeg, tuỳ chọn giữ chuỗi ảnh) |
 | `panoview.py` | Khung hình của pano: bốn kiểu chiếu, tính khung cắt, bản xem nhanh cho trang Kiểm tra khung |
 | `widesolve.py`, `panosolve.py`, `pano.py` | Phần tính của pano: định vị sao khung rất rộng không cần toạ độ; tách lượt, trục xoay, lưới phương vị / độ cao; cân sáng, đường chân trời, ghép trời theo sao và đất theo hiệu giờ chụp |
 | `stages_milkyway.py`, `milkyway.py` | Một ảnh Dải Ngân Hà có tiền cảnh: `mw_split` (tìm chân trời, định vị, cân màu) và `mw_finish` (ba kiểu ảnh; màu trời là màu nhuộm theo kiểu, không phải màu đo) |

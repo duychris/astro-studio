@@ -19,7 +19,7 @@ from . import __version__, downloads, tools
 
 PAGE = 'https://studio.skyradar.vn/#cai-dat'
 URL = 'https://studio.skyradar.vn/update.json'
-KEY = 0                                              # RSA modulus, written by: setup/release.py key
+KEY = 0xab50b573f0ddfc686a2b0626d482875390672cf34045cef868b6003c7d37df2a7ecc55fd203cbe07cc2807af805727bf65f59fe196fce028d67aeb6f1507c7ee3928820a22a6e99cdbdd035eb4b132492590e9cc61e2580e6523d199585585fec78c26f8e97d3ee91716f3394ff3577c2e608418597a8984ec10be1db450d5c9643684f0be53526a99c9d9e28ee85c804d734042e28772d8fc5be59e569b53a8aca48b5b970d9acbd54cb41cfe73301369bf98e88d0766804e3fea74533a04665d19f3a61f8c40ce8a9d4a06c90eab3870500d171df2f6db9b33792cfae523238a56ba5c29d9e4acfe8e02a2b0fa05488c6083fcdb2f24b8f42084570c3a298faf6e76566abdc13c897dbb15d5d567f81411fb30b3493ef68dd5ec11df87cab7bb7935c8e3586f02eee7d8cf2cd759d7525309ea9e4d48de50e856ecffa3d1e9b0915e2fd4264623fdddbf41e22e69cde4a273c42d4ec59c248d0537e30f260f6382e1cf6000cd899a06d9da9fe5ec8c6766d3e04218ed97d2edfcf80f7ab8c1                                              # RSA modulus, written by: setup/release.py key
 BUNDLE = tools.BUNDLE
 FOLDER = tools._LOCAL / 'AstroStudio' / 'updates'
 OPEN_MARK = 'SkyRadar.AstroStudio.Open'              # Windows mutex held while the app is open; astro-studio.iss looks for it

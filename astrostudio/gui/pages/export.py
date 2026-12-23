@@ -5,8 +5,9 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices, QImageReader
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QPushButton,
-                             QSizePolicy, QSpinBox)
+                             QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
 
+from ... import video
 from ...post import crop_box
 from ..common import _short, label, load_qimage, page
 from ..i18n import tr
@@ -16,6 +17,22 @@ WEB_SIZES = [
     (2048, '2048 px'),
     (4096, '4096 px'),
     (0, tr('Cỡ gốc')),
+]
+VID_RES = [
+    ('720p', tr('720p (xem nhanh)')),
+    ('1080p', '1080p Full HD'),
+    ('4k', '4K UHD'),
+    ('orig', tr('Cỡ gốc')),
+]
+VID_ASPECT = [
+    ('fill', tr('16:9 (lấp đầy)')),
+    ('orig', tr('Giữ tỉ lệ ảnh gốc')),
+]
+VID_FPS = [(24, '24 fps'), (25, '25 fps'), (30, '30 fps'), (60, '60 fps')]
+VID_QUALITY = [
+    ('high', tr('Cao')),
+    ('normal', tr('Chuẩn')),
+    ('web', tr('Nhẹ')),
 ]
 
 
@@ -47,33 +64,47 @@ def _image_dims(path):
 class ExportPageMixin:
     def _p_export(self):
         sc, v = page(tr('Xuất ảnh'), tr('TIF 16-bit để chỉnh tiếp (Photoshop, Lightroom), JPG để chia sẻ.'))
+        self.e_title = sc.widget().findChildren(type(label('')))[0]
+        self.e_subtitle = sc.widget().findChildren(type(label('')))[1]
         self._export_dir = ''
         self._export_src = None
         self._export_dims = None
         self._export_part = 1.0
+        self._vid_meta = None
+        self._vid_mp4 = None
         g = QGridLayout()
         g.setHorizontalSpacing(8)
         g.setVerticalSpacing(8)
         g.addWidget(label(tr('Tên tệp:')), 0, 0)
         self.e_name = QLineEdit()
         g.addWidget(self.e_name, 0, 1)
-        g.addWidget(label(tr('Chất lượng JPG:')), 1, 0)
+        v.addLayout(g)
+
+        # --- still image options
+        self.e_still_box = QWidget()
+        sv = QVBoxLayout(self.e_still_box)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.setSpacing(10)
+        sg = QGridLayout()
+        sg.setHorizontalSpacing(8)
+        sg.setVerticalSpacing(8)
+        sg.addWidget(label(tr('Chất lượng JPG:')), 0, 0)
         self.e_q = QSpinBox()
         self.e_q.setRange(60, 100)
         self.e_q.setValue(95)
         self.e_q.valueChanged.connect(lambda _: self._update_export_estimate())
-        g.addWidget(self.e_q, 1, 1)
-        g.addWidget(label(tr('Cỡ JPG web:')), 2, 0)
+        sg.addWidget(self.e_q, 0, 1)
+        sg.addWidget(label(tr('Cỡ JPG web:')), 1, 0)
         self.e_web_size = QComboBox()
         self.e_web_size.setAccessibleName(tr('Cỡ cạnh dài JPG web'))
         self.e_web_size.setToolTip(tr('Cạnh dài tối đa của bản JPG web. Mặc định giữ đúng 1600 px như trước.'))
         for val, text in WEB_SIZES:
             self.e_web_size.addItem(text, val)
         self.e_web_size.currentIndexChanged.connect(lambda _: self._update_export_estimate())
-        g.addWidget(self.e_web_size, 2, 1)
-        v.addLayout(g)
+        sg.addWidget(self.e_web_size, 1, 1)
+        sv.addLayout(sg)
 
-        v.addWidget(label(tr('Định dạng'), 'headline'))
+        sv.addWidget(label(tr('Định dạng'), 'headline'))
         self.e_fmts = {}
         for k, text, tip in (('tif', 'TIF 16-bit', tr('Giữ đủ 16-bit màu để chỉnh tiếp trong Photoshop, Lightroom')),
                              ('jpg', tr('JPG gốc'), tr('Độ phân giải đầy đủ, dùng chất lượng JPG ở trên')),
@@ -82,7 +113,58 @@ class ExportPageMixin:
             cb.setChecked(True)
             cb.setToolTip(tip)
             cb.toggled.connect(lambda _: self._export_opts_changed())
-            v.addWidget(cb)
+            sv.addWidget(cb)
+        v.addWidget(self.e_still_box)
+
+        # --- timelapse video options
+        self.e_vid_box = QWidget()
+        vv = QVBoxLayout(self.e_vid_box)
+        vv.setContentsMargins(0, 0, 0, 0)
+        vv.setSpacing(10)
+        vg = QGridLayout()
+        vg.setHorizontalSpacing(8)
+        vg.setVerticalSpacing(8)
+        vg.addWidget(label(tr('Độ phân giải:')), 0, 0)
+        self.e_vid_res = QComboBox()
+        self.e_vid_res.setAccessibleName(tr('Độ phân giải video'))
+        for val, text in VID_RES:
+            self.e_vid_res.addItem(text, val)
+        self.e_vid_res.setCurrentIndex(1)
+        self.e_vid_res.currentIndexChanged.connect(lambda _: self._update_export_estimate())
+        vg.addWidget(self.e_vid_res, 0, 1)
+        vg.addWidget(label(tr('Tỉ lệ khung:')), 1, 0)
+        self.e_vid_aspect = QComboBox()
+        self.e_vid_aspect.setAccessibleName(tr('Tỉ lệ khung video'))
+        for val, text in VID_ASPECT:
+            self.e_vid_aspect.addItem(text, val)
+        self.e_vid_aspect.currentIndexChanged.connect(lambda _: self._update_export_estimate())
+        vg.addWidget(self.e_vid_aspect, 1, 1)
+        vg.addWidget(label(tr('Tốc độ khung:')), 2, 0)
+        self.e_vid_fps = QComboBox()
+        self.e_vid_fps.setAccessibleName(tr('Tốc độ khung hình'))
+        for val, text in VID_FPS:
+            self.e_vid_fps.addItem(text, val)
+        self.e_vid_fps.setCurrentIndex(2)
+        self.e_vid_fps.currentIndexChanged.connect(lambda _: self._update_export_estimate())
+        vg.addWidget(self.e_vid_fps, 2, 1)
+        vg.addWidget(label(tr('Chất lượng:')), 3, 0)
+        self.e_vid_q = QComboBox()
+        self.e_vid_q.setAccessibleName(tr('Chất lượng nén video'))
+        for val, text in VID_QUALITY:
+            self.e_vid_q.addItem(text, val)
+        self.e_vid_q.setCurrentIndex(1)
+        self.e_vid_q.currentIndexChanged.connect(lambda _: self._update_export_estimate())
+        vg.addWidget(self.e_vid_q, 3, 1)
+        vv.addLayout(vg)
+        self.e_keep_frames = QCheckBox(tr('Giữ chuỗi ảnh đã chỉnh'))
+        self.e_keep_frames.setToolTip(tr('Lưu thêm từng khung hình JPG đã chỉnh trong thư mục con để dựng lại bằng phần mềm khác.'))
+        self.e_keep_frames.toggled.connect(lambda _: self._update_export_estimate())
+        vv.addWidget(self.e_keep_frames)
+        self.e_vid_warn = label(tr('Chưa tìm thấy FFmpeg trên máy: cần cài FFmpeg để xuất file MP4.'), 'caption', wrap=True)
+        self.e_vid_warn.hide()
+        vv.addWidget(self.e_vid_warn)
+        self.e_vid_box.hide()
+        v.addWidget(self.e_vid_box)
 
         v.addWidget(label(tr('Thư mục lưu'), 'headline'))
         self.e_dir_lbl = label(tr('output của dự án'), 'secondary')
@@ -108,11 +190,20 @@ class ExportPageMixin:
         b.setObjectName('primary')
         b.clicked.connect(self._export)
         row.addWidget(b)
+        self.b_open_vid = QPushButton(tr('Mở video'))
+        self.b_open_vid.clicked.connect(self._open_video)
+        self.b_open_vid.hide()
+        row.addWidget(self.b_open_vid)
         b = QPushButton(tr('Mở thư mục'))
         b.clicked.connect(self._open_output)
         row.addWidget(b)
         row.addStretch()
         v.addLayout(row)
+        self.b_export_tl = QPushButton(tr('Tạo Timelapse từ bộ ảnh này…'))
+        self.b_export_tl.setToolTip(tr('Tạo dự án timelapse mới dùng lại đúng bộ ảnh gốc của dự án vệt sao này.'))
+        self.b_export_tl.clicked.connect(self.create_timelapse_from_trails)
+        self.b_export_tl.hide()
+        v.addWidget(self.b_export_tl, 0, Qt.AlignmentFlag.AlignLeft)
         v.addWidget(label(tr('Tệp đã xuất'), 'headline'))
         self.e_files = label(tr('Chưa có.'), 'secondary', wrap=True)
         self.e_files.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)   # a long name must not widen the page
@@ -121,7 +212,12 @@ class ExportPageMixin:
         v.addStretch()
         return sc
 
+    def _is_video_export(self):
+        return bool(self.proj) and self._has('timelapse_export')
+
     def _export_formats(self):
+        if self._is_video_export():
+            return ['mp4']
         return [k for k in ('tif', 'jpg', 'web') if self.e_fmts[k].isChecked()]
 
     def _export_folder(self):
@@ -167,6 +263,24 @@ class ExportPageMixin:
         self._show_next()
 
     def _update_export_estimate(self):
+        if self._is_video_export():
+            if not self._vid_meta:
+                self.e_est.setText(tr('Ước tính dung lượng sẽ hiện sau khi chuẩn bị timelapse.'))
+                return
+            n = len(self._vid_meta.get('frames') or [])
+            sw, sh = self._vid_meta.get('width', 1920), self._vid_meta.get('height', 1080)
+            res = self.e_vid_res.currentData() or '1080p'
+            asp = self.e_vid_aspect.currentData() or 'fill'
+            fps = int(self.e_vid_fps.currentData() or 30)
+            qual = self.e_vid_q.currentData() or 'normal'
+            ow, oh = video.target_size(sw, sh, res=res, aspect=asp)
+            dur = n / max(fps, 1)
+            total = float(video.estimate_bytes(n, ow, oh, fps=fps, quality=qual))
+            if self.e_keep_frames.isChecked():
+                total += n * ow * oh * 0.28
+            self.e_est.setText(tr('{w}×{h} · {n} khung · khoảng {dur:.1f} giây · ước tính {sz}').format(
+                w=ow, h=oh, n=n, dur=dur, sz=_est_fmt_size(total)))
+            return
         fmts = self._export_formats()
         if not fmts:
             self.e_est.setText(tr('Chọn ít nhất một định dạng để xuất.'))
@@ -203,8 +317,17 @@ class ExportPageMixin:
         self.e_est.setText(tr('Ước tính: khoảng {p0} ({n} tệp)').format(p0=_est_fmt_size(total), n=len(fmts)))
 
     def _fill_export(self):
+        vid = self._is_video_export()
+        self.e_title.setText(tr('Xuất video') if vid else tr('Xuất ảnh'))
+        self.e_subtitle.setText(tr('Xuất video MP4 (H.264) sẵn sàng chia sẻ, có thể giữ thêm chuỗi ảnh đã chỉnh.') if vid
+                                else tr('TIF 16-bit để chỉnh tiếp (Photoshop, Lightroom), JPG để chia sẻ.'))
+        self.e_still_box.setVisible(not vid)
+        self.e_vid_box.setVisible(vid)
+        self.b_export.setText(tr('Xuất video') if vid else tr('Xuất ảnh'))
+        self.b_export_tl.setVisible(bool(self.proj) and self._has('star_trails'))
+        est_name = self._export_stage()
         try:
-            ei = self.proj.index_of('export')
+            ei = self.proj.index_of(est_name)
         except KeyError:
             return
         rec = self.proj.data['state'].get(self.proj.stage_id(ei), {})
@@ -212,13 +335,42 @@ class ExportPageMixin:
         ok = rec.get('status') == 'done'
         self.e_files.setText('\n'.join(Path(o).name for o in outs) if ok and outs else tr('Chưa có.'))
         self.e_files.setToolTip('\n'.join(outs) if ok else '')
+        self._vid_mp4 = next((o for o in outs if o.lower().endswith('.mp4') and Path(o).exists()), None) if vid and ok else None
+        self.b_open_vid.setVisible(bool(self._vid_mp4))
+        p = self.proj.data['pipeline'][ei].get('params', {})
+        if vid:
+            self.e_name.setText(p.get('name', 'timelapse'))
+            for cb, key, default in ((self.e_vid_res, 'res', '1080p'), (self.e_vid_aspect, 'aspect', 'fill'),
+                                     (self.e_vid_fps, 'fps', 30), (self.e_vid_q, 'quality', 'normal')):
+                idx = cb.findData(p.get(key, default))
+                cb.blockSignals(True)
+                cb.setCurrentIndex(idx if idx >= 0 else 0)
+                cb.blockSignals(False)
+            self.e_keep_frames.blockSignals(True)
+            self.e_keep_frames.setChecked(bool(p.get('keep_frames', False)))
+            self.e_keep_frames.blockSignals(False)
+            self._set_export_dir(p.get('dir', ''))
+            self.e_vid_warn.setVisible(video.find_ffmpeg() is None)
+            self._vid_meta = None
+            prep_art = self._art('timelapse_prep') or {}
+            mp = prep_art.get('timelapse_meta')
+            if mp and Path(mp).is_file():
+                import json
+                try:
+                    self._vid_meta = json.loads(Path(mp).read_text(encoding='utf-8'))
+                except (OSError, ValueError):
+                    pass
+            img = self._latest_preview()
+            self._show(img, tr('Xem trước video') if img else tr('Chưa xuất video'))
+            self._update_export_estimate()
+            self._show_next()
+            return
         prev = (next((o for o in outs if o.endswith('_preview.jpg') and Path(o).exists()), None)
                 or next((o for o in outs if o.endswith('.jpg') and Path(o).exists()), None))
         img = load_qimage(prev) if ok and prev else None
         if img is None and ok and outs:
             img = self._latest_preview()
         self._show(img, tr('Ảnh đã xuất') if img else tr('Chưa xuất ảnh'))
-        p = self.proj.data['pipeline'][ei].get('params', {})
         self.e_name.setText(p.get('name', 'final'))
         self.e_q.blockSignals(True)
         self.e_q.setValue(int(p.get('quality', 95)))
@@ -248,6 +400,25 @@ class ExportPageMixin:
     def _export(self):
         if not self.proj or self.proc:
             return
+        if self._is_video_export():
+            ei = self.proj.index_of('timelapse_export')
+            p = self.proj.data['pipeline'][ei].setdefault('params', {})
+            p['name'] = re.sub(r'[\\/:*?"<>|]', '_', self.e_name.text().strip() or 'timelapse')
+            p['res'] = self.e_vid_res.currentData() or '1080p'
+            p['aspect'] = self.e_vid_aspect.currentData() or 'fill'
+            p['fps'] = int(self.e_vid_fps.currentData() or 30)
+            p['quality'] = self.e_vid_q.currentData() or 'normal'
+            if self.e_keep_frames.isChecked():
+                p['keep_frames'] = True
+            else:
+                p.pop('keep_frames', None)
+            if self._export_dir:
+                p['dir'] = self._export_dir
+            else:
+                p.pop('dir', None)
+            self.proj.save()
+            self.start_run()
+            return
         fmts = self._export_formats()
         if not fmts:
             return
@@ -270,6 +441,10 @@ class ExportPageMixin:
             p['web_size'] = ws
         self.proj.save()
         self.start_run()
+
+    def _open_video(self):
+        if self._vid_mp4 and Path(self._vid_mp4).exists():
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._vid_mp4)))
 
     def _open_output(self):
         if self.proj:

@@ -17,7 +17,8 @@ from .theme import C
 SLOGAN = tr(_RAW_SLOGAN)
 TOOL_NAMES = {'siril_cli': 'Siril', 'graxpert_script': tr('Script GraXpert (dự án cũ)'),
               'gaia_astro_catalog': tr('Danh mục sao Gaia (định vị, PCC)'), 'gaia_photo_catalog': tr('Phổ sao Gaia (SPCC)'),
-              'graxpert_exe': tr('GraXpert (dự án cũ)'), 'siril_scripts': tr('Thư mục script của Siril')}
+              'graxpert_exe': tr('GraXpert (dự án cũ)'), 'siril_scripts': tr('Thư mục script của Siril'),
+              'ffmpeg': tr('FFmpeg (xuất video timelapse)')}
 LOGO = str(Path(__file__).with_name('logo.png'))
 ICON = str(Path(__file__).with_name('icon.ico'))      # drawn by setup/make_icon.py
 STEPS = [tr('Dự án'), tr('Nhập ảnh'), tr('Kiểm tra khung'), tr('Chạy'), tr('Màu & nền'), tr('Hoàn thiện'), tr('Xuất ảnh')]
@@ -27,14 +28,17 @@ STAGE_WEIGHT = {'load': 0.2, 'stack_dwarf': 600, 'stack_camera': 300, 'combine':
                 'spcc': 40, 'sharpen': 30, 'denoise': 75, 'starnet': 300, 'finish': 20, 'crop': 5,
                 'flatten_bg': 10, 'dustfix': 10, 'devignette': 10, 'export': 10, 'pano': 400, 'pano_finish': 40,
                 'mw_split': 10, 'mw_finish': 40, 'mw_layers': 20, 'pano_align': 300, 'pano_view': 120,
-                'star_trails': 300, 'trails_finish': 15}
+                'star_trails': 300, 'trails_finish': 15,
+                'timelapse_prep': 240, 'timelapse_finish': 5, 'timelapse_export': 180}
 STAGE_NAMES = {'load': tr('Mở ảnh'), 'stack_dwarf': 'Stack Dwarf', 'stack_camera': tr('Stack ảnh máy ảnh'), 'combine': tr('Ghép các stack'), 'bge': tr('Gỡ nền sáng'),
                'solve': tr('Định vị sao'), 'spcc': tr('Cân màu theo sao'), 'sharpen': tr('Làm nét'), 'denoise': tr('Khử nhiễu'),
                'starnet': tr('Tách sao'), 'flatten_bg': tr('San nền'), 'finish': tr('Hoàn thiện'), 'crop': tr('Cắt viền'), 'dustfix': tr('Xoá bụi'),
                'devignette': tr('Khử tối góc'), 'export': tr('Xuất ảnh'), 'pano': tr('Ghép pano'), 'pano_finish': tr('Hoàn thiện'),
                'mw_split': tr('Tách trời và đất'), 'mw_finish': tr('Hoàn thiện'), 'mw_layers': tr('Hoàn thiện'),
                'pano_align': tr('Căn các tấm pano'), 'pano_view': tr('Dựng khung hình'),
-               'star_trails': tr('Ghép vệt sao'), 'trails_finish': tr('Hoàn thiện')}
+               'star_trails': tr('Ghép vệt sao'), 'trails_finish': tr('Hoàn thiện'),
+               'timelapse_prep': tr('Chuẩn bị timelapse'), 'timelapse_finish': tr('Hoàn thiện'),
+               'timelapse_export': tr('Xuất video')}
 
 
 def app_attr(name, default):
@@ -213,10 +217,10 @@ class PreviewThread(QThread):
         self._ev.set()
 
     def run(self):
-        from ..preview import FinishPreview, LayersPreview, MilkyWayPreview, PanoPreview, TrailsPreview
+        from ..preview import FinishPreview, LayersPreview, MilkyWayPreview, PanoPreview, TimelapsePreview, TrailsPreview
         try:
             kind = {'pano_finish': PanoPreview, 'mw_finish': MilkyWayPreview, 'mw_layers': LayersPreview,
-                    'trails_finish': TrailsPreview}.get(self.stage, FinishPreview)
+                    'trails_finish': TrailsPreview, 'timelapse_finish': TimelapsePreview}.get(self.stage, FinishPreview)
             self.prev = kind(*self.paths, crops=self.crops)
             before = self.prev.linear_view()
             self.loaded.emit(before)

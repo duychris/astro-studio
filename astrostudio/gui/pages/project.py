@@ -29,6 +29,8 @@ def _project_kind(data):
         return tr('Pano Ngân Hà')
     if 'star_trails' in stages:
         return tr('Vệt sao')
+    if 'timelapse_prep' in stages:
+        return 'Timelapse'
     if 'mw_split' in stages or 'mw_layers' in stages or 'mw_finish' in stages:
         return tr('Dải Ngân Hà')
     if any(s.get('stage') == 'stack_camera' and s.get('params', {}).get('mosaic') for s in pl):
@@ -52,7 +54,7 @@ def _find_thumb_path(root, data):
     for i in range(len(pl) - 1, -1, -1):
         sid = f"{i:02d}_{pl[i].get('stage', '')}"
         rec = state.get(sid) or {}
-        if pl[i].get('stage') == 'export':
+        if pl[i].get('stage') in ('export', 'timelapse_export'):
             outs = (rec.get('art') or {}).get('outputs') or []
             for p in outs:
                 if str(p).lower().endswith(('_preview.jpg', '.jpg')) and Path(p).is_file():
@@ -304,8 +306,9 @@ class ProjectPageMixin:
         self.b_stop.show()
         self.b_runall.show()
         self.b_runall.setEnabled(self.proc is None)
-        exp = next((s for s in self.proj.data['pipeline'] if s['stage'] == 'export'), None)
-        self.e_name.setText((exp or {}).get('params', {}).get('name', 'final'))
+        exp_name = self._export_stage()
+        exp = next((s for s in self.proj.data['pipeline'] if s['stage'] == exp_name), None)
+        self.e_name.setText((exp or {}).get('params', {}).get('name', 'timelapse' if exp_name == 'timelapse_export' else 'final'))
         runlog = self.proj.root / 'run.log'
         if runlog.exists():
             lines = runlog.read_text(encoding='utf-8', errors='replace').splitlines()[-300:]

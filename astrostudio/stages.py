@@ -22,7 +22,8 @@ from .imageio import imwrite, load_fits_rgb, read_tif16, to_u16, write_tif16, wr
 from .siril import SirilError, parse_fwhm, path_arg
 
 REGISTRY = {}
-FILE_KEYS = ('linear', 'starless', 'image', 'sky_mask', 'pano', 'trail', 'light', 'when', 'noise')
+FILE_KEYS = ('linear', 'starless', 'image', 'sky_mask', 'pano', 'trail', 'light', 'when', 'noise',
+             'timelapse_meta', 'timelapse_schedule', 'video')
 LIST_KEYS = ('stacks', 'outputs')
 
 
@@ -1322,4 +1323,4 @@ def st_export(ctx, p, art):
     return {'outputs': outputs}
 
 
-from . import stages_camera, stages_milkyway, stages_pano, stages_trails  # noqa: E402,F401  (registers stack_camera, mw_*, pano*, trails)
+from . import stages_camera, stages_milkyway, stages_pano, stages_timelapse, stages_trails  # noqa: E402,F401  (registers stack_camera, mw_*, pano*, timelapse*, trails)

@@ -7,7 +7,7 @@ import time
 import cv2
 import numpy as np
 
-from . import cleanlook, components, finishing, milkyway, mwlayers, nightscape, post, trails
+from . import cleanlook, components, finishing, milkyway, mwlayers, nightscape, post, timelapse, trails
 from .imageio import load_fits_rgb
 
 
@@ -302,6 +302,97 @@ class TrailsPreview:
         y = trails.develop(self._c, params)
         if view == 'line':
             y = nightscape.draw_line(y, self._c.sky)
+        y = self._crop(y)
+        self.last_ms = int((time.time() - t0) * 1000)
+        return y, y
+
+
+class TimelapsePreview:
+    """Fast timeline preview for timelapse ('timelapse_finish') backed by 16-bit linear proxies."""
+    VIEWS = ('final', 'line')
+    CACHE = 768e6                                # bytes of proxies kept in memory, about 115 frames of 3:2
+
+    def __init__(self, meta_path, mask_path, crops=()):
+        from collections import OrderedDict
+        from pathlib import Path
+        self.crops = crops
+        self.meta_path = Path(meta_path)
+        self.info = json.loads(self.meta_path.read_text(encoding='utf-8'))
+        self.proxy_dir = self.meta_path.parent / 'proxies'
+        self.frames = self.info['frames']
+        self.frame_count = len(self.frames)
+        self.full_shape = (self.info['height'], self.info['width'], 3)
+        self.scale = min(1.0, self.info['proxy_width'] / max(self.info['width'], 1))
+        sky = nightscape.load_mask(mask_path)
+        self.sky = cv2.resize(sky, (self.info['proxy_width'], self.info['proxy_height']), interpolation=cv2.INTER_AREA)
+        self.full = timelapse.read_proxy(self.proxy_dir / self.frames[0]['proxy']) if self.frames else np.zeros((16, 16, 3), np.float32)
+        self._cache = OrderedDict()
+        self._df_key = None
+        self._df = None
+        self._trail_key = None
+        self._trail = None
+        self._max_cache = max(8, int(self.CACHE / max(self.info['proxy_width'] * self.info['proxy_height'] * 6, 1)))
+        self.last_ms = 0
+
+    ensure_ref = staticmethod(lambda: None)
+    slow = staticmethod(lambda *_: False)
+    _crop = FinishPreview._crop
+    linear_view = FinishPreview.linear_view
+
+    def frame_info(self, idx):
+        i = max(0, min(self.frame_count - 1, int(idx)))
+        return self.frames[i]
+
+    def _get_proxy(self, idx):
+        if idx in self._cache:
+            self._cache.move_to_end(idx)
+        else:
+            self._cache[idx] = timelapse.read_proxy_u16(self.proxy_dir / self.frames[idx]['proxy'])
+            if len(self._cache) > self._max_cache:
+                self._cache.popitem(last=False)
+        return timelapse.proxy_linear(self._cache[idx])
+
+    def _deflicker(self, params):
+        key = tuple(round(float(params.get(k, timelapse.DEFAULTS[k]) or 0.0), 4)
+                    for k in ('deflicker', 'deflicker_smooth', 'holy_grail', 'deflicker_wb'))
+        if key != self._df_key:
+            self._df = timelapse.compute_deflicker(self.frames, params)
+            self._df_key = key
+        return self._df
+
+    def curves(self, params):
+        return self._deflicker(params)
+
+    def render(self, params, view='final'):
+        t0 = time.time()
+        idx = max(0, min(self.frame_count - 1, int(params.get('_frame', 0) or 0)))
+        df = self._deflicker(params)
+        fp = timelapse.resolve_frame_params(params, idx, self.frame_count)
+        mode = params.get('trail_mode', 'none')
+        st = None
+        if mode != 'none':
+            tkey = (mode, int(params.get('trail_len', 20) or 20), round(float(params.get('trail_fade', 0.0) or 0.0), 4),
+                    self._df_key)
+            # kept: the trail of the frames before this one. develop_frame adds this one to a copy, so drawing the same
+            # frame again (a slider moved) starts from the same trail, and the next frame goes on from it
+            t = self._trail
+            if t is None or self._trail_key != tkey or t.frame_idx >= idx or (mode == 'comet' and t.frame_idx < idx - 1 - tkey[1]):
+                t = timelapse.TrailState(mode, tkey[1], tkey[2])
+                t.frame_idx = max(0, idx - tkey[1]) - 1 if mode == 'comet' else -1
+                self._trail, self._trail_key = t, tkey
+            for j in range(t.frame_idx + 1, idx):
+                t.add(self._get_proxy(j) * np.float32(2.0 ** df['ev'][j]) * np.asarray(df['wb'][j], np.float32))
+                t.frame_idx = j
+            st = t.copy()
+        lin = self._get_proxy(idx)
+        y = timelapse.develop_frame(lin, self.sky, self.info, fp, df_ev=df['ev'][idx], df_wb=df['wb'][idx], trail_state=st)
+        if timelapse.has_motion(params):
+            t = idx / max(self.frame_count - 1, 1)
+            y = timelapse.ken_burns_warp(y, t, y.shape[1], y.shape[0], params)
+        if view == 'line':
+            sky_draw = self.sky if not timelapse.has_motion(params) else timelapse.ken_burns_warp(
+                self.sky, idx / max(self.frame_count - 1, 1), y.shape[1], y.shape[0], params)
+            y = nightscape.draw_line(y, sky_draw)
         y = self._crop(y)
         self.last_ms = int((time.time() - t0) * 1000)
         return y, y

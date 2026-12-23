@@ -26,8 +26,10 @@ DEFAULTS = {
     # no default place: taken from the user's own Siril settings (USER_SIRIL) unless tools.json says otherwise
     'graxpert_exe': [],
     'siril_scripts': [],
+    # optional: encodes timelapse frames to MP4 (H.264)
+    'ffmpeg': ['ffmpeg'],
 }
-OPTIONAL = ('graxpert_exe', 'siril_scripts', 'graxpert_script')     # fine to be without
+OPTIONAL = ('graxpert_exe', 'siril_scripts', 'graxpert_script', 'ffmpeg')     # fine to be without
 # the same facts in the configuration of the Siril the user runs by hand (read only)
 USER_SIRIL = {'gaia_astro_catalog': 'catalogue_gaia_astro', 'gaia_photo_catalog': 'catalogue_gaia_photo',
               'graxpert_exe': 'graxpert_path', 'siril_scripts': 'script_path'}
@@ -35,6 +37,7 @@ USER_SIRIL = {'gaia_astro_catalog': 'catalogue_gaia_astro', 'gaia_photo_catalog'
 
 if BUNDLE:
     DEFAULTS['siril_cli'] = [str(BUNDLE / 'siril' / 'bin' / 'siril-cli.exe')]
+    DEFAULTS['ffmpeg'] = [str(BUNDLE / 'ffmpeg' / 'ffmpeg.exe'), 'ffmpeg']
 
 
 def siril_env():

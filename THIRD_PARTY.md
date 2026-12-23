@@ -13,6 +13,7 @@ Mỗi bản dựng ghi commit của nó trong `bundle.json` và phiên bản t�
 | Siril 1.4.5 (Free-Astro) | Hiệu chuẩn, căn và ghép ảnh, cân màu; gọi qua `siril-cli` | GPL-3.0-or-later | <https://gitlab.com/free-astro/siril/-/tree/1.4.5> |
 | Dữ liệu cảm biến SPCC của Siril | Cân màu theo cảm biến | GPL-3.0 | <https://gitlab.com/free-astro/siril-spcc-database> |
 | Thư viện trong `siril/bin` (GTK, FFmpeg, x264, x265, OpenCV, LibRaw…) | Đi cùng bản Siril cho Windows, giữ nguyên | Riêng từng thư viện, gồm GPL và LGPL | Theo Siril ở trên; các gói MSYS2: <https://packages.msys2.org/> |
+| FFmpeg 9.1, bản Windows của gyan.dev (`release-full`, gồm x264) | Xuất video timelapse MP4; gọi qua `ffmpeg.exe` | GPL-3.0 | <https://github.com/FFmpeg/FFmpeg/commit/74e4393595>; bản dựng và các thư viện bên trong: <https://www.gyan.dev/ffmpeg/builds/> |
 | Python 3.12.9 | Chạy app | PSF-2.0 | <https://www.python.org/downloads/release/python-3129/> |
 | PyQt6 6.12.1 (Riverbank) | Giao diện | GPL-3.0-only | <https://pypi.org/project/PyQt6/6.12.1/> |
 | Qt 6.12.1 (gói PyQt6-Qt6) | Giao diện | LGPL-3.0 | <https://download.qt.io/official_releases/qt/6.12/6.12.1/single/> |
@@ -25,7 +26,7 @@ Mỗi bản dựng ghi commit của nó trong `bundle.json` và phiên bản t�
 | PyYAML 6.0.5, packaging 26.4 | Astropy cần | MIT; Apache-2.0 hoặc BSD-2-Clause | <https://pypi.org/project/PyYAML/6.0.5/>, <https://pypi.org/project/packaging/26.4/> |
 
 Các phần trên không bị sửa mã. Bản dựng chỉ bỏ bớt tệp không dùng (xem `setup/build_portable.py`). Văn bản giấy phép nằm trong
-`python/Lib/site-packages/*.dist-info`, `python/LICENSE.txt` và `siril/share/doc/siril`.
+`python/Lib/site-packages/*.dist-info`, `python/LICENSE.txt`, `ffmpeg/LICENSE` và `siril/share/doc/siril`.
 
 ## Không đi kèm / Not bundled
 

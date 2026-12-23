@@ -2,8 +2,8 @@
 
   & "$env:LOCALAPPDATA\\siril\\venv\\Scripts\\python.exe" -s setup/build_portable.py [--out dist]
 
-Everything is copied from this computer (the installed Siril and the Python environment the app runs in); nothing is
-downloaded. Nothing the app needs is left out."""
+Everything is copied from this computer (the installed Siril, FFmpeg and the Python environment the app runs in); nothing
+is downloaded. Nothing the app needs is left out."""
 import argparse
 import importlib.metadata as md
 import json
@@ -109,6 +109,22 @@ def copy_packages(dst):
     return rows
 
 
+def find_ffmpeg(exe):
+    """-> (ffmpeg.exe, its version). Only a build that may be given away with a GPL-3 app, has H.264 and brings its licence"""
+    exe = Path(exe or shutil.which('ffmpeg') or '')
+    if not exe.is_file():
+        sys.exit('FFmpeg not found: winget install Gyan.FFmpeg, or give --ffmpeg path\\to\\ffmpeg.exe')
+    exe = exe.resolve()                               # winget puts a link on the PATH
+    out = subprocess.run([str(exe), '-hide_banner', '-version'], capture_output=True, text=True, encoding='utf-8').stdout
+    wrong = [w for w in ('--enable-gpl', '--enable-version3', '--enable-libx264', '--enable-static') if w not in out]
+    if wrong or '--enable-nonfree' in out:
+        sys.exit(f'{exe}: not a build to give away with this app ({", ".join(wrong) or "--enable-nonfree"})')
+    for f in ('LICENSE', 'README.txt'):               # the README says where the source is and which libraries are inside
+        if not (exe.parent.parent / f).is_file():
+            sys.exit(f'{exe.parent.parent / f} missing: the licence and the source address must go with FFmpeg')
+    return exe, out.split()[2]
+
+
 def size(p):
     return sum(f.stat().st_size for f in p.rglob('*') if f.is_file()) / 1e6
 
@@ -146,10 +162,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=str(REPO / 'dist'))
     ap.add_argument('--siril', default=r'C:\Program Files\Siril')
+    ap.add_argument('--ffmpeg', help='ffmpeg.exe to take along; default: the one on the PATH')
     a = ap.parse_args()
     siril, root = Path(a.siril), Path(a.out).resolve() / NAME
     if not (siril / 'bin' / 'siril-cli.exe').is_file():
         sys.exit(f'Siril not found in {siril}')
+    ffmpeg, ffmpeg_version = find_ffmpeg(a.ffmpeg)
     if root.exists():
         if not (root / 'bundle.json').is_file():      # only ever replace a folder this script made
             sys.exit(f'{root} exists and is not a build of this script; choose another --out')
@@ -158,7 +176,7 @@ def main():
     root.mkdir(parents=True)
     (root / 'bundle.json').write_text('{}', encoding='utf-8')     # first: a build cut short can be replaced
 
-    print('1/4 Python', flush=True)
+    print('1/5 Python', flush=True)
     base = Path(sys.base_prefix)
     py = root / 'python'
     copy_tree(base, py, ('site-packages', 'test', 'idlelib', 'ensurepip', 'tkinter', 'turtledemo', 'tcl', 'libs', 'Scripts', 'Doc',
@@ -166,10 +184,10 @@ def main():
     # fixed search path: nothing from the user's own Python, PYTHONPATH or the current folder gets in
     (py / f'python{sys.version_info[0]}{sys.version_info[1]}._pth').write_text('Lib\nDLLs\nLib\\site-packages\n..\\app\nimport site\n')
 
-    print('2/4 libraries', flush=True)
+    print('2/5 libraries', flush=True)
     rows = copy_packages(py / 'Lib' / 'site-packages')
 
-    print('3/4 Siril', flush=True)
+    print('3/5 Siril', flush=True)
     dst = root / 'siril'
     for sub in ('bin', 'etc', 'lib'):
         copy_tree(siril / sub, dst / sub)
@@ -179,13 +197,18 @@ def main():
         sys.exit(f'{db} missing: open Siril once so that it fetches its sensor curves')
     copy_tree(db, dst / db.name, ('.git', '.gitlab', '.gitlab-ci.yml'))
 
-    print('4/4 Astro Studio', flush=True)
+    print('4/5 FFmpeg', flush=True)
+    (root / 'ffmpeg').mkdir()
+    copy_all([(f, root / 'ffmpeg' / f.name) for f in (ffmpeg, ffmpeg.parent.parent / 'LICENSE', ffmpeg.parent.parent / 'README.txt')])
+
+    print('5/5 Astro Studio', flush=True)
     app = root / 'app'
     copy_tree(REPO / 'astrostudio', app / 'astrostudio')
     for f in ('LICENSE', 'THIRD_PARTY.md', 'README.md'):
         shutil.copy2(REPO / f, app / f)
     ver = subprocess.run([str(siril / 'bin' / 'siril-cli.exe'), '--version'], capture_output=True, text=True).stdout.strip()
-    (app / 'PACKAGES.txt').write_text('\n'.join([f'Python {sys.version.split()[0]}  PSF-2.0', f'{ver}  GPL-3.0-or-later'] +
+    (app / 'PACKAGES.txt').write_text('\n'.join([f'Python {sys.version.split()[0]}  PSF-2.0', f'{ver}  GPL-3.0-or-later',
+                                                 f'FFmpeg {ffmpeg_version}  GPL-3.0-or-later'] +
                                                 [f'{n} {v}  {lic}' for n, v, lic in rows]) + '\n', encoding='utf-8')
     launcher(root / f'{NAME}.exe')
     (root / 'bundle.json').write_text(json.dumps({'commit': git('rev-parse', 'HEAD'), 'modified': bool(git('status', '--porcelain', 'astrostudio')),
