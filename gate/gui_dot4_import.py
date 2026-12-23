@@ -1,6 +1,6 @@
-"""Check of the four goals on the import page: python -s gate/gui_dot4_import.py [folder for pictures] [vi|en]
+"""Check of the goals on the import page: python -s gate/gui_dot4_import.py [folder for pictures] [vi|en]
 The page before the goals (commit bf7924e, taken out of git) and the page now get the same made-up scans; every project
-they create must have the same steps and parameters. No picture is read, nothing outside a temp folder is written."""
+they create must have the same steps and parameters (but for the changes of the rule of 2026-12-23, AGENTS.md 0.1, which are written out below). No picture is read, nothing outside a temp folder is written."""
 import io, json, os, subprocess, sys, tarfile, tempfile, time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,11 +29,11 @@ TWO = {'mosaic': True, 'unsure': False, 'apart': [], 'fields': [1, 2]}
 # name, scan, mosaic answer, old clicks, new clicks after the scan, goal shown at the end (None: whatever it is)
 CASES = [
     ('deep-sky', deep, None, '', '', 0), ('deep-sky mosaic', deep, TWO, '', '', 0), ('wide, guessed', wide, None, '', '', 1),
-    ('pano, guessed', pano, None, '', '', 1), ('deep-sky set as Milky Way', deep, None, 'mw', 'goal1', 1),
-    ('wide set as deep-sky', wide, None, 'dso', 'goal0', 0), ('wide as pano', wide, None, 'pano', 'pano', 1),
-    ('pano as one direction', pano, None, 'pano mw', 'pano', 1), ('wide as trails', wide, None, 'trails', 'goal2', 2),
+    ('pano, guessed', pano, None, '', '', 5), ('deep-sky set as Milky Way', deep, None, 'mw', 'goal1', 1),
+    ('wide set as deep-sky', wide, None, 'dso', 'goal0', 0), ('wide as pano', wide, None, 'pano', 'goal5', 5),
+    ('pano as one direction', pano, None, 'pano mw', 'goal1', 1), ('wide as trails', wide, None, 'trails', 'goal2', 2),
     ('pano as trails', pano, None, 'trails', 'goal2', 2), ('trails and back to deep-sky', deep, None, 'trails trails', 'goal2 goal0', 0),
-    ('pano, trails, pano', pano, None, 'trails pano', 'goal2 goal1', 1), ('seestar', see, None, '', '', 0), ('seestar mosaic', see, TWO, '', '', 0),
+    ('pano, trails, pano', pano, None, 'trails pano', 'goal2 goal5', 5), ('seestar', see, None, '', '', 0), ('seestar mosaic', see, TWO, '', '', 0),
     ('dwarf', dwarf, None, '', '', 0), ('opened stack', one, None, '', '', 3), ('opened landscape', land, None, '', '', 3),
     ('opened stack as landscape', one, None, 'mw', 'mw', 3), ('several stacks', 'many', None, '', '', 3),
     ('trails chosen first', wide, None, 'trails', 'first2', 2), ('deep-sky chosen first', wide, None, 'dso', 'first0', 0),
@@ -110,7 +110,7 @@ def child(tree, new, tmp, shots):
         cut = [b.text() for b in w.i_goal.buttons() if b.fontMetrics().horizontalAdvance(b.text().replace('&&', '&')) > b.width() - 6] if new else []
         out[name] = {'pipeline': json.loads(f.read_text(encoding='utf-8'))['pipeline'] if f.exists() else None, 'note': w.i_status.text(),
                      'goal': w.i_goal.checkedId() if new else None, 'cut': cut,
-                     'odd': [str(x.isEnabled()) for x in w.i_goal.buttons()] if new else []}
+                     'odd': [str(w.i_goal.button(i).isEnabled()) for i in range(6)] if new else []}
         w.close()
     (tmp / ('new.json' if new else 'old.json')).write_text(json.dumps(out, ensure_ascii=False), encoding='utf-8')
 
@@ -133,15 +133,25 @@ with tempfile.TemporaryDirectory(prefix='astro_goal_', ignore_cleanup_errors=Tru
     if any([p.wait() for p in ps]):
         sys.exit('FAILED: a window crashed')
     a, b = (json.loads((t / f'{k}.json').read_text(encoding='utf-8')) for k in ('old', 'new'))
+sys.path.insert(0, str(ROOT))
+from astrostudio import presets  # noqa: E402
 for name, _r, _m, _o, _n, goal in CASES:
     x, y = a[name], b[name]
-    if x['pipeline'] and x['pipeline'][0]['stage'] == 'star_trails':      # added on purpose since OLD: portrait frames are turned first
-        x['pipeline'][0]['params']['upright'] = True
-    for st in x['pipeline'] or []:                                         # likewise: lit cloud right above a hill is sky
-        if st['stage'] == 'mw_split':
-            st['params']['cloud'] = True
+    if any(s['stage'] == 'mw_split' for s in x['pipeline'] or []):
+        presets.keep_land(x['pipeline'], '')
+    first = (x['pipeline'] or [{'stage': ''}])[0]
+    if first['stage'] in ('star_trails', 'timelapse_prep'):     # 2026-12-24: the maker's colours, nothing evened out
+        first['params'].pop('even', None)
+        first['params']['as_shot'] = True
+        if first['stage'] == 'star_trails':                     # portrait frames are turned first
+            first['params']['upright'] = True
+    elif first['stage'] == 'pano_align':                        # the same, and noise reduction and sharpening are always there
+        first['params']['as_shot'] = True
+        assert x['pipeline'][1] == {'stage': 'pano_view', 'params': {'even': True, 'whole': True}}
+        x['pipeline'][1]['params'] = {'as_shot': True}
+        x['pipeline'][2:2] = [s for s in presets.MW_TAIL if s['stage'] in ('denoise', 'sharpen')]
     ok = x['pipeline'] is not None and x['pipeline'] == y['pipeline'] and y['goal'] == goal and not y['cut']
-    ok = ok and (y['odd'][1:3] == ['False', 'False']) == (name.split()[0] in ('seestar', 'dwarf'))
+    ok = ok and ([y['odd'][i] for i in (1, 2, 5)] == ['False'] * 3) == (name.split()[0] in ('seestar', 'dwarf'))
     bad += not ok
     print('ok  ' if ok else 'FAIL', name, '' if ok else f"goal {y['goal']} (want {goal}) cut {y['cut']} {y['odd']}\n   old {x['note']} {json.dumps(x['pipeline'])[:400]}\n   new {y['note']} {json.dumps(y['pipeline'])[:400]}")
 print(f'FAILED: {bad}' if bad else 'all ok')

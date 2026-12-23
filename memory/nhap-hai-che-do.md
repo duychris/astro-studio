@@ -1,18 +1,20 @@
 ---
 name: nhap-hai-che-do
-description: Màn Nhập có bốn mục tiêu (Deep-sky, Ngân Hà & Pano, Vệt sao, Ảnh đã stack); bên dưới vẫn là hai đường Stack và Mở ảnh
+description: Màn Nhập có sáu mục tiêu, Ngân Hà và Pano là hai mục riêng; bên dưới vẫn là hai đường Stack và Mở ảnh
 metadata:
   node_type: memory
   type: project
   status: active
   agent: Claude
-  last_verified: 2026-12-23
+  last_verified: 2026-12-24
   originSessionId: bee53b74-dd95-4edb-9066-982d737bd0c3
   modified: 2026-12-18T15:32:51.882Z
 ---
 
-Từ 2026-12-23 (chủ dự án duyệt) màn Nhập hiện **bốn mục tiêu**: Deep-sky, Ngân Hà & Pano, Vệt sao, Ảnh đã stack. App tự đoán sau khi quét,
-người dùng đổi được, và chọn được nơi lưu dự án. Đây chỉ là lớp vỏ: ba mục đầu đi đường **Stack**, mục cuối đi đường **Mở ảnh** dưới đây.
+Màn Nhập hiện **sáu mục tiêu**: Deep-sky, Ngân Hà, Pano, Vệt sao, Timelapse, Ảnh đã stack. App tự đoán sau khi quét,
+người dùng đổi được, và chọn được nơi lưu dự án. Đây chỉ là lớp vỏ: mục cuối đi đường **Mở ảnh**, các mục kia đi đường **Stack** dưới đây.
+
+**Đừng gộp Ngân Hà với Pano** (chủ dự án, 2026-12-24): "Ngân hà là stack, pano là ghép khung". Ô "Giữ tiền cảnh" chỉ thuộc mục Ngân Hà.
 Phần tạo dự án không đổi, `gate/gui_dot4_import.py` so 22 tình huống.
 
 Yêu cầu gốc (2026-12-18): màn Nhập có hai dạng, **Mở ảnh** (một file) và **Stack** (thư mục ảnh thô).

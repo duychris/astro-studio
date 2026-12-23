@@ -3,7 +3,6 @@ import re
 from pathlib import Path
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QImage, QTransform
 from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
                              QHBoxLayout, QHeaderView, QLineEdit, QPushButton, QSizePolicy, QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget)
@@ -12,6 +11,7 @@ from ... import presets, scan
 from ...project import Project
 from ..common import (BadFrames, Worker, _dur, _fits_thumb, _plain_error, _solve_state, label, load_qimage, page, seg, settings)
 from ..i18n import engine_text, tr
+from ..landbrush import LandBrush, first_look
 from ..widgets import to_qimage
 from .finish import MW_NAME
 
@@ -20,9 +20,8 @@ from .finish import MW_NAME
 GOALS = [('Deep-sky', tr('Tinh vân, thiên hà, cụm sao: nhiều ảnh thô chụp cùng một vùng trời'),
           tr('Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được nhận tự động; app nhận sai '
              'thì đổi loại của nhóm đó. Dwarf 3, Seestar và ảnh TIF cũng dùng được.')),
-         (tr('Ngân Hà & Pano'), tr('Ảnh góc rộng có trời và đất, một hướng hoặc nhiều hướng ghép pano'),
-          tr('Thư mục ảnh RAW chụp Dải Ngân Hà bằng ống góc rộng. Chụp một hướng thì app stack trời và đất riêng; chụp nhiều hướng '
-             'thì app tự bật Ghép pano.')),
+         (tr('Ngân Hà'), tr('Nhiều ảnh góc rộng cùng một hướng, stack cho sạch nhiễu'),
+          tr('Thư mục ảnh chụp Dải Ngân Hà bằng ống góc rộng, tất cả cùng một hướng. App stack theo sao để giảm nhiễu.')),
          (tr('Vệt sao'), tr('Nhiều ảnh chụp liên tục, máy đứng yên một hướng'),
           tr('Thư mục ảnh RAW chụp liên tục, máy đứng yên. App nối đường đi của các ngôi sao thành vệt dài.')),
          (tr('Ảnh đã stack'), tr('Mở một ảnh (FITS, TIFF, RAW) hoặc ghép nhiều FITS'),
@@ -30,7 +29,10 @@ GOALS = [('Deep-sky', tr('Tinh vân, thiên hà, cụm sao: nhiều ảnh thô c
              'bắt đầu từ gỡ nền. Chọn nhiều FITS, khác máy hay khác đêm cũng được, thì app ghép chúng theo vị trí sao. File gốc không bị sửa.')),
          ('Timelapse', tr('Chuỗi ảnh chụp liên tục ghép thành video MP4 mượt'),
           tr('Thư mục ảnh RAW (hoặc JPG/TIF) chụp liên tục. App tự khử nhấp nháy, hỗ trợ chuyển ngày/đêm (Holy Grail), '
-             'vệt sao chổi và lia khung hình mượt ra video MP4.'))]
+             'vệt sao chổi và lia khung hình mượt ra video MP4.')),
+         ('Pano', tr('Nhiều khung khác hướng ghép thành một ảnh rộng'),
+          tr('Thư mục ảnh RAW chụp nhiều khung cạnh nhau, máy trên chân cố định và xoay dần. App ghép các khung thành một ảnh rộng.'))]
+GOAL_ORDER = (0, 1, 5, 2, 4, 3)          # as shown, three in a row; the number of a goal is its place in GOALS
 
 
 class ImportPageMixin:
@@ -54,10 +56,9 @@ class ImportPageMixin:
         gg.setHorizontalSpacing(2)
         gg.setVerticalSpacing(2)
         self.i_goal = QButtonGroup(self.i_goal_box)
-        # 2-row grid: (row, col, colspan) so all 5 labels stay wide and readable even at 1100x680
-        spans = ((0, 0, 2), (0, 2, 2), (0, 4, 2), (1, 0, 3), (1, 3, 3))
-        for i, ((name, tip, _), (rr, cc, cs)) in enumerate(zip(GOALS, spans)):
-            b = QPushButton(name.replace('&', '&&'))
+        for at, i in enumerate(GOAL_ORDER):
+            name, tip, _ = GOALS[i]
+            b = QPushButton(name)
             b.setObjectName('seg')
             b.setCheckable(True)
             b.setChecked(i == 0)
@@ -66,8 +67,8 @@ class ImportPageMixin:
             b.setMinimumHeight(30)
             b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             self.i_goal.addButton(b, i)
-            gg.addWidget(b, rr, cc, 1, cs)
-        for c in range(6):
+            gg.addWidget(b, at // 3, at % 3)
+        for c in range(3):
             gg.setColumnStretch(c, 1)
         self.i_goal.idClicked.connect(self._set_goal)
         v.addWidget(self.i_goal_box)
@@ -99,16 +100,17 @@ class ImportPageMixin:
         v.addWidget(self.i_table)
         self.i_est = label('', 'caption', wrap=True)
         v.addWidget(self.i_est)
-        self.i_pano = QCheckBox(tr('Ghép pano Dải Ngân Hà'))
-        self.i_pano.setToolTip(tr('Máy đặt trên chân cố định, xoay dần giữa các khung. App ghép trời theo vị trí sao, '
-                               'ghép đất theo giờ chụp.'))
+        self.i_pano = QCheckBox('Pano')           # never shown: the goal above sets it
         self.i_pano.toggled.connect(self._pano_toggled)
-        self.i_pano.clicked.connect(lambda on: None if on else self._apply_goal(1, pano=False))      # one direction: still a landscape
         self.i_pano.hide()
         v.addWidget(self.i_pano)
         self.i_pano_help = label('', 'caption', wrap=True)
         self.i_pano_help.hide()
         v.addWidget(self.i_pano_help)
+        self.i_land = LandBrush(self.viewer)
+        self.i_land.changed.connect(self._land_import_changed)
+        self.i_land.hide()
+        v.addWidget(self.i_land)
         self.i_trails = QCheckBox(tr('Ghép vệt sao'))
         self.i_trails.setToolTip(tr('Nhiều ảnh chụp liên tục, máy đứng yên một hướng. App nối đường đi của các ngôi sao thành vệt dài.'))
         self.i_trails.toggled.connect(self._trails_toggled)
@@ -245,8 +247,7 @@ class ImportPageMixin:
         self._galaxy = False
         self.i_preset.currentIndexChanged.connect(lambda *_: self._stacks_ui())
         g.addWidget(self.i_preset, 4, 1)
-        self.i_mw_hint = label(tr('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
-                               'Không biết tiêu cự thì để trống.'), 'caption', wrap=True)
+        self.i_mw_hint = label('', 'caption', wrap=True)
         g.addWidget(self.i_mw_hint, 5, 1)
         g.addWidget(label(tr('Lưu dự án tại:')), 6, 0)
         row = QHBoxLayout()
@@ -268,7 +269,7 @@ class ImportPageMixin:
         self._set_import_mode(self.i_mode.checkedId(), rescan=False)
         return sc
 
-    # ---------- the goal: five buttons that set the older switches (mode, pano, star trails, timelapse, kind of picture) below them
+    # ---------- the goal: six buttons that set the older switches (mode, pano, star trails, timelapse, kind of picture) below them
     def _goal(self):
         if self._opening():
             return 3
@@ -276,15 +277,15 @@ class ImportPageMixin:
             return 4
         if self._trails_import():
             return 2
-        return 1 if self._pano_import() or self._mw_import() else 0
+        return 5 if self._pano_import() else 1 if self._mw_import() else 0
 
     def _show_goal(self):
         kind = (self.scan_result or {}).get('kind')
         g = self._goal_wish if self._goal_wish is not None and self.scan_result is None else self._goal()
         self.i_goal.button(g).setChecked(True)
         tif = bool((self.scan_result or {}).get('tif'))             # star trails and panoramas are made from RAW only
-        for i in (0, 1, 2):
-            self.i_goal.button(i).setEnabled(kind != 'images' and (i == 0 or kind not in ('dwarf', 'seestar')) and not (i == 2 and tif))
+        for i in (0, 1, 2, 5):
+            self.i_goal.button(i).setEnabled(kind != 'images' and (i == 0 or kind not in ('dwarf', 'seestar')) and not (i in (2, 5) and tif))
         self.i_goal.button(4).setEnabled(kind not in ('dwarf', 'seestar'))
         self.i_help.setText(GOALS[g][2])
 
@@ -299,15 +300,15 @@ class ImportPageMixin:
             self._apply_goal(g)
         self._show_goal()
 
-    def _apply_goal(self, g, pano=None):
+    def _apply_goal(self, g):
         """on a scanned set of camera RAW (or JPG/TIF) frames"""
         if self.scan_result and self.scan_result.get('kind') == 'images':
             g = 4
-        elif g == 2 and (self.scan_result or {}).get('tif'):
+        elif g in (2, 5) and (self.scan_result or {}).get('tif'):
             g = 0
         self.i_timelapse.setChecked(g == 4)
         self.i_trails.setChecked(g == 2)
-        self.i_pano.setChecked(g == 1 and bool((self.scan_result or {}).get('pano') if pano is None else pano))
+        self.i_pano.setChecked(g == 5)
         self._stacks_ui()
         if self.i_preset.count() > 1 and g != 4:
             self.i_preset.setCurrentIndex(1 if g == 1 else 0)
@@ -363,15 +364,18 @@ class ImportPageMixin:
         self._offer_mw((opening and not many and r.get('kind') == 'linear') or (camera_set and not pano and not trails_on and not tl_on))
         mw = self._mw_import()
         self.i_mw_hint.setVisible(mw)
-        self.i_mw_hint.setText(tr('Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. '
+        self.i_mw_hint.setText(tr('Cho một ảnh góc rộng. Muốn chỉnh riêng mặt đất thì tích "Giữ tiền cảnh" rồi tô. '
                                'Không biết tiêu cự thì để trống.') if opening else
-                               tr('Cho các ảnh RAW chụp góc rộng có cả trời và đất, chụp cùng một hướng. App stack theo sao, '
-                               'tách trời và đất rồi chỉnh riêng từng phần. Nhiều hướng ghép lại thì tích Ghép pano.'))
+                               tr('Cho các ảnh chụp góc rộng, cùng một hướng. App stack theo sao. Có đất muốn giữ nét thì tích '
+                               '"Giữ tiền cảnh".'))
         if r.get('status_mw'):
             self.i_status.setText(r['status_mw' if mw else 'status'])
         self._show_goal()
-        self.i_pano.setVisible(camera_set and (pano or mw) and not r.get('tif'))
-        self.i_pano_help.setVisible(pano)
+        self.i_pano_help.setVisible(pano or mw and camera_set and bool(r.get('pano')))
+        if not pano:
+            self.i_pano_help.setText(tr('Các khung này chụp nhiều hướng. Muốn ghép chúng thành một ảnh rộng thì chọn Pano.'))
+        self.i_land.setVisible(mw)
+        self._enter_land_import()
         self.i_trails_help.setVisible(trails_on)
         self.i_tl_help.setVisible(tl_on)
         self.i_clean.setVisible(trails_on)
@@ -571,9 +575,9 @@ class ImportPageMixin:
             self.i_timelapse.blockSignals(False)
         if r.get('kind') == 'camera':
             self.i_status.setText(r['status_pano' if on else 'status'])      # dark / flat advice is for stacking only
-        self.i_pano_help.setText((tr('App thấy các khung chụp nhiều hướng bằng ống góc rộng nên đã tự bật. ')
-                                  if r.get('pano') else '') + tr('Chỉ dùng các nhóm Light. Không cần dark, flat hay toạ độ GPS.'))
         self._stacks_ui()
+        if on:
+            self.i_pano_help.setText(tr('Chỉ dùng các nhóm Light. Không cần dark, flat hay toạ độ GPS.'))
         self._update_estimate()
 
     def import_path(self, path):
@@ -962,7 +966,7 @@ class ImportPageMixin:
                 all(0 < (g.get('focal') or 0) <= scan.PANO_FOCAL for g in lights):
             self.i_preset.setCurrentIndex(1)
         wish, self._goal_wish = self._goal_wish, None
-        if kind == 'camera' and wish in (0, 1, 2, 4):
+        if kind == 'camera' and wish in (0, 1, 2, 4, 5):
             self._apply_goal(wish)
         self._look_for_mosaic(r)
         self._stacks_ui()
@@ -974,7 +978,6 @@ class ImportPageMixin:
 
     def _show_import_preview(self, r):
         """Centre view of the Import screen; kept so coming back to this step shows it again."""
-        from ... import camera
         self._import_view = None
         if r and r.get('kind') == 'linear':
             f, pv = r['file'], r.get('preview')
@@ -987,17 +990,32 @@ class ImportPageMixin:
             self._import_view = (img, tr('Ảnh đầu tiên: {p0}').format(p0=Path(first).name), None) \
                 if img is not None else (None, tr('{p0}: không có ảnh xem trước').format(p0=Path(first).name), None)
         elif first and r.get('kind') != 'dwarf':
-            jpg = camera.embedded_jpeg(first)
-            img = QImage.fromData(jpg) if jpg else None
-            turn = {3: 180, 6: 90, 8: 270}.get(camera.read_exif(first).get('orientation'))      # as the camera was held
-            if turn and img is not None and not img.isNull():
-                img = img.transformed(QTransform().rotate(turn))
+            img = first_look(first)
             self._import_view = (img, tr('Ảnh light đầu tiên: {p0} (ảnh xem trước của máy, chưa xử lý)').format(p0=Path(first).name), None) \
-                if img is not None and not img.isNull() else (None, tr('{p0}: không có ảnh xem trước nhúng').format(p0=Path(first).name), None)
+                if img is not None else (None, tr('{p0}: không có ảnh xem trước nhúng').format(p0=Path(first).name), None)
         if self._import_view:
             self._show(self._import_view[0], self._import_view[1], rgb=self._import_view[2])
         else:
             self._show(None, self._import_hint())
+        self.i_land.single = bool(r) and r.get('kind') == 'linear'
+        self.i_land.reset(self._import_view[0] if self._import_view else None)
+
+    def _enter_land_import(self):
+        """the brush is on the picture only while this page, and a project that can use it, are on screen"""
+        on = self.rail.current == 1 and self._mw_import() and not self._many() and bool(self.scan_result)
+        if on and not self.i_land.on_screen():
+            self.i_land.enter()
+        elif not on:
+            self.i_land.leave()
+
+    def _land_import_changed(self):
+        r = self.scan_result or {}
+        if self.i_land.ready() and r.get('status'):          # the reminder to paint has done its work
+            self.i_status.setText(r.get('status_mw') or r['status'])
+        if self.i_land.wanted():
+            return self._enter_land_import()
+        if self.rail.current == 1 and self._import_view:
+            self._show(self._import_view[0], self._import_view[1], rgb=self._import_view[2])
 
     def _target_changed(self, text):
         from ... import camera
@@ -1084,6 +1102,9 @@ class ImportPageMixin:
             return
         mw = self._mw_import()
         target = self.i_target.text().strip()
+        if mw and not self.i_land.ready():
+            self.i_status.setText(tr('Đã tích "Giữ tiền cảnh" nhưng chưa tô xong vùng đất. Tô lên ảnh, hoặc bỏ tích, rồi bấm lại.'))
+            return
         pix = self.i_pix.value() or None
         name = Path(dest).name
         if mw and r['kind'] == 'linear':
@@ -1153,8 +1174,12 @@ class ImportPageMixin:
                 pl[0]['params'].update({'camera': 'Seestar', 'focal': 250 if pix and pix < 2.5 else 150})
         self._galaxy_ha(pl)
         pl[-1]['params']['name'] = name
+        if mw:
+            presets.keep_land(pl, self.i_land.name())
         try:
             Project.create(dest, name, pl)
+            if mw:
+                self.i_land.save(Path(dest))
         except Exception as e:  # noqa: BLE001
             self.i_status.setText(tr('Không tạo được dự án: {e}').format(e=engine_text(str(e))))
             return

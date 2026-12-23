@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 from scipy.spatial import cKDTree
 
-from . import badframes, camera, colour, milkyway, nightscape, pano, trails
+from . import badframes, camera, colour, milkyway, nightscape, pano, sensor, trails
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .stages import _link_or_copy, _need, stage
 from .stages_camera import _files
@@ -190,6 +190,15 @@ def st_star_trails(ctx, p, art):
     turn = {3: 2, 6: -1, 8: 1}.get(ex[0].get('orientation'))        # as the camera was held
     early = turn if p.get('upright') else None
     raw_shape = shape = None
+    burnt = None
+    if p.get('as_shot'):
+        # a lamp in drifting fog is burnt in some frames only: cut to white frame by frame, as every RAW converter does. The mean of
+        # readings cut at one level for all three colours is pink
+        exe = getattr(ctx.siril, 'exe', '')
+        white, own = camera.white_level(files[0], exe), colour.maker(str(files[0]), {'camera': cam}, exe, lambda *_: None)
+        if white and own:
+            full = next((b for b in (12, 14, 16) if white < 1.25 * 2 ** b), 16)
+            burnt = ((.93 * 2 ** full - black) / np.asarray(own[0], np.float32)).astype(np.float32)
     for f in _decode(ctx, files, black, size):
         if raw_shape is None:
             raw_shape = f.shape
@@ -201,6 +210,8 @@ def st_star_trails(ctx, p, art):
         if flat is not None:
             f = f / flat
         f = f.astype(np.float32)
+        if burnt is not None:
+            f = np.minimum(f, burnt)
         if early:
             f = np.ascontiguousarray(np.rot90(f, early))
         if shape is None:
@@ -231,14 +242,24 @@ def st_star_trails(ctx, p, art):
     removed = [[files[i].name, x, y] for i, x, y in removed if sky[min(y, shape[0] - 1), min(x, shape[1] - 1)] > .5]
     if removed:
         ctx.log(f'   xoá {len(removed)} vệt máy bay, vệ tinh ở {len({r[0] for r in removed})} tấm')
+    bits = next((b for b in (12, 14, 16) if top < 1.25 * 2 ** b), 16)
+    sat = .93 * 2 ** bits - black
+    if p.get('as_shot'):                                # before the colours are shifted: the bare readings must be in their places
+        got = sensor.readings(ctx, files[0])
+        if got:
+            trail = trails.sensor_colour(trail, mean, sensor.turned(got[1], raw_shape, early), sky > .99, sat)
+            ctx.log('   màu vệt sao: lấy đúng số đo của cảm biến, bỏ phần đỏ và lam mà bước giải màu thêm vào sao nhỏ')
     if p.get('fringe'):                                 # measured where stars are still points; the lens did the same to every frame
         from . import lens
         fixed, shifts = lens.align_colours(one, sky > .9, ctx.log)
         if shifts:
             one = fixed
             mean, trail, light = (lens.apply_colours(a, shifts) for a in (mean, trail, light))
-    bits = next((b for b in (12, 14, 16) if top < 1.25 * 2 ** b), 16)
-    sat = .93 * 2 ** bits - black
+    if p.get('as_shot'):
+        return _as_shot(ctx, files, mean, trail, light, when, sky, sat, flat is None, None if early else turn,
+                        {'frames': n, 'minutes': round(minutes, 1), 'degrees': round(minutes * .25, 1), 'exposure': expo[0], 'pause': round(pause, 1),
+                         'holes': len(holes), 'removed': removed, 'first': files[0].name, 'last': files[-1].name},
+                        {**art.get('meta', {}), 'camera': cam, 'focal': focal, 'pixelsize': pix})
     wb = pano.star_white_balance(one, sky, sat, ctx.log)
     m = colour.find(str(files[0]), {'camera': cam}, getattr(ctx.siril, 'exe', ''), ctx.log)
     full = sat * float(wb.min())
@@ -289,11 +310,42 @@ def st_star_trails(ctx, p, art):
             'meta': {**art.get('meta', {}), 'camera': cam, 'focal': focal, 'pixelsize': pix}}
 
 
+def _as_shot(ctx, files, mean, trail, light, when, sky, sat, shade, turn, info, meta):
+    """New projects (AGENTS.md 0.1): the maker's colours on the stack, the dark corners of the lens taken off when there are no
+    flats, and nothing else: no colour, brightness or contrast of our own"""
+    real, *_ = colour.developer(str(files[0]), {'camera': meta['camera']}, getattr(ctx.siril, 'exe', ''), sat, ctx.log)
+    both = real(mean + trail)                           # a star is burnt together with the sky it lies on
+    mean, light = real(mean), real(light)
+    trail = np.maximum(both - mean, 0)
+    del both
+    if shade:
+        g = milkyway.lens_shade(mean.mean(2), sky)
+        ctx.log(f'   gỡ tối góc: ống kính làm góc tối nhất còn {100 / float(g.max()):.0f} % sáng so với giữa, bù đều cả ba kênh màu')
+        mean, trail, light = (a * g[..., None] for a in (mean, trail, light))
+    # 1 = a burnt pixel. The gain can lift a lamp in a corner above it: 'unit' keeps that, as a FITS above 2 is read as a 16-bit one
+    unit = max(1., float(max((mean + trail).max(), light.max())) / sat / 1.9)
+    scale = np.float32(1 / sat / unit)
+    if turn:                                            # as the camera was held, when the frames were not turned before
+        mean, trail, light, when, sky = (np.ascontiguousarray(np.rot90(a, turn)) for a in (mean, trail, light, when, sky))
+    ctx.log('   %% 96 ghi ảnh')
+    out = {'linear': ctx.work / 'trails.fits', 'trail': ctx.work / 'trail.fits', 'light': ctx.work / 'light.fits',
+           'when': ctx.work / 'when.png', 'sky_mask': ctx.work / 'sky_mask.png'}
+    for k, a in (('linear', mean + trail), ('trail', trail), ('light', light)):
+        write_fits_rgb(out[k], a * scale)
+    for k, a in (('when', when), ('sky_mask', sky)):
+        cv2.imencode('.png', (np.clip(a, 0, 1) * 65535).astype(np.uint16))[1].tofile(str(out[k]))
+    info = {**info, 'own': True, 'unit': unit}
+    (ctx.work / 'trails.json').write_text(json.dumps(info, ensure_ascii=False), encoding='utf-8')
+    return {**{k: str(v) for k, v in out.items()}, 'trails_info': info, 'meta': meta}
+
+
 def open_layers(linear, trail, light, when, sky_mask, width=None):
     a = [load_fits_rgb(f) for f in (linear, trail, light)]
     info = json.loads((Path(when).parent / 'trails.json').read_text(encoding='utf-8'))
+    if info.get('unit', 1) != 1:
+        a = [x * np.float32(info['unit']) for x in a]
     return trails.Layers(*a, nightscape.load_mask(when), nightscape.load_mask(sky_mask), width, info['frames'], info['degrees'],
-                         info.get('ground_wb', (1, 1, 1)))
+                         info.get('ground_wb', (1, 1, 1)), bool(info.get('own')))
 
 
 LAYERS = ('linear', 'trail', 'light', 'when', 'sky_mask')

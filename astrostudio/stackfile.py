@@ -120,11 +120,16 @@ def export(proj, keep_free=0):
     if real:
         hdr['ASTCOLOR'] = (True, 'camera colours already turned into sRGB')
     a = load_fits_rgb(src)
+    unit = _unit(art, stage)
+    if unit:                                                       # as the stack is: without the pedestal and the scale the app works with
+        from .mwlayers import srgb
+        from .nightscape import PEDESTAL
+        a = np.clip((a if stage == 'star_trails' else a - PEDESTAL) * np.float32(unit), 0, 1)
 
     def small(f):
         step = max(1, a.shape[1] // 1600)
         s = cv2.resize(a, (a.shape[1] // step, a.shape[0] // step), interpolation=cv2.INTER_AREA)
-        s = (np.clip(autostretch(s, plain=True), 0, 1) * 255).astype(np.uint8)
+        s = ((srgb(s) if unit else np.clip(autostretch(s, plain=True), 0, 1)) * 255).astype(np.uint8)
         ok, buf = cv2.imencode('.jpg', s[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])
         if not ok:
             raise OSError(f'cannot encode {f}')
@@ -149,6 +154,20 @@ def export(proj, keep_free=0):
     proj.data['stack_files'] = {'key': state.get('key'), 'last': files + also,
                                 'files': {**{f: s for f, s in rec.items() if Path(f).exists()}, **{f: _stamp(f) for f in files}}}
     return files
+
+
+def _unit(art, stage):
+    """see stages_milkyway.shown_as_shot; None for every other kind of picture"""
+    if stage == 'star_trails':
+        info = art.get('trails_info') or {}
+        return float(info.get('unit', 1)) if info.get('own') else None
+    if stage not in ('mw_split', 'pano_view') or not art.get('sky_info'):
+        return None
+    from .stages_milkyway import shown_as_shot
+    try:
+        return shown_as_shot(art['sky_info'])
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def _real_colours(art, stage):

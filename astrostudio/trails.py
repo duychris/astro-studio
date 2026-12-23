@@ -217,6 +217,38 @@ def star_colour(trail, top=None, keep=.35):
     return np.minimum(c * (lum / _lum(c))[..., None], np.inf if top is None else top).astype(np.float32)
 
 
+def sensor_colour(trail, mean, sites, use, top):
+    """Trails in the colour the sensor measured. Working out the two missing colours of every pixel gives small sharp stars too much
+    red and blue, and a trail is made of their brightest moments: purple trails in the middle of a picture whose stars were white
+    (Nikon D4, 2026-12-24: 1.21 and 1.26 against green, 0.94 and 1.07 on the bare sensor). The mean of the frames still holds the bare readings,
+    and a mean favours no moment: region by region the trails get the average colour of the star light in it. Differences from
+    star to star stay. No colour is assumed. sites: for R, G, B the places (row, column) in a 2 x 2 block that were really measured;
+    use: the pixels to compare; top: a burnt pixel. All in the sensor's own colours"""
+    h, w = use.shape
+    lum = _lum(trail)
+    on = use & (lum > 0) & ((mean + trail).max(-1) < .5 * top)
+    if on.sum() < 5000:
+        return trail
+    on &= lum > np.percentile(lum[on][::7], 70)
+    d, box = mean - background(mean), max(16, w // 60 // 2 * 2)
+    gh, gw = h // box, w // box
+
+    def region(a):                                                  # sums over blocks, then over a tenth of the picture
+        a = a[:gh * box, :gw * box].reshape(gh, box, gw, box).sum((1, 3), dtype=np.float64).astype(np.float32)
+        return cv2.GaussianBlur(a, (0, 0), gw / 12, borderType=cv2.BORDER_CONSTANT) + .02 * a.sum() / a.size
+    n, gain = region(on), []
+    for c in range(3):
+        at = np.zeros((h, w), bool)
+        for y, x in sites[c]:
+            at[y::2, x::2] = True
+        seen = region(np.where(at & on, d[..., c], 0)) / np.maximum(region(at & on), 1e-6)
+        gain.append(np.maximum(seen, 1e-9) / np.maximum(region(np.where(on, trail[..., c], 0)) / np.maximum(n, 1e-6), 1e-9))
+    gain = np.dstack(gain)
+    gain = np.clip(gain / gain[..., 1:2], .5, 2)
+    out = trail * cv2.resize(gain, (w, h), interpolation=cv2.INTER_LINEAR)
+    return out * (lum / np.maximum(_lum(out), 1e-9))[..., None]
+
+
 def join(trail, when, on, gap):
     """Close the notches where one exposure ends and the next begins: along the trail only, so neighbours stay apart"""
     size = int(np.clip(np.ceil(gap) + 5, 5, 41)) | 1
@@ -249,8 +281,9 @@ def join(trail, when, on, gap):
 class Layers:
     """What the sliders work on, at full size or as the small copy of the preview"""
 
-    def __init__(self, linear, trail, light, when, sky, width=None, frames=100, degrees=15., ground=(1, 1, 1)):
+    def __init__(self, linear, trail, light, when, sky, width=None, frames=100, degrees=15., ground=(1, 1, 1), own=False):
         h, w = sky.shape
+        self.own = own                                              # new projects: with every slider at 0 the picture is the stack as shot
         self.last = 1 - 1.5 / max(frames - 1, 2)                   # moment of the last frame
         self.anchor = self._anchor(np.maximum(linear - trail, 0), trail, sky)          # at full size: preview and export agree
         if width and w > width:
@@ -479,7 +512,7 @@ def develop(c, params):
     trail, when = c.swirled(p['swirl'])
     t = trail
     lum = _lum(t)[..., None]
-    t = np.maximum(lum + (t - lum) * np.float32(TINT * (1 + p['trail_sat'] * (2 if p['trail_sat'] > 0 else 1))), 0)
+    t = np.maximum(lum + (t - lum) * np.float32((1 if c.own else TINT) * (1 + p['trail_sat'] * (2 if p['trail_sat'] > 0 else 1))), 0)
     t *= lum / np.maximum(_lum(t)[..., None], 1e-9)
     g = 2.0 ** p['trail_ev']
     if p['faint'] < 1:
@@ -501,7 +534,11 @@ def develop(c, params):
         return a * np.float32(2.0 ** ev) if ev else a
     land = c.mean if not p['paint'] else c.mean + (c.light - c.mean) * np.float32(p['paint'])       # light painting is short: the mean loses it
     over, under = gains(p['sky_temp'], p['sky_tint']), gains(p['ground_temp'], p['ground_tint'])
-    x = (tuned((c.empty_sky() if p['swirl'] else c.mean) * anchor['grey'], p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(lamp_light(land * c.ground) * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
+    back = c.empty_sky() if p['swirl'] else c.mean
+    if c.own:
+        x = (tuned(back, p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(land * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
+        return nightscape.grade(mwlayers.srgb(x, 2.0 ** p['exposure']), p)
+    x = (tuned(back * anchor['grey'], p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(lamp_light(land * c.ground) * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
     x = (x * np.float32(2.0 ** p['exposure'])).astype(np.float32)
     y = mwlayers.curve_colour(x, s0)
     y += (np.minimum(mwlayers.curve(x, s0), 1) - y) * (1 - sky)     # lamps and lit fog fade to white as in a camera
@@ -510,4 +547,6 @@ def develop(c, params):
 
 def finish(layers, params):
     y = develop(layers, params)
+    if layers.own:                                                  # this file is for editing: no grain added to its shadows
+        return y
     return np.clip(y + (np.random.default_rng(1).random(y.shape, np.float32) - .5) / 255, 0, 1)      # a smooth sky shows steps in 8 bits

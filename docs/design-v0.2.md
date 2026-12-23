@@ -95,8 +95,8 @@ Không dùng weight Light/Thin cho chữ nhỏ (`typography.md › Ensuring legi
 
 ## Màn Nhập: máy ảnh trước
 
-**Từ 2026-12-23 (chờ chủ dự án duyệt):** đầu màn là bốn mục tiêu **Deep-sky | Ngân Hà & Pano | Vệt sao | Ảnh đã stack** (`GOALS` trong
-`gui/pages/importing.py`). Chúng chỉ điều khiển các công tắc cũ (Mở ảnh / Stack, Ghép pano, Ghép vệt sao, Loại ảnh), nên dự án tạo ra không đổi.
+**Từ 2026-12-24:** đầu màn là sáu mục tiêu, hai hàng: **Deep-sky | Ngân Hà | Pano** và **Vệt sao | Timelapse | Ảnh đã stack** (`GOALS`, `GOAL_ORDER` trong
+`gui/pages/importing.py`). Ngân Hà là stack một hướng, có ô "Giữ tiền cảnh"; Pano là ghép khung nhiều hướng. Chúng chỉ điều khiển các công tắc cũ (Mở ảnh / Stack, Ghép pano, Ghép vệt sao, Loại ảnh), nên dự án tạo ra không đổi.
 App tự đoán sau khi quét; mục tiêu bấm trước khi quét thì được giữ. Đoạn dưới mô tả hai chế độ nằm bên dưới.
 
 **Khung cắt** (trang Hoàn thiện): lúc kéo khung, hàng nút dưới ảnh đổi thành cỡ ảnh · tỉ lệ · Toàn ảnh · Huỷ · Áp dụng (Esc, Enter), và Áp dụng là nút

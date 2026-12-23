@@ -451,6 +451,7 @@ class FinishPageMixin(RetouchMixin):
                     b.set_edited(n for n, *_ in HUE_BANDS if not q.rows[f'{base}_{n}' if n else base].is_default())
         q.solo.setVisible(i > 0)
         prev = self.preview.prev if getattr(self, 'preview', None) else None
+        q.view.button(5).setVisible(getattr(prev, 'has_land', True))
         q.note.setVisible(REGION_VIEWS[i][1] == 'ha' and not getattr(prev, 'has_ha', True))
         for b, (name, _), (_, keys, _) in zip(q.view.buttons(), REGION_VIEWS, q.groups):
             b.setText(f'{name} •' if any(not q.rows[x].is_default() for x in keys) else name)
@@ -806,6 +807,8 @@ class FinishPageMixin(RetouchMixin):
         self._debounce.start()
 
     def undo(self):
+        if self.viewer.land is not None:
+            return self.viewer.land_undo()
         self._step_back(self._undo, self._redo)
 
     def redo(self):

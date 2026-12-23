@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.5, 2026-12-24
+
+Ảnh gốc đúng như máy chụp, cùng stack ảnh TIF và sửa lỗi Làm nét của 0.3.4 (chưa phát hành riêng).
+
+## 2026-12-24 (Claude, ảnh gốc đúng như máy chụp)
+
+- Dự án mới (Ngân Hà, pano, vệt sao, timelapse): thanh trượt ở 0 thì ảnh đúng là bản stack. Màu chỉ gồm cân trắng lúc chụp và ma trận của hãng; không dìm tối đất, không đẩy sáng,
+  không thêm tương phản. Gỡ tối góc, khử nhiễu, làm nét luôn bật và được kiểm là không đổi sáng, màu.
+- Ô "Giữ tiền cảnh": tích thì tô vùng đất bằng cọ rồi mới chạy được; không tích thì cả ảnh ghép theo sao. App không tự đoán vùng đất nữa.
+- Trang Nhập ảnh tách **Ngân Hà** (stack) và **Pano** (ghép khung) thành hai mục tiêu riêng.
+- Ảnh phong cảnh không còn cân trắng theo sao (từng làm ảnh ngả lục). Muốn đổi màu thì kéo thanh Nhiệt độ màu và Cân lục – hồng.
+- Ngân Hà từ RAW sáng đúng như tấm gốc (trước đó bộ D4 tối mất 35 %). Vệt sao hết ngả tím, đèn trong sương hết ngả hồng.
+- Pano mới bỏ ô "San nền trời". Trang Hoàn thiện của timelapse mở đúng khung đang chọn.
+
 ## 0.3.4, 2026-12-23
 
 Stack ảnh TIF và sửa lỗi dừng ở bước Làm nét (hai mục ngay bên dưới).

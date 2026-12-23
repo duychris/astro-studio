@@ -1,7 +1,7 @@
 # AGENTS.md — SkyRadar Astro Studio
 
 > Nguồn sự thật cho mọi agent (Claude, Codex, Gemini). Đổi kiến trúc hay quy trình thì sửa file này luôn.
-> Cập nhật: 2026-12-18.
+> Cập nhật: 2026-12-24.
 
 ## 0. Đây là gì
 
@@ -12,6 +12,27 @@ Người dùng cuối không cần biết các công cụ đó.
 **Chủ dự án** chụp ảnh thiên văn, quyết định sản phẩm và gu ảnh; agent lo toàn bộ kỹ thuật.
 - Trả lời bằng **tiếng Việt**, ngắn, dễ hiểu, không bắt đọc code.
 - **Tự làm mọi bước, kể cả bấm GUI.** Chỉ nhờ chủ dự án khi cần đăng nhập.
+
+## 0.1. TRIẾT LÝ APP: luật cao nhất, đọc trước khi đụng một dòng code nào về ảnh
+
+> Chủ dự án, 2026-12-23: "Stack và edit một cách đơn giản. User cần file stack sạch sẽ, cung cấp các công cụ chỉnh sửa tích hợp sẵn
+> vào slider để ra ảnh ưng ý. Tao KHÔNG YÊU CẦU mày ra ảnh mà mày cho là đẹp trước khi user can thiệp vào slider. GIỮ ĐÚNG NGUYÊN TẮC CỦA RAW."
+
+Áp cho mọi loại ảnh ở dự án mới: Dải Ngân Hà, DSO, pano, vệt sao, timelapse. Mục này trái với thẻ nhớ, chú thích trong code hay ý của agent thì
+**theo mục này**. Riêng ảnh Orion, M31 đã duyệt và dự án cũ giữ nguyên kết quả (luật 2, 3 ở mục 2).
+
+1. **Ra file stack sạch, thế thôi.** Mọi thanh trượt ở 0 thì ảnh đúng là file stack: sáng như lúc chụp, xem bằng đường sRGB chuẩn. Đẹp là việc của người dùng.
+2. **CẤM đổi màu.** RAW: cân trắng máy ghi lúc chụp và ma trận màu của hãng (`colour.maker`), không thêm gì. TIF, JPG: giữ màu có sẵn trong file.
+   Không kéo nền trời về xám, không sửa màu đèn, sương, sao, không tăng bão hoà.
+   Không cân trắng theo sao, kể cả dưới dạng ô bật tắt: chủ dự án đã bỏ ô đó (2026-12-24). Muốn đổi màu thì có thanh nhiệt độ màu và lục – hồng.
+3. **CẤM dìm tối, CẤM đẩy sáng, CẤM tự thêm tương phản.** Vùng tối là nơi stack có công nhất: không trừ mức đen, không ép bóng. Tiền cảnh không bao giờ tối hơn bản stack.
+   Độ sáng tính theo mức cháy sáng của cảm biến (`sensor.burnt_level`), không theo điểm sáng nhất trong bản stack: Siril co giãn theo điểm đó nên ảnh D4 từng tối mất 35 %.
+4. **BẮT BUỘC có, và chỉ được làm sạch:** gỡ tối góc, khử nhiễu, làm nét. Ba bước này không được làm đổi ánh sáng và màu sắc:
+   gỡ tối góc chỉ bù phần ống kính làm tối, ba kênh nhân cùng một hệ số, áp đều cả khung như hồ sơ ống kính (không chỗ nào tối đi, giữa ảnh giữ nguyên); khử nhiễu và làm nét phải giữ nguyên độ sáng và màu trung bình của từng vùng.
+5. **Vùng đất do người dùng tô, app không đoán.** Ô "Giữ tiền cảnh": tích thì phải tô vùng cần giữ rồi mới chạy; không tích thì cả ảnh ghép theo sao, không tách, không dán gì vào.
+6. **Đơn giản trước.** Đừng thêm thuật toán hay AI để đoán thay người dùng. Thiếu thứ gì để ra ảnh đẹp thì thêm thanh trượt, giá trị 0 = không đổi.
+7. **Đo rồi mới nói.** Đụng vào màu, sáng, tối thì đo với bản stack trước và sau từng bước. Hai bài kiểm `as_shot`, `as_shot_more` trong `gate/run_gate.py` canh các luật này:
+   nó đỏ thì sửa code, không sửa bài kiểm.
 
 ## 1. Đọc gì trước
 
@@ -68,19 +89,20 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `project.py` | `project.json`, cache từng bước, chạy tiếp. Khoá cache = khoá bước trước + tên bước + tham số + `version` |
 | `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `denoise`, `sharpen`, `starnet`, `flatten_bg`, `finish`, `export` |
 | `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có; ảnh TIF (đã có màu) thì đưa về tuyến tính theo hồ sơ màu rồi stack thẳng, không debayer |
-| `stages_pano.py` | Pano Milky Way: `pano_align` (RAW → căn các tấm, nặng, chạy một lần) và `pano_view` (dựng ảnh theo kiểu chiếu, độ xoay, khung cắt, cỡ; chạy lại nhanh), sau đó là `starnet`, `mw_layers`. Bước cũ `pano` và `pano_finish` chỉ còn cho dự án cũ |
-| `stages_trails.py`, `trails.py` | Vệt sao: `star_trails` (RAW chụp liên tục, máy đứng yên → lớp trời trung bình, vệt, ánh đèn, giờ của từng điểm vệt; nặng, chạy một lần) và `trails_finish` (thanh chỉnh, kiểu vệt) |
-| `stages_timelapse.py`, `timelapse.py`, `video.py` | Timelapse: `timelapse_prep` (RAW hoặc JPG/TIF → proxy tuyến tính 16-bit, mặt nạ trời, EXIF), `timelapse_finish` (deflicker, bù Holy Grail + keyframes PCHIP, vệt sao mọc dần / sao chổi, Ken Burns), `timelapse_export` (xuất MP4 H.264 qua FFmpeg, tuỳ chọn giữ chuỗi ảnh) |
+| `stages_pano.py` | Pano Milky Way: `pano_align` (RAW → căn các tấm, nặng, chạy một lần) và `pano_view` (dựng ảnh theo kiểu chiếu, độ xoay, khung cắt, cỡ; chạy lại nhanh), sau đó là `starnet`, `mw_layers`. Bước cũ `pano` và `pano_finish` chỉ còn cho dự án cũ. Dự án mới có `as_shot`: chỉ màu của hãng, không san nền, không kéo nền về xám |
+| `stages_trails.py`, `trails.py` | Vệt sao: `star_trails` (RAW chụp liên tục, máy đứng yên → lớp trời trung bình, vệt, ánh đèn, giờ của từng điểm vệt; nặng, chạy một lần) và `trails_finish` (thanh chỉnh, kiểu vệt). Dự án mới có `as_shot`: màu của hãng, gỡ tối góc bằng `milkyway.lens_shade`, vệt đúng màu cảm biến (`sensor_colour`); thanh ở 0 thì ảnh là bản stack |
+| `stages_timelapse.py`, `timelapse.py`, `video.py` | Timelapse: `timelapse_prep` (RAW hoặc JPG/TIF → proxy tuyến tính 16-bit, mặt nạ trời, EXIF), `timelapse_finish` (deflicker, bù Holy Grail + keyframes PCHIP, vệt sao mọc dần / sao chổi, Ken Burns), `timelapse_export` (xuất MP4 H.264 qua FFmpeg, tuỳ chọn giữ chuỗi ảnh). Dự án mới có `as_shot` như vệt sao |
 | `panoview.py` | Khung hình của pano: bốn kiểu chiếu, tính khung cắt, bản xem nhanh cho trang Kiểm tra khung |
 | `widesolve.py`, `panosolve.py`, `pano.py` | Phần tính của pano: định vị sao khung rất rộng không cần toạ độ; tách lượt, trục xoay, lưới phương vị / độ cao; cân sáng, đường chân trời, ghép trời theo sao và đất theo hiệu giờ chụp |
-| `stages_milkyway.py`, `milkyway.py` | Một ảnh Dải Ngân Hà có tiền cảnh: `mw_split` (tìm chân trời, định vị, cân màu) và `mw_finish` (ba kiểu ảnh; màu trời là màu nhuộm theo kiểu, không phải màu đo) |
-| `mwlayers.py` | Bước `mw_layers`, mặc định cho dự án Dải Ngân Hà mới: mọi thanh ở 0 thì ảnh chỉ qua một đường cong chung (trung tính như Sequator); thanh trượt riêng cho Ngân Hà, Ha, nền trời, sao, mặt đất. `mw_finish` (bốn kiểu ảnh) chỉ còn cho dự án cũ |
+| `stages_milkyway.py`, `milkyway.py` | Một ảnh Dải Ngân Hà có tiền cảnh: `mw_split` (tìm chân trời, định vị, cân màu) và `mw_finish` (ba kiểu ảnh; màu trời là màu nhuộm theo kiểu, không phải màu đo). Dự án mới có khoá `ground` (vùng đất người dùng tô, trống = không có đất): không đoán đất, không đổi màu hay độ sáng |
+| `mwlayers.py` | Bước `mw_layers`, mặc định cho dự án Dải Ngân Hà mới: mọi thanh ở 0 thì ảnh chỉ qua một đường cong chung (trung tính như Sequator); thanh trượt riêng cho Ngân Hà, Ha, nền trời, sao, mặt đất. `mw_finish` (bốn kiểu ảnh) chỉ còn cho dự án cũ. Có `unit` (dự án mới) thì ảnh xem bằng đường sRGB chuẩn, đúng độ sáng bản stack |
 | `nightscape.py` | Hoàn thiện ảnh phong cảnh đêm (pano): chỉnh trời và đất riêng, sát chân trời thì hai phần chịu cùng một mức để không lộ ranh |
 | `stages_wcs.py`, `wcsalign.py` | Bước `combine` với `align: wcs`: ghép stack từ mọi máy, mọi đêm theo plate solve. Chiếu lên một lưới pixel, độ sáng và màu cân theo sao, chênh lệch nền khớp trên vùng trời trống |
 | `badframes.py` | Tìm ảnh light bị đèn, vạch sáng, mảng sáng lạ; chỉ báo, người dùng chọn bỏ (`skip` của `stack_camera`) |
 | `mosaic.py` | Mosaic DSO: nhận ra các ô trời cạnh nhau (`layout` cho stack, `split` cho ảnh thô), ghép các ô (`join`, gọi từ `stages_wcs.py`) |
 | `camera.py`, `scan.py` | Đọc EXIF, nhận loại frame, quét thư mục nhập |
-| `colour.py` | Ma trận màu máy ảnh → sRGB cho mọi loại file; `camera.true_colour` và `true_sky_colour` áp nó |
+| `sensor.py` | Số đo thô của cảm biến, đọc từ một tấm RAW: màu thật của vệt sao, mức cháy sáng nằm ở đâu trong bản stack |
+| `colour.py` | Ma trận màu máy ảnh → sRGB cho mọi loại file; `camera.true_colour` và `true_sky_colour` áp nó; `maker` và `developer` cho dự án mới: cân trắng lúc chụp + ma trận của hãng, không gì khác |
 | `starless.py` | Tách sao tự viết, bước `starnet` (tên giữ từ thời StarNet2 vì dự án đã lưu có tên này) |
 | `lens.py` | Lỗi của ống kính: căn sao có bù méo, điểm nóng, lệch màu đỏ/lam, ám màu nền trời |
 | `detail.py` | Khử nhiễu, làm nét sao, làm nét tinh vân sau tách sao; không AI. Thay Cosmic Clarity. Dự án cũ: `Project.modernise` đổi bước sắp chạy lại, bước đã xong giữ nguyên |
@@ -97,6 +119,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `cleanup.py` | Dọn tệp trung gian: bước đã dọn (`cleaned` trong `project.json`) chỉ tính là xong khi bước ngay sau còn xong, xem `Project.valid` |
 | `siril.py` | Chạy siril-cli bằng tệp cấu hình riêng (`-i siril.ini`) |
 | `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là Siril dừng theo |
+| `gui/landbrush.py` | Ô "Giữ tiền cảnh" và cọ tô vùng đất, dùng ở trang Nhập ảnh và Kiểm tra khung; vùng tô lưu thành `land_*.png` trong dự án |
 | `gui/` | `app.py` (cửa sổ, menu, thanh bước, `main`), `common.py` (tiện ích, luồng nền, `BadFrames`), `pages/` (7 mixin theo trang: `project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`), `widgets.py`, `theme.py` (màu, chữ), `i18n.py` và `en.py` (tiếng Anh) |
 
 **Thêm một bước:** viết hàm có `@stage('ten')` trong `stages.py`, thêm vào mẫu ở `presets.py`, rồi vào

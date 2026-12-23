@@ -62,7 +62,7 @@ try:
         check('runs: longest first, all at the end', not n or n[:-1] == sorted(n[:-1], reverse=True), str(n[:6]))
         w.i_run.setCurrentIndex(0)
         shot('import')
-        w.i_pano.click()
+        w.i_goal.button(5).click()
         check('pano instead', not w.i_trails.isChecked() and w.i_clean.isHidden())
         w.i_trails.click()
         w.i_trails.click()

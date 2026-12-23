@@ -254,16 +254,17 @@ class LayersPreview:
     VIEWS = ('final', *mwlayers.REGIONS)
 
     def __init__(self, linear, starless, mask, info, crops=(), width=1600):
-        from .stages_milkyway import keeps_colour, load_inputs
+        from .stages_milkyway import how_shown, load_inputs
         self.crops = crops
-        self.keep_colour = keeps_colour(info)
+        self.how = how_shown(info)
         rgb, sl, m, sol, flat = load_inputs(linear, starless, mask, info)
         h, w = m.shape
         self.full_shape = rgb.shape
         self.scale = min(1.0, width / w)
         self.full = cv2.resize(rgb, (min(width, w), int(round(min(width, w) * h / w))), interpolation=cv2.INTER_AREA)
-        self._core = mwlayers.prepare(rgb, sl, m, sol, flat, work=width)
+        self._core = mwlayers.prepare(rgb, sl, m, sol, flat, work=width, own=bool(self.how['unit']))
         self.has_ha = self._core['has_ha']
+        self.has_land = bool(m.min() < .5)
         self.last_ms = 0
 
     ensure_ref = staticmethod(lambda: None)
@@ -273,7 +274,7 @@ class LayersPreview:
 
     def render(self, params, view='final'):
         t0 = time.time()
-        y = self._crop(mwlayers.develop(self._core, {**params, 'keep_colour': self.keep_colour}, view=view))
+        y = self._crop(mwlayers.develop(self._core, {**params, **self.how}, view=view))
         self.last_ms = int((time.time() - t0) * 1000)
         return y, y
 
@@ -377,7 +378,7 @@ class TimelapsePreview:
             # frame again (a slider moved) starts from the same trail, and the next frame goes on from it
             t = self._trail
             if t is None or self._trail_key != tkey or t.frame_idx >= idx or (mode == 'comet' and t.frame_idx < idx - 1 - tkey[1]):
-                t = timelapse.TrailState(mode, tkey[1], tkey[2])
+                t = timelapse.TrailState(mode, tkey[1], tkey[2], self.info.get('own'))
                 t.frame_idx = max(0, idx - tkey[1]) - 1 if mode == 'comet' else -1
                 self._trail, self._trail_key = t, tkey
             for j in range(t.frame_idx + 1, idx):

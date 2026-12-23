@@ -440,6 +440,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
                 self.tl_slider.setValue(n // 2)
             self.tl_slider.blockSignals(False)
             self._tl_sync_rows()
+            self._request_preview()                     # the first request was sent before the slider had its frames
         cur = self._tl_frame()
         kfs = timelapse.clean_keyframes(self.ui_vals.get('keyframes'))
         kf_frames = [kf['frame'] for kf in kfs]
@@ -678,6 +679,10 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.stack.setMinimumWidth(440 if i == 1 else 300)
         self.stack.setCurrentIndex(i)
         QTimer.singleShot(0, self._fit_panel)
+        if i != 1:
+            self.i_land.leave()
+        if i != 2:
+            self.q_land.leave()
         if i != 5:
             self.end_crop(False)
             self.end_dust(False)
@@ -823,6 +828,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
                 self._show(v[0], v[1], rgb=v[2])
             else:
                 self._show(None, self._import_hint())
+            self._enter_land_import()
         elif i == 2:
             self._fill_qc()
         elif i == 3:
@@ -840,8 +846,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         if isinstance(img, QImage) or img is None:
             self.viewer.empty_text = caption if img is None else self.viewer.empty_text
             self.viewer.set_images(img, before, keep_view=False)
-        self.v_caption.setText(caption)
-        self.v_caption.setToolTip(caption)
+        self._caption(caption)
         if not hist:
             self.hist.set_image(None)
         elif rgb is not None:
@@ -851,6 +856,10 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         else:
             self.hist.set_image(None)
         self._sync_view_bars()
+
+    def _caption(self, text):
+        self.v_caption.setText(text)
+        self.v_caption.setToolTip(text)
 
     def _stage_dir(self, name):
         if not self.proj:

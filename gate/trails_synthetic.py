@@ -64,9 +64,9 @@ def scene(pause=.02, seed=1):
     return frames, truth
 
 
-def stack(tmp, frames, pause=0, clean=True, orient=1):
+def stack(tmp, frames, pause=0, clean=True, orient=1, step='star_trails', **more):
     """-> what the stage hands on, and its log"""
-    old = stages_trails._decode, camera.read_exif, camera.raw_black, stages_trails.colour.find
+    old = stages_trails._decode, camera.read_exif, camera.raw_black, stages_trails.colour.find, stages_trails.sensor.readings
     files = [Path(tmp) / f'DSC_{i:04d}.nef' for i in range(len(frames))]
     for f in files:
         f.write_bytes(b'x' * 1000)
@@ -74,6 +74,7 @@ def stack(tmp, frames, pause=0, clean=True, orient=1):
     stages_trails._decode = lambda ctx, fs, black, size: (frames[int(f.stem[4:])].copy() for f in fs)
     camera.raw_black = lambda f: BLACK
     stages_trails.colour.find = lambda *_: None
+    stages_trails.sensor.readings = lambda *_: None                               # these frames never lay on a sensor
 
     def exif(f):
         s = int(int(Path(f).stem[4:]) * (30 + pause))
@@ -83,9 +84,9 @@ def stack(tmp, frames, pause=0, clean=True, orient=1):
     work.mkdir()
     try:
         ctx = SimpleNamespace(work=work, log=lines.append, siril=SimpleNamespace(exe=''))
-        out = stages.REGISTRY['star_trails'](ctx, {'lights': [str(f) for f in reversed(files)], 'clean': clean}, {})
+        out = stages.REGISTRY[step](ctx, {'lights': [str(f) for f in reversed(files)], 'clean': clean, **more}, {})
     finally:
-        stages_trails._decode, camera.read_exif, camera.raw_black, stages_trails.colour.find = old
+        stages_trails._decode, camera.read_exif, camera.raw_black, stages_trails.colour.find, stages_trails.sensor.readings = old
     return out, lines
 
 

@@ -308,6 +308,8 @@ def st_stack_camera(ctx, p, art):
 
     def land_outline(d, seq, land_file):
         """-> True where there is land, in the row order of the files; None when no line was found"""
+        if p.get('guess_land') is False:         # new projects: the user paints the land, the app does not look for it
+            return None
         from scipy.spatial import cKDTree
 
         from . import milkyway
@@ -392,6 +394,8 @@ def st_stack_camera(ctx, p, art):
         with ThreadPoolExecutor(3) as pool:
             lists = list(pool.map(lambda f: lens.find_stars(fits.getdata(f), land), frames))
         t = [times[f] for f in files]
+        if p.get('guess_land') is False:
+            lists = lens.moving_only(lists, t, ctx.log)
         h, w = fits.getheader(frames[0])['NAXIS2'], fits.getheader(frames[0])['NAXIS1']
         if sky:
             ref_stars, t_ref, known = sky['stars'], sky['t'], sky['known']

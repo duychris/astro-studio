@@ -120,8 +120,9 @@ def _saturation(p, key, C, L, keep=None):
     return k if keep is None else np.where(k > 0, k * keep, k)                   # taking colour away needs no guard
 
 
-def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work=WORK):
-    """Linear picture, the same without stars, sky mask, plate solution or None -> the maps no slider changes."""
+def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work=WORK, own=False):
+    """Linear picture, the same without stars, sky mask, plate solution or None -> the maps no slider changes.
+    own: the mask is what the user painted, taken as it is; no trees or skyline are looked for."""
     fh, fw = mask.shape
     W = min(work, fw)
     H = int(round(W * fh / fw))
@@ -130,14 +131,17 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     a, sl = a - PEDESTAL, sl - PEDESTAL
     if (m > .99).sum() < 2000:
         raise RuntimeError('không thấy phần trời nào đủ rộng trong ảnh')
-    line, tree = m, trees(sl, m, u)[0]
+    line, tree = m, np.zeros_like(m) if own else trees(sl, m, u)[0]
     m = m * (1 - tree)
     if (m > .99).sum() < 2000:
         raise RuntimeError('không thấy phần trời nào đủ rộng trong ảnh')
     raw = np.maximum(sl.mean(2), 1e-6).astype(np.float32)
     s0 = float(np.median(raw[m > .99]))
-    S = _snug(m, np.log(np.maximum(_g(raw, u) / s0, .02)), max(3, int(36 * u)))
-    S = _share(raw, line, S, tree, u)
+    if own and m.min() > .99:
+        S = np.ones_like(m)                                                       # no land kept: all of it is sky
+    else:
+        S = _snug(m, np.log(np.maximum(_g(raw, u) / s0, .02)), max(3, int(36 * u)))
+        S = _share(raw, line, S, tree, u)
     sky = S > .99
     if sky.sum() < 2000:
         raise RuntimeError('không thấy phần trời nào đủ rộng trong ảnh')
@@ -160,7 +164,7 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     around = np.maximum(_gm(raw, away, 170 * u), .2 * s0)                         # the sky the band lies on
     D = np.maximum(_gm(raw, S, 2.5 * u), .05 * s0)
     band = near * _sm(_gm(raw, S, 45 * u) / around, .97, 1.14)                    # one piece, with the lanes inside it
-    if sol is not None and 'lat' in sol:
+    if sol is not None and ('lat' in sol or own):
         band = np.maximum(band, .75 * near)          # a panorama shows the whole arch: its faint stretches belong to it too
     alone = _gm(raw, S * (1 - band) + .02 * S, 60 * u)
 
@@ -242,6 +246,13 @@ def curve(x, s0, white=WHITE):
     return np.arcsinh(np.maximum(x, 0) * (SOFT / s0)) / np.arcsinh(SOFT * white)
 
 
+def srgb(x, unit=1.):
+    """linear light -> screen, the sRGB standard on every channel: colours, shadows and lights are shown as they are in the
+    file, nothing pressed down or brought out. unit: see shown_as_shot"""
+    x = np.clip(x * np.float32(unit), 0, 1)
+    return np.where(x <= .0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055).astype(np.float32)
+
+
 def curve_colour(x, s0, white=WHITE):
     """curve() on the brightness only: the three channels keep their proportions. curve() pulls each one towards grey by
     itself, which costs 20 to 30 % of the colour. What would leave the range fades to white, in its own hue"""
@@ -294,8 +305,9 @@ def develop(c, params, full=None, view='final'):
     sky = sky + st
     land = a if addL is None else a + addL
     land = land if GL is None else land * GL
+    x = (sky * S + land * (1 - S)) * 2. ** p['exposure']
     draw = curve_colour if p.get('keep_colour') else curve
-    y = draw((sky * S + land * (1 - S)) * 2. ** p['exposure'], c['s0'], c['white']).astype(np.float32)
+    y = srgb(x, p['unit']) if p.get('unit') else draw(x, c['s0'], c['white']).astype(np.float32)
     y = nightscape.grade(np.minimum(y, 1), p)
     if view in REGIONS:
         w = {'mw': c['band'], 'ha': np.clip(c['ha'] / (.12 * c['s0']), 0, 1), 'sky': bg, 'land': 1 - c['S'],
@@ -305,6 +317,8 @@ def develop(c, params, full=None, view='final'):
 
 
 def finish(rgb, starless, mask, sol, params, log=lambda *_: None, flat=False):
-    y = develop(prepare(rgb, starless, mask, sol, flat, log), params, (rgb, starless))
+    y = develop(prepare(rgb, starless, mask, sol, flat, log, own=bool(params.get('unit'))), params, (rgb, starless))
+    if params.get('unit'):                       # this file is for editing: no grain added to its shadows
+        return y
     # a smooth sky shows steps in an 8-bit JPEG: half a level of noise hides them
     return np.clip(y + (np.random.default_rng(1).random(y.shape, np.float32) - .5) / 255, 0, 1)
