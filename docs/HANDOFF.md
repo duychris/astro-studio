@@ -2,6 +2,17 @@
 
 Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Lỗi Làm nét người dùng báo ở ảnh Dải Ngân Hà có tiền cảnh (Claude, 2026-12-23, nhánh `fix/lam-net-mat-dat` từ `main` 0.3.3, CHƯA push, chưa gộp, chưa phát hành)
+
+- Người dùng gửi ảnh chụp: bước Làm nét dừng, OpenCV báo `ksize.width > 0`. Không có ảnh gốc hay dự án của họ.
+- Nguyên nhân: `detail.star_shape()` đo cỡ sao theo từng ô. Ở ô có mặt đất, đá sáng và đèn bị nhận là sao: nửa sao nửa đá thì không mẫu nào được giữ; mảng đen phẳng thì
+  mẫu đo là NaN. Cả hai cho cỡ sao 0. Chưa biết ảnh của người dùng rơi vào kiểu nào.
+- Đã sửa: ô không đo được thì dùng cỡ sao của cả ảnh; cả ảnh cũng không đo được thì để nguyên ô đó. Không tăng `version`.
+- VERIFIED: `run_parallel.py` 296/296, M31 và Orion lệch 0; `i18n_check.py` đạt; bốn mục `sharpen_land` hỏng trên mã 0.3.3 và đạt trên mã mới; một mảnh ảnh D600 thật (2000×2000, sát chân trời) ra giống từng bit; tách sao chạy tiếp được sau đó.
+- Chưa thử: ảnh gốc của người dùng, cửa sổ app thật.
+- Thấy thêm, chưa sửa: ô toàn đất có khi vẫn đo ra "sao" rộng 9 tới 18 điểm ảnh (sao thật khoảng 2,8), nên mặt đất bị làm nét bằng cỡ sai. Muốn sửa thì cho `st_sharpen` dùng `sky_mask`;
+  ảnh sẽ đổi nên phải tăng `version` hoặc thêm tham số chỉ bật cho dự án mới.
+
 ## Bản 0.3.3: ĐÃ PHÁT HÀNH (Claude, 2026-12-23, nhánh `feat/cap-nhat`, đã gộp vào `main` theo lời chủ dự án)
 
 - Gồm: timelapse, app tự báo và cài bản mới, sửa mây sáng sát đồi, FFmpeg kèm bộ cài. Bộ cài 242 MB dựng từ `4adb592`, SHA-256 `a2e1418b…1ea1`.

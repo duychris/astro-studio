@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 (Claude, sửa lỗi Làm nét người dùng báo ở 0.3.3)
+
+- Ảnh Dải Ngân Hà có tiền cảnh không còn dừng ở bước Làm nét với lỗi OpenCV `ksize.width > 0`. App đo cỡ sao theo từng ô; ô có đá sáng, đèn hoặc bóng đen có thể đo ra 0. Ô đó nay dùng cỡ sao đo trên cả ảnh; cả ảnh cũng không đo được thì giữ nguyên phần đó.
+- Ảnh nào trước đây chạy được thì kết quả không đổi, nên không tăng `version` và dự án cũ không phải chạy lại.
+- `gate/run_gate.py` thêm bốn mục `sharpen_land`.
+
 ## 0.3.3, 2026-12-23
 
 Timelapse, tự báo và cài bản mới, sửa mây sáng sát đồi (ba mục ngay bên dưới).
