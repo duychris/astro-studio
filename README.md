@@ -64,7 +64,7 @@ tham chiếu được dùng lại.
 
 ## Kiểm trước khi commit
 
-`& $py -s gate/run_gate.py` dựng lại M31 và Orion đã duyệt rồi so từng pixel. Chi tiết: [gate/README.md](gate/README.md).
+Có sửa engine thì chạy `& $py -s gate/run_gate.py`: dựng lại M31 và Orion đã duyệt rồi so từng pixel. Chỉ sửa giao diện thì chạy các bài `gui_*.py` liên quan, xem [AGENTS.md](AGENTS.md) mục 3. Chi tiết: [gate/README.md](gate/README.md).
 
 ## Giấy phép
 
