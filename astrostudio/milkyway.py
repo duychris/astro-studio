@@ -76,7 +76,7 @@ def _gm(x, k, s):
 COLS = 800
 
 
-def skyline(rgb, xy, starless_sky=.12, floor=None, ceil=None):
+def skyline(rgb, xy, starless_sky=.12, floor=None, ceil=None, cloud=False):
     """The line between sky and land in one linear picture. xy: stars as fractions of width and height.
     -> row (0 = top, 1 = bottom) for each of COLS columns, and how clear the edge is there (0-1 or more).
 
@@ -84,7 +84,8 @@ def skyline(rgb, xy, starless_sky=.12, floor=None, ceil=None):
     haze hides the edge the line runs level between the clear parts. The weights are the best of 16 sets tried on ten
     crops of two panoramas with known masks. starless_sky: cost of sky with no stars in it; higher where the stars are
     sure (moving points, a fixed tripod) and lit cloud below a ridge must not pass for sky. floor: for each of COLS columns
-    the lowest row (0-1) the line may take, from star_floor(); ceil: the highest."""
+    the lowest row (0-1) the line may take, from star_floor(); ceil: the highest. cloud: lit cloud in the sky right above
+    dark land is sky (new projects)."""
     h, w = rgb.shape[:2]
     H = int(round(h * COLS / w))
     a = cv2.resize(rgb, (COLS, H), interpolation=cv2.INTER_AREA)
@@ -111,7 +112,10 @@ def skyline(rgb, xy, starless_sky=.12, floor=None, ceil=None):
     dark = np.clip((np.maximum.accumulate(_g(L, COLS * .015), 0) - L - .25) / .45, 0, 1)
     cost += np.cumsum(dark, 0) / k * .5
     low = np.where(np.cumsum(star[::-1], 0)[::-1] > .5, 0, 1)                       # below the last stars
-    cost += np.cumsum(np.clip(cv2.blur(b * (e < b), (COLS // 20, 1)) - .05, 0, .3) * low, 0) * 5
+    lit = np.clip(cv2.blur(b * (e < b), (COLS // 20, 1)) - .05, 0, .3) * low
+    if cloud:
+        lit = lit * (1 - _cloud_in_sky(L, low))
+    cost += np.cumsum(lit, 0) * 5
     edge = -6 * np.clip(e / n, 0, 1.3)
     if floor is not None:                       # no line far below the last stars: lit cloud and far hills are not sky
         cost = cost + np.where(rows > np.asarray(floor)[None] * H, 60., 0.)
@@ -127,6 +131,26 @@ def skyline(rgb, xy, starless_sky=.12, floor=None, ceil=None):
         p = seam(cost - empty * (~sure)[None] + edge + np.where(sure, 0., .15) * np.abs(rows - lev[None]) / k * 3, 4, .35)
         c = cv2.dilate(e, tall)[p, cols] / n
     return (_fill_notches(p, H) + .5) / H, c
+
+
+def _cloud_in_sky(L, low):
+    """0-1 for each point: getting brighter downwards here is cloud in the sky, not fog or lamps under a ridge. No land has
+    been passed yet (it is no darker than the sky at the last stars of the column), and far darker land comes further down.
+    L: log brightness, low: 1 below the last stars."""
+    H, W = L.shape
+    s = cv2.blur(L, (W // 40 | 1, 5))
+    last = np.clip(H - 1 - low.sum(0).astype(int), 0, H - 1)
+    d = max(3, int(.10 * H))
+    sky = np.array([np.median(s[max(0, y - d):y + 1, x]) for x, y in enumerate(last)], np.float32)
+    sky = cv2.medianBlur(sky[None], 5)[0]
+    seen = np.maximum.accumulate(np.where(low > 0, sky[None] - s, 0), 0)         # the darkest passed so far
+    g = max(4, int(.12 * H))
+    pad = np.pad(s, ((0, g), (0, 0)), mode='edge')
+    below = cv2.blur(pad, (1, g), anchor=(0, 0), borderType=cv2.BORDER_REPLICATE)[3:H + 3]       # mean of the next g rows
+    drop = np.roll(s, 3, 0) - below
+    drop[:3] = 0
+    ahead = np.maximum.accumulate((drop * low)[::-1], 0)[::-1]
+    return _sm(ahead, .9, 1.6) * (1 - _sm(seen, .15, .4))
 
 
 def star_floor(xy, w, h, slack=.08, upper=False):

@@ -4,7 +4,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 repo=str(Path(__file__).resolve().parent.parent)
 T="import tempfile;from pathlib import Path\nwith tempfile.TemporaryDirectory(prefix='gate_',ignore_cleanup_errors=True) as d: "
-parts={n:f'G.{n}()' for n in ('rules','flatten','milkyway_scene','camera_colours')}
+parts={n:f'G.{n}()' for n in ('rules','flatten','milkyway_scene','cloud_over_hill','camera_colours')}
 parts|={n:T+f'G.{n}(Path(d))' for n in ('wide_files','stack_files','star_trails','own_stars','noise_and_detail','sliders','camera_landscape','milkyway_split')}
 parts|={m:f'__import__("{m}").run(G.check)' for m in ('robust_synthetic','camera_synthetic','round3_synthetic','speed_synthetic')}
 parts|={'m31':T+"G.chain(Path(d),'m31_fast','M31_16bit.tif',0)",'orion':T+"G.chain(Path(d),'orion','Orion_16bit.tif',2)"}

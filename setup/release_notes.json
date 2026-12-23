@@ -1,9 +1,11 @@
 {
  "version": "0.3.3",
  "vi": [
-  "App tự báo khi có bản mới, tải và cài ngay trong app. Tắt được trong menu Trợ giúp."
+  "App tự báo khi có bản mới, tải và cài ngay trong app. Tắt được trong menu Trợ giúp.",
+  "Ảnh Dải Ngân Hà: mây sáng nằm sát đồi không còn bị nhận nhầm là đất. Áp dụng cho dự án tạo mới."
  ],
  "en": [
-  "The app tells you about new versions, then downloads and installs them itself. You can turn this off in the Help menu."
+  "The app tells you about new versions, then downloads and installs them itself. You can turn this off in the Help menu.",
+  "Milky Way photos: bright cloud right above a hill is no longer taken for ground. Applies to new projects."
  ]
 }

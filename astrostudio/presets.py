@@ -122,7 +122,7 @@ def template(kind, **kw):
             # no edge depth: the land hidden for the star alignment and lit cloud fool it; the land stack fills the land
             tail = copy.deepcopy(MW_TAIL)
             # burnt lamps white, not pink; no flats: vignetting and light pollution divided out before the look
-            tail[0]['params'] = {'lamps': True, 'fringe': True, 'whole': True, 'colour': str(kw['lights'][0]), **({'even': True} if sp.get('flats') else {'flatten': True})}
+            tail[0]['params'] = {'lamps': True, 'fringe': True, 'whole': True, 'cloud': True, 'colour': str(kw['lights'][0]), **({'even': True} if sp.get('flats') else {'flatten': True})}
             return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE, edge_depth=False, dark_land=True)}] + tail
         sp['check_frames'] = True                # names frames with a lamp or a lit band in them; changes no pixel
         if kw.get('skip'):
@@ -149,7 +149,7 @@ def template(kind, **kw):
         load = {'linear': kw['linear'], 'meta': kw.get('meta', {}), **_orient([kw['linear']])}
     if kind == 'milkyway':
         tail = copy.deepcopy(MW_TAIL)
-        tail[0]['params'] = {'colour': True, 'fringe': True, 'even': True, 'whole': True}
+        tail[0]['params'] = {'colour': True, 'fringe': True, 'even': True, 'whole': True, 'cloud': True}
         return [{'stage': 'load', 'params': load}] + tail
     if kind == 'stacks':
         comb = dict(COMBINE)

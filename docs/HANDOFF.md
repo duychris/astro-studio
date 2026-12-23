@@ -14,9 +14,17 @@ Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái 
 - VERIFIED trọn vòng với app thật trên máy chủ dự án (thư mục, khoá và máy chủ thử riêng): 0.3.2 tìm thấy, tải, tự đóng, cài 0.3.3 rồi mở lại đúng dự án, hết khoảng 2 phút lúc máy đang bận.
 - Trang tải và README đã thêm: app hỏi bản mới khi mở, không gửi thông tin nào. Trang chỉ đổi khi phát hành.
 - CHỐT (chủ dự án, 2026-12-23): "Merge đợi timelapse build xong thì phát hành 1 thể". Không ra 0.3.3 riêng; đợi `feat/timelapse` commit xong, gộp vào nhánh này, chạy đủ gate rồi phát hành một bản.
+- Đã gộp `fix/may-sang-chan-troi` (chủ dự án: "Gộp luôn"). VERIFIED sau khi gộp: 184/184 ở `rules`, `milkyway_scene`, `cloud_over_hill`, `milkyway_split`, `star_trails`, `camera_landscape`, `wide_files`; `i18n_check` đạt. Đủ gate (M31, Orion) chạy một lần sau khi có timelapse.
 - PENDING: gộp timelapse; tạo khoá ký (`KEY` trong `updates.py` đang là 0 nên app chưa nhận bản nào); thêm timelapse vào `setup/release_notes.json`; tăng lên 0.3.3, dựng và phát hành. `publish` chưa chạy lần nào.
 - Người đang dùng 0.3.2 phải tự tải 0.3.3 một lần, vì bản đó chưa biết tự hỏi.
 - `feat/timelapse` cũng sửa `gui/app.py`, `en.py`, `theme.py`, `run_gate.py`: ghép thì giữ cả hai bên.
+
+## Mây sáng sát đồi bị nhận thành đất (Claude, 2026-12-23, nhánh `fix/may-sang-chan-troi`, từ d6c2ca0)
+
+- Nguyên nhân: `milkyway.skyline` phạt mọi chỗ sáng dần xuống dưới vùng có sao, để không lấy sương hay đèn dưới núi làm trời. Mây sáng che hết sao cũng bị phạt, nên đường nhảy lên mép trên của mây.
+- Sửa: `_cloud_in_sky` bỏ mức phạt khi chưa đi qua phần nào tối hơn trời và bên dưới còn đất tối hơn hẳn. Tham số `cloud` mặc định tắt, `presets.py` bật cho dự án mới, nên không tăng `version`.
+- VERIFIED: sáu tấm D600 CHI_7028-7033, năm tấm bị lỗi nay bám đúng đồi, tấm còn lại không đổi. Đường không đổi trên stack D4 (kể cả `land_line`), 129NC, D600 đã ghép, ba pano và 15 mảnh cắt của chúng. `run_parallel.py`: 219/219, M31 và Orion lệch 0. Chạy thật `mw_split` trên CHI_7028: mặt nạ và ảnh đúng.
+- PENDING: `star_trails`, timelapse và bước giấu đất khi căn sao (`stages_camera`) gọi cùng hàm nhưng chưa bật `cloud`. Đã gộp vào `feat/cap-nhat` theo lời chủ dự án ("Gộp luôn"), chưa push, chưa vào bộ cài.
 
 ## Trang studio.skyradar.vn: ảnh và nội dung theo 0.3.2 (Claude, 2026-12-23, nhánh `feat/portal`)
 
@@ -24,7 +32,7 @@ Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái 
 - Ảnh trưng bày dựng lại bằng bản 0.3.2 đã cài. Ảnh Orion Sony A7 giữ nguyên vì chủ dự án vừa làm mới.
 - Tên tệp ảnh mới (`*-d4`, `*-a7`, `*-032`) để không dính bộ nhớ đệm 1 ngày của `/img/*`.
 - Hai pano Tà Xùa, Mù Cang Chải gỡ khỏi trang: RAW không còn trên máy nên chưa dựng lại được.
-- LỖI APP CHƯA SỬA: ảnh Dải Ngân Hà có mây sáng nằm ngay trên đồi (Nikon D600, 20 mm, chụp có đế theo sao): `milkyway.skyline` cho mây là đất,
+- LỖI APP, ĐÃ SỬA cho dự án mới (mục "Mây sáng sát đồi" ở trên): ảnh Dải Ngân Hà có mây sáng nằm ngay trên đồi (Nikon D600, 20 mm, chụp có đế theo sao): `milkyway.skyline` cho mây là đất,
   đường chân trời vọt lên, ảnh ra có vệt xanh lục đứng trên đồi. Ba tấm RAW thử đều bị. Trang Hoàn thiện chỉ xem được đường chân trời, chưa kéo sửa được.
 - Cùng bộ đó, stack nhiều tấm chụp có đế theo sao thì cây và lều bị nhoè (nhật ký: "không tách được đất trước khi căn sao"). Chưa kiểm giao diện có báo cho người dùng không.
 

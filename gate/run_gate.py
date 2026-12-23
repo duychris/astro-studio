@@ -342,6 +342,33 @@ def flatten():
     check('flatten_bg: nebulae stay', kept > 0.8, f'{kept * 100:.0f} % of the light left')
 
 
+def cloud_over_hill():
+    """The skyline under lit cloud: cloud with no stars right above a dark hill is sky, fog behind a ridge is not."""
+    from astrostudio import milkyway as M
+    rng = np.random.default_rng(7)
+    w, h = 800, 1200
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    hill = 800 + 25 * np.sin(x[0] / 130)
+
+    def scene(lit, extra):
+        a = .012 + .004 * y / h + lit
+        a = np.where(y > hill, .0010, a) + extra
+        a = cv2.GaussianBlur(a.astype(np.float32), (0, 0), 1) + rng.normal(0, .0002, (h, w))
+        return np.repeat(a[..., None], 3, 2).astype(np.float32)
+    across = np.exp(-((x - 400) / 110) ** 4)
+    pt = rng.random((420, 2)) * [w, h]
+    pt = pt[pt[:, 1] < np.where(np.abs(pt[:, 0] - 400) < 130, 690, hill[pt[:, 0].astype(int)] - 15)]
+    cloud = scene(.014 * across * M._sm(y, 712, 730), 0)
+    fog = scene(0, np.where(y > hill + 60, .014 * M._sm(y, hill + 60, hill + 75) * (1 - M._sm(y, hill + 150, hill + 165)), 0))
+    err = {}
+    for name, a in (('cloud', cloud), ('fog', fog)):
+        for new in (False, True):
+            row, _ = M.skyline(a, pt / [w, h], cloud=new)
+            err[name, new] = float(np.percentile(np.abs(row * h - hill), 99))
+    check('milky way: lit cloud right above a hill is sky', err['cloud', True] < 8 < err['cloud', False], err)
+    check('milky way: fog under a ridge is still land', err['fog', True] < 8 and err['fog', False] < 8, err)
+
+
 def milkyway_scene():
     """One picture of the Milky Way with land: a made-up scene with a ridge, a tree and a band whose places are known."""
     from astrostudio import milkyway as M
@@ -540,7 +567,7 @@ def milkyway_split(tmp):
     imageio.write_fits_rgb(tmp / 'mw.fits', np.clip(a, 0, 1))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     params = next(s['params'] for s in pl if s['stage'] == 'mw_split')
-    check('camera RAW without flats: lamps and flatten are on', params == {'lamps': True, 'flatten': True, 'fringe': True, 'whole': True, 'colour': 'a.NEF'}, params)
+    check('camera RAW without flats: lamps and flatten are on', params == {'lamps': True, 'flatten': True, 'fringe': True, 'whole': True, 'cloud': True, 'colour': 'a.NEF'}, params)
     ctx = stages.Context(root=tmp, work=tmp, tools={}, siril=None, log=lambda *_: None)
     f = str(tmp / 'mw.fits')
     solve, SM.solve_frame = SM.solve_frame, lambda *_: None                  # made-up stars match no catalogue: skip the search
@@ -836,6 +863,7 @@ if __name__ == '__main__':
         __import__(m).run(check)
     flatten()
     milkyway_scene()
+    cloud_over_hill()
     camera_colours()
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         wide_files(Path(d))
