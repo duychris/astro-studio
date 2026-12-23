@@ -139,6 +139,8 @@ for name, _r, _m, _o, _n, goal in CASES:
     x, y = a[name], b[name]
     if any(s['stage'] == 'mw_split' for s in x['pipeline'] or []):
         presets.keep_land(x['pipeline'], '')
+        if x['pipeline'][0]['stage'] == 'stack_camera':          # 2026-12-24: the stack keeps the light of the sensor
+            x['pipeline'][0]['params']['as_shot'] = True
     first = (x['pipeline'] or [{'stage': ''}])[0]
     if first['stage'] in ('star_trails', 'timelapse_prep'):     # 2026-12-24: the maker's colours, nothing evened out
         first['params'].pop('even', None)

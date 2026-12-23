@@ -2,6 +2,7 @@
  "version": "0.3.5",
  "vi": [
   "Dải Ngân Hà, pano, vệt sao và timelapse giữ đúng màu và độ sáng của máy ảnh. Chưa kéo thanh trượt thì ảnh chính là bản stack: đất không bị tối đi, trời không bị đổi màu. Áp dụng cho dự án tạo mới, dự án cũ giữ nguyên kết quả.",
+  "Ngân Hà chụp RAW: vùng tối không còn ngả tím trên các máy như Nikon Z6, Sony, Canon; đèn trong sương hết ngả hồng; góc ảnh hết tối kể cả khi nửa dưới là đất.",
   "Ô Giữ tiền cảnh: bạn tô vùng đất cần giữ nét, app không tự đoán đất nữa.",
   "Ngân Hà và Pano là hai mục riêng ở trang Nhập ảnh.",
   "Stack được ảnh TIF: thả thư mục ảnh TIF xuất từ Lightroom hay điện thoại, app căn sao rồi stack. Cần ít nhất 3 ảnh; vệt sao và ghép pano vẫn cần ảnh RAW.",
@@ -9,6 +10,7 @@
  ],
  "en": [
   "Milky Way photos, panoramas, star trails and timelapses keep the colors and brightness of the camera. With every slider at zero the picture is the stack itself: the land is not darkened and the sky is not recolored. This applies to new projects; older ones keep their results.",
+  "Milky Way from RAW: dark areas no longer turn purple on cameras such as the Nikon Z6, Sony and Canon, lamps in fog no longer turn pink, and dark corners are removed even with land in the lower half.",
   "Keep the foreground: paint the land that should stay sharp. The app no longer guesses where it is.",
   "Milky Way and Panorama are separate choices on the Import page.",
   "TIF frames can be stacked: pick a folder of TIF files from Lightroom or a phone; the app aligns them on the stars and stacks them. At least 3 frames; star trails and panoramas still need RAW files.",

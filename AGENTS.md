@@ -26,12 +26,14 @@ Người dùng cuối không cần biết các công cụ đó.
    Không kéo nền trời về xám, không sửa màu đèn, sương, sao, không tăng bão hoà.
    Không cân trắng theo sao, kể cả dưới dạng ô bật tắt: chủ dự án đã bỏ ô đó (2026-12-24). Muốn đổi màu thì có thanh nhiệt độ màu và lục – hồng.
 3. **CẤM dìm tối, CẤM đẩy sáng, CẤM tự thêm tương phản.** Vùng tối là nơi stack có công nhất: không trừ mức đen, không ép bóng. Tiền cảnh không bao giờ tối hơn bản stack.
-   Độ sáng tính theo mức cháy sáng của cảm biến (`sensor.burnt_level`), không theo điểm sáng nhất trong bản stack: Siril co giãn theo điểm đó nên ảnh D4 từng tối mất 35 %.
+   Độ sáng tính theo mức cháy sáng của cảm biến, không theo điểm sáng nhất hay tối nhất trong bản stack: Siril co giãn theo hai điểm đó nên ảnh D4 từng tối mất 35 %.
+   "Không trừ mức đen" là nói về bóng của ảnh. Mức đen của **cảm biến** (số máy ghi khi không có ánh sáng: Z6 1008, Sony 512, Canon 2048, D4 0) thì phải trừ đúng bằng số đó trước khi cân trắng,
+   như mọi phần mềm RAW; quên trừ thì vùng tối ra tím (`stages_camera._shot_light`, tham số `as_shot`).
 4. **BẮT BUỘC có, và chỉ được làm sạch:** gỡ tối góc, khử nhiễu, làm nét. Ba bước này không được làm đổi ánh sáng và màu sắc:
    gỡ tối góc chỉ bù phần ống kính làm tối, ba kênh nhân cùng một hệ số, áp đều cả khung như hồ sơ ống kính (không chỗ nào tối đi, giữa ảnh giữ nguyên); khử nhiễu và làm nét phải giữ nguyên độ sáng và màu trung bình của từng vùng.
 5. **Vùng đất do người dùng tô, app không đoán.** Ô "Giữ tiền cảnh": tích thì phải tô vùng cần giữ rồi mới chạy; không tích thì cả ảnh ghép theo sao, không tách, không dán gì vào.
 6. **Đơn giản trước.** Đừng thêm thuật toán hay AI để đoán thay người dùng. Thiếu thứ gì để ra ảnh đẹp thì thêm thanh trượt, giá trị 0 = không đổi.
-7. **Đo rồi mới nói.** Đụng vào màu, sáng, tối thì đo với bản stack trước và sau từng bước. Hai bài kiểm `as_shot`, `as_shot_more` trong `gate/run_gate.py` canh các luật này:
+7. **Đo rồi mới nói.** Đụng vào màu, sáng, tối thì đo với bản stack trước và sau từng bước. Ba bài kiểm `as_shot`, `as_shot_more`, `light_of_the_frames` trong `gate/run_gate.py` canh các luật này:
    nó đỏ thì sửa code, không sửa bài kiểm.
 
 ## 1. Đọc gì trước

@@ -215,7 +215,8 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
 
     even_small = None
     if own and flat is None:
-        g = milkyway.lens_shade(mean_c.mean(2), sky)
+        up = turn or 0                          # measured on the picture as it stands: the sky is above the land
+        g = np.ascontiguousarray(np.rot90(milkyway.lens_shade(*(np.ascontiguousarray(np.rot90(a, up)) for a in (mean_c.mean(2), sky))), -up))
         ctx.log(f'   gỡ tối góc: ống kính làm góc tối nhất còn {100 / float(g.max()):.0f} % sáng so với giữa, bù đều cả ba kênh màu')
         even_small = np.repeat(_resize_to_width(g, 400)[..., None], 3, 2)
         np.save(ctx.work / 'even.npy', even_small)

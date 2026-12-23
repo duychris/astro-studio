@@ -29,8 +29,11 @@ shadow luôn", "không cộng hưởng highlight shadow khi stack". Áp cho cả
 **How to apply:**
 - Đo, đừng nhìn: tỉ lệ đỏ/lục và lam/lục theo lưới vùng trời, ở mỗi bước. Ống kính làm góc mất đỏ khoảng 10 đến 15 %.
 - `lens.even_sky` (tham số `even`), cân trắng theo sao, `lamps`, `lamp_light`: chỉ còn cho dự án cũ, dự án mới không bật (luật cấm ở trên).
-- Siril co giãn bản stack cho điểm sáng nhất bằng 1, mà giải màu làm đèn vọt quá mức cháy: đừng lấy điểm sáng nhất làm thước. So với một tấm RAW (`sensor.burnt_level`).
-- Đèn nhấp nháy qua sương: cắt trắng ở từng tấm rồi mới cộng (vệt sao làm vậy); cộng trước cắt sau thì đèn hồng.
+- Siril (`-output_norm`) co giãn bản stack cho điểm tối nhất bằng 0, sáng nhất bằng 1: đừng lấy hai điểm đó làm thước. Dự án phong cảnh mới bỏ cờ này, giữ số của cảm biến
+  rồi trừ mức đen và chia cho mức cháy (`stages_camera`, `as_shot`). `sensor.burnt_level` chỉ còn cho dự án không có tham số đó.
+- **Thử bằng máy có mức đen khác 0** (Z6, Sony, Canon), đừng chỉ thử D4: D4 mức đen 0 nên che mất lỗi quên trừ, trên Z6 vùng tối ra tím, lục gấp 9 lần, đỏ lam gấp 17 (2026-12-24).
+- Góc trên tối dù đã gỡ: góc đối diện là đất nên không có cặp để so. `milkyway.lens_shade` so trái với phải trong cùng một hàng cho phần đó.
+- Đèn nhấp nháy qua sương: cắt trắng ở từng tấm rồi mới cộng (vệt sao, và `stages_camera._cut_burnt` cho Ngân Hà); cộng trước cắt sau thì đèn hồng.
 - Đèn, sao sáng: đừng chia ảnh rồi chặn trần ở 1 (tham số `whole` giữ nguyên). Ảnh xem trước sau stack không cắt đen.
 - DSO: `FINISH['clean']` có `tint` 1,1,1 và `sat` 1,0. Đừng nâng lại để ảnh "đậm" hơn, đó là việc của thanh trượt.
 - ĐÃ THỬ VÀ BỎ: cân màu mặt đất theo từng mức sáng. Sương vàng thành xám nhưng mảng đèn lam bị đậm lên, và chủ dự án không muốn đụng sáng tối.

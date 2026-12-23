@@ -675,6 +675,78 @@ def as_shot(tmp):
         check(f'as shot: {name} leaves brightness and colour alone', abs(k - 1).max() < .015, np.round(k, 3).tolist())
 
 
+def light_of_the_frames(tmp):
+    """A landscape stack keeps the light of its RAW frames: black level off (a Nikon Z6 without darks came out purple in the dark,
+    2026-12-24), a lamp that is burnt in some frames only stays white, dark corners go although land lies opposite"""
+    import camera_synthetic as K
+    from astropy.io import fits
+    from astrostudio import colour, milkyway, stages, stages_camera as SC
+    black, level, gains = 1008., .93 * 16384 - 1008, np.array([2., 1., 1.5], np.float32)
+    dark = [False]
+
+    class Siril(K.FakeSiril):
+        exe = ''
+
+        def run(self, workdir, commands, **kw):
+            d = Path(workdir)
+            for f in (sorted(d.glob('raw_*.nef')) if commands[0].startswith('convert') else []):
+                fits.writeto(d / f'light_{f.stem[4:]}.fits', np.load(f), overwrite=True)
+            super().run(workdir, commands, **kw)
+            for c in commands:
+                if c.startswith('calibrate') and '-dark=' in c:
+                    for f in d.glob('pp_light_*.fits'):
+                        fits.writeto(f, np.clip(fits.getdata(f).astype(np.float32) - black, 0, None).astype(np.uint16), overwrite=True)
+                if c.startswith('stack'):                        # as Siril writes it: 1 = 65535, or its own darkest = 0 and brightest = 1
+                    f = d / (c.split('-out=')[1] + '.fits')
+                    a = fits.getdata(f) / 65535
+                    fits.writeto(f, (a - a.min()) / (a.max() - a.min()) if '-output_norm' in c else a, overwrite=True)
+    keep = camera.raw_black, camera.white_level, colour.maker, camera.read_exif
+    camera.raw_black, camera.white_level = lambda *_: black, lambda *_: 16383.
+    colour.maker, camera.read_exif = lambda *_: (gains, np.eye(3, dtype=np.float32)), lambda *_: {'camera': 'x'}
+    at = {s['stage']: s['params'] for s in presets.template('camera', preset='milkyway', lights=['a.nef'])}
+    check('light: a new Milky Way project asks for the light of the frames', at['stack_camera'].get('as_shot') is True)
+    try:
+        for with_dark in (False, True):
+            real = np.zeros((64, 96, 3), np.float32) + [.05, .06, .07]          # sky, white balanced
+            real[40:] = [.004, .003, .002]                                      # dark land
+            src = tmp / f'src{with_dark}'
+            src.mkdir()
+            files, mean = [], 0
+            for i in range(6):
+                a = real.copy()
+                a[50:54, 40:44] = 5. if i % 2 else .3                           # a white lamp, burnt in half of the frames
+                mean = mean + np.minimum(a, 1) / 6
+                raw = np.clip(np.rint(black + a / gains * level), 0, 16383).astype(np.uint16).transpose(2, 0, 1)[:, ::-1]
+                files.append(src / f'f{i}.nef')
+                with open(files[-1], 'wb') as fh:
+                    np.save(fh, raw)
+            work = tmp / f'w{with_dark}'
+            work.mkdir()
+            ctx = stages.Context(root=work, work=work, tools={}, siril=Siril(), log=lambda *_: None)
+            p = {'lights': [str(f) for f in files], **{k: v for k, v in at['stack_camera'].items() if k in ('land', 'land_mean', 'guess_land', 'as_shot')}}
+            r = SC.st_stack_camera(ctx, {**p, **({'darks': [str(files[0])]} if with_dark else {})}, {})
+            word = 'with darks' if with_dark else 'black level 1008, no darks'
+            for name, f in (('sky', r['stacks'][0]), ('land', r['land_stack'])):
+                a = np.flipud(fits.getdata(f).transpose(1, 2, 0)) * gains
+                e = [abs(np.median(a[k].reshape(-1, 3), 0) / np.median(mean[k].reshape(-1, 3), 0) - 1).max() for k in (np.s_[:38], np.s_[42:48], np.s_[50:54, 40:44])]
+                check(f'light: {name} stack, {word}: sky, land and a flickering lamp as in the frames', r['meta'].get('light') and e[0] < .01 and e[1] < .04 and e[2] < .01,
+                      np.round(e, 3).tolist())
+    finally:
+        camera.raw_black, camera.white_level, colour.maker, camera.read_exif = keep
+    rng = np.random.default_rng(1)
+    H, W = 800, 1200
+    y, x = np.mgrid[0:H, 0:W]
+    q = np.hypot(x - W / 2, y - H / 2) / np.hypot(W / 2, H / 2)
+    for land in (.4, .55):
+        m = (y < H * (1 - land)).astype(np.float32)
+        for name, fall in (('a lens with dark corners', np.exp(-(.9 * q ** 2 + .8 * q ** 4))), ('a lens without them', np.ones((H, W)))):
+            a = np.where(m > 0, .01 * (1 + (y / H) ** 2), .002) * fall * rng.normal(1, .03, (H, W))
+            g = milkyway.lens_shade(a.astype(np.float32), m)
+            e = g * fall / (g * fall)[H // 2, W // 2]
+            check(f'corner removal, land on {100 * land:.0f} % of the frame, {name}: the sky is even', abs(e[4:H // 3, ::7] - 1).max() < .07,
+                  f'{e[4:H // 3].min():.2f} to {e[4:H // 3].max():.2f}')
+
+
 def as_shot_more(tmp):
     """The same rule for star trails, timelapse and panoramas"""
     import types
@@ -1103,6 +1175,7 @@ if __name__ == '__main__':
         as_shot(Path(d))
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         as_shot_more(Path(d))
+        light_of_the_frames(Path(d))
     if not (DATA / 'approved').exists():
         print('SKIP  image checks: gate/data/ is not on this computer')
     else:

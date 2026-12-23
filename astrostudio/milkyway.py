@@ -310,22 +310,57 @@ def lens_shade(lum, m, lat=None):
     use &= small > 0
     off = use if lat is None else use & (np.abs(cv2.resize(lat, (ws, hs), interpolation=cv2.INTER_AREA)) > 12)
     both = lambda k: k & k[::-1, ::-1]  # noqa: E731
-    pair = both(off) if both(off).mean() > .1 else both(use)
-    if pair.sum() < 400:
-        return np.ones((h, w), np.float32)
     yy, xx = np.mgrid[0:hs, 0:ws]
     r = np.hypot(xx - (ws - 1) / 2, yy - (hs - 1) / 2) / (np.hypot(ws, hs) / 2)
     L = np.log(np.maximum(small, 1e-9))
+    t = np.linspace(0, 1, 200)
+    out = lambda y: np.minimum.accumulate(y - y[0])  # noqa: E731             a lens only gets darker outwards
+    pair = both(off) if both(off).mean() > .1 else both(use)
     z, q = np.maximum(L, L[::-1, ::-1])[pair], r[pair]
     ring = np.minimum((q * 20).astype(int), 19)                                  # every distance from the middle counts the same
     k = [i for i in range(20) if (ring == i).sum() > 20]
-    q, z = np.array([q[ring == i].mean() for i in k]), np.array([np.median(z[ring == i]) for i in k])
-    if len(k) < 6:
+    known = 0.
+    if pair.sum() >= 400 and len(k) >= 6:
+        q, z = np.array([q[ring == i].mean() for i in k]), np.array([np.median(z[ring == i]) for i in k])
+        co = np.linalg.lstsq(np.r_[np.stack([q ** 0, q ** 2, q ** 4, q ** 6], 1), 3e-2 * np.eye(4)[1:]], np.r_[z, 0, 0, 0], rcond=None)[0]
+        fall, known = out(np.stack([t ** 2, t ** 4, t ** 6], 1) @ co[1:]), float(q.max())
+    # Land opposite the upper corners, or land over half of the frame: no pairs, and the corners stayed at half their light (Nikon D4,
+    # 2026-12-24). They are compared with their own row instead, left with right, the brighter one: how the sky brightens
+    # towards the horizon does not count
+    like = np.abs(L - L[:, ::-1]) < np.log(3)                                    # else one of the two is land that was taken for sky
+    level = off & off[:, ::-1] & like
+    level = level if level.mean() > .1 else use & use[:, ::-1] & like
+    side, seen = np.maximum(L, L[:, ::-1]), known
+    if not known and level.sum() > 400:
+        rows = np.flatnonzero(level.sum(1) > 20)
+        inrow = lambda a: np.concatenate([a[i][level[i]] - a[i][level[i]].mean() for i in rows])  # noqa: E731
+        M, v = np.stack([inrow(r ** n) for n in (2, 4, 6)], 1), inrow(side)
+        wt = np.ones(len(v))
+        for _ in range(8):
+            co = np.linalg.lstsq(np.r_[M * wt[:, None], 3e-2 * np.eye(3)], np.r_[v * wt, 0, 0, 0], rcond=None)[0]
+            e = np.abs(v - M @ co)
+            wt = 1 / np.maximum(e / (1.5 * np.median(e) + 1e-6), 1) ** .5
+        fall, known = out(np.stack([t ** 2, t ** 4, t ** 6], 1) @ co), .7
+        seen = float(r[level].max())
+    if not known:
         return np.ones((h, w), np.float32)
-    co = np.linalg.lstsq(np.r_[np.stack([q ** 0, q ** 2, q ** 4, q ** 6], 1), 3e-2 * np.eye(4)[1:]], np.r_[z, 0, 0, 0], rcond=None)[0]
-    t = np.linspace(0, 1, 200)
-    fall = np.minimum.accumulate(np.stack([t ** 2, t ** 4, t ** 6], 1) @ co[1:])     # a lens only gets darker outwards
-    fall = np.interp(np.minimum(t, q.max() + .1), t, fall)                       # nothing is made up where no sky was seen
+    far = level & (r > known)
+    if known < .97 and far.sum() > 20:
+        near = level & (r <= known)
+        own = side - np.interp(r, t, fall)
+        row = np.array([np.median(own[i][near[i]]) if near[i].sum() > 5 else np.nan for i in range(hs)])
+        far &= np.isfinite(row)[:, None]
+        v, d = (side - np.nan_to_num(row)[:, None])[far], r[far]
+        ring = np.minimum((d * 40).astype(int), 39)
+        k = [i for i in range(40) if (ring == i).sum() > 10]
+        if len(k) > 1:                                                           # as measured: no smooth curve is as steep as a fast wide lens
+            d, v = np.array([d[ring == i].mean() for i in k]), np.array([np.median(v[ring == i]) for i in k])
+            on = t < known - .03
+            d, v = np.r_[t[on], d, 1], np.r_[fall[on], v, v[-1] + (v[-1] - v[-2]) / (d[-1] - d[-2]) * (1 - d[-1])]
+            fall = np.interp(t, d, v)
+            fall = out(cv2.GaussianBlur(np.pad(fall, 12, 'reflect', reflect_type='odd')[None], (25, 1), 4)[0, 12:-12])
+            seen = 1.
+    fall = np.interp(np.minimum(t, seen + .1), t, fall)                       # nothing is made up where no sky was seen
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     return np.exp(-np.interp(np.hypot(x - (w - 1) / 2, y - (h - 1) / 2) / (np.hypot(w, h) / 2), t, fall)).astype(np.float32)
 

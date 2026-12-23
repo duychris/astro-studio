@@ -280,7 +280,7 @@ def st_mw_split(ctx, p, art):
         got = colour.maker(p.get('colour'), meta, getattr(ctx.siril, 'exe', ''), ctx.log)
         raw = None if got is None else Path(p['colour'])
         if got is not None:
-            burnt = sensor.burnt_level(ctx, raw, a)
+            burnt = 1. if meta.get('light') else sensor.burnt_level(ctx, raw, a)
             if burnt is None:
                 ctx.log('   ! không so được độ sáng bản stack với tấm RAW: lấy điểm sáng nhất làm mức cháy sáng')
                 burnt = max(float(a.max()), 1e-6)

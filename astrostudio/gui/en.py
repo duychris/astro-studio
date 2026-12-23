@@ -1356,6 +1356,8 @@ ENGINE = {
     'lấy vùng đất đã tô': 'taking the painted land',
     '   ! không so được độ sáng bản stack với tấm RAW: lấy điểm sáng nhất làm mức cháy sáng':
         '   ! the brightness of the stack could not be compared with the RAW frame: its brightest point counts as burnt',
+    '   ánh sáng giữ đúng như file RAW: trừ mức đen {p0} của máy, cháy sáng ở {p1}':
+        '   light kept as in the RAW file: black level {p0} of the camera taken off, burnt at {p1}',
     '   độ sáng: đúng như tấm RAW lúc chụp, mức cháy sáng của cảm biến nằm ở {p0} trong bản stack':
         '   brightness: as in the RAW frame, a burnt pixel of the sensor lies at {p0} in the stack',
     '   màu vệt sao: lấy đúng số đo của cảm biến, bỏ phần đỏ và lam mà bước giải màu thêm vào sao nhỏ':

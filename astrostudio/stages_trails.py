@@ -319,7 +319,8 @@ def _as_shot(ctx, files, mean, trail, light, when, sky, sat, shade, turn, info, 
     trail = np.maximum(both - mean, 0)
     del both
     if shade:
-        g = milkyway.lens_shade(mean.mean(2), sky)
+        up = turn or 0                                  # measured on the picture as it stands: the sky is above the land
+        g = np.ascontiguousarray(np.rot90(milkyway.lens_shade(*(np.ascontiguousarray(np.rot90(a, up)) for a in (mean.mean(2), sky))), -up))
         ctx.log(f'   gỡ tối góc: ống kính làm góc tối nhất còn {100 / float(g.max()):.0f} % sáng so với giữa, bù đều cả ba kênh màu')
         mean, trail, light = (a * g[..., None] for a in (mean, trail, light))
     # 1 = a burnt pixel. The gain can lift a lamp in a corner above it: 'unit' keeps that, as a FITS above 2 is read as a 16-bit one
