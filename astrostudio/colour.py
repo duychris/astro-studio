@@ -124,6 +124,22 @@ def by_sensor(sensor, folder=None):
     return m if np.isfinite(m).all() and np.abs(m).max() < 4 else None
 
 
+def maker(source, meta, siril, log=lambda *_: None):
+    """The colours the maker gave the camera -> white balance as shot, matrix; or None: the picture keeps the colours it has.
+    The owner's rule (2026-12-23): the app adds nothing of its own, so there is no guess here for a file that does not say."""
+    if (meta or {}).get('colour_done') or not isinstance(source, str) or Path(source).suffix.lower() not in camera.RAW_EXT:
+        log('   màu: giữ nguyên màu có sẵn trong file, app không cân lại')
+        return None
+    m, gains = camera.colour_matrix(source, siril), camera.shot_balance(source, siril)
+    if m is None:
+        m = by_name(str((meta or {}).get('camera') or ''), siril)
+    if gains is None or m is None:
+        log('   ! không đọc được cân trắng hoặc ma trận màu của máy trong file RAW: giữ nguyên màu cảm biến')
+        return None
+    log(f'   màu của hãng: cân trắng lúc chụp R x{gains[0] / gains[1]:.2f}, B x{gains[2] / gains[1]:.2f} và ma trận màu của máy')
+    return gains, m
+
+
 def find(source, meta, siril, log=lambda *_: None):
     """source: the stage's 'colour' value, a RAW file, its folder, or True. meta: what the project knows of the picture.
     -> matrix, or None for a picture whose colours another program has already converted"""
@@ -142,3 +158,11 @@ def find(source, meta, siril, log=lambda *_: None):
             return m
     log('   màu thật: không rõ máy nào chụp, dùng ma trận màu trung bình của nhiều máy')
     return TYPICAL
+
+
+def developer(source, meta, siril, top, log=lambda *_: None):
+    """-> function: linear picture of the sensor (black taken off, burnt at top) -> the maker's colours in linear sRGB, the same
+    numbers for every frame of a set; and those numbers (white balance as shot, matrix). A file that does not say: the sensor's own"""
+    gains, m = maker(source, meta, siril, log) or ([1., 1., 1.], [[1., 0, 0], [0, 1., 0], [0, 0, 1.]])
+    gains, m = [float(v) for v in gains], [[float(v) for v in r] for r in m]
+    return (lambda a: camera.maker_colour(a, gains, m, top)), gains, m

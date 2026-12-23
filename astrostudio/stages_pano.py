@@ -226,12 +226,14 @@ def st_pano(ctx, p, art):
 FRAME_KEYS = ('name', 't', 'w', 'h', 'sol', 'sweep', 'gain', 'exp', 'level', 'short', 'weight')
 
 
-def _picture(a):
+def _picture(a, real=None):
     """the coarse canvas as a small finished-looking picture: what the framing page shows while its sliders move"""
     cg, line = a.cg, a.lay.alt_line
     alt = (deg(cg.alt1) - np.arange(cg.H) * deg(cg.step))[:, None]
     m = np.clip((alt - line + a.lay.feather) / (2 * a.lay.feather), 0, 1)[..., None]
     x = a.renders['sky'][0] * m + a.renders['ground'][0] * (1 - m)
+    if real is not None:                                               # as the camera shot it
+        return np.where(a.covered[..., None], mwlayers.srgb(real(x.astype(np.float32))) * 255, 0).astype(np.uint8)
     x = x / np.maximum(np.median(x[a.covered & (m[..., 0] > .99)], 0), 1e-6)            # grey sky: no white balance yet
     if a.rgb_cam is not None:
         x = camera.true_colour(x, a.rgb_cam)
@@ -270,7 +272,12 @@ def st_pano_align(ctx, p, art):
     def pct(v, label):
         ctx.log(f'   %% {int(min(99, v * 100 / 63))} {label}')
     a = _aligned(ctx, p, pct, whole=True)
-    a.rgb_cam = colour.find(str(_files(p['lights'])[0]), {'camera': a.cam}, ctx.siril.exe, ctx.log)
+    own = bool(p.get('as_shot'))                                       # new projects (AGENTS.md 0.1): the maker's colours, nothing of our own
+    if own:
+        real, gains, m = colour.developer(str(_files(p['lights'])[0]), {'camera': a.cam}, ctx.siril.exe, float(a.sat), ctx.log)
+        a.rgb_cam = None
+    else:
+        a.rgb_cam = colour.find(str(_files(p['lights'])[0]), {'camera': a.cam}, ctx.siril.exe, ctx.log)
     keep = ctx.work / 'frames'
     shutil.rmtree(keep, ignore_errors=True)
     (ctx.work / 'tmp').rename(keep)
@@ -279,7 +286,7 @@ def st_pano_align(ctx, p, art):
     lay, cg = a.lay, a.cg
     c = np.mean([a.H @ f.R_ground(a.t_ref) @ [0, 0, 1.0] for f in a.good], 0)
     top = deg(cg.alt1) - np.nonzero(a.covered.any(1))[0][0] * deg(cg.step)
-    pic = _picture(a)
+    pic = _picture(a, (lambda x: real(x) / np.float32(a.sat)) if own else None)
     np.savez(ctx.work / 'align.npz', covered=a.covered, picture=pic, H=a.H, coef=a.coef, hot=a.hot, alt_line=lay.alt_line,
              feather=lay.feather, alt_land=lay.alt_land, near=lay.near,
              **{f'strip{i}_{k}': v for i, s in enumerate(lay.strips) for k, v in zip('lr', s[1:])})
@@ -288,7 +295,8 @@ def st_pano_align(ctx, p, art):
         {'grid': [float(cg.az0), float(cg.alt1), float(cg.step), cg.W, cg.H], 't_ref': a.t_ref, 'native': a.native,
          'sat': float(a.sat), 'scene': {'centre': [float(v) for v in c], 'top': float(top)}, 'spread_deg': round(2 * a.spread, 1),
          'frames': [{**{k: getattr(f, k) for k in FRAME_KEYS}, 'file': f.file} for f in a.frames],
-         'strips': [s[0].name for s in lay.strips], 'rgb_cam': None if a.rgb_cam is None else a.rgb_cam.tolist()}, ensure_ascii=False, default=float), encoding='utf-8')
+         'strips': [s[0].name for s in lay.strips], 'rgb_cam': None if a.rgb_cam is None else a.rgb_cam.tolist(),
+         **({'maker': [gains, m]} if own else {})}, ensure_ascii=False, default=float), encoding='utf-8')
     cv2.imencode('.jpg', pic[..., ::-1])[1].tofile(str(ctx.work / 'preview.jpg'))
     pct(63, '')
     return {'pano': str(ctx.work / 'align.json'), 'pano_info': info,
@@ -299,6 +307,7 @@ def st_pano_align(ctx, p, art):
 def st_pano_view(ctx, p, art):
     """The aligned frames -> one linear picture in the projection and framing asked for (panoview.py), with its sky mask and
     the place of the Milky Way in it: the inputs of 'starnet' and 'mw_layers'"""
+    from .milkyway import POLE
     folder = Path(_need(art, 'pano', 'pano_view')).parent
     a = open_align(folder)
     d, z = a.data, a.z
@@ -317,6 +326,8 @@ def st_pano_view(ctx, p, art):
     ctx.log(f'   {NAMES[q["proj"]]}, khung {v.W}×{v.H} ({v.W * v.H / 1e6:.0f} MP), {deg(v.step) * 60:.1f}′ mỗi điểm ảnh ở giữa')
     rgb, sky, cov = pano.render_view(frames, a.H, d['t_ref'], lay, z['coef'], v, _loader(z['hot']),
                                      lambda k, n: ctx.log(f'   %% {int(90 * k / n)} ghép tấm {k}/{n}'))
+    if p.get('as_shot'):
+        return _as_shot(ctx, rgb, sky, cov, d, panoview.galactic_latitude(v, a.H, POLE), art)
     wb = pano.star_white_balance(rgb, sky, d['sat'], ctx.log)
     top = d['sat'] * float(wb.min())
     rgb = np.minimum(rgb * wb, top)                                     # blown lights stay white, not magenta
@@ -327,7 +338,6 @@ def st_pano_view(ctx, p, art):
         from .stages_milkyway import flat_sky
         rgb = np.minimum(flat_sky(rgb, sky, log=lambda *_: None), top)
         ctx.log('   san nền trời: bớt loang màu và chênh sáng giữa các vùng trời')
-    from .milkyway import POLE
     lat = panoview.galactic_latitude(v, a.H, POLE)
     if p.get('even'):                                                   # town light and air glow differ all round: grey everywhere
         from . import lens
@@ -344,6 +354,20 @@ def st_pano_view(ctx, p, art):
     info.write_text(json.dumps({'sol': {'lat': np.round(lat, 2).tolist()}, 'colour': True}), encoding='utf-8')
     return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info),
             'meta': {**art.get('meta', {}), 'solved': True}}
+
+
+def _as_shot(ctx, rgb, sky, cov, d, lat, art):
+    """New projects: the joined frames in the maker's colours, as bright as they were shot. 'unit' leads back to that brightness"""
+    top = float(d['sat'])
+    rgb = camera.maker_colour(rgb, *d['maker'], top) / np.float32(top)
+    unit = max(float(rgb[cov].max()) * 1.01, 1e-6)
+    rgb /= unit
+    rgb[~cov] = 0
+    out, mask, info = ctx.work / 'pano.fits', ctx.work / 'sky_mask.png', ctx.work / 'sky.json'
+    write_fits_rgb(out, np.clip(rgb + nightscape.PEDESTAL, 0, 1))
+    cv2.imencode('.png', (sky * 65535).astype(np.uint16))[1].tofile(str(mask))
+    info.write_text(json.dumps({'sol': {'lat': np.round(lat, 2).tolist()}, 'colour': True, 'own': True, 'unit': unit}), encoding='utf-8')
+    return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info), 'meta': {**art.get('meta', {}), 'solved': True}}
 
 
 NAMES = {'equirect': 'trải phẳng', 'mercator': 'giữ hình dạng', 'stereo': 'mắt cá mềm', 'allsky': 'toàn bầu trời'}

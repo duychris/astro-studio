@@ -24,6 +24,8 @@ class ImageViewer(QWidget):
     hovered = pyqtSignal(object)          # (x, y, r, g, b) on the 8-bit displayed image, or None
     crop_changed = pyqtSignal()
     crop_done = pyqtSignal(bool)          # Enter: True, Esc: False
+    land_changed = pyqtSignal()           # a stroke of the land brush ended, or was taken back
+    brush_changed = pyqtSignal(int)
 
     def __init__(self):
         super().__init__()
@@ -39,6 +41,9 @@ class ImageViewer(QWidget):
         self.empty_text = tr('Chưa có ảnh')
         self.crop = None          # QRectF as fractions of the picture while the frame is being dragged
         self.crop_ratio = None    # width / height in pixels, None = free
+        self.land = None          # QImage the size of the painted mask while the land brush is on: opaque = land
+        self.land_steps = []      # what it was before each stroke
+        self.brush, self.erase = 90, False            # brush width on screen, so zooming in makes it finer
         self.brand = None         # (QPixmap, name, slogan): start screen, until a project is open
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -120,6 +125,8 @@ class ImageViewer(QWidget):
             p.drawText(QRectF(x + 8, 8, 72, 20), Qt.AlignmentFlag.AlignLeft, tr('Sau'))
         if self.crop is not None:
             self._paint_crop(p, r)
+        if self.land is not None:
+            self._paint_land(p, r)
         if self.unit:
             p.setFont(font(11))
             p.setPen(QColor(C['label2']))
@@ -216,6 +223,78 @@ class ImageViewer(QWidget):
             y = c.top() if 't' in h else c.bottom() if 'b' in h else c.center().y()
             p.drawRect(QRectF(x - 5, y - 5, 10, 10))
 
+    # ---------- land brush: left button paints, right or middle button moves the picture
+    LAND_MAX, LAND_UNDO = 1600, 12
+
+    def begin_land(self, mask=None):
+        k = min(1., self.LAND_MAX / max(self.after.width(), self.after.height()))
+        w, h = max(1, round(self.after.width() * k)), max(1, round(self.after.height() * k))
+        self.land, self.land_steps = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied), []
+        self.land.fill(Qt.GlobalColor.transparent)
+        if mask is not None:
+            a = np.ascontiguousarray(mask)
+            paint = QImage(self.land)
+            paint.fill(QColor(C['accent']))
+            paint.setAlphaChannel(QImage(a.data, a.shape[1], a.shape[0], a.shape[1], QImage.Format.Format_Grayscale8).scaled(w, h))
+            self.land = paint.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+        self.setCursor(Qt.CursorShape.BlankCursor)
+        self.update()
+
+    def end_land(self):
+        self.land = self._drag = None
+        self.land_steps = []
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        self.update()
+
+    def land_mask(self):
+        """uint8, 255 = land"""
+        a = self.land.convertToFormat(QImage.Format.Format_Alpha8)
+        return np.frombuffer(a.constBits().asarray(a.bytesPerLine() * a.height()), np.uint8).reshape(a.height(), -1)[:, :a.width()].copy()
+
+    def _land_step(self):
+        self.land_steps = self.land_steps[1 - self.LAND_UNDO:] + [self.land.copy()]
+
+    def land_undo(self):
+        if self.land is not None and self.land_steps:
+            self.land = self.land_steps.pop()
+            self.land_changed.emit()
+            self.update()
+
+    def land_clear(self):
+        if self.land is not None:
+            self._land_step()
+            self.land.fill(Qt.GlobalColor.transparent)
+            self.land_changed.emit()
+            self.update()
+
+    def set_brush(self, px):
+        self.brush = int(min(max(px, 8), 300))
+        self.update()
+
+    def _stroke(self, a, b):
+        r, _ = self._geom()
+        k = self.land.width() / r.width()
+        p = QPainter(self.land)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self.erase:
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
+        p.setPen(QPen(QColor(C['accent']), max(1., self.brush * k), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        a, b = (a - r.topLeft()) * k, (b - r.topLeft()) * k
+        p.drawLine(a, b) if a != b else p.drawPoint(a)
+        p.end()
+        self.update()
+
+    def _paint_land(self, p, r):
+        p.setOpacity(.5)
+        p.drawImage(r, self.land)
+        p.setOpacity(1)
+        if self._last_pos is not None and self.underMouse() and not (self._drag and self._drag[0] == 'pan'):
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            for colour, width in ((QColor(0, 0, 0, 200), 3), (QColor(C['label']), 1)):       # seen on dark and on bright parts
+                p.setPen(QPen(colour, width, Qt.PenStyle.DashLine if self.erase and width == 1 else Qt.PenStyle.SolidLine))
+                p.drawEllipse(self._last_pos, self.brush / 2, self.brush / 2)
+
     def _paint_brand(self, p):
         logo, name, slogan = self.brand
         w, size = self.width(), 144
@@ -253,6 +332,15 @@ class ImageViewer(QWidget):
 
     def mousePressEvent(self, e):
         x = e.position().x()
+        if self.land is not None:
+            if e.button() == Qt.MouseButton.LeftButton:
+                self._land_step()
+                self._drag = ('land', e.position())
+                self._stroke(e.position(), e.position())
+            else:
+                self._drag = ('pan', e.position())
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            return
         if self.crop is not None and self.after is not None:
             h = self._handle_at(e.position())
             if h:
@@ -264,7 +352,13 @@ class ImageViewer(QWidget):
         pos = e.position()
         self._last_pos = pos
         x = pos.x()
-        if self.crop is not None and self.after is not None:
+        if self.land is not None:
+            if self._drag and self._drag[0] == 'land':
+                self._stroke(self._drag[1], pos)
+                self._drag = ('land', pos)
+                return
+            self.update()
+        elif self.crop is not None and self.after is not None:
             if self._drag and self._drag[0] == 'crop':
                 _, start, kind, rect = self._drag
                 r, _ = self._geom()
@@ -297,10 +391,14 @@ class ImageViewer(QWidget):
         super().leaveEvent(e)
 
     def mouseReleaseEvent(self, _):
-        self._drag = None
+        was, self._drag = self._drag, None
+        if self.land is not None:
+            self.setCursor(Qt.CursorShape.BlankCursor)
+            if was and was[0] == 'land':
+                self.land_changed.emit()
 
     def mouseDoubleClickEvent(self, _):
-        if self.crop is None:
+        if self.crop is None and self.land is None:        # two quick dabs of the brush are not a wish to zoom out
             self.fit()
 
     def wheelEvent(self, e):
@@ -324,6 +422,9 @@ class ImageViewer(QWidget):
     def keyPressEvent(self, e):
         if self.crop is not None and e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape):
             self.crop_done.emit(e.key() != Qt.Key.Key_Escape)
+        elif self.land is not None and e.key() in (Qt.Key.Key_BracketLeft, Qt.Key.Key_BracketRight):
+            self.set_brush(self.brush * (1.2 if e.key() == Qt.Key.Key_BracketRight else 1 / 1.2))
+            self.brush_changed.emit(self.brush)
         elif e.key() == Qt.Key.Key_Backslash and not e.isAutoRepeat():
             self._hold_before = True
             if self._last_pos is not None and self.underMouse():

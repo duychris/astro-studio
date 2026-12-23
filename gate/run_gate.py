@@ -236,7 +236,7 @@ def rules():
     grain, heart, w0, w1 = lens_synthetic.halo()
     check('sharpen: no ring round bright stars, no hollow in burnt ones, stars still smaller', grain < 1.15 and heart > .95 and w1 < .85 * w0,
           f'grain x{grain:.2f}, heart/rim {heart:.2f}, width {w0:.2f} -> {w1:.2f} px')
-    check('pano template', names(t('pano', lights=['a'])) == ['pano_align', 'pano_view', 'starnet', 'mw_layers', 'export'])
+    check('pano template', names(t('pano', lights=['a'])) == ['pano_align', 'pano_view', 'denoise', 'sharpen', 'starnet', 'mw_layers', 'export'])
 
 
 def sliders(tmp):
@@ -537,9 +537,7 @@ def milkyway_split(tmp):
     a = (a + cv2.GaussianBlur(pts, (0, 0), 1.2)[..., None] + rng.normal(0, .001, (h, w, 3))).astype(np.float32)
     a[900:912, 700:712] = (1, .6, 1)                                         # green burnt first: a pink lamp
     imageio.write_fits_rgb(tmp / 'mw.fits', np.clip(a, 0, 1))
-    pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
-    params = next(s['params'] for s in pl if s['stage'] == 'mw_split')
-    check('camera RAW without flats: lamps and flatten are on', params == {'lamps': True, 'flatten': True, 'fringe': True, 'whole': True, 'colour': 'a.NEF'}, params)
+    params = {'lamps': True, 'flatten': True, 'fringe': True, 'whole': True, 'colour': 'a.NEF'}       # as projects before 2026-12-23 have it
     ctx = stages.Context(root=tmp, work=tmp, tools={}, siril=None, log=lambda *_: None)
     f = str(tmp / 'mw.fits')
     solve, SM.solve_frame = SM.solve_frame, lambda *_: None                  # made-up stars match no catalogue: skip the search
@@ -556,6 +554,180 @@ def milkyway_split(tmp):
     lum = q.mean(2)
     r = float(np.median(lum[10:80, 10:80]) / np.median(lum[300:400, 700:800]))
     check('mw_split: dark corners are evened out', .85 < r < 1.15, f'corner / middle {r:.2f} (was {.10 * float(corner[45, 45]) / (.10 * float(corner[350, 750])):.2f})')
+
+
+def as_shot(tmp):
+    """The highest rule of the app (AGENTS.md 0.1): with every slider at 0 the picture is the stack itself. Nothing darker, nothing
+    brighter, no colour of our own, no land that was not painted. New projects only; older ones keep what they were made with."""
+    from astrostudio import milkyway, mwlayers, nightscape, sensor, stages_milkyway as SM
+    rng = np.random.default_rng(3)
+    w, h = 1500, 1000
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    hill = y > 720 + 60 * np.sin(x / 170)
+    lens = 1 - .55 * ((x / w - .5) ** 2 + (y / h - .5) ** 2) / .5
+    flat = np.where(hill[..., None], np.array([.004, .005, .003], np.float32), np.array([.030, .036, .033], np.float32))
+    pts = np.zeros((h, w, 3), np.float32)
+    at = (rng.random((700, 2)) * [w, h]).astype(int)
+    at = at[~hill[at[:, 1], at[:, 0]]]
+    pts[at[:, 1], at[:, 0]] = 10 ** rng.uniform(0, .8, (len(at), 1)) * rng.uniform(.6, 1, (len(at), 3)) * (1, .8, .65)      # warm stars
+    scene = flat + cv2.GaussianBlur(pts, (0, 0), 1.2)
+    scene[900:912, 700:712] = (.9, .5, .8)                                                      # a pink lamp in the valley: it is pink
+    noise = rng.normal(0, 3e-4, (h, w, 3)).astype(np.float32)
+    even, dim = np.maximum(scene + noise, 0).astype(np.float32), np.maximum(scene * lens[..., None] + noise, 0).astype(np.float32)
+    for name, a in (('even', even), ('dim', dim), ('still', even * .5)):                          # the land stack on another scale
+        imageio.write_fits_rgb(tmp / f'{name}.fits', a)
+    cv2.imencode('.png', cv2.dilate(hill.astype(np.uint8), np.ones((25, 25), np.uint8)) * 255)[1].tofile(str(tmp / 'land_x.png'))
+    ctx = stages.Context(root=tmp, work=tmp / 'cache' / 'x', tools={}, siril=None, log=lambda *_: None)
+    ctx.work.mkdir(parents=True)
+
+    def split(name, meta=None, **p):
+        out = stages.REGISTRY['mw_split'](ctx, {'ground': '', 'colour': True, **p}, {'linear': str(tmp / f'{name}.fits'), 'land_stack': str(tmp / 'still.fits'), 'meta': {'focal': 14., **(meta or {})}})
+        how = SM.how_shown(out['sky_info'])
+        return (imageio.load_fits_rgb(out['linear']) - milkyway.PEDESTAL) * how['unit'], out, how
+
+    def off(a, b, part):
+        """how far a is from b, in 1/255 of the screen, 99 % of the part"""
+        return 255 * float(np.percentile(np.abs(mwlayers.srgb(a) - mwlayers.srgb(b))[part], 99))
+    pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
+    p = {s['stage']: s['params'] for s in pl}
+    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'flatten': True}
+          and p['stack_camera'].get('guess_land') is False and p['mw_layers'] == {}, p['mw_split'])
+    check('as shot: corners, noise and sharpness are looked after without being asked', p['mw_split'].get('flatten') and not p['denoise'].get('off') and not p['sharpen'].get('off'))
+    every, solve, SM.solve_frame = np.ones((h, w), bool), SM.solve_frame, lambda *_: None
+    try:
+        q, out, how = split('even')
+        check('as shot: nothing painted, the picture is the stack', off(q, even, every) < .5, f'{off(q, even, every):.2f} of 255')
+        check('as shot: nothing painted, no pixel counts as land', float(nightscape.load_mask(out['sky_mask']).min()) > .999)
+        final = mwlayers.finish(imageio.load_fits_rgb(out['linear']), imageio.load_fits_rgb(out['linear']), nightscape.load_mask(out['sky_mask']), None, how)
+        d = 255 * float(np.percentile(np.abs(final - mwlayers.srgb(even)), 99))
+        check('as shot: sliders at 0 show the stack', d < 1.5, f'{d:.2f} of 255')
+        check('as shot: no balance on the stars is measured or offered', set(how) == {'keep_colour', 'unit'} and 'star_wb' not in mwlayers.DEFAULTS)
+        q, out, _ = split('even', ground='land_x.png')
+        m = nightscape.load_mask(out['sky_mask'])
+        land, sky = m < .01, m > .99
+        k = q[land].mean(0) / even[land].mean(0)
+        check('as shot: painted land is as bright as the stack and has its colour', abs(k - 1).max() < .02, np.round(k, 3).tolist())
+        check('as shot: land is not darker anywhere', float((q[land] < even[land] * .95 - .001).mean()) < .001)
+        check('as shot: painting land changes nothing in the sky', off(q, even, sky) < .5)
+        q, _, _ = split('dim', flatten=True)
+        near = (np.hypot(x - w / 2, y - h / 2) < 120) & ~hill
+        g = q[near].mean() / dim[near].mean()
+        check('as shot: corner removal leaves the middle alone', abs(g - 1) < .03, f'x{g:.3f}')
+        big = lambda a, c: cv2.GaussianBlur(a, (0, 0), 12)[c]  # noqa: E731
+        up = big(q.mean(2), ~hill) / big(dim.mean(2), ~hill)
+        check('as shot: corner removal darkens nothing', up.min() > .985, f'{up.min():.3f}')
+        tint = [big(q[..., c], ~hill) / big(q[..., 1], ~hill) / (big(dim[..., c], ~hill) / big(dim[..., 1], ~hill)) for c in (0, 2)]
+        check('as shot: corner removal changes no colour', max(float(np.abs(t - 1).max()) for t in tint) < .02)
+        corner = [float(np.median(a[20:90, 20:90].mean(1)) / np.median(a[330:400, 700:800].mean(1))) for a in (dim.mean(2), q.mean(2))]
+        check('as shot: corner removal does take the dark corners off', corner[0] < .65 and .88 < corner[1] < 1.08, np.round(corner, 2).tolist())
+        gains, mat = np.array([2., 1., 1.5]), np.array([[1.5, -.4, -.1], [-.2, 1.5, -.3], [0, -.5, 1.5]])
+        # the RAW frame: 14 bits, black level 600; Siril scales its stack to the brightest pixel, here to 0.65 of the light
+        level, keep = .93 * 2 ** 14 - 600, (colour.maker, sensor.both, camera.raw_black, camera.white_level)
+        colour.maker, camera.raw_black, camera.white_level = lambda *_: (gains, mat), lambda *_: 600., lambda *_: 16383
+        try:
+            sensor.both = lambda *_: (even[..., 1] * level / 65535, (even * level + 600) / 65535)
+            imageio.write_fits_rgb(tmp / 'scaled.fits', even * .65)
+            q, _, _ = split('scaled', colour='a.NEF')
+        finally:
+            colour.maker, sensor.both, camera.raw_black, camera.white_level = keep
+        soft = every & (even.max(2) < .2)
+        k = np.median(q[soft & ~hill], 0) / np.median(np.maximum((even * gains) @ mat.T, 0)[soft & ~hill], 0)
+        check('as shot: a stack of RAW frames is as bright as one frame', abs(k - 1).max() < .02, np.round(k, 3).tolist())
+        check('as shot: a RAW has the balance of the camera and the matrix of its maker, nothing else',
+              off(q, np.maximum((even * gains) @ mat.T, 0).astype(np.float32), soft & ~hill) < .8)
+    finally:
+        SM.solve_frame = solve
+    grey = camera.maker_colour(np.full((2, 2, 3), .1, np.float32) / np.array([2., 1., 1.5], np.float32), gains, mat, 1.)
+    check('as shot: what the camera balanced to grey is grey', np.allclose(grey, .1, atol=1e-4))
+    log = lambda *_: None  # noqa: E731
+    dn, n0 = detail.denoise(even, log=log)
+    sh = detail.sharpen(dn, n0, log=log)
+    for name, a, b in (('noise reduction', dn, even), ('sharpening', sh, dn)):
+        k = np.array([[np.median(a[c][:, i]) / np.median(b[c][:, i]) for i in range(3)] for c in (~hill, hill)])
+        check(f'as shot: {name} leaves brightness and colour alone', abs(k - 1).max() < .015, np.round(k, 3).tolist())
+
+
+def as_shot_more(tmp):
+    """The same rule for star trails, timelapse and panoramas"""
+    import types
+
+    import trails_synthetic as T
+    from astrostudio import colour as C, milkyway, mwlayers, nightscape, stages_pano, stages_timelapse as TL, timelapse, trails
+    gains, mat = [2., 1., 1.5], [[1.5, -.4, -.1], [-.2, 1.5, -.3], [0, -.5, 1.5]]
+    at = {k: {s['stage']: s['params'] for s in presets.template(k, lights=['a'])} for k in ('trails', 'timelapse', 'pano')}
+    own = [at['trails']['star_trails'], at['timelapse']['timelapse_prep'], at['pano']['pano_align'], at['pano']['pano_view']]
+    check('as shot: trails, timelapse and panorama of a new project add no colour and no light',
+          all(p.get('as_shot') and not p.get('even') for p in own) and not at['trails']['trails_finish'] and not at['timelapse']['timelapse_finish'] and at['pano']['mw_layers'] == {}
+          and not at['pano']['denoise'].get('off') and not at['pano']['sharpen'].get('off'))
+    check('as shot: trails and timelapse offer no balance on the stars', 'star_wb' not in trails.DEFAULTS and 'star_wb' not in timelapse.DEFAULTS)
+    frames, truth = T.scene()
+    sat = .93 * 2 ** next(b for b in (12, 14, 16) if T.TOP + T.BLACK < 1.25 * 2 ** b) - T.BLACK
+    real = lambda a: camera.maker_colour(np.maximum(a, 0), gains, mat, sat) / sat  # noqa: E731
+    keep = C.maker, milkyway.lens_shade, TL._decode, timelapse.read_exif_any
+    C.maker = lambda *_: (gains, mat)
+    TL._decode = lambda ctx, fs, black, size: (frames[int(f.stem[4:])].copy() for f in fs)
+    timelapse.read_exif_any = lambda f: camera.read_exif(f)
+    here = np.zeros((T.H, T.W), bool)
+    here[20:-20, 20:-20] = True
+    smooth = lambda a: cv2.GaussianBlur(a, (0, 0), 6)  # noqa: E731
+    try:
+        for shade in (False, True):
+            milkyway.lens_shade = keep[1] if shade else lambda lum, m, lat=None: np.ones(m.shape, np.float32)
+            word = 'with corner removal' if shade else 'without corner removal'
+            work = tmp / f'more{shade}'
+            work.mkdir()
+            out, _ = T.stack(work, frames, as_shot=True)
+            c = T.layers(out)
+            mean = real(np.mean(frames, 0))
+            y, want = trails.finish(c, {}), mwlayers.srgb(mean)
+            land = truth['land'] & here & (mean.max(2) < .5)
+            calm = ~truth['land'] & here & (c.trail.max(2) < 1e-4)
+            for name, part in (('sky', calm), ('land', land)):
+                k = np.array([np.median(y[part][:, i]) / np.median(want[part][:, i]) for i in range(3)])
+                if not shade:
+                    check(f'as shot: trails, sliders at 0, the {name} is the plain mean of the frames', abs(k - 1).max() < .03, np.round(k, 3).tolist())
+                else:
+                    check(f'as shot: trails {word}, the {name} is not darker and keeps its colour', k.min() > .98 and np.ptp(k) < .02, np.round(k, 3).tolist())
+            out, _ = T.stack(work, frames[:8], step='timelapse_prep', as_shot=True)
+            info = json.loads(Path(out['timelapse_meta']).read_text(encoding='utf-8'))
+            sky = nightscape.load_mask(out['sky_mask'])
+            lin = timelapse.read_proxy(Path(out['timelapse_meta']).parent / 'proxies' / info['frames'][3]['proxy'])
+            y = timelapse.develop_frame(lin, sky, info, {})
+            want = mwlayers.srgb(cv2.resize(real(frames[3]), (lin.shape[1], lin.shape[0]), interpolation=cv2.INTER_AREA))
+            d = 255 * np.abs(smooth(y) - smooth(want))[here]
+            k = (smooth(y) / np.maximum(smooth(want), 1e-4))[here & (want.max(2) < .5)]
+            check(f'as shot: timelapse {word}, a frame looks as the camera shot it', np.percentile(d, 99) < 1.5 if not shade else k.min() > .97, f'{np.percentile(d, 99):.2f} of 255, x{k.min():.3f}')
+        rng = np.random.default_rng(5)
+        h, w = 700, 1000
+        amp, col = np.zeros((h, w), np.float32), np.ones((h, w, 3), np.float32)
+        for y0, x0 in rng.integers(5, [h - 5, w - 65], (900, 2)):                # short level trails, white, some redder, some bluer
+            amp[y0 - 1:y0 + 2, x0:x0 + 60], col[y0 - 1:y0 + 2, x0:x0 + 60] = rng.uniform(.02, .2), (np.exp(v := rng.normal(0, .15)), 1, np.exp(-v))
+        true = amp[..., None] * col
+        sites = [[(0, 0)], [(0, 1), (1, 0)], [(1, 1)]]
+        wrong = true * np.array([1.3, 1, 1.35], np.float32)                                  # as debayering tints small stars
+        bare = wrong / 30
+        for ch, at in enumerate(sites):
+            for y0, x0 in at:
+                bare[y0::2, x0::2, ch] = true[y0::2, x0::2, ch] / 30
+        got = trails.sensor_colour(wrong, bare + .05 + rng.normal(0, 1e-4, bare.shape).astype(np.float32), sites, np.ones((h, w), bool), 1.)
+        on = amp > 0
+        k = [a[on].mean(0) / a[on].mean(0)[1] for a in (wrong, got, true)]
+        check('as shot: trails have the colours the sensor measured, not those of the debayering', abs(k[1] / k[2] - 1).max() < .04 < abs(k[0] / k[2] - 1).max(), np.round(k, 2).tolist())
+        check('as shot: one star stays redder or bluer than the next', np.corrcoef(got[on][:, 0] / got[on][:, 2], true[on][:, 0] / true[on][:, 2])[0, 1] > .98)
+        check('as shot: trails keep their brightness', np.abs(got[on] @ [.25, .5, .25] / (wrong[on] @ [.25, .5, .25]) - 1).max() < 1e-3)
+        work = tmp / 'view'
+        work.mkdir()
+        a, cov = np.maximum(np.mean(frames, 0), 0).astype(np.float32), np.ones((T.H, T.W), bool)
+        ctx = types.SimpleNamespace(work=work, log=lambda *_: None)
+        out = stages_pano._as_shot(ctx, a, (~truth['land']).astype(np.float32), cov, {'sat': sat, 'maker': [gains, mat]}, np.zeros((4, 4)), {})
+        from astrostudio import stages_milkyway as SM, stackfile
+        how, lin = SM.how_shown(out['sky_info']), imageio.load_fits_rgb(out['linear'])
+        y = mwlayers.finish(lin, lin, nightscape.load_mask(out['sky_mask']), {'lat': np.zeros((4, 4)).tolist()}, how)
+        d = 255 * float(np.percentile(np.abs(y - mwlayers.srgb(real(a))), 99))
+        check('as shot: panorama, sliders at 0 show the joined frames', d < 1.5, f'{d:.2f} of 255')
+        check('as shot: the stack files are as bright as the stack', stackfile._unit(out, 'pano_view') == how['unit'])
+    finally:
+        C.maker, milkyway.lens_shade, TL._decode, timelapse.read_exif_any = keep
 
 
 def camera_landscape(tmp):
@@ -635,7 +807,7 @@ def star_trails(tmp):
     trails_synthetic.run(check, tmp)
     pl = presets.template('trails', lights=['a'], darks=['d'], clean=False)
     check('trails template', [s['stage'] for s in pl] == ['star_trails', 'trails_finish', 'export'] and not pl[1]['params']
-          and pl[0]['params'] == {'lights': ['a'], 'darks': ['d'], 'fringe': True, 'even': True, 'clean': False})
+          and pl[0]['params'] == {'lights': ['a'], 'darks': ['d'], 'fringe': True, 'as_shot': True, 'clean': False})
     check('trail styles: each one found again from its sliders', all(trails.style_of(trails.style_values(n)) == n for n in trails.STYLES)
           and trails.style_of({}) == 'full' and trails.style_of({'comet': .33}) is None)
 
@@ -845,6 +1017,9 @@ if __name__ == '__main__':
         sliders(Path(d))
         camera_landscape(Path(d))
         milkyway_split(Path(d))
+        as_shot(Path(d))
+    with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
+        as_shot_more(Path(d))
     if not (DATA / 'approved').exists():
         print('SKIP  image checks: gate/data/ is not on this computer')
     else:

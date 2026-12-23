@@ -11,7 +11,10 @@ Chủ dự án nói "làm vệt sao" là ghép nhiều tấm chụp liên tục 
 
 **How to apply:**
 - Tính năng ảnh đêm mới: hỏi trước hết "dữ liệu thật ở đâu", đừng làm bản giả lập thay thế.
-- Màu: chủ dự án chê ngay vệt lục, hồng và sương cam, đèn tím. Sao chỉ có lam, trắng, cam; đất phải cân trắng riêng, theo JPEG của máy ảnh.
+- Màu (dự án mới, từ 2026-12-24): đúng màu của máy theo [[ket-qua-trung-tinh]], không ép sao về lam, trắng, cam, không cân riêng đất. So với JPEG của máy phải giống sắc.
+- Vệt tím ở giữa ảnh KHÔNG phải màu cảm biến: bước giải màu của Siril thêm đỏ và lam vào sao nhỏ (D4: 1,21 và 1,26 so với lục, đo thẳng trên cảm biến là 0,94 và 1,07),
+  mà vệt lại lấy lúc sáng nhất. `trails.sensor_colour` (số đo đọc bằng `sensor.py`) trả vệt về số đo của cảm biến theo từng vùng. Đổi kiểu giải màu không chữa được.
+- Chủ dự án chê ngay vệt lục, hồng và sương cam, đèn tím.
   Soi ở 100 %: bản thu nhỏ giấu mất đèn hồng, sương xanh lơ. Luôn đặt ảnh cạnh JPEG của máy để so màu trước khi đưa xem.
 - Gu màu đã duyệt (2026-12-22): trời xanh đêm dịu, sương xám ấm, đèn trắng vàng, sao có chấm sáng ở cuối. Mặc định thì **giữ trung tính, sạch ám**,
   làm nền để chủ dự án tự kéo ra; đừng nướng gu này vào mặc định. Bộ thanh mẫu nằm trong dự án `vetsao-D4-105tam-mau-moi`.

@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QHeaderView, QPushButton, QTa
 from ... import nightscape, presets
 from ..common import BadFrames, label, load_qimage, page, seg
 from ..i18n import tr
+from ..landbrush import LandBrush, first_look
 from ..widgets import SliderRow, to_qimage
 from .finish import PCT
 
@@ -16,7 +17,7 @@ from .finish import PCT
 class FramingPageMixin:
     QC_HELP = (tr('Các stack và trọng số khi ghép. Stack có sao to, mờ (FWHM cao) thì trọng số thấp hơn.'),
                tr('Từng khung của pano: số sao dùng để định vị và sai số. Khung ít sao vẫn ghép được nhờ khung bên cạnh.'),
-               tr('Vạch cam trên ảnh là ranh giới app dùng để tách trời và đất.'),
+               tr('Chọn phần đất cần giữ nét khi ghép.'),
                tr('Thông tin của chuỗi ảnh. Vạch cam là ranh giới trời và đất: vệt sao chỉ nằm phía trên vạch.'))
 
     # ---------- pano framing: projection, straightening, crop, size; the picture follows at once, the full one on request
@@ -58,6 +59,18 @@ class FramingPageMixin:
         self.q_bad.changed.connect(self._restack_ui)
         self.q_bad.layout().addWidget(self.q_restack, 0, Qt.AlignmentFlag.AlignLeft)
         v.addWidget(self.q_bad)
+        self.q_land = LandBrush(self.viewer)
+        self.q_land.changed.connect(self._land_qc_changed)
+        self.q_land_old = label(tr('Dự án này làm theo cách cũ: app tự đoán vùng đất, tự cân màu và kéo sáng. Bấm nút dưới để ghép lại '
+                                   'theo cách mới: chỉ giữ vùng bạn tô, màu và độ sáng đúng như máy chụp.'), 'secondary', wrap=True)
+        self.q_land_go = QPushButton(tr('Lưu và ghép lại'))
+        self.q_land_go.clicked.connect(self._apply_land)
+        for x in (self.q_land_old, self.q_land):
+            x.hide()
+            v.addWidget(x)
+        self.q_land_go.hide()
+        v.addWidget(self.q_land_go, 0, Qt.AlignmentFlag.AlignLeft)
+        self._land_of = None                    # the project the brush was filled for
         self.q_pano = QWidget()
         pv = QVBoxLayout(self.q_pano)
         pv.setContentsMargins(0, 12, 0, 0)
@@ -156,6 +169,7 @@ class FramingPageMixin:
         i = min(range(len(self.SIZES)), key=lambda j: abs(self.SIZES[j][0] - d['mp']))
         self.w_size.setCurrentIndex(i)
         self.w_flat.setChecked(bool(d.get('flatten', True)))
+        self.w_flat.setVisible(not self._pano_kept().get('as_shot'))         # a new project keeps the sky as it was shot
 
     def _framing(self):
         """what the controls say, as parameters of 'pano_view': only what differs from the defaults"""
@@ -164,11 +178,16 @@ class FramingPageMixin:
         if self._alt_auto or not self._uses_alt():
             p.pop('alt')
         p.update(proj=self.w_proj.currentData(), frame='all' if self.w_frame.checkedId() else 'fill', mp=self.w_size.currentData())
-        out = {k: x for k, x in p.items() if x != panoview.DEFAULTS[k]}
-        if self.proj:                                   # these have no control of their own
-            had = self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {})
-            out.update({k: had[k] for k in ('even', 'whole') if k in had})
-        return out if self.w_flat.isChecked() else {**out, 'flatten': False}
+        kept = self._pano_kept()
+        out = {**{k: x for k, x in p.items() if x != panoview.DEFAULTS[k]}, **kept}
+        return out if self.w_flat.isChecked() or kept.get('as_shot') else {**out, 'flatten': False}
+
+    def _pano_kept(self):
+        """the parameters of 'pano_view' that have no control of their own"""
+        if not self.proj or not any(s['stage'] == 'pano_view' for s in self.proj.data['pipeline']):
+            return {}
+        had = self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {})
+        return {k: had[k] for k in ('even', 'whole', 'as_shot') if k in had}
 
     def _uses_alt(self):
         from ... import panoview
@@ -321,8 +340,60 @@ class FramingPageMixin:
         self.q_note.setText('\n'.join(out))
         self._show_line('star_trails', art, tr('Vệt sao đã ghép, chưa chỉnh màu'))
 
+    # ---------- the land to keep: painted by the user, never looked for
+    def _land_params(self):
+        return self.proj.data['pipeline'][self.proj.index_of('mw_split')].setdefault('params', {})
+
+    def _land_picture(self):
+        """what the brush paints on: the whole frame, uncut, as shot"""
+        if self._has('stack_camera'):
+            f = next(iter(self.proj.data['pipeline'][self.proj.index_of('stack_camera')].get('params', {}).get('lights') or []), None)
+            return first_look(f) if f and Path(f).exists() else None
+        d = self._stage_dir('load')
+        return load_qimage(d / 'preview.jpg') if d else None
+
+    def _fill_land(self):
+        """the tick box as the project has it; what the user has painted since stays until it is applied"""
+        name = self._land_params().get('ground')
+        if self._land_of != (str(self.proj.root), name):
+            import cv2
+            import numpy as np
+            f = self.proj.root / name if name else None
+            mask = cv2.imdecode(np.fromfile(str(f), np.uint8), cv2.IMREAD_GRAYSCALE) if f and f.exists() else None
+            self.q_land.single = not self._has('stack_camera')
+            self.q_land.reset(self._land_picture(), mask, bool(name))
+            self._land_of = (str(self.proj.root), name)
+        elif self.q_land.picture is None:
+            self.q_land.picture = self._land_picture()
+        self._land_go_ui()
+
+    def _land_go_ui(self):
+        self.q_land_go.setEnabled(self.proc is None and self.q_land.ready() and self.q_land.name() != self._land_params().get('ground'))
+
+    def _land_qc_changed(self):
+        self._land_go_ui()
+        if not self.q_land.on_screen():
+            self._fill_qc_mw()
+
+    def _land_missing(self):
+        """the box is ticked and nothing is painted yet: the project must not run"""
+        return self._has('mw_split') and self._land_of is not None and self._land_of[0] == str(self.proj.root) and not self.q_land.ready()
+
+    def _apply_land(self):
+        if not self.proj or self.proc or not self.q_land.ready():
+            return
+        presets.keep_land(self.proj.data['pipeline'], self.q_land.save(self.proj.root))
+        self.proj.save()
+        self._land_of = (str(self.proj.root), self._land_params()['ground'])
+        self.rail.select(3)
+        self.start_run()
+
     def _fill_qc_mw(self):
         self.q_table.hide()
+        self._fill_land()
+        if self.q_land.on_screen() or self.q_land.enter():
+            self.q_note.setText('')
+            return self._caption(tr('Tô vùng đất cần giữ'))
         art = self._art('mw_split') or {}
         if not art.get('sky_mask'):
             self.q_note.setText(tr('Chưa tách trời và đất. Bấm "Chạy tất cả" trước.'))
@@ -331,6 +402,9 @@ class FramingPageMixin:
             return self._show(img, tr('Ảnh chưa chỉnh (kéo sáng tự động)') if img else tr('Chưa có ảnh: bấm "Chạy tất cả"'))
         self.q_note.setText(tr('App đã định vị được sao nên biết Dải Ngân Hà nằm ở đâu.') if art.get('meta', {}).get('solved') else
                             tr('App không định vị được sao nên tìm Dải Ngân Hà theo độ sáng. Ảnh vẫn chỉnh được bình thường.'))
+        if self._land_params().get('ground') == '':
+            img = load_qimage(self._stage_dir('mw_split') / 'preview.jpg')
+            return self._show(img, tr('Ảnh đã ghép, chưa chỉnh gì') if img else tr('Không có ảnh xem nhanh'))
         self._show_line('mw_split', art, tr('Ảnh đã mở, chưa chỉnh màu'))
 
     def _show_line(self, stage, art, caption):
@@ -385,6 +459,11 @@ class FramingPageMixin:
         self.q_sub.setText(tr('Chọn cách trải pano lên ảnh. Ảnh giữa đổi theo ngay; các tấm không phải căn lại.') if self._has('pano_align')
                            else self.QC_HELP[3 if self._has('star_trails') else 2 if mw else int(pano)])
         self.q_pano.setVisible(self._has('pano'))
+        self.q_land.setVisible(mw)
+        self.q_land_go.setVisible(mw)
+        self.q_land_old.setVisible(mw and 'ground' not in self._land_params())
+        if not mw:
+            self.q_land.leave()
         self.q_view.setVisible(self._has('pano_align'))
         if self._has('star_trails'):
             return self._fill_qc_trails()

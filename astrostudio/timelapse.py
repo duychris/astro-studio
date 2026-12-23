@@ -317,7 +317,8 @@ def edit_keyframe(params, frame, key, val, n_frames=1):
 class TrailState:
     """Progressive star trail accumulator (growing or comet) applied strictly to the sky mask."""
 
-    def __init__(self, mode='none', length=20, fade=0.0):
+    def __init__(self, mode='none', length=20, fade=0.0, own=False):
+        self.own = bool(own)                 # new projects: a star keeps the colour the camera gave it
         self.mode = mode if mode in TRAIL_MODES else 'none'
         self.length = max(1, int(length or 20))
         self.fade = float(np.clip(fade or 0.0, 0.0, 1.0))
@@ -328,13 +329,13 @@ class TrailState:
         return self.mode != 'none'
 
     def copy(self):
-        c = TrailState(self.mode, self.length, self.fade)
+        c = TrailState(self.mode, self.length, self.fade, self.own)
         c.acc = None if self.acc is None else self.acc.copy()
         c.frame_idx = self.frame_idx
         return c
 
     @staticmethod
-    def _stars(f):
+    def _stars(f, own=False):
         """-> (all light above the background, the stars alone in the colour of a star). Adding up the brightest value of each
         channel on its own also adds up the noise, which is stronger in red and blue: sky and trails turned purple with time.
         So the grain stays out, and a star is somewhere between blue, white and orange, never pink (as in trails.star_colour)"""
@@ -346,15 +347,18 @@ class TrailState:
         w = np.clip((y[on] / grain - 1.5) / 2.5, 0.0, 1.0)
         w *= w * (3.0 - 2.0 * w)
         near = cv2.blur(above, (3, 3))[on] + np.float32(grain)
-        warm = np.clip(0.5 * np.log(near[:, 0] / near[:, 2]), -0.45, 0.6)
-        col = np.stack([np.exp(warm), np.ones_like(warm), np.exp(-warm)], 1)
+        if own:
+            col = near
+        else:
+            warm = np.clip(0.5 * np.log(near[:, 0] / near[:, 2]), -0.45, 0.6)
+            col = np.stack([np.exp(warm), np.ones_like(warm), np.exp(-warm)], 1)
         stars = np.zeros_like(above)
         stars[on] = col * (trails._lum(above[on]) * w / trails._lum(col))[:, None]
         return above, stars
 
     def add(self, frame_lin):
         """the stars of one more frame; -> all its light above the background"""
-        above, stars = self._stars(frame_lin)
+        above, stars = self._stars(frame_lin, self.own)
         decay = 0.05 ** (1.0 / self.length) if self.mode == 'comet' else 1.0 - 0.04 * self.fade
         if self.acc is None or self.acc.shape != frame_lin.shape:
             self.acc = stars
@@ -476,8 +480,9 @@ def develop_frame(lin, sky, info, frame_params, df_ev=0.0, df_wb=None, trail_sta
     over = trails.gains(p['sky_temp'], p['sky_tint'])
     under = trails.gains(p['ground_temp'], p['ground_tint'])
     is_raw = bool(info.get('is_raw', True))
+    own = bool(info.get('own'))              # new projects: sliders at 0 = the frame as the camera shot it (AGENTS.md 0.1)
 
-    if is_raw:
+    if is_raw and not own:
         anchor = info.get('anchor') or {}
         s0 = float(anchor.get('s0', 0.05))
         grey = np.asarray(anchor.get('grey', (1.0, 1.0, 1.0)), np.float32)
@@ -496,7 +501,7 @@ def develop_frame(lin, sky, info, frame_params, df_ev=0.0, df_wb=None, trail_sta
             y = y + (np.minimum(mwlayers.curve(np.maximum(x, 0.0), s0), 1.0) - y) * (1.0 - sky_m)
         y = np.minimum(y, 1.0)
     else:
-        # JPG / rendered TIFF: all sliders at 0 leaves the image unchanged
+        # all sliders at 0 leaves the picture unchanged: JPG / rendered TIFF, and RAW in new projects
         sky_part = _tuned(x, p['sky_ev'], p['sky_sat']) * over
         has_land = bool((sky_m < 0.99).any())
         if has_land:
@@ -506,7 +511,7 @@ def develop_frame(lin, sky, info, frame_params, df_ev=0.0, df_wb=None, trail_sta
             x = sky_part
         if p['exposure']:
             x = x * np.float32(2.0 ** p['exposure'])
-        y = np.power(np.clip(x, 0.0, 1.0), np.float32(1.0 / 2.2))
+        y = mwlayers.srgb(x) if is_raw else np.power(np.clip(x, 0.0, 1.0), np.float32(1.0 / 2.2))
 
     # skip nightscape.grade when all grade sliders are neutral
     if any(abs(float(p.get(k, 0.0))) > 1e-6 for k in ('contrast', 'highlights', 'blacks', 'temp', 'tint_gm', 'saturation')):

@@ -4,11 +4,12 @@
 'mw_layers' puts the clean file under one curve; its sliders edit each region (mwlayers.py), new projects use it
 'mw_finish' develops sky and land in one of the looks (older projects)"""
 import json
+from pathlib import Path
 
 import cv2
 import numpy as np
 
-from . import camera, colour, lens, milkyway, mwlayers, nightscape
+from . import camera, colour, lens, milkyway, mwlayers, nightscape, sensor
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .pano import star_white_balance
 from .stages import _need, stage
@@ -191,6 +192,27 @@ def flat_sky(a, m, deg=3, above=.016, log=print):
     return (a / np.maximum(Bc, 1e-6) * lvl).astype(np.float32)
 
 
+def painted_sky(file, w, h, frame=None):
+    """The land the user painted (white in a PNG that covers the whole frame) -> sky mask of this w x h cut, 1 = sky.
+    frame: width and height of the whole frame, left and top of the cut in it. No file: every pixel is sky."""
+    if not file:
+        return np.ones((h, w), np.float32)
+    land = cv2.imdecode(np.fromfile(str(file), np.uint8), cv2.IMREAD_GRAYSCALE)
+    if land is None:
+        raise RuntimeError('không đọc được vùng đất đã tô: tô lại ở trang Kiểm tra khung')
+    W, H, x0, y0 = [int(round(v)) for v in frame] if frame else (w, h, 0, 0)
+    k = land.shape[1] / land.shape[0] / (W / H)
+    if not .6 < k < 1.7:
+        raise RuntimeError('vùng đất đã tô không khớp khung ảnh: tô lại ở trang Kiểm tra khung')
+    if abs(k - 1) > .03:                         # the camera's own small picture can be a 16:9 cut out of the middle
+        y, x = (int(round(land.shape[0] * (k - 1) / 2)), 0) if k > 1 else (0, int(round(land.shape[1] * (1 / k - 1) / 2)))
+        land = cv2.copyMakeBorder(land, y, y, x, x, cv2.BORDER_REPLICATE)
+    big = cv2.resize(land.astype(np.float32) / 255, (W, H), interpolation=cv2.INTER_LINEAR)
+    big = cv2.copyMakeBorder(big, 0, max(0, y0 + h - H), 0, max(0, x0 + w - W), cv2.BORDER_REPLICATE)[y0:y0 + h, x0:x0 + w]
+    m = 1 - cv2.GaussianBlur(big, (0, 0), max(1., .0015 * w))                      # the brush is round and soft, the paste as well
+    return np.where(m > .998, 1, np.where(m < .002, 0, m)).astype(np.float32)
+
+
 @stage('mw_split', version=1)
 def st_mw_split(ctx, p, art):
     a = load_fits_rgb(_need(art, 'linear', 'mw_split'))
@@ -199,7 +221,7 @@ def st_mw_split(ctx, p, art):
 
     def pct(v, label):
         ctx.log(f'   %% {int(v)} {label}')
-    full_width = a.shape[1]
+    full_height, full_width = a.shape[:2]
     land = load_fits_rgb(art['land_stack']) if art.get('land_stack') else None
     if land is not None and land.shape != a.shape:
         ctx.log(f'   ! stack đất {land.shape[1]}x{land.shape[0]} lệch cỡ ảnh: bỏ qua')
@@ -216,40 +238,83 @@ def st_mw_split(ctx, p, art):
                          ctx.log, pct, [v / 2 for v in (fr[0], fr[1], fr[2] + l, fr[3] + t)] if fr else None)
     if sol is None:
         ctx.log(f'   ! không định vị được ({len(xy)} sao): app tìm dải Ngân Hà theo độ sáng')
-    pct(75, 'tìm đường chân trời')
+    own = 'ground' in p                          # the user paints the land ('' = no land); without the key: an older project, the app looks for it
+    pct(75, 'lấy vùng đất đã tô' if own else 'tìm đường chân trời')
+    if own and not p['ground']:
+        land = None                              # one stack, aligned on the stars, nothing pasted into it
     if land is not None:                         # fixed tripod: the land from the frames stacked as shot, the sky from the star-aligned stack
-        land = land * (np.median(a[::4, ::4], (0, 1)) / np.maximum(np.median(land[::4, ::4], (0, 1)), 1e-9)).astype(np.float32)
-    if land is None:
+        if not own:
+            land = land * (np.median(a[::4, ::4], (0, 1)) / np.maximum(np.median(land[::4, ::4], (0, 1)), 1e-9)).astype(np.float32)
+    if own:
+        m = painted_sky(p['ground'] and ctx.work.parent.parent / p['ground'], w, h, [fr[0], fr[1], fr[2] + l, fr[3] + t] if fr else [full_width, full_height, l, t])
+        if (m > .99).mean() < .02:
+            raise RuntimeError('vùng đất đã tô phủ gần hết ảnh: xoá bớt ở trang Kiểm tra khung')
+        row = cv2.resize((m > .5).mean(0).astype(np.float32)[None], (milkyway.COLS, 1), interpolation=cv2.INTER_AREA)[0]
+        clear = np.ones(milkyway.COLS)
+        if land is not None:                     # both stacks on one scale, one number for all channels: the land keeps its colour
+            on = m[::4, ::4] > .99
+            land = land * np.float32(np.median(a[::4, ::4][on]) / max(float(np.median(land[::4, ::4][on])), 1e-9))
+    elif land is None:
         row, clear = milkyway.skyline(a, xy[:, :2] / [w // 2, h // 2] if len(xy) else np.zeros((0, 2)))
     else:
         row, clear = land_line(half / 65535, land, h, w)
-    m = milkyway.line_mask(row, clear, w, h)
+    if not own:
+        m = milkyway.line_mask(row, clear, w, h)
     if land is not None:
         a = with_land(a, land, m)
         ctx.log('   đất lấy từ stack không căn sao (máy đứng yên): núi và cây giữ nét')
-    ctx.log(f'   đất chiếm {100 * float((m < .5).mean()):.0f} % ảnh; mép rõ ở {100 * float((clear > .45).mean()):.0f} % bề ngang')
-    black = np.percentile(a[::4, ::4].reshape(-1, 3), .05, axis=0).astype(np.float32)
-    a = np.maximum(a - black * .95, 0)
-    top = max(float(np.percentile(a[::4, ::4], 99.99)), 1e-6)
-    wb = star_white_balance(a / top, m, .9, ctx.log)
-    a = a * wb
-    if p.get('colour'):                          # the camera's own colours -> real ones
+    if not own:
+        ctx.log(f'   đất chiếm {100 * float((m < .5).mean()):.0f} % ảnh; mép rõ ở {100 * float((clear > .45).mean()):.0f} % bề ngang')
+    elif p['ground']:
+        ctx.log(f'   giữ đất theo vùng đã tô: {100 * float((m < .5).mean()):.0f} % ảnh')
+    else:
+        ctx.log('   không tô đất: cả ảnh là trời, ghép theo sao')
+    if own:                                      # the shadows are what the stack was made for: nothing is taken off them
+        a = np.maximum(a, 0)
+    else:
+        black = np.percentile(a[::4, ::4].reshape(-1, 3), .05, axis=0).astype(np.float32)
+        a = np.maximum(a - black * .95, 0)
+    unit = 1.
+    if own:                                      # the maker's colours and nothing else, or those the file came with
+        got = colour.maker(p.get('colour'), meta, getattr(ctx.siril, 'exe', ''), ctx.log)
+        raw = None if got is None else Path(p['colour'])
+        if got is not None:
+            burnt = sensor.burnt_level(ctx, raw, a)
+            if burnt is None:
+                ctx.log('   ! không so được độ sáng bản stack với tấm RAW: lấy điểm sáng nhất làm mức cháy sáng')
+                burnt = max(float(a.max()), 1e-6)
+            else:
+                ctx.log(f'   độ sáng: đúng như tấm RAW lúc chụp, mức cháy sáng của cảm biến nằm ở {burnt:.2f} trong bản stack')
+            a = camera.maker_colour(a, *got, burnt) / np.float32(burnt)
+    else:
+        top = max(float(np.percentile(a[::4, ::4], 99.99)), 1e-6)
+        wb = star_white_balance(a / top, m, .9, ctx.log)
+        a = a * wb
+    if p.get('colour') and not own:              # the camera's own colours -> real ones
         cam = colour.find(p['colour'], meta, getattr(ctx.siril, 'exe', ''), ctx.log)
         if cam is not None:
             top *= float(np.min(wb))
             a = camera.true_colour(np.minimum(a, top), cam, top)     # blown lights stay white, not magenta
     if p.get('fringe'):                          # red and cyan sides of the stars
         a, _ = lens.align_colours(a, m > .9, ctx.log)
-    if p.get('flatten'):
+    if p.get('flatten') and own:
+        g = milkyway.lens_shade(a.mean(2), m, milkyway.galactic_latitude(sol, w // 4, h // 4) if sol else None)
+        ctx.log(f'   gỡ tối góc: ống kính làm góc tối nhất còn {100 / float(g.max()):.0f} % sáng so với giữa, bù đều cả ba kênh màu')
+        a = a * g[..., None]
+    elif p.get('flatten'):
         a = flat_sky(a, m, log=ctx.log)
-    elif p.get('even'):                          # levelled already, by flats or before it was opened: only the colour
+    elif p.get('even') and not own:              # levelled already, by flats or before it was opened: only the colour
         g = lens.even_sky(a, m, ctx.log)
         a = a if g is None else a * g
-    a /= max(float(np.percentile(a[::3, ::3], 99.9)) * 1.3, 1e-6)
-    over = np.maximum(a.max(2, keepdims=True), 1) if p.get('whole') else None
+    if own:                                      # nothing cut off; 'unit' leads back to the brightness of the stack
+        unit = max(float(a.max()) * 1.01, 1e-6)
+        a /= unit
+    else:
+        a /= max(float(np.percentile(a[::3, ::3], 99.9)) * 1.3, 1e-6)
+    over = np.maximum(a.max(2, keepdims=True), 1) if p.get('whole') and not own else None
     if over is not None:                         # the brightest lights are kept as far apart as they were, not cut off at one level
         a = a / over
-    if p.get('lamps'):
+    if p.get('lamps') and not own:
         a, lw = white_lamps(a)
         ctx.log(f'   đèn cháy đưa về trắng ấm: {100 * float((lw > .5).mean()):.2f} % ảnh')
     if over is not None:
@@ -259,7 +324,7 @@ def st_mw_split(ctx, p, art):
     write_fits_rgb(out, np.clip(a + milkyway.PEDESTAL, 0, 1))
     cv2.imencode('.png', (m * 65535).astype(np.uint16))[1].tofile(str(mask))
     info.write_text(json.dumps({'sol': sol, 'line': [round(float(v), 4) for v in row], 'clear': [round(float(v), 2) for v in clear],
-                                **({'flat': True} if p.get('flatten') else {}), **({'colour': True} if p.get('colour') else {})}),
+                                **({'flat': True} if p.get('flatten') and not own else {}), **({'colour': True} if p.get('colour') else {}), **({'own': True, 'unit': unit} if own else {})}),
                     encoding='utf-8')
     pct(100, '')
     return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info), 'meta': {**meta, 'solved': sol is not None}}
@@ -275,10 +340,18 @@ def load_inputs(linear, starless, mask, info):
     return rgb, sl, m, d.get('sol'), bool(d.get('flat'))
 
 
-def keeps_colour(info):
-    """was this picture made for the curve that keeps colours? Older projects stay as they were"""
+def shown_as_shot(info):
+    """new projects: what the picture is multiplied by to be as bright as the stack; None = an older project with its own curve"""
+    return how_shown(info)['unit']
+
+
+def how_shown(info):
+    """What mw_split noted for mwlayers.develop. keep_colour: older projects, was this picture made for the curve that keeps
+    colours? unit: see shown_as_shot"""
     with open(info, encoding='utf-8') as fh:
-        return bool(json.load(fh).get('colour'))
+        d = json.load(fh)
+    own = bool(d.get('own'))
+    return {'keep_colour': bool(d.get('colour')), 'unit': float(d['unit']) if own else None}
 
 
 @stage('mw_finish', version=1)
@@ -288,7 +361,7 @@ def st_mw_finish(ctx, p, art):
 
 @stage('mw_layers', version=1)
 def st_mw_layers(ctx, p, art):
-    return _finish(ctx, {**p, 'keep_colour': keeps_colour(_need(art, 'sky_info', 'mw_layers'))}, art, 'mw_layers', mwlayers.finish)
+    return _finish(ctx, {**p, **how_shown(_need(art, 'sky_info', 'mw_layers'))}, art, 'mw_layers', mwlayers.finish)
 
 
 def _finish(ctx, p, art, name, make):

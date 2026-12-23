@@ -91,7 +91,8 @@ def read_exif(path):
             out = _tiff(buf, j + 6)
     else:
         out = _tiff(buf, 0)
-        if ext == '.dng' and 'exposure' not in out:         # Lightroom writes this block at the very end of the file
+        # Lightroom writes this block at the very end of a DNG, many programs that of a TIFF
+        if ext in ('.dng', '.tif', '.tiff') and buf and 'exposure' not in out:
             import mmap
             with open(p, 'rb') as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as whole:
                 out = _tiff(whole, 0)
@@ -130,7 +131,7 @@ def guess_role(path, root=None):
     return None
 
 
-def find_frames(folder, max_depth=2):
+def find_frames(folder, max_depth=2, exts=RAW_EXT + FITS_EXT):
     folder = Path(folder)
     out = []
 
@@ -139,7 +140,7 @@ def find_frames(folder, max_depth=2):
             for e in sorted(d.iterdir()):
                 if e.is_dir() and depth < max_depth and not e.name.startswith(('.', '_')) and e.name not in ('cache', 'process'):
                     walk(e, depth + 1)
-                elif e.is_file() and e.suffix.lower() in RAW_EXT + FITS_EXT:
+                elif e.is_file() and e.suffix.lower() in exts:
                     out.append(e)
         except PermissionError:
             pass
@@ -166,17 +167,17 @@ def _looks_flat(files):
     return True
 
 
-def scan_camera(folder, skip=()):
+def scan_camera(folder, skip=(), exts=RAW_EXT + FITS_EXT):
     """Group camera frames by (folder, role guess, camera, exposure, ISO).
     Frames with no name hint: the most common exposure is the light; others guessed by exposure
     (very short = bias, short = flat, same as light = dark if in a different folder).
-    skip: files to leave out (already-stacked images found by scan.stacked_fits)."""
+    skip: files to leave out (already-stacked images found by scan.stacked_fits). exts: the kinds of file to look at."""
     skip = {str(s) for s in skip}
-    files = [f for f in find_frames(folder) if str(f) not in skip and (f.suffix.lower() in RAW_EXT
+    files = [f for f in find_frames(folder, exts=exts) if str(f) not in skip and (f.suffix.lower() in RAW_EXT
              or not re.search(r'stack|master|result|final|^r_|^pp_', f.stem, re.I))]
     groups = {}
     for f in files:
-        ex = read_exif(f) if f.suffix.lower() in RAW_EXT else {}
+        ex = read_exif(f) if f.suffix.lower() not in FITS_EXT else {}
         exp = round(float(ex.get('exposure') or 0), 4)
         key = (str(f.parent), guess_role(f, folder), ex.get('camera', ''), exp, int(ex.get('iso') or 0))
         g = groups.setdefault(key, {'folder': str(f.parent), 'role': key[1], 'camera': key[2], 'exp': exp,
@@ -321,6 +322,21 @@ def colour_matrix(path, siril):
     """3 x 3 matrix from this camera's colours (white balanced) to sRGB, from the libraw that comes with Siril: it knows
     nearly every camera. A sensor's own colours are mixed and look pale without it. siril: path of siril-cli.
     path: a RAW file, or the folder it is in. None when it is no RAW, the camera is unknown or there is no libraw."""
+    return _raw_colour(path, siril)[0]
+
+
+def shot_balance(path, siril):
+    """The white balance the camera wrote into this RAW file: gains (R, G, B), the smallest is 1; None when there is none"""
+    return _raw_colour(path, siril)[1]
+
+
+def white_level(path, siril):
+    """The reading of a burnt pixel of this camera, black level included, as libraw knows it; None when it does not"""
+    return _raw_colour(path, siril)[2]
+
+
+def _raw_colour(path, siril):
+    """-> matrix or None, white balance as shot or None, the reading of a burnt pixel or None"""
     import ctypes as C
 
     import numpy as np
@@ -328,7 +344,7 @@ def colour_matrix(path, siril):
     if path.is_dir():
         path = next((f for f in sorted(path.iterdir()) if f.suffix.lower() in RAW_EXT), path)
     if path.suffix.lower() not in RAW_EXT:
-        return None
+        return None, None, None
     try:
         folder = Path(siril).resolve().parent
         dll = sorted(folder.glob('libraw*.dll')) + sorted(folder.glob('libraw*.so*')) + sorted(folder.glob('libraw*.dylib'))
@@ -338,19 +354,37 @@ def colour_matrix(path, siril):
         lib.libraw_open_buffer.argtypes = [C.c_void_p, C.c_char_p, C.c_size_t]
         lib.libraw_close.argtypes = [C.c_void_p]
         lib.libraw_get_rgb_cam.restype, lib.libraw_get_rgb_cam.argtypes = C.c_float, [C.c_void_p, C.c_int, C.c_int]
+        lib.libraw_get_cam_mul.restype, lib.libraw_get_cam_mul.argtypes = C.c_float, [C.c_void_p, C.c_int]
         data = path.read_bytes()
         h = lib.libraw_init(0)
         try:
             if lib.libraw_open_buffer(h, data, len(data)):
-                return None
+                return None, None, None
             m = np.array([[lib.libraw_get_rgb_cam(h, i, j) for j in range(3)] for i in range(3)], np.float32)
+            wb = np.array([lib.libraw_get_cam_mul(h, i) for i in range(3)], np.float32)
+            white = 0
+            if hasattr(lib, 'libraw_get_color_maximum'):
+                lib.libraw_get_color_maximum.restype, lib.libraw_get_color_maximum.argtypes = C.c_int, [C.c_void_p]
+                white = lib.libraw_get_color_maximum(h)
         finally:
             lib.libraw_close(h)
     except (OSError, IndexError, AttributeError, TypeError):
-        return None
+        return None, None, None
     # each row adds up to 1 (white stays white); the identity means that libraw does not know this camera
     good = np.isfinite(m).all() and np.abs(m.sum(1) - 1).max() < 0.02 and 0.1 < np.abs(m - np.eye(3)).max() < 3
-    return m if good else None
+    fair = np.isfinite(wb).all() and wb.min() > 0 and wb.max() < 12 * wb.min()
+    return m if good else None, wb / wb.min() if fair else None, white if white > 1000 else None
+
+
+def maker_colour(rgb, gains, m, top):
+    """Linear picture as the sensor gave it -> linear sRGB with the maker's numbers and nothing else: the white balance as shot,
+    then the matrix of the camera. top: the light at which a pixel is burnt; it comes out white, as in every RAW converter.
+    Only a colour sRGB cannot hold is changed: paler in its own hue, just as far as it has to be."""
+    import numpy as np
+    y = np.minimum(rgb * np.asarray(gains, np.float32), top) @ np.asarray(m, np.float32).T
+    g, low = np.maximum(y @ np.array([.25, .5, .25], np.float32), 0)[..., None], y.min(-1, keepdims=True)
+    y = np.where(low < 0, g + (y - g) * (g / np.maximum(g - low, 1e-12)), y)
+    return np.clip(y, 0, top).astype(np.float32)
 
 
 def true_colour(rgb, m, top=None):

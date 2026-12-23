@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-24 (Claude, ảnh gốc đúng như máy chụp — nhánh `feat/timelapse`, CHƯA commit)
+
+- Dự án mới (Ngân Hà, pano, vệt sao, timelapse): thanh trượt ở 0 thì ảnh đúng là bản stack. Màu chỉ gồm cân trắng lúc chụp và ma trận của hãng; không dìm tối đất, không đẩy sáng,
+  không thêm tương phản. Gỡ tối góc, khử nhiễu, làm nét luôn bật và được kiểm là không đổi sáng, màu.
+- Ô "Giữ tiền cảnh": tích thì tô vùng đất bằng cọ rồi mới chạy được; không tích thì cả ảnh ghép theo sao. App không tự đoán vùng đất nữa.
+- Trang Nhập ảnh tách **Ngân Hà** (stack) và **Pano** (ghép khung) thành hai mục tiêu riêng.
+- Ảnh phong cảnh không còn cân trắng theo sao (từng làm ảnh ngả lục). Muốn đổi màu thì kéo thanh Nhiệt độ màu và Cân lục – hồng.
+- Ngân Hà từ RAW sáng đúng như tấm gốc (trước đó bộ D4 tối mất 35 %). Vệt sao hết ngả tím, đèn trong sương hết ngả hồng.
+- Pano mới bỏ ô "San nền trời". Trang Hoàn thiện của timelapse mở đúng khung đang chọn.
+
+## 2026-12-23 (Claude, stack ảnh TIF — nhánh `feat/timelapse`)
+
+- Thư mục ảnh TIF (từ Lightroom, điện thoại…) tạo được dự án stack Deep-sky và Ngân Hà một hướng, không chỉ Timelapse. App bỏ đường cong màu của file trước khi stack và không áp thêm ma trận màu máy ảnh
+  khi file đã có hồ sơ màu. Chưa chạy gate, chưa stack thử.
+
 ## 2026-12-23 (Claude, sửa timelapse — nhánh `feat/timelapse`)
 
 - Xuất video không ghi đè MP4 mà dự án không tạo ra (tên mới thêm `_v2`). FFmpeg ghi vào `.part.mp4` rồi mới đổi tên, nên dừng giữa chừng thì video cũ còn nguyên; FFmpeg chết thì báo rõ.

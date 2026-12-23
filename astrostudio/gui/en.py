@@ -189,12 +189,6 @@ WINDOW = {
     'Trước / sau': 'Before / after',
     'So sánh trước/sau (giữ phím \\ để xem riêng ảnh trước)': 'Compare before/after (hold \\ to see the before image alone)',
     'Tinh vân, thiên hà, cụm sao: nhiều ảnh thô chụp cùng một vùng trời': 'Nebulae, galaxies, clusters: many raw frames of one part of the sky',
-    'Ngân Hà & Pano': 'Milky Way & pano',
-    'Ảnh góc rộng có trời và đất, một hướng hoặc nhiều hướng ghép pano': 'Wide-angle frames of sky and land, one direction or several for a panorama',
-    'Thư mục ảnh RAW chụp Dải Ngân Hà bằng ống góc rộng. Chụp một hướng thì app stack trời và đất riêng; chụp nhiều hướng '
-    'thì app tự bật Ghép pano.':
-        'A folder of RAW frames of the Milky Way taken with a wide lens. One direction: sky and land are stacked separately. Several '
-        'directions: the panorama box is ticked for you.',
     'Nhiều ảnh chụp liên tục, máy đứng yên một hướng': 'Many frames in a row from a camera that does not move',
     'Thư mục ảnh RAW chụp liên tục, máy đứng yên. App nối đường đi của các ngôi sao thành vệt dài.':
         'A folder of RAW frames taken in a row from a fixed camera. The app joins the paths of the stars into long trails.',
@@ -319,15 +313,12 @@ WINDOW = {
     'Chưa có dự án nào. Bấm "Dự án mới…" để bắt đầu.': 'No projects yet. Click "New project…" to start.',
     'Ảnh FITS hoặc TIFF đã stack sẵn (từ Siril, DSS, PixInsight…), hoặc một file RAW đơn của máy ảnh. App bỏ qua bước stack, bắt đầu từ gỡ nền. Chọn nhiều FITS, khác máy hay khác đêm cũng được, thì app ghép chúng theo vị trí sao. File gốc không bị sửa.':
         'A FITS or TIFF image that is already stacked (from Siril, DSS, PixInsight…), or a single camera RAW file. The app skips stacking and starts with gradient removal. Pick several FITS files, even from different cameras or nights, and the app combines them by star positions. Your original files are never changed.',
-    'Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được nhận tự động; app nhận sai thì đổi loại của nhóm đó. Dwarf 3 và Seestar cũng dùng được.':
-        'A folder of camera RAW files. Subfolders named lights / darks / flats / bias are recognized automatically; if the app gets one wrong, change the type of that group. Dwarf 3 and Seestar work too.',
+    'Thư mục ảnh RAW của máy ảnh. Thư mục con lights / darks / flats / bias được nhận tự động; app nhận sai thì đổi loại của nhóm đó. Dwarf 3, Seestar và ảnh TIF cũng dùng được.':
+        'A folder of camera RAW files. Subfolders named lights / darks / flats / bias are recognized automatically; if the app gets one wrong, change the type of that group. Dwarf 3, Seestar and TIF files work too.',
     'Mở một ảnh (FITS, TIFF, RAW) hoặc ghép nhiều FITS': 'Open one image (FITS, TIFF, RAW) or combine several FITS',
     'Stack thư mục ảnh thô': 'Stack a folder of raw frames',
     'Chọn…': 'Browse…',
     'Quét': 'Scan',
-    'Ghép pano Dải Ngân Hà': 'Stitch a Milky Way panorama',
-    'Máy đặt trên chân cố định, xoay dần giữa các khung. App ghép trời theo vị trí sao, ghép đất theo giờ chụp.':
-        'The camera stays on a fixed tripod and is turned between frames. The app joins the sky by star positions and the land by capture time.',
     'Ghép mosaic': 'Join a mosaic',
     'Ảnh chụp nhiều ô trời cạnh nhau. App chia ảnh theo ô, stack từng ô rồi ghép thành một ảnh lớn.':
         'Frames that cover several fields of sky side by side. The app sorts them by field, stacks each one, then joins them into one large image.',
@@ -358,15 +349,13 @@ WINDOW = {
         "Focal length of the lens or telescope. Leave it empty if you don't know: the app works it out from the star pattern (panoramas do need it).",
     'Loại ảnh:': 'Image type:',
     'Tinh vân, thiên hà': 'Nebula, galaxy',
-    'Cho một ảnh góc rộng có cả trời và đất. App tách trời và đất rồi chỉnh riêng từng phần. Không biết tiêu cự thì để trống.':
-        "For one wide-angle image with both sky and land. The app separates sky and land so each can be adjusted on its own. Leave the focal length empty if you don't know it.",
+    'Cho một ảnh góc rộng. Muốn chỉnh riêng mặt đất thì tích "Giữ tiền cảnh" rồi tô. Không biết tiêu cự thì để trống.':
+        'For one wide-angle image. To adjust the land on its own, tick "Keep the foreground" and paint it. Leave the focal length empty if you do not know it.',
     'Lưu dự án tại:': 'Save project in:',
     'Tạo dự án': 'Create project',
     'File ảnh: FITS, TIFF hoặc RAW…': 'Image file: FITS, TIFF or RAW…',
     'Thư mục ảnh…': 'Image folder…',
     'Mở': 'Open',
-    'Cho các ảnh RAW chụp góc rộng có cả trời và đất, chụp cùng một hướng. App stack theo sao, tách trời và đất rồi chỉnh riêng từng phần. Nhiều hướng ghép lại thì tích Ghép pano.':
-        'For wide-angle RAW frames with both sky and land, all shot in the same direction. The app stacks them on the stars, then separates sky and land so each can be adjusted on its own. To join several directions, tick Stitch a Milky Way panorama.',
     ', khung cam là chỗ nghi hỏng': ', orange box marks the suspect area',
     '{name} (kéo sáng để xem{p1})': '{name} (stretched for viewing{p1})',
     '{name}: không mở được ảnh này': '{name}: this image could not be opened',
@@ -383,16 +372,12 @@ WINDOW = {
         'The app checks every frame while stacking. If they all show the same field, it stacks them as usual.',
     'Có {p0} ảnh chụp vùng trời khác hẳn: nên tách ra thư mục riêng.':
         'Frames showing a completely different part of the sky: {p0}. Better to move them to a folder of their own.',
-    'App thấy các khung chụp nhiều hướng bằng ống góc rộng nên đã tự bật. ':
-        'The app saw wide-angle frames pointing in several directions, so this is switched on. ',
     'Chỉ dùng các nhóm Light. Không cần dark, flat hay toạ độ GPS.':
         'Uses only the Light groups. No darks, flats or GPS position needed.',
     'Các stack và trọng số khi ghép. Stack có sao to, mờ (FWHM cao) thì trọng số thấp hơn.':
         'The stacks and their weight in the combination. A stack with large, soft stars (high FWHM) weighs less.',
     'Từng khung của pano: số sao dùng để định vị và sai số. Khung ít sao vẫn ghép được nhờ khung bên cạnh.':
         'Each frame of the panorama: stars used for plate solving, and the error. Frames with few stars can still be joined through their neighbors.',
-    'Vạch cam trên ảnh là ranh giới app dùng để tách trời và đất.':
-        'The orange line on the image is the border the app uses between sky and land.',
     'Trọng số': 'Weight',
     'Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, nên có thể để lại vạch hay mảng sáng trong ảnh cuối. Bấm vào một ảnh để xem, tích để bỏ. Stack lại chạy từ đầu.':
         'These have light in them that the neighboring frames do not, so they may leave a streak or a glow in the final image. Click a frame to view it, tick it to leave it out. Stacking then starts over.',
@@ -612,6 +597,7 @@ WINDOW = {
     'Nhóm': 'Group',
     'Máy ảnh': 'Camera',
     ' Không có dark: app tự xoá điểm nóng.': ' No darks: the app removes hot pixels itself.',
+    ' Ảnh TIF đã có màu sẵn nên app stack thẳng.': ' TIF files are already in colour, so the app stacks them as they are.',
     ' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.':
         ' No flats: vignetting is handled in the Flatten sky step, but dust spots remain.',
     ' Bỏ qua {p0} ảnh đã stack ({p1}{p2}); muốn xử lý ảnh đó thì chọn Ảnh đã stack.':
@@ -639,7 +625,7 @@ WINDOW = {
         ' Camera stack: the app switches on Flatten sky. If flats were used in stacking, turn it off in View → Color & background.',
     ' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới để bước định vị sao nhanh hơn.':
         ' The file has no focal length or pixel size: the app works them out from the star pattern. If you know them, fill them in below to speed up plate solving.',
-    'Không thấy ảnh RAW, FITS, Dwarf hay Seestar trong thư mục này.': 'No RAW, FITS, Dwarf or Seestar images in this folder.',
+    'Không thấy ảnh RAW, FITS, TIF, Dwarf hay Seestar trong thư mục này.': 'No RAW, FITS, TIF, Dwarf or Seestar images in this folder.',
     'Kéo một file ảnh (FITS, TIFF, RAW), hoặc nhiều FITS để ghép, vào cửa sổ, hoặc bấm "Chọn…"':
         'Drag an image file (FITS, TIFF, RAW), or several FITS to combine, into the window, or click "Browse…"',
     'Kéo thư mục ảnh vào cửa sổ, hoặc bấm "Chọn…"': 'Drag an image folder into the window, or click "Browse…"',
@@ -1237,9 +1223,81 @@ WINDOW = {
         'Video preview',
     'Chưa xuất video':
         'No video exported yet',
+    'Giữ tiền cảnh': 'Keep the foreground',
+    'Đất lấy từ các ảnh ghép không theo sao nên giữ nét. Bạn tô vùng đất, app không tự đoán.':
+        'The land comes from the frames stacked without following the stars, so it stays sharp. You paint it; the app does not guess.',
+    'Cỡ cọ': 'Brush size',
+    'Phím [ và ] cũng đổi cỡ cọ': 'The [ and ] keys change it as well',
+    'Xoá hết': 'Clear all',
+    'Xoá mọi nét đã tô. Hoàn tác được.': 'Remove every stroke. You can undo it.',
+    'Xem sáng hơn': 'Brighter view',
+    'Chỉ để nhìn rõ mép đất lúc tô. Ảnh của bạn không bị đổi.':
+        'Only to see the edge of the land while painting. Your picture is not changed.',
+    'Cọ': 'Brush',
+    'Tẩy': 'Eraser',
+    'Tô thêm vùng đất': 'Paint more land',
+    'Xoá chỗ tô nhầm': 'Erase what should not be painted',
+    'Không tích: cả ảnh được chỉnh như bầu trời.': 'Not ticked: the whole picture is edited as sky.',
+    'Không tích: cả ảnh ghép theo sao, không tách và không dán gì. Đất trong khung sẽ hơi nhoè.':
+        'Not ticked: the whole picture follows the stars, nothing is cut out or pasted in. Land in the frame turns slightly soft.',
+    'Không có ảnh xem trước để tô. Bỏ tích để chạy.': 'There is no preview picture to paint on. Untick the box to run.',
+    'Tô kín phần đất cần giữ lên ảnh. Lăn chuột để phóng to, giữ chuột phải để kéo ảnh. Tô xong mới chạy được.':
+        'Paint over all the land to keep. Wheel zooms, hold the right button to move the picture. The project runs once this is done.',
+    'Đã tô gần hết ảnh, không còn trời để ghép. Tẩy bớt phần trời.':
+        'Almost the whole picture is painted, no sky is left. Erase the sky part.',
+    'Đã tô {p0:.0f} % ảnh. Phần này có thanh trượt riêng ở trang Hoàn thiện.':
+        '{p0:.0f} % of the picture painted. This part has its own sliders on the Finish page.',
+    'Đã tô {p0:.0f} % ảnh. Phần này ghép riêng cho nét, phần còn lại ghép theo sao.':
+        '{p0:.0f} % of the picture painted. This part is stacked on its own and stays sharp, the rest follows the stars.',
+    'Màu giữ đúng như máy chụp hoặc như file gốc. Muốn đổi màu thì chỉnh ở trang Hoàn thiện.':
+        'Colors are kept as shot, or as in the original file. To change them, use the Finish page.',
+    'Chọn phần đất cần giữ nét khi ghép.': 'Choose the land to keep sharp in the stack.',
+    'Dự án này làm theo cách cũ: app tự đoán vùng đất, tự cân màu và kéo sáng. Bấm nút dưới để ghép lại theo cách mới: chỉ giữ vùng bạn tô, màu và độ sáng đúng như máy chụp.':
+        'This project was made the older way: the app guessed the land, balanced the colors and brightened the picture. The button below stacks it the new way: only the land you paint is kept, colors and brightness are as shot.',
+    'Lưu và ghép lại': 'Save and stack again',
+    'Tô vùng đất cần giữ': 'Paint the land to keep',
+    'Ảnh đã ghép, chưa chỉnh gì': 'The stacked picture, not edited',
+    'Đã tích "Giữ tiền cảnh" nhưng chưa tô xong vùng đất. Tô lên ảnh, hoặc bỏ tích, rồi bấm lại.':
+        '"Keep the foreground" is ticked but the land is not painted yet. Paint it on the picture, or untick the box, then try again.',
+    'Nhiều ảnh góc rộng cùng một hướng, stack cho sạch nhiễu':
+        'Many wide-angle frames of one direction, stacked to take the noise off',
+    'Thư mục ảnh chụp Dải Ngân Hà bằng ống góc rộng, tất cả cùng một hướng. App stack theo sao để giảm nhiễu.':
+        'A folder of wide-angle frames of the Milky Way, all in one direction. The app stacks them on the stars to reduce noise.',
+    'Nhiều khung khác hướng ghép thành một ảnh rộng':
+        'Frames of different directions, stitched into one wide picture',
+    'Thư mục ảnh RAW chụp nhiều khung cạnh nhau, máy trên chân cố định và xoay dần. App ghép các khung thành một ảnh rộng.':
+        'A folder of RAW frames side by side, taken from a fixed tripod that was turned step by step. The app stitches them into one wide picture.',
+    'Các khung này chụp nhiều hướng. Muốn ghép chúng thành một ảnh rộng thì chọn Pano.':
+        'These frames point in several directions. To stitch them into one wide picture, choose Pano.',
+    'Cho các ảnh chụp góc rộng, cùng một hướng. App stack theo sao. Có đất muốn giữ nét thì tích "Giữ tiền cảnh".':
+        'For wide-angle frames shot in the same direction. The app stacks them on the stars. To keep the land sharp, tick "Keep the foreground".',
 }
 
 ENGINE = {
+    '   màu của hãng: cân trắng lúc chụp R x{p0}, B x{p1} và ma trận màu của máy':
+        "   maker's colors: white balance as shot R x{p0}, B x{p1} and the camera's color matrix",
+    '   màu: giữ nguyên màu có sẵn trong file, app không cân lại':
+        '   colors: those already in the file are kept, the app does not balance them again',
+    '   ! không đọc được cân trắng hoặc ma trận màu của máy trong file RAW: giữ nguyên màu cảm biến':
+        "   ! the camera's white balance or color matrix could not be read from the RAW file: sensor colors kept",
+    '   bỏ {p0} đèn đứng yên khỏi phép căn sao': '   left {p0} lights that stand still out of the star alignment',
+    'không đọc được vùng đất đã tô: tô lại ở trang Kiểm tra khung':
+        'the painted land could not be read: paint it again on the Check frames page',
+    'vùng đất đã tô không khớp khung ảnh: tô lại ở trang Kiểm tra khung':
+        'the painted land does not fit the frame: paint it again on the Check frames page',
+    'vùng đất đã tô phủ gần hết ảnh: xoá bớt ở trang Kiểm tra khung':
+        'the painted land covers almost the whole picture: erase some of it on the Check frames page',
+    'lấy vùng đất đã tô': 'taking the painted land',
+    '   ! không so được độ sáng bản stack với tấm RAW: lấy điểm sáng nhất làm mức cháy sáng':
+        '   ! the brightness of the stack could not be compared with the RAW frame: its brightest point counts as burnt',
+    '   độ sáng: đúng như tấm RAW lúc chụp, mức cháy sáng của cảm biến nằm ở {p0} trong bản stack':
+        '   brightness: as in the RAW frame, a burnt pixel of the sensor lies at {p0} in the stack',
+    '   màu vệt sao: lấy đúng số đo của cảm biến, bỏ phần đỏ và lam mà bước giải màu thêm vào sao nhỏ':
+        '   trail colours: as the sensor measured them, without the red and blue that debayering adds to small stars',
+    '   gỡ tối góc: ống kính làm góc tối nhất còn {p0} % sáng so với giữa, bù đều cả ba kênh màu':
+        '   dark corners taken off: the lens left the darkest corner {p0} % as bright as the middle, all three color channels raised alike',
+    '   giữ đất theo vùng đã tô: {p0} % ảnh': '   land kept as painted: {p0} % of the picture',
+    '   không tô đất: cả ảnh là trời, ghép theo sao': '   no land painted: the whole picture is sky and follows the stars',
     'card đồ hoạ': 'graphics card',
     'đã đo, chạy bằng {p0}': 'measured, runs on the {p0}',
     '   tự dò vị trí: chỉ thấy {p0} sao, không đủ': '   blind solve: only {p0} stars found, not enough',
@@ -1393,6 +1451,8 @@ ENGINE = {
     '   ! {p0} ảnh có ánh sáng lạ, nên xem ở trang Kiểm tra khung: {p1}{p2}':
         '   ! {p0} frames have unusual light in them, see the Check frames page: {p1}{p2}',
     'không tạo được master {kind}': 'could not create the master {kind}',
+    'ảnh TIF chỉ stack được với dark, flat, bias cũng là TIF': 'TIF frames can only be stacked with darks, flats and bias that are TIF too',
+    '   {p0} ảnh TIF đã có màu sẵn: stack thẳng, không debayer': '   {p0} TIF frames already in colour: stacked as they are, no debayering',
     '   ! không tách được đất trước khi căn sao': '   ! the land could not be separated before star alignment',
     '   đất che {p0:.0f} % khung khi đo phép căn sao (đèn dưới đất không bị tưởng là sao)':
         '   land covers {p0:.0f} % of the frame while star alignment is measured (so lamps on the ground are not taken for stars)',

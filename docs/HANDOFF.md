@@ -1,6 +1,50 @@
 # Bàn giao
 
-Cập nhật: 2026-12-23, Gemini & Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+
+## Ảnh gốc đúng như máy chụp (Claude, 2026-12-24, nhánh `feat/timelapse`, CHƯA commit)
+
+Chủ dự án: "Stack và edit một cách đơn giản", "Giữ nguyên màu của sensor/profile hãng. Cấm can thiệp", "CẤM TÔ ĐẬM TIỀN CẢNH". Luật đầy đủ ở `AGENTS.md` mục 0.1.
+Chỉ áp cho dự án mới; dự án cũ giữ tham số cũ nên kết quả không đổi, không tăng `version` bước nào.
+
+- **Ngân Hà** (`mw_split` có khoá `ground`): không đoán đất, không trừ đen, không cân theo sao. Màu = `colour.maker`; gỡ tối góc = `milkyway.lens_shade`, ba kênh cùng hệ số.
+  RAW: độ sáng lấy theo `sensor.burnt_level` (so bản stack với một tấm RAW).
+- **Pano, vệt sao, timelapse**: tham số `as_shot`. Vệt sao: `trails.sensor_colour` trả màu vệt về số đo cảm biến, đèn cắt trắng ở từng tấm trước khi cộng.
+- **Ô "Giữ tiền cảnh"** và cọ tô: `gui/landbrush.py`, trang Nhập ảnh và Kiểm tra khung.
+- **Cân trắng theo sao: BỎ** ở Ngân Hà, pano, vệt sao, timelapse (chủ dự án: "có vẻ vô dụng", "Bỏ luôn"). Gaia vẫn giữ để định vị; DSO còn dùng nó để cân màu.
+- Trang Nhập ảnh: Ngân Hà và Pano là hai mục tiêu riêng.
+- Kiểm: `as_shot`, `as_shot_more` trong `gate/run_gate.py`; `gate/gui_land.py`.
+
+VERIFIED trên ảnh thật (đã xem ảnh):
+- 30 TIF Xiaomi, dự án `Pictures\AstroStudio\Newfolder2_v2`, 300 giây: bản stack sáng bằng tấm gốc (0,99–1,01), không chỗ nào tối đi, màu không đổi qua từng bước. File TIF của máy vốn
+  ngả lục (đỏ 0,76, lam 0,82 so với lục), app giữ nguyên theo luật.
+- Vệt sao 40 NEF D4, timelapse 12 NEF D4, pano 35 NEF Z 6II, Ngân Hà 12 NEF D4 có tô đất: đặt cạnh JPEG của máy thì cùng sắc.
+- Pano: khử nhiễu đổi độ sáng 0,993–1,012, làm nét 0,973–1,001, màu lệch dưới 1 %.
+
+Còn lại:
+- **DSO chưa đụng**: kiểu "Nền tối" và SPCC là mẫu chủ dự án duyệt 2026-12-19, trái với luật 0.1 (nền bị kéo tối, sao được cân lại). Phải hỏi chủ dự án trước khi đổi.
+- Vệt sao và timelapse chưa có bước khử nhiễu, làm nét. Timelapse từ JPG/TIF chưa gỡ tối góc.
+- Pano, vệt sao, timelapse vẫn tự dò đường chân trời, chỉ để chia thanh trượt trời và đất, không đổi ảnh gốc.
+- Núi rất tối của D4 ngả tím khi kéo sáng mạnh: máy cắt nhiễu ở mức 0 ngay trong RAW (đo trên cảm biến 11,5/17,5/10,1, trong bản stack 12,7/16,9/12,2 trên thang 15.000). Không phải do app.
+- Ngân Hà RAW: đèn chập chờn trong sương còn ngả hồng nhẹ, vì Siril cộng trung bình rồi app mới cắt trắng.
+
+## Stack từ ảnh TIF (Claude, 2026-12-23, nhánh `feat/timelapse`, CHƯA commit)
+
+- Trước đây thư mục toàn TIF chỉ tạo được Timelapse. Nay từ 3 ảnh TIF trở lên thì `scan.scan` trả `kind: camera`, `tif: True`: tạo được dự án Deep-sky, Ngân Hà một hướng
+  và Timelapse. Vệt sao và pano vẫn chỉ nhận RAW nên bị khoá với TIF. Thư mục nhiều JPG hơn TIF vẫn vào Timelapse như cũ.
+- `stack_camera`: TIF được bỏ đường cong của hồ sơ màu (`imageio.read_tiff_linear`), ghi thành FITS 16-bit ba màu, căn sao rồi stack; không debayer, không xoá điểm nóng.
+  TIF 16/32-bit không có hồ sơ màu thì coi là tuyến tính. Dark, flat, bias nếu có phải cũng là TIF. Không tăng `version`.
+- COMPLETED_UNVERIFIED: chủ dự án bảo không cần thử, nên lúc đó mới kiểm cú pháp. 2026-12-24 Claude đã stack trọn bộ 30 TIF bên dưới và chạy gate (sửa bài kiểm `camera_synthetic` cho khớp `find_frames`), xem mục trên.
+- Bộ ảnh thật để thử: `Downloads\Downloads\New folder (2)` (30 TIF 16-bit của Xiaomi 14 Ultra, 20 giây, 8,72 mm, hồ sơ sRGB). Bản đã cài trên máy chưa có sửa đổi này.
+
+## Dọn ổ C trước khi thay ổ cứng (Claude, 2026-12-23)
+
+- Đã xoá hẳn `cache/` của mọi dự án trong `thu-gemini-20261223`, `portal-20261223`, `thu-loi-0.3.0` (trong `Pictures\AstroStudio`). `output/` và `project.json` còn nguyên;
+  muốn chỉnh tiếp một dự án trong đó thì phải chạy lại từ đầu.
+- Đã dọn tệp trung gian bằng `cleanup.py` cho `D600`, `d600alc-20261221T085824Z-1-001`, `M42_D600`, `result`, `result1`: các bước vẫn tính là xong, ảnh kết quả không đổi.
+- Đã xoá scratchpad cũ trong `Temp\claude\s` (giữ `783005810820` vì file này còn nhắc tới, và các phiên sau 10:00 ngày 23/12), bộ cài 0.2.0 đến 0.3.1,
+  thư mục bung trong `dist/` và bản 0.3.2 trùng ở worktree `phat-hanh`. Còn `dist\SkyRadar-Astro-Studio-0.3.2-setup.exe` và bản 0.3.3 ở worktree `cap-nhat`.
+- Các bản vá tìm thấy trong scratchpad cũ được chép vào `Pictures\AstroStudio\_ban-va-giu-lai`.
 
 ## Timelapse (Gemini, 2026-12-23, nhánh `feat/timelapse`, đã commit — CHƯA push/gộp/dựng bộ cài)
 

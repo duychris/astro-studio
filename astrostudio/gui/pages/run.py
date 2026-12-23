@@ -365,6 +365,9 @@ class RunPageMixin:
             return
         if getattr(self, '_stack_busy', False):        # both write project.json
             return self.say(tr('Đang xuất ảnh đã ghép. Chờ xong rồi bấm chạy lại.'))
+        if self._land_missing():
+            self.rail.select(2)
+            return self.say(tr('Đã tích "Giữ tiền cảnh" nhưng chưa tô xong vùng đất. Tô lên ảnh, hoặc bỏ tích, rồi bấm lại.'), error=True)
         self._commit_finish()
         args = ['-s', '-u', '-m', 'astrostudio', 'run', str(self.proj.root)]
         if start is not None:

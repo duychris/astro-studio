@@ -271,6 +271,41 @@ def trees(sl, m, u):
     return (t * keep).astype(np.float32), L / np.maximum(ref, 1e-6)
 
 
+def lens_shade(lum, m, lat=None):
+    """No flats: how much light the lens takes off towards the corners -> gain h x w, 1 in the middle, the same for all channels, so
+    no colour changes. Every point is compared with the one opposite the middle and the brighter of the two counts: what both have
+    lost is the lens, a darker side is the sky itself and stays, so nothing is pushed past the middle. The whole frame gets
+    it, like the lens profile of a RAW converter: the land has no rim, and nowhere gets darker.
+    lum: brightness; m: 1 = sky, the only part measured; lat: degrees from the plane of the galaxy, when the stars told: the Milky Way does not count"""
+    h, w = m.shape
+    f = max(1, w // 300)
+    hs, ws = h // f, w // f
+    small = np.median(lum[:hs * f, :ws * f].reshape(hs, f, ws, f).transpose(0, 2, 1, 3).reshape(hs, ws, -1), 2)
+    small = cv2.medianBlur(small.astype(np.float32), 5)
+    use = cv2.erode((cv2.resize(m, (ws, hs), interpolation=cv2.INTER_AREA) > .99).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    use &= small > 0
+    off = use if lat is None else use & (np.abs(cv2.resize(lat, (ws, hs), interpolation=cv2.INTER_AREA)) > 12)
+    both = lambda k: k & k[::-1, ::-1]  # noqa: E731
+    pair = both(off) if both(off).mean() > .1 else both(use)
+    if pair.sum() < 400:
+        return np.ones((h, w), np.float32)
+    yy, xx = np.mgrid[0:hs, 0:ws]
+    r = np.hypot(xx - (ws - 1) / 2, yy - (hs - 1) / 2) / (np.hypot(ws, hs) / 2)
+    L = np.log(np.maximum(small, 1e-9))
+    z, q = np.maximum(L, L[::-1, ::-1])[pair], r[pair]
+    ring = np.minimum((q * 20).astype(int), 19)                                  # every distance from the middle counts the same
+    k = [i for i in range(20) if (ring == i).sum() > 20]
+    q, z = np.array([q[ring == i].mean() for i in k]), np.array([np.median(z[ring == i]) for i in k])
+    if len(k) < 6:
+        return np.ones((h, w), np.float32)
+    co = np.linalg.lstsq(np.r_[np.stack([q ** 0, q ** 2, q ** 4, q ** 6], 1), 3e-2 * np.eye(4)[1:]], np.r_[z, 0, 0, 0], rcond=None)[0]
+    t = np.linspace(0, 1, 200)
+    fall = np.minimum.accumulate(np.stack([t ** 2, t ** 4, t ** 6], 1) @ co[1:])     # a lens only gets darker outwards
+    fall = np.interp(np.minimum(t, q.max() + .1), t, fall)                       # nothing is made up where no sky was seen
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    return np.exp(-np.interp(np.hypot(x - (w - 1) / 2, y - (h - 1) / 2) / (np.hypot(w, h) / 2), t, fall)).astype(np.float32)
+
+
 def _lifted(x, gain):
     """dark land gets the whole gain; the sky seen through the leaves and the lamps hardly any"""
     return x if gain <= 1 else x * (1 + (gain - 1) * np.exp(-np.maximum(x if x.ndim == 2 else x.mean(2, keepdims=True), 0) / .1))

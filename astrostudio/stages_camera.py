@@ -1,4 +1,4 @@
-"""stack_camera: DSLR / mirrorless RAW (or CFA FITS) with any mix of darks, flats, bias, dark-flats.
+"""stack_camera: DSLR / mirrorless RAW (or CFA FITS, or TIFFs already in colour) with any mix of darks, flats, bias, dark-flats.
 
 Masters are built first. Lights are converted, calibrated, registered and stacked; large sets run in
 batches registered onto one shared reference frame (bounded disk use), then `combine` merges them.
@@ -13,6 +13,7 @@ import numpy as np
 from astropy.io import fits
 
 from . import badframes, camera
+from .imageio import TIFF_EXT, has_profile, read_tiff_linear
 from .siril import SirilError
 from .stages import _chunk, _link_or_copy, stage
 
@@ -20,30 +21,35 @@ ROLE_KEYS = ('lights', 'darks', 'flats', 'bias', 'darkflats')
 
 
 def _files(v):
-    """files and/or folders -> sorted list of RAW / FITS paths"""
+    """files and/or folders -> sorted list of RAW / FITS paths; the TIFFs of a folder that has neither"""
     if not v:
         return []
     out = []
     for x in ([v] if isinstance(v, str) else v):
         x = Path(x)
         if x.is_dir():
-            out += sorted(f for f in x.iterdir() if f.suffix.lower() in camera.RAW_EXT + camera.FITS_EXT)
+            out += (sorted(f for f in x.iterdir() if f.suffix.lower() in camera.RAW_EXT + camera.FITS_EXT)
+                    or sorted(f for f in x.iterdir() if f.suffix.lower() in TIFF_EXT))
         elif x.exists():
             out.append(x)
     return out
 
 
 def _put(files, d, start=1):
-    """link (same disk) or copy the frames into d with ordered names; FITS frames become light_NNNNN.fits"""
+    """link (same disk) or copy the frames into d with ordered names; FITS frames become light_NNNNN.fits, and so do TIFFs,
+    written the way Siril writes a debayered frame: linear, 16-bit, three planes, bottom row first"""
     for i, f in enumerate(files, start):
         if f.suffix.lower() in camera.FITS_EXT:
             _link_or_copy(f, d / f'light_{i:05d}.fits')
+        elif f.suffix.lower() in TIFF_EXT:
+            a = (np.clip(read_tiff_linear(f), 0, 1) * 65535 + .5).astype(np.uint16)
+            fits.writeto(d / f'light_{i:05d}.fits', np.flipud(a).transpose(2, 0, 1), overwrite=True)
         else:
             _link_or_copy(f, d / f'raw_{i:05d}{f.suffix.lower()}')
 
 
 def _convert_cmds(files, start=1):
-    if files[0].suffix.lower() in camera.FITS_EXT:
+    if files[0].suffix.lower() in camera.FITS_EXT + TIFF_EXT:
         return []
     return [f'convert light -start={start} -out=.']
 
@@ -171,7 +177,10 @@ def st_stack_camera(ctx, p, art):
         if out:
             return {**out, **found}
     cal = {k: _files(p.get(k)) for k in ROLE_KEYS[1:]}
-    ex = camera.read_exif(lights[0]) if lights[0].suffix.lower() in camera.RAW_EXT else {}
+    tif = lights[0].suffix.lower() in TIFF_EXT             # developed by another program: in colour already, its black level is gone
+    if tif and any(f.suffix.lower() not in TIFF_EXT for v in (lights, *cal.values()) for f in v):
+        raise RuntimeError('ảnh TIF chỉ stack được với dark, flat, bias cũng là TIF')
+    ex = {} if lights[0].suffix.lower() in camera.FITS_EXT else camera.read_exif(lights[0])
     cam = p.get('camera') or ex.get('camera') or ''
     masters = ctx.work / 'masters'
     masters.mkdir(exist_ok=True)
@@ -206,6 +215,8 @@ def st_stack_camera(ctx, p, art):
             fcal = '-bias=../masters/darkflat_stacked.fits'
         elif m_bias:
             fcal = '-bias=../masters/bias_stacked.fits'
+        elif tif:
+            fcal = ''
         else:
             off = None
             if m_dark:
@@ -232,6 +243,8 @@ def st_stack_camera(ctx, p, art):
             a.append('-bias=../masters/bias_stacked.fits')
         if m_flat:
             a.append('-flat=../masters/flat_stacked.fits')
+        if tif:
+            return ([f'calibrate light {" ".join(a)} -prefix=pp_'], 'pp_light') if a else ([], 'light')
         if cam.lower().startswith('fujifilm') and (m_dark or m_bias):
             a.append('-fix_xtrans')
         cfa = ['-cfa', '-equalize_cfa'] if m_flat else ['-cfa']
@@ -242,7 +255,9 @@ def st_stack_camera(ctx, p, art):
                 'seqfind_cosme_cfa c_light 3 3 -prefix=cc_',
                 'calibrate cc_c_light -debayer -prefix=pp_'], 'pp_cc_c_light'
 
-    if not m_dark:
+    if tif:
+        ctx.log(f'   {len(lights)} ảnh TIF đã có màu sẵn: stack thẳng, không debayer')
+    elif not m_dark:
         ctx.log('   no darks: hot pixels are removed by cosmetic correction instead')
     if not m_flat:
         ctx.log('   no flats: vignetting is left to background extraction; dust spots stay')
@@ -255,7 +270,7 @@ def st_stack_camera(ctx, p, art):
     # batch size from free disk: a 16-bit debayered frame is ~5-6x the raw file
     for old in [*ctx.work.glob('b_cam_*'), ctx.work / 'refpick']:         # left by a run that was stopped or failed
         shutil.rmtree(old, ignore_errors=True)
-    est = lights[0].stat().st_size * (6 if lights[0].suffix.lower() in camera.RAW_EXT else 3)
+    est = lights[0].stat().st_size * (6 if lights[0].suffix.lower() in camera.RAW_EXT else 2 if tif else 3)
     free = shutil.disk_usage(ctx.work).free
     size = int(p.get('batch_size') or max(15, int(free * 0.45 / (2.5 * est))))
     if p.get('land') and not p.get('batch_size') and n * 3 * est <= .7 * free:
@@ -274,8 +289,9 @@ def st_stack_camera(ctx, p, art):
         if _convert_cmds(files):
             ctx.siril.run(d, _convert_cmds(files, start), bits=16, name='convert.ssf')
         _clean(d, 'raw_*')
-        ctx.siril.run(d, cmds, bits=16, name='calibrate.ssf')
-        _clean(d, 'light_*', 'c_light_*', 'cc_c_light_*')
+        if cmds:
+            ctx.siril.run(d, cmds, bits=16, name='calibrate.ssf')
+            _clean(d, 'light_*', 'c_light_*', 'cc_c_light_*')
         return seq
 
     def land_stack(d, seq, j, ref=None):
@@ -292,6 +308,8 @@ def st_stack_camera(ctx, p, art):
 
     def land_outline(d, seq, land_file):
         """-> True where there is land, in the row order of the files; None when no line was found"""
+        if p.get('guess_land') is False:         # new projects: the user paints the land, the app does not look for it
+            return None
         from scipy.spatial import cKDTree
 
         from . import milkyway
@@ -376,6 +394,8 @@ def st_stack_camera(ctx, p, art):
         with ThreadPoolExecutor(3) as pool:
             lists = list(pool.map(lambda f: lens.find_stars(fits.getdata(f), land), frames))
         t = [times[f] for f in files]
+        if p.get('guess_land') is False:
+            lists = lens.moving_only(lists, t, ctx.log)
         h, w = fits.getheader(frames[0])['NAXIS2'], fits.getheader(frames[0])['NAXIS1']
         if sky:
             ref_stars, t_ref, known = sky['stars'], sky['t'], sky['known']
@@ -414,7 +434,7 @@ def st_stack_camera(ctx, p, art):
     rej_own = rej.replace('wfwhm', 'noise')
     times = {}
     if p.get('land') and p.get('lens_align'):
-        t = when(lights) if lights[0].suffix.lower() in camera.RAW_EXT else None
+        t = None if lights[0].suffix.lower() in camera.FITS_EXT else when(lights)
         times = dict(zip(lights, t or [float(i) for i in range(n)]))
     stacks, info = [], []
     if len(batches) == 1:
@@ -528,6 +548,8 @@ def st_stack_camera(ctx, p, art):
             ctx.log(f'   target {p["target"]} -> {hit[2]} RA {hit[0]:.3f} Dec {hit[1]:.3f}')
         else:
             ctx.log(f'   ! target "{p["target"]}" not found in the Messier/NGC/IC catalogues')
+    if tif and has_profile(lights[0]):               # real colours already: no camera matrix on top (colour.py)
+        meta['colour_done'] = True
     meta = {k: v for k, v in meta.items() if v not in (None, '')}
     out = {'stacks': stacks, 'stacks_aligned': True, 'stacks_info': info, 'meta': {**art.get('meta', {}), **meta}, **found}
     if land is not None:

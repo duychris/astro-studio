@@ -87,10 +87,32 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
     ]
 
 
-# sharpening of the stars only ('nebula': 0): the picture is to come out neutral, contrast is for the sliders
+# sharpening of the stars only ('nebula': 0): the picture is to come out as it was shot, contrast is for the sliders (AGENTS.md 0.1)
 MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'denoise', 'params': dict(STARLESS)},
            {'stage': 'sharpen', 'params': {**STARLESS, 'nebula': 0}}, {'stage': 'starnet', 'params': dict(STARLESS)},
            {'stage': 'mw_layers', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
+
+
+def _mw_tail(source, flatten):
+    """source: the RAW file that tells the maker's colours, or True: the picture keeps the colours it has. ground: '' = the whole
+    picture follows the stars; else the file with the land the user painted. flatten: no flats, so take off the lens's dark corners"""
+    tail = copy.deepcopy(MW_TAIL)
+    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, **({'flatten': True} if flatten else {})}
+    return tail
+
+
+def keep_land(pipeline, name):
+    """The land the user painted: file name inside the project folder, '' = none, the whole picture follows the stars.
+    A project made before this choice existed becomes a new one: nothing guessed, colours and brightness as shot."""
+    at = {s['stage']: s.setdefault('params', {}) for s in pipeline}
+    old = at['mw_split']
+    if 'ground' not in old:
+        new = _mw_tail(old.get('colour') or True, bool(old.get('flatten')))[0]['params']
+        old.clear()
+        old.update(new)
+        if 'stack_camera' in at:
+            at['stack_camera']['guess_land'] = False
+    old['ground'] = name
 
 
 def _orient(files):
@@ -119,10 +141,9 @@ def template(kind, **kw):
             sp['land'] = True                    # and the same frames stacked as shot, for a sharp land
             sp['lens_align'] = True              # stars followed with the bend of the lens (lens.py)
             sp['land_mean'] = True               # a plain mean of them: drifting cloud stays smooth
+            sp['guess_land'] = False             # the user paints the land, the app does not look for it
             # no edge depth: the land hidden for the star alignment and lit cloud fool it; the land stack fills the land
-            tail = copy.deepcopy(MW_TAIL)
-            # burnt lamps white, not pink; no flats: vignetting and light pollution divided out before the look
-            tail[0]['params'] = {'lamps': True, 'fringe': True, 'whole': True, 'colour': str(kw['lights'][0]), **({'even': True} if sp.get('flats') else {'flatten': True})}
+            tail = _mw_tail(str(kw['lights'][0]), not sp.get('flats'))
             return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE, edge_depth=False, dark_land=True)}] + tail
         sp['check_frames'] = True                # names frames with a lamp or a lit band in them; changes no pixel
         if kw.get('skip'):
@@ -138,24 +159,22 @@ def template(kind, **kw):
         return set_flatten(pl, auto if kw.get('flatten') is None else bool(kw['flatten']))
     if kind == 'pano':                           # fixed-tripod Milky Way panorama, RAW frames
         sp = {k: kw[k] for k in ('lights', 'pixelsize', 'focal') if kw.get(k) not in (None, '', [])}
-        return [{'stage': 'pano_align', 'params': sp}, {'stage': 'pano_view', 'params': {'even': True, 'whole': True}}, *copy.deepcopy(MW_TAIL[3:])]
+        return [{'stage': 'pano_align', 'params': {**sp, 'as_shot': True}}, {'stage': 'pano_view', 'params': {'as_shot': True}}, *copy.deepcopy(MW_TAIL[1:])]
     if kind == 'trails':                         # star trails: one direction, many frames in a row
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
-        sp.update(fringe=True, even=True)        # red and cyan sides of the trails closed; no cyan corners, no red middle
+        sp.update(fringe=True, as_shot=True)     # red and cyan sides of the trails closed; colours and light as the camera shot them
         if kw.get('clean') is False:             # keep aircraft and satellites
             sp['clean'] = False
         return [{'stage': 'star_trails', 'params': sp}, {'stage': 'trails_finish', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
     if kind == 'timelapse':                      # timelapse video (RAW or JPG/TIF sequence -> MP4)
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
-        sp.update(fringe=True, even=True)
+        sp.update(fringe=True, as_shot=True)
         return [{'stage': 'timelapse_prep', 'params': sp}, {'stage': 'timelapse_finish', 'params': {}},
                 {'stage': 'timelapse_export', 'params': {'name': 'timelapse'}}]
     if kind in ('milkyway', 'linear'):
         load = {'linear': kw['linear'], 'meta': kw.get('meta', {}), **_orient([kw['linear']])}
     if kind == 'milkyway':
-        tail = copy.deepcopy(MW_TAIL)
-        tail[0]['params'] = {'colour': True, 'fringe': True, 'even': True, 'whole': True}
-        return [{'stage': 'load', 'params': load}] + tail
+        return [{'stage': 'load', 'params': load}] + _mw_tail(True, False)
     if kind == 'stacks':
         comb = dict(COMBINE)
         if kw.get('align'):                     # 'wcs': stacks from any camera / night, matched by plate solve

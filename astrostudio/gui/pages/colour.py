@@ -62,16 +62,23 @@ class ColourPageMixin:
         names = [s['stage'] for s in self.proj.data['pipeline']]
         self.stack.widget(4).setEnabled('bge' in names)
         self.stack.widget(4).widget().setVisible(not self._land())       # nothing here applies to a landscape
+        kept = tr('Màu giữ đúng như máy chụp hoặc như file gốc. Muốn đổi màu thì chỉnh ở trang Hoàn thiện.')
+
+        def given(stage):
+            return self.proj.data['pipeline'][self.proj.index_of(stage)].get('params', {}) if self._has(stage) else {}
         if self._has('mw_split'):
             self.c_info.setText('')
             return self._show(load_qimage(self._stage_dir('mw_split') / 'preview.jpg'),
+                              kept if 'ground' in given('mw_split') else
                               tr('Ảnh này đã cân màu theo sao lúc tách trời và đất; màu chỉnh ở trang Hoàn thiện.'))
         if self._has('star_trails'):
             self.c_info.setText('')
-            return self._show(None, tr('Dự án vệt sao đã cân màu theo sao lúc ghép; màu chỉnh ở trang Hoàn thiện.'))
+            return self._show(None, kept if given('star_trails').get('as_shot') else
+                              tr('Dự án vệt sao đã cân màu theo sao lúc ghép; màu chỉnh ở trang Hoàn thiện.'))
         if self._is_pano():
             self.c_info.setText('')
-            return self._show(None, tr('Dự án pano cân màu theo sao lúc ghép; quầng sáng chỉnh ở trang Hoàn thiện.'))
+            return self._show(None, kept if given('pano_view').get('as_shot') else
+                              tr('Dự án pano cân màu theo sao lúc ghép; quầng sáng chỉnh ở trang Hoàn thiện.'))
         self.c_flat.setChecked('flatten_bg' in names)
         self.c_flat.setEnabled('starnet' in names and 'finish' in names)
         self.c_true.setEnabled('spcc' in names)

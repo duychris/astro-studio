@@ -10,7 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import badframes, camera, colour, nightscape, pano, timelapse, trails, video
+from . import badframes, camera, colour, milkyway, nightscape, pano, sensor, timelapse, trails, video
 from .imageio import imread, load_fits_rgb, read_tiff_any, write_fits_rgb, write_jpg
 from .stages import _need, stage
 from .stages_camera import _files
@@ -194,21 +194,32 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
     bits = next((b for b in (12, 14, 16) if top < 1.25 * 2 ** b), 16)
     sat = 0.93 * 2 ** bits - black
     wb_src = ref_frame if ref_frame is not None else first_frame
-    wb = pano.star_white_balance(wb_src, sky, sat, ctx.log)
-    m = colour.find(str(files[0]), {'camera': cam}, getattr(ctx.siril, 'exe', ''), ctx.log)
-    full = float(sat * float(wb.min()))
+    own = bool(p.get('as_shot'))
+    if own:                                      # new projects (AGENTS.md 0.1): the maker's colours and nothing of our own
+        real, wb, m = colour.developer(str(files[0]), {'camera': cam}, getattr(ctx.siril, 'exe', ''), sat, ctx.log)
+        m, full, green = np.asarray(m, np.float32), float(sat), 1.0
+        mean_c = real(mean)
+    else:
+        wb = pano.star_white_balance(wb_src, sky, sat, ctx.log)
+        m = colour.find(str(files[0]), {'camera': cam}, getattr(ctx.siril, 'exe', ''), ctx.log)
+        full = float(sat * float(wb.min()))
 
-    def real(a):
-        a = np.minimum(np.maximum(a, 0.0) * wb, full)
-        return camera.true_colour(a, m, full) if m is not None else a
+        def real(a):
+            a = np.minimum(np.maximum(a, 0.0) * wb, full)
+            return camera.true_colour(a, m, full) if m is not None else a
 
-    mean_c = real(mean)
-    med = np.median(mean_c[::4, ::4][sky[::4, ::4] > 0.99], 0) if (sky > 0.99).any() else np.ones(3)
-    green = float(np.clip((med[0] + med[2]) / 2.0 / max(med[1], 1e-9), 0.8, 1.0))
-    mean_c[..., 1] *= green
+        mean_c = real(mean)
+        med = np.median(mean_c[::4, ::4][sky[::4, ::4] > 0.99], 0) if (sky > 0.99).any() else np.ones(3)
+        green = float(np.clip((med[0] + med[2]) / 2.0 / max(med[1], 1e-9), 0.8, 1.0))
+        mean_c[..., 1] *= green
 
     even_small = None
-    if p.get('even'):
+    if own and flat is None:
+        g = milkyway.lens_shade(mean_c.mean(2), sky)
+        ctx.log(f'   gỡ tối góc: ống kính làm góc tối nhất còn {100 / float(g.max()):.0f} % sáng so với giữa, bù đều cả ba kênh màu')
+        even_small = np.repeat(_resize_to_width(g, 400)[..., None], 3, 2)
+        np.save(ctx.work / 'even.npy', even_small)
+    elif p.get('even') and not own:
         from . import lens
         g = lens.even_sky(mean_c, sky, ctx.log)
         if g is not None:
@@ -217,14 +228,16 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
 
     ground = None
     try:
-        own = cv2.imdecode(np.frombuffer(camera.embedded_jpeg(files[0]), np.uint8),
+        jpg = None if own else cv2.imdecode(np.frombuffer(camera.embedded_jpeg(files[0]), np.uint8),
                            cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
-        if own is not None and abs(own.shape[1] / own.shape[0] - shape[1] / shape[0]) < 0.03:
+        if jpg is not None and abs(jpg.shape[1] / jpg.shape[0] - shape[1] / shape[0]) < 0.03:
             ground = trails.ground_balance(real(first_frame) * np.array([1, green, 1], np.float32),
-                                           (own[..., ::-1] / 255.0) ** 2.2, sky, full)
+                                           (jpg[..., ::-1] / 255.0) ** 2.2, sky, full)
     except (OSError, TypeError, ValueError, cv2.error):
         pass
-    if ground is None:
+    if own:
+        ground = np.ones(3, np.float32)
+    elif ground is None:
         ctx.log('   mặt đất: không đọc được màu máy ảnh, dùng chung cân trắng với trời')
         ground = np.ones(3, np.float32)
     else:
@@ -282,9 +295,10 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
         'flat': str(flat_path) if flat_path else None,
         'even': str(ctx.work / 'even.npy') if even_small is not None else None,
         'fringe': str(fringe_path) if fringe_path else None,
-        'orient': int(orient) if orient else None,
+        'orient': int(orient) if orient else None, **({'own': True} if own else {}),
     }
     return {
+        **({'own': True} if own else {}),
         'is_raw': True, 'width': int(out_w), 'height': int(out_h),
         'proxy_width': int(sky_proxy.shape[1]), 'proxy_height': int(sky_proxy.shape[0]),
         'anchor': anchor, 'ground_wb': [round(float(v), 5) for v in ground],
@@ -292,7 +306,7 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
     }, sky, sky_proxy
 
 
-def _prep_images(ctx, files, ex, pct):
+def _prep_images(ctx, p, files, ex, pct):
     n = len(files)
     proxy_dir = ctx.work / 'proxies'
     shutil.rmtree(proxy_dir, ignore_errors=True)
@@ -342,6 +356,7 @@ def _prep_images(ctx, files, ex, pct):
         pct(86 + 10 * (i + 1) / n, f'đo độ sáng {i + 1}/{n}')
 
     return {
+        **({'own': True} if p.get('as_shot') else {}),
         'is_raw': False, 'width': int(shape[1]), 'height': int(shape[0]),
         'proxy_width': int(sky_proxy.shape[1]), 'proxy_height': int(sky_proxy.shape[0]),
         'anchor': {}, 'ground_wb': [1.0, 1.0, 1.0],
@@ -386,7 +401,7 @@ def st_timelapse_prep(ctx, p, art):
     if is_raw:
         info, sky, sky_proxy = _prep_raw(ctx, p, files, exif, ex, pct)
     else:
-        info, sky, sky_proxy = _prep_images(ctx, files, ex, pct)
+        info, sky, sky_proxy = _prep_images(ctx, p, files, ex, pct)
 
     hg = timelapse.has_hg_steps(info['frames'])
     if hg:
@@ -430,7 +445,7 @@ def st_timelapse_finish(ctx, p, art):
     fp = timelapse.resolve_frame_params(p, mid, n)
     mode = p.get('trail_mode', 'none')
     if mode != 'none':
-        st = timelapse.TrailState(mode, p.get('trail_len', 20), p.get('trail_fade', 0.0))
+        st = timelapse.TrailState(mode, p.get('trail_len', 20), p.get('trail_fade', 0.0), info.get('own'))
         start = max(0, mid - int(p.get('trail_len', 20))) if mode == 'comet' else 0
         for i in range(start, mid):
             lin_i = timelapse.read_proxy(proxy_dir / info['frames'][i]['proxy'])
@@ -542,7 +557,7 @@ def st_timelapse_export(ctx, p, art):
         sky_full if (ww, wh) == (src_w, src_h) else cv2.resize(sky_full, (ww, wh), interpolation=cv2.INTER_AREA)
 
     trail_mode = fp_all.get('trail_mode', 'none')
-    st = timelapse.TrailState(trail_mode, fp_all.get('trail_len', 20), fp_all.get('trail_fade', 0.0)) if trail_mode != 'none' else None
+    st = timelapse.TrailState(trail_mode, fp_all.get('trail_len', 20), fp_all.get('trail_fade', 0.0), info.get('own')) if trail_mode != 'none' else None
     motion = timelapse.has_motion(fp_all)
 
     def _iter_linear():
@@ -578,10 +593,13 @@ def st_timelapse_export(ctx, p, art):
                 if shifts_arr:
                     from . import lens
                     a = lens.apply_colours(a, shifts_arr)
-                a = np.minimum(a * wb, full)
-                if m is not None:
-                    a = camera.true_colour(a, m, full)
-                a[..., 1] *= green
+                if cal.get('own'):
+                    a = camera.maker_colour(a, wb, m, full)
+                else:
+                    a = np.minimum(a * wb, full)
+                    if m is not None:
+                        a = camera.true_colour(a, m, full)
+                    a[..., 1] *= green
                 if turn:
                     a = np.ascontiguousarray(np.rot90(a, turn))
                 if even is not None:

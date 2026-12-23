@@ -193,6 +193,21 @@ def find_stars(planes, hide=None, most=900):
     return xy[:most]
 
 
+def moving_only(lists, times, log=print):
+    """lists: stars of each frame. A lamp stands still from the first frame to the last, a star does not: the lamps go. When most
+    points stand still the mount followed the stars (or hardly any time went by): nothing is taken away then"""
+    i, j = int(np.argmin(times)), int(np.argmax(times))
+    if i == j or min(len(lists[i]), len(lists[j])) < 40:
+        return lists
+    a = lists[i]
+    still = a[cKDTree(lists[j]).query(a)[0] < 1.]
+    if not len(still) or len(still) > .4 * len(a):
+        return lists
+    tree = cKDTree(still)
+    log(f'   bỏ {len(still)} đèn đứng yên khỏi phép căn sao')
+    return [x[tree.query(x)[0] > 2.] if len(x) else x for x in lists]
+
+
 class Map:
     """Reference pixel -> pixel of one frame"""
 

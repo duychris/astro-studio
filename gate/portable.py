@@ -3,8 +3,8 @@
   python -s gate/portable.py [folder] [--image picture.tif]
 
 1. its Python takes nothing from outside the folder;  2. it finds its own Siril, and Siril knows the camera sensors;
-3. with an empty user profile and no other Python in reach, Siril works and builds no Python environment of its own;
-4. the window opens.  With --image: also runs a whole project on that picture in the empty profile (minutes)."""
+3. it writes a video with its own FFmpeg, whose licence is beside it;  4. with an empty user profile and no other Python in reach, Siril works and builds no Python environment of its own;
+5. the window opens.  With --image: also runs a whole project on that picture in the empty profile (minutes)."""
 import argparse
 import json
 import os
@@ -18,14 +18,22 @@ PROBE = r'''
 import json, sys, os
 import cv2, scipy.ndimage, scipy.optimize, astropy.io.fits, astropy.wcs
 from PyQt6 import QtWidgets
-from astrostudio import tools, camera, colour, presets, siril
+from astrostudio import tools, camera, colour, presets, siril, video
+import numpy as np, subprocess
 from pathlib import Path
 import tempfile
 root = str(tools.BUNDLE)
 cfg = tools.load()
 out = siril.Siril(cfg['siril_cli'], log=lambda *a: None, cfg=cfg).run(Path(tempfile.mkdtemp()), ['spcc_list oscsensor'], quiet=True)
+ff = video.find_ffmpeg(cfg)
+mp4 = Path(tempfile.mkdtemp()) / 'thử.mp4'
+with video.VideoWriter(mp4, 320, 180, fps=24, cfg=cfg) as vw:
+    for i in range(12):
+        vw.write(np.full((180, 320, 3), i / 12, np.float32))
+seen = subprocess.run([str(ff), '-hide_banner', '-i', str(mp4), '-map', '0:v', '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace').stderr
 mods = {n: getattr(m, '__file__', None) for n, m in list(sys.modules.items())}
 print('@@' + json.dumps({
+    'ffmpeg': str(ff), 'video': 'Video: h264' in seen and 'frame=   12' in seen,
     'root': root, 'siril': cfg['siril_cli'], 'path': sys.path,
     'outside': sorted(f for f in mods.values() if f and not os.path.abspath(f).startswith(root)),
     'sensors': out.count('Sony'), 'objects': len(camera._catalog()), 'curves': str(colour._database()),
@@ -70,6 +78,9 @@ def main():
         d = json.loads(line[2:])
         ok('only its own files are loaded', not d['outside'], str(d['outside'][:3] or ''))
         ok('its own Siril', Path(d['siril']).is_relative_to(root), d['siril'])
+        ok('its own FFmpeg writes a video', Path(d['ffmpeg']).is_relative_to(root) and d['video'], d['ffmpeg'])
+        ok('the licence and source address of FFmpeg', 'GNU GENERAL PUBLIC LICENSE' in (root / 'ffmpeg' / 'LICENSE').read_text(encoding='utf-8')
+           and 'Source Code: https://' in (root / 'ffmpeg' / 'README.txt').read_text(encoding='utf-8'))
         ok('camera sensors for SPCC', d['sensors'] > 0, f"{d['sensors']} Sony")
         ok('object names', d['objects'] > 1000, str(d['objects']))
         ok('sensitivity curves', Path(d['curves']).is_relative_to(root))

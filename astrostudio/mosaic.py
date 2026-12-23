@@ -15,6 +15,8 @@ import cv2
 import numpy as np
 from scipy.spatial import cKDTree
 
+from .imageio import TIFF_EXT, imread
+
 APART = 0.30            # centres further apart than this part of the short side: another field
 INSIDE = 0.85           # a picture this much inside another one adds no new sky
 TOUCH = 0.01            # overlap (part of the smaller picture) from which two fields can be joined
@@ -123,11 +125,17 @@ def _look(path):
         if img is not None and max(img.shape) < 1200:
             img = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
         return None if img is None else img.astype(np.float32)
-    from astropy.io import fits
-    with fits.open(path, memmap=False) as hl:
-        d = next(x.data for x in hl if x.header.get('NAXIS', 0) >= 2).astype(np.float32)
-    if d.ndim == 3:
-        d = d.mean(0)
+    if Path(path).suffix.lower() in TIFF_EXT:                  # as it is, like the preview of a RAW file
+        d = imread(path, cv2.IMREAD_ANYDEPTH)
+        if d is None:
+            return None
+        d = np.nan_to_num(d.astype(np.float32)) * (65535 if d.dtype.kind == 'f' else 1)
+    else:
+        from astropy.io import fits
+        with fits.open(path, memmap=False) as hl:
+            d = next(x.data for x in hl if x.header.get('NAXIS', 0) >= 2).astype(np.float32)
+        if d.ndim == 3:
+            d = d.mean(0)
     H, W = d.shape[0] // 2 * 2, d.shape[1] // 2 * 2            # 2x2 pixels of the colour filter = one grey pixel
     return cv2.resize(d[:H, :W], (W // 2, H // 2), interpolation=cv2.INTER_AREA)
 
@@ -220,9 +228,12 @@ def _scale(path, width, focal=None, pixelsize=None):
     """focal length in pixels of the quick picture, or None"""
     from . import camera
     ex = {}
-    if Path(path).suffix.lower() in camera.RAW_EXT:
+    ext = Path(path).suffix.lower()
+    if ext in camera.RAW_EXT + TIFF_EXT:
         ex = camera.read_exif(path)
         focal, pixelsize = focal or ex.get('focal'), pixelsize or camera.pixel_size(ex.get('camera') or '')
+        if ext in TIFF_EXT:
+            return float(focal) * 1000 / (float(pixelsize) * 2) if focal and pixelsize else None
     else:
         from astropy.io import fits
         h = fits.getheader(path)

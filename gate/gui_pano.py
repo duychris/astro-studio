@@ -40,10 +40,10 @@ try:
     if what == 'import':
         w.import_path(src)
         pump(60, lambda: w.scan_result is not None)
-        print('pano recognised:', w.scan_result.get('pano'), '| box ticked:', w.i_pano.isChecked())
+        print('pano recognised:', w.scan_result.get('pano'), '| goal:', w.i_goal.checkedId())
         print(w.i_status.text(), '|', w.i_est.text())
         shot('import_pano')
-        w.i_pano.click()
+        w.i_goal.button(1).click()
         shot('import_plain')
     elif what == 'framing':
         import numpy as np
@@ -80,12 +80,14 @@ try:
                 bad.append(f'{key} not taken')
         w._set_framing({})
         w._framing_changed()
-        fixed = {k: True for k in ('even', 'whole') if k in w._framing()}      # no control of their own: carried over
+        fixed = {k: True for k in ('even', 'whole', 'as_shot') if k in w._framing()}      # no control of their own: carried over
         if now()[0] != fixed:
             bad.append(f'defaults are not empty: {w._framing()}')
         w.w_frame.button(1).click()
+        if w.w_flat.isHidden() != ('as_shot' in fixed):
+            bad.append('evening out the sky: offered to older projects only')
         w.w_flat.click()
-        if now()[0] != {'frame': 'all', 'flatten': False, **fixed}:
+        if now()[0] != {'frame': 'all', **({} if 'as_shot' in fixed else {'flatten': False}), **fixed}:
             bad.append(str(w._framing()))
         shot('framing_all')
         w.resize(1100, 640)
