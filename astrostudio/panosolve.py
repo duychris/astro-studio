@@ -93,18 +93,81 @@ def refine_all(frames, cat, log=print):
     return {**lens, 'parity': par}
 
 
+def _pan_angle(a, b):
+    """Angle (rad) the camera turned in the ground frame between two solved frames."""
+    rv = Rotation.from_matrix(b.R_ground(a.t) @ a.R_ground(a.t).T).as_rotvec()
+    return float(np.linalg.norm(rv))
+
+
 def split_sweeps(frames):
     """A sweep ends where the camera rested much longer than usual between two exposures, or where the exposure time
     changes (a second round shot longer, for the land). frame.t is the middle of the exposure."""
-    idle = np.array([b.t - a.t - (a.exp + b.exp) / 2 for a, b in zip(frames, frames[1:])])
+    if len(frames) < 2:
+        for f in frames:
+            f.sweep = 0
+        return 1 if frames else 0
+    idle = np.array([b.t - a.t - (a.exp + b.exp) / 2 for a, b in zip(frames, frames[1:])], float)
+    pan = [idle[k] for k, (a, b) in enumerate(zip(frames, frames[1:]))
+           if a.sol and b.sol and max(a.exp, b.exp) <= 1.5 * min(a.exp, b.exp) and _pan_angle(a, b) > rad(5)]
+    med = float(np.median(pan)) if pan else float(np.median(idle))
+    thr = 2.5 * max(med, 0) + 5
     s = 0
     for k, f in enumerate(frames):
         if k:
             e0, e1 = sorted((frames[k - 1].exp, f.exp))
-            if idle[k - 1] > 2.5 * max(np.median(idle), 0) + 5 or e1 > 1.5 * e0:
+            if idle[k - 1] > thr or e1 > 1.5 * e0:
                 s += 1
         f.sweep = s
     return s + 1
+
+
+def _guided_guesses(frames, i, t_ref):
+    """Candidate ground-frame orientations for unsolved frame i: burst neighbours first, then interpolated or
+    extrapolated positions between distinct-pointing panels in the same sweep."""
+    sw = frames[i].sweep
+    out = []
+    for j in (i - 1, i + 1):
+        if 0 <= j < len(frames) and frames[j].sol and frames[j].sweep == sw:
+            out.append(frames[j].R_ground(t_ref))
+
+    def collect(start, step):
+        res = []
+        j = start
+        while 0 <= j < len(frames) and frames[j].sweep == sw and len(res) < 2:
+            if frames[j].sol and (not res or _pan_angle(frames[res[-1]], frames[j]) > rad(5)):
+                res.append(j)
+            j += step
+        return res
+
+    prev = collect(i - 1, -1)
+    nxt = collect(i + 1, 1)
+    if prev and nxt:
+        a, b = prev[0], nxt[0]
+        ra_ = Rotation.from_matrix(frames[a].R_ground(t_ref))
+        rb_ = Rotation.from_matrix(frames[b].R_ground(t_ref))
+        rv = (rb_ * ra_.inv()).as_rotvec()
+        ang = np.linalg.norm(rv)
+        fracs = []
+        if b - a <= 4:
+            fracs.append((i - a) / (b - a))
+        if rad(15) < ang < rad(120):
+            if all(abs(q - 0.5) > 0.05 for q in fracs):
+                fracs.append(0.5)
+            if ang > rad(50):
+                for q in (1 / 3, 2 / 3):
+                    if all(abs(p - q) > 0.05 for p in fracs):
+                        fracs.append(q)
+        for q in fracs:
+            out.append((Rotation.from_rotvec(rv * q) * ra_).as_matrix())
+    for pair in (prev, nxt):
+        if len(pair) == 2:
+            p1, p2 = pair
+            r1 = Rotation.from_matrix(frames[p1].R_ground(t_ref))
+            r2 = Rotation.from_matrix(frames[p2].R_ground(t_ref))
+            rv = (r1 * r2.inv()).as_rotvec()
+            if rad(5) < np.linalg.norm(rv) < rad(70):
+                out.append((Rotation.from_rotvec(rv) * r1).as_matrix())
+    return out
 
 
 def _refine_guided(fr, R, lens, tree, fullv):
@@ -155,20 +218,15 @@ def solve_frames(frames, f0, log=print, progress=lambda *_: None):
         done = []
         for i in left:
             fr = frames[i]
-            nb = [j for j, g in enumerate(frames) if g.sol and g.sweep == fr.sweep and abs(j - i) <= 3]
-            nb = sorted(nb, key=lambda j: abs(j - i))[:2]
-            if len(nb) < 2:
-                continue
-            a, b = sorted(nb)
-            ra_, rb_ = (Rotation.from_matrix(frames[j].R_ground(t_ref)) for j in (a, b))
-            step = (rb_ * ra_.inv()).as_rotvec() * (i - a) / (b - a)
-            R0 = Rz(SID * (fr.t - t_ref)) @ (Rotation.from_rotvec(step) * ra_).as_matrix()
-            sol = _refine_guided(fr, R0, lens, tree, fullv)
-            if sol and sol['stars'] >= 15:
-                fr.sol = sol
-                done.append(i)
-                log(f"   {fr.name}: định vị theo tấm bên cạnh, {sol['stars']} sao")
-        left = [i for i in left if i not in done]
+            for Rg in _guided_guesses(frames, i, t_ref):
+                R0 = Rz(SID * (fr.t - t_ref)) @ Rg
+                sol = _refine_guided(fr, R0, lens, tree, fullv)
+                if sol and sol['stars'] >= 15:
+                    fr.sol = sol
+                    done.append(i)
+                    log(f"   {fr.name}: định vị theo tấm bên cạnh, {sol['stars']} sao")
+                    break
+        left = [i for i, f in enumerate(frames) if not f.sol]
         if not done:
             break
     for i in left:
@@ -186,6 +244,14 @@ def horizon_frame(frames, t_ref, log=print):
         rv = Rotation.from_matrix(b.R_ground(t_ref) @ a.R_ground(t_ref).T).as_rotvec()
         if np.linalg.norm(rv) > rad(5):                   # a real pan step
             axes.setdefault(a.sweep, []).append(rv / np.linalg.norm(rv))
+    if not axes:
+        for a, b in zip(ok, ok[1:]):
+            e0, e1 = sorted((a.exp, b.exp))
+            if e1 > 1.5 * e0:
+                continue
+            rv = Rotation.from_matrix(b.R_ground(t_ref) @ a.R_ground(t_ref).T).as_rotvec()
+            if np.linalg.norm(rv) > rad(5):
+                axes.setdefault(0, []).append(rv / np.linalg.norm(rv))
     per = []
 
     def stars_up(f):
@@ -203,7 +269,8 @@ def horizon_frame(frames, t_ref, log=print):
         return f.R_ground(t_ref) @ (v / np.linalg.norm(v))
 
     for s, v in sorted(axes.items()):
-        v = np.array([x if x @ v[0] > 0 else -x for x in v])
+        ref = v[int(np.argmax([sum(abs(x @ y) for y in v) for x in v]))]
+        v = np.array([x if x @ ref > 0 else -x for x in v])
         m = np.median(v, 0)
         per.append(m / np.linalg.norm(m))
     if per:

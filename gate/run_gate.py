@@ -202,6 +202,10 @@ def rules():
     check('pano finish: the land slider leaves the sky alone', c['land slider'] > 1.2 and c['sky kept'] < 1e-4)
     err = max(pano_synthetic.zenith_of_rows(held=h) for h in (1, 6, 8))
     check('pano: one zenith from rows of pure sky, south of the equator', err < 0.5, f'off by {err:.2f} deg')
+    n_ok, n_tot, n_sw, b_err, fb_err, raised = pano_synthetic.stacked_burst()
+    check('pano+stack: multi-frame bursts solved across blinded panels, zenith found',
+          n_ok == n_tot and n_sw <= 2 and b_err < 0.5 and fb_err < 0.5 and raised,
+          f'{n_ok}/{n_tot} solved, {n_sw} sweeps, zenith off {b_err:.3f} deg, fallback off {fb_err:.3f} deg, stationary raised={raised}')
     vs, lev = pano_synthetic.views()
     for k, x in vs.items():
         check(f'pano view: {k} fills the frame, is not mirrored, crops and keeps to the size', x['filled'] > 0.99 and x['way'] and
@@ -215,6 +219,23 @@ def rules():
     check('pano: a square pit in the skyline is closed, valleys and steps stay', e[0] < 0.25 and e[1] == 0 and e[2] == 0, str(e))
     d, dm, n = pano_synthetic.same_as_before()
     check('pano view: the plain projection gives what the older step gave', d < 0.002 and dm < 1e-3 and n > 0.5, f'{d:.5f} {dm:.5f} {n:.2f}')
+    import lens_synthetic
+    fit, n, bent, flat, hit, marked = lens_synthetic.follow()
+    check('lens: stars followed to the edges of a very wide frame', fit == n and bent < .35 and bent < .5 * flat,
+          f'{fit}/{n} frames, {bent:.2f} px at the edges, {flat:.2f} with one flat transform')
+    check('lens: still hot pixels found, star lines left alone', hit == 1 and marked < 100, f'{hit:.0%} found, {marked} marked for 12 real ones')
+    before, after, same = lens_synthetic.fringes()
+    check('lens: red and cyan sides of stars closed, a grey picture untouched', before > .5 and after < .1 and same, f'{before:.2f} -> {after:.2f} px')
+    c0, c1, kept, lum, land = lens_synthetic.cast()
+    check('sky colour: cyan corners and red middle gone, the band keeps its colour, land and brightness stay',
+          c1 < .35 * c0 and kept > .6 and lum < .05 and land == 0, f'spread {c0:.3f} -> {c1:.3f}, band {kept:.0%}, brightness {lum:.1%}')
+    wrong, found = lens_synthetic.circled()
+    check('star removal: no star kept as a galaxy (it gets a circle round it), a real galaxy is kept', wrong == 0 and found, f'{wrong} stars')
+    ring = lens_synthetic.ringed()
+    check('dark finish: no ring round a star left in the starless picture', ring < 1.5, f'{ring:.1f} of 255 above the sky')
+    grain, heart, w0, w1 = lens_synthetic.halo()
+    check('sharpen: no ring round bright stars, no hollow in burnt ones, stars still smaller', grain < 1.15 and heart > .95 and w1 < .85 * w0,
+          f'grain x{grain:.2f}, heart/rim {heart:.2f}, width {w0:.2f} -> {w1:.2f} px')
     check('pano template', names(t('pano', lights=['a'])) == ['pano_align', 'pano_view', 'starnet', 'mw_layers', 'export'])
 
 
@@ -357,7 +378,7 @@ def milkyway_scene():
     full = M.develop(core, {'style': 'slate'}, (rgb, sl))
     check('milky way: the preview shows what the full render gives', np.abs(cv2.blur(full, (9, 9)) - cv2.blur(q['slate'], (9, 9))).mean() < .01)
     check('milky way template', [x['stage'] for x in presets.template('milkyway', linear='a')] ==
-          ['load', 'mw_split', 'starnet', 'mw_layers', 'export'])
+          ['load', 'mw_split', 'denoise', 'sharpen', 'starnet', 'mw_layers', 'export'])
     fn = M.develop(core, {'style': 'natural'}, (rgb, sl))
     check('milky way, natural colour: the preview shows what the full render gives',
           np.abs(cv2.resize(fn, q['natural'].shape[1::-1], interpolation=cv2.INTER_AREA) - q['natural']).mean() < .01)
@@ -381,7 +402,8 @@ def milkyway_scene():
     check('milky way, level sky: the brightness slider is not undone by the automatic level', .4 < dim < .85, f'-1 EV: x{dim:.2f}')
     check('milky way, level sky: the preview shows what the full render gives',
           np.abs(cv2.resize(big, small.shape[1::-1], interpolation=cv2.INTER_AREA) - small).mean() < .01)
-    check('new milky way projects start neutral: no slider set', presets.template('milkyway', linear='a')[3]['params'] == {})
+    check('new milky way projects start neutral: no slider set', next(s for s in presets.template('milkyway', linear='a')
+                                                                              if s['stage'] == 'mw_layers')['params'] == {})
     regions(lrgb, lsl, up)
 
 
@@ -517,7 +539,7 @@ def milkyway_split(tmp):
     imageio.write_fits_rgb(tmp / 'mw.fits', np.clip(a, 0, 1))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     params = next(s['params'] for s in pl if s['stage'] == 'mw_split')
-    check('camera RAW without flats: lamps and flatten are on', params == {'lamps': True, 'flatten': True, 'colour': 'a.NEF'}, params)
+    check('camera RAW without flats: lamps and flatten are on', params == {'lamps': True, 'flatten': True, 'fringe': True, 'whole': True, 'colour': 'a.NEF'}, params)
     ctx = stages.Context(root=tmp, work=tmp, tools={}, siril=None, log=lambda *_: None)
     f = str(tmp / 'mw.fits')
     solve, SM.solve_frame = SM.solve_frame, lambda *_: None                  # made-up stars match no catalogue: skip the search
@@ -563,7 +585,8 @@ def camera_landscape(tmp):
     check('a run that resumes never takes a part for the whole stack',
           seen == [(30, False), (30, True), (18, False), (18, False)], str(seen))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
-    check('camera RAW as a Milky Way landscape', [s['stage'] for s in pl] == ['stack_camera', 'combine', 'mw_split', 'starnet', 'mw_layers', 'export'])
+    check('camera RAW as a Milky Way landscape', [s['stage'] for s in pl] ==
+          ['stack_camera', 'combine', 'mw_split', 'denoise', 'sharpen', 'starnet', 'mw_layers', 'export'])
 
 
 def wide_files(tmp):
@@ -612,7 +635,7 @@ def star_trails(tmp):
     trails_synthetic.run(check, tmp)
     pl = presets.template('trails', lights=['a'], darks=['d'], clean=False)
     check('trails template', [s['stage'] for s in pl] == ['star_trails', 'trails_finish', 'export'] and not pl[1]['params']
-          and pl[0]['params'] == {'lights': ['a'], 'darks': ['d'], 'clean': False})
+          and pl[0]['params'] == {'lights': ['a'], 'darks': ['d'], 'fringe': True, 'even': True, 'upright': True, 'clean': False})
     check('trail styles: each one found again from its sliders', all(trails.style_of(trails.style_values(n)) == n for n in trails.STYLES)
           and trails.style_of({}) == 'full' and trails.style_of({'comet': .33}) is None)
 
@@ -808,6 +831,8 @@ def chain(tmp, name, ref, limit):
 
 if __name__ == '__main__':
     rules()
+    for m in ('robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic'):
+        __import__(m).run(check)
     flatten()
     milkyway_scene()
     camera_colours()

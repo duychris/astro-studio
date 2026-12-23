@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 from astropy.io import fits
 
-from .imageio import autostretch, load_fits_rgb, to_u16
+from .imageio import TIFF_COLOR_MARK, autostretch, load_fits_rgb, set_tiff_software, to_u16
 
 KEEP_FREE = 3e9                 # bytes the later steps still need: with less left, a run does not write these files by itself
 SUFFIX = {'fits': '_32bit.fits', 'tif': '_16bit.tif', 'jpg': '_preview.jpg'}
@@ -116,18 +116,31 @@ def export(proj, keep_free=0):
                 hdr[key] = meta[k]
             except ValueError:                                 # a header takes plain ASCII only
                 pass
-    if _real_colours(art, stage):
+    real = _real_colours(art, stage)
+    if real:
         hdr['ASTCOLOR'] = (True, 'camera colours already turned into sRGB')
     a = load_fits_rgb(src)
 
     def small(f):
         step = max(1, a.shape[1] // 1600)
         s = cv2.resize(a, (a.shape[1] // step, a.shape[0] // step), interpolation=cv2.INTER_AREA)
-        s = (np.clip(autostretch(s), 0, 1) * 255).astype(np.uint8)
-        cv2.imencode('.jpg', s[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])[1].tofile(str(f))
+        s = (np.clip(autostretch(s, plain=True), 0, 1) * 255).astype(np.uint8)
+        ok, buf = cv2.imencode('.jpg', s[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])
+        if not ok:
+            raise OSError(f'cannot encode {f}')
+        buf.tofile(str(f))
+
+    def tif(f):
+        ok, buf = cv2.imencode('.tif', to_u16(a)[..., ::-1])
+        if not ok:
+            raise OSError(f'cannot encode {f}')
+        if real:
+            Path(f).write_bytes(set_tiff_software(buf.tobytes(), TIFF_COLOR_MARK))
+        else:
+            buf.tofile(str(f))
+
     write = {'fits': lambda f: fits.writeto(f, np.flipud(a).transpose(2, 0, 1), hdr, overwrite=True),
-             'tif': lambda f: cv2.imencode('.tif', to_u16(a)[..., ::-1])[1].tofile(str(f)),      # imwrite fails on Vietnamese paths
-             'jpg': small}
+             'tif': tif, 'jpg': small}
     for k in kinds:
         _put(out[k], write[k])
     files = [str(f) for f in out.values()]

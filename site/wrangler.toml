@@ -1,6 +1,7 @@
 # Trang giới thiệu Astro Studio: https://studio.skyradar.vn
-# Worker chỉ phát tệp tĩnh trong public/, tách hẳn khỏi Pages project `radar` của skyradar.vn.
+# Worker phát tệp tĩnh trong public/ và bộ cài trong R2 ở /tai/ (src/index.js), tách hẳn khỏi Pages project `radar` của skyradar.vn.
 name = "astro-studio-portal"
+main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
 preview_urls = false
@@ -12,3 +13,10 @@ custom_domain = true
 [assets]
 directory = "./public"
 not_found_handling = "404-page"
+binding = "ASSETS"
+run_worker_first = ["/tai/*"]
+
+# Bộ cài: wrangler r2 object put "astro-studio-releases/<tên file>" --remote --file <đường dẫn>
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "astro-studio-releases"

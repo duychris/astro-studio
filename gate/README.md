@@ -26,6 +26,13 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `gui_stackfile.py <dự án> <thư mục mới>` | Nút xuất ảnh đã ghép ở trang Chạy, trên bản thay thế của dự án (thêm `window` để mở cửa sổ thật) |
 | `star_removal.py` | Đo tách sao tự viết trên năm cảnh sao giả, khoảng 2 phút. Chạy khi sửa `starless.py` |
 | `gui_older.py <dự án cũ> <thư mục mới>` | Dự án làm bằng Cosmic Clarity, StarNet2: lời báo và nút đổi sang cách của app, rồi chạy tới ảnh xuất (thêm `window` để mở cửa sổ thật, `look` để không chạy) |
+| `run_parallel.py` | Như `run_gate.py` (không có `--full`) nhưng chạy các phần song song, khoảng 4 phút |
+| `robust_synthetic.py` | Đường dẫn có dấu, san nền có viền 0, ghép stack lạ, Dwarf thiếu ảnh hiệu chuẩn, dấu màu của TIF. Gate gọi sẵn |
+| `round3_synthetic.py` | Vệt sao chụp dọc, RAW cụt, chạy lại bước ghép, xoá dự án khi đang ghi, xuất lần đầu không ghi đè, xoá bụi. Gate gọi sẵn |
+| `speed_synthetic.py` | Khử nhiễu, làm nét, chuẩn bị pano: ảnh ra giống từng bit. Đặt `ASTRO_OLD` là thư mục code cũ thì so với code đó, kèm thời gian. Gate gọi sẵn |
+| `gui_round3.py <thư mục ra>` | Công thức chỉnh, Xoá bụi, Báo cháy trên dự án giả tự tạo, chụp màn hình (offscreen) |
+| `camera_synthetic.py` | Ảnh bình minh không thành flat, ghép lại đất, `align.npz` không bị giữ, trời không có sao. Gate gọi sẵn |
+| `lens_synthetic.py` | Kiểm `lens.py`, vòng quanh sao, ám màu nền trên cảnh giả có đáp án. `run_gate.py` gọi trong phần luật |
 | `noise_detail.py` | Đo khử nhiễu và làm nét trên ba cảnh trời giả có đáp án, chưa tới 1 phút. Chạy khi sửa `detail.py` |
 | `gui_data.py <thư mục trống>` | Khối tải danh mục sao trong app: mời tải, tiến độ, dừng, tải tiếp, lỗi, xong rồi định vị lại (máy chủ giả, không ra mạng) |
 | `portable.py [thư mục] [--image ảnh]` | Kiểm bản standalone với hồ sơ người dùng trống: chỉ dùng file của nó, Siril chạy, cửa sổ mở. `--image` chạy trọn một dự án |
@@ -34,6 +41,7 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `i18n_check.py [dự án] [thư mục ra]` | Tìm chữ chưa có tiếng Anh trong code; thêm dự án thì mở đủ 7 trang ở tiếng Anh, tìm chữ Việt còn sót và nút bị cắt |
 | `compare.py a b` | So hai ảnh bất kỳ, in PSNR |
 | `gui_next.py <dự án đã xong> <thư mục mới>` | Nút "Tiếp" qua các trang, trên bản thay thế của dự án (thêm `window` để mở cửa sổ thật; thêm dự án khác để xem đường đi) |
+| `gui_donate.py <vi\|en> <thư mục ra>` | Nút ủng hộ, thẻ VietQR (đọc lại mã từ ảnh chụp cửa sổ, tài khoản giả), menu Trợ giúp, hộp Giới thiệu; không mở trình duyệt |
 | `gui_delete.py <thư mục mới>` | Nút "Xoá dự án" trên các dự án giả tự tạo (thêm `window` để mở cửa sổ thật và thử Thùng rác thật) |
 | `gui_shots.py <dự án> <thư mục ra>` | Mở app ẩn, chụp cả 7 trang |
 | `gui_finish.py <dự án> <thư mục ra>` | Thử thanh trượt |

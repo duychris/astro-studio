@@ -237,17 +237,21 @@ def find_stars(L, bg, sig, shape, k=5.0, sat=None, bright=False, rgb=None, cores
         if not bright and p[min(R - 1, int(np.ceil(1.7 * fw)))] - p[min(R - 1, int(np.ceil(3.2 * fw)))] > 0.25 * peak:
             continue                           # still falling well outside a star's edge: the cusp of a galaxy or knot
         r50, r20 = _cross(p, .5 * peak), _cross(p, .2 * peak)
+        if bright and not full and r50 > 0.95 * fw + 0.4 and r20 < 1.5 * r50:
+            full = True                        # wide with a steep edge: burnt out too, only lower than the brightest (stacks, colours)
+        # far above the grain and this narrow it is a star whatever the finer tests say: two in one, or a little out of round
+        sure = bright and not full and peak > 300 * s and r20 < 2.2 * fw + .3
         # a star falls off fast: 20 % radius within about 1.8x the 50 % radius. Galaxy cores and nebula knots do not
         if full:
             # burnt out: the flat top says nothing, the edge does. A star's edge stays as sharp as its small sisters'
             if r20 - r50 > 1.0 * fw + 0.3 or r50 > 8 * fw or _high_side(dp, y + P, x + P, 1.6 * r50 + 1.5, M=M) > 0.35 * peak:
                 continue
-        elif (r50 > 0.95 * fw + (0.4 if bright else 0) or r20 > 1.8 * max(r50, 0.45 * fw) + 0.5):
+        elif not sure and (r50 > 0.95 * fw + (0.4 if bright else 0) or r20 > 1.8 * max(r50, 0.45 * fw) + 0.5):
             if bright and cores is not None and r20 > 3 * fw and peak > 100 * s and (
                     _high_side(dp, y + P, x + P, 1.5 * r50) < 1.7 * _high_side(dp, y + P, x + P, 1.5 * r50, 25)):
                 cores.append((y, x, 2 * r50))  # heart of a large galaxy: later passes must not nibble at it
             continue
-        elif _high_side(dp, y + P, x + P, max(1.3 * fw, r20) + 0.8 if bright else max(1.3 * fw, r20 + 0.5), M=M) - low > 0.5 * peak:
+        elif not sure and _high_side(dp, y + P, x + P, max(1.3 * fw, r20) + 0.8 if bright else max(1.3 * fw, r20 + 0.5), M=M) - low > 0.5 * peak:
             continue
         floor = max(0.7 * s, 0.002 * peak) if bright else max(0.7 * s, 0.02 * peak)
         end = np.nonzero(p < floor)[0]
@@ -277,10 +281,17 @@ def find_stars(L, bg, sig, shape, k=5.0, sat=None, bright=False, rgb=None, cores
             p = _profile(dp, y + P, x + P, 40, q=12, M=shape.at(y, x)[1])
             w5.append(_cross(p, .05 * p[0]))
         lim = 1.5 * float(np.median(w5)) + 0.5 if len(out) >= 12 else 1e9
-        gal = [w > lim and not s[5] and s[4] > 300                  # and even all round: a star in a nebula is not
+        spots = np.array([s[:2] for s in out]).reshape(-1, 2)
+        light = np.array([s[4] for s in out])
+
+        def beside(s):                         # a ghost or a spike in the glow of a far brighter star is no galaxy
+            return ((np.hypot(spots[:, 0] - s[0], spots[:, 1] - s[1]) < 60) & (light > 5 * s[4])).any()
+
+        def wings(s, w):                       # wide against the stars of that place, and against its own heart
+            return w > 2 * shape.at(s[0], s[1])[0] and w > 3.9 * s[3]
+        gal = [w > lim and not s[5] and s[4] > 300 and wings(s, w) and not beside(s)   # and even all round: a star in a nebula is not
                and _high_side(dp, s[0] + P, s[1] + P, w) < 1.7 * _high_side(dp, s[0] + P, s[1] + P, w, 25)
                for s, w in zip(out, w5)]
-        spots = np.array([s[:2] for s in out]).reshape(-1, 2)
 
         def crowd(y, x, r):                    # a tight star cluster, not a galaxy: several sharp points in it
             return (np.hypot(spots[:, 0] - y, spots[:, 1] - x) < r).sum() >= 4

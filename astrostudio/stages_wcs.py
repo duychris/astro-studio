@@ -23,6 +23,7 @@ import cv2
 from astropy.io import fits
 
 from . import wcsalign
+from .imageio import imwrite
 
 _WCS_KEY = re.compile(r'^(CTYPE\d|CRVAL\d|CRPIX\d|CDELT\d|CUNIT\d|CROTA\d|CD\d_\d|PC\d_\d|PV\d_\d+|PS\d_\d+|'
                       r'A_ORDER|B_ORDER|AP_ORDER|BP_ORDER|A_\d_\d|B_\d_\d|AP_\d_\d|BP_\d_\d|A_DMAX|B_DMAX|'
@@ -165,7 +166,7 @@ def _combine_fields(ctx, p, art, stacks):
     dst = d / 'combined.fits'
     fits.writeto(dst, res['data'], h0, overwrite=True)
     c = res['cover'][::4, ::4]
-    cv2.imwrite(str(d / 'coverage.png'), (np.flipud(c / max(float(c.max()), 1e-30)) * 255).astype(np.uint8))
+    imwrite(d / 'coverage.png', (np.flipud(c / max(float(c.max()), 1e-30)) * 255).astype(np.uint8))
     (d / 'match.json').write_text(json.dumps(res['info'], indent=2, ensure_ascii=False), encoding='utf-8')
     for f in d.glob('field_*'):
         f.unlink()
@@ -309,7 +310,7 @@ def combine_wcs(ctx, p, art, stacks):
     dst = d / 'combined.fits'
     fits.writeto(dst, out[:, y0:y1, x0:x1].astype(np.float32), h0, overwrite=True)
     frac = wsum / max(float(wsum.max()), 1e-30)
-    cv2.imwrite(str(d / 'coverage.png'), (np.flipud(frac) * 255).astype(np.uint8)[::4, ::4])
+    imwrite(d / 'coverage.png', (np.flipud(frac) * 255).astype(np.uint8)[::4, ::4])
     (d / 'match.json').write_text(json.dumps(cinfo, indent=2, ensure_ascii=False), encoding='utf-8')
     meta = {**_header_meta(ref['header']), **(art.get('meta') or {})}
     return {'linear': str(dst), 'combine_info': cinfo, 'meta': meta}

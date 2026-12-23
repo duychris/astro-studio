@@ -132,11 +132,15 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
         raise RuntimeError('không thấy phần trời nào đủ rộng trong ảnh')
     line, tree = m, trees(sl, m, u)[0]
     m = m * (1 - tree)
+    if (m > .99).sum() < 2000:
+        raise RuntimeError('không thấy phần trời nào đủ rộng trong ảnh')
     raw = np.maximum(sl.mean(2), 1e-6).astype(np.float32)
     s0 = float(np.median(raw[m > .99]))
     S = _snug(m, np.log(np.maximum(_g(raw, u) / s0, .02)), max(3, int(36 * u)))
     S = _share(raw, line, S, tree, u)
     sky = S > .99
+    if sky.sum() < 2000:
+        raise RuntimeError('không thấy phần trời nào đủ rộng trong ảnh')
 
     # the band: around the galactic plane when the stars were recognised, else where the sky is brighter
     if sol is not None:

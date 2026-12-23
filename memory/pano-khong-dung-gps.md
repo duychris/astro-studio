@@ -35,6 +35,12 @@ Bẫy đã gặp trên hai bộ thật (Z 8 và D810, đều 14 mm):
   trước/sau của trời cạnh đó, và không để hình dạng mặt nạ hiện ra trong sương.
 
 Chủ dự án không muốn pano cố định một kết quả (2026-12-22): kiểu chiếu, khung cắt, cỡ và màu từng vùng phải chỉnh được. Bước căn tách khỏi bước
-dựng để chỉnh khung không phải căn lại. Chưa hỗ trợ pano + stack (nhiều ảnh mỗi hướng).
+dựng để chỉnh khung không phải căn lại.
+
+Pano + stack (nhiều ảnh chụp liên tục mỗi hướng, ví dụ 17–18 hướng × 4 tấm):
+- `split_sweeps` phải tính khoảng nghỉ trung vị theo các cặp **có xoay thật (>5°)** giữa hai tấm cùng thời gian phơi; nếu tính trên mọi cặp thì khoảng nghỉ 3 giây trong cùng hướng chiếm đa số, tách nhầm mỗi hướng thành một lượt riêng khiến `horizon_frame` không thấy bước xoay nào.
+- Định vị theo tấm bên cạnh (`_guided_guesses`) phải ưu tiên khung hàng xóm cùng hướng chụp trước, rồi mới nội suy/ngoại suy giữa các hướng khác nhau trong cùng lượt.
+- `horizon_frame` dự phòng quét qua các cặp khác lượt khi cùng thời gian phơi nếu không có cặp xoay cùng lượt, và chọn vector tham chiếu dấu theo độ đồng thuận đa số thay vì `v[0]`.
+- `scan.is_pano` phải lấy mẫu đều trên toàn bộ danh sách ảnh đã sắp theo thời gian, tránh chỉ xem 14 ảnh đầu bị kẹt trong vài hướng đầu.
 
 Luồng chính vẫn là máy ảnh, xem [[camera-first]]. Gu màu trời ở [[gu-anh-cua-chu-du-an]].

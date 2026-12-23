@@ -8,7 +8,7 @@ import json
 import cv2
 import numpy as np
 
-from . import camera, colour, milkyway, mwlayers, nightscape
+from . import camera, colour, lens, milkyway, mwlayers, nightscape
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .pano import star_white_balance
 from .stages import _need, stage
@@ -238,12 +238,23 @@ def st_mw_split(ctx, p, art):
         if cam is not None:
             top *= float(np.min(wb))
             a = camera.true_colour(np.minimum(a, top), cam, top)     # blown lights stay white, not magenta
+    if p.get('fringe'):                          # red and cyan sides of the stars
+        a, _ = lens.align_colours(a, m > .9, ctx.log)
     if p.get('flatten'):
         a = flat_sky(a, m, log=ctx.log)
+    elif p.get('even'):                          # levelled already, by flats or before it was opened: only the colour
+        g = lens.even_sky(a, m, ctx.log)
+        a = a if g is None else a * g
     a /= max(float(np.percentile(a[::3, ::3], 99.9)) * 1.3, 1e-6)
+    over = np.maximum(a.max(2, keepdims=True), 1) if p.get('whole') else None
+    if over is not None:                         # the brightest lights are kept as far apart as they were, not cut off at one level
+        a = a / over
     if p.get('lamps'):
         a, lw = white_lamps(a)
         ctx.log(f'   đèn cháy đưa về trắng ấm: {100 * float((lw > .5).mean()):.2f} % ảnh')
+    if over is not None:
+        a = a * over
+        a /= max(float(a.max()) * 1.01, 1.)
     out, mask, info = ctx.work / 'split.fits', ctx.work / 'sky_mask.png', ctx.work / 'sky.json'
     write_fits_rgb(out, np.clip(a + milkyway.PEDESTAL, 0, 1))
     cv2.imencode('.png', (m * 65535).astype(np.uint16))[1].tofile(str(mask))

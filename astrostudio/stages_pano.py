@@ -5,6 +5,7 @@ scaled to the output resolution and kept as a small temporary file until the pan
 import json
 import os
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -48,6 +49,52 @@ def _prepare(ctx, files, exif, black, res, pct):
     e_min = min(e for _, e in times) or 1.0
     focal = next((float(e['focal']) for e in exif if e.get('focal')), None)
     frames, hot, size, top = [], None, None, 0.0
+    def _proc(item, expected):
+        idx, f, src = item
+        a = load_fits_rgb(src)
+        a *= 65535.0
+        src.unlink()
+        sz = (a.shape[1], a.shape[0])
+        if expected is not None and sz != expected:
+            raise RuntimeError(f'{f.name} khác cỡ ảnh với các tấm còn lại')
+        p9999 = float(np.percentile(a[::7, ::7], 99.99))
+        a -= black
+        half = cv2.resize(a.mean(2), (sz[0] // 2, sz[1] // 2), interpolation=cv2.INTER_AREA)
+        fr_file = d / f'{idx:04d}.npy'
+        np.save(fr_file, cv2.resize(a, None, fx=res, fy=res, interpolation=cv2.INTER_AREA).astype(np.float16))
+        # hot pixels sit at the same place in every frame: free the float32 frame before medianBlur to bound RAM
+        a += 2048
+        np.clip(a, 0, 65535, out=a)
+        u = a.astype(np.uint16)
+        del a
+        med = cv2.medianBlur(u, 5)
+        cv2.subtract(u, med, dst=u)
+        del med
+        t0, expo = times[idx]
+        px_um = camera.pixel_size(exif[idx].get('camera', '')) or 36000.0 / sz[0]
+        trail = expo * 15.04 / (206.265 * 2 * px_um / (focal or 14))        # star trail in pixels of 'half'
+        xy = detect(half, n=400) if trail < 5 else detect_trails(half, trail, n=400)
+        del half
+        fr = Frame(f.name, t0 + expo / 2, xy[:, :2].astype(np.float64), sz[0] // 2, sz[1] // 2)
+        fr.exp, fr.level = expo, (light[idx] / ref_light) or 1.0
+        fr.short = expo <= 1.5 * e_min                                      # only these make the sky layer
+        fr.weight = max(expo / e_min, 1.0) if e_min else 1.0
+        fr.held = exif[idx].get('orientation') or 1
+        fr.file = fr_file
+        return f.name, sz, p9999, u, fr
+
+    def _apply(results):
+        nonlocal size, top, hot
+        for fname, sz, p9999, ex_, fr in results:
+            size = size or sz
+            if sz != size:
+                raise RuntimeError(f'{fname} khác cỡ ảnh với các tấm còn lại')
+            top = max(top, p9999)
+            hot = ex_ if hot is None else np.minimum(hot, ex_, out=hot)
+            del ex_
+            frames.append(fr)
+            pct(45 * len(frames) / len(files), f'đọc RAW {len(frames)}/{len(files)}')
+
     for i in range(0, len(files), BATCH):
         part = files[i:i + BATCH]
         b = d / 'b'
@@ -59,34 +106,14 @@ def _prepare(ctx, files, exif, black, res, pct):
         out = sorted(b.glob('f_*.fits'))
         if len(out) != len(part):
             raise RuntimeError(f'Siril chỉ đọc được {len(out)}/{len(part)} file RAW')
-        for k, (f, src) in enumerate(zip(part, out)):
-            a = load_fits_rgb(src) * 65535.0
-            src.unlink()
-            size = size or (a.shape[1], a.shape[0])
-            if (a.shape[1], a.shape[0]) != size:
-                raise RuntimeError(f'{f.name} khác cỡ ảnh với các tấm còn lại')
-            top = max(top, float(np.percentile(a[::7, ::7], 99.99)))
-            a -= black
-            # hot pixels sit at the same place in every frame: keep the smallest excess over the neighbours seen so far
-            u = np.clip(a + 2048, 0, 65535).astype(np.uint16)
-            ex_ = cv2.subtract(u, cv2.medianBlur(u, 5))
-            hot = ex_ if hot is None else np.minimum(hot, ex_)
-            del u, ex_
-            t0, expo = times[i + k]
-            half = cv2.resize(a.mean(2), (size[0] // 2, size[1] // 2), interpolation=cv2.INTER_AREA)
-            px_um = camera.pixel_size(exif[i + k].get('camera', '')) or 36000.0 / size[0]
-            trail = expo * 15.04 / (206.265 * 2 * px_um / (focal or 14))        # star trail in pixels of 'half'
-            xy = detect(half, n=400) if trail < 5 else detect_trails(half, trail, n=400)
-            fr = Frame(f.name, t0 + expo / 2, xy[:, :2].astype(np.float64), half.shape[1], half.shape[0])
-            fr.exp, fr.level = expo, (light[i + k] / ref_light) or 1.0
-            fr.short = expo <= 1.5 * e_min                                      # only these make the sky layer
-            fr.weight = max(expo / e_min, 1.0) if e_min else 1.0
-            fr.held = exif[i + k].get('orientation') or 1
-            fr.file = d / f'{i + k:04d}.npy'
-            np.save(fr.file, cv2.resize(a, None, fx=res, fy=res, interpolation=cv2.INTER_AREA).astype(np.float16))
-            frames.append(fr)
-            pct(45 * len(frames) / len(files), f'đọc RAW {len(frames)}/{len(files)}')
-            del a, half
+        items = [(i + k, f, src) for k, (f, src) in enumerate(zip(part, out))]
+        n_workers = max(1, min(4, os.cpu_count() or 1, len(items)))
+        expected = size
+        if n_workers > 1:
+            with ThreadPoolExecutor(n_workers) as pool:
+                _apply(pool.map(lambda it: _proc(it, expected), items))
+        else:
+            _apply(_proc(it, expected) for it in items)
         shutil.rmtree(b, ignore_errors=True)
     hot = hot.astype(np.float32)
     hot[hot < max(30.0, 6 * float(np.percentile(hot[::5, ::5], 99)))] = 0
@@ -239,15 +266,29 @@ def _picture(a):
     return np.where(a.covered[..., None], np.clip(y, 0, 1) * 255, 0).astype(np.uint8)
 
 
+def even_picture(a):
+    """a.picture (open_align) with the sky brought to grey, as pano_view with 'even' will show it"""
+    from . import lens
+    from .milkyway import POLE
+    cg, z = a.cg, a.z
+    alt = (deg(cg.alt1) - np.arange(cg.H) * deg(cg.step))[:, None]
+    line, feather = np.asarray(z['alt_line'], float), np.maximum(np.asarray(z['feather'], float), 1e-3)
+    sky = np.where(a.covered, np.clip((alt - line + feather) / (2 * feather), 0, 1), 0).astype(np.float32)
+    lat = np.degrees(np.arcsin(np.clip(cg.dirs(0, cg.H, 0, cg.W) @ np.asarray(a.H) @ POLE, -1, 1))).reshape(cg.H, cg.W)
+    x = a.picture.astype(np.float32)
+    g = lens.even_sky(x, sky, lambda *_: None, near=.035, skip=np.abs(lat) < 8)
+    return a.picture if g is None else np.clip(x * g, 0, 255).astype(np.uint8)
+
+
 def open_align(folder):
     """What pano_align wrote -> everything the layout needs, without the frames themselves. Fast: the app calls it too."""
     d = json.loads((Path(folder) / 'align.json').read_text(encoding='utf-8'))
-    z = np.load(Path(folder) / 'align.npz')
+    with np.load(Path(folder) / 'align.npz') as f:
+        z = {k: f[k] for k in f.files}
     cg = Grid.__new__(Grid)
     cg.az0, cg.alt1, cg.step, cg.W, cg.H = d['grid']
-    a = SimpleNamespace(cg=cg, covered=z['covered'], picture=z['picture'], H=z['H'], scene=d['scene'], native=rad(d['native']),
-                        data=d, z=z)
-    return a
+    return SimpleNamespace(cg=cg, covered=z['covered'], picture=z['picture'], H=z['H'], scene=d['scene'], native=rad(d['native']),
+                           data=d, z=z)
 
 
 @stage('pano_align', version=1)
@@ -265,7 +306,8 @@ def st_pano_align(ctx, p, art):
     lay, cg = a.lay, a.cg
     c = np.mean([a.H @ f.R_ground(a.t_ref) @ [0, 0, 1.0] for f in a.good], 0)
     top = deg(cg.alt1) - np.nonzero(a.covered.any(1))[0][0] * deg(cg.step)
-    np.savez(ctx.work / 'align.npz', covered=a.covered, picture=_picture(a), H=a.H, coef=a.coef, hot=a.hot, alt_line=lay.alt_line,
+    pic = _picture(a)
+    np.savez(ctx.work / 'align.npz', covered=a.covered, picture=pic, H=a.H, coef=a.coef, hot=a.hot, alt_line=lay.alt_line,
              feather=lay.feather, alt_land=lay.alt_land, near=lay.near,
              **{f'strip{i}_{k}': v for i, s in enumerate(lay.strips) for k, v in zip('lr', s[1:])})
     info = _frame_rows(a)
@@ -274,7 +316,7 @@ def st_pano_align(ctx, p, art):
          'sat': float(a.sat), 'scene': {'centre': [float(v) for v in c], 'top': float(top)}, 'spread_deg': round(2 * a.spread, 1),
          'frames': [{**{k: getattr(f, k) for k in FRAME_KEYS}, 'file': f.file} for f in a.frames],
          'strips': [s[0].name for s in lay.strips], 'rgb_cam': None if a.rgb_cam is None else a.rgb_cam.tolist()}, ensure_ascii=False, default=float), encoding='utf-8')
-    cv2.imencode('.jpg', np.load(ctx.work / 'align.npz')['picture'][..., ::-1])[1].tofile(str(ctx.work / 'preview.jpg'))
+    cv2.imencode('.jpg', pic[..., ::-1])[1].tofile(str(ctx.work / 'preview.jpg'))
     pct(63, '')
     return {'pano': str(ctx.work / 'align.json'), 'pano_info': info,
             'meta': {**art.get('meta', {}), 'camera': a.cam, 'focal': a.focal, 'pixelsize': a.pix}}
@@ -312,13 +354,20 @@ def st_pano_view(ctx, p, art):
         from .stages_milkyway import flat_sky
         rgb = np.minimum(flat_sky(rgb, sky, log=lambda *_: None), top)
         ctx.log('   san nền trời: bớt loang màu và chênh sáng giữa các vùng trời')
-    rgb /= max(min(float(np.percentile(rgb[::3, ::3][cov[::3, ::3]], 99.9)) * 1.3, top), 1e-6)       # as in mw_split
+    from .milkyway import POLE
+    lat = panoview.galactic_latitude(v, a.H, POLE)
+    if p.get('even'):                                                   # town light and air glow differ all round: grey everywhere
+        from . import lens
+        g = lens.even_sky(rgb, sky, ctx.log, near=.035, skip=np.abs(lat) < 8)
+        rgb = rgb if g is None else np.minimum(rgb * g, top)
+    if p.get('whole'):                                                  # nothing cut off at the top
+        rgb /= max(float(rgb[cov].max()) * 1.01, 1e-6)
+    else:
+        rgb /= max(min(float(np.percentile(rgb[::3, ::3][cov[::3, ::3]], 99.9)) * 1.3, top), 1e-6)       # as in mw_split
     rgb[~cov] = 0
     out, mask, info = ctx.work / 'pano.fits', ctx.work / 'sky_mask.png', ctx.work / 'sky.json'
     write_fits_rgb(out, np.clip(rgb + nightscape.PEDESTAL, 0, 1))
     cv2.imencode('.png', (sky * 65535).astype(np.uint16))[1].tofile(str(mask))
-    from .milkyway import POLE
-    lat = panoview.galactic_latitude(v, a.H, POLE)
     info.write_text(json.dumps({'sol': {'lat': np.round(lat, 2).tolist()}, 'colour': True}), encoding='utf-8')
     return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info),
             'meta': {**art.get('meta', {}), 'solved': True}}

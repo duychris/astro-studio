@@ -6,6 +6,7 @@ earlier ones intact; `run` resumes from the first stage whose key or files are m
 import hashlib
 import json
 import os
+import re
 import time
 import traceback
 from datetime import datetime
@@ -53,6 +54,37 @@ def to_remove(root, keep_output):
     if there <= set(OWN) and not keep:
         return [root]
     return [root / n for n in OWN if n in there and not (keep and n == 'output')]
+
+
+def clear_stack_cache(work, stage, params):
+    """Remove reusable stack intermediates inside a single stage cache folder (keeps rawcache). Nothing goes while a source
+    is out of reach (disk unplugged, frames moved away): the old stack could not be made again."""
+    work = Path(work)
+    src = [params.get(k) or [] for k in ('lights', 'darks', 'flats', 'bias', 'darkflats', 'sessions')]
+    if not work.is_dir() or not all(Path(f).exists() for fs in src for f in ([fs] if isinstance(fs, str) else fs)):
+        return
+    if stage == 'stack_camera':
+        dirs = [work] + [d for d in sorted(work.iterdir()) if d.is_dir() and re.fullmatch(r'o\d+', d.name)]
+        for d in dirs:
+            for pat in ('stk_*.fits', 'land_cam*.fits', 'ref.fits', 'batches.json'):
+                for f in d.glob(pat):
+                    if f.is_file():
+                        f.unlink(missing_ok=True)
+            m = d / 'masters'
+            if m.is_dir():
+                for f in m.glob('*_stacked.fits'):
+                    if f.is_file():
+                        f.unlink(missing_ok=True)
+    elif stage == 'stack_dwarf':
+        for pat in ('stk_*.fits', 'ref.fits'):
+            for f in work.glob(pat):
+                if f.is_file():
+                    f.unlink(missing_ok=True)
+        c = work / 'calib'
+        if c.is_dir():
+            for f in c.glob('*.fits'):
+                if f.is_file():
+                    f.unlink(missing_ok=True)
 
 
 class Project:
@@ -125,7 +157,8 @@ class Project:
         prev, out = '', []
         for st in self.data['pipeline']:
             fn = S.REGISTRY[st['stage']]
-            h = hashlib.sha1(json.dumps([prev, st['stage'], st.get('params', {}), fn.version],
+            own = getattr(fn, 'own', None) if st.get('params', {}).get('method') == 'own' else None
+            h = hashlib.sha1(json.dumps([prev, st['stage'], st.get('params', {}), own or fn.version],
                                         sort_keys=True).encode()).hexdigest()[:12]
             out.append(h)
             prev = h
@@ -137,6 +170,20 @@ class Project:
             return False
         return all(Path(p).exists() for p in S.artifact_files(rec.get('art', {})))
 
+    def valid(self, keys=None):
+        """One flag per step. A step whose files were cleaned away (cleanup.py) is done only while the step after it is:
+        once that one has to run again it needs those files, so they are made again first."""
+        keys = keys or self.keys()
+        out, after = [False] * len(keys), False
+        for i in reversed(range(len(keys))):
+            sid = self.stage_id(i)
+            rec = self.data['state'].get(sid) or {}
+            after = self._valid(sid, keys[i]) or bool(
+                after and rec.get('cleaned') and rec.get('status') == 'done' and rec.get('key') == keys[i]
+                and {str(Path(p).resolve()) for p in S.artifact_files(rec.get('art', {})) if not Path(p).exists()} <= set(rec['cleaned']))
+            out[i] = after
+        return out
+
     def old_steps(self):
         """steps made with Cosmic Clarity or StarNet2, which the app no longer has"""
         return [i for i, s in enumerate(self.data['pipeline']) if s['stage'] in presets.OWN_STEPS
@@ -147,9 +194,9 @@ class Project:
         -> the step to start from: noise reduction and sharpening change together and trade places"""
         pl = self.data['pipeline']
         for group in (('denoise', 'sharpen'), ('starnet',)):          # new sharpening means new star removal: judged after it
-            keys = self.keys()
+            valid = self.valid()
             if any(pl[i]['stage'] in group and i0 <= i <= (len(pl) - 1 if i1 is None else i1)
-                   and (force or not self._valid(self.stage_id(i), keys[i])) for i in self.old_steps()):
+                   and (force or not valid[i]) for i in self.old_steps()):
                 presets.modernise(pl, group)
                 i0 = min([i0] + [i for i, s in enumerate(pl) if s['stage'] in group])
                 self.save()
@@ -188,18 +235,22 @@ class Project:
             self.log(f'   ! project folder path is {len(str(self.root))} characters; Windows tools (Siril) may fail '
                      f'past 260 - prefer a short folder such as D:\\astro\\<name>')
         t_all = time.time()
+        valid = self.valid(keys)
         for i in range(i0, i1 + 1):
             st = pl[i]
             sid = self.stage_id(i)
-            if not force and self._valid(sid, keys[i]):
+            if not force and valid[i]:
                 art = dict(self.data['state'][sid]['art'])
                 self.log(f'-- {sid}: cached, skip')
                 continue
             work = self.root / 'cache' / sid
+            if force and i == i0:
+                clear_stack_cache(work, st['stage'], st.get('params', {}))
             work.mkdir(parents=True, exist_ok=True)
             ctx = S.Context(root=self.root, work=work, tools=cfg, siril=siril, log=self.log)
             self.log(f'-- {sid} {json.dumps(st.get("params", {}), ensure_ascii=False)[:300]}')
             t0 = time.time()
+            self._note_outputs(i)
             self.data['state'][sid] = {'status': 'running', 'key': keys[i], 'started': datetime.now().isoformat(timespec='seconds')}
             self.save()
             try:
@@ -234,17 +285,20 @@ class Project:
 
     def missing(self):
         """Stages that were finished with these very params, but whose files are gone (cache folder emptied)."""
-        return {self.stage_id(i) for i, k in enumerate(self.keys())
+        keys = self.keys()
+        valid = self.valid(keys)
+        return {self.stage_id(i) for i, k in enumerate(keys)
                 if (r := self.data['state'].get(self.stage_id(i), {})).get('status') == 'done' and r.get('key') == k
-                and not self._valid(self.stage_id(i), k)}
+                and not valid[i]}
 
     def status(self):
         keys = self.keys()
+        valid = self.valid(keys)
         rows = []
         for i, st in enumerate(self.data['pipeline']):
             sid = self.stage_id(i)
             rec = self.data['state'].get(sid, {})
-            if self._valid(sid, keys[i]):
+            if valid[i]:
                 s = 'done'
             elif rec.get('status') == 'failed' and rec.get('key') == keys[i]:
                 s = 'FAILED'
@@ -254,6 +308,26 @@ class Project:
                 s = 'todo'
             rows.append((sid, s, rec.get('seconds', ''), rec.get('error', '')))
         return rows
+
+    def _note_outputs(self, i):
+        """Before the record of an export goes: a project of an earlier version has its own files listed only there, and
+        without the list the next export would write beside them instead of over them."""
+        sid = self.stage_id(i)
+        made = (self.data['state'].get(sid, {}).get('art') or {}).get('outputs')
+        rec = self.root / 'cache' / sid / 'exported.json'
+        if made and self.data['pipeline'][i]['stage'] == 'export' and not rec.exists():
+            rec.parent.mkdir(parents=True, exist_ok=True)
+            rec.write_text(json.dumps(made, ensure_ascii=False), encoding='utf-8')
+
+    def force_from(self, start):
+        """Drop state from `start` onwards and clear reusable stack files inside that stage's cache folder."""
+        i0 = self.index_of(start)
+        st = self.data['pipeline'][i0]
+        clear_stack_cache(self.root / 'cache' / self.stage_id(i0), st['stage'], st.get('params', {}))
+        for i in range(i0, len(self.data['pipeline'])):
+            self._note_outputs(i)
+            self.data['state'].pop(self.stage_id(i), None)
+        self.save()
 
     def set_param(self, stage, key, value):
         i = self.index_of(stage)
@@ -266,7 +340,7 @@ def _write_preview(work, out, log, width=1600):
     try:
         import cv2
         import numpy as np
-        from .imageio import autostretch, load_fits_rgb, read_tif16
+        from .imageio import autostretch, imwrite, load_fits_rgb, read_tif16
         src = out.get('image') or out.get('linear')
         if not src and out.get('stacks'):
             src = out['stacks'][0]
@@ -277,11 +351,18 @@ def _write_preview(work, out, log, width=1600):
         else:
             a = load_fits_rgb(src)
         h, w = a.shape[:2]
-        step = max(1, w // width)
-        a = cv2.resize(a, (w // step, h // step), interpolation=cv2.INTER_AREA).astype(np.float32)
+        cut = max(1, w // width)
+        a = cv2.resize(a, (w // cut, h // cut), interpolation=cv2.INTER_AREA).astype(np.float32)
         if out.get('linear') and not out.get('image'):
-            a = autostretch(a)              # linked: colour casts stay visible
-        cv2.imwrite(str(work / 'preview.jpg'), cv2.cvtColor((np.clip(a, 0, 1) * 255).astype(np.uint8),
-                                                             cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
+            step = Path(work).name.split('_', 1)[-1]
+            if step in ('stack_camera', 'combine'):
+                # as the sensor counts light, green twice as strong as red: only this look is balanced, the file is not touched
+                a = a - np.percentile(a[::3, ::3], .1, axis=(0, 1))
+                mid = np.maximum(np.median(a[::3, ::3], (0, 1)), 1e-9)
+                a = np.maximum(a * (mid.mean() / mid), 0).astype(np.float32)
+            # linked: colour casts stay visible
+            a = autostretch(a, plain=step in ('stack_camera', 'combine', 'mw_split', 'pano_view', 'star_trails'))
+        imwrite(work / 'preview.jpg', cv2.cvtColor((np.clip(a, 0, 1) * 255).astype(np.uint8),
+                                                   cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
     except Exception as e:  # noqa: BLE001 - a preview must never fail the run
         log(f'   (no preview: {type(e).__name__}: {e})')

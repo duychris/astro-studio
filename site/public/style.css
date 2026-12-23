@@ -68,3 +68,4 @@ footer span+span a{margin-right:20px}
 @media(max-width:360px){nav{gap:0}nav a{padding:0 8px;font-size:.9375rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .after{margin-top:32px!important}
+.hash{overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;font-size:.9375rem;color:var(--ink)}

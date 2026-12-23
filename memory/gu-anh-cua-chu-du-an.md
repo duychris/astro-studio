@@ -8,6 +8,7 @@ metadata:
   last_verified: 2026-12-21
 ---
 
+- **Từ 2026-12-23 mọi ảnh mặc định trung tính, xem [[ket-qua-trung-tinh]]; luật màu lạnh dưới đây chỉ còn cho bản Orion, M31 đã duyệt.**
 - Nền trời **sáng**, tông **blue/magenta, xanh lạnh**. Không để nền đỏ hay nâu: chủ dự án thấy AI hay làm nền bị đỏ.
 - Dọn bớt sao thừa nhỏ cho trời sạch, ưu tiên giữ sao lớn.
 - Cân màu bằng SPCC.

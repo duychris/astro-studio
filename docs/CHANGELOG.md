@@ -1,5 +1,73 @@
 # Changelog
 
+## 2026-12-23 (Claude, mở tải bản 0.3.2)
+
+- Bộ cài nằm ở bucket R2 riêng `astro-studio-releases`, trang studio.skyradar.vn phát ở `/tai/<tên file>` và có nút tải.
+
+## 0.3.2, 2026-12-23
+
+Gồm mọi mục ghi ngày 2026-12-23 bên dưới, trừ mục 0.3.1.
+
+## 2026-12-23 (Claude, thông tin để mở mã nguồn)
+
+- `THIRD_PARTY.md`: đủ các phần đi kèm bộ cài, giấy phép và chỗ lấy mã nguồn; nguồn của danh mục sao Gaia. README: bảo hành, dữ liệu và mạng, tên và logo không theo GPL.
+- Hộp Giới thiệu có link tới mã nguồn.
+
+## 2026-12-23 (Claude, nút ủng hộ)
+
+- Nút nhỏ "♡ Ủng hộ tác giả" ở đáy cột bước, mục cùng tên trong menu Trợ giúp và hộp Giới thiệu. Rê chuột vào nút thì hiện thẻ có mã VietQR và lời mời, rời chuột 5 giây thì tự đóng; bấm thì thẻ đứng yên, Esc hoặc bấm chỗ khác thì đóng. Mã vẽ ngay trong app, không cần mạng. Tài khoản, link nước ngoài: `gui/donate.py`.
+- Hộp Giới thiệu ghi rõ app dùng Siril (GPL-3.0) và không phải sản phẩm của nhóm Siril.
+
+## 2026-12-23 (Claude và Gemini, vòng 3)
+
+- Thêm: Công thức chỉnh (lưu bộ thanh trượt, áp cho ảnh khác), Xoá bụi cảm biến (bấm lên đốm bụi, hoàn tác được), Báo cháy / chết đen (phím J).
+- Sửa: vệt sao chụp dọc; chạy lại bước ghép vẫn dùng bản ghép cũ; một tệp RAW hỏng làm dừng cả lượt quét; xem trước hiện ảnh cũ sau khi chạy lại; lần xuất đầu ghi đè tệp có sẵn; đóng app hoặc xoá dự án khi đang ghi ảnh.
+- Nhanh hơn, ảnh giống từng bit: khử nhiễu, làm nét, bước đọc ảnh của pano.
+
+## 2026-12-23 (Claude và Gemini, giao diện đợt 3 và 4)
+
+- Xuất ảnh: chọn thư mục, định dạng (TIF 16-bit, JPG gốc, JPG web), cỡ cạnh dài của JPG web; có ước tính dung lượng. Không đổi gì thì ra đúng ba tệp như cũ. Tệp có sẵn của người dùng ở thư mục khác không bị ghi đè (tên mới thêm `_v2`).
+- Cắt ảnh: nút `Cắt` dưới ảnh ở trang Hoàn thiện, kéo khung với tám tay nắm, chọn tỉ lệ, hoàn tác được. Chỉ cắt lúc xuất, mở rộng lại lúc nào cũng được.
+- Trang Dự án: danh sách Gần đây có ảnh nhỏ, loại dự án, dung lượng. Nút `Dọn tệp trung gian…` xoá ảnh của các bước giữa chừng (dự án DSO thử: 1,7 GB còn 0,7 GB), giữ bản stack và mọi tệp cần để chỉnh, xuất.
+- Trang Nhập ảnh: bốn mục tiêu Deep-sky, Ngân Hà & Pano, Vệt sao, Ảnh đã stack, app tự đoán sau khi quét; chọn được nơi lưu dự án.
+- Thanh bước thu gọn bằng Ctrl+B; Ngôn ngữ nằm trong menu Xem; dòng nhật ký rút gọn dễ đọc; trang Vệt sao chia nhóm thanh trượt; chú thích dưới ảnh có dấu … khi thiếu chỗ.
+- Sửa: chạy lại từ một bước mà các bước sau vẫn giữ ảnh cũ; đóng app lúc còn việc chạy nền; đóng dự án pano mà tệp căn ảnh vẫn bị giữ mở.
+
+## 2026-12-23 (Gemini, tách `gui/app.py` — giao diện đợt 2)
+
+- Tách `astrostudio/gui/app.py` (4.295 dòng) thành `gui/common.py` (353 dòng), 7 mixin theo trang trong `gui/pages/` (`project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`) và khung cửa sổ `gui/app.py` (824 dòng); mọi tệp đều dưới 1.000 dòng, không đổi hành vi hay giao diện.
+- Giữ nguyên toàn bộ tên mà `gate/`, `cli.py`, `setup/` nhập từ `astrostudio.gui.app`, đồng thời đảm bảo các tên bị gate gán đè (`QSettings`, `QFile`, `remember_project`, `recent_projects`, `MainWindow.start_run`) có hiệu lực ở mọi trang sau khi tách.
+- Cập nhật `gate/i18n_check.py` quét đệ quy thư mục `astrostudio/gui/` (`rglob('*.py')`) và thêm `gate/gui_dot2.py` kiểm cấu trúc, xuất tên, gán đè, đóng gói và đối chiếu từng pixel (28/28 ảnh trước/sau tách giống hệt 0 pixel lệch).
+
+## 2026-12-23 (Gemini, nâng giao diện đợt 1)
+
+- Gộp thanh đáy ở trang Hoàn thiện (DSO, Dải Ngân Hà, pano, vệt sao) và trang Kiểm tra khung (pano) còn một thanh duy nhất, vẫn giữ nút `Tiếp: …` sang bước sau; thêm nút `Làm lại` cạnh `Hoàn tác`.
+- Mỗi màn tối đa một nút xanh: ở trang Hoàn thiện / Kiểm tra khung pano / Xuất ảnh khi nút hành động của trang đang bật thì `Chạy tất cả` trên thanh đầu về nút thường; ẩn cặp `Dừng / Chạy tất cả` khi chưa mở dự án.
+- Hàng nút phân đoạn (`QPushButton#seg`): bo góc, nằm trong khung tối (`#segTrack`), nới khoảng để dấu chấm `•` không dính mép chữ hay viền (kể cả hàng 6 vùng của `mw_layers`).
+- Histogram RGB giữ nguyên dưới ảnh, thêm công tắc `Log | Tuyến tính` (nhớ lựa chọn); ẩn thanh xem và histogram khi chưa có ảnh.
+- Hiện `X, Y · R G B (xem trước 8 bit)` dưới con trỏ chuột ngay trên thanh dưới ảnh (đọc từ ảnh xem trước 8 bit, có hỗ trợ chia Trước/sau và phím `\`).
+
+## 2026-12-23 (Claude và Gemini, sửa lỗi engine qua đêm)
+
+- Sửa: thư mục dự án có dấu tiếng Việt làm mất ảnh xuất mà không báo; Dwarf 3 dừng khi thiếu ảnh hiệu chuẩn; san nền lật ngược ở ảnh có viền đen.
+- Sửa: ảnh bình minh cùng thư mục không còn bị coi là flat; mặt đất không lấy tấm lệch khung; TIF stack màu thật mở lại không bị chỉnh màu hai lần.
+- Trời không có sao, hai stack không chồng nhau: chạy tiếp hoặc báo rõ thay vì dừng với lỗi khó hiểu. Chi tiết ở HANDOFF.
+
+## 0.3.1, 2026-12-23 (Claude, sửa lỗi người dùng báo ở 0.3.0)
+
+- Sửa: sao bị khoanh tròn. Tách sao không còn nhầm sao to là thiên hà; làm nét không vẽ quầng lốm đốm quanh sao sáng, không làm rỗng lõi sao cháy.
+- Ảnh ra trước khi chỉnh là trung tính. Ảnh mới của Dải Ngân Hà, vệt sao, pano có nền trời xám đều, không còn góc cyan và giữa đỏ. Nền ảnh tinh vân hết ngả lam, độ rực màu mặc định về 1,0 (trước 1,2).
+- Sao hết một bên đỏ, một bên cyan do ống kính (Dải Ngân Hà, tinh vân, vệt sao).
+- Ghép Dải Ngân Hà căn sao có bù méo ống kính rộng và bỏ qua đèn dưới đất, nên ít tấm bị loại và cạnh ảnh không bị kéo vệt thêm. Vệt do phơi lâu trong từng tấm thì vẫn còn.
+- Dải Ngân Hà có thêm bước Khử nhiễu và Làm nét.
+- Đèn và sao sáng không còn bị chặn trần; ảnh xem trước sau khi ghép không cắt đen vùng tối, không ám lục.
+
+## 2026-12-22 (Gemini, sửa lỗi ghép pano nhiều ảnh mỗi hướng)
+
+- Sửa lỗi `không thấy bước xoay nào giữa các tấm` khi ghép bộ pano chụp nhiều tấm liên tiếp ở mỗi hướng (pano + stack): `split_sweeps` nay tách lượt theo khoảng nghỉ của các bước xoay thật (>5°), định vị theo tấm bên cạnh ưu tiên khung cùng hướng chụp trước khi nội suy/ngoại suy, và `horizon_frame` có nhánh dự phòng khi cần.
+- `scan.is_pano` nay lấy mẫu đều toàn bộ thư mục để tự nhận diện đúng bộ pano nhiều ảnh mỗi hướng.
+- Đã kiểm trên bộ thật 72 tấm DNG `unstacked201417x30sx4nef` (72/72 tấm, `Dec -22.0°`, 40 MP) và qua toàn bộ `gate/run_gate.py`.
+
 ## 2026-12-22 (Claude, trang giới thiệu)
 
 - Có trang giới thiệu app tại https://studio.skyradar.vn: ảnh mẫu, cách dùng, yêu cầu máy, hỏi đáp. Chưa có nút tải.

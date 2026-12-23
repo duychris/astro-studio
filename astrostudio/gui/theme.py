@@ -46,6 +46,7 @@ QMainWindow, #stepRail, #pane {{ background: {C['bg.window']}; }}
 #secondary {{ color: {C['label2']}; }}
 #caption {{ color: {C['label3']}; font-size: 11px; }}
 #value {{ color: {C['label2']}; font-size: 12px; }}
+#probe {{ color: {C['label2']}; font-size: 11px; }}
 #banner {{ background: #3A2624; border: 1px solid {C['err']}; border-radius: 8px; padding: 8px 12px; }}
 #bannerText {{ color: {C['err']}; }}
 #banner[mild="true"] {{ background: #332D1E; border-color: {C['warn']}; }}
@@ -54,15 +55,29 @@ QPushButton {{ background: {C['bg.control']}; border: 1px solid #4A4A4A; border-
               min-height: 26px; padding: 0 12px; }}
 QPushButton:hover {{ background: {C['bg.hover']}; }}
 QPushButton:pressed {{ background: #2A2A2A; }}
+QPushButton:checked {{ background: {C['bg.hover']}; border-color: {C['accent']}; }}
 QPushButton:disabled {{ color: {C['label3']}; border-color: {C['line']}; }}
 QPushButton:focus {{ border: 1px solid {C['accent']}; }}
 QPushButton#primary {{ background: {C['accent.fill']}; border: 1px solid {C['accent.fill']}; color: #FFFFFF;
                       font-weight: 600; }}
 QPushButton#primary:hover {{ background: {C['accent.fill.hover']}; }}
 QPushButton#primary:disabled {{ background: #34385A; color: {C['label2']}; border-color: #34385A; }}
-QPushButton#seg {{ border-radius: 0; min-width: 72px; }}
-QPushButton#seg:checked {{ background: {C['bg.hover']}; border-color: {C['accent']}; color: {C['label']}; }}
-QPushButton#seg:!checked {{ color: {C['label2']}; }}
+QPushButton#donate {{ background: transparent; border: 1px solid transparent; border-radius: 8px; text-align: left;
+                      padding: 0 10px; color: {C['label2']}; font-size: 13px; }}
+QPushButton#donate[compact="true"] {{ text-align: center; padding: 0; font-size: 15px; }}
+QPushButton#donate:hover {{ background: {C['bg.hover']}; color: {C['label']}; }}
+QPushButton#donate:focus {{ border-color: {C['accent']}; }}
+#donateCard {{ background: {C['bg.panel']}; border: 1px solid #4A4A4A; border-radius: 8px; }}
+#donateTitle {{ font-size: 15px; font-weight: 600; }}
+#segTrack {{ background: {C['bg.viewer']}; border: 1px solid {C['line']}; border-radius: 7px; }}
+QPushButton#seg {{ background: transparent; border: 1px solid transparent; border-radius: 5px;
+                   min-height: 26px; min-width: 0px; padding: 0 8px; color: {C['label2']}; }}
+QPushButton#seg:hover:!checked {{ background: #2A2A2A; color: {C['label']}; }}
+QPushButton#seg:checked {{ background: {C['bg.hover']}; border-color: {C['accent']};
+                           color: {C['label']}; font-weight: 600; }}
+QPushButton#seg:focus {{ border-color: {C['accent']}; }}
+QPushButton#seg:disabled {{ color: {C['label3']}; border-color: transparent; }}
+QPushButton#seg:checked:disabled {{ background: {C['bg.control']}; color: {C['label3']}; border-color: transparent; }}
 QLineEdit, QDoubleSpinBox, QSpinBox, QComboBox {{ background: {C['bg.control']}; border: 1px solid #4A4A4A;
               border-radius: 4px; min-height: 26px; padding: 0 6px; selection-background-color: {C['accent.fill']}; }}
 QLineEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus, QComboBox:focus {{ border: 1px solid {C['accent']}; }}
@@ -83,6 +98,7 @@ QCheckBox::indicator:hover, QCheckBox::indicator:focus {{ border-color: {C['acce
 QCheckBox::indicator:checked, QListWidget::indicator:checked {{ background: {C['accent.fill']}; border-color: {C['accent.fill']}; image: url("{ART}/check.png"); }}
 QCheckBox::indicator:disabled {{ border-color: #4A4A4A; }}
 #footer {{ background: {C['bg.window']}; border-top: 1px solid {C['line']}; }}
+#histBar {{ background: {C['bg.viewer']}; border-top: 1px solid {C['line']}; }}
 QListWidget::item {{ padding: 6px 8px; border-radius: 4px; }}
 QListWidget::item:hover, QListWidget::item:selected {{ background: {C['bg.hover']}; color: {C['label']}; }}
 QTableWidget, QListWidget, QPlainTextEdit {{ background: {C['bg.panel']}; border: none; }}

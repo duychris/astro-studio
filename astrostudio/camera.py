@@ -34,7 +34,7 @@ def _ifd(buf, base, off, end, out, depth=0):
             continue
         ln = size.get(typ, 1) * cnt
         voff = e + 8 if ln <= 4 else base + struct.unpack(end + 'I', buf[e + 8:e + 12])[0]
-        raw = buf[voff:voff + ln]
+        raw = buf[voff:voff + (min(ln, 4096) if typ == 2 else ln)]
         try:
             if typ == 2:
                 val = raw.split(b'\0')[0].decode('latin-1').strip()
@@ -50,12 +50,15 @@ def _ifd(buf, base, off, end, out, depth=0):
         except struct.error:
             continue
         if name == '_exif':
-            _ifd(buf, base, base + val, end, out, depth + 1)
+            if isinstance(val, int):
+                _ifd(buf, base, base + val, end, out, depth + 1)
         else:
             out[name] = val
 
 
 def _tiff(buf, base):
+    if base < 0 or base + 8 > len(buf):
+        return {}
     end = {b'II': '<', b'MM': '>'}.get(buf[base:base + 2])
     if not end:
         return {}
@@ -69,6 +72,8 @@ def read_exif(path):
     p = Path(path)
     with open(p, 'rb') as fh:
         buf = fh.read(1 << 20)
+    if not buf:
+        return {}
     out = {}
     ext = p.suffix.lower()
     if ext == '.cr3':
@@ -76,10 +81,8 @@ def read_exif(path):
             i = buf.find(box)
             if i > 0:
                 t = _tiff(buf, i + 4)
-                if box == b'CMT2' and not t:
-                    pass
                 out.update({k: v for k, v in t.items() if k not in out})
-                if box == b'CMT2':
+                if box == b'CMT2' and i + 12 <= len(buf):
                     end = {b'II': '<', b'MM': '>'}.get(buf[i + 4:i + 6])
                     if end:
                         o2 = {}
@@ -91,18 +94,24 @@ def read_exif(path):
             out = _tiff(buf, j + 6)
     else:
         out = _tiff(buf, 0)
-        if ext == '.dng' and 'exposure' not in out:         # Lightroom writes this block at the very end of the file
+        if ext == '.dng' and 'exposure' not in out and p.stat().st_size > len(buf):  # Lightroom writes this block at the end
             import mmap
-            with open(p, 'rb') as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as whole:
-                out = _tiff(whole, 0)
+            try:
+                with open(p, 'rb') as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as whole:
+                    out = _tiff(whole, 0)
+            except (OSError, ValueError):
+                pass
         if not out and buf[:4] == b'IIRO':                 # Olympus ORF
             out = _tiff(b'II*\0' + buf[4:], 0)
         if not out and buf[:4] == b'IIU\0':                # Panasonic RW2
             out = _tiff(b'II*\0' + buf[4:], 0)
-    if 'model' in out and 'make' in out and not out['model'].lower().startswith(out['make'].split()[0].lower()):
-        out['camera'] = f"{out['make'].split()[0].title()} {out['model']}"
-    elif 'model' in out:
-        out['camera'] = out['model']
+    make = out.get('make') if isinstance(out.get('make'), str) else ''
+    model = out.get('model') if isinstance(out.get('model'), str) else ''
+    first = make.split()[0] if make.split() else ''
+    if model and first and not model.lower().startswith(first.lower()):
+        out['camera'] = f"{first.title()} {model}"
+    elif model:
+        out['camera'] = model
     if 'camera' in out:
         out['camera'] = re.sub(r'\s+', ' ', out['camera'].replace('NIKON', 'Nikon').replace('CORPORATION', '')).strip()
     return out
@@ -147,6 +156,25 @@ def find_frames(folder, max_depth=2):
     return out
 
 
+def _looks_flat(files):
+    """Sample up to 3 frames (first, middle, last) via embedded JPEG; False if a readable one is not a flat."""
+    import cv2
+    import numpy as np
+
+    from . import trails
+    for i in sorted({0, len(files) // 2, len(files) - 1}):
+        try:
+            jpg = embedded_jpeg(files[i])
+            if not jpg:
+                continue
+            img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_REDUCED_COLOR_4)
+            if img is not None and not trails.is_flat((img[..., ::-1].astype(np.float32) / 255.0) ** 2.2):
+                return False
+        except (OSError, TypeError, ValueError, cv2.error):
+            continue
+    return True
+
+
 def scan_camera(folder, skip=()):
     """Group camera frames by (folder, role guess, camera, exposure, ISO).
     Frames with no name hint: the most common exposure is the light; others guessed by exposure
@@ -168,6 +196,7 @@ def scan_camera(folder, skip=()):
     light_exp = next((g['exp'] for g in named if g['role'] == 'light'), None)
     if light_exp is None and rows:
         light_exp = max(rows, key=lambda g: (len(g['files']) * (g['exp'] >= 1), g['exp']))['exp']
+    guessed_flats = []
     for g in rows:
         if g['role']:
             continue
@@ -175,8 +204,13 @@ def scan_camera(folder, skip=()):
             g['role'] = 'bias'
         elif g['exp'] and g['exp'] < 1 and (light_exp or 0) >= 2:
             g['role'] = 'flat'
+            guessed_flats.append(g)
         else:
             g['role'] = 'light'
+    light_folders = {g['folder'] for g in rows if g['role'] == 'light'}
+    for g in guessed_flats:
+        if g['folder'] in light_folders and not _looks_flat(g['files']):
+            g['role'] = 'skip'
     for g in rows:
         g['n'] = len(g['files'])
     return rows

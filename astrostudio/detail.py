@@ -8,6 +8,7 @@ layer is measured in the picture itself (stacked frames have blotchy, correlated
 detail is kept as far as it stands out of that noise. A second pass uses the first result to judge better.
 Sharpening: the star shape is measured in blocks and the light spread is undone towards a narrower round star
 (Richardson-Lucy), on the noise-reduced picture, only where there is signal, without dark rings. Nebulae come after star removal."""
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -172,7 +173,8 @@ def denoise(rgb, luma=1.0, colour=1.0, keep=0.25, log=print):
         if min(np.median(parts[c][2][::8, ::8]) for c in (1, 2)) > .02 * np.median(parts[0][2][::8, ::8]):       # not a grey picture
             parts[0] = (*parts[0][:3], [parts[0][3][0]] + [np.minimum(a, 1.15 * np.minimum(b, c)) for a, b, c in
                                                            zip(parts[0][3][1:], parts[1][3][1:], parts[2][3][1:])])
-        stars = [star_places(parts[0][0], *parts[0][2:], lead) for lead in (0, 8, 8)]       # faint stars: hardly any colour to save
+        s0, sc = pool.map(lambda lead: star_places(parts[0][0], *parts[0][2:], lead), (0, 8))
+        stars = [s0, sc, sc]                                                                # faint stars: hardly any colour to save
         res = list(pool.map(one, range(3)))
     out = np.dstack([r[0] for r in res]) @ YCC
     sigma = res[0][1] * spread(np.sqrt(sum(r * r for r in res[0][2])), res[0][1])
@@ -239,6 +241,46 @@ def spread_between(k, target):
     return (q / q.sum()).astype(np.float32)
 
 
+def bright_stars(d, s, w, top, reach=70):
+    """Weight 0..1 for the sharpening round bright stars. The star shape is known out to 10 px only; the light a bright star
+    spreads further was taken for detail and drawn together into a wreath 10 to 14 px from it, a circle once the sky is dark.
+    So its halo is left as it is, and only the heart is sharpened; a burnt star has no heart to sharpen and is left whole.
+    d: light above the darkest sky, s: noise, w: star width, top: light from which a star can
+    be burnt; it is when its top is flat, so in a picture without burnt stars the brightest one is sharpened like the others"""
+    H, W = d.shape
+    f = blur(d, .8)
+    n = float(np.median(s)) + 1e-12
+    sky = cv2.resize(cv2.medianBlur(cv2.resize(d, (max(1, W // 4), max(1, H // 4)), interpolation=cv2.INTER_AREA), 5), (W, H),
+                     interpolation=cv2.INTER_LINEAR)
+    size = 2 * int(np.ceil(1.5 * w)) + 1
+    y, x = np.nonzero((f == cv2.dilate(f, np.ones((size, size), np.uint8))) & (f - np.minimum(sky, f) > 60 * n))
+    out = np.ones((H, W), np.float32)
+    a = np.arange(32) * 2 * np.pi / 32
+    r = np.arange(reach)[:, None]
+    ry, rx = np.rint(r * np.sin(a)).astype(int), np.rint(r * np.cos(a)).astype(int)
+    hearts = []
+    even = float(np.exp(-np.log(2) * w * w / (w * w + 1.88 ** 2)))        # light half a width out, against the middle, after the blur
+    for cy, cx in zip(y, x):
+        ring = np.median(f[np.clip(cy + ry, 0, H - 1), np.clip(cx + rx, 0, W - 1)], 1)
+        base = ring[-10:].min()
+        low = np.flatnonzero(ring - base < 2.5 * n)
+        R = float(np.clip(low[0] if len(low) else reach, 4 * w, reach))
+        e = int(np.ceil(1.3 * R))
+        y0, y1, x0, x1 = max(0, cy - e), min(H, cy + e + 1), max(0, cx - e), min(W, cx + e + 1)
+        rho = np.sqrt(np.arange(y0 - cy, y1 - cy, dtype=np.float32)[:, None] ** 2 + np.arange(x0 - cx, x1 - cx, dtype=np.float32) ** 2)
+        out[y0:y1, x0:x1] = np.minimum(out[y0:y1, x0:x1], np.clip((rho - R) / (.3 * R), 0, 1))
+        flat = (np.interp(w / 2, r[:, 0], ring) - base) / max(ring[0] - base, 1e-12) > even + .3 * (1 - even)
+        if not flat or d[max(0, cy - 1):cy + 2, max(0, cx - 1):cx + 2].max() < top:
+            hearts.append((cy, cx))
+    k = int(np.ceil(3.5 * w))
+    g = np.arange(-k, k + 1, dtype=np.float32)
+    heart = np.clip((3.5 * w - np.sqrt(g[:, None] ** 2 + g ** 2)) / (2.3 * w), 0, 1)
+    for cy, cx in hearts:
+        y0, y1, x0, x1 = max(0, cy - k), min(H, cy + k + 1), max(0, cx - k), min(W, cx + k + 1)
+        out[y0:y1, x0:x1] = np.maximum(out[y0:y1, x0:x1], heart[y0 - cy + k:y1 - cy + k, x0 - cx + k:x1 - cx + k])
+    return out
+
+
 def sharpen(rgb, sigma, target=.7, amount=1.0, soft=5.0, rounds=14, block=1000, edge=48, log=print):
     """rgb: noise-reduced linear picture; sigma: its noise before that. target: star width aimed at, as a share of the
     present one. soft: light below this many times the noise is left alone, so faint stars do not come forward. Brightness is
@@ -258,6 +300,7 @@ def sharpen(rgb, sigma, target=.7, amount=1.0, soft=5.0, rounds=14, block=1000, 
     jobs = [(max(0, j * H // ny - edge), min(H, (j + 1) * H // ny + edge), max(0, i * W // nx - edge), min(W, (i + 1) * W // nx + edge))
             for j in range(ny) for i in range(nx)]
     low = float(np.percentile(L[::4, ::4], .1)) - 5 * float(np.median(sig))
+    burnt = .5 * float(L.max()) - low
 
     def run(b):
         y0, y1, x0, x1 = b
@@ -269,12 +312,13 @@ def sharpen(rgb, sigma, target=.7, amount=1.0, soft=5.0, rounds=14, block=1000, 
         d = np.maximum(a - low, 1e-9)
         # noise is not to be sharpened: differences smaller than it are damped (White 1994, simplified)
         e = d.copy()
-        q2 = q[::-1, ::-1]
+        qf = cv2.flip(q, -1)
+        q2f = cv2.flip(q[::-1, ::-1], -1)
         for _ in range(rounds):
-            m = np.maximum(cv2.filter2D(e, -1, cv2.flip(q, -1), borderType=cv2.BORDER_REFLECT_101), 1e-9)
+            m = np.maximum(cv2.filter2D(e, -1, qf, borderType=cv2.BORDER_REFLECT_101), 1e-9)
             diff = d - m
             u = np.minimum((diff / (.7 * s + 1e-12)) ** 2, 1)
-            e = e * np.maximum(cv2.filter2D(1 + diff * u / m, -1, cv2.flip(q2, -1), borderType=cv2.BORDER_REFLECT_101), 0)
+            e = e * np.maximum(cv2.filter2D(1 + diff * u / m, -1, q2f, borderType=cv2.BORDER_REFLECT_101), 0)
         # no dark rings: never far below the darkest place close by
         r = int(np.ceil(w * 1.5))
         floor = blur(cv2.erode(blur(d, .8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)), w)
@@ -284,12 +328,13 @@ def sharpen(rgb, sigma, target=.7, amount=1.0, soft=5.0, rounds=14, block=1000, 
         # where nothing stands out of the noise nothing is changed
         snr = blur(np.maximum(blur(d, 1.5) - (sky - low), 0), 1.0) / (s + 1e-12)
         g = np.clip((snr - soft) / (3 * soft), 0, 1)
-        add = (e - d) * g * g * (3 - 2 * g) * amount
+        add = (e - d) * g * g * (3 - 2 * g) * amount * bright_stars(d, s, w, burnt)
         # light is moved, not made: a star's heart gains only what its rim gave
         more, less = np.maximum(add, 0), np.maximum(-add, 0)
         return more * np.minimum(blur(less, w) / np.maximum(blur(more, w), 1e-12), 1) - less, w
     add, weight, wid = np.zeros((H, W), np.float32), np.zeros((H, W), np.float32), []
-    with ThreadPoolExecutor(4) as pool:
+    n_workers = max(1, min(12, os.cpu_count() or 1, len(jobs)))
+    with ThreadPoolExecutor(n_workers) as pool:
         for (y0, y1, x0, x1), (p, w) in zip(jobs, pool.map(run, jobs)):
             up = lambda a, b, m: np.clip(np.minimum(np.arange(b - a) + 1 if a else np.full(b - a, m),  # noqa: E731
                                                     np.arange(b - a)[::-1] + 1 if b < m else np.full(b - a, m)) / (2 * edge), 0, 1)

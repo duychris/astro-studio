@@ -188,9 +188,55 @@ WINDOW = {
     'Chạy mọi bước chưa xong (F5)': 'Run every step that is not finished (F5)',
     'Trước / sau': 'Before / after',
     'So sánh trước/sau (giữ phím \\ để xem riêng ảnh trước)': 'Compare before/after (hold \\ to see the before image alone)',
+    'Tinh vân, thiên hà, cụm sao: nhiều ảnh thô chụp cùng một vùng trời': 'Nebulae, galaxies, clusters: many raw frames of one part of the sky',
+    'Ngân Hà & Pano': 'Milky Way & pano',
+    'Ảnh góc rộng có trời và đất, một hướng hoặc nhiều hướng ghép pano': 'Wide-angle frames of sky and land, one direction or several for a panorama',
+    'Thư mục ảnh RAW chụp Dải Ngân Hà bằng ống góc rộng. Chụp một hướng thì app stack trời và đất riêng; chụp nhiều hướng '
+    'thì app tự bật Ghép pano.':
+        'A folder of RAW frames of the Milky Way taken with a wide lens. One direction: sky and land are stacked separately. Several '
+        'directions: the panorama box is ticked for you.',
+    'Nhiều ảnh chụp liên tục, máy đứng yên một hướng': 'Many frames in a row from a camera that does not move',
+    'Thư mục ảnh RAW chụp liên tục, máy đứng yên. App nối đường đi của các ngôi sao thành vệt dài.':
+        'A folder of RAW frames taken in a row from a fixed camera. The app joins the paths of the stars into long trails.',
+    'Chọn nơi lưu dự án': 'Choose where to save the project',
+    'Chọn thư mục chứa dự án. App tạo một thư mục con mang tên dự án trong đó.':
+        'Choose the folder that will hold the project. The app makes a subfolder with the project name in it.',
+    'Cắt': 'Crop',
+    'Kéo khung để cắt ảnh khi xuất. Ảnh gốc không bị cắt, lúc nào cũng mở rộng lại được.':
+        'Drag a frame to crop the exported picture. The original is never cropped; you can widen the frame again at any time.',
+    'Tỉ lệ khung cắt': 'Crop shape',
+    'Tự do': 'Free',
+    'Tỉ lệ gốc': 'Original shape',
+    'Toàn ảnh': 'Whole',
+    'Bỏ cắt: khung trùm hết ảnh': 'No crop: the frame covers the whole picture',
+    'Áp dụng': 'Apply',
     'Vừa khung': 'Fit',
+    'Tuyến tính': 'Linear',
+    'Thang logarit: dễ thấy vùng mờ và sao yếu': 'Logarithmic scale: easier to see faint regions and dim stars',
+    'Thang tuyến tính: đúng tỉ lệ số điểm ảnh': 'Linear scale: proportional to pixel counts',
+    'Toạ độ và giá trị R G B (0–255) của ảnh xem trước 8 bit, không phải ảnh gốc.':
+        'Coordinates and R G B values (0–255) of the 8-bit preview image, not the original file.',
+    'Toạ độ và màu điểm ảnh dưới con trỏ': 'Cursor pixel coordinates and color',
+    '{x}, {y} · R {r} G {g} B {b} (xem trước 8 bit)': '{x}, {y} · R {r} G {g} B {b} (8-bit preview)',
     'Bước tiếp theo': 'Next step',
     'Xoá dự án…': 'Delete project…',
+    'Dọn tệp trung gian…': 'Free up space…',
+    'Xoá ảnh của các bước giữa chừng để ổ đĩa trống thêm. Vẫn chỉnh và xuất ảnh được như thường.':
+        'Deletes the pictures of the steps in between to free disk space. You can still adjust and export as usual.',
+    'Dự án này đang chạy. Dừng hoặc chờ xong rồi mới dọn được.': 'This project is running. Stop it or wait until it is done, then free up space.',
+    'Còn bước chưa chạy xong. Chạy hết rồi mới dọn được.': 'Some steps have not run yet. Run them all first, then free up space.',
+    'Không còn tệp trung gian nào dọn được: các tệp còn lại đều cần để chỉnh và xuất ảnh.':
+        'Nothing left to free up: the remaining files are all needed to adjust and export.',
+    'Đã dọn {p0}.': 'Freed {p0}.',
+    ' {n} tệp đang được chương trình khác mở nên vẫn còn.': ' {n} files stayed because another program has them open.',
+    'Xoá hẳn {p0} tệp trung gian của dự án này?': 'Permanently delete {p0} of this project\'s intermediate files?',
+    'Không lấy lại được từ Thùng rác.\n\nGiữ nguyên: ảnh gốc, ảnh đã ghép, ảnh đã xuất và mọi tệp cần để kéo thanh '
+    'trượt rồi xuất ảnh.\n\nNếu sau này đổi một bước ở giữa (san nền, khử nhiễu, tách sao…), các bước từ sau '
+    'khi ghép sẽ chạy lại. Không phải ghép lại từ ảnh thô.':
+        'They do not go to the Recycle Bin.\n\nKept: your original frames, the stack, exported pictures and everything needed to move the '
+        'sliders and export.\n\nIf you later change a step in between (background, noise reduction, star removal…), the steps after stacking '
+        'run again. The raw frames are not stacked again.',
+    'Dọn': 'Free up',
     'Xoá dự án': 'Delete project',
     'Mở dự án': 'Open project',
     'Huỷ': 'Cancel',
@@ -251,6 +297,22 @@ WINDOW = {
     'Giới thiệu {APP_NAME}': 'About {APP_NAME}',
     'Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.':
         'Free, open-source software under the GPL-3.0 license or later.',
+    'Mã nguồn và giấy phép của các phần đi kèm: {link}': 'Source code and licenses of the bundled parts: {link}',
+    'Ghép và xử lý ảnh có dùng {siril} của nhóm Free-Astro, giấy phép GPL-3.0 trở lên. Astro Studio là dự án độc lập, không phải sản phẩm của nhóm Siril.':
+        'Stacking and processing use {siril} by the Free-Astro team, licensed under GPL-3.0 or later. Astro Studio is an independent project, not a product of the Siril team.',
+    'Ủng hộ tác giả': 'Support the author',
+    'Ủng hộ tác giả…': 'Support the author…',
+    'Mời tác giả ly cà phê?': 'Buy the author a coffee?',
+    'Astro Studio miễn phí và mở mã nguồn. Nếu app giúp bạn có thêm một tấm ảnh ưng ý, một ly cà phê sẽ giúp tác giả tỉnh táo làm tiếp vào những đêm mây mù.':
+        'Astro Studio is free and open source. If it helped you get a photo you love, a coffee keeps the author awake to improve it on cloudy nights.',
+    'Mã VietQR để chuyển khoản': 'VietQR code for a bank transfer',
+    'Quét bằng app ngân hàng, số tiền tuỳ bạn.': 'In Vietnam: scan with your bank app, any amount.',
+    'Chép': 'Copy',
+    'Chép tài khoản nhận': 'Copy the account',
+    'Đã chép': 'Copied',
+    'Ủng hộ từ nước ngoài…': 'Donate online…',
+    'Bao nhiêu cũng quý. Không ủng hộ cũng không sao, app vẫn đủ mọi tính năng.':
+        'Any amount is appreciated. If not, no worries: every feature stays yours.',
     'Đóng': 'Close',
     'Mở dự án đã có, hoặc tạo dự án mới từ ảnh thô hay ảnh đã stack.':
         'Open an existing project, or create one from raw frames or a stacked image.',
@@ -466,6 +528,7 @@ WINDOW = {
         'This image has almost no Ha. Unmodified cameras usually cannot record it.',
     'Chọn màu để chỉnh: {gname}': 'Choose a color to adjust: {gname}',
     'Bỏ chỉnh sửa vừa rồi (Ctrl+Z)': 'Undo the last edit (Ctrl+Z)',
+    'Khôi phục chỉnh sửa vừa hoàn tác (Ctrl+Y)': 'Redo the undone edit (Ctrl+Y)',
     'Trả mọi thanh về mặc định. Có thể hoàn tác.': 'Reset every slider to its default. Can be undone.',
     'Chỉnh ảnh gốc đúng như bản xem trước rồi xuất tệp (Ctrl+R)':
         'Edit the original exactly like the preview, then export the files (Ctrl+R)',
@@ -544,16 +607,16 @@ WINDOW = {
     'Đang đọc ảnh…': 'Reading the image…',
     'Không đọc được: {m}': 'Could not read: {m}',
     'Loại khung': 'Frame type',
-    'Thư mục không có ảnh thô để stack nên app chuyển sang Mở ảnh. ':
-        'The folder has no raw frames to stack, so the app switched to Open image. ',
+    'Thư mục không có ảnh thô để stack nên app chuyển sang Ảnh đã stack. ':
+        'The folder has no raw frames to stack, so the app switched to Stacked image. ',
     'Loại': 'Type',
     'Nhóm': 'Group',
     'Máy ảnh': 'Camera',
     ' Không có dark: app tự xoá điểm nóng.': ' No darks: the app removes hot pixels itself.',
     ' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.':
         ' No flats: vignetting is handled in the Flatten sky step, but dust spots remain.',
-    ' Bỏ qua {p0} ảnh đã stack ({p1}{p2}); muốn xử lý ảnh đó thì chọn Mở ảnh.':
-        ' Skipped images that are already stacked: {p0} ({p1}{p2}); to process those, choose Open one image.',
+    ' Bỏ qua {p0} ảnh đã stack ({p1}{p2}); muốn xử lý ảnh đó thì chọn Ảnh đã stack.':
+        ' Skipped images that are already stacked: {p0} ({p1}{p2}); to process those, choose Stacked image.',
     'Bộ lọc': 'Filter',
     'Dùng': 'Use',
     'Phiên': 'Session',
@@ -571,8 +634,8 @@ WINDOW = {
     ' App coi file TIFF là ảnh tuyến tính (chưa kéo sáng).': ' The app treats a TIFF file as a linear image (not stretched).',
     ' File còn ở dạng CFA (chưa debayer) nên ảnh sẽ ra đen trắng; nên stack lại từ ảnh thô.':
         ' The file is still CFA data (not debayered), so the result will be black and white; better to stack the raw frames again.',
-    ' File không ghi số khung. Nếu đây chỉ là một khung thì nên dùng Stack.':
-        ' The file does not say how many frames it holds. If this is a single frame, use Stack instead.',
+    ' File không ghi số khung. Nếu đây chỉ là một khung thì nên chọn thư mục ảnh thô.':
+        ' The file does not say how many frames it holds. If this is a single frame, choose the folder of raw frames instead.',
     ' Ảnh stack từ máy ảnh: app tự bật San nền. Nếu lúc stack đã dùng flat thì tắt ở menu Xem → Màu & nền.':
         ' Camera stack: the app switches on Flatten sky. If flats were used in stacking, turn it off in View → Color & background.',
     ' File không ghi tiêu cự hoặc kích thước pixel: app tự tìm theo hình sao. Biết thì điền bên dưới để bước định vị sao nhanh hơn.':
@@ -950,6 +1013,110 @@ WINDOW = {
         '{n} frames · {a} to {b} · {s:g} s',
     'Tất cả {n} ảnh Light':
         'All {n} Light frames',
+    'Mặc định (1600 px)':
+        'Default (1600 px)',
+    'Cỡ gốc':
+        'Original size',
+    'Cỡ JPG web:':
+        'Web JPG size:',
+    'Cỡ cạnh dài JPG web':
+        'Web JPG long edge',
+    'Cạnh dài tối đa của bản JPG web. Mặc định giữ đúng 1600 px như trước.':
+        'Maximum long edge of the web JPG. Default keeps 1600 px width as before.',
+    'Định dạng':
+        'Formats',
+    'Giữ đủ 16-bit màu để chỉnh tiếp trong Photoshop, Lightroom':
+        'Keeps full 16-bit color for further editing in Photoshop or Lightroom',
+    'JPG gốc':
+        'Full JPG',
+    'Độ phân giải đầy đủ, dùng chất lượng JPG ở trên':
+        'Full resolution, using the JPG quality above',
+    'JPG web':
+        'Web JPG',
+    'Bản nhẹ để xem nhanh và chia sẻ, theo cỡ cạnh dài đã chọn':
+        'Smaller file for quick viewing and sharing, at the chosen long edge',
+    'Thư mục lưu':
+        'Save folder',
+    'Chọn thư mục…':
+        'Choose folder…',
+    'Chọn thư mục xuất ảnh':
+        'Choose export folder',
+    'Chọn ít nhất một định dạng để xuất.':
+        'Select at least one format to export.',
+    'Ước tính dung lượng sẽ hiện sau khi hoàn thiện ảnh.':
+        'Estimated size appears after the image is finished.',
+    'Ước tính: khoảng {p0} ({n} tệp)':
+        'Estimate: about {p0} ({n} files)',
+    'Pano Ngân Hà':
+        'Milky Way panorama',
+    'Dải Ngân Hà':
+        'Milky Way',
+    'đang đo…':
+        'measuring…',
+    'Thu gọn / mở rộng thanh bước':
+        'Collapse / expand step rail',
+    'Hoàn tất trong {p0}':
+        'Finished in {p0}',
+    'Xong bước trong {p0}':
+        'Step done in {p0}',
+    'Bỏ qua (đã có): {p0}':
+        'Skipped (cached): {p0}',
+    'Bắt đầu chạy {name} ({n} bước)':
+        'Starting {name} ({n} steps)',
+    'Trời':
+        'Sky',
+    'Nhóm':
+        'Group',
+    'Các thanh của nhóm: {gname}':
+        'Sliders for: {gname}',
+    'Nhóm {gname}':
+        '{gname} group',
+    'Công thức':
+        'Recipes',
+    'Lưu hoặc áp dụng công thức chỉnh thanh trượt':
+        'Save or apply slider adjustment recipes',
+    'Lưu công thức hiện tại…':
+        'Save current recipe…',
+    'Lưu công thức':
+        'Save recipe',
+    'Tên công thức:':
+        'Recipe name:',
+    'Chưa có công thức nào':
+        'No recipes yet',
+    'Xoá công thức':
+        'Delete recipe',
+    'Đã lưu công thức "{name}".':
+        'Saved recipe "{name}".',
+    'Đã xoá công thức "{name}".':
+        'Deleted recipe "{name}".',
+    'Tệp công thức bị hỏng, đã giữ nguyên tệp cũ ({p0}).':
+        'Recipe file is damaged; the old file was kept ({p0}).',
+    'Không lưu được công thức: {p0}':
+        'Could not save recipe: {p0}',
+    'Không tìm thấy công thức "{name}".':
+        'Recipe "{name}" not found.',
+    'Đánh dấu vết bụi trên ảnh để xoá khi xuất. Ảnh gốc không bị sửa.':
+        'Mark dust spots on the image to remove on export. The original is never changed.',
+    'Bấm lên vết bụi để xoá · lăn chuột để đổi cỡ':
+        'Click a dust spot to remove it · scroll to change size',
+    '{n} vết bụi · bấm lại vòng để bỏ':
+        '{n} dust spots · click a circle to remove it',
+    'Cỡ:':
+        'Size:',
+    'Cỡ vòng xoá bụi':
+        'Dust circle size',
+    'Xoá hết':
+        'Clear all',
+    'Bỏ mọi vòng xoá bụi đang đặt':
+        'Remove all placed dust circles',
+    'Báo cháy':
+        'Clipping',
+    'Tô đỏ điểm cháy sáng (≥254) và tô lam điểm chết đen (≤1) trên ảnh xem trước (phím J). Không ảnh hưởng ảnh xuất.':
+        'Highlights blown pixels (>=254) in red and crushed blacks (<=1) in blue on the preview (J key). Does not affect exported files.',
+    'Báo cháy sáng và chết đen':
+        'Highlight and shadow clipping warning',
+    'Báo cháy / chết đen':
+        'Highlight / shadow clipping',
 }
 
 ENGINE = {
@@ -1224,4 +1391,50 @@ ENGINE = {
         "   land: the camera's colours could not be read, same white balance as the sky",
     '   cân trắng mặt đất theo màu máy ảnh: R x{p0:.2f}, G x{p1:.2f}, B x{p2:.2f}':
         "   land white balance from the camera's colours: R x{p0:.2f}, G x{p1:.2f}, B x{p2:.2f}",
+    '   ít sao quá, không đo được độ lệch màu của ống kính':
+        '   too few stars to measure the colour offset of the lens',
+    '   ống kính vẽ lệch màu: đỏ {p0:.2f}, lam {p1:.2f} điểm ảnh so với lục ({p2} sao)':
+        '   the lens shifts colours: red {p0:.2f}, blue {p1:.2f} pixels from green ({p2} stars)',
+    '   màu nền trời: đỏ/lục từ {p0:.2f} đến {p1:.2f} qua khung hình, đưa về xám đều':
+        '   sky colour: red/green from {p0:.2f} to {p1:.2f} across the frame, evened to grey',
+    '; không cần chỉnh':
+        '; no correction needed',
+    '{n} sao, lệch {s:.2f}':
+        '{n} stars, off by {s:.2f}',
+    'không khớp':
+        'no match',
+    '   ! chỉ {p0}/{p1} ảnh khớp sao theo cách bù méo ống kính: dùng cách căn thường':
+        '   ! only {p0}/{p1} frames matched with lens distortion corrected: using the usual alignment',
+    '   căn sao có bù méo ống kính: {p0}/{p1} ảnh khớp; ':
+        '   stars aligned with lens distortion corrected: {p0}/{p1} frames matched; ',
+    '   xoá {p0} điểm nóng đứng yên trên nền trời':
+        '   removed {p0} hot pixels standing still in the sky',
+    'bỏ {p0}':
+        'left out {p0}',
+    'ảnh đầu {p0} điểm ảnh, ảnh cuối {p1}':
+        'first frame {p0} pixels, last frame {p1}',
+    'mẻ {j} có quá ít ảnh khớp sao. Bỏ bớt ảnh mây, ảnh rung rồi chạy lại':
+        'part {j} has too few frames whose stars match. Leave out cloudy or shaken frames and run again',
+    '   dựng lại ảnh mặt đất từ {p0} ảnh khớp sao':
+        '   land stacked again from the {p0} frames whose stars match',
+    '   ! không thấy thư mục hiệu chuẩn {calib}: chạy không dùng dark, flat, bias':
+        '   ! calibration folder {calib} not found: running without darks, flats and bias',
+    '   ! không có thư mục hiệu chuẩn (CALI_FRAME): chạy không dùng dark, flat, bias':
+        '   ! no calibration folder (CALI_FRAME): running without darks, flats and bias',
+    '   ! thiếu ảnh bias trong CALI_FRAME: bỏ qua bias':
+        '   ! no bias frame in CALI_FRAME: going on without bias',
+    '   ! thiếu ảnh bias: dùng flat ir_{ir} chưa trừ bias':
+        '   ! no bias frame: flat ir_{ir} is used without subtracting bias',
+    '   ! thiếu ảnh flat ir_{ir}: bỏ qua flat cho bộ lọc này':
+        '   ! no flat ir_{ir}: going on without a flat for this filter',
+    'các ảnh stack không chồng lên nhau nên không ghép được':
+        'the stacks do not overlap, so they cannot be combined',
+    'không có vùng ảnh hợp lệ đủ lớn để ghép':
+        'no valid area large enough to combine',
+    'chưa chọn định dạng tệp nào để xuất':
+        'no output file format selected',
+    '   ! tệp đã có trong thư mục đích, đổi tên thành {base} để không ghi đè':
+        '   ! file already exists in destination folder, renamed to {base} to avoid overwriting',
+    'không ghi được tệp {dst}':
+        'could not write file {dst}',
 }

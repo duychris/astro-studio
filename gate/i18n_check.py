@@ -35,9 +35,10 @@ def docstrings(tree):
             yield id(n.body[0].value)
 
 
-for f in sorted((ROOT / 'astrostudio' / 'gui').glob('*.py')):
+for f in sorted((ROOT / 'astrostudio' / 'gui').rglob('*.py')):
     if f.name in ('en.py', 'i18n.py'):
         continue
+    rel = f.relative_to(ROOT / 'astrostudio' / 'gui').as_posix()
     tree = ast.parse(f.read_text(encoding='utf-8'))
     skip = set(docstrings(tree))
     for n in ast.walk(tree):
@@ -45,11 +46,11 @@ for f in sorted((ROOT / 'astrostudio' / 'gui').glob('*.py')):
             s = n.args[0].value
             skip.add(id(n.args[0]))
             if s not in WINDOW:
-                bad.append(f'{f.name}:{n.lineno} no English: {s!r}')
+                bad.append(f'{rel}:{n.lineno} no English: {s!r}')
     for n in ast.walk(tree):
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip and VI.search(n.value) \
                 and n.value not in DATA and 'Language' not in n.value:
-            bad.append(f'{f.name}:{n.lineno} not in tr(): {n.value!r}')
+            bad.append(f'{rel}:{n.lineno} not in tr(): {n.value!r}')
 
 for f in sorted((ROOT / 'astrostudio').glob('*.py')):
     tree = ast.parse(f.read_text(encoding='utf-8'))

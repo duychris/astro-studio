@@ -43,12 +43,18 @@ Người dùng cuối không cần biết các công cụ đó.
 $py = "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe"
 & $py -s -m astrostudio tools          # kiểm công cụ
 & $py -s -m astrostudio gui            # mở app (hoặc nhấp đúp "SkyRadar Astro Studio.cmd")
-& $py -s gate/run_gate.py              # kiểm trước khi commit, khoảng 2 phút
+& $py -s gate/run_gate.py              # kiểm trước khi commit nếu có sửa engine
 & $py -s gate/run_gate.py --full       # thêm cả chuỗi M31 từ stack
 ```
 
 Chạy từ thư mục gốc của repo. Phải có `-s` để không dính gói Python của người dùng.
 Không có `gate/data/` (máy khác) thì gate chỉ chạy phần luật; xem [gate/README.md](gate/README.md).
+**Kiểm vừa đủ với phần đã sửa** (chủ dự án chốt 2026-12-23):
+- Sửa engine (mọi file trong `astrostudio/` ngoài `gui/`), hoặc nâng thư viện, Siril: chạy đủ gate.
+- Chỉ sửa `gui/` hoặc chữ trên giao diện: chạy `gui_*.py` của phần đó và `i18n_check.py`, xem ảnh chụp; không cần `run_gate.py`.
+- Chỉ sửa tài liệu, thẻ nhớ: không cần chạy gì.
+- `gui/` mà đổi tham số ghi vào dự án, giá trị mặc định hay chuỗi bước thì tính là sửa engine. Không chắc thì chạy gate.
+
 Chạy gate từ một worktree thì đặt `$env:ASTRO_GATE_DATA` trỏ tới `gate\data` của thư mục repo chính.
 Cài máy mới: [setup/README.md](setup/README.md).
 
@@ -75,6 +81,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `camera.py`, `scan.py` | Đọc EXIF, nhận loại frame, quét thư mục nhập |
 | `colour.py` | Ma trận màu máy ảnh → sRGB cho mọi loại file; `camera.true_colour` và `true_sky_colour` áp nó |
 | `starless.py` | Tách sao tự viết, bước `starnet` (tên giữ từ thời StarNet2 vì dự án đã lưu có tên này) |
+| `lens.py` | Lỗi của ống kính: căn sao có bù méo, điểm nóng, lệch màu đỏ/lam, ám màu nền trời |
 | `detail.py` | Khử nhiễu, làm nét sao, làm nét tinh vân sau tách sao; không AI. Thay Cosmic Clarity. Dự án cũ: `Project.modernise` đổi bước sắp chạy lại, bước đã xong giữ nguyên |
 | `background.py` | Gỡ nền tự viết, cách `astro` của bước `bge` (thay GraXpert; dự án cũ dùng GraXpert vẫn chạy) |
 | `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |
@@ -85,20 +92,21 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `stackfile.py` | Xuất ảnh vừa ghép (stack, pano) ra `output/` trước các bước chỉnh; không phải một bước nên không đổi khoá cache |
 | `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`), `clean` là mặc định (`DEFAULT`) và mẫu chuỗi bước |
 | `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu |
+| `cleanup.py` | Dọn tệp trung gian: bước đã dọn (`cleaned` trong `project.json`) chỉ tính là xong khi bước ngay sau còn xong, xem `Project.valid` |
 | `siril.py` | Chạy siril-cli bằng tệp cấu hình riêng (`-i siril.ini`) |
 | `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là Siril dừng theo |
-| `gui/` | `app.py` (cửa sổ), `widgets.py`, `theme.py` (màu, chữ), `i18n.py` và `en.py` (tiếng Anh) |
+| `gui/` | `app.py` (cửa sổ, menu, thanh bước, `main`), `common.py` (tiện ích, luồng nền, `BadFrames`), `pages/` (7 mixin theo trang: `project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`), `widgets.py`, `theme.py` (màu, chữ), `i18n.py` và `en.py` (tiếng Anh) |
 
 **Thêm một bước:** viết hàm có `@stage('ten')` trong `stages.py`, thêm vào mẫu ở `presets.py`, rồi vào
-`STAGE_NAMES`, `STAGE_WEIGHT` và nhóm trạng thái trong `gui/app.py`.
+`STAGE_NAMES`, `STAGE_WEIGHT` trong `gui/common.py` và nhóm trạng thái trong `gui/app.py`.
 **Thêm chữ trên giao diện:** `tr('Câu tiếng Việt')`, có số thì `tr('{n} ảnh').format(n=n)` (không dùng f-string), rồi thêm tiếng Anh vào
 `gui/en.py`. Engine cứ viết tiếng Việt; câu mới của engine cũng cần một dòng trong `ENGINE`. Kiểm bằng `gate/i18n_check.py`.
-**Thêm một thanh trượt:** thêm vào `finishing.DEFAULTS` (mặc định = không đổi gì), thêm `SliderRow` trong `gui/app.py`;
+**Thêm một thanh trượt:** thêm vào `finishing.DEFAULTS` (mặc định = không đổi gì), thêm `SliderRow` trong `gui/pages/finish.py`;
 nếu chỉ ảnh hưởng nửa sau thì thêm cả vào `POST_KEYS` để xem trước nhanh.
 
 ## 5. Làm chung nhiều agent
 
-- Commit có tiền tố `[Claude]`, `[Codex]` hoặc `[Gemini]`. Nhánh `main` phải luôn qua gate; việc lớn làm nhánh riêng.
+- Commit có tiền tố `[Claude]`, `[Codex]` hoặc `[Gemini]`. Nhánh `main` phải luôn qua gate (kiểm theo mục 3); việc lớn làm nhánh riêng.
 - `git pull` và xem `git status` trước khi sửa. Thấy thay đổi không phải của mình thì để yên và báo.
 - Xong một đợt: cập nhật `docs/CHANGELOG.md` và `docs/HANDOFF.md`. Bài học dùng lại được thì ghi thẻ trong `memory/`
   kèm một dòng trong `memory/MEMORY.md`. Kho nhớ duy nhất của dự án là `memory/` trong repo này.

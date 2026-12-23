@@ -187,13 +187,13 @@ def st_star_trails(ctx, p, art):
 
     def small(f):
         return cv2.resize(f.mean(2), (f.shape[1] // 2, f.shape[0] // 2), interpolation=cv2.INTER_AREA).astype(np.float32)
-    shape = None
+    turn = {3: 2, 6: -1, 8: 1}.get(ex[0].get('orientation'))        # as the camera was held
+    early = turn if p.get('upright') else None
+    raw_shape = shape = None
     for f in _decode(ctx, files, black, size):
-        if shape is None:
-            shape = f.shape                             # a camera not in the table: taken for a full-frame one
-            move = trails.drift(float(np.median(expo)), focal, pix or 36000 / max(shape))
-            st = trails.Stacker(n, move, p.get('clean', True))
-        if f.shape != shape:
+        if raw_shape is None:
+            raw_shape = f.shape
+        if f.shape != raw_shape:
             raise RuntimeError(f'{files[seen].name} khác cỡ ảnh với các tấm còn lại')
         top = max(top, float(np.percentile(f[::7, ::7], 99.99)) + black)
         if dark is not None:
@@ -201,6 +201,12 @@ def st_star_trails(ctx, p, art):
         if flat is not None:
             f = f / flat
         f = f.astype(np.float32)
+        if early:
+            f = np.ascontiguousarray(np.rot90(f, early))
+        if shape is None:
+            shape = f.shape                             # a camera not in the table: taken for a full-frame one
+            move = trails.drift(float(np.median(expo)), focal, pix or 36000 / max(shape))
+            st = trails.Stacker(n, move, p.get('clean', True))
         if seen in steps:
             half[seen] = small(f)
         if seen == 0:                                   # the first frame is compared with the second
@@ -225,6 +231,12 @@ def st_star_trails(ctx, p, art):
     removed = [[files[i].name, x, y] for i, x, y in removed if sky[min(y, shape[0] - 1), min(x, shape[1] - 1)] > .5]
     if removed:
         ctx.log(f'   xoá {len(removed)} vệt máy bay, vệ tinh ở {len({r[0] for r in removed})} tấm')
+    if p.get('fringe'):                                 # measured where stars are still points; the lens did the same to every frame
+        from . import lens
+        fixed, shifts = lens.align_colours(one, sky > .9, ctx.log)
+        if shifts:
+            one = fixed
+            mean, trail, light = (lens.apply_colours(a, shifts) for a in (mean, trail, light))
     bits = next((b for b in (12, 14, 16) if top < 1.25 * 2 ** b), 16)
     sat = .93 * 2 ** bits - black
     wb = pano.star_white_balance(one, sky, sat, ctx.log)
@@ -239,10 +251,17 @@ def st_star_trails(ctx, p, art):
     green = float(np.clip((med[0] + med[2]) / 2 / max(med[1], 1e-9), .8, 1))
     for a in (mean, light):                             # air glow and town light on a sky balanced for white stars: grey, not green
         a[..., 1] *= green
+    if p.get('even'):
+        from . import lens
+        g = lens.even_sky(mean, sky, ctx.log)
+        if g is not None:
+            mean, light = mean * g, light * g
     ground = None
     try:                                                # only a look at the camera's own picture: without one the land keeps the sky's balance
         own = cv2.imdecode(np.frombuffer(camera.embedded_jpeg(files[0]), np.uint8), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
-        if abs(own.shape[1] / own.shape[0] - shape[1] / shape[0]) < .03:
+        if own is not None and early:
+            own = np.ascontiguousarray(np.rot90(own, early))
+        if own is not None and abs(own.shape[1] / own.shape[0] - shape[1] / shape[0]) < .03:
             ground = trails.ground_balance(real(one) * np.array([1, green, 1], np.float32), (own[..., ::-1] / 255.) ** 2.2, sky, full)
     except (OSError, TypeError, ValueError, cv2.error):
         pass
@@ -252,8 +271,7 @@ def st_star_trails(ctx, p, art):
     else:
         ctx.log(f'   cân trắng mặt đất theo màu máy ảnh: R x{ground[0]:.2f}, G x{ground[1]:.2f}, B x{ground[2]:.2f}')
     scale = np.float32(1 / full)
-    turn = {3: 2, 6: -1, 8: 1}.get(ex[0].get('orientation'))        # as the camera was held
-    if turn:
+    if turn and not early:
         mean, trail, light, when, sky = (np.ascontiguousarray(np.rot90(a, turn)) for a in (mean, trail, light, when, sky))
     pct(96, 'ghi ảnh')
     out = {'linear': ctx.work / 'trails.fits', 'trail': ctx.work / 'trail.fits', 'light': ctx.work / 'light.fits',
