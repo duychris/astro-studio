@@ -19,9 +19,7 @@ người dùng đổi được, và chọn được nơi lưu dự án. Đây ch
 Phần tạo dự án không đổi, `gate/gui_dot4_import.py` so 32 tình huống với trang Nhập cũ.
 
 Yêu cầu gốc (2026-12-18): màn Nhập có hai dạng, **Mở ảnh** (một file) và **Stack** (thư mục ảnh thô).
-Mở ảnh nhận FITS, TIFF và một file RAW đơn. Bước `load` đổi RAW/TIFF sang FITS 32-bit: RAW qua Siril
-(`load` → `save cfa` → `calibrate_single -debayer`, vì siril-cli không có lệnh `debayer`), TIFF đọc bằng Python
-(Siril lưu TIFF 8-bit thành FITS 8-bit). TIFF và FITS 32-bit integer của DSS chia theo cả thang số nguyên, không phải 65535. RAW đơn tự bật San nền như máy ảnh không có flat.
+Mở ảnh nhận FITS, TIFF và một file RAW đơn. Bước `load` đổi RAW/TIFF sang FITS 32-bit: RAW qua `raw.py` và `debayer.py`, TIFF đọc bằng Python. TIFF và FITS 32-bit integer của DSS chia theo cả thang số nguyên, không phải 65535. RAW đơn tự bật San nền như máy ảnh không có flat.
 
 **Why:** chủ dự án quét thư mục Downloads có `result (1).fit` (stack của Siril) mà app báo không thấy gì. Bộ quét Stack
 cố ý bỏ file có tên chứa stack / master / result / final để ảnh kết quả không bị lẫn vào light.

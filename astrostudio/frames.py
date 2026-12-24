@@ -710,7 +710,7 @@ def colour_frames(files, ahead=4):
             a, at = raw.read(f)
         except (ValueError, OSError) as e:
             raise FrameError(f'không đọc được file RAW {f.name}: {e}') from e
-        return np.moveaxis(debayer(a, at), 0, -1)
+        return np.ascontiguousarray(np.moveaxis(debayer(a, at), 0, -1))     # OpenCV writes only into plain arrays
     ahead = max(1, min(ahead, _workers(5e7)))
     with ThreadPoolExecutor(ahead) as pool:
         jobs, left = deque(), iter(files)

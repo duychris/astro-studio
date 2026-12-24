@@ -7,7 +7,7 @@ Dec 18, 2026 · @Duy Chris
 Nên làm một app desktop Windows (Python + PyQt6) gói lại đúng quy trình đã làm cho Orion và M31. App chạy không cần agent, cho ra ảnh theo gu riêng: màu SPCC, nền trời sáng xanh lạnh, bớt sao nhỏ. Bản dùng được đầu tiên (v0.2) cần khoảng 3 tuần, bản v1.0 khoảng 6 tuần; đây là ước lượng.
 
 - **Phạm vi bản đầu:** Dwarf 3 và DSLR, một mục tiêu, một hoặc nhiều đêm. Chưa làm mosaic, narrowband hay ảnh phong cảnh.
-- **Lõi:** Siril 1.4 lo calibrate, register, stack, plate solve và SPCC. Khử nhiễu, làm nét, tách sao, gỡ nền là code tự viết (2026-12-22 bỏ StarNet2, Cosmic Clarity). Python (numpy/OpenCV) lo phần hoàn thiện ảnh.
+- **Lõi:** từ 0.3.9 (2026-12-25) mọi bước là code tự viết, không còn Siril. Các dòng nhắc Siril, GraXpert bên dưới là nghiên cứu lúc đầu, giữ làm tư liệu. Khử nhiễu, làm nét, tách sao, gỡ nền tự viết từ 2026-12-22 (bỏ StarNet2, Cosmic Clarity). Python (numpy/OpenCV) lo phần hoàn thiện ảnh.
 - **Ghép nhiều đêm:** giữ cách ghép có trọng số bằng Python. Chế độ maximize của Siril để dành cho mosaic.
 - **Gradient:** app tự chọn giữa subsky và GraXpert AI theo cỡ mục tiêu, và luôn cho xem phần nền đã bị trừ.
 - **Tương phản cục bộ:** giữ bộ lọc Gaussian làm mặc định, thêm thanh trượt “Chống quầng” dùng guided filter.

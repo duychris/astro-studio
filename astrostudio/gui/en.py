@@ -2,6 +2,60 @@
 WINDOW: text in gui/*.py, looked up as written. ENGINE: what the engine writes to the log, errors and progress."""
 
 WINDOW = {
+    'Phiên bản {v}':
+        'Version {v}',
+    'Ghép ảnh':
+        'Stacking',
+    'Đo sao trong từng tấm, căn có bù méo ống kính, bỏ vệt máy bay, vệ tinh và số đo lạc. Tấm nào nét, ít nhiễu thì được tính nhiều hơn.':
+        'Measures the stars in every photo, aligns with lens distortion taken into account, and leaves out aircraft, satellites and stray readings. Sharper, less noisy photos count for more.',
+    'Dark, flat và giải màu':
+        'Darks, flats and demosaicing',
+    'Trừ dark, chia flat, vá điểm nóng, tính màu cho lưới Bayer và Fuji X-Trans.':
+        'Subtracts darks, divides by flats, mends hot pixels, and works out color for Bayer and Fuji X-Trans sensors.',
+    'Định vị và cân màu':
+        'Plate solving and color',
+    'Nhận ra vùng trời từ hình sao dù ảnh không ghi toạ độ, đo độ méo ống kính, rồi cân màu theo sao Gaia.':
+        'Recognizes the field from its star pattern even when the file has no coordinates, measures the lens distortion, then balances color on Gaia stars.',
+    'Gỡ nền, khử nhiễu, làm nét, tách sao':
+        'Gradient removal, noise reduction, sharpening, star removal',
+    'Tính từ chính ảnh của bạn, không dùng AI.':
+        'Worked out from your own picture, without AI.',
+    'Trời ghép theo sao, đất ghép riêng. Vùng dải lấy theo ánh sáng thật nên mép tan dần.':
+        'The sky is stacked on the stars, the land on its own. The Milky Way area follows its real light, so its edge fades out.',
+    'Pano và mosaic':
+        'Panoramas and mosaics',
+    'Đặt từng tấm vào đúng chỗ trên bầu trời rồi mới nối, ghép xong vẫn đổi được kiểu chiếu.':
+        'Every photo is placed where it belongs in the sky before joining, and the projection can still be changed afterwards.',
+    'Star trails và timelapse':
+        'Star trails and timelapse',
+    'Bảy kiểu vệt vẽ lại từ một lần ghép, khử nhấp nháy, cân chỗ đổi tốc độ và ISO.':
+        'Seven trail styles redrawn from a single stack, deflicker, and evened-out changes of shutter speed and ISO.',
+    'Đọc file RAW':
+        'Reading RAW files',
+    'Thuật toán giải màu RCD':
+        'RCD demosaicing algorithm',
+    'Tính toán và ảnh':
+        'Math and imaging',
+    'Giao diện và video':
+        'Interface and video',
+    'Vị trí và màu của sao':
+        'Star positions and colors',
+    'Danh mục sao rút gọn, danh mục thiên thể, đường cong cảm biến':
+        'Compact star catalog, object catalogs, sensor curves',
+    'nhóm Siril':
+        'the Siril team',
+    'Model tô vùng đất, tải thêm nếu muốn':
+        'Model that paints the land, an optional download',
+    'Phần Astro Studio tự viết':
+        'Written for Astro Studio',
+    'Từ bản 0.3.9 app tự làm mọi bước, từ file RAW tới ảnh cuối, không gọi phần mềm xử lý ảnh nào khác.':
+        'Since version 0.3.9 the app does every step itself, from the RAW file to the final picture, without calling any other imaging program.',
+    'Phần dùng của người khác':
+        'Work by others',
+    'Giấy phép và lời cảm ơn':
+        'License and thanks',
+    'Tới bản 0.3.8, phần ghép ảnh, định vị và cân màu chạy bằng {siril}. Cảm ơn nhóm Siril. Astro Studio là dự án độc lập, không phải sản phẩm của nhóm Siril.':
+        'Up to version 0.3.8, stacking, plate solving and color ran on {siril}. Thank you to the Siril team. Astro Studio is an independent project, not a product of the Siril team.',
     'Kiểm tra công cụ (danh mục sao, FFmpeg…)': 'Check tools (star catalogs, FFmpeg…)',
     'Đa thức': 'Polynomial',
     'vd. M42, Andromeda, NGC 7000': 'e.g. M42, Andromeda, NGC 7000',
@@ -299,8 +353,6 @@ WINDOW = {
     'Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.':
         'Free, open-source software under the GPL-3.0 license or later.',
     'Mã nguồn và giấy phép của các phần đi kèm: {link}': 'Source code and licenses of the bundled parts: {link}',
-    'Ghép và xử lý ảnh có dùng {siril} của nhóm Free-Astro, giấy phép GPL-3.0 trở lên. Astro Studio là dự án độc lập, không phải sản phẩm của nhóm Siril.':
-        'Stacking and processing use {siril} by the Free-Astro team, licensed under GPL-3.0 or later. Astro Studio is an independent project, not a product of the Siril team.',
     'Ủng hộ tác giả': 'Support the author',
     'Ủng hộ tác giả…': 'Support the author…',
     'Mời tác giả ly cà phê?': 'Buy the author a coffee?',

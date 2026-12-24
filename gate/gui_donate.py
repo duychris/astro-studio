@@ -15,7 +15,7 @@ import numpy as np  # noqa: E402
 from PyQt6.QtCore import QEvent, QPointF, Qt  # noqa: E402
 from PyQt6.QtGui import QEnterEvent  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QLabel  # noqa: E402
 
 from astrostudio.gui import app as A, donate as D, theme  # noqa: E402
 from astrostudio.gui.i18n import tr  # noqa: E402
@@ -56,11 +56,12 @@ def show_about(w, name):
         m.grab().save(str(out / f'{lang}_{name}.png'))
         about.append(' '.join(x.text() for x in m.findChildren(QLabel)))
         m.hide()
-    old, QMessageBox.exec = QMessageBox.exec, grab
+    from astrostudio.gui.about import About
+    old, About.exec = About.exec, grab
     try:
         w.about()
     finally:
-        QMessageBox.exec = old
+        About.exec = old
     return about[-1]
 
 
@@ -68,7 +69,7 @@ own = D.BANK
 check('account in the app is complete', own is None or (len(own['bin']) == 6 and own['account'].isascii() and own['account'].isalnum() and len(own['account']) <= 19 and own['bank']))
 w = window(None)
 check('nothing set: no button, no menu entry', w.rail.donate is None and not in_menu(w))
-check('nothing set: About names Siril', 'https://siril.org' in show_about(w, 'about_nothing_set'))
+check('nothing set: About thanks Siril', 'https://siril.org' in show_about(w, 'about_nothing_set'))
 w.close()
 
 check('CRC of the standard test text', D.crc16('123456789') == '29B1')

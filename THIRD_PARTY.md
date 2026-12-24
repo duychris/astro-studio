@@ -10,9 +10,10 @@ Mỗi bản dựng ghi commit của nó trong `bundle.json` và phiên bản t�
 
 | Thành phần | Dùng để | Giấy phép | Mã nguồn |
 |---|---|---|---|
-| Siril 1.4.5 (Free-Astro) | Hiệu chuẩn, căn và ghép ảnh, cân màu; gọi qua `siril-cli` | GPL-3.0-or-later | <https://gitlab.com/free-astro/siril/-/tree/1.4.5> |
-| Dữ liệu cảm biến SPCC của Siril | Cân màu theo cảm biến | GPL-3.0 | <https://gitlab.com/free-astro/siril-spcc-database> |
-| Thư viện trong `siril/bin` (GTK, FFmpeg, x264, x265, OpenCV, LibRaw…) | Đi cùng bản Siril cho Windows, giữ nguyên | Riêng từng thư viện, gồm GPL và LGPL | Theo Siril ở trên; các gói MSYS2: <https://packages.msys2.org/> |
+| LibRaw 0.22.1 (`astrostudio/libraw/libraw-25.dll`) | Đọc file RAW; gọi qua giao diện C | LGPL-2.1 hoặc CDDL-1.0 | <https://github.com/LibRaw/LibRaw/tree/0.22.1>; gói MSYS2: <https://packages.msys2.org/base/mingw-w64-libraw> |
+| Thư viện LibRaw cần, cùng thư mục: Little CMS 2, libjpeg-turbo, zlib, winpthreads, libgcc, libstdc++, libgomp | Đi cùng LibRaw, giữ nguyên | MIT; IJG và BSD-3-Clause; Zlib; MIT; ba thư viện GCC: GPL-3.0 với GCC Runtime Library Exception | Các gói MSYS2: <https://packages.msys2.org/> |
+| Dữ liệu cảm biến SPCC của Siril (`astrostudio/data/spcc`) | Cân màu theo cảm biến | GPL-3.0 | <https://gitlab.com/free-astro/siril-spcc-database> |
+| Danh mục sao sáng và thiên thể của Siril 1.4.5 (`astrostudio/data/catalogue`: Messier, NGC, IC, LDN, Sh2, sao có tên) | Tra tên đối tượng, định vị khung rộng | GPL-3.0-or-later | <https://gitlab.com/free-astro/siril/-/tree/1.4.5> |
 | FFmpeg 9.1, bản Windows của gyan.dev (`release-full`, gồm x264) | Xuất video timelapse MP4; gọi qua `ffmpeg.exe` | GPL-3.0 | <https://github.com/FFmpeg/FFmpeg/commit/74e4393595>; bản dựng và các thư viện bên trong: <https://www.gyan.dev/ffmpeg/builds/> |
 | Python 3.12.9 | Chạy app | PSF-2.0 | <https://www.python.org/downloads/release/python-3129/> |
 | PyQt6 6.12.1 (Riverbank) | Giao diện | GPL-3.0-only | <https://pypi.org/project/PyQt6/6.12.1/> |
@@ -22,13 +23,16 @@ Mỗi bản dựng ghi commit của nó trong `bundle.json` và phiên bản t�
 | SciPy 1.18.1 | Tính toán | BSD-3-Clause | <https://pypi.org/project/scipy/1.18.1/> |
 | OpenCV (opencv-python 5.1.0.95) | Xử lý ảnh | Apache-2.0 | <https://pypi.org/project/opencv-python/5.1.0.95/> |
 | Astropy 8.0.3, astropy-iers-data, PyERFA 2.0.1.5 | Toạ độ, FITS | BSD-3-Clause | <https://pypi.org/project/astropy/8.0.3/> |
-| Numba 0.68.1 | Biên dịch bộ ghép ảnh riêng của app (`ownstack.py`) | BSD-2-Clause | <https://pypi.org/project/numba/0.68.1/> |
+| Numba 0.68.1 | Biên dịch phần ghép ảnh, giải màu, căn sao của app | BSD-2-Clause | <https://pypi.org/project/numba/0.68.1/> |
 | llvmlite 0.50.0 (gồm LLVM) | Numba cần | BSD-2-Clause; LLVM: Apache-2.0 với ngoại lệ LLVM | <https://pypi.org/project/llvmlite/0.50.0/> |
 | certifi 2026.11.20 | Chứng chỉ khi tải dữ liệu | MPL-2.0 | <https://pypi.org/project/certifi/2026.11.20/> |
 | PyYAML 6.0.5, packaging 26.4 | Astropy cần | MIT; Apache-2.0 hoặc BSD-2-Clause | <https://pypi.org/project/PyYAML/6.0.5/>, <https://pypi.org/project/packaging/26.4/> |
 
 Các phần trên không bị sửa mã. Bản dựng chỉ bỏ bớt tệp không dùng (xem `setup/build_portable.py`). Văn bản giấy phép nằm trong
-`python/Lib/site-packages/*.dist-info`, `python/LICENSE.txt`, `ffmpeg/LICENSE` và `siril/share/doc/siril`.
+`python/Lib/site-packages/*.dist-info`, `python/LICENSE.txt`, `ffmpeg/LICENSE`, `astrostudio/libraw/LICENSE.LGPL` và `astrostudio/data/spcc/LICENSE.md`.
+
+Phần giải màu Bayer (`astrostudio/debayer.py`) viết lại theo thuật toán RCD của Luis Sanz Rodríguez (GPL-3.0, <https://github.com/LuisSR/RCD-Demosaicing>).
+Tới bản 0.3.8 app đi kèm và gọi Siril; từ 0.3.9 thì không.
 
 ## Không đi kèm / Not bundled
 
@@ -37,7 +41,6 @@ Các phần trên không bị sửa mã. Bản dựng chỉ bỏ bớt tệp kh�
 | Danh mục sao Gaia DR4 rút gọn cho Siril ([10.5281/zenodo.24910089](https://doi.org/10.5281/zenodo.24910089)) | App hỏi rồi tải từ Zenodo (1,2 GB) để định vị sao | Trang Zenodo không ghi giấy phép (kiểm 2026-12-23), nên app không phân phối lại |
 | Danh mục phổ sao Gaia DR3 cho Siril ([10.5281/zenodo.14738271](https://doi.org/10.5281/zenodo.14738271)) | Không bắt buộc, tự cài bằng `setup/install_gaia.py` | CC BY 4.0 |
 | Model SAM 2.1 tiny của Meta, bản ONNX do vietanhdev xuất ([Hugging Face](https://huggingface.co/vietanhdev/segment-anything-2.1-onnx-models)) | Không bắt buộc. Người dùng bấm tải trong app (117 MB) để app tô sẵn vùng đất | Apache-2.0 |
-| GraXpert | Cài riêng, chỉ dự án cũ cần | Phần mềm GPL-3.0; model chưa kiểm |
 
 Danh mục Gaia trên Zenodo do Ian Cass, Adrian Knagg-Baugh, Cécile Melis, Cyril Richard và Vincent Hourdin (bản DR4) soạn từ dữ liệu của ESA Gaia.
 Dữ liệu gốc: ESA, sứ mệnh Gaia (<https://www.cosmos.esa.int/gaia>), xử lý bởi Gaia DPAC.

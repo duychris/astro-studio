@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWin
 from .. import APP_NAME, __version__, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile, timelapse, trails, updates
 from ..project import OWN, Project, running, to_remove
 from . import donate, i18n, theme
+from .about import About
 from .common import (ICON, LOGO, PKG_ROOT, SLOGAN, STAGE_NAMES, STAGE_WEIGHT, STEPS, TOOL_NAMES, BadFrames,
                      PreviewThread, Worker, _dur, _fits_thumb, _log_summary, _plain_error, _qcolor, _qimage_rgb,
                      _set_main, _set_prop, _short, _size, _solve_state, label, load_qimage, page, recent_projects,
@@ -35,7 +36,6 @@ from .pages.run import RunPageMixin
 from .theme import C
 from .widgets import ElidedLabel, Histogram, ImageViewer, StepRail, WheelGuard
 
-SOURCE = 'https://github.com/duychris/astro-studio'      # the GPL needs people to find the source from the app
 
 
 __all__ = [
@@ -669,24 +669,9 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.donate_card.toggle()
 
     def about(self):
-        m = QMessageBox(self)
-        m.setWindowTitle(tr('Giới thiệu {APP_NAME}').format(APP_NAME=APP_NAME))
-        m.setIconPixmap(QPixmap(LOGO).scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio,
-                                             Qt.TransformationMode.SmoothTransformation))
-        m.setText(f'<b>{APP_NAME}</b> {__version__}<br>{SLOGAN}')
-        parts = [tr('Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.'),
-                 tr('Mã nguồn và giấy phép của các phần đi kèm: {link}').format(
-                     link=f'<a style="color:{theme.C["accent"]}" href="{SOURCE}">github.com/duychris/astro-studio</a>'),
-                 tr('Ghép và xử lý ảnh có dùng {siril} của nhóm Free-Astro, giấy phép GPL-3.0 trở lên. '
-                    'Astro Studio là dự án độc lập, không phải sản phẩm của nhóm Siril.').format(
-                        siril=f'<a style="color:{theme.C["accent"]}" href="https://siril.org">Siril</a>')]
-        m.setInformativeText('<br><br>'.join(parts))
-        give = m.addButton(tr('Ủng hộ tác giả'), QMessageBox.ButtonRole.ActionRole) if donate.enabled() else None
-        b = m.addButton(tr('Đóng'), QMessageBox.ButtonRole.AcceptRole)
-        m.setDefaultButton(b)
-        m.setEscapeButton(b)
-        m.exec()
-        if give and m.clickedButton() is give:
+        d = About(self)
+        d.exec()
+        if d.give:
             self.donate_card.open(pin=True)
 
     # ---------- step switching / viewer content

@@ -78,7 +78,7 @@ def page(html, rel):
     v, mb = r'\d+(?:\.\d+)+', f'{rel.item.size / 1e6:.0f} MB'
     for pattern, new, n in ((rf'/tai/SkyRadar-Astro-Studio-{v}-setup\.exe', f'/tai/{rel.item.file}', 2),
                             (rf'Bản thử nghiệm {v}, \d+ MB', f'Bản thử nghiệm {rel.version}, {mb}', 1),
-                            (r'<dd>\d+ MB, có sẵn Siril', f'<dd>{mb}, có sẵn Siril', 1),
+                            (r'<dd>\d+ MB, có sẵn Python', f'<dd>{mb}, có sẵn Python', 1),
                             (rf'Tải bản {v}</a>', f'Tải bản {rel.version}</a>', 1),
                             (r'<span class="hash">[0-9a-f]{64}</span>', f'<span class="hash">{rel.item.sha256}</span>', 1)):
         html, got = re.subn(pattern, new, html)

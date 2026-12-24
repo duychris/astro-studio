@@ -77,7 +77,8 @@ footer span+span a{margin-right:20px}
 
 @media(max-width:900px){.intro,.split{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr);gap:20px}.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.styles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.styles .more{grid-column:1/-1}.shots figure{grid-column:1/-1}.shots .wide img{aspect-ratio:3/2}.rows.pair>div{grid-template-columns:minmax(0,1fr)}.btn{width:100%;justify-content:center}.tools{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:360px){nav{gap:0}nav a{padding:0 8px;font-size:.9375rem}}
+@media(max-width:420px){nav{gap:0}nav a{padding:0 7px;font-size:.9375rem}}
+@media(max-width:360px){nav a[href="#ben-trong"]{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .after{margin-top:32px!important}
 .hash{overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;font-size:.9375rem;color:var(--ink)}

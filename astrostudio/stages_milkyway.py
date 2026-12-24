@@ -306,7 +306,7 @@ def st_mw_split(ctx, p, art):
             if p.get('balance'):                 # the sky by its stars, the land by itself
                 pct(80, 'cân màu theo sao')
                 file = p['ground'] and ctx.work.parent.parent / p['ground']
-                star = starwhite.by_stars(ctx, p['balance'], file and (lambda W, H: painted_sky(file, W, H)))
+                star = starwhite.by_stars(ctx, p['balance'], (lambda W, H: painted_sky(file, W, H)) if file else None)
                 a = starwhite.develop(a, got, burnt, m, star, camera.daylight(raw), ctx.log)
             else:
                 a = camera.maker_colour(a, *got, burnt) / np.float32(burnt)

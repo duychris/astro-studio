@@ -11,7 +11,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Bộ cài kèm công cụ, gửi bản mới](phat-hanh-bo-cai.md) — đích phát hành; app tự cập nhật, phát hành chỉ bằng `setup/release.py`, giữ khoá ký
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
 - [Gate và cache](gate-va-cache.md) — ảnh đã duyệt không đổi, khi nào tăng version
-- [Bẫy Siril](bay-siril-va-ai.md) — tiến trình, 16-bit, đường dẫn dài, tiến trình con
+- [Bẫy Siril](bay-siril-va-ai.md) — chỉ còn dùng khi so kết quả với Siril hoặc đọc dự án cũ
 - [Pano không dùng GPS](pano-khong-dung-gps.md) — ghép bằng plate solve và hiệu giờ chụp; khung hình phải chỉnh được; bẫy mức đen, chân trời, trục xoay nhiều hàng
 - [Ghép stack khác máy](ghep-stack-khac-may.md) — gain theo sao, nền theo trời trống
 - [Mosaic DSO](mosaic-dso.md) — chỉnh vị trí theo Gaia trước, cân nền mọi ô cùng lúc; phân biệt với dither và trời trôi
@@ -37,4 +37,4 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [AI là phần tải thêm](ai-tai-them.md) — người dùng tự tải model; tích "Giữ tiền cảnh" là AI tìm trời, phần còn lại thành đất, sửa bằng cọ
 - [Mask Ngân Hà](mask-ngan-ha.md) — viền tan thật rộng, giáp đất sát mép; AI không khoanh được dải
 - [Dải nhạt màu khi làm nổi](dai-nhat-mau-khi-lam-noi.md) — thanh từng nhân sáng cả lớp trời xám trước dải; nay ánh sáng thêm vào mang màu của dải (`own_band`, dự án mới)
-- [Stack không Siril](thu-stack-rieng.md) — trời Ngân Hà ghép bằng `ownstack.py` (numba, có trong bộ cài), thiếu thì về Siril; số đo, bẫy, phần Siril còn giữ
+- [Không còn Siril](thu-stack-rieng.md) — từ 0.3.9 mọi bước là code của app (raw, debayer, frames, ownstack, platesolve, spcc); số đo so với Siril, bẫy; đừng đưa Siril trở lại

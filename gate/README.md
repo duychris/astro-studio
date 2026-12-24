@@ -38,7 +38,7 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `update_synthetic.py` | Bản mới của app: chữ ký, so số bản, tệp tải hỏng hoặc bị đổi, trang tải (máy chủ giả, khoá tạo riêng cho bài kiểm). Gate gọi sẵn |
 | `gui_update.py <vi\|en> <thư mục ra>` | Khối báo bản mới: tìm thấy, tải, dừng, tải tiếp, tệp hỏng, cài; mục trong menu Trợ giúp, số bản ở hộp Giới thiệu (offscreen, máy chủ giả) |
 | `update_installer.py` | Trình cài Inno thật với một app mini: đợi app đóng, thay bản cũ, mở lại đúng dự án. Cần Inno Setup, khoảng nửa phút. Chạy khi sửa `astro-studio.iss` hoặc `updates.py` |
-| `portable.py [thư mục] [--image ảnh]` | Kiểm bản standalone với hồ sơ người dùng trống: chỉ dùng file của nó, Siril chạy, cửa sổ mở. `--image` chạy trọn một dự án |
+| `portable.py [thư mục] [--image ảnh]` | Kiểm bản standalone với hồ sơ người dùng trống: chỉ dùng file của nó, không có Siril, LibRaw đọc được, cửa sổ mở. `--image` chạy trọn một dự án |
 | `trails_synthetic.py [ảnh ra]` | Vệt sao trên khung giả có đáp án (gate gọi sẵn): vệt liền, vệ tinh, điểm nóng, chân trời, kiểu vệt |
 | `gui_land.py [thư mục ảnh ra] [vi\|en]` | Ô "Giữ tiền cảnh" và cọ tô ở trang Nhập ảnh, Kiểm tra khung: chưa tô thì không cho chạy, tô, tẩy, hoàn tác, lưu, mở lại |
 | `gui_models.py <thư mục ảnh ra> [vi\|en] [model.zip ảnh]` | Danh sách model AI (tải, dừng, tải tiếp, xoá; máy chủ giả) và "Giữ tiền cảnh" tự tô: tích là chạy, sửa bằng cọ không bị ghi đè, rời trang, lỗi. Thêm zip và ảnh thì chạy model thật |

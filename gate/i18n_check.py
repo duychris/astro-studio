@@ -20,7 +20,7 @@ from astrostudio.gui.en import ENGINE, WINDOW  # noqa: E402
 
 sys.stdout.reconfigure(encoding='utf-8')
 VI = i18n._MARKED
-DATA = {'đất', 'danh mục sao'}                       # values the engine stores, compared and never shown
+DATA = {'đất', 'danh mục sao', 'Luis Sanz Rodríguez'}                       # values the engine stores, compared and never shown
 NOT_SHOWN = {r'darks?\b|dark|toi\b|tối', r'lights?\b|light|sang\b|sáng'}
 bad = []
 

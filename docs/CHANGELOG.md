@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.9, 2026-12-25
+
+App tự làm mọi bước, không cần Siril nữa (mục ngay bên dưới), cùng các mục ghi "chưa phát hành" phía dưới.
+
+## 2026-12-25 (Claude, bỏ Siril khỏi app)
+
+- **App không còn gọi Siril.** Đọc RAW, dark, flat, giải màu, căn sao, ghép ảnh, định vị, cân màu theo sao đều là code của Astro Studio. Bộ cài không kèm Siril nữa; file RAW đọc bằng LibRaw.
+- Thử lại trên ảnh thật Nikon D4, D600, Z6 II và Dwarf 3 (Ngân Hà, deep-sky, star trails, timelapse, pano): kết quả ngang bản cũ. Chưa thử được trên file Fuji X-Trans và mosaic deep-sky nhiều ô.
+- **Ảnh cũ giữ nguyên.** Dự án đã làm xong không đổi; chỉ bước nào chạy lại mới dùng cách mới.
+- Danh mục sao Gaia đã tải vẫn dùng tiếp. Gỡ nền bằng GraXpert ở dự án rất cũ đổi sang cách của app khi chạy lại.
+- **Sửa lỗi** (chỉ có ở bản chưa phát hành): ảnh Ngân Hà từ RAW mà không tô đất thì dừng ở bước tách trời và đất.
+- **Cửa sổ Giới thiệu** kể rõ phần nào app tự viết, phần nào của người khác. Trang studio.skyradar.vn có thêm mục Bên trong.
+
 ## 2026-12-25 (Claude, chữ trong app khớp với cân màu mới, chưa phát hành)
 
 - Trang Định vị & cân màu ghi đúng là ảnh Ngân Hà từ RAW đã cân màu theo sao (trước đó ghi "giữ đúng như máy chụp"). Hai dòng nhật ký stack có bản tiếng Anh.
@@ -13,8 +26,8 @@
 ## 2026-12-25 (Claude, app tự ghép phần trời ảnh Ngân Hà, chưa phát hành)
 
 - **Phần trời ghép theo sao giờ do app tự ghép**, không qua Siril. Màu trời là trung bình của cả bộ ảnh thay vì theo tấm đầu; mép cây, mép núi bớt hẳn đốm tím và lục; sao nét ngang Siril.
-  Chỉ áp cho dự án Ngân Hà tạo mới từ 8 tấm RAW trở lên. Siril vẫn lo trừ dark, giải màu và ghép các loại ảnh khác.
-- **Bộ cài có sẵn numba**, người dùng không phải tải thêm gì. Máy nào không chạy được thì app tự quay về ghép bằng Siril.
+  Chỉ áp cho dự án Ngân Hà tạo mới từ 8 tấm RAW trở lên.
+- **Bộ cài có sẵn numba**, người dùng không phải tải thêm gì.
 
 ## 2026-12-24 (Claude, cân màu trời theo sao, đất cân riêng, chưa phát hành)
 

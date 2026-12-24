@@ -2,7 +2,23 @@
 
 Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Bản 0.3.9: TẠM DỪNG theo lời chủ dự án; video promo dựng lại phần tiếng (Claude, 2026-12-25, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
+## App không còn Siril, chuẩn bị 0.3.9 (Claude, đêm 2026-12-25, nhánh `feat/bo-siril`, worktree `bo-siril`)
+
+Chủ dự án giao trước khi ngủ: bỏ Siril khỏi lõi app, gộp hết vào `main`, nhờ phiên "Đọc handoff và tiếp tục" phát hành 0.3.9, viết phần tự phát triển trong Giới thiệu và trên trang, đẩy trang và bản cập nhật.
+
+- **Đã thay**: đọc RAW (`raw.py`, LibRaw), giải màu (`debayer.py`), dark / flat / căn / ghép (`frames.py`, `ownstack.py`), san nền (`background.py`), định vị (`platesolve.py`, `healpix.py`), cân màu (`spcc.py`). `siril.py` đã xoá. Không tăng `version` bước nào: dự án cũ giữ cache, chỉ bước chạy lại dùng cách mới.
+  Số đo so với Siril: [memory/thu-stack-rieng.md](../memory/thu-stack-rieng.md).
+- **Đã áp** `ban-0.3.9.patch`: số bản 0.3.9, `setup/release_notes.json` (thêm bốn ý mới), ba câu trên trang. Trang có mục `#ben-trong` "Phần nào app tự viết"; `setup/release.py` tìm chữ "có sẵn Python" thay cho "có sẵn Siril".
+- **Giới thiệu** là cửa sổ riêng `gui/about.py` (trước là hộp thông báo).
+- VERIFIED: `run_parallel.py` 531 PASS trên code cuối, M31 và Orion lệch 0; `gate/portable.py` đạt (không có Siril, LibRaw và bộ ghép chạy trong bản dựng, 726 MB trên đĩa); `i18n_check.py` đạt. `--full` M31 từ stack: PSNR 36,3 dB so với ảnh duyệt (bản còn Siril 37,3), nhìn như nhau.
+  Bản đóng gói chạy trọn từ RAW tới ảnh xuất: Ngân Hà D600 (11 NEF), M42 Dwarf (48 khung). So với bản còn Siril: vệt sao và timelapse D4 (24 tấm), pano Z6 II (35 tấm). Giao diện: các bài `gui_*` liên quan đạt, kể cả `gui_regions.py` (D4 có tô đất); `update_installer.py` đạt; `gui_dot2.py` vẫn chỉ báo ba tệp quá 1000 dòng.
+- **Lỗi có từ 267b71b, đã sửa**: dự án Ngân Hà từ RAW mà không tô đất dừng ở `mw_split` ('str' object is not callable). Chưa bản nào phát hành dính. Có mục kiểm trong `as_shot`.
+- **Lỗi bắt được nhờ chạy ảnh thật**: `colour_frames` trả mảng không liền khối, pano dừng ở OpenCV. Đã sửa, `engine_synthetic.py` có thêm mục kiểm.
+- PENDING: Fuji X-Trans và mosaic deep-sky nhiều ô chưa thử bằng file thật. Giấy phép riêng của các DLL đi cùng LibRaw mới ghi trong `THIRD_PARTY.md`, chưa chép từng tệp.
+- **Không gộp**: `feat/soi-anh-that` (157d569) vì một phần (nhuộm xám nền, sao trắng) trái luật "không tự đổi màu" chốt sau đó; `feat/dem-2026-12-23` đã được `feat/vong-3` thay. Việc chưa commit của người khác còn ở worktree `mau-stack`, `modest-visvesvaraya-67f4cc`, `mosaic`, `pano-tuy-chon` và ở thư mục repo chính: không đụng.
+- **Phát hành** (phiên bàn giao làm): theo `setup/README.md`, mục "Gửi bản mới". Dung lượng, số bản, SHA-256 trên trang do `release.py prepare` ghi. Video promo vẫn CHƯA đăng, chờ chủ dự án bảo.
+
+## (Đã qua, xem mục trên) Bản 0.3.9 tạm dừng; video promo dựng lại phần tiếng (Claude, 2026-12-25, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
 Chủ dự án: "Phát hành 0.3.9", rồi "Dừng chưa build 0.3.9 vội - có 1 số task chưa xong. Làm video thôi". Chưa dựng bộ cài, chưa đưa gì lên trang. Chờ chủ dự án bảo mới làm tiếp.
 

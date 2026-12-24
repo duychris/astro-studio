@@ -5,8 +5,8 @@
 
 ## 0. Đây là gì
 
-App Windows (Python + PyQt6) xử lý ảnh thiên văn từ RAW đến ảnh hoàn thiện. App tự gọi Siril
-(GraXpert chỉ cho dự án cũ); khử nhiễu, làm nét, tách sao và phần hoàn thiện (kéo giãn, màu, nền trời, sao) là code Python riêng.
+App Windows (Python + PyQt6) xử lý ảnh thiên văn từ RAW đến ảnh hoàn thiện. Mọi bước là code của app
+(từ 0.3.9 không còn gọi Siril, GraXpert); đồ ngoài chỉ có LibRaw để đọc RAW và FFmpeg để xuất video. **Đừng đưa Siril trở lại lõi app.**
 Người dùng cuối không cần biết các công cụ đó.
 
 **Chủ dự án** chụp ảnh thiên văn, quyết định sản phẩm và gu ảnh; agent lo toàn bộ kỹ thuật.
@@ -28,7 +28,7 @@ Người dùng cuối không cần biết các công cụ đó.
    Làm ở `starwhite.py`: đo sao trên cảm biến trần, không đo trên ảnh đã giải màu (sao nhỏ ở đó dư đỏ và lam, cân theo là cả ảnh ngả lục). Chỉ đổi màu, không đổi độ sáng.
    Pano, vệt sao, timelapse và file TIF, JPG vẫn giữ màu có sẵn.
 3. **CẤM dìm tối, CẤM đẩy sáng, CẤM tự thêm tương phản.** Vùng tối là nơi stack có công nhất: không trừ mức đen, không ép bóng. Tiền cảnh không bao giờ tối hơn bản stack.
-   Độ sáng tính theo mức cháy sáng của cảm biến, không theo điểm sáng nhất hay tối nhất trong bản stack: Siril co giãn theo hai điểm đó nên ảnh D4 từng tối mất 35 %.
+   Độ sáng tính theo mức cháy sáng của cảm biến, không theo điểm sáng nhất hay tối nhất trong bản stack: Siril (tới 0.3.8) co giãn theo hai điểm đó nên ảnh D4 từng tối mất 35 %.
    "Không trừ mức đen" là nói về bóng của ảnh. Mức đen của **cảm biến** (số máy ghi khi không có ánh sáng: Z6 1008, Sony 512, Canon 2048, D4 0) thì phải trừ đúng bằng số đó trước khi cân trắng,
    như mọi phần mềm RAW; quên trừ thì vùng tối ra tím (`stages_camera._shot_light`, tham số `as_shot`).
 4. **BẮT BUỘC có, và chỉ được làm sạch:** gỡ tối góc, khử nhiễu, làm nét. Ba bước này không được làm đổi ánh sáng và màu sắc:
@@ -56,7 +56,7 @@ Người dùng cuối không cần biết các công cụ đó.
    lại từ bước đó, mất nhiều phút. Ngược lại, nếu kết quả đổi thì bắt buộc tăng.
 4. **Xin phép trước khi tải bất cứ thứ gì**: nêu tên file, nguồn, dung lượng.
 5. **Không ghi cứng đường dẫn công cụ.** Mọi đường dẫn đi qua `tools.py`, để sau này thay bằng bản đi kèm bộ cài.
-6. **Chỉ dừng tiến trình do mình mở.** Agent khác có thể đang chạy Python/Siril trên cùng máy.
+6. **Chỉ dừng tiến trình do mình mở.** Agent khác có thể đang chạy Python trên cùng máy.
 7. **Không commit** ảnh, FITS, model AI, log, mật khẩu hay khoá. `git add` từng file; cấm `git add -A`, reset cứng, force-push.
 8. Nói đúng trạng thái: VERIFIED (đã chạy và xem), COMPLETED_UNVERIFIED, PENDING, ASSUMPTION.
 9. Giao diện: theo `docs/design-v0.2.md`, chữ tiếng Việt viết qua `tr()` và có bản tiếng Anh trong `gui/en.py`, và phải xem ảnh chụp màn hình thật trước khi báo xong.
@@ -77,7 +77,7 @@ $py = "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe"
 Chạy từ thư mục gốc của repo. Phải có `-s` để không dính gói Python của người dùng.
 Không có `gate/data/` (máy khác) thì gate chỉ chạy phần luật; xem [gate/README.md](gate/README.md).
 **Kiểm vừa đủ với phần đã sửa** (chủ dự án chốt 2026-12-23):
-- Sửa engine (mọi file trong `astrostudio/` ngoài `gui/`), hoặc nâng thư viện, Siril: chạy đủ gate.
+- Sửa engine (mọi file trong `astrostudio/` ngoài `gui/`), hoặc nâng thư viện: chạy đủ gate.
 - Chỉ sửa `gui/` hoặc chữ trên giao diện: chạy `gui_*.py` của phần đó và `i18n_check.py`, xem ảnh chụp; không cần `run_gate.py`.
 - Chỉ sửa tài liệu, thẻ nhớ: không cần chạy gì.
 - `gui/` mà đổi tham số ghi vào dự án, giá trị mặc định hay chuỗi bước thì tính là sửa engine. Không chắc thì chạy gate.
@@ -87,7 +87,7 @@ Cài máy mới: [setup/README.md](setup/README.md).
 
 ## 4. Kiến trúc
 
-Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py` → công cụ ngoài qua `siril.py`.
+Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`.
 
 | File | Vai trò |
 |---|---|
@@ -95,7 +95,11 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `project.py` | `project.json`, cache từng bước, chạy tiếp. Khoá cache = khoá bước trước + tên bước + tham số + `version` |
 | `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `denoise`, `sharpen`, `starnet`, `flatten_bg`, `finish`, `export` |
 | `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có; ảnh TIF (đã có màu) thì đưa về tuyến tính theo hồ sơ màu rồi stack thẳng, không debayer |
-| `ownstack.py` | Bộ ghép ảnh của app (numba) cho phần trời của dự án Ngân Hà mới (`own_stack`): mọi khung đưa về mức trung bình của cả bộ, loại điểm chung ba kênh, khung nét tính nhiều hơn. Thiếu numba hoặc lỗi thì Siril ghép như cũ |
+| `raw.py`, `libraw/` | Đọc RAW: gọi LibRaw 0.22.1 qua ctypes, trả về điểm ảnh thô, lưới màu, ma trận màu, cân trắng |
+| `debayer.py` | Giải màu: RCD cho lưới Bayer, cách riêng cho X-Trans (chưa thử bằng file Fuji thật) |
+| `frames.py` | Mọi việc với một bộ ảnh: master dark/flat/bias, hiệu chuẩn, đo và căn sao, ghép deep-sky (`stack`), `colour_frames` đọc RAW có màu cho pano và vệt sao |
+| `ownstack.py` | Lõi ghép ảnh (numba, bắt buộc): khung đưa về mức trung bình của cả bộ, loại điểm chung ba kênh, khung nét tính nhiều hơn. `SHARP` = 6 cho trời Ngân Hà, `DEEP` = 3 cho deep-sky |
+| `compiled.py` | Chỗ numba lưu bản đã biên dịch |
 | `stages_pano.py` | Pano Milky Way: `pano_align` (RAW → căn các tấm, nặng, chạy một lần) và `pano_view` (dựng ảnh theo kiểu chiếu, độ xoay, khung cắt, cỡ; chạy lại nhanh), sau đó là `starnet`, `mw_layers`. Bước cũ `pano` và `pano_finish` chỉ còn cho dự án cũ. Dự án mới có `as_shot`: chỉ màu của hãng, không san nền, không kéo nền về xám |
 | `stages_trails.py`, `trails.py` | Vệt sao: `star_trails` (RAW chụp liên tục, máy đứng yên → lớp trời trung bình, vệt, ánh đèn, giờ của từng điểm vệt; nặng, chạy một lần) và `trails_finish` (thanh chỉnh, kiểu vệt). Dự án mới có `as_shot`: màu của hãng, gỡ tối góc bằng `milkyway.lens_shade`, vệt đúng màu cảm biến (`sensor_colour`); thanh ở 0 thì ảnh là bản stack |
 | `stages_timelapse.py`, `timelapse.py`, `video.py` | Timelapse: `timelapse_prep` (RAW hoặc JPG/TIF → proxy tuyến tính 16-bit, mặt nạ trời, EXIF), `timelapse_finish` (deflicker, bù Holy Grail + keyframes PCHIP, vệt sao mọc dần / sao chổi, Ken Burns), `timelapse_export` (xuất MP4 H.264 qua FFmpeg, tuỳ chọn giữ chuỗi ảnh). Dự án mới có `as_shot` như vệt sao |
@@ -117,10 +121,10 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `starless.py` | Tách sao tự viết, bước `starnet` (tên giữ từ thời StarNet2 vì dự án đã lưu có tên này) |
 | `lens.py` | Lỗi của ống kính: căn sao có bù méo, điểm nóng, lệch màu đỏ/lam, ám màu nền trời |
 | `detail.py` | Khử nhiễu, làm nét sao, làm nét tinh vân sau tách sao; không AI. Thay Cosmic Clarity. Dự án cũ: `Project.modernise` đổi bước sắp chạy lại, bước đã xong giữ nguyên |
-| `background.py` | Gỡ nền tự viết, cách `astro` của bước `bge` (thay GraXpert; dự án cũ dùng GraXpert vẫn chạy) |
+| `background.py` | Gỡ nền tự viết, cách `astro` của bước `bge` (dự án cũ ghi GraXpert thì lúc chạy lại đổi sang cách này) |
 | `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |
 | `cleanlook.py` | Kiểu ảnh "Nền tối" (`look: clean`): thay nửa đầu của bước hoàn thiện, đo theo nhiễu nền nên dùng chung cho mọi máy |
-| `blindsolve.py` | Tự dò ảnh chụp vùng trời nào khi thiếu toạ độ và tên; `stages.solve_image` gọi nó trước Siril |
+| `blindsolve.py` | Tự dò ảnh chụp vùng trời nào khi thiếu toạ độ và tên; `stages.solve_image` gọi nó trước `platesolve.py` |
 | `downloads.py`, `gui/data.py` | Tải danh mục sao Gaia cho máy chưa có: tải tiếp được, kiểm SHA-256; khối mời tải ở trang Dự án và trang Chạy |
 | `updates.py`, `gui/update.py` | Bản mới của app: hỏi `studio.skyradar.vn/update.json`, kiểm chữ ký RSA, tải qua `downloads.py`, đóng app rồi để trình cài chạy và mở lại. Phát hành bằng `setup/release.py` (xem `setup/README.md`) |
 | `components.py` | Tách ảnh không sao thành Ha (phần đỏ dư so với màu sao), RGB (phần còn lại của đối tượng) và nền, cho các thanh "Ha và RGB". Mọi thanh = 0 thì không chạy |
@@ -129,8 +133,9 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu. Lớp `Live`: đang kéo thì vẽ bản nháp 1/2 đến 1/4 cỡ (tự chọn theo sức máy), dừng tay hoặc nhả ra thì vẽ bản nét. Loại xem trước mới phải có `render`, `slow`, `smaller` |
 | `strips.py` | Chia ảnh thành dải cho nhiều nhân CPU, kết quả giống từng bit; chỉ dùng cho hàm tính từng điểm ảnh (không làm nhoè, không đo trung bình cả ảnh) |
 | `cleanup.py` | Dọn tệp trung gian: bước đã dọn (`cleaned` trong `project.json`) chỉ tính là xong khi bước ngay sau còn xong, xem `Project.valid` |
-| `siril.py` | Chạy siril-cli bằng tệp cấu hình riêng (`-i siril.ini`) |
-| `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là Siril dừng theo |
+| `platesolve.py`, `healpix.py` | Định vị chính xác theo danh mục Gaia trên máy, đo méo ống kính, ghi WCS có SIP |
+| `spcc.py`, `data/` | Cân màu theo phổ sao (đường cong cảm biến ở `data/spcc`) hoặc theo nhiệt độ sao; danh mục thiên thể ở `data/catalogue` |
+| `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là FFmpeg dừng theo |
 | `gui/landbrush.py` | Ô "Giữ tiền cảnh" ở trang Nhập ảnh và Kiểm tra khung: tích thì AI tô sẵn đất (có model), cọ và tẩy để sửa; vùng tô lưu thành `land_*.png` trong dự án |
 | `landai.py`, `gui/models.py` | Model AI người dùng tự tải: danh sách, tải, xoá, luồng chạy. `find_sky` hỏi SAM 2.1 từ 5 điểm ở nửa trên ảnh, phần còn lại là đất. Model nằm ở `%LOCALAPPDATA%\AstroStudio\models` |
 | `gui/` | `app.py` (cửa sổ, menu, thanh bước, `main`), `common.py` (tiện ích, luồng nền, `BadFrames`), `pages/` (7 mixin theo trang: `project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`), `widgets.py`, `theme.py` (màu, chữ), `i18n.py` và `en.py` (tiếng Anh) |

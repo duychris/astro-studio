@@ -12,7 +12,7 @@ def both(file):
     from .debayer import debayer
     try:
         a, colours = raw.read(file)
-        return a.astype(np.float32) / 65535, np.moveaxis(debayer(a, colours), 0, -1) / 65535
+        return a.astype(np.float32) / 65535, np.ascontiguousarray(np.moveaxis(debayer(a, colours), 0, -1)) / 65535
     except (OSError, ValueError):
         return None
 

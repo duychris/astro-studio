@@ -1,12 +1,14 @@
 ---
 name: bay-siril-va-ai
-description: "Bẫy khi gọi Siril trên Windows"
+description: "Bẫy khi gọi Siril trên Windows; app bỏ Siril từ 0.3.9, thẻ này chỉ còn để hiểu dự án cũ và khi so với Siril"
 metadata:
   type: reference
   status: active
   agent: Claude
-  last_verified: 2026-12-20
+  last_verified: 2026-12-25
 ---
+
+**Từ 0.3.9 app không gọi Siril nữa** ([[thu-stack-rieng]]). Giữ thẻ này cho lúc cần so kết quả với Siril.
 
 - `siril-cli` giữ stdout tới khi xong nếu bị nối ống, nên không lấy được % của nó lúc đang chạy.
 - Mỗi lần chạy, `siril-cli` ghi lại tệp cấu hình của người dùng. Đêm 2026-12-18 tệp đó bị về mặc định (mất StarNet và danh mục sao), nguyên nhân chính xác chưa rõ. Vì vậy `siril.py` luôn truyền `-i siril.ini` riêng; đừng gọi `siril-cli` thẳng mà thiếu `-i`, kể cả khi thử.

@@ -169,9 +169,11 @@ with tempfile.TemporaryDirectory(prefix='gate_gui_up_', ignore_cleanup_errors=Tr
         check(f'version before {was or "unknown"}: {"said" if said else "nothing said"}', bool(w.h_status.text()) == said and STORE['version'] == __version__)
     check('the setup file is gone after an update', not path.exists())
     texts = []
-    old, QMessageBox.exec = QMessageBox.exec, lambda m: texts.append(m.text())
+    from PyQt6.QtWidgets import QLabel
+    from astrostudio.gui.about import About
+    old, About.exec = About.exec, lambda d: texts.append(' '.join(x.text() for x in d.findChildren(QLabel)))
     w.about()
-    QMessageBox.exec = old
+    About.exec = old
     check('About shows the version', __version__ in texts[0], texts)
 print('FAILED: ' + ', '.join(bad) if bad else 'all passed')
 sys.stdout.flush()

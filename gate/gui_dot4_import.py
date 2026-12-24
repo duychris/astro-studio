@@ -143,12 +143,22 @@ with tempfile.TemporaryDirectory(prefix='astro_goal_', ignore_cleanup_errors=Tru
     a, b = (json.loads((t / f'{k}.json').read_text(encoding='utf-8')) for k in ('old', 'new'))
 sys.path.insert(0, str(ROOT))
 from astrostudio import presets  # noqa: E402
+
+
+def _differs(old, new):
+    return [(p['stage'], q['stage'], {k: (p['params'].get(k), q['params'].get(k)) for k in {*p['params'], *q['params']}
+                                      if p['params'].get(k) != q['params'].get(k)}) for p, q in zip(old or [], new or []) if p != q]
+
+
 for name, _r, _m, _o, _n, goal in CASES:
     x, y = a[name], b[name]
     if any(s['stage'] == 'mw_split' for s in x['pipeline'] or []):
         presets.keep_land(x['pipeline'], '')
         if x['pipeline'][0]['stage'] == 'stack_camera':          # 2026-12-24: the stack keeps the light of the sensor
             x['pipeline'][0]['params']['as_shot'] = True
+            x['pipeline'][0]['params']['below_black'] = True     # 2026-12-24: dark land keeps the readings under the black level
+            shots_ = x['pipeline'][0]['params']['lights']        # 2026-12-24: the sky is balanced on the stars of three frames
+            next(s for s in x['pipeline'] if s['stage'] == 'mw_split')['params']['balance'] = presets._few(shots_)
     first = (x['pipeline'] or [{'stage': ''}])[0]
     if first['stage'] in ('star_trails', 'timelapse_prep'):     # 2026-12-24: the maker's colours, nothing evened out
         first['params'].pop('even', None)
@@ -164,6 +174,6 @@ for name, _r, _m, _o, _n, goal in CASES:
     kind = name.split()[0]                                      # a Seestar can make a mosaic, a Dwarf set neither
     ok = ok and [y['odd'][i] for i in (1, 2, 5)] == [str(kind not in ('seestar', 'dwarf'))] * 2 + [str(kind != 'dwarf')]
     bad += not ok
-    print('ok  ' if ok else 'FAIL', name, '' if ok else f"goal {y['goal']} (want {goal}) cut {y['cut']} {y['odd']}\n   old {x['note']} {json.dumps(x['pipeline'])[:400]}\n   new {y['note']} {json.dumps(y['pipeline'])[:400]}")
+    print('ok  ' if ok else 'FAIL', name, '' if ok else f"goal {y['goal']} (want {goal}) cut {y['cut']} {y['odd']}\n   old {x['note']} {_differs(x['pipeline'], y['pipeline'])}\n   new {y['note']}")
 print(f'FAILED: {bad}' if bad else 'all ok')
 sys.exit(bool(bad))

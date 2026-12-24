@@ -10,7 +10,7 @@ from astropy.io import fits
 from astropy.wcs import WCS
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from astrostudio import background, blindsolve, debayer, frames, healpix, platesolve, raw, spcc, stages, tools  # noqa: E402
+from astrostudio import background, blindsolve, debayer, frames, healpix, platesolve, raw, sensor, spcc, stages, tools  # noqa: E402
 
 QUIET = lambda *_: None  # noqa: E731
 
@@ -64,6 +64,12 @@ def _raw(check):
         check(f'engine: {name}: the missing colours', e.mean() < 40 and np.percentile(e, 99) < 700, f'mean {e.mean():.1f}, 99 % {np.percentile(e, 99):.0f}')
         flat = debayer.debayer(np.rint(np.take_along_axis(np.float32([900, 1500, 1200])[:, None, None] * np.ones((3, h, w), np.float32), full[None], 0)[0]).astype(np.uint16), at)
         check(f'engine: {name}: a plain area stays plain', np.abs(flat - np.float32([900, 1500, 1200])[:, None, None])[:, 6:-6, 6:-6].max() < 1.5)
+    keep, raw.read = raw.read, lambda f: (np.full((40, 60), 900, np.uint16), np.array([[0, 1], [1, 2]]))
+    try:
+        got = [*frames.colour_frames(['a.nef', 'b.nef', 'c.nef']), sensor.both('a.nef')[1]]
+    finally:
+        raw.read = keep
+    check('engine: colour frames lie plainly in memory, as OpenCV wants them', len(got) == 4 and all(a.shape == (40, 60, 3) and a.flags.c_contiguous for a in got))
 
 
 def _calibrate(check, tmp):

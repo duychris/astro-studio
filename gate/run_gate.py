@@ -613,8 +613,8 @@ def camera_colours():
     """colour.py: the matrix of a camera, and what it does to a picture"""
     m = np.array([[1.6, -.4, -.2], [-.14, 1.5, -.36], [.02, -.41, 1.39]], np.float32)
     g = camera.true_colour(np.full((4, 4, 3), .3, np.float32), m, .3)
-    check('camera colours: grey stays grey, no matrix without a RAW', np.abs(g - .3).max() < 1e-4 and camera.colour_matrix('a.fits', '') is None and
-          camera.colour_matrix('a.NEF', '') is None)
+    check('camera colours: grey stays grey, no matrix without a RAW', np.abs(g - .3).max() < 1e-4 and camera.colour_matrix('a.fits') is None and
+          camera.colour_matrix('a.NEF') is None)
     sky = np.random.default_rng(0).normal(.02, .001, (90, 90, 3)).astype(np.float32)
     sky[::30, ::30] = .9                                                                         # stars
     sky[40:50, 40:50] += np.array([.02, .005, .005], np.float32)
@@ -636,8 +636,8 @@ def camera_colours():
     check('camera colours: the violet fringe of a star is no bluer than a hot star', fringe[2] < 2.7 * fringe[0], np.round(fringe, 3).tolist())
     check('camera colours: a galaxy does not turn green, oxygen stays teal', f(old)[0] > f(old)[1] > f(old)[2] and
           f(teal)[1] > 1.8 * max(f(teal)[0], 1e-9), np.round([f(old), f(teal)], 4).tolist())
-    check('camera colours: unknown camera, finished picture', np.allclose(colour.find(True, {}, ''), colour.TYPICAL) and
-          colour.find(True, {'colour_done': True}, '') is None and np.abs(colour.TYPICAL.sum(1) - 1).max() < 1e-5)
+    check('camera colours: unknown camera, finished picture', np.allclose(colour.find(True, {}, lambda *_: None), colour.TYPICAL) and
+          colour.find(True, {'colour_done': True}, lambda *_: None) is None and np.abs(colour.TYPICAL.sum(1) - 1).max() < 1e-5)
     check('camera colours: astronomy cameras by name', [colour.chip(n) for n in ('ZWO ASI2600MC Pro', 'Seestar S50', 'Nikon D600', 'Sony ILCE-7')] ==
           ['Sony IMX571', 'ZWO Seestar S50', None, None])
     burnt, blue = camera.true_colour(np.array([[1, .9, .8], [.02, .05, .3]], np.float32), m, 1.)
@@ -763,6 +763,14 @@ def as_shot(tmp):
             sensor.both = lambda *_: (even[..., 1] * level / 65535, (even * level + 600) / 65535)
             imageio.write_fits_rgb(tmp / 'scaled.fits', even * .65)
             q, _, _ = split('scaled', colour='a.NEF')
+            (tmp / 'b.NEF').touch()              # the balance by the stars, with and without painted land
+            sites, readings = [[(0, 0)], [(0, 1), (1, 0)], [(1, 1)]], sensor.readings
+            sensor.readings = lambda *_: (np.full((h, w), .05, np.float32), sites)
+            try:
+                by_star = [split('scaled', colour='a.NEF', balance=[str(tmp / 'b.NEF')], ground=g)[0] for g in ('', 'land_x.png')]
+            finally:
+                sensor.readings = readings
+            check('as shot: a new project from RAW runs with no land painted, and with land', all(np.isfinite(x).all() for x in by_star) and off(by_star[0], q, every) < .5)
         finally:
             colour.maker, sensor.both, camera.raw_black, camera.white_level = keep
         soft = every & (even.max(2) < .2)
@@ -1440,6 +1448,8 @@ def chain(tmp, name, ref, limit):
     out = next((tmp / name / 'output').glob('*_16bit.tif'))
     a = cv2.imread(str(out), cv2.IMREAD_UNCHANGED).astype(np.int32)
     b = cv2.imread(str(DATA / 'approved' / ref), cv2.IMREAD_UNCHANGED).astype(np.int32)
+    if limit is None and max(abs(p - q) for p, q in zip(a.shape, b.shape)) <= 2:       # the crop may round the other way
+        a, b = (x[:min(len(a), len(b)), :min(a.shape[1], b.shape[1])] for x in (a, b))
     if a.shape != b.shape:
         return check(name, False, f'shape {a.shape} vs {b.shape}')
     if limit is None:                   # approved with tools the app no longer has: the same picture to the eye, not to the pixel

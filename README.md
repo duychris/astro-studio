@@ -14,7 +14,7 @@ Dwarf 3 và Seestar là tuỳ chọn.
 
 Nhấp đúp `SkyRadar Astro Studio.cmd`, hoặc dùng lệnh bên dưới. Máy mới: [setup/README.md](setup/README.md).
 
-Dùng Python của Siril (đã có numpy, opencv, astropy):
+App không cần Siril. Môi trường Python để phát triển nằm ở `%LOCALAPPDATA%\siril\venv` vì lúc đầu mượn của Siril:
 
 ```powershell
 $py = "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe"
@@ -27,7 +27,7 @@ $py = "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe"
 ```
 
 Các kiểu dự án: `--camera <thư mục/tệp light>...` cùng `--darks --flats --bias --darkflats` tuỳ có
-(luồng chính; `--target` là tên đối tượng như M42 / Andromeda / NGC 7000, tra offline trong catalogue của Siril),
+(luồng chính; `--target` là tên đối tượng như M42 / Andromeda / NGC 7000, tra offline trong `astrostudio/data/catalogue`),
 `--dwarf <thư mục phiên>... --calib <CALI_FRAME>` (Dwarf 3), `--stacks <file stack>...`, `--linear <ảnh đã stack>`,
 hoặc `--pipeline <file.json>` để tự viết chuỗi bước.
 
@@ -35,8 +35,9 @@ hoặc `--pipeline <file.json>` để tự viết chuỗi bước.
 
 | File | Vai trò |
 |---|---|
-| `tools.py` | Đường dẫn công cụ (Siril CLI, GraXpert, Gaia) trong `%APPDATA%\AstroStudio\tools.json`, tự dò mặc định. Không bước nào ghi cứng đường dẫn. |
-| `siril.py` | Chạy script Siril, luôn ép 32-bit + `requires 1.4.0`, lưu log, báo lỗi rõ. |
+| `tools.py` | Đường dẫn công cụ (danh mục Gaia, FFmpeg) trong `%APPDATA%\AstroStudio\tools.json`, tự dò mặc định. Không bước nào ghi cứng đường dẫn. |
+| `raw.py`, `debayer.py`, `frames.py`, `ownstack.py` | Đọc RAW bằng LibRaw, giải màu, dark / flat / điểm nóng, căn sao, ghép ảnh. |
+| `blindsolve.py`, `platesolve.py`, `healpix.py`, `spcc.py` | Dò vùng trời, định vị chính xác theo Gaia có đo méo ống kính, cân màu theo phổ hoặc nhiệt độ sao. |
 | `project.py` | `project.json` + `cache/<NN_bước>/` + `output/`. Khoá cache = bước trước + tên bước + tham số + phiên bản code, nên đổi một tham số chỉ chạy lại từ bước đó. |
 | `camera.py` | Đọc EXIF RAW (NEF/ARW/CR2/CR3/RAF/DNG…), đoán light/dark/flat/bias, bảng pixel · black level · cảm biến SPCC, tra tên đối tượng, ảnh xem trước nhúng. |
 | `stages_camera.py` | `stack_camera`: master bias/dark/dark-flat/flat → calibrate → register → stack; nhiều ảnh thì chia lô theo dung lượng trống, mọi lô về một ảnh tham chiếu chung. |
@@ -50,12 +51,12 @@ hoặc `--pipeline <file.json>` để tự viết chuỗi bước.
 | `finishing.py` | Kéo giãn starless + sao riêng, màu, nền trời xanh lạnh, ghép screen. |
 | `post.py` | Cắt viền, xoá vết bụi, làm phẳng tối góc. |
 | `presets.py` | Preset `clean` ("Nền tối", mặc định cho dự án mới), `nebula` (Orion đã duyệt) và `galaxy` (M31 đã duyệt) chỉ còn cho dự án cũ; mẫu chuỗi bước. |
-| `winjob.py` | Dừng app thì Siril dừng theo. |
+| `winjob.py` | Dừng app thì tiến trình con (FFmpeg) dừng theo. |
 | `detail.py`, `starless.py` | Khử nhiễu, làm nét và tách sao tự viết, không cần AI hay công cụ ngoài. |
 
 `stack_camera`: không có dark → tự tìm điểm nóng/lạnh trên ảnh CFA trước khi debayer; không có flat →
 tối góc để bước gỡ nền xử lý (vết bụi còn); flat không có bias → offset giả lấy từ dark hoặc black level của máy.
-Cân màu: SPCC nếu Siril có hồ sơ cảm biến, không thì PCC.
+Cân màu: theo phổ sao (SPCC) nếu `astrostudio/data/spcc` có đường cong cảm biến và máy có phổ của vùng trời đó, không thì theo nhiệt độ sao (PCC).
 
 `stack_dwarf`: dark chọn theo từng frame (thời gian phơi, gain, nhiệt độ gần nhất), flat theo kính lọc
 (Astro → ir_1, Duo-Band → ir_2, flat − bias), mọi frame (cả `failed_`) đăng ký về MỘT ảnh tham chiếu chung,

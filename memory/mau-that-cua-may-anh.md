@@ -1,6 +1,6 @@
 ---
 name: mau-that-cua-may-anh
-description: "Ảnh nhạt màu là do app thiếu ma trận màu máy ảnh và kéo sáng từng kênh; ma trận lấy từ libraw của Siril"
+description: "Ảnh nhạt màu là do app thiếu ma trận màu máy ảnh và kéo sáng từng kênh; ma trận lấy từ LibRaw"
 metadata:
   type: project
 ---

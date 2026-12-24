@@ -1,15 +1,23 @@
 {
- "version": "0.3.8",
+ "version": "0.3.9",
  "vi": [
-  "Trang Hoàn thiện: kéo thanh trượt là ảnh đổi theo ngay, không phải nhả tay mới thấy.",
-  "Nút Tự động cạnh tên mỗi nhóm thanh trượt: app đo ảnh rồi đặt sáng tối, cân trắng, nền trời. Ctrl+Z để trở lại.",
-  "Giữ tiền cảnh: tích ô là AI tô sẵn vùng đất, bạn sửa lại bằng cọ. Cần tải model một lần (117 MB); ảnh không rời máy bạn.",
-  "Vùng Ngân Hà tan dần vào nền trời, hết viền cứng và quầng đỏ. Dự án cũ sẽ mời chạy lại bước này, mất vài giây."
+  "App tự làm mọi bước, từ đọc RAW, ghép ảnh tới định vị và cân màu. Không cần Siril nữa và bộ cài không kèm Siril.",
+  "Kéo thanh Làm nổi Dải Ngân Hà thì dải sáng lên mà vẫn đậm màu, trước đây bị bạc.",
+  "Ảnh Ngân Hà từ RAW: bầu trời cân màu theo sao trong ảnh, đất cân riêng, nên trời bớt ngả lục mà cây vẫn xanh. Máy đã đổi kính lọc (máy mod) được tự nhận ra, ảnh không còn tím hồng.",
+  "Rừng và núi tối giữ đúng màu, không thành hồng tím khi kéo sáng.",
+  "Kéo mạnh các thanh Ngân Hà vẫn mượt, khe bụi không ám xanh. Độ bão hoà kéo được xa hơn trước.",
+  "Pano: xoay và cắt khung ngay trên ảnh, bấm vài điểm để cân chân trời, tô bỏ máy bay hay đèn xe trên từng tấm, xuất lớp cho Photoshop.",
+  "Thêm Đường cong và nút chấm điểm trung tính ở trang Hoàn thiện.",
+  "Màu mới chỉ có ở dự án tạo mới, muốn làm lại ảnh cũ thì tạo dự án mới. Dự án Ngân Hà cũ sẽ mời chạy lại bước cuối; đã kéo thanh nào của vùng Ngân Hà thì ảnh có thể đổi."
  ],
  "en": [
-  "Finish page: the picture follows a slider while you drag it, not only once you let go.",
-  "Auto button beside the name of each group of sliders: the app measures the picture, then sets light, white balance and sky. Ctrl+Z takes it back.",
-  "Keep the foreground: tick the box and AI paints the land for you to correct with the brush. It needs one model download (117 MB); your pictures stay on your computer.",
-  "The Milky Way area now fades into the sky, with no hard edge or red halo. Older projects ask to run this step again; it takes a few seconds."
+  "The app does every step itself, from reading RAW and stacking to plate solving and color. Siril is no longer needed and no longer comes with the installer.",
+  "Raising the Milky Way slider now brightens the band and keeps its color; before, it turned pale.",
+  "Milky Way pictures from RAW: the sky is balanced on the stars in the picture and the land on its own, so the sky loses its green cast while trees stay green. A modified camera (filter replaced) is recognized, and its pictures no longer come out purple.",
+  "Dark woods and hills keep their color instead of turning pink or purple when brightened.",
+  "The Milky Way sliders stay smooth when pushed hard, and dust lanes no longer turn blue. Saturation reaches further than before.",
+  "Panoramas: rotate and crop right on the picture, click a few points to level the horizon, paint out aircraft or car lights in a single photo, export layers for Photoshop.",
+  "Curves and a neutral-point picker on the Finish page.",
+  "The new colors apply to new projects only; to redo an older picture, make a new project. Older Milky Way projects ask to run the last step again, and pictures where you moved the Milky Way sliders may change."
  ]
 }

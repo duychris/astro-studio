@@ -27,7 +27,7 @@
 <a class="skip" href="#noi-dung">Tới nội dung</a>
 <header>
   <a class="brand" href="/"><img src="/img/icon-180.png" width="36" height="36" alt="">SkyRadar Astro Studio</a>
-  <nav aria-label="Trong trang"><a href="#anh">Ảnh</a><a href="#cach-dung">Cách dùng</a><a href="#cai-dat">Cài đặt</a><a href="#hoi-dap">Hỏi đáp</a></nav>
+  <nav aria-label="Trong trang"><a href="#anh">Ảnh</a><a href="#cach-dung">Cách dùng</a><a href="#ben-trong">Bên trong</a><a href="#cai-dat">Cài đặt</a><a href="#hoi-dap">Hỏi đáp</a></nav>
 </header>
 
 <main id="noi-dung">
@@ -84,7 +84,7 @@
     <figure><a href="/img/m42-dwarf3-1800.webp"><img src="/img/m42-dwarf3-1800.webp" srcset="/img/m42-dwarf3-900.webp 900w, /img/m42-dwarf3-1800.webp 1800w" sizes="(max-width:600px) 90vw, 45vw" width="1800" height="958" loading="lazy" alt="Tinh vân Orion M42 màu hồng tím, bên trái là tinh vân Người Chạy"></a>
       <figcaption><b>Tinh vân Orion (M42)</b>Kính thông minh Dwarf 3, 113 ảnh × 30 giây, app tự bỏ những khung kém và giữ lại 93.</figcaption></figure>
   </div>
-  <p class="note after">Ảnh mở đầu trang: lõi Dải Ngân Hà, Nikon D600 đã đổi kính lọc, 20 mm, 11 ảnh × 3 phút trên đế bám sao, cắt lấy phần trời. Ảnh này làm bằng bản đang thử, sẽ có trong lần cập nhật tới: bản đó cân màu trời theo sao. Star trails và Vùng Orion làm bằng bản 0.3.8, bấm Tự động rồi chỉnh thêm vài thanh; timelapse cũng bản 0.3.8, chỉnh tay. Hai ảnh Vòng Barnard và M42 làm bằng bản 0.3.2. Tất cả chỉnh trong app, không qua Photoshop.</p>
+  <p class="note after">Ảnh mở đầu trang: lõi Dải Ngân Hà, Nikon D600 đã đổi kính lọc, 20 mm, 11 ảnh × 3 phút trên đế bám sao, cắt lấy phần trời. Ảnh này làm bằng bản 0.3.9, app cân màu trời theo sao rồi mình kéo tay. Star trails và Vùng Orion làm bằng bản 0.3.8, bấm Tự động rồi chỉnh thêm vài thanh; timelapse cũng bản 0.3.8, chỉnh tay. Hai ảnh Vòng Barnard và M42 làm bằng bản 0.3.2. Tất cả chỉnh trong app, không qua Photoshop.</p>
 </section>
 
 <section class="band app" id="cach-dung">
@@ -105,7 +105,7 @@
   <dl class="rows">
     <div><dt>Stack tinh vân, thiên hà</dt><dd>Căn các tấm theo sao rồi lấy trung bình cho bớt nhiễu, gỡ nền sáng, cân màu theo sao. Không có flat thì app tự san nền.</dd></div>
     <div><dt>Mosaic</dt><dd>Chụp nhiều ô trời cạnh nhau, app stack từng ô, dò vị trí theo sao rồi nối thành một ảnh. Ảnh chụp nhiều đêm hoặc bằng nhiều máy cũng ghép được.</dd></div>
-    <div><dt>Dải Ngân Hà có tiền cảnh</dt><dd>Chụp nhiều tấm với máy đứng yên trên chân. AI tìm bầu trời và tô sẵn phần đất, chỗ nào lem thì sửa bằng cọ. Trời căn theo sao, đất ghép riêng nên cây và núi không nhoè. Model AI tải một lần 117 MB, chạy trên máy bạn, không tải thì tự tô.</dd></div>
+    <div><dt>Dải Ngân Hà có tiền cảnh</dt><dd>Chụp nhiều tấm với máy đứng yên trên chân. AI tìm bầu trời và tô sẵn phần đất, chỗ nào lem thì sửa bằng cọ. Trời căn theo sao, đất ghép riêng nên cây và núi không nhoè. Từ RAW thì màu trời cân theo sao, màu đất cân riêng, máy đã đổi kính lọc cũng dùng được. Model AI tải một lần 117 MB, chạy trên máy bạn, không tải thì tự tô.</dd></div>
     <div><dt>Panorama Dải Ngân Hà</dt><dd>Mỗi hướng một hay nhiều tấm đều được, một hàng hay nhiều hàng cũng được. Ghép xong vẫn đổi được kiểu chiếu, hướng nhìn và khung cắt.</dd></div>
     <div><dt>Star trails và timelapse</dt><dd>Chụp liên tục một chỗ, một bộ ảnh làm được cả hai. <a href="#anh">Xem bảy kiểu vệt</a> hoặc <a href="#timelapse">xem video</a>.</dd></div>
     <div><dt>Ảnh đơn</dt><dd>Mở FITS, TIFF đã stack ở phần mềm khác, hoặc một tấm RAW, rồi chỉnh luôn.</dd></div>
@@ -114,7 +114,7 @@
 
 <section class="band app">
   <div><h2>Kéo riêng từng phần của ảnh</h2>
-  <p class="lead">Ảnh tinh vân tách ra Ha, RGB, nền trời và sao. Dải Ngân Hà có thêm mặt đất, star trails có thanh riêng cho vệt. Với ảnh phong cảnh đêm, chưa kéo thanh nào thì màu và độ sáng đúng như máy ảnh đã chụp. Khử nhiễu và làm nét tính từ chính ảnh của bạn, không dùng AI vẽ thêm chi tiết.</p></div>
+  <p class="lead">Ảnh tinh vân tách ra Ha, RGB, nền trời và sao. Dải Ngân Hà có thêm mặt đất, star trails có thanh riêng cho vệt. Với ảnh phong cảnh đêm, chưa kéo thanh nào thì độ sáng đúng như máy ảnh đã chụp; pano, star trails và timelapse giữ cả màu. Khử nhiễu và làm nét tính từ chính ảnh của bạn, không dùng AI vẽ thêm chi tiết.</p></div>
   <a class="screen" href="/img/app-ngan-ha-d600-1840.webp"><img src="/img/app-ngan-ha-d600-1840.webp" srcset="/img/app-ngan-ha-d600-920.webp 920w, /img/app-ngan-ha-d600-1840.webp 1840w" sizes="(max-width:1360px) 90vw, 1240px" width="1840" height="951" loading="lazy" alt="Trang Hoàn thiện: ảnh Dải Ngân Hà ở giữa, bên phải là các vùng Ảnh, Ngân Hà, Ha, Nền, Sao, Đất và thanh trượt"></a>
   <dl class="tools">
     <div><dt>Tự động</dt><dd>Mỗi nhóm thanh có một nút: app đo ảnh rồi đặt sáng tối, cân trắng, nền trời. Ctrl+Z là trở lại.</dd></div>
@@ -129,11 +129,25 @@
   </dl>
 </section>
 
+<section class="band" id="ben-trong"><div class="split">
+  <div><h2>Phần nào app tự viết</h2>
+  <p class="note after">Tới bản 0.3.8, app nhờ Siril ghép ảnh, định vị và cân màu. Từ 0.3.9 các bước đó chạy bằng code của Astro Studio, thử lại trên ảnh Nikon D4, D600 và Dwarf 3 thì ra ngang bản cũ.</p></div>
+  <dl class="rows">
+    <div><dt>Ghép ảnh</dt><dd>App đo sao trong từng tấm rồi xếp chồng, có bù độ méo của ống kính góc rộng. Vệt máy bay, vệ tinh bị loại chung cho cả ba màu nên không để lại đốm đỏ hay lục. Tấm nét, ít nhiễu được tính nhiều hơn.</dd></div>
+    <div><dt>Dark, flat và giải màu</dt><dd>Trừ dark, chia flat, vá điểm nóng. Lưới Bayer giải màu theo thuật toán RCD, Fuji X&#8209;Trans có cách tính riêng. Mình chưa có file Fuji nào để thử, bạn có thì gửi giúp.</dd></div>
+    <div><dt>Định vị</dt><dd>Nhận ra vùng trời từ hình các ngôi sao, kể cả khi file không ghi toạ độ hay tiêu cự. Ảnh M31 chụp bằng Dwarf 3 khớp 1.805 sao Gaia, sai số 0,07 điểm ảnh.</dd></div>
+    <div><dt>Cân màu</dt><dd>So màu sao trong ảnh với sao Gaia. Máy có đường cong cảm biến và vùng trời có dữ liệu phổ thì tính theo phổ, còn lại tính theo nhiệt độ sao.</dd></div>
+    <div><dt>Gỡ nền, khử nhiễu, làm nét, tách sao</dt><dd>Tính từ chính ảnh của bạn, không dùng AI.</dd></div>
+    <div><dt>Dải Ngân Hà, pano, star trails, timelapse</dt><dd>Ghép trời và đất riêng, vẽ vùng dải theo ánh sáng thật, đặt từng tấm pano theo sao, bảy kiểu vệt, khử nhấp nháy.</dd></div>
+    <div><dt>Phần của người khác</dt><dd>File RAW đọc bằng LibRaw. RCD là thuật toán của Luis Sanz Rodríguez. Vị trí và màu sao lấy từ ESA Gaia. Danh mục sao rút gọn, danh mục thiên thể và đường cong cảm biến do nhóm <a href="https://siril.org">Siril</a> soạn. Tính toán có NumPy, SciPy, OpenCV, Astropy, Numba. Giao diện là Qt, video là FFmpeg. Danh sách đủ kèm giấy phép ở <a href="https://github.com/duychris/astro-studio/blob/main/THIRD_PARTY.md">GitHub</a>.</dd></div>
+  </dl>
+</div></section>
+
 <section class="band" id="cai-dat"><div class="split">
   <h2>Cần gì để cài</h2>
   <dl class="rows pair">
     <div><dt>Máy tính</dt><dd>Windows 10 (1809) trở lên, bản 64&#8209;bit</dd></div>
-    <div><dt>File cài</dt><dd>242 MB, có sẵn Siril, Python và FFmpeg, không cần quyền quản trị. <a href="/tai/SkyRadar-Astro-Studio-0.3.8-setup.exe">Tải bản 0.3.8</a></dd></div>
+    <div><dt>File cài</dt><dd>242 MB, có sẵn Python và FFmpeg, không cần quyền quản trị. <a href="/tai/SkyRadar-Astro-Studio-0.3.8-setup.exe">Tải bản 0.3.8</a></dd></div>
     <div><dt>Tải thêm một lần</dt><dd>Danh mục sao Gaia để định vị ảnh, 1,2 GB, tải ngay trong app</dd></div>
     <div><dt>Ảnh đầu vào</dt><dd>RAW từ máy ảnh (NEF, ARW, CR2, CR3, RAF, DNG), FITS, TIFF, Dwarf 3 và Seestar. Thư mục TIFF xuất từ Lightroom cũng stack được. Timelapse nhận cả JPG</dd></div>
     <div><dt>Chỗ trống khi chạy</dt><dd>Tuỳ bộ ảnh. 6 tấm RAW của Nikon D600 cần khoảng 3 GB, app ghi sẵn con số trước khi chạy</dd></div>
@@ -151,14 +165,14 @@
     <details><summary>Ảnh của tôi có bị đưa lên mạng không?</summary><p>Không. Mọi bước xử lý chạy trên máy của bạn. App chỉ cần mạng để tải danh mục sao Gaia, tải model AI tô vùng đất nếu bạn muốn dùng, và hỏi trang này xem có bản mới không. Lời hỏi không kèm thông tin nào về bạn, tắt được trong menu Trợ giúp.</p></details>
     <details><summary>Không có dark, flat, bias thì sao?</summary><p>Vẫn chạy được. App tự tìm điểm nóng và san nền. Có flat thì vết bụi trên cảm biến sạch hơn.</p></details>
     <details><summary>Chưa biết stack là gì có dùng được không?</summary><p>Được, app làm cho người mới. Chụp nhiều tấm giống nhau, bỏ chung một thư mục rồi chọn thư mục đó. Đã dùng PixInsight quen tay thì cứ dùng tiếp.</p></details>
-    <details><summary>Có cần cài Siril trước không?</summary><p>Không. Bộ cài mang sẵn Siril riêng và không đụng tới bản Siril bạn đang dùng.</p></details>
+    <details><summary>Có cần cài Siril trước không?</summary><p>Không. Từ bản 0.3.9 app không dùng Siril nữa. Máy bạn có sẵn Siril và danh mục sao Gaia của nó thì app đọc luôn danh mục đó, khỏi tải lại 1,2 GB.</p></details>
     <details><summary>Có bản cho Mac hoặc điện thoại không?</summary><p>Hiện chỉ có Windows.</p></details>
   </div>
 </div></section>
 </main>
 
 <footer class="band"><div>
-  <span>Astro Studio là một phần của SkyRadar, dùng <a href="https://siril.org">Siril</a> để ghép ảnh.</span>
+  <span>Astro Studio là một phần của SkyRadar.</span>
   <span><a href="https://skyradar.vn">Dự báo săn ảnh SkyRadar</a><a href="https://skyradar.vn/support">Hỗ trợ</a></span>
 </div></footer>
 </body>

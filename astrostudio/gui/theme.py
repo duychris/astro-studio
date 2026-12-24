@@ -42,6 +42,8 @@ QMainWindow, #stepRail, #pane {{ background: {C['bg.window']}; }}
 #panel, #logPanel {{ background: {C['bg.panel']}; }}
 #header {{ background: {C['bg.window']}; border-bottom: 1px solid {C['line']}; }}
 #title {{ font-size: 20px; font-weight: 600; }}
+#aboutHead {{ font-size: 15px; font-weight: 600; }}
+#headline2 {{ font-weight: 600; }}
 #headline {{ font-size: 13px; font-weight: 600; padding-top: 8px; }}
 #secondary {{ color: {C['label2']}; }}
 #caption {{ color: {C['label3']}; font-size: 11px; }}
