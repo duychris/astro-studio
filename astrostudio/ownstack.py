@@ -1,5 +1,5 @@
 """The app's own stack of frames that are aligned already, for the sky of new Milky Way projects (`own_stack` of stack_camera). Compiled
-by numba: without it, importing this module fails and Siril stacks as before.
+by numba, which the app cannot do without.
 
 Every frame is brought to the average level of ALL frames, not of the first one, so the colour of the sky is that of the whole set. A
 reading that does not belong (aircraft, satellite, hot point) is dropped from all three colours at once: dropped from one only, it leaves
@@ -15,15 +15,16 @@ import numpy as np
 from astropy.io import fits
 from scipy.optimize import least_squares
 
-# compiled once per computer (about 10 s), kept where the user may write: the app's own folder may be read-only
-os.environ.setdefault('NUMBA_CACHE_DIR', str(Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'AstroStudio' / 'numba'))
-from numba import njit  # noqa: E402
+from . import compiled  # noqa: F401 - sets the folder of numba's cache
+from numba import njit
 
 FM = {'reassoc', 'contract', 'arcp', 'nsz'}
 P, BLK, ROWS = 64, 48, 16                # points worked on at once; size of a tile of the sky map; rows read at once
 STRAY = .1                               # a frame's sky differing by more than this share of its level is a tree or a hill, not sky
 KAPPA, TURNS = 3.6, 3                   # a reading this many sigma off is dropped; looked at up to three times
-SHARP = 6.                               # how much sharper frames count for more
+SHARP = 6.                               # how much sharper frames count for more: a few wide frames over land, where the sky is bright
+DEEP = 3.                                # and in many frames of a dim object, where every frame is needed against the noise (4 = as Siril's
+                                         # wfwhm: same noise, same stars; 3: 5-8 % less noise, stars 2 % wider; 40 Dwarf frames of M42)
 
 
 def network(n, want):
@@ -282,6 +283,11 @@ def _some_stars(l):
 
 def _softness(l, q):
     """width of the typical star of one frame"""
+    return shape_of(l, q)[0]
+
+
+def shape_of(l, q):
+    """width (FWHM) of the typical star at q, and how round it is: 1 = round"""
     b = _boxes(l, q)
     b = b - np.median(b[:, OUT], 1)[:, None, None]
     f = b[:, IN].sum(1)
@@ -292,7 +298,8 @@ def _softness(l, q):
         x, y = GX - v[1], GY - v[2]
         return (v[0] * np.exp(-(v[3] * x ** 2 + v[4] * y ** 2 + 2 * v[5] * x * y)) + v[6] - b)[RING <= 6]
     g = least_squares(off, [1, 0, 0, .15, .15, 0, 0]).x
-    return 2 * np.sqrt(np.log(2)) / max(g[3] * g[4] - g[5] ** 2, 1e-6) ** .25
+    t, u = (g[3] + g[4]) / 2, np.hypot((g[3] - g[4]) / 2, g[5])
+    return 2 * np.sqrt(np.log(2)) / max(g[3] * g[4] - g[5] ** 2, 1e-6) ** .25, float(np.sqrt(max(t - u, 0) / max(t + u, 1e-9)))
 
 
 def _seen(l, q, f0):
@@ -306,7 +313,7 @@ def _seen(l, q, f0):
     return m, _softness(l, q[ok]) if ok.sum() >= 20 else np.nan
 
 
-def _facts(fr):
+def _facts(fr, sharp=SHARP):
     """offsets n x c, gains, softness, weights, how the sky of each frame differs from place to place. Gains (another ISO, thin cloud) are
     read off the stars, one for all colours; a spread within 5 % is left alone"""
     c, h, w = fr.shape
@@ -342,7 +349,7 @@ def _facts(fr):
     lev = np.median(bg[:, :, full], -1)
     off = lev.mean(0) - lev / gain[:, None]
     noise = np.maximum(noise / gain[:, None], 1e-6)
-    wt = 1 / (noise / noise.mean(0)).mean(1) ** 2 / soft ** SHARP
+    wt = 1 / (noise / noise.mean(0)).mean(1) ** 2 / soft ** sharp
     # against the middle frame, not the mean: a tree in some frames must not count as sky
     rel = bg / gain[:, None, None, None] + off[:, :, None, None]
     with warnings.catch_warnings():
@@ -353,13 +360,13 @@ def _facts(fr):
     return off, gain, soft, wt / wt.mean(), dev
 
 
-def stack(files, say=None):
+def stack(files, say=None, sharp=SHARP):
     """files: aligned 16-bit colour frames, 0 in every colour = outside the frame -> picture c x h x w in the numbers of the frames,
     share of the readings left out h x w, facts of the frames. say(per cent): how far it is"""
     fr = Frames(files)
     c, h, w = fr.shape
     n = fr.n
-    off, gain, soft, wt, dev = _facts(fr)
+    off, gain, soft, wt, dev = _facts(fr, sharp)
     ig, off, wt = (1 / gain).astype(np.float32), off.astype(np.float32), wt.astype(np.float32)
     net = network(n, {(n - 1) // 2, n // 2})
     out, lost = np.zeros((c, h, w), np.float32), np.zeros((h, w), np.float32)
@@ -376,14 +383,16 @@ def stack(files, say=None):
         done.append(y)
         if say and len(done) % 24 == 0:
             say(100 * len(done) * ROWS / h)
-    with ThreadPoolExecutor(max(1, (os.cpu_count() or 4) - 4)) as pool:
+    from .frames import free_memory
+    each = 4. * n * c * ROWS * w * 1.5                                      # one thread's rows of all frames, and what it works with
+    with ThreadPoolExecutor(int(np.clip(free_memory() / 3 / each, 1, max(1, (os.cpu_count() or 4) - 4)))) as pool:
         list(pool.map(strip, range(0, h, ROWS)))
     return out, lost, {'gain': gain, 'soft': soft, 'weight': wt}
 
 
-def stack_file(files, out, say=None):
-    """The stack as Siril writes it: 32-bit FITS, 1 = 65535. Written whole or not at all -> share left out, facts of the frames"""
-    a, lost, facts = stack(files, say)
+def stack_file(files, out, say=None, sharp=SHARP):
+    """The stack as a file: 32-bit FITS, 1 = 65535. Written whole or not at all -> share left out, facts of the frames"""
+    a, lost, facts = stack(files, say, sharp)
     hdr = fits.getheader(files[0])
     for k in ('BZERO', 'BSCALE'):
         hdr.remove(k, ignore_missing=True)

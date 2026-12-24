@@ -40,7 +40,7 @@ def wait(fn, sec=30):
 
 
 def bundle(folder, version):
-    for d in ('app/astrostudio', 'python/Lib', 'siril/bin'):
+    for d in ('app/astrostudio', 'python/Lib'):
         (folder / d).mkdir(parents=True)
     (folder / 'bundle.json').write_text(json.dumps({'version': version}), encoding='utf-8')
     (folder / 'app/astrostudio/version.txt').write_text(version, encoding='utf-8')

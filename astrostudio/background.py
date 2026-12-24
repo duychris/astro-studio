@@ -6,7 +6,7 @@ Runs on the linear image, stars included, before plate solving:
    and left out, a tile of margin around them too; repeated until the choice settles;
 3. a smooth surface is fitted on the sky tiles: a low-degree polynomial for the overall slope plus a wide
    Gaussian-weighted correction for shapes a polynomial cannot follow (corners, light domes);
-4. the surface is subtracted and each channel's mean sky level is added back, as GraXpert's subtraction does.
+4. the surface is subtracted and each channel's mean sky level is added back, so the picture stays as bright as it was.
 Holes left by a big object are filled from the sky around them. A few seconds on a 24 MP image."""
 import numpy as np
 import cv2
@@ -181,8 +181,45 @@ def fit(img, smoothing=0.5, degree=3, grid=64, protect=2.5, log=print, trace=Fal
     return full, keep
 
 
+def plane(img, degree=1, samples=20, tolerance=1., log=print):
+    """A plane (degree 1) or a low polynomial through the sky, for pictures that an object nearly fills: it cannot bend after the
+    object. samples: small boxes along the short side, their middle values stand for the sky; tolerance: how far above the others a box
+    may lie before it counts as an object. -> (surface, boxes used as sky), as fit()"""
+    C, H, W = img.shape
+    r = 12
+    gh = max(4, int(samples))
+    gw = max(4, int(round(gh * W / H)))
+    ys, xs = (np.linspace(r + 1, n - r - 2, g).round().astype(int) for n, g in ((H, gh), (W, gw)))
+    sky = np.array([[np.median(img[:, y - r:y + r + 1, x - r:x + r + 1].reshape(C, -1), 1) for x in xs] for y in ys])
+    u, v = np.meshgrid((xs - W / 2) / (W / 2), (ys - H / 2) / (H / 2))
+    terms = lambda u, v, deg: np.stack([u ** i * v ** j for i in range(deg + 1) for j in range(deg + 1 - i)], -1)  # noqa: E731
+    lum, has = sky.mean(-1), (sky > 0).all(-1)
+    A = terms(u, v, 1)
+    keep = has & (lum <= np.median(lum[has]))
+    for _ in range(8):                                       # boxes above the sloping sky hold an object
+        d = lum - A @ np.linalg.lstsq(A[keep], lum[keep], rcond=None)[0]
+        m = np.median(d[has])
+        s = np.median(np.abs(d[has] - m)) + 1e-12
+        new = has & (d < m + s * np.exp(tolerance))
+        if new.sum() < 12 or (new == keep).all():
+            break
+        keep = new
+    A = terms(u, v, degree)
+    coef = np.linalg.lstsq(A[keep], sky[keep], rcond=None)[0]
+    y, x = (np.arange(H) - H / 2) / (H / 2), (np.arange(W) - W / 2) / (W / 2)
+    out = np.empty(img.shape, np.float32)
+    names = [(i, j) for i in range(degree + 1) for j in range(degree + 1 - i)]
+    for c in range(C):
+        M = np.zeros((degree + 1, degree + 1))
+        for (i, j), k in zip(names, coef[:, c]):
+            M[j, i] = k
+        out[c] = np.vander(y, degree + 1, increasing=True) @ M @ np.vander(x, degree + 1, increasing=True).T
+    log(f'   subsky: {100 * keep.mean():.0f} % of {gh}x{gw} boxes used as sky, surface range {np.ptp(out.mean(0)):.2e}')
+    return out, keep
+
+
 def remove(img, surface):
-    """Subtract the surface, keeping each channel's mean sky level (GraXpert's 'subtraction')."""
+    """Subtract the surface, keeping each channel's mean sky level."""
     out = img - surface + surface.mean(axis=(1, 2), keepdims=True)
     hi = 1.0 if float(np.nanmax(img)) <= 1.0 + 1e-6 else None
     return np.clip(out, 0, hi).astype(np.float32)

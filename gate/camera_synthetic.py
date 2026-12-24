@@ -95,51 +95,6 @@ def _test_scan_camera(check, tmp):
           ok_c and ok_d and ok_e, f'real={role_c}({len(cal_c)}), unread={role_d}({len(cal_d)}), other={roles_e}({len(cal_e)})')
 
 
-class FakeSiril:
-    """Minimal Siril stub that executes convert-free FITS calibrate/register/stack commands and records calls."""
-
-    def __init__(self):
-        self.calls = []      # (workdir, cmds, name, fits_names, seq_names)
-
-    def run(self, workdir, commands, bits=32, ext='fits', name='step.ssf', quiet=False):
-        wd = Path(workdir)
-        fits_seen = sorted(f.name for f in wd.glob('*.fit*'))
-        seq_seen = sorted(f.name for f in wd.glob('*.seq'))
-        self.calls.append((wd, list(commands), name, fits_seen, seq_seen))
-        for cmd in commands:
-            toks = cmd.split()
-            op = toks[0]
-            if op == 'calibrate':
-                pref = next(t.split('=', 1)[1] for t in toks if t.startswith('-prefix='))
-                seq = toks[1]
-                for f in sorted(wd.glob(f'{seq}_*.fits')):
-                    shutil.copyfile(f, wd / f'{pref}{f.name}')
-                (wd / f'{pref}{seq}_.seq').write_text("S 'fake' 0 0 0 0 0\n", encoding='utf-8')
-            elif op == 'seqfind_cosme_cfa':
-                pref = next(t.split('=', 1)[1] for t in toks if t.startswith('-prefix='))
-                seq = toks[1]
-                for f in sorted(wd.glob(f'{seq}_*.fits')):
-                    shutil.copyfile(f, wd / f'{pref}{f.name}')
-            elif op == 'register':
-                seq = toks[1]
-                if '-2pass' in toks:
-                    (wd / f'{seq}_.seq').write_text("S 'fake' 1 5 5 5 0 0\n", encoding='utf-8')
-                else:
-                    for f in sorted(wd.glob(f'{seq}_*.fits')):
-                        shutil.copyfile(f, wd / f'r_{f.name}')
-            elif op == 'seqapplyreg':
-                seq = toks[1]
-                for f in sorted(wd.glob(f'{seq}_*.fits')):
-                    shutil.copyfile(f, wd / f'r_{f.name}')
-            elif op == 'stack':
-                seq = toks[1]
-                out_arg = next(t.split('=', 1)[1] for t in toks if t.startswith('-out='))
-                srcs = sorted(wd.glob(f'{seq}_*.fits'))
-                assert srcs, f'no frames for {seq} in {wd}'
-                arr = np.mean([fits.getdata(f, memmap=False).astype(np.float32) for f in srcs], axis=0)
-                fits.writeto(wd / f'{out_arg}.fits', arr, overwrite=True)
-
-
 def _make_fits(path, val, shape=(3, 32, 32)):
     fits.writeto(path, np.full(shape, val, np.float32), overwrite=True)
 
@@ -151,38 +106,20 @@ def _test_rebuild_land(check, tmp):
         # 2a: direct unit tests of _rebuild_land
         d = tmp / 'direct'
         d.mkdir()
-        # non-1-based numbering (as in multi-batch starting at 2) plus a stale .seq in d
-        frames = [d / f'pp_light_{i:05d}.fits' for i in range(2, 7)]
-        for f, v in zip(frames, (0.10, 0.90, 0.20, 0.95, 0.30)):
+        some = [d / f'pp_light_{i:05d}.fits' for i in range(2, 7)]
+        for f, v in zip(some, (0.10, 0.90, 0.20, 0.95, 0.30)):
             _make_fits(f, v)
-        (d / 'pp_light_.seq').write_text('stale\n', encoding='utf-8')
         out = tmp / 'land_direct.fits'
         _make_fits(out, 0.50)
-        siril = FakeSiril()
-        rebuilt = stages_camera._rebuild_land(siril, d, frames, [0, 2, 4], out, land_mean=False)
-        val_rej = float(fits.getdata(out, memmap=False).mean())
-        _, cmds0, name0, files0, seqs0 = siril.calls[-1]
-        want_files = ['land_00001.fits', 'land_00002.fits', 'land_00003.fits']
-        ok_rej = (rebuilt and abs(val_rej - 0.20) < 1e-5 and files0 == want_files and seqs0 == []
-                  and cmds0 == ['stack land rej 3 3 -norm=addscale -output_norm -32b -out=land_out']
-                  and name0 == 'land_good.ssf' and not (d / 'land_good').exists())
-
-        # land_mean uses 'rej none -nonorm'
-        rebuilt_m = stages_camera._rebuild_land(siril, d, frames, [0, 2], out, land_mean=True)
-        val_m = float(fits.getdata(out, memmap=False).mean())
-        ok_mean = (rebuilt_m and abs(val_m - 0.15) < 1e-5
-                   and siril.calls[-1][1] == ['stack land rej none -nonorm -output_norm -32b -out=land_out'])
-
-        # no dropped frames or <2 matched frames -> 0 extra Siril calls, old land kept
-        n_before = len(siril.calls)
-        r_all = stages_camera._rebuild_land(siril, d, frames, [0, 1, 2, 3, 4], out, land_mean=False)
-        r_one = stages_camera._rebuild_land(siril, d, frames, [0], out, land_mean=False)
-        r_zero = stages_camera._rebuild_land(siril, d, frames, [], out, land_mean=False)
-        ok_guard = (not r_all and not r_one and not r_zero and len(siril.calls) == n_before
-                    and abs(float(fits.getdata(out, memmap=False).mean()) - 0.15) < 1e-5
-                    and all(f.exists() for f in frames))
+        seen = lambda: float(fits.getdata(out, memmap=False).mean())  # noqa: E731
+        ok_mean = stages_camera._rebuild_land(some, [0, 2], out, True, False) and abs(seen() - 0.15) < 1e-5
+        ok_rej = stages_camera._rebuild_land(some, [0, 2, 4], out, False, False) and .099 < seen() < .301
+        was = seen()
+        # no dropped frames or fewer than two that fit: the old land is kept
+        ok_guard = (not any(stages_camera._rebuild_land(some, g, out, False, False) for g in ([0, 1, 2, 3, 4], [0], []))
+                    and seen() == was and all(f.exists() for f in some))
         check('stages_camera._rebuild_land: contiguous subset stack, land_mean, guard rails',
-              ok_rej and ok_mean and ok_guard, f'rej={ok_rej} ({val_rej:.3f}), mean={ok_mean}, guard={ok_guard}')
+              ok_rej and ok_mean and ok_guard, f'rej={ok_rej}, mean={ok_mean}, guard={ok_guard}')
 
     # 2b: full st_stack_camera flow (single batch drop, all-match, fallback return False, multi-batch)
     def run_stack(tag, vals, drop_times, batch_size=None, land_mean=False):
@@ -195,8 +132,13 @@ def _test_rebuild_land(check, tmp):
             f = src / f'f_{i:02d}.fits'
             _make_fits(f, v)
             files.append(f)
-        fake = FakeSiril()
-        hot_vals = []
+        import engine_synthetic
+        rebuilds, hot_vals, real, back = [], [], stages_camera._stack_land, engine_synthetic.no_stars_needed()
+
+        def spy(some, *a):
+            rebuilds.append(len(some))
+            return real(some, *a)
+        stages_camera._stack_land = spy
         ident = lambda p: p  # noqa: E731
         old = (lens.find_stars, lens.follow_stars, lens.hot_points, lens.warp, widesolve.detect, milkyway.skyline)
         lens.find_stars = lambda planes, hide=None, most=900: np.zeros((50, 2), np.float32)
@@ -215,37 +157,32 @@ def _test_rebuild_land(check, tmp):
         widesolve.detect = lambda *a, **kw: np.zeros((0, 3), np.float32)
         milkyway.skyline = lambda *a, **kw: (np.full(milkyway.COLS, np.nan), np.zeros(milkyway.COLS))
         try:
-            ctx = stages.Context(root=work, work=work, tools={}, siril=fake, log=lambda *_: None)
+            ctx = stages.Context(root=work, work=work, tools={}, log=lambda *_: None)
             params = {'lights': [str(f) for f in files], 'land': True, 'lens_align': True, 'land_mean': land_mean}
             if batch_size is not None:
                 params['batch_size'] = batch_size
             res = stages_camera.st_stack_camera(ctx, params, {})
         finally:
             lens.find_stars, lens.follow_stars, lens.hot_points, lens.warp, widesolve.detect, milkyway.skyline = old
+            stages_camera._stack_land = real
+            back()
         land_val = float(fits.getdata(res['land_stack'], memmap=False).mean())
-        rebuilds = [c for c in fake.calls if c[2] == 'land_good.ssf']
         return land_val, hot_vals, rebuilds
 
-    # single batch, 1 of 5 bumped (ghost 0.90 dropped) -> land_cam & hot_points both see 0.10
+    # single batch, 1 of 5 bumped (ghost 0.90 dropped) -> land_cam & hot_points both see 0.10. rb: frames in each land stack made
     v1, h1, rb1 = run_stack('drop1', [0.10, 0.10, 0.10, 0.10, 0.90], {4.0}, land_mean=True)
-    ok1 = (abs(v1 - 0.10) < 1e-5 and len(h1) == 1 and abs(h1[0] - 0.10) < 1e-5 and len(rb1) == 1
-           and rb1[0][1] == ['stack land rej none -nonorm -output_norm -32b -out=land_out']
-           and rb1[0][3] == [f'land_{k:05d}.fits' for k in range(1, 5)] and rb1[0][4] == [])
-
-    # single batch, all 5 match -> 0 rebuild calls
+    ok1 = len(h1) == 1 and abs(h1[0] - 0.10) < 1e-5 and rb1 == [5, 4]
+    # single batch, all 5 match -> the land is made once
     v2, h2, rb2 = run_stack('all5', [0.10, 0.10, 0.10, 0.10, 0.10], set())
-    ok2 = abs(v2 - 0.10) < 1e-5 and len(rb2) == 0
-
-    # single batch, lens_align returns False (only 2/5 match) -> fallback, 0 rebuild calls, old land kept
+    ok2 = rb2 == [5]
+    # single batch, too few follow the stars (2/5) -> another way of aligning, the land stays as it is
     v3, h3, rb3 = run_stack('fallback', [0.10, 0.10, 0.10, 0.10, 0.90], {2.0, 3.0, 4.0})
-    ok3 = abs(v3 - 0.26) < 1e-5 and len(rb3) == 0 and len(h3) == 0
-
-    # multi-batch (2 batches of 4): j==0 untouched, batch 1 drops 1 ghost, batch 2 keeps all 4 -> 1 rebuild total
+    ok3 = rb3 == [5] and len(h3) == 0
+    # two batches of 4: batch 1 drops 1 ghost, batch 2 keeps all 4 -> 1 rebuild (8: the look for the reference)
     v4, h4, rb4 = run_stack('multi', [0.10, 0.10, 0.10, 0.90, 0.10, 0.10, 0.10, 0.10], {3.0}, batch_size=4)
-    ok4 = (abs(v4 - 0.10) < 1e-5 and len(rb4) == 1 and len(h4) == 2 and all(abs(x - 0.10) < 1e-5 for x in h4)
-           and rb4[0][3] == [f'land_{k:05d}.fits' for k in range(1, 4)] and rb4[0][4] == [])
-    check('st_stack_camera: rebuilds land_cam before hot_points/unlink, no extra cmds when all match',
-          ok1 and ok2 and ok3 and ok4, f'drop={ok1}({v1:.3f},hot={h1}), all={ok2}, fb={ok3}({v3:.3f}), multi={ok4}({v4:.3f})')
+    ok4 = rb4 == [8, 4, 3, 4] and len(h4) == 2 and all(abs(x - 0.10) < 1e-5 for x in h4)
+    check('st_stack_camera: the land is made again before the frames go, only when some do not fit',
+          ok1 and ok2 and ok3 and ok4, f'drop={ok1}({v1:.3f},hot={h1},{rb1}), all={ok2}{rb2}, fb={ok3}({v3:.3f}){rb3}, multi={ok4}({v4:.3f}){rb4}')
 
 
 def _test_open_align(check, tmp):

@@ -250,7 +250,7 @@ try:
 
     exp_work = p_e.root / 'cache' / '02_export'
     exp_work.mkdir(parents=True, exist_ok=True)
-    ctx_e = stages.Context(root=p_e.root, work=exp_work, tools={}, siril=None, log=lambda *_: None)
+    ctx_e = stages.Context(root=p_e.root, work=exp_work, tools={}, log=lambda *_: None)
     res_def = stages.st_export(ctx_e, {'name': 'final', 'quality': 95}, {'image': str(fin_tif)})
     out_paths = [Path(x) for x in res_def['outputs']]
     exact = (len(out_paths) == 3

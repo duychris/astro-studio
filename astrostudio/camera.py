@@ -1,6 +1,6 @@
 """Camera (DSLR / mirrorless) helpers: read RAW EXIF without extra libraries, sort frames into
 lights / darks / flats / bias, camera tables (pixel size, black level, SPCC sensor) and an offline
-object-name lookup from Siril's own catalogues."""
+object-name lookup (data/catalogue)."""
 import contextlib
 import csv
 import os
@@ -236,7 +236,7 @@ PIXEL_UM = {
     'Sony ILCE-6400': 3.9, 'Sony ILCE-6600': 3.9, 'Fujifilm X-T3': 3.76, 'Fujifilm X-T4': 3.76, 'Fujifilm X-T30': 3.76,
     'Fujifilm X-T5': 3.04, 'Fujifilm X-H2': 3.04, 'Fujifilm X-S10': 3.76,
 }
-# sensors in Siril's SPCC database (exact names) or the chip the camera is known to use
+# sensors in the SPCC database (exact names) or the chip the camera is known to use
 SPCC_SENSOR = {'Sony ILCE-7M3': 'Sony IMX410', 'Sony ILCE-7C': 'Sony IMX410', 'Nikon Z 6': 'Sony IMX410',
                'Nikon Z 6_2': 'Sony IMX410', 'Sony ILCE-7RM4': 'Sony IMX455', 'Sony ILCE-7RM4A': 'Sony IMX455',
                'Sony ILCE-7RM5': 'Sony IMX455'}
@@ -244,7 +244,7 @@ SPCC_DSLR = ['Canon EOS 1D Mark III', 'Canon EOS 20D', 'Canon EOS 300D', 'Canon 
              'Canon EOS 50D', 'Canon EOS 600D', 'Canon EOS 60D', 'Nikon D200', 'Nikon D3', 'Nikon D300s', 'Nikon D3X',
              'Nikon D40', 'Nikon D50', 'Nikon D500', 'Nikon D5100', 'Nikon D700', 'Nikon D7200', 'Nikon D750',
              'Nikon D80', 'Nikon D90']
-# raw black level as Siril reads it (not subtracted by Siril); only used to calibrate flats when no bias exists
+# raw black level (raw.py does not take it off); only used to calibrate flats when no bias exists
 BLACK = {'canon': 2048, 'sony': 512, 'fujifilm': 1024, 'olympus': 256, 'panasonic': 128, 'pentax': 512}
 NIKON_BLACK600 = ('D750', 'D780', 'D810', 'D850', 'D500', 'D7500', 'D5600', 'Z ')
 
@@ -266,7 +266,7 @@ def orientation(files):
 
 
 def upright_fits(path, orient, log=lambda *_: None):
-    """Turn a FITS written by Siril so that it stands as the camera held it (once: the header remembers)."""
+    """Turn a FITS made of a RAW file so that it stands as the camera held it (once: the header remembers)."""
     import numpy as np
     from astropy.io import fits
     if orient not in (3, 6, 8):
@@ -327,67 +327,43 @@ def raw_black(path):
     return black_level(read_exif(path).get('camera'))
 
 
-def colour_matrix(path, siril):
-    """3 x 3 matrix from this camera's colours (white balanced) to sRGB, from the libraw that comes with Siril: it knows
-    nearly every camera. A sensor's own colours are mixed and look pale without it. siril: path of siril-cli.
-    path: a RAW file, or the folder it is in. None when it is no RAW, the camera is unknown or there is no libraw."""
-    return _raw_colour(path, siril)[0]
+def colour_matrix(path):
+    """3 x 3 matrix from this camera's colours (white balanced) to sRGB, from LibRaw (raw.py): it knows nearly every camera.
+    A sensor's own colours are mixed and look pale without it. path: a RAW file, or the folder it is in. None when it is no RAW,
+    or the camera is unknown."""
+    return _raw_colour(path)[0]
 
 
-def shot_balance(path, siril):
+def shot_balance(path):
     """The white balance the camera wrote into this RAW file: gains (R, G, B), the smallest is 1; None when there is none"""
-    return _raw_colour(path, siril)[1]
+    return _raw_colour(path)[1]
 
 
-def white_level(path, siril):
-    """The reading of a burnt pixel of this camera, black level included, as libraw knows it; None when it does not"""
-    return _raw_colour(path, siril)[2]
+def white_level(path):
+    """The reading of a burnt pixel of this camera, black level included, as LibRaw knows it; None when it does not"""
+    return _raw_colour(path)[2]
 
 
-def daylight(path, siril):
-    """The white balance for daylight that libraw has for this model as it left the factory: gains (R, G, B), green is 1; or None"""
-    return _raw_colour(path, siril)[3]
+def daylight(path):
+    """The white balance for daylight that LibRaw has for this model as it left the factory: gains (R, G, B), green is 1; or None"""
+    return _raw_colour(path)[3]
 
 
-def _raw_colour(path, siril):
+def _raw_colour(path):
     """-> matrix or None, white balance as shot or None, the reading of a burnt pixel or None, daylight balance or None"""
-    import ctypes as C
-
     import numpy as np
+
+    from . import raw
     path = Path(path)
     if path.is_dir():
         path = next((f for f in sorted(path.iterdir()) if f.suffix.lower() in RAW_EXT), path)
     if path.suffix.lower() not in RAW_EXT:
         return None, None, None, None
     try:
-        folder = Path(siril).resolve().parent
-        dll = sorted(folder.glob('libraw*.dll')) + sorted(folder.glob('libraw*.so*')) + sorted(folder.glob('libraw*.dylib'))
-        with os.add_dll_directory(str(folder)) if hasattr(os, 'add_dll_directory') else contextlib.nullcontext():
-            lib = C.CDLL(str(dll[0]))
-        lib.libraw_init.restype, lib.libraw_init.argtypes = C.c_void_p, [C.c_uint]
-        lib.libraw_open_buffer.argtypes = [C.c_void_p, C.c_char_p, C.c_size_t]
-        lib.libraw_close.argtypes = [C.c_void_p]
-        lib.libraw_get_rgb_cam.restype, lib.libraw_get_rgb_cam.argtypes = C.c_float, [C.c_void_p, C.c_int, C.c_int]
-        lib.libraw_get_cam_mul.restype, lib.libraw_get_cam_mul.argtypes = C.c_float, [C.c_void_p, C.c_int]
-        data = path.read_bytes()
-        h = lib.libraw_init(0)
-        try:
-            if lib.libraw_open_buffer(h, data, len(data)):
-                return None, None, None, None
-            m = np.array([[lib.libraw_get_rgb_cam(h, i, j) for j in range(3)] for i in range(3)], np.float32)
-            wb = np.array([lib.libraw_get_cam_mul(h, i) for i in range(3)], np.float32)
-            white, sun = 0, np.zeros(3, np.float32)
-            if hasattr(lib, 'libraw_get_pre_mul'):
-                lib.libraw_get_pre_mul.restype, lib.libraw_get_pre_mul.argtypes = C.c_float, [C.c_void_p, C.c_int]
-                sun = np.array([lib.libraw_get_pre_mul(h, i) for i in range(3)], np.float32)
-            if hasattr(lib, 'libraw_get_color_maximum'):
-                lib.libraw_get_color_maximum.restype, lib.libraw_get_color_maximum.argtypes = C.c_int, [C.c_void_p]
-                white = lib.libraw_get_color_maximum(h)
-        finally:
-            lib.libraw_close(h)
-    except (OSError, IndexError, AttributeError, TypeError):
+        m, wb, white, sun = raw.facts(path)
+    except (OSError, ValueError, AttributeError):
         return None, None, None, None
-    # each row adds up to 1 (white stays white); the identity means that libraw does not know this camera
+    # each row adds up to 1 (white stays white); the identity means that LibRaw does not know this camera
     good = np.isfinite(m).all() and np.abs(m.sum(1) - 1).max() < 0.02 and 0.1 < np.abs(m - np.eye(3)).max() < 3
     fair = np.isfinite(wb).all() and wb.min() > 0 and wb.max() < 12 * wb.min()
     return m if good else None, wb / wb.min() if fair else None, white if white > 1000 else None, \
@@ -479,14 +455,8 @@ def _catalog():
     if _CAT is not None:
         return _CAT
     _CAT = {}
-    base = None
     from . import tools
-    for c in (s / 'catalogue' for s in tools.siril_share()):
-        if c.is_dir():
-            base = c
-            break
-    if not base:
-        return _CAT
+    base = tools.DATA / 'catalogue'
     for name in ('messier', 'ngc', 'ic', 'sh2', 'ldn'):
         f = base / f'{name}.csv'
         if not f.exists():

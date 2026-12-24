@@ -77,9 +77,9 @@ def main(argv=None):
     n.add_argument('--filter')
     n.add_argument('--flatten', action=argparse.BooleanOptionalAction, default=None,
                    help='curved sky removal after star removal (default: on for --camera without --flats)')
-    n.add_argument('--bge', default='subsky', choices=['subsky', 'astro', 'graxpert'],
-                   help="gradient removal: subsky (Siril polynomial), astro (Astro Studio's own: finds the object, "
-                        "removes curved gradients and vignetting), graxpert (AI, needs GraXpert)")
+    n.add_argument('--bge', default='subsky', choices=['subsky', 'astro'],
+                   help="gradient removal: subsky (polynomial), astro (Astro Studio's own: finds the object, "
+                        "removes curved gradients and vignetting)")
     n.add_argument('--preset', default=presets.DEFAULT, choices=sorted(presets.FINISH) + ['milkyway'],
                    help='with --camera: milkyway = the Milky Way above a landscape (one picture, not a pano)')
     n.add_argument('--force', action='store_true')
@@ -159,7 +159,7 @@ def main(argv=None):
     p = Project(a.dir)
     if a.cmd == 'run':
         from .winjob import kill_children_with_me
-        kill_children_with_me()          # Stop / crash / closed window also ends Siril
+        kill_children_with_me()          # Stop / crash / closed window also ends its helpers
         return 0 if p.run(a.start, a.until, a.force) else 1
     if a.cmd == 'status':
         for sid, s, sec, err in p.status():

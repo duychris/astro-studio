@@ -1,7 +1,7 @@
 """'pano': camera RAW frames of a fixed-tripod Milky Way panorama -> one linear picture and its sky mask.
 
-Siril debayers the frames a few at a time (full-size 16-bit FITS are ~270 MB each, so disk use stays bounded); each is
-scaled to the output resolution and kept as a small temporary file until the pano is built."""
+The frames are opened a few at a time; each is scaled to the output resolution and kept as a small temporary file until the
+pano is built."""
 import json
 import os
 import shutil
@@ -15,9 +15,10 @@ import numpy as np
 from astropy.io import fits
 
 from . import camera, colour, mwlayers, nightscape, pano, panophotos, panosolve, panoview
+from .frames import colour_frames
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .panosolve import Frame, Grid, deg, rad
-from .stages import _link_or_copy, _need, stage
+from .stages import _need, stage
 from .stages_camera import _files
 from .widesolve import detect, detect_trails
 
@@ -50,10 +51,7 @@ def _prepare(ctx, files, exif, black, res, pct):
     focal = next((float(e['focal']) for e in exif if e.get('focal')), None)
     frames, hot, size, top = [], None, None, 0.0
     def _proc(item, expected):
-        idx, f, src = item
-        a = load_fits_rgb(src)
-        a *= 65535.0
-        src.unlink()
+        idx, f, a = item
         sz = (a.shape[1], a.shape[0])
         if expected is not None and sz != expected:
             raise RuntimeError(f'{f.name} khác cỡ ảnh với các tấm còn lại')
@@ -95,18 +93,9 @@ def _prepare(ctx, files, exif, black, res, pct):
             frames.append(fr)
             pct(45 * len(frames) / len(files), f'đọc RAW {len(frames)}/{len(files)}')
 
+    opened = colour_frames(files, BATCH)
     for i in range(0, len(files), BATCH):
-        part = files[i:i + BATCH]
-        b = d / 'b'
-        shutil.rmtree(b, ignore_errors=True)
-        b.mkdir()
-        for k, f in enumerate(part, 1):
-            _link_or_copy(f, b / f'raw_{k:05d}{f.suffix.lower()}')
-        ctx.siril.run(b, ['convert f -debayer -out=.'], bits=16, name='convert.ssf', quiet=True)
-        out = sorted(b.glob('f_*.fits'))
-        if len(out) != len(part):
-            raise RuntimeError(f'Siril chỉ đọc được {len(out)}/{len(part)} file RAW')
-        items = [(i + k, f, src) for k, (f, src) in enumerate(zip(part, out))]
+        items = [(i + k, f, a) for k, (f, a) in enumerate(zip(files[i:i + BATCH], opened))]
         n_workers = max(1, min(4, os.cpu_count() or 1, len(items)))
         expected = size
         if n_workers > 1:
@@ -114,7 +103,7 @@ def _prepare(ctx, files, exif, black, res, pct):
                 _apply(pool.map(lambda it: _proc(it, expected), items))
         else:
             _apply(_proc(it, expected) for it in items)
-        shutil.rmtree(b, ignore_errors=True)
+        del items
     hot = hot.astype(np.float32)
     hot[hot < max(30.0, 6 * float(np.percentile(hot[::5, ::5], 99)))] = 0
     ctx.log(f'   {int((hot.max(2) > 0).sum())} điểm nóng của cảm biến được xoá')
@@ -301,10 +290,10 @@ def st_pano_align(ctx, p, art):
     a = _aligned(ctx, p, pct, whole=True)
     own = bool(p.get('as_shot'))                                       # new projects (AGENTS.md 0.1): the maker's colours, nothing of our own
     if own:
-        real, gains, m = colour.developer(str(_files(p['lights'])[0]), {'camera': a.cam}, ctx.siril.exe, float(a.sat), ctx.log)
+        real, gains, m = colour.developer(str(_files(p['lights'])[0]), {'camera': a.cam}, float(a.sat), ctx.log)
         a.rgb_cam = None
     else:
-        a.rgb_cam = colour.find(str(_files(p['lights'])[0]), {'camera': a.cam}, ctx.siril.exe, ctx.log)
+        a.rgb_cam = colour.find(str(_files(p['lights'])[0]), {'camera': a.cam}, ctx.log)
     keep = ctx.work / 'frames'
     shutil.rmtree(keep, ignore_errors=True)
     (ctx.work / 'tmp').rename(keep)

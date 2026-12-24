@@ -2,12 +2,11 @@
 WINDOW: text in gui/*.py, looked up as written. ENGINE: what the engine writes to the log, errors and progress."""
 
 WINDOW = {
+    'Kiểm tra công cụ (danh mục sao, FFmpeg…)': 'Check tools (star catalogs, FFmpeg…)',
+    'Đa thức': 'Polynomial',
     'vd. M42, Andromeda, NGC 7000': 'e.g. M42, Andromeda, NGC 7000',
-    'Script GraXpert (dự án cũ)': 'GraXpert script (older projects)',
     'Danh mục sao Gaia (định vị, PCC)': 'Gaia star catalog (plate solving, PCC)',
     'Phổ sao Gaia (SPCC)': 'Gaia star spectra (SPCC)',
-    'GraXpert (dự án cũ)': 'GraXpert (older projects)',
-    'Thư mục script của Siril': 'Siril script folder',
     'Chạy': 'Run',
     'Dự án': 'Project',
     'Hoàn thiện': 'Finish',
@@ -290,7 +289,6 @@ WINDOW = {
     '&Chạy': '&Run',
     'Lưu và xuất': 'Save and export',
     'Trợ &giúp': '&Help',
-    'Kiểm tra công cụ (Siril, danh mục sao…)': 'Check tools (Siril, star catalogs…)',
     'Khử nhiễu và làm nét': 'Denoise and sharpen',
     'Mỗi bước mất khoảng một phút với ảnh 24 MP. Tắt bước nào thì app bỏ qua bước đó và chạy lại các bước sau.':
         'Each step takes about a minute for a 24 MP image. Switch one off and the app skips it and runs the later steps again.',
@@ -495,7 +493,6 @@ WINDOW = {
     'Ảnh giữa là phần nền sáng (ô nhiễm ánh sáng, gradient) đã được gỡ. Nếu thấy hình tinh vân hay thiên hà trong đó thì là đã gỡ quá tay: tăng độ mượt, giảm bậc hoặc đổi cách gỡ.':
         'The center image is the sky glow (light pollution, gradient) that was removed. If you can see the shape of the nebula or galaxy in it, too much was removed: raise the smoothness, lower the degree or change the method.',
     'Cách gỡ nền:': 'Method:',
-    'Đa thức (Siril subsky)': 'Polynomial (Siril subsky)',
     'Tự động (Astro Studio)': 'Automatic (Astro Studio)',
     'Bậc đa thức:': 'Polynomial degree:',
     'Độ mượt:': 'Smoothness:',
@@ -737,7 +734,6 @@ WINDOW = {
     'Chưa chạy bước gỡ nền': 'The gradient step has not run yet',
     'Phần nền đã gỡ: màu càng vàng là nền càng sáng (đã phóng đại)':
         'Removed background: more yellow means brighter (exaggerated)',
-    'AI (GraXpert, dự án cũ)': 'AI (GraXpert, older projects)',
     'Tâm ảnh RA {p0:.3f}°, Dec {p1:.3f}°': 'Image center RA {p0:.3f}°, Dec {p1:.3f}°',
     'Cảm biến {p0}, bộ lọc {p1}': 'Sensor {p0}, filter {p1}',
     '! không định vị được, đã bỏ qua': '! could not be located, skipped',
@@ -753,8 +749,6 @@ WINDOW = {
         'Finds the nebula or galaxy by itself, then removes city light and vignetting around it, curved backgrounds included. Takes a few seconds and needs no other tools. If a nebula nearly fills the frame, raise the smoothness.',
     'Một mặt phẳng hoặc đa thức bậc thấp: an toàn khi vật thể phủ gần kín khung, nhưng không gỡ được tối góc hay nền cong.':
         'A flat plane or a low-degree polynomial: safe when the object nearly fills the frame, but it cannot remove vignetting or a curved background.',
-    'Dự án này đang dùng GraXpert. Chọn cách khác thì không cần GraXpert nữa.':
-        'This project uses GraXpert. Choose another method and GraXpert is no longer needed.',
     'Dự án này không có bước hoàn thiện': 'This project has no finish step',
     ' Ảnh đã xuất vẫn còn.': ' Exported images are still there.',
     'Tệp trung gian của {p0} bước không còn trong thư mục dự án.{kept} Bấm "Chạy tất cả" để tạo lại':
@@ -816,8 +810,6 @@ WINDOW = {
     '{p0} giờ {p1} phút': '{p0} h {p1} min',
     'không đọc được một tệp ảnh (có thể tải dở). ': 'an image file could not be read (the download may be incomplete). ',
     'thiếu tệp. ': 'a file is missing. ',
-    'Siril báo: ': 'Siril reports: ',
-    'không rõ nguyên nhân, xem Nhật ký': 'unknown cause, see the Log',
     'App gặp lỗi ở thao tác vừa rồi ({p0}: {e}). Chi tiết nằm trong Nhật ký.':
         'The app hit an error in the last action ({p0}: {e}). Details are in the Log.',
     'App chưa có danh mục sao Gaia. Cần nó để định vị ảnh, cân màu chuẩn theo sao, ghép pano, mosaic và ảnh từ nhiều máy. Chưa tải thì ảnh thường vẫn chạy được, app cân màu theo các sao trong ảnh.':
@@ -1522,6 +1514,31 @@ WINDOW = {
 
 
 ENGINE = {
+    'không có ảnh nào để ghép': 'there are no images to stack',
+    'ảnh quá ít sao để canh các tấm với nhau': 'too few stars to align the images with each other',
+    '   app ghép {p0} ảnh; bỏ {p1:.1f} % số đo lạc; ảnh mờ nhất có sao to gấp {p2:.2f} lần ảnh nét nhất':
+        '   {p0} images stacked by the app; {p1:.1f} % stray readings dropped; stars in the softest image are {p2:.2f} times as wide as in the sharpest',
+    '{p0} khác cỡ ảnh với dark hoặc bias': '{p0} is not the same size as the dark or bias',
+    '{p0} khác cỡ ảnh với flat': '{p0} is not the same size as the flat',
+    '   {p0} sao dùng để cân màu: đỏ x{p1:.3f}, lam x{p2:.3f} so với lục (sai số {p3:.3f}, {p4:.3f})':
+        '   {p0} stars used for the color: red x{p1:.3f}, blue x{p2:.3f} against green (error {p3:.3f}, {p4:.3f})',
+    '   ! chỉ định vị được gần đúng ({p0} sao, sai số {p1:.1f} px)':
+        '   ! only roughly located ({p0} stars, error {p1:.1f} px)',
+    '   dự án cũ dùng GraXpert: nay gỡ nền bằng cách của Astro Studio':
+        "   this older project used GraXpert: the gradient is now removed by Astro Studio's own method",
+    'không định vị được chính xác ảnh này: quá ít sao khớp danh mục':
+        'this image could not be located exactly: too few stars match the catalog',
+    '   {p0}: canh sao được {p1}/{p2} ảnh, dùng {p3}': '   {p0}: {p1}/{p2} images aligned on the stars, {p3} used',
+    '   ! {p0} stack không canh được theo sao nên không ghép vào':
+        '   ! {p0} stacks could not be aligned on the stars and are left out',
+    '   định vị chính xác: {p0} sao, sai số {p1:.2f} px, có đo độ méo ống kính':
+        '   located exactly: {p0} stars, error {p1:.2f} px, lens distortion measured',
+    '   định vị chính xác: {p0} sao, sai số {p1:.2f} px': '   located exactly: {p0} stars, error {p1:.2f} px',
+    '   ảnh bị lật như soi gương: app lật lại cho đúng bầu trời':
+        '   the image is mirrored: the app flips it to match the sky',
+    '{p0}: không canh được tấm nào theo sao': '{p0}: no image could be aligned on the stars',
+    '   mặt đất: app lấy trung bình {p0} ảnh': '   land: {p0} images averaged by the app',
+    '   canh sao được {p0}/{p1} ảnh, dùng {p2}': '   {p0}/{p1} images aligned on the stars, {p2} used',
     '   thêm {p0} tệp lớp cho Photoshop': '   {p0} more files, layers for Photoshop',
     '   độ nét các tấm đều nhau, sao rộng khoảng {p0:.1f} điểm ảnh':
         '   the photos are equally sharp, stars about {p0:.1f} pixels wide',
@@ -1565,16 +1582,9 @@ ENGINE = {
         'the painted land covers almost the whole picture: erase some of it on the Check frames page',
     'lấy vùng đất đã tô': 'taking the painted land',
     'cân màu theo sao': 'white balance on the stars',
-    '   máy tự trừ mức đen: nhiễu {p0} bị máy cắt ở 0, tính lại ánh sáng vùng tối theo đó':
-        '   the camera takes the black level off itself: noise {p0} was cut off at 0, the light of dark areas is worked out again',
-    '   mặt đất: app tự lấy trung bình {p0} ảnh, không qua Siril': '   land: the app averaged {p0} frames itself, without Siril',
     '   máy tự trừ mức đen: nhiễu {p0:.1f} bị máy cắt ở 0, tính lại ánh sáng vùng tối theo đó':
         '   the camera takes its black level off itself: noise {p0:.1f} was cut off at 0, the light of the dark parts is worked out again',
-    '   mặt đất: app tự lấy trung bình {p0} ảnh, không qua Siril': '   land: {p0} frames averaged by the app itself, not by Siril',
     'ghép ảnh': 'stacking',
-    '   ! bộ stack của app không chạy được trên máy này, dùng Siril: {p0}': "   ! the app's own stacker cannot run on this computer, using Siril: {p0}",
-    '   ! bộ stack của app gặp lỗi, dùng Siril: {p0}': "   ! the app's own stacker failed, using Siril: {p0}",
-    '   trời: app tự ghép {p0} ảnh, không qua Siril; bỏ {p1:.1f} % số đo lạc; ': '   sky: {p0} frames stacked by the app itself, not by Siril; {p1:.1f} % stray readings dropped; ',
     'ảnh mờ nhất có sao to gấp {p0:.2f} lần ảnh nét nhất': 'stars in the softest frame are {p0:.2f} times as wide as in the sharpest',
     '   cân màu trời theo {p0} sao: R x{p1}, B x{p2}': '   sky white balance on {p0} stars: R x{p1}, B x{p2}',
     '   ! chỉ đo được {p0} sao trong file RAW: trời giữ cân trắng máy ghi lúc chụp':
@@ -1696,10 +1706,6 @@ ENGINE = {
     '   ! không định vị được sao: {e}': '   ! the stars could not be located: {e}',
     '   app vẫn chạy tiếp: bước cân màu sẽ dựa vào các sao trong ảnh, không cần vị trí':
         '   the app carries on: color calibration will use the stars in the image, no position needed',
-    '   ! không định vị được quanh toạ độ đã cho (tên đối tượng có thể không đúng): app tự dò':
-        '   ! not found around the given position (the object name may be wrong): the app searches by itself',
-    '   ảnh không ghi tiêu cự hoặc kích thước pixel: app tự dò theo hình sao':
-        '   the image has no focal length or pixel size: the app works them out from the star pattern',
     '   ảnh không ghi toạ độ và chưa có tên đối tượng: app tự dò vị trí trên trời':
         '   the image has no coordinates and no object name was given: the app searches the sky by itself',
     'app không tự dò ra ảnh chụp vùng trời nào: ảnh có thể quá ít sao, hoặc sao bị kéo vệt dài':
@@ -1707,18 +1713,11 @@ ENGINE = {
     '   ! ảnh không chụp {p0}: tâm ảnh cách đó {off:.0f}°. App dùng vị trí dò được':
         '   ! the image does not show {p0}: its center is {off:.0f}° away. The app uses the position it found',
     'toạ độ đã cho': 'the given position',
-    '   ! Siril đặt tâm ảnh lệch {off:.1f}° so với hình sao: bỏ kết quả đó':
-        '   ! Siril placed the image center {off:.1f}° off the star pattern: result dropped',
-    'Siril không định vị được ảnh này': 'Siril could not locate this image',
-    '   Siril không định vị được: app ghi toạ độ tự đo ({p0} sao, sai số {p1:.1f} px)':
-        '   Siril could not locate it: the app writes the coordinates it measured itself ({p0} stars, error {p1:.1f} px)',
     '   tiêu cự theo hình sao: {p0:g} mm': '   focal length from the star pattern: {p0:g} mm',
     ' (quy về cảm biến full-frame)': ' (as on a full-frame sensor)',
     'máy này chưa có danh mục sao Gaia. Tải ở trang Dự án của app rồi định vị lại':
         "this computer has no Gaia star catalog yet. Download it on the app's Project page, then solve again",
     '   ! tự dò vị trí: {e}': '   ! blind solve: {e}',
-    'cần toạ độ hoặc tên đối tượng (vd. M42) để định vị sao: nhập ở trang Nhập ảnh hoặc tham số "target"':
-        'coordinates or an object name (e.g. M42) are needed for plate solving: enter it on the Import page or as the parameter "target"',
     '   ảnh chưa định vị được: cân màu theo các sao trong ảnh, không dùng danh mục':
         '   the image is not located yet: calibrating color from the stars in the image, without a catalog',
     '   ! máy chưa có dữ liệu phổ sao (SPCC) cho vùng trời này: cân màu bằng màu sao (PCC)':
@@ -1779,7 +1778,6 @@ ENGINE = {
     'ảnh {p0}x{p1}, ảnh không sao và mặt nạ trời lệch cỡ': 'image {p0}x{p1}, starless image and sky mask differ in size',
     'ổ đĩa còn {p0:.1f} GB trống, bước ghép pano cần khoảng {p1:.1f} GB':
         '{p0:.1f} GB free on the disk, stitching the panorama needs about {p1:.1f} GB',
-    'Siril chỉ đọc được {p0}/{p1} file RAW': 'Siril could read only {p0}/{p1} RAW files',
     '{p0} khác cỡ ảnh với các tấm còn lại': '{p0} differs in size from the other frames',
     'đọc RAW {p0}/{p1}': 'reading RAW {p0}/{p1}',
     '   {p0} điểm nóng của cảm biến được xoá': '   {p0} hot pixels of the sensor removed',

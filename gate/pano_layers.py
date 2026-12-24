@@ -28,7 +28,7 @@ def read(f):
 
 
 said = []
-ctx = lambda d: SimpleNamespace(work=root / d, root=root, log=said.append, siril=None)  # noqa: E731
+ctx = lambda d: SimpleNamespace(work=root / d, root=root, log=said.append)  # noqa: E731
 name = next(f['name'] for f in json.loads((align / 'align.json').read_text(encoding='utf-8'))['frames'] if f.get('sol'))
 view = {'frame': 'all', 'mp': float(sys.argv[3]) if len(sys.argv) > 3 else 3., 'as_shot': True, 'skip': [name]}
 base = {'pano': str(align / 'align.json')}

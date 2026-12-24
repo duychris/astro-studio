@@ -2,12 +2,11 @@
 its raw colours are mixed and look pale; a white balance only scales the channels and cannot undo that.
 
 find() takes the best source there is:
-  1. a RAW file of the set, read by the libraw that comes with Siril
-  2. the camera's name, looked up in the same libraw
-  3. the sensor's measured curves in Siril's SPCC database (Dwarf, Seestar, astronomy cameras)
+  1. a RAW file of the set, read by LibRaw (raw.py)
+  2. the camera's name, looked up in the same LibRaw
+  3. the sensor's measured curves in the SPCC database (spcc.py; Dwarf, Seestar, astronomy cameras)
   4. nothing known (a TIFF of another program): the mean of common cameras; they differ little"""
 import json
-import os
 import re
 import struct
 import tempfile
@@ -21,7 +20,7 @@ from . import camera, tools
 # mean of what libraw has for Canon 40D 60D 500D 600D, Nikon D90 D600 D700 D750 D5100 Z6 II, Sony A7
 TYPICAL = np.array([[1.80, -.71, -.09], [-.12, 1.54, -.42], [.03, -.45, 1.42]], np.float32)
 
-# names in a FITS header -> name in Siril's SPCC database. The digits of an ASI / QHY camera do not always name its chip
+# names in a FITS header -> name in the SPCC database. The digits of an ASI / QHY camera do not always name its chip
 CHIPS = [('seestar s30', 'ZWO Seestar S30'), ('seestar s50 pro', 'ZWO Seestar S50 Pro'), ('seestar', 'ZWO Seestar S50'), ('dwarf', 'Sony IMX678'),
          ('2600', 'Sony IMX571'), ('268', 'Sony IMX571'), ('6200', 'Sony IMX455'), ('600c', 'Sony IMX455'),
          ('2400', 'Sony IMX410'), ('410', 'Sony IMX410'), ('533', 'Sony IMX533'), ('294', 'Sony IMX294'), ('585', 'Sony IMX585'),
@@ -49,7 +48,7 @@ def _dng(make, model):
 
 
 @lru_cache(64)
-def by_name(name, siril):
+def by_name(name):
     """name: maker and model as camera.read_exif() or a FITS header gives it"""
     words = (name or '').split()
     if len(words) < 2:
@@ -58,7 +57,7 @@ def by_name(name, siril):
         with tempfile.TemporaryDirectory(prefix='as_') as d:
             f = Path(d) / 'name.dng'
             f.write_bytes(_dng(words[0], model))
-            m = camera.colour_matrix(f, siril)
+            m = camera.colour_matrix(f)
         if m is not None:
             return m
     return None
@@ -72,9 +71,7 @@ def chip(name):
 
 
 def _database():
-    return next((p for p in (*([tools.BUNDLE / 'siril' / tools.SPCC_DB] if tools.BUNDLE else []),
-                             Path(os.environ.get('LOCALAPPDATA', '')) / 'siril-spcc-database', Path.home() / '.local/share/siril-spcc-database',
-                             tools.PKG_DIR / 'siril-spcc-database') if (p / 'osc_sensors').is_dir()), None)
+    return tools.DATA / 'spcc'
 
 
 @lru_cache(64)
@@ -82,7 +79,7 @@ def by_sensor(sensor, folder=None):
     """From the sensitivity curves: the matrix that turns what this sensor sees of many smooth coloured surfaces under
     sunlight into what an eye sees of them. Within about 0.1 of libraw's numbers where both know the camera"""
     folder = folder or _database()
-    if not sensor or not folder:
+    if not sensor or not (Path(folder) / 'osc_sensors').is_dir():
         return None
     nm = np.arange(400, 701, 5.)
     q = {}
@@ -124,15 +121,15 @@ def by_sensor(sensor, folder=None):
     return m if np.isfinite(m).all() and np.abs(m).max() < 4 else None
 
 
-def maker(source, meta, siril, log=lambda *_: None):
+def maker(source, meta, log=lambda *_: None):
     """The colours the maker gave the camera -> white balance as shot, matrix; or None: the picture keeps the colours it has.
     The owner's rule (2026-12-23): the app adds nothing of its own, so there is no guess here for a file that does not say."""
     if (meta or {}).get('colour_done') or not isinstance(source, str) or Path(source).suffix.lower() not in camera.RAW_EXT:
         log('   màu: giữ nguyên màu có sẵn trong file, app không cân lại')
         return None
-    m, gains = camera.colour_matrix(source, siril), camera.shot_balance(source, siril)
+    m, gains = camera.colour_matrix(source), camera.shot_balance(source)
     if m is None:
-        m = by_name(str((meta or {}).get('camera') or ''), siril)
+        m = by_name(str((meta or {}).get('camera') or ''))
     if gains is None or m is None:
         log('   ! không đọc được cân trắng hoặc ma trận màu của máy trong file RAW: giữ nguyên màu cảm biến')
         return None
@@ -140,7 +137,7 @@ def maker(source, meta, siril, log=lambda *_: None):
     return gains, m
 
 
-def find(source, meta, siril, log=lambda *_: None):
+def find(source, meta, log=lambda *_: None):
     """source: the stage's 'colour' value, a RAW file, its folder, or True. meta: what the project knows of the picture.
     -> matrix, or None for a picture whose colours another program has already converted"""
     meta = meta or {}
@@ -148,8 +145,8 @@ def find(source, meta, siril, log=lambda *_: None):
         log('   ảnh đã được chuyển màu sẵn (có hồ sơ màu): giữ nguyên màu')
         return None
     name, sensor = str(meta.get('camera') or ''), meta.get('sensor')
-    for how, get in ((None, lambda: camera.colour_matrix(source, siril) if isinstance(source, str) else None),
-                     (name, lambda: by_name(name, siril)),
+    for how, get in ((None, lambda: camera.colour_matrix(source) if isinstance(source, str) else None),
+                     (name, lambda: by_name(name)),
                      (sensor, lambda: by_sensor(sensor)),
                      (chip(name), lambda: by_sensor(chip(name)))):
         m = get()
@@ -160,9 +157,9 @@ def find(source, meta, siril, log=lambda *_: None):
     return TYPICAL
 
 
-def developer(source, meta, siril, top, log=lambda *_: None):
+def developer(source, meta, top, log=lambda *_: None):
     """-> function: linear picture of the sensor (black taken off, burnt at top) -> the maker's colours in linear sRGB, the same
     numbers for every frame of a set; and those numbers (white balance as shot, matrix). A file that does not say: the sensor's own"""
-    gains, m = maker(source, meta, siril, log) or ([1., 1., 1.], [[1., 0, 0], [0, 1., 0], [0, 0, 1.]])
+    gains, m = maker(source, meta, log) or ([1., 1., 1.], [[1., 0, 0], [0, 1., 0], [0, 0, 1.]])
     gains, m = [float(v) for v in gains], [[float(v) for v in r] for r in m]
     return (lambda a: camera.maker_colour(a, gains, m, top)), gains, m

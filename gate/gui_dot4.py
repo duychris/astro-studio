@@ -120,7 +120,7 @@ w.close()
 tmp = root / 'cache' / 'dot4'; tmp.mkdir(exist_ok=True)
 a = np.random.default_rng(1).integers(0, 65535, (300, 501, 3)).astype(np.uint16)
 cv2.imwrite(str(tmp / 'a.tif'), a[..., ::-1])
-ctx = stages.Context(root=root, work=tmp, tools={}, siril=None, log=lambda *_: None)
+ctx = stages.Context(root=root, work=tmp, tools={}, log=lambda *_: None)
 art = {'image': str(tmp / 'a.tif')}
 out = stages.REGISTRY['export'](ctx, {'name': 'x', 'dir': str(tmp / 'cắt'), 'crop': [.1, .2, .4, .2]}, art)['outputs']
 t = to_u16(read_tif16(out[0])) if out[0].isascii() else cv2.imdecode(np.fromfile(out[0], np.uint8), cv2.IMREAD_UNCHANGED)[..., ::-1]

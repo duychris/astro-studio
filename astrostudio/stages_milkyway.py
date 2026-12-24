@@ -294,10 +294,10 @@ def st_mw_split(ctx, p, art):
         source = p.get('colour')
         if isinstance(source, str) and Path(source).is_dir():        # a folder was given as the lights
             source = str(next(iter(starwhite.some([source], 1)), source))
-        got = colour.maker(source, meta, getattr(ctx.siril, 'exe', ''), ctx.log)
+        got = colour.maker(source, meta, ctx.log)
         raw = None if got is None else Path(source)
         if got is not None:
-            burnt = 1. if meta.get('light') else sensor.burnt_level(ctx, raw, a)
+            burnt = 1. if meta.get('light') else sensor.burnt_level(raw, a)
             if burnt is None:
                 ctx.log('   ! không so được độ sáng bản stack với tấm RAW: lấy điểm sáng nhất làm mức cháy sáng')
                 burnt = max(float(a.max()), 1e-6)
@@ -307,7 +307,7 @@ def st_mw_split(ctx, p, art):
                 pct(80, 'cân màu theo sao')
                 file = p['ground'] and ctx.work.parent.parent / p['ground']
                 star = starwhite.by_stars(ctx, p['balance'], file and (lambda W, H: painted_sky(file, W, H)))
-                a = starwhite.develop(a, got, burnt, m, star, camera.daylight(raw, getattr(ctx.siril, 'exe', '')), ctx.log)
+                a = starwhite.develop(a, got, burnt, m, star, camera.daylight(raw), ctx.log)
             else:
                 a = camera.maker_colour(a, *got, burnt) / np.float32(burnt)
     else:
@@ -315,7 +315,7 @@ def st_mw_split(ctx, p, art):
         wb = star_white_balance(a / top, m, .9, ctx.log)
         a = a * wb
     if p.get('colour') and not own:              # the camera's own colours -> real ones
-        cam = colour.find(p['colour'], meta, getattr(ctx.siril, 'exe', ''), ctx.log)
+        cam = colour.find(p['colour'], meta, ctx.log)
         if cam is not None:
             top *= float(np.min(wb))
             a = camera.true_colour(np.minimum(a, top), cam, top)     # blown lights stay white, not magenta

@@ -109,7 +109,7 @@ def _test_st_export(check, tmp):
     (p1 / 'project.json').write_text(json.dumps({'name': 'exp1', 'pipeline': [], 'state': {}}), encoding='utf-8')
     foreign = p1 / 'output' / 'final_16bit.tif'
     foreign.write_bytes(b'USER_OWNED_TIF')
-    ctx1 = stages.Context(root=p1, work=p1 / 'cache' / '01_export', tools={}, siril=None, log=lambda *_: None)
+    ctx1 = stages.Context(root=p1, work=p1 / 'cache' / '01_export', tools={}, log=lambda *_: None)
     out1 = stages.REGISTRY['export'](ctx1, {'name': 'final'}, {'image': str(src_tif)})['outputs']
     check('st_export does not overwrite foreign file on first run',
           foreign.read_bytes() == b'USER_OWNED_TIF' and any('final_v2_16bit.tif' in o for o in out1), str(out1))
@@ -126,7 +126,7 @@ def _test_st_export(check, tmp):
         'name': 'M31', 'pipeline': [], 'state': {},
         'stack_files': {'last': [str(sf_tif), str(sf_jpg)], 'files': {str(sf_tif): [9, 1], str(sf_jpg): [9, 1]}},
     }), encoding='utf-8')
-    ctx2 = stages.Context(root=p2, work=p2 / 'cache' / '01_export', tools={}, siril=None, log=lambda *_: None)
+    ctx2 = stages.Context(root=p2, work=p2 / 'cache' / '01_export', tools={}, log=lambda *_: None)
     out2 = stages.REGISTRY['export'](ctx2, {'name': 'M31_stack'}, {'image': str(src_tif)})['outputs']
     check('st_export never overwrites stackfile outputs',
           sf_tif.read_bytes() == b'STACK_TIF' and sf_jpg.read_bytes() == b'STACK_JPG'
@@ -143,7 +143,7 @@ def _test_st_export(check, tmp):
         'name': 'legacy', 'pipeline': [],
         'state': {'06_export': {'status': 'done', 'art': {'outputs': [str(f) for f in old_files]}}},
     }), encoding='utf-8')
-    ctx3 = stages.Context(root=p3, work=p3 / 'cache' / '06_export', tools={}, siril=None, log=lambda *_: None)
+    ctx3 = stages.Context(root=p3, work=p3 / 'cache' / '06_export', tools={}, log=lambda *_: None)
     out3 = stages.REGISTRY['export'](ctx3, {'name': 'old'}, {'image': str(src_tif)})['outputs']
     check('st_export legacy project re-exports to its own previous name',
           Path(out3[0]).name == 'old_16bit.tif' and old_files[0].read_bytes() != b'OLD_EXPORT'
@@ -166,7 +166,7 @@ def _test_st_export(check, tmp):
     # 5b: st_export with dust (and crop) applies dust before crop and does not copy TIF straight
     p4 = tmp / 'exp_dust'
     (p4 / 'cache' / '01_export').mkdir(parents=True)
-    ctx4 = stages.Context(root=p4, work=p4 / 'cache' / '01_export', tools={}, siril=None, log=lambda *_: None)
+    ctx4 = stages.Context(root=p4, work=p4 / 'cache' / '01_export', tools={}, log=lambda *_: None)
     spot = [[96.0 / W, 80.0 / H, 14.0 / min(H, W)]]
     out_dust = stages.REGISTRY['export'](ctx4, {'name': 'd_only', 'dust': spot}, {'image': str(src_tif)})['outputs']
     tif_dust = imageio.read_tif16(out_dust[0])

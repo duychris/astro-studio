@@ -125,7 +125,7 @@ def _test_flatten_bg(check, tmp):
     img[:, -2:] = 0
     src = work / 'grad.fits'
     imageio.write_fits_rgb(src, img)
-    ctx = stages.Context(root=work, work=work, tools={}, siril=None, log=lambda *_: None)
+    ctx = stages.Context(root=work, work=work, tools={}, log=lambda *_: None)
     out = stages.st_flatten_bg(ctx, {'degree': 2}, {'linear': str(src), 'starless': str(src)})
     res = imageio.load_fits_rgb(out['linear'])
     top = float(np.median(res[20:60, 20:-20]))
@@ -152,7 +152,7 @@ def _test_combine(check, tmp):
     fa, fb = mk('left.fits', a), mk('right.fits', b)
     w1 = base / 'no_ov'
     w1.mkdir()
-    ctx = stages.Context(root=base, work=w1, tools={}, siril=None, log=lambda *_: None)
+    ctx = stages.Context(root=base, work=w1, tools={}, log=lambda *_: None)
     rt_err = False
     try:
         stages.st_combine(ctx, {'fwhm': [2.0, 2.0]}, {'stacks': [fa, fb], 'stacks_aligned': True})
@@ -170,12 +170,12 @@ def _test_combine(check, tmp):
     fc1, fc2, fc3 = mk('c1.fits', c1, 10), mk('c2.fits', c2, 20), mk('c3.fits', c3, 10)
     w2 = base / 'const_fw0'
     w2.mkdir()
-    ctx2 = stages.Context(root=base, work=w2, tools={}, siril=None, log=lambda *_: None)
+    ctx2 = stages.Context(root=base, work=w2, tools={}, log=lambda *_: None)
     r1 = stages.st_combine(ctx2, {'fwhm': [0.0, 2.0]}, {'stacks': [fc1, fc2], 'stacks_aligned': True})
     o1 = fits.getdata(r1['linear'])
     w3 = base / 'both_const'
     w3.mkdir()
-    ctx3 = stages.Context(root=base, work=w3, tools={}, siril=None, log=lambda *_: None)
+    ctx3 = stages.Context(root=base, work=w3, tools={}, log=lambda *_: None)
     r2 = stages.st_combine(ctx3, {'fwhm': [2.0, 2.0]}, {'stacks': [fc1, fc3], 'stacks_aligned': True})
     o2 = fits.getdata(r2['linear'])
     check('combine: zero MAD and zero FWHM produce finite result',
@@ -187,7 +187,7 @@ def _test_combine(check, tmp):
     # 3. crop loop terminates cleanly when coverage cannot be met, and tiny valid area raises RuntimeError
     w4 = base / 'cov_hi'
     w4.mkdir()
-    ctx4 = stages.Context(root=base, work=w4, tools={}, siril=None, log=lambda *_: None)
+    ctx4 = stages.Context(root=base, work=w4, tools={}, log=lambda *_: None)
     r4 = stages.st_combine(ctx4, {'fwhm': [2.0], 'coverage': 1.1}, {'stacks': [fc2], 'stacks_aligned': True})
     o4 = fits.getdata(r4['linear'])
     tiny = np.zeros((3, 64, 64), np.float32)
@@ -195,7 +195,7 @@ def _test_combine(check, tmp):
     ft = mk('tiny.fits', tiny, 5)
     w5 = base / 'tiny'
     w5.mkdir()
-    ctx5 = stages.Context(root=base, work=w5, tools={}, siril=None, log=lambda *_: None)
+    ctx5 = stages.Context(root=base, work=w5, tools={}, log=lambda *_: None)
     tiny_rt = False
     try:
         stages.st_combine(ctx5, {'fwhm': [2.0]}, {'stacks': [ft], 'stacks_aligned': True})
@@ -233,55 +233,45 @@ def _test_stack_dwarf(check, tmp):
                          np.full((8, 8), 100, np.uint16), overwrite=True)
         return c
 
-    class FakeSiril:
-        def __init__(self):
-            self.cmds = []
-
-        def run(self, work, cmds, **_):
-            work = Path(work)
-            self.cmds.extend(cmds)
-            for cmd in cmds:
-                if cmd.startswith('calibrate light'):
-                    for f in sorted(work.glob('light_*.fits')):
-                        fits.writeto(work / ('pp_' + f.name), np.ones((3, 8, 8), np.float32) * 0.1, overwrite=True)
-                elif cmd.startswith('register pp_light -2pass'):
-                    (work / 'pp_light_.seq').write_text("S 'pp_light_' 1 2 2 0 0 0\n", encoding='utf-8')
-                elif cmd.startswith('stack r_pp_light'):
-                    m = re.search(r'-out=(\S+)', cmd)
-                    fits.writeto(work / (m.group(1) + '.fits'), np.ones((3, 8, 8), np.float32) * 0.1, overwrite=True)
-
     def run_case(tag, params):
+        """-> result, what each batch was calibrated with, log, folder"""
+        import engine_synthetic
+        from astrostudio import frames
         w = tmp / f'dw_{tag}'
         w.mkdir()
-        s, logs = FakeSiril(), []
-        ctx = stages.Context(root=tmp, work=w, tools={}, siril=s, log=logs.append)
-        out = stages.st_stack_dwarf(ctx, {'sessions': [str(sess)], 'prefetch_workers': 0, **params}, {})
-        cals = [c for c in s.cmds if c.startswith('calibrate light')]
+        cals, logs, keep, back = [], [], frames.calibrate, engine_synthetic.no_stars_needed()
+
+        def spy(some, out, **kw):
+            cals.append({k: Path(v).name for k, v in kw.items() if k in ('dark', 'bias', 'flat') and v})
+            return keep(some, out, **kw)
+        frames.calibrate = spy
+        try:
+            ctx = stages.Context(root=tmp, work=w, tools={}, log=logs.append)
+            out = stages.st_stack_dwarf(ctx, {'sessions': [str(sess)], 'prefetch_workers': 0, **params}, {})
+        finally:
+            frames.calibrate = keep
+            back()
         return out, cals, logs, w
 
-    # 1. full CALI_FRAME: Siril command matches the original string verbatim
+    # 1. full CALI_FRAME: a dark holds the bias already
+    DARK, FLAT = {'dark': 'dark_15s_g60_25C.fits'}, {'flat': 'master_flat_ir1.fits'}
     c_full = mk_calib('cali_full', True, True, True)
     _, cals_full, _, _ = run_case('full', {'calib_dir': str(c_full)})
-    want_full = ('calibrate light -dark=../calib/dark_15s_g60_25C.fits -flat=../calib/master_flat_ir1.fits '
-                 '-cc=dark 3 3 -cfa -equalize_cfa -debayer -prefix=pp_')
-    want_bias = ('calibrate light -bias=../calib/bias.fits -flat=../calib/master_flat_ir1.fits '      # real Siril refuses -cc=dark here
-                 '-cfa -equalize_cfa -debayer -prefix=pp_')
-    check('stack_dwarf: full calibration keeps exact Siril command',
-          cals_full and cals_full[0] == want_full and stages._dwarf_cal_cmd(None, 1, True, True) == want_bias,
-          cals_full[0] if cals_full else '')
+    only = {k: Path(v).name for k, v in stages._dwarf_masters(Path('c'), None, 1, True, True).items() if v}
+    check('stack_dwarf: full calibration takes dark and flat, the bias only where there is no dark',
+          all(c == {**DARK, **FLAT} for c in cals_full) and only == {'bias': 'bias.fits', **FLAT}, cals_full[0] if cals_full else '')
 
     # 2. no calib_dir key at all
     out_none, cals_none, logs_none, _ = run_case('none', {})
     check('stack_dwarf: runs without calib_dir (no dark/flat/bias)',
-          bool(out_none['stacks']) and cals_none[0] == 'calibrate light -cfa -debayer -prefix=pp_'
+          bool(out_none['stacks']) and cals_none[0] == {}
           and any('!' in m for m in logs_none), cals_none[0])
 
     # 3. calib_dir missing flat for this filter
     c_noflat = mk_calib('cali_noflat', dark=True, flat=False, bias=True)
     out_nf, cals_nf, logs_nf, _ = run_case('noflat', {'calib_dir': str(c_noflat)})
     check('stack_dwarf: missing flat warns and continues with dark',
-          bool(out_nf['stacks']) and '-flat=' not in cals_nf[0] and '-equalize_cfa' not in cals_nf[0]
-          and '-dark=../calib/dark_15s_g60_25C.fits' in cals_nf[0] and any('flat' in m and '!' in m for m in logs_nf),
+          bool(out_nf['stacks']) and cals_nf[0] == DARK and any('flat' in m and '!' in m for m in logs_nf),
           cals_nf[0])
 
     # 4. calib_dir missing bias (both with dark+flat and with flat only)
@@ -290,11 +280,10 @@ def _test_stack_dwarf(check, tmp):
     c_flatonly = mk_calib('cali_flatonly', dark=False, flat=True, bias=False)
     out_fo, cals_fo, logs_fo, _ = run_case('flatonly', {'calib_dir': str(c_flatonly)})
     check('stack_dwarf: missing bias warns and continues with available masters',
-          bool(out_nb['stacks']) and '-dark=../calib/dark_15s_g60_25C.fits' in cals_nb[0]
-          and '-flat=../calib/master_flat_ir1.fits' in cals_nb[0]
+          bool(out_nb['stacks']) and cals_nb[0] == {**DARK, **FLAT}
           and int(fits.getdata(w_nb / 'calib' / 'master_flat_ir1.fits')[0, 0]) == 20000
           and any('bias' in m and '!' in m for m in logs_nb)
-          and bool(out_fo['stacks']) and cals_fo[0] == 'calibrate light -flat=../calib/master_flat_ir1.fits -cfa -equalize_cfa -debayer -prefix=pp_'
+          and bool(out_fo['stacks']) and cals_fo[0] == FLAT
           and any('bias' in m and '!' in m for m in logs_fo),
           f'{cals_nb[0]} | {cals_fo[0]}')
 
@@ -344,13 +333,13 @@ def _test_stackfile_tiff_mark(check, tmp):
     tif_f, fts_f = results[False]
     work = tmp / 'reopen'
     work.mkdir()
-    ctx = stages.Context(root=tmp, work=work, tools={}, siril=None, log=lambda *_: None)
+    ctx = stages.Context(root=tmp, work=work, tools={}, log=lambda *_: None)
     meta = stages.st_load(ctx, {'linear': tif_t}, {})['meta']
     exp_ok = (imageio.has_profile(tif_t) and 34675 not in _ifd_tags(tif_t)
               and imageio.has_profile(fts_t)
               and not imageio.has_profile(tif_f) and not imageio.has_profile(fts_f)
               and np.array_equal(imageio.imread(tif_t, cv2.IMREAD_UNCHANGED), imageio.to_u16(g)[..., ::-1])
-              and meta.get('colour_done') is True and colour.find(True, meta, '') is None)
+              and meta.get('colour_done') is True and colour.find(True, meta, lambda *_: None) is None)
     check('stackfile: real-colour TIFF carries Software mark and avoids double colour matrix', exp_ok)
 
 

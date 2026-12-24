@@ -1,8 +1,7 @@
 """stack_camera: DSLR / mirrorless RAW (or CFA FITS, or TIFFs already in colour) with any mix of darks, flats, bias, dark-flats.
 
-Masters are built first. Lights are converted, calibrated, registered and stacked; large sets run in
-batches registered onto one shared reference frame (bounded disk use), then `combine` merges them.
-Recipe follows the case matrix in the astro skill (references/stacking.md)."""
+Masters are built first. Lights are opened, calibrated, laid on each other and stacked (frames.py, ownstack.py); large sets run
+in batches laid onto one shared reference frame (bounded disk use), then `combine` merges them."""
 import json
 import shutil
 from dataclasses import replace
@@ -12,9 +11,8 @@ import cv2
 import numpy as np
 from astropy.io import fits
 
-from . import badframes, camera
+from . import badframes, camera, frames
 from .imageio import TIFF_EXT, has_profile, read_tiff_linear
-from .siril import SirilError
 from .stages import _chunk, _link_or_copy, stage
 
 ROLE_KEYS = ('lights', 'darks', 'flats', 'bias', 'darkflats')
@@ -36,22 +34,19 @@ def _files(v):
 
 
 def _put(files, d, start=1):
-    """link (same disk) or copy the frames into d with ordered names; FITS frames become light_NNNNN.fits, and so do TIFFs,
-    written the way Siril writes a debayered frame: linear, 16-bit, three planes, bottom row first"""
+    """The frames as d/light_NNNNN.fits, 16-bit: a FITS frame is linked (same disk) or copied, a RAW file opened as the sensor read
+    it, a TIFF written linear in three planes, bottom row first"""
+    if files[0].suffix.lower() in camera.RAW_EXT:
+        return frames.open_raw(files, d, 'light', start)
+    out = []
     for i, f in enumerate(files, start):
-        if f.suffix.lower() in camera.FITS_EXT:
-            _link_or_copy(f, d / f'light_{i:05d}.fits')
-        elif f.suffix.lower() in TIFF_EXT:
+        out.append(d / f'light_{i:05d}.fits')
+        if f.suffix.lower() in TIFF_EXT:
             a = (np.clip(read_tiff_linear(f), 0, 1) * 65535 + .5).astype(np.uint16)
-            fits.writeto(d / f'light_{i:05d}.fits', np.flipud(a).transpose(2, 0, 1), overwrite=True)
+            fits.writeto(out[-1], np.flipud(a).transpose(2, 0, 1), overwrite=True)
         else:
-            _link_or_copy(f, d / f'raw_{i:05d}{f.suffix.lower()}')
-
-
-def _convert_cmds(files, start=1):
-    if files[0].suffix.lower() in camera.FITS_EXT + TIFF_EXT:
-        return []
-    return [f'convert light -start={start} -out=.']
+            _link_or_copy(f, out[-1])
+    return out
 
 
 def _clean(d, *patterns):
@@ -71,13 +66,15 @@ def _one_frame(src, out):
     fits.writeto(out, a.astype(np.float32) / (65535 if whole else 1), hdr, overwrite=True)
 
 
-def _land_how(land_mean):
-    # land_mean: a plain mean, like Sequator's frozen ground; clouds drift from frame to frame and a rejection cuts them
-    # into blotches with rainbow edges
-    return 'rej none -nonorm' if land_mean else 'rej 3 3 -norm=addscale'
+def _stack_land(some, out, land_mean, full):
+    """The frames as they lie, not following the stars. land_mean: a plain mean, like Sequator's frozen ground; clouds drift from frame
+    to frame and a rejection cuts them into blotches with rainbow edges. full: see frames.finish"""
+    frames.average(some, out, clip=0. if land_mean else 3., norm=None if land_mean else 'add', zero=False)
+    if full:
+        frames.finish(out, False, True)
 
 
-def _shot_light(files, cam, siril, log):
+def _shot_light(files, cam, log):
     """`as_shot`: a stack in the light of the frames, nothing guessed from its brightest or darkest pixel.
     -> black level and light of a burnt pixel in the numbers of the file, and the light at which each colour is cut, so that a
     burnt pixel is white; None: files that do not tell"""
@@ -89,16 +86,16 @@ def _shot_light(files, cam, siril, log):
     from . import colour
     black = camera.raw_black(files[0])
     black = float((camera.black_level(cam) or 0) if black is None else black)
-    white = camera.white_level(files[0], siril) or 16383
+    white = camera.white_level(files[0]) or 16383
     level = .93 * 2 ** next((b for b in (12, 14, 16) if white < 1.25 * 2 ** b), 16) - black
-    got = colour.maker(str(files[0]), {'camera': cam}, siril, lambda *_: None)
+    got = colour.maker(str(files[0]), {'camera': cam}, lambda *_: None)
     log(f'   ánh sáng giữ đúng như file RAW: trừ mức đen {black:.0f} của máy, cháy sáng ở {level + black:.0f}')
     return black, level, level / np.asarray(got[0], np.float32) if got else None
 
 
-def _cut_burnt(frames, cuts):
+def _cut_burnt(some, cuts):
     """A lamp in drifting fog is burnt in some frames only. Cut to white frame by frame, as every RAW converter does: the mean of
-    readings cut at one number for all three colours is pink. frames: 16-bit, debayered; changed in place"""
+    readings cut at one number for all three colours is pink. some: 16-bit files in colour; changed in place"""
     from concurrent.futures import ThreadPoolExecutor
 
     def one(f):
@@ -111,17 +108,16 @@ def _cut_burnt(frames, cuts):
                 if over.any():
                     ch[over] = int(cut - zero)
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(one, frames))
+        list(pool.map(one, some))
 
 
-LIFT = 256                     # added to every reading of darks and lights while they are averaged and taken off each other
+LIFT = 256                     # added to every reading of the lights before the dark is taken off
 
 
-def _lift(frames, by):
-    """Siril leaves a reading of 0 out of a mean, as an empty point. Cameras that take their black level off themselves (Nikon D4)
-    have 0 in over half of the points of a dark: its mean came out twice too high. Taken off night land, as dark as the noise, it
-    left most readings below 0, cut to 0 and left out again: red and blue, the weakest, up to 5 times too bright, a purple hill.
-    So all frames are lifted first. frames: 16-bit, one channel; written anew, since a frame may be a link to the user's own file"""
+def _lift(some, by):
+    """Cameras that take their black level off themselves (Nikon D4) have 0 in over half of the points of a dark. Taken off night land,
+    as dark as the noise, it leaves most readings below 0: cut to 0, red and blue, the weakest, came out up to 5 times too bright, a
+    purple hill. So the lights are lifted first. some: 16-bit files, one channel; written anew, since a file may be a link to the user's own"""
     from concurrent.futures import ThreadPoolExecutor
 
     def one(f):
@@ -133,7 +129,7 @@ def _lift(frames, by):
         fits.writeto(part, np.minimum(a.astype(np.int32) + by, 65535).astype(np.uint16), hdr, overwrite=True)
         part.replace(f)
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(one, frames))
+        list(pool.map(one, some))
 
 
 def _unfold(a, noise, soft=4.):
@@ -178,14 +174,15 @@ def _colours(hdr):
     return at[[(int(hdr['NAXIS2']) - 1 - r) % 2 for r in (0, 1)]]
 
 
-def own_land(siril, d, frames, out, dark, flat=None, cuts=None, noise=0., add=0.):
-    """The land of a fixed tripod: frames laid on each other and averaged, as with layers in an editor (the owner, 2026-12-24: "siril nó
-    chỉ chuyên stack astro - chắc gì đã tốt cho foreground"). All in floating point, so no reading is cut at 0 or left out, and
-    a flat divides the light alone. Siril only fills in the two missing colours, once, on the average.
-    frames: bare 16-bit files; dark, flat: masters; cuts: the light at which each colour is cut, see _cut_burnt; noise: see _unfold;
+def own_land(some, out, dark, flat=None, cuts=None, noise=0., add=0.):
+    """The land of a fixed tripod: frames laid on each other and averaged, as with layers in an editor. All in floating point, so no
+    reading is cut at 0 or left out, and a flat divides the light alone. The two missing colours are filled in once, on the average.
+    some: bare 16-bit files; dark, flat: masters; cuts: the light at which each colour is cut, see _cut_burnt; noise: see _unfold;
     add: written on top, as the other stacks have it. False: not a sensor for this"""
     from concurrent.futures import ThreadPoolExecutor
-    hdr = fits.getheader(frames[0])
+
+    from .debayer import debayer
+    hdr = fits.getheader(some[0])
     at, h, w = _colours(hdr), hdr['NAXIS2'], hdr['NAXIS1']
     m = np.squeeze(fits.getdata(dark)).astype(np.float32) * 65535
     if at is None or hdr['NAXIS'] != 2 or m.shape != (h, w) or h % 2 or w % 2:
@@ -193,9 +190,9 @@ def own_land(siril, d, frames, out, dark, flat=None, cuts=None, noise=0., add=0.
     level = float(np.median(m))
     top = None if cuts is None else np.asarray(cuts, np.float32)[at] + level
 
-    def total(some):
+    def total(part):
         acc = np.zeros((h, w), np.float32)
-        for f in some:
+        for f in part:
             a = fits.getdata(f, memmap=False).astype(np.float32)
             if top is not None:
                 for i in (0, 1):
@@ -204,7 +201,7 @@ def own_land(siril, d, frames, out, dark, flat=None, cuts=None, noise=0., add=0.
             acc += a
         return acc
     with ThreadPoolExecutor(3) as pool:
-        a = sum(pool.map(total, (frames[k::3] for k in range(3)))) / len(frames) - m
+        a = sum(pool.map(total, (some[k::3] for k in range(3)))) / len(some) - m
     base = level if noise else 0.                           # what is left of noise cut at 0 is in the dark too
     warm = m - level
     warm = warm > max(8 * 1.4826 * float(np.median(np.abs(warm[::4, ::4]))), float(np.percentile(warm[::4, ::4], 99)))
@@ -216,57 +213,30 @@ def own_land(siril, d, frames, out, dark, flat=None, cuts=None, noise=0., add=0.
             q = np.where(warm[i::2, j::2], near, q)         # a hot point is never as warm in the dark as in the frames
             if noise:
                 q = _unfold((q + base)[None], noise, 2.)[0]
-            if fl is not None:                              # the way Siril does it: each colour by the middle of the flat
+            if fl is not None:                              # each colour by the middle of the flat
                 v = fl[i::2, j::2]
                 q = q * float(v[h // 6:h // 3, w // 6:w // 3].mean()) / np.maximum(v, 1e-6)
                 if top is not None:                         # a burnt lamp stays white
                     q = np.minimum(q, top[i, j] - level)
             a[i::2, j::2] = q
-    sub = Path(d) / 'land_own'
-    shutil.rmtree(sub, ignore_errors=True)
-    sub.mkdir()
-    try:
-        low, high = 1024., max(65535., float(a.max()) + 2048)                   # Siril wants 0..1
-        for k in ('BZERO', 'BSCALE'):
-            hdr.remove(k, ignore_missing=True)
-        fits.writeto(sub / 'land.fits', np.clip((a + low) / high, 0, 1).astype(np.float32), hdr)
-        siril.run(sub, ['calibrate_single land.fits -debayer -prefix=rgb_'], bits=32, name='land_own.ssf')
-        made = sub / 'rgb_land.fits'
-        if not made.exists():
-            return False
-        with fits.open(made, memmap=False) as hl:
-            rgb, hdr = np.array(hl[0].data, np.float32), hl[0].header.copy()
-        hdr['OWNLAND'], hdr['UNFOLDED'], hdr['STACKCNT'] = True, bool(noise), len(frames)
-        fits.writeto(out, ((rgb * high - low + add) / 65535).astype(np.float32), hdr, overwrite=True)
-        return True
-    except SirilError:                                      # then Siril stacks the land, as before
-        return False
-    finally:
-        shutil.rmtree(sub, ignore_errors=True)
+    low = 1024.                                             # readings below 0 are kept through the debayering, which takes none
+    rgb = debayer(a + low, at) - low
+    for k in ('BZERO', 'BSCALE', 'BAYERPAT', 'XBAYROFF', 'YBAYROFF'):
+        hdr.remove(k, ignore_missing=True)
+    hdr['OWNLAND'], hdr['UNFOLDED'], hdr['STACKCNT'] = True, bool(noise), len(some)
+    fits.writeto(out, ((rgb + add) / 65535).astype(np.float32), hdr, overwrite=True)
+    return True
 
 
-def _rebuild_land(siril, d, frames, good, out, land_mean=False, norm=' -output_norm'):
-    """Rebuild a batch's land stack from only the aligned frames `good`, before source frames are unlinked.
-    Uses a fresh 1-based contiguous sequence without any stale .seq file. Returns True when rebuilt."""
-    if len(good) >= len(frames) or len(good) < 2:
+def _rebuild_land(some, good, out, land_mean=False, full=True):
+    """The land stack of a batch again, from only the aligned frames `good`, before the frames are deleted. True when rebuilt"""
+    if len(good) >= len(some) or len(good) < 2:
         return False
-    sub = Path(d) / 'land_good'
-    shutil.rmtree(sub, ignore_errors=True)
-    sub.mkdir()
     try:
-        for n_, i in enumerate(good, 1):
-            _link_or_copy(frames[i], sub / f'land_{n_:05d}.fits')
-        siril.run(sub, [f'stack land {_land_how(land_mean)}{norm} -32b -out=land_out'],
-                  bits=16, name='land_good.ssf')
-        built = sub / 'land_out.fits'
-        if not built.exists():
-            return False
-        built.replace(Path(out))
+        _stack_land([some[i] for i in good], out, land_mean, full)
         return True
-    except SirilError:                           # the land made from every frame is still there: better than no picture
+    except (OSError, RuntimeError, ValueError):  # the land made from every frame is still there: better than no picture
         return False
-    finally:
-        shutil.rmtree(sub, ignore_errors=True)
 
 
 def _same_batches(ctx, lights, size, land):
@@ -319,27 +289,9 @@ def _stack_fields(ctx, p, art, lights):
     return {'stacks': stacks, 'stacks_aligned': False, 'stacks_info': info, 'meta': meta}
 
 
-def _own_stack(ctx, d, seq, out):
-    """The app's own stack (ownstack.py) of frames that lens.py has aligned -> True when it is there; else Siril stacks them"""
-    try:
-        from . import ownstack
-    except Exception as e:                                  # numba is not there, or may not run on this computer
-        ctx.log(f'   ! bộ stack của app không chạy được trên máy này, dùng Siril: {e}')
-        return False
-    frames = sorted(d.glob(f'r_{seq}_*.fits'))
-    if len(frames) < OWN_LEAST:                             # too few to tell what does not belong
-        return False
-    try:
-        lost, facts = ownstack.stack_file(frames, out, lambda v: ctx.log(f'   %% {int(v)} ghép ảnh'))
-    except Exception as e:
-        ctx.log(f'   ! bộ stack của app gặp lỗi, dùng Siril: {e}')
-        return False
-    ctx.log(f'   trời: app tự ghép {len(frames)} ảnh, không qua Siril; bỏ {100 * lost:.1f} % số đo lạc; '
-            f'ảnh mờ nhất có sao to gấp {facts["soft"].max():.2f} lần ảnh nét nhất')
-    return True
-
-
-OWN_LEAST = 8                  # frames; fewer are left to Siril's median
+def _join(ctx, some, out, full, wide=False):
+    """aligned frames -> the stack; full: see frames.finish"""
+    frames.stack(some, out, lambda v: ctx.log(f'   %% {int(v)} ghép ảnh'), full=full, log=ctx.log, wide=wide)
 
 
 @stage('stack_camera', version=2)
@@ -375,43 +327,29 @@ def st_stack_camera(ctx, p, art):
     cam = p.get('camera') or ex.get('camera') or ''
     masters = ctx.work / 'masters'
     masters.mkdir(exist_ok=True)
-    shot = _shot_light(lights, cam, getattr(ctx.siril, 'exe', ''), ctx.log) if p.get('as_shot') else None
-    norm = '' if shot else ' -output_norm'
+    shot = _shot_light(lights, cam, ctx.log) if p.get('as_shot') else None
+    full = not shot                              # older projects: the stack is scaled to 0..1
     true = bool(shot and p.get('below_black') and not tif)
     # flats would divide what was added too, unevenly: with them the frames stay as they are
     lift = LIFT if true and (cal['darks'] or cal['bias'] or not shot[0]) and not cal['flats'] else 0
-    # half the points of such a dark are the same number, cut off at 0: Siril's usual rejection takes the other half for faults
+    # half the points of such a dark are the same number, cut off at 0: the usual rejection takes the other half for faults
     cut = true and not shot[0] and bool(cal['darks'] or cal['bias'])
-    plain = 'rej s 5 5 -nonorm' if cut else 'rej 3 3 -nonorm'
 
-    def master(kind, files, cal_args='', how=plain):
+    def master(kind, files, bias=None, take=0.):
         out = masters / f'{kind}_stacked.fits'
         if out.exists() or not files:
             return out if out.exists() else None
         d = ctx.work / f'in_{kind}'
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir()
-        _put(files, d)
-        seq = 'light'
-        cmds = _convert_cmds(files)
-        if cal_args:
-            cmds.append(f'calibrate light {cal_args} -prefix=pp_')
-            seq = 'pp_light'
-        end = f'stack {seq} {how} -32b -out=../masters/{kind}_stacked'
         ctx.log(f'   master {kind}: {len(files)} frames')
-        if true and kind != 'flat':
-            if cmds:
-                ctx.siril.run(d, cmds, bits=16, name=f'convert_{kind}.ssf')
-            _lift(sorted(d.glob('light_*.fit*')), LIFT)
-            ctx.siril.run(d, [end], bits=16, name=f'master_{kind}.ssf')
-            if out.exists():
-                with fits.open(out, memmap=False) as hl:
-                    a, hdr = np.array(hl[0].data, np.float32), hl[0].header.copy()
-                part = out.with_suffix('.part')
-                fits.writeto(part, np.maximum(a - np.float32(LIFT / 65535), 0), hdr, overwrite=True)
-                part.replace(out)
+        some = _put(files, d)
+        if bias or take:
+            some = frames.calibrate(some, lambda f: d / f'pp_{f.name}', bias=bias, take=take, colour=False, keep=False)
+        if kind == 'flat':
+            frames.average(some, out, norm='mul')
         else:
-            ctx.siril.run(d, [*cmds, end], bits=16, name=f'master_{kind}.ssf')
+            frames.average(some, out, clip=5. if cut else 3., winsor=not cut)
         shutil.rmtree(d, ignore_errors=True)
         if not out.exists():
             raise RuntimeError(f'không tạo được master {kind}')
@@ -422,13 +360,10 @@ def st_stack_camera(ctx, p, art):
     m_dflat = master('darkflat', cal['darkflats'])
     m_flat = None
     if cal['flats']:
-        if m_dflat:
-            fcal = '-bias=../masters/darkflat_stacked.fits'
-        elif m_bias:
-            fcal = '-bias=../masters/bias_stacked.fits'
-        elif tif:
-            fcal = ''
-        else:
+        fcal = {}
+        if m_dflat or m_bias:
+            fcal = {'bias': m_dflat or m_bias}
+        elif not tif:
             off = None
             if m_dark:
                 med = float(np.median(fits.getdata(m_dark)))
@@ -439,11 +374,10 @@ def st_stack_camera(ctx, p, art):
                 src = f'black level of {cam or "unknown camera"}'
             if off is None:
                 ctx.log('   ! flats without bias and unknown black level: flats used uncalibrated')
-                fcal = ''
             else:
                 ctx.log(f'   flats calibrated with synthetic offset {off} ({src})')
-                fcal = f'"-bias=={off}"'
-        m_flat = master('flat', cal['flats'], fcal, 'rej 3 3 -norm=mul')
+                fcal = {'take': off}
+        m_flat = master('flat', cal['flats'], **fcal)
     dark0 = lift + (0. if not shot or m_dark or m_bias else shot[0])   # the black level still in the frames once they are calibrated
     noise = 0.
     if cut:                                      # black taken off in the camera: a dark holds no black level, only noise cut off at 0
@@ -451,26 +385,6 @@ def st_stack_camera(ctx, p, art):
         dark0, noise = dark0 - (rest if lift else 0), rest / .3989
         ctx.log(f'   máy tự trừ mức đen: nhiễu {noise:.1f} bị máy cắt ở 0, tính lại ánh sáng vùng tối theo đó')
 
-    def cal_cmds():
-        """calibration of light_ in the batch folder; returns (commands, resulting sequence name)"""
-        a = []
-        if m_dark:
-            a += ['-dark=../masters/dark_stacked.fits', '-cc=dark 3 3']
-        elif m_bias:
-            a.append('-bias=../masters/bias_stacked.fits')
-        if m_flat:
-            a.append('-flat=../masters/flat_stacked.fits')
-        if tif:
-            return ([f'calibrate light {" ".join(a)} -prefix=pp_'], 'pp_light') if a else ([], 'light')
-        if cam.lower().startswith('fujifilm') and (m_dark or m_bias):
-            a.append('-fix_xtrans')
-        cfa = ['-cfa', '-equalize_cfa'] if m_flat else ['-cfa']
-        if m_dark:
-            return [f'calibrate light {" ".join(a + cfa)} -debayer -prefix=pp_'], 'pp_light'
-        # no darks: find hot/cold pixels on the CFA frames before debayering
-        return [f'calibrate light {" ".join(a + cfa)} -prefix=c_',
-                'seqfind_cosme_cfa c_light 3 3 -prefix=cc_',
-                'calibrate cc_c_light -debayer -prefix=pp_'], 'pp_cc_c_light'
 
     if tif:
         ctx.log(f'   {len(lights)} ảnh TIF đã có màu sẵn: stack thẳng, không debayer')
@@ -480,8 +394,6 @@ def st_stack_camera(ctx, p, art):
         ctx.log('   no flats: vignetting is left to background extraction; dust spots stay')
 
     n = len(lights)
-    rej = 'med -norm=addscale' if n < 8 else ('rej w 3 3 -norm=addscale -weight=wfwhm' if n <= 60
-                                              else 'rej g 0.3 0.05 -norm=addscale -weight=wfwhm')
     filt = p.get('stack_filter', '' if n < 15 else '-filter-wfwhm=90% -filter-round=90%')
 
     # batch size from free disk: a 16-bit debayered frame is ~5-6x the raw file
@@ -498,33 +410,31 @@ def st_stack_camera(ctx, p, art):
             f'darks {len(cal["darks"])}, flats {len(cal["flats"])}, bias {len(cal["bias"])}, '
             f'dark-flats {len(cal["darkflats"])}')
 
-    def make_land(d, frames, j):
+    def make_land(some, j):
         """the app's own stack of the land -> True when it is there"""
         out = ctx.work / f'land_cam_{j:02d}.fits'
         if not (true and m_dark and p.get('land') and p.get('land_mean') and lights[0].suffix.lower() in camera.RAW_EXT):
             return False
-        return own_land(ctx.siril, d, frames, out, m_dark, m_flat, shot[2], noise, dark0)
+        return own_land(some, out, m_dark, m_flat, shot[2], noise, dark0)
 
     def prepare(d, files, start, j=0):
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir()
-        _put(files, d, start)
-        cmds, seq = cal_cmds()
-        if _convert_cmds(files):
-            ctx.siril.run(d, _convert_cmds(files, start), bits=16, name='convert.ssf')
-        _clean(d, 'raw_*')
+        some = _put(files, d, start)
         if j:
             (ctx.work / f'land_cam_{j:02d}.fits').unlink(missing_ok=True)
-            if make_land(d, sorted(d.glob('light_*.fit*')), j):
-                ctx.log(f'   mặt đất: app tự lấy trung bình {len(files)} ảnh, không qua Siril')
+            if make_land(some, j):
+                ctx.log(f'   mặt đất: app lấy trung bình {len(files)} ảnh')
         if lift:
-            _lift(sorted(d.glob('light_*.fit*')), lift)
-        if cmds:
-            ctx.siril.run(d, cmds, bits=16, name='calibrate.ssf')
-            _clean(d, 'light_*', 'c_light_*', 'cc_c_light_*')
+            _lift(some, lift)
+        if tif and not (m_dark or m_bias or m_flat):
+            return 'light'
+        # without darks, hot and cold points are looked for in each frame, before the missing colours are worked out
+        some = frames.calibrate(some, lambda f: d / f'pp_{f.name}', dark=m_dark, bias=None if m_dark else m_bias, flat=m_flat,
+                                search=not m_dark and not tif, keep=False)
         if shot and shot[2] is not None:
-            _cut_burnt(sorted(d.glob(f'{seq}_*.fit*')), shot[2] + dark0)
-        return seq
+            _cut_burnt(some, shot[2] + dark0)
+        return 'pp_light'
 
     def land_stack(d, seq, j, ref=None):
         """a fixed tripod: the same frames stacked without following the stars keep the land sharp; then the land is
@@ -533,8 +443,7 @@ def st_stack_camera(ctx, p, art):
             return []
         out = ctx.work / f'land_cam_{j:02d}.fits'
         if not out.exists():
-            how = _land_how(p.get('land_mean'))
-            ctx.siril.run(d, [f'stack {seq} {how}{norm} -32b -out=../{out.stem}'], bits=16, name='land.ssf')
+            _stack_land(sorted(d.glob(f'{seq}_*.fits')), out, p.get('land_mean'), full)
         if p.get('lens_align'):                  # own alignment needs the land's outline only, or nothing when it is not found
             return []
         return hide_land(d, seq, out, ref) if out.exists() else []
@@ -548,7 +457,7 @@ def st_stack_camera(ctx, p, art):
         from . import milkyway
         from .imageio import load_fits_rgb
         from .widesolve import detect
-        frames = sorted(d.glob(f'{seq}_*.fit*'))
+        some = sorted(d.glob(f'{seq}_*.fit*'))
         a = load_fits_rgb(land_file)
         h, w = a.shape[:2]
 
@@ -556,7 +465,7 @@ def st_stack_camera(ctx, p, art):
             o = load_fits_rgb(f)
             return detect(cv2.resize(o.mean(2), (w // 2, h // 2), interpolation=cv2.INTER_AREA).astype(np.float32) * 65535,
                           5000)[:, :2] * 2
-        s0, s1 = stars(frames[len(frames) // 2]), stars(frames[0])
+        s0, s1 = stars(some[len(some) // 2]), stars(some[0])
         moving = s0[cKDTree(s1).query(s0)[0] > 4] if len(s1) else s0           # lamps stand still, stars do not
         row, clear = milkyway.skyline(a, moving / [w, h])
         env = milkyway.star_floor(moving, w, h, slack=0)
@@ -576,20 +485,18 @@ def st_stack_camera(ctx, p, art):
         ctx.log(f'   đất che {100 * land.mean():.0f} % khung khi đo phép căn sao (đèn dưới đất không bị tưởng là sao)')
         return land
 
-    def land_again(d, frames, files, good, land_file, j):
+    def land_again(d, some, files, good, land_file, j):
         """the land from the frames that fit only: the others may be shaken"""
         if not 2 <= len(good) < len(files):
             return False
         if not fits.getheader(land_file).get('OWNLAND'):
-            return _rebuild_land(ctx.siril, d, frames, good, land_file, p.get('land_mean'), norm)
+            return _rebuild_land(some, good, land_file, p.get('land_mean'), full)
         sub = d / 'land_bare'
         shutil.rmtree(sub, ignore_errors=True)
         sub.mkdir()
         try:
-            _put([files[i] for i in good], sub)
-            ctx.siril.run(sub, _convert_cmds(files), bits=16, name='convert_land.ssf')
-            return make_land(d, sorted(sub.glob('light_*.fit*')), j)
-        except SirilError:                       # the land made from every frame is still there
+            return make_land(_put([files[i] for i in good], sub), j)
+        except (OSError, RuntimeError, ValueError):      # the land made from every frame is still there
             return False
         finally:
             shutil.rmtree(sub, ignore_errors=True)
@@ -598,11 +505,11 @@ def st_stack_camera(ctx, p, art):
         land = land_outline(d, seq, land_file)
         if land is None:
             return []
-        frames = sorted(d.glob(f'{seq}_*.fit*'))
+        some = sorted(d.glob(f'{seq}_*.fit*'))
         keep = d / 'with_land'
         keep.mkdir(exist_ok=True)
         saved = []
-        for f in frames:
+        for f in some:
             with fits.open(f, memmap=False) as hl:
                 hdr, x3 = hl[0].header.copy(), np.array(hl[0].data)
             f.replace(keep / f.name)
@@ -637,17 +544,17 @@ def st_stack_camera(ctx, p, art):
         from concurrent.futures import ThreadPoolExecutor
 
         from . import lens
-        frames = sorted(d.glob(f'{seq}_*.fit*'))
-        if len(frames) != len(files):
+        some = sorted(d.glob(f'{seq}_*.fit*'))
+        if len(some) != len(files):
             return False
         land_file = ctx.work / f'land_cam_{j:02d}.fits'
         land = sky['land'] if sky else land_outline(d, seq, land_file) if land_file.exists() else None
         with ThreadPoolExecutor(3) as pool:
-            lists = list(pool.map(lambda f: lens.find_stars(fits.getdata(f), land), frames))
+            lists = list(pool.map(lambda f: lens.find_stars(fits.getdata(f), land), some))
         t = [times[f] for f in files]
         if p.get('guess_land') is False:
             lists = lens.moving_only(lists, t, ctx.log)
-        h, w = fits.getheader(frames[0])['NAXIS2'], fits.getheader(frames[0])['NAXIS1']
+        h, w = fits.getheader(some[0])['NAXIS2'], fits.getheader(some[0])['NAXIS1']
         if sky:
             ref_stars, t_ref, known = sky['stars'], sky['t'], sky['known']
         else:
@@ -667,7 +574,7 @@ def st_stack_camera(ctx, p, art):
         ctx.log(f'   căn sao có bù méo ống kính: {len(good)}/{len(files)} ảnh khớp; ' +
                 (f'bỏ {", ".join(files[i].name for i in range(len(files)) if not maps[i])}' if len(good) < len(files)
                  else f'ảnh đầu {note[0]} điểm ảnh, ảnh cuối {note[-1]}'))
-        if len(good) < len(files) and land_file.exists() and land_again(d, frames, files, good, land_file, j):
+        if len(good) < len(files) and land_file.exists() and land_again(d, some, files, good, land_file, j):
             ctx.log(f'   dựng lại ảnh mặt đất từ {len(good)} ảnh khớp sao')
         hot = None
         if not m_dark and land_file.exists():
@@ -675,15 +582,24 @@ def st_stack_camera(ctx, p, art):
             hot = lens.hot_points(fits.getdata(land_file, memmap=False), maps[ends[0]], maps[ends[1]], land)
             ctx.log(f'   xoá {cv2.connectedComponents(hot.astype(np.uint8))[0] - 1} điểm nóng đứng yên trên nền trời')
         for n_, i in enumerate(good, 1):
-            with fits.open(frames[i], memmap=False) as hl:
+            with fits.open(some[i], memmap=False) as hl:
                 hdr, x3 = hl[0].header.copy(), np.array(hl[0].data)
             fits.writeto(d / f'r_{seq}_{n_:05d}.fits', lens.warp(lens.without(x3, hot), maps[i]), hdr, overwrite=True)
-            frames[i].unlink()
+            some[i].unlink()
         return True
 
-    # without Siril's own registration there are no star sizes to weigh the frames by
-    rej_own = rej.replace('wfwhm', 'noise')
-    own = bool(p.get('own_stack') and shot)      # in the numbers of the frames, as `as_shot` wants them
+    def follow(d, seq, saved, ref=None):
+        """Every frame laid on one of them (ref None: the best) or on the first, which is ref, by one flat transform. saved: the frames
+        as they were before their land was hidden: measured without the land, moved with it -> (names of those that fit, facts)"""
+        some = sorted(d.glob(f'{seq}_*.fits'))
+        al = frames.align(frames.measure(some), None if ref is None else 0)
+        for f in saved:
+            f.replace(d / f.name)
+        return some, al
+
+    def laid(some, al, only, d):
+        return [o for _, o in frames.apply(some, al, lambda f: d / f'r_{f.name}', only, keep=False)]
+
     times = {}
     if p.get('land') and p.get('lens_align'):
         t = None if lights[0].suffix.lower() in camera.FITS_EXT else when(lights)
@@ -693,7 +609,7 @@ def st_stack_camera(ctx, p, art):
         out = ctx.work / 'stk_cam_01.fits'
         if n == 1 and not out.exists():              # a field of a mosaic taken with one exposure: nothing to stack
             d = ctx.work / 'b_cam_01'
-            seq = prepare(d, lights * 2, 1)             # Siril knows no sequence of one frame: the same frame twice
+            seq = prepare(d, lights, 1)
             _one_frame(d / f'{seq}_00001.fits', out)
             shutil.rmtree(d, ignore_errors=True)
         if not out.exists():
@@ -704,13 +620,12 @@ def st_stack_camera(ctx, p, art):
             if not bent:
                 if times and (ctx.work / 'land_cam_01.fits').exists():
                     saved = hide_land(d, seq, ctx.work / 'land_cam_01.fits')
-                ctx.siril.run(d, [f'register {seq} -2pass'], bits=16, name='register.ssf')
-                for f in saved:                          # the alignment was measured on frames without land; it moves the real ones
-                    f.replace(d / f.name)
-                ctx.siril.run(d, [f'seqapplyreg {seq} -interp=lanczos4 {filt}'.strip()], bits=16, name='applyreg.ssf')
+                some, al = follow(d, seq, saved)
+                use = frames.pick(al, filt)
+                ctx.log(f"   canh sao được {sum(H is not None for H in al['maps'])}/{n} ảnh, dùng {len(use)}")
+                laid(some, al, use, d)
             _clean(d, f'{seq}_*')
-            if not (own and bent and _own_stack(ctx, d, seq, out)):
-                ctx.siril.run(d, [f'stack r_{seq} {rej_own if bent else rej}{norm} -32b -out=../stk_cam_01'], bits=16, name='stack.ssf')
+            _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, bool(shot))
             shutil.rmtree(d, ignore_errors=True)
         stacks.append(str(out))
         info.append({'file': str(out), 'filter': '', 'frames': n})
@@ -723,14 +638,13 @@ def st_stack_camera(ctx, p, art):
             d = ctx.work / 'refpick'
             seq = prepare(d, sample, 1)
             if times:
-                ctx.siril.run(d, [f'stack {seq} rej none -nonorm{norm} -32b -out=../land_cam_00'], bits=16, name='land.ssf')
+                _stack_land(sorted(d.glob(f'{seq}_*.fits')), ctx.work / 'land_cam_00.fits', True, full)
                 sky = lens_align(d, seq, sample, 0) or None
                 (ctx.work / 'land_cam_00.fits').unlink(missing_ok=True)
         if not ref.exists() and sky is None:
-            ctx.siril.run(d, [f'register {seq} -2pass'], bits=16, name='register.ssf')
-            line = next(l for l in (d / f'{seq}_.seq').read_text().splitlines() if l.startswith("S '"))
-            idx = int(line.split()[6]) + 1
-            shutil.copyfile(sorted(d.glob(f'{seq}_*.fits'))[idx - 1], ref)
+            some = sorted(d.glob(f'{seq}_*.fits'))
+            idx = frames.best(frames.measure(some)) + 1
+            shutil.copyfile(some[idx - 1], ref)
             ctx.log(f'   reference: sample frame {idx} of {k} ({sample[idx - 1].name})')
         shutil.rmtree(ctx.work / 'refpick', ignore_errors=True)
         for j, files in enumerate(batches, 1):
@@ -742,32 +656,26 @@ def st_stack_camera(ctx, p, art):
                 saved = land_stack(d, seq, j, ref)
                 if times and sky is None and (ctx.work / f'land_cam_{j:02d}.fits').exists():
                     saved = hide_land(d, seq, ctx.work / f'land_cam_{j:02d}.fits', ref)
-                (d / f'{seq}_.seq').unlink(missing_ok=True)
                 bent = sky is not None and lens_align(d, seq, files, j, sky)
                 if sky is not None and not bent:             # another way of aligning means another reference: the parts would not fit
                     raise RuntimeError(f'mẻ {j} có quá ít ảnh khớp sao. Bỏ bớt ảnh mây, ảnh rung rồi chạy lại')
                 if bent:
-                    pass
-                elif saved:                    # measured without the land, then applied to the real frames, onto the reference
-                    ctx.siril.run(d, [f'setref {seq} 1', f'register {seq} -2pass'], bits=16, name='register.ssf')
-                    for f in saved:
-                        f.replace(d / f.name)
-                    ctx.siril.run(d, [f'setref {seq} 1', f'seqapplyreg {seq} -interp=lanczos4'], bits=16, name='applyreg.ssf')
+                    got = len(list(d.glob(f'r_{seq}_*.fits')))
                 else:
-                    shutil.copyfile(ref, d / f'{seq}_00001.fits')
-                    ctx.siril.run(d, [f'setref {seq} 1', f'register {seq} -interp=lanczos4'], bits=16, name='register.ssf')
-                got = len(list(d.glob(f'r_{seq}_*.fits'))) - (0 if bent else 1)
+                    if not saved:
+                        shutil.copyfile(ref, d / f'{seq}_00001.fits')
+                    some, al = follow(d, seq, saved, ref)
+                    got = sum(H is not None for H in al['maps'][1:])
                 if got < len(files):
                     ctx.log(f'   ! mẻ {j}: chỉ canh sao được {got}/{len(files)} ảnh')
                 if got < 3:
                     raise RuntimeError(f'mẻ {j} chỉ canh sao được {max(got, 0)}/{len(files)} ảnh. Dọn thêm chỗ trống trên ổ đĩa '
                                        'để ghép một mẻ, hoặc bỏ bớt ảnh mây, ảnh rung')
+                if not bent:                                 # the reference itself has its place in its own batch
+                    al['maps'][0] = None
+                    laid(some, al, frames.pick(al, filt), d)
                 _clean(d, f'{seq}_*')
-                if not (own and bent and _own_stack(ctx, d, seq, out)):
-                    ctx.siril.run(d, [f'stack r_{seq} {rej_own}{norm} -32b -out=../stk_cam_{j:02d}'] if bent else
-                                     [f'unselect r_{seq} 1 1',
-                                      f'stack r_{seq} {rej}{norm} -32b -filter-included {filt}'
-                                      f' -out=../stk_cam_{j:02d}'], bits=16, name='stack.ssf')
+                _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, bool(shot))
                 shutil.rmtree(d, ignore_errors=True)
                 if not out.exists():
                     raise RuntimeError(f'batch {j} was not stacked')

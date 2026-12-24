@@ -1,8 +1,7 @@
 """'star_trails': RAW frames from a fixed tripod -> the layers of a star trail picture; 'trails_finish': layers + sliders -> picture.
-The calculation is in trails.py. Siril debayers a few frames at a time, so disk use stays bounded."""
+The calculation is in trails.py. The frames are opened a few at a time."""
 import json
 import shutil
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -10,9 +9,9 @@ import cv2
 import numpy as np
 from scipy.spatial import cKDTree
 
-from . import badframes, camera, colour, milkyway, nightscape, pano, sensor, trails
+from . import badframes, camera, colour, frames, milkyway, nightscape, pano, sensor, trails
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
-from .stages import _link_or_copy, _need, stage
+from .stages import _need, stage
 from .stages_camera import _files
 
 
@@ -36,34 +35,11 @@ def pauses(times, exposures):
     return base, [(i + 1, float(d[i] - e[i])) for i in np.flatnonzero(~usual)]
 
 
-def _convert(ctx, files, name):
-    """RAW -> debayered FITS, in a folder of their own"""
-    b = ctx.work / name
-    shutil.rmtree(b, ignore_errors=True)
-    b.mkdir()
-    for k, f in enumerate(files, 1):
-        _link_or_copy(f, b / f'raw_{k:05d}{f.suffix.lower()}')
-    ctx.siril.run(b, ['convert f -debayer -out=.'], bits=16, name='convert.ssf', quiet=True)
-    out = sorted(b.glob('f_*.fits'))
-    if len(out) != len(files):
-        raise RuntimeError(f'Siril chỉ đọc được {len(out)}/{len(files)} file RAW')
-    return b, out
-
-
 def _decode(ctx, files, black, size):
-    """float32 pictures one by one, black level taken out. While one batch is used, Siril works on the next"""
-    parts = [files[i:i + size] for i in range(0, len(files), size)]
-    with ThreadPoolExecutor(1) as pool:
-        jobs = [pool.submit(_convert, ctx, parts[0], 'raw0')]
-        for k in range(len(parts)):
-            b, out = jobs.pop().result()
-            if k + 1 < len(parts):
-                jobs.append(pool.submit(_convert, ctx, parts[k + 1], f'raw{(k + 1) % 2}'))
-            for f in out:
-                a = load_fits_rgb(f) * 65535.0
-                f.unlink()
-                yield a - black
-            shutil.rmtree(b, ignore_errors=True)
+    """float32 pictures one by one, black level taken out; the next few are opened while one is used"""
+    for a in frames.colour_frames(files, size):
+        a -= black
+        yield a
 
 
 def _master(ctx, files, black, size, what):
@@ -194,8 +170,7 @@ def st_star_trails(ctx, p, art):
     if p.get('as_shot'):
         # a lamp in drifting fog is burnt in some frames only: cut to white frame by frame, as every RAW converter does. The mean of
         # readings cut at one level for all three colours is pink
-        exe = getattr(ctx.siril, 'exe', '')
-        white, own = camera.white_level(files[0], exe), colour.maker(str(files[0]), {'camera': cam}, exe, lambda *_: None)
+        white, own = camera.white_level(files[0]), colour.maker(str(files[0]), {'camera': cam}, lambda *_: None)
         if white and own:
             full = next((b for b in (12, 14, 16) if white < 1.25 * 2 ** b), 16)
             burnt = ((.93 * 2 ** full - black) / np.asarray(own[0], np.float32)).astype(np.float32)
@@ -245,7 +220,7 @@ def st_star_trails(ctx, p, art):
     bits = next((b for b in (12, 14, 16) if top < 1.25 * 2 ** b), 16)
     sat = .93 * 2 ** bits - black
     if p.get('as_shot'):                                # before the colours are shifted: the bare readings must be in their places
-        got = sensor.readings(ctx, files[0])
+        got = sensor.readings(files[0])
         if got:
             trail = trails.sensor_colour(trail, mean, sensor.turned(got[1], raw_shape, early), sky > .99, sat)
             ctx.log('   màu vệt sao: lấy đúng số đo của cảm biến, bỏ phần đỏ và lam mà bước giải màu thêm vào sao nhỏ')
@@ -261,7 +236,7 @@ def st_star_trails(ctx, p, art):
                          'holes': len(holes), 'removed': removed, 'first': files[0].name, 'last': files[-1].name},
                         {**art.get('meta', {}), 'camera': cam, 'focal': focal, 'pixelsize': pix})
     wb = pano.star_white_balance(one, sky, sat, ctx.log)
-    m = colour.find(str(files[0]), {'camera': cam}, getattr(ctx.siril, 'exe', ''), ctx.log)
+    m = colour.find(str(files[0]), {'camera': cam}, ctx.log)
     full = sat * float(wb.min())
 
     def real(a):
@@ -313,7 +288,7 @@ def st_star_trails(ctx, p, art):
 def _as_shot(ctx, files, mean, trail, light, when, sky, sat, shade, turn, info, meta):
     """New projects (AGENTS.md 0.1): the maker's colours on the stack, the dark corners of the lens taken off when there are no
     flats, and nothing else: no colour, brightness or contrast of our own"""
-    real, *_ = colour.developer(str(files[0]), {'camera': meta['camera']}, getattr(ctx.siril, 'exe', ''), sat, ctx.log)
+    real, *_ = colour.developer(str(files[0]), {'camera': meta['camera']}, sat, ctx.log)
     both = real(mean + trail)                           # a star is burnt together with the sky it lies on
     mean, light = real(mean), real(light)
     trail = np.maximum(both - mean, 0)

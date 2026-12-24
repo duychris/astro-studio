@@ -1,9 +1,9 @@
-"""Blind plate solve of very wide frames (14-24 mm lenses, 60-110 deg fields) that Siril's solver cannot do.
+"""Blind plate solve of very wide frames (14-24 mm lenses, 60-110 deg fields) that need no Gaia catalogue.
 
 Star-tracker style: a scale-free index of bright-star triangles (side ratios, so the focal length need only be
 known within ~12 %), image triangles from the brightest detections, a vote by how many of the 60 brightest
 detections land on a catalogue star, then a least-squares fit of rotation, focal length and radial distortion.
-No starting coordinates. Catalogue: the named-star list that ships with Siril (stars.csv, ~3600 stars to mag ~6.5).
+No starting coordinates. Catalogue: the named-star list put together by Siril's makers (data/catalogue/stars.csv, ~3600 stars to mag ~6.5).
 
 Used by panosolve.py (the 'pano' stage).
 Verified on 14 frames of a Nikon Z 8 + 14 mm pano: 10 solve blind (90-120 stars, 66-106" on 8.7 um pixels,
@@ -17,22 +17,11 @@ from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
 
-def stars_csv():
-    """Siril's bundled named-star list, found next to siril-cli (no fixed path here)."""
-    from pathlib import Path
-    from . import tools
-    cfg = tools.load()
-    if cfg.get('siril_stars'):
-        return Path(cfg['siril_stars'])
-    cli = cfg.get('siril_cli')
-    if not cli:
-        raise RuntimeError('siril-cli not found: the bright-star list ships with Siril')
-    return Path(cli).resolve().parents[1] / 'share' / 'siril' / 'catalogue' / 'stars.csv'
-
-
 def catalogue():
     import csv
-    with open(stars_csv(), encoding='utf-8') as fh:
+
+    from . import tools
+    with open(tools.DATA / 'catalogue' / 'stars.csv', encoding='utf-8') as fh:
         rows = list(csv.DictReader(fh))
     ra = np.radians([float(r['ra']) for r in rows])
     dec = np.radians([float(r['dec']) for r in rows])

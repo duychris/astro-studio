@@ -420,7 +420,7 @@ class RunPageMixin:
     def stop_run(self):
         if self.proc and self.proc.state() != QProcess.ProcessState.NotRunning:
             pid = self.proc.processId()
-            # kill the whole tree: the engine starts Siril / Python helpers
+            # kill the whole tree: the engine may have started helpers (FFmpeg)
             subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], capture_output=True,
                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             self.h_status.setText(tr('Đã dừng. Bước đang chạy dở sẽ chạy lại từ đầu lần sau.'))
@@ -484,7 +484,7 @@ class RunPageMixin:
         self.h_pct.setText(f'{int(frac * 100)}%')
 
     def _tick_progress(self):
-        """Steps that report no % (Siril registration): estimate from the last run's duration."""
+        """Steps that report no %: estimate from the last run's duration."""
         if not self.proc or not self._running_sid:
             return
         if not self._real_pct:

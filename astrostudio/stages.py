@@ -19,7 +19,6 @@ from astropy.io import fits
 
 from . import finishing, post, tools
 from .imageio import imwrite, load_fits_rgb, read_tif16, to_u16, write_tif16, write_jpg
-from .siril import SirilError, parse_fwhm, path_arg
 
 REGISTRY = {}
 FILE_KEYS = ('linear', 'starless', 'image', 'sky_mask', 'pano', 'trail', 'light', 'when', 'noise',
@@ -50,7 +49,6 @@ class Context:
     root: Path
     work: Path
     tools: dict
-    siril: object
     log: object
 
 
@@ -58,17 +56,6 @@ def _need(art, key, stage_name):
     if not art.get(key):
         raise RuntimeError(f'{stage_name} needs "{key}" from an earlier stage')
     return art[key]
-
-
-def _siril_image(ctx, src, cmds, out_name, ext='fits'):
-    """load src -> cmds -> save out_name in the stage folder; returns the saved path."""
-    out = ctx.work / f'{out_name}.{ext}'
-    if out.exists():
-        out.unlink()
-    ctx.siril.run(ctx.work, [f'load {path_arg(src)}'] + list(cmds) + [f'save {out_name}'], ext=ext)
-    if not out.exists():
-        raise RuntimeError(f'siril did not write {out}')
-    return str(out)
 
 
 def _link_or_copy(src, dst):
@@ -106,17 +93,17 @@ def _copy_retry(src, dst, log, tries=8):
 # ---------------------------------------------------------------- input
 def _open_single(ctx, src, orient=None):
     """One image opened with 'Mở ảnh' that is not FITS -> 32-bit FITS in the stage folder; the source is only read.
-    Camera RAW: Siril reads it as CFA and debayers it (no calibration frames). TIFF: read as is, as linear data."""
+    Camera RAW: opened and debayered by frames.py (no calibration frames). TIFF: read as is, as linear data."""
     from .camera import RAW_EXT
     from .imageio import TIFF_EXT, read_tiff_any, write_fits_rgb
     ext = src.suffix.lower()
     if ext in RAW_EXT:
-        ctx.siril.run(ctx.work, [f'load {path_arg(src)}', 'save cfa', 'calibrate_single cfa.fits -debayer -prefix=op_'])
+        from . import frames
+        a, h = frames.load(frames.open_raw([src], ctx.work, 'cfa', colour=True)[0])
         out = ctx.work / 'op_cfa.fits'
-        if not out.exists():
-            raise RuntimeError(f'siril did not debayer {src.name}')
-        (ctx.work / 'cfa.fits').unlink(missing_ok=True)
-        ctx.log(f'   RAW {src.name}: debayered by Siril, no calibration frames')
+        frames.save(out, a, h, whole=False)
+        (ctx.work / 'cfa_00001.fits').unlink()
+        ctx.log(f'   RAW {src.name}: opened without calibration frames')
         from .camera import upright_fits
         upright_fits(out, orient, ctx.log)
         return str(out)
@@ -164,7 +151,7 @@ def st_load(ctx, p, art):
         out['stacks_aligned'] = bool(p.get('aligned', False))
     hdr = {}
     if out.get('linear'):
-        # camera facts from the stack's FITS header (Siril keeps them when stacking camera RAW)
+        # camera facts from the stack's FITS header (kept when camera RAW files are stacked)
         try:
             from astropy.io import fits
             h = fits.getheader(out['linear'])
@@ -217,22 +204,10 @@ def _chunk(files, size):
     return [files[i * per:(i + 1) * per] for i in range(n) if files[i * per:(i + 1) * per]]
 
 
-def _dwarf_cal_cmd(dk, ir, has_bias=True, has_flat=True):
-    """Siril calibrate command for a Dwarf batch; omits missing masters while keeping the full case unchanged."""
-    args = ['calibrate', 'light']
-    if dk:
-        args.append(f'-dark=../calib/{dk}')
-    elif has_bias:
-        args.append('-bias=../calib/bias.fits')
-    if has_flat:
-        args.append(f'-flat=../calib/master_flat_ir{ir}.fits')
-    if dk:                                       # Siril refuses the whole command when there is no dark to look for hot pixels in
-        args.append('-cc=dark 3 3')
-    args.append('-cfa')
-    if has_flat:
-        args.append('-equalize_cfa')
-    args.extend(('-debayer', '-prefix=pp_'))
-    return ' '.join(args)
+def _dwarf_masters(cdir, dk, ir, has_bias=True, has_flat=True):
+    """What frames.calibrate() takes off a Dwarf batch; masters that are missing are left out"""
+    return {'dark': cdir / dk if dk else None, 'bias': cdir / 'bias.fits' if has_bias and not dk else None,
+            'flat': cdir / f'master_flat_ir{ir}.fits' if has_flat else None}
 
 
 @stage('stack_dwarf', version=5)
@@ -289,7 +264,7 @@ def st_stack_dwarf(ctx, p, art):
     if not groups:
         raise RuntimeError('no frames found')
 
-    # calibration masters into the stage folder (no spaces in paths for Siril)
+    # calibration masters into the stage folder (the source may be a slow share)
     flats_ok = set()
     warned_flat = set()
     for (dk, ir, _), _f in groups.items():
@@ -316,8 +291,8 @@ def st_stack_dwarf(ctx, p, art):
     if has_bias and not (cdir / 'bias.fits').exists():
         _copy_retry(bias, cdir / 'bias.fits', ctx.log)
 
-    def cal_cmd(dk, ir):
-        return _dwarf_cal_cmd(dk, ir, has_bias, ir in flats_ok)
+    def masters(dk, ir):
+        return _dwarf_masters(cdir, dk, ir, has_bias, ir in flats_ok)
 
     # raws fetched for the reference pick are kept and reused by their batch (slow NAS: never fetch twice)
     rawc = ctx.work / 'rawcache'
@@ -360,7 +335,7 @@ def st_stack_dwarf(ctx, p, art):
                                                  for f in b['files']]
     pool = _prefetch(order, int(p.get('prefetch_workers', 6)), rawc, ctx.log)
     try:
-        return _stack_batches(ctx, p, art, plan, ref, sample, k, dk, ir, cal_cmd, fetch, drop, filt, meta)
+        return _stack_batches(ctx, p, art, plan, ref, sample, k, dk, ir, masters, fetch, drop, filt, meta)
     finally:
         if pool:
             pool.shutdown(wait=False, cancel_futures=True)
@@ -408,19 +383,21 @@ def _prefetch(files, workers, rawc, log):
     return pool
 
 
-def _stack_batches(ctx, p, art, plan, ref, sample, k, dk, ir, cal_cmd, fetch, drop, filt, meta):
+def _stack_batches(ctx, p, art, plan, ref, sample, k, dk, ir, masters, fetch, drop, filt, meta):
+    from . import frames
+
+    def clean(some, dk, ir):
+        return frames.calibrate(some, lambda f: f.with_name('pp_' + f.name), keep=False, **masters(dk, ir))
     if not ref.exists():
         d = ctx.work / 'refpick'
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir()
         for i, f in enumerate(sample, 1):
             fetch(f, d / f'light_{i:05d}.fits')
-        ctx.siril.run(d, [cal_cmd(dk, ir), 'register pp_light -2pass'], bits=16)
-        line = next(l for l in (d / 'pp_light_.seq').read_text().splitlines() if l.startswith("S '"))
-        idx = int(line.split()[6]) + 1
-        src = sorted(d.glob('pp_light_*.fits'))[idx - 1]
-        shutil.copyfile(src, ref)
-        ctx.log(f'   reference: sample frame {idx} of {k} ({sample[idx - 1].name})')
+        some = clean(sorted(d.glob('light_*.fits')), dk, ir)
+        idx = frames.best(frames.measure(some))
+        shutil.copyfile(some[idx], ref)
+        ctx.log(f'   reference: sample frame {idx + 1} of {k} ({sample[idx].name})')
         shutil.rmtree(d, ignore_errors=True)
 
     stacks, info_out = [], []
@@ -435,36 +412,26 @@ def _stack_batches(ctx, p, art, plan, ref, sample, k, dk, ir, cal_cmd, fetch, dr
             ctx.log(f"   {b['name']}: copying {len(b['files'])} frames")
             for i, f in enumerate(b['files'], 2):          # slot 1 is the shared reference
                 fetch(f, d / f'light_{i:05d}.fits', keep=False)
-            ctx.siril.run(d, [cal_cmd(b['dark'], b['ir'])], bits=16)   # 16-bit frames: half the disk, as for M31
-            for f in list(d.glob('light_*')):
-                f.unlink()
+            some = clean(sorted(d.glob('light_*.fits')), b['dark'], b['ir'])     # 16-bit frames: half the disk
             for f in b['files']:
                 drop(f)
-            shutil.copyfile(ref, d / 'pp_light_00001.fits')
-            (d / 'pp_light_.seq').unlink(missing_ok=True)
-            ctx.siril.run(d, ['setref pp_light 1', 'register pp_light -interp=lanczos4'], bits=16)
-            for f in list(d.glob('pp_light_*')):
+            al = frames.align(frames.measure([ref, *some]), 0)
+            al['maps'][0] = None                           # the reference belongs to one batch only: never counted twice
+            use = frames.pick(al, filt)
+            ctx.log(f"   {b['name']}: canh sao được {sum(m is not None for m in al['maps'])}/{len(some)} ảnh, dùng {len(use)}")
+            if not use:
+                raise RuntimeError(f"{b['name']}: không canh được tấm nào theo sao")
+            laid = [o for _, o in frames.apply([ref, *some], al, lambda f: f.with_name('r_' + f.name), use)]
+            for f in some:
                 f.unlink()
-            ctx.siril.run(d, ['unselect r_pp_light 1 1',
-                              f'stack r_pp_light rej w 3 3 -norm=addscale -output_norm -rgb_equal -weight=wfwhm -32b '
-                              f'-filter-included {filt} -out=../stk_{b["name"]}'], bits=16)
+            frames.stack(laid, out, lambda v: ctx.log(f'   %% {int(v)} ghép ảnh'), even=True, full=True, log=ctx.log)
             shutil.rmtree(d, ignore_errors=True)
-            if not out.exists():
-                raise RuntimeError(f'stack {out.name} not written')
         stacks.append(str(out))
         info_out.append({'file': str(out), 'filter': b['filter'], 'frames': len(b['files']), 'dark': b['dark']})
     return {'stacks': stacks, 'stacks_aligned': True, 'stacks_info': info_out, 'meta': {**art.get('meta', {}), **meta}}
 
 
 # ---------------------------------------------------------------- combine batch stacks
-def _seq_fwhm(seq):
-    out = []
-    for l in Path(seq).read_text().splitlines():
-        if l.startswith('R1 ') or l.startswith('R0 '):
-            out.append(float(l.split()[1]))
-    return out
-
-
 def _edge_depth(img, valid):
     """0..1 map of how deep a stack is near its borders, from local noise: (central noise / local noise)^2.
     A batch's outer strip may hold only a few frames (field rotation) yet looks valid. Only areas touching
@@ -518,6 +485,7 @@ def st_combine(ctx, p, art):
     if p.get('align') == 'wcs' and not (p.get('frame') == 'auto' and art.get('stacks_aligned')):
         from .stages_wcs import combine_wcs
         return combine_wcs(ctx, p, art, stacks)
+    from . import frames
     d = ctx.work
     for f in d.glob('*stk_*'):
         f.unlink()
@@ -528,14 +496,15 @@ def st_combine(ctx, p, art):
         ctx.log('   stacks share one reference: no re-registration')
         fw_auto = None
         if not p.get('fwhm'):
-            fw_auto = []
-            for i in range(1, len(stacks) + 1):      # star FWHM measured on each batch stack (as for M31)
-                logtxt = ctx.siril.run(d, [f'load stk_{i:05d}', 'findstar'], name='fwhm.ssf', quiet=True)
-                fw_auto.append(parse_fwhm(logtxt) or 1.0)
+            fw_auto = [m['fwhm'] if np.isfinite(m['fwhm']) else 1.0 for m in frames.measure(ps)]       # star width of each stack
     else:
-        ctx.siril.run(d, ['register stk -2pass', 'seqapplyreg stk'])
-        ps = sorted(glob.glob(str(d / 'r_stk_*.fits')))
-        fw_auto = _seq_fwhm(d / 'r_stk_.seq')
+        src = [d / f'stk_{i:05d}.fits' for i in range(1, len(stacks) + 1)]
+        ms = frames.measure(src)
+        laid = frames.apply(src, frames.align(ms), lambda f: d / f'r_{f.name}')
+        if len(laid) < len(src):
+            ctx.log(f'   ! {len(src) - len(laid)} stack không canh được theo sao nên không ghép vào')
+        ps = [str(o) for _, o in laid]
+        fw_auto = [ms[i]['fwhm'] if np.isfinite(ms[i]['fwhm']) else 1.0 for i, _ in laid]
     fw = p.get('fwhm') or fw_auto
     if not fw or len(fw) != len(ps):
         fw = [1.0] * len(ps)
@@ -616,9 +585,9 @@ def st_combine(ctx, p, art):
     return res
 
 
-# ---------------------------------------------------------------- linear processing (Siril)
-def _bge_astro(ctx, p, src):
-    """'astro' gradient removal: Astro Studio's own (background.py), no outside tool, a few seconds."""
+# ---------------------------------------------------------------- linear processing
+def _bge(ctx, p, src, method):
+    """'astro': background.py finds the object and removes curved gradients; 'subsky': a plane or a low polynomial"""
     from . import background
     with fits.open(src) as hd:
         raw, hdr = hd[0].data, hd[0].header.copy()
@@ -630,8 +599,11 @@ def _bge_astro(ctx, p, src):
     mono = img.ndim == 2
     if mono:
         img = img[None]
-    kw = {k: type(v)(p[k]) for k, v in background.DEFAULTS.items() if k in p}
-    surf, keep = background.fit(img, log=ctx.log, **kw)
+    if method == 'subsky':
+        surf, keep = background.plane(img, int(p.get('degree', 1)), int(p.get('samples', 20)), float(p.get('tolerance', 1.0)), ctx.log)
+    else:
+        kw = {k: type(v)(p[k]) for k, v in background.DEFAULTS.items() if k in p}
+        surf, keep = background.fit(img, log=ctx.log, **kw)
     out = ctx.work / 'bge.fits'
     res = background.remove(img, surf)
     fits.writeto(out, res[0] if mono else res, hdr, overwrite=True)
@@ -645,42 +617,14 @@ def _bge_astro(ctx, p, src):
 
 @stage('bge', version=1)
 def st_bge(ctx, p, art):
-    """Gradient removal: subsky (Siril, polynomial; safe for big objects), astro (Astro Studio's own, no
-    outside tool: finds the object, removes curved gradients and vignetting) or graxpert (AI through Siril;
-    kept for older projects)."""
+    """Gradient removal: subsky (plane or low polynomial; safe for big objects) or astro (finds the object, removes curved gradients and
+    vignetting). Older projects that ask for GraXpert get astro."""
     src = _need(art, 'linear', 'bge')
     method = p.get('method', 'subsky')
-    if method == 'astro':
-        return _bge_astro(ctx, p, src)
     if method == 'graxpert':
-        cmd = f"pyscript {ctx.tools.get('graxpert_script') or 'GraXpert-AI.py'} -bge -correction subtraction -smoothing {p.get('smoothing', 0.5)}"
-    else:
-        cmd = f"subsky {p.get('degree', 1)} -samples={p.get('samples', 20)} -tolerance={p.get('tolerance', 1.0)}"
-    out = _siril_image(ctx, src, [cmd], 'bge')
-    a, b = fits.getdata(src).astype(np.float32), fits.getdata(out).astype(np.float32)
-    model = (a - b).mean(0)[::-1]
-    mm = (model - model.min()) / (np.ptp(model) + 1e-12)
-    imwrite(ctx.work / 'removed_model.png',
-            cv2.applyColorMap((mm * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS)[::4, ::4])
-    ctx.log(f'   {method}: removed model range {np.ptp(model):.2e} (see removed_model.png)')
-    return {'linear': out}
-
-
-def _hms(deg):
-    h = deg / 15.0
-    hh = int(h)
-    mm = int((h - hh) * 60)
-    ss = (h - hh - mm / 60) * 3600
-    return f'{hh:02d}:{mm:02d}:{ss:02.0f}'
-
-
-def _dms(deg):
-    s = '+' if deg >= 0 else '-'
-    d = abs(deg)
-    dd = int(d)
-    mm = int((d - dd) * 60)
-    ss = (d - dd - mm / 60) * 3600
-    return f'{s}{dd:02d}:{mm:02d}:{ss:02.0f}'
+        ctx.log('   dự án cũ dùng GraXpert: nay gỡ nền bằng cách của Astro Studio')
+        method, p = 'astro', {k: v for k, v in p.items() if k not in ('smoothing', 'degree')}
+    return _bge(ctx, p, src, method)
 
 
 @stage('solve', version=1)
@@ -707,84 +651,73 @@ def st_solve(ctx, p, art):
 
 
 def solve_image(ctx, src, p, meta, out_name, exact=False):
-    """Siril's plate solve; returns the solved file. Siril needs to know roughly where the picture points and its scale:
-    from the target name, the file, or else blindsolve.py. Fills meta ra/dec, and focal / pixelsize when they were
-    missing or off. When Siril cannot finish the job, the coordinates blindsolve.py measured are written instead (about
-    a pixel or two), unless `exact` is asked for: good enough for the colours, not for stacking."""
+    """Writes where every pixel of the picture lies on the sky into a copy of the file; returns that. blindsolve.py finds the place,
+    helped by the target name or what the file says; platesolve.py makes it exact, lens distortion included. Fills meta ra/dec, and
+    focal / pixelsize when they were missing or off. When only the rough place is found (about a pixel or two) it is written
+    instead, unless `exact` is asked for: good enough for the colours, not for stacking."""
+    from . import platesolve
     h = fits.getheader(src)
-    scaled = bool(meta.get('focal') and meta.get('pixelsize'))
     _place_of_target(p, meta)
-    known = 'ra' in meta or p.get('coords') or any(h.get(k) is not None for k in ('RA', 'OBJCTRA', 'CRVAL1'))
-    err = None
-    if known and (scaled or h.get('CRVAL1') is not None):
-        try:
-            return _siril_image(ctx, src, ['platesolve ' + ' '.join(platesolve_args(ctx, p, meta))], out_name)
-        except SirilError as e:
-            err = e
-            ctx.log('   ! không định vị được quanh toạ độ đã cho (tên đối tượng có thể không đúng): app tự dò')
-    elif known:
-        ctx.log('   ảnh không ghi tiêu cự hoặc kích thước pixel: app tự dò theo hình sao')
-    else:
+    near = _near(p, meta, h)
+    if near is None:
         ctx.log('   ảnh không ghi toạ độ và chưa có tên đối tượng: app tự dò vị trí trên trời')
-    hit = _find_position(ctx, src, meta)
+    hit, w = _find_position(ctx, src, meta, near)
     if not hit:
-        if err:
-            raise err
         raise RuntimeError('app không tự dò ra ảnh chụp vùng trời nào: ảnh có thể quá ít sao, hoặc sao bị kéo vệt dài')
-    if 'ra' in meta:
-        a, b = (_vec(x['ra'], x['dec']) for x in (meta, hit))
-        off = float(np.degrees(np.arccos(np.clip(a @ b, -1, 1))))
+    if near is not None:
+        off = float(np.degrees(np.arccos(np.clip(_vec(*near) @ _vec(hit['ra'], hit['dec']), -1, 1))))
         if off > hit['fov']:
             ctx.log(f"   ! ảnh không chụp {p.get('target') or meta.get('target') or 'toạ độ đã cho'}: "
                     f'tâm ảnh cách đó {off:.0f}°. App dùng vị trí dò được')
     meta['ra'], meta['dec'] = hit['ra'], hit['dec']
     _scale_from_stars(ctx, meta, hit['f'], max(h['NAXIS1'], h['NAXIS2']))
-    cmd = 'platesolve ' + ' '.join(platesolve_args(ctx, {k: v for k, v in p.items() if k != 'coords'}, meta))
-    # wide lens: Siril's default distortion model (order 3) bent the 39 deg Cygnus frame 26 px off its stars, order 2 stays
-    # within about 2 px. Orders 4 and 5 are no better: Siril may drop the model and still write a SIP header
-    tries = [' -order=2', ' -order=1'] if hit['fov'] > 12 else ['', ' -order=1']
-    for extra in tries:
-        try:
-            out = _siril_image(ctx, src, [cmd + extra], out_name)
-        except (SirilError, RuntimeError) as e:
-            err = e
-            continue
-        off = _centre_off(out, hit)
-        if off < 0.1 * hit['fov']:
-            return out
-        ctx.log(f'   ! Siril đặt tâm ảnh lệch {off:.1f}° so với hình sao: bỏ kết quả đó')
+    if w:
+        if w['order'] > 1:
+            ctx.log(f"   định vị chính xác: {w['stars']} sao, sai số {w['rms']:.2f} px, có đo độ méo ống kính")
+        else:
+            ctx.log(f"   định vị chính xác: {w['stars']} sao, sai số {w['rms']:.2f} px")
+        return _write_wcs(ctx, src, w, out_name)
     if exact or 'wcs' not in hit:
-        raise err or RuntimeError('Siril không định vị được ảnh này')
-    ctx.log(f"   Siril không định vị được: app ghi toạ độ tự đo ({hit['matched']} sao, sai số {hit['rms']:.1f} px)")
+        raise RuntimeError('không định vị được chính xác ảnh này: quá ít sao khớp danh mục')
+    ctx.log(f"   ! chỉ định vị được gần đúng ({hit['matched']} sao, sai số {hit['rms']:.1f} px)")
     return _write_wcs(ctx, src, hit['wcs'], out_name)
+
+
+def _near(p, meta, h):
+    """(ra, dec) in degrees that the picture is thought to show, or None"""
+    def num(v, hours):
+        q = [float(x) for x in re.findall(r'[\d.]+', str(v))]
+        if not q:
+            raise ValueError(v)
+        x = sum(a / 60 ** i for i, a in enumerate(q[:3])) * (-1 if str(v).strip().startswith('-') else 1)
+        return x * 15 if hours and len(q) > 1 else x
+    got = [str(p['coords']).split(',')] if p.get('coords') else []
+    got += [(meta.get('ra'), meta.get('dec')), (h.get('CRVAL1'), h.get('CRVAL2')), (h.get('RA'), h.get('DEC')), (h.get('OBJCTRA'), h.get('OBJCTDEC'))]
+    for v in got:
+        try:
+            ra, dec = num(v[0], True), num(v[1], False)
+        except (ValueError, TypeError, IndexError):
+            continue
+        if abs(dec) <= 90:
+            return ra % 360, dec
+    return None
 
 
 _WCS_KEYS = re.compile(r'(WCSAXES|CTYPE\d|CUNIT\d|CRPIX\d|CRVAL\d|CDELT\d|CROTA\d|CD\d_\d|PC\d_\d|PV\d_\d+|LONPOLE|LATPOLE|'
                        r'(A|B|AP|BP)_(ORDER|DMAX|\d_\d)|RADESYS|EQUINOX|PLTSOLVD)$')
 
 
-def _centre_off(path, hit):
-    """Degrees between a solved file's centre and the one measured on the stars"""
-    from astropy.wcs import WCS
-    h = fits.getheader(path)
-    h = fits.Header([c for c in h.cards if not re.match(r'(A|B|AP|BP)_', c.keyword)])
-    for k in ('CTYPE1', 'CTYPE2'):
-        h[k] = str(h[k]).replace('-SIP', '')
-    ra, dec = WCS(h, naxis=2).all_pix2world([[(h['NAXIS1'] - 1) / 2, (h['NAXIS2'] - 1) / 2]], 0)[0]
-    return float(np.degrees(np.arccos(np.clip(_vec(ra, dec) @ _vec(hit['ra'], hit['dec']), -1, 1))))
-
-
 def _write_wcs(ctx, src, w, out_name):
+    from . import platesolve
     out = ctx.work / f'{out_name}.fits'
     with fits.open(src) as f:
         h, d = f[0].header.copy(), f[0].data
+        if np.linalg.det(np.asarray(w['cd'], float)) > 0:         # seen as in a mirror: some cameras write their rows the other way
+            ctx.log('   ảnh bị lật như soi gương: app lật lại cho đúng bầu trời')
+            d, w = np.ascontiguousarray(d[..., ::-1, :]), platesolve.upright(w, d.shape[-2])
         for k in [k for k in h if _WCS_KEYS.match(k)]:
             del h[k]
-        h['CTYPE1'], h['CTYPE2'], h['CUNIT1'], h['CUNIT2'] = 'RA---TAN', 'DEC--TAN', 'deg', 'deg'
-        h['CRVAL1'], h['CRVAL2'] = w['crval']
-        h['CRPIX1'], h['CRPIX2'] = w['crpix'][0] + 1, w['crpix'][1] + 1
-        (h['CD1_1'], h['CD1_2']), (h['CD2_1'], h['CD2_2']) = w['cd']
-        h['RADESYS'], h['EQUINOX'] = 'ICRS', 2000.0
+        h.update(platesolve.header(w))
         fits.writeto(out, d, h, overwrite=True)
     return str(out)
 
@@ -811,19 +744,18 @@ def _scale_from_stars(ctx, meta, f, long_side):
                                                                   if meta.get('scale_assumed') else ''))
 
 
-def _find_position(ctx, src, meta):
-    from . import blindsolve
+def _find_position(ctx, src, meta, near):
+    from . import platesolve
     cat = ctx.tools.get('gaia_astro_catalog')
     if not (cat and Path(cat).exists()):
         raise RuntimeError('máy này chưa có danh mục sao Gaia. Tải ở trang Dự án của app rồi định vị lại')
     d = fits.getdata(src).astype(np.float32)
     scale = float(meta['focal']) * 1000 / float(meta['pixelsize']) if meta.get('focal') and meta.get('pixelsize') else None
-    near = (float(meta['ra']), float(meta['dec'])) if 'ra' in meta and 'dec' in meta else None
     try:
-        return blindsolve.find(np.moveaxis(d, 0, -1) if d.ndim == 3 else d, scale, cat, ctx.log, near)
+        return platesolve.solve(d, cat, scale, near, ctx.log)
     except ValueError as e:
         ctx.log(f'   ! tự dò vị trí: {e}')
-        return None
+        return None, None
 
 
 def _place_of_target(p, meta):
@@ -834,27 +766,6 @@ def _place_of_target(p, meta):
             meta['ra'], meta['dec'] = hit[0], hit[1]
 
 
-def platesolve_args(ctx, p, meta):
-    """Arguments of Siril's platesolve from the step params and the project facts; fills meta ra/dec from
-    the target name when needed (in place)."""
-    _place_of_target(p, meta)
-    args = []
-    if p.get('coords'):
-        args.append(p['coords'])
-    elif 'ra' in meta and 'dec' in meta:
-        args.append(f"{_hms(float(meta['ra']))},{_dms(float(meta['dec']))}")
-    if meta.get('focal'):
-        args.append(f"-focal={meta['focal']}")
-    if meta.get('pixelsize'):
-        args.append(f"-pixelsize={meta['pixelsize']}")
-    if not args:
-        raise RuntimeError('cần toạ độ hoặc tên đối tượng (vd. M42) để định vị sao: nhập ở trang Nhập ảnh hoặc tham số "target"')
-    if not meta.get('pixelsize'):
-        ctx.log('   ! pixel size unknown: plate solving may fail (set "pixelsize" in µm)')
-    args.append(f"-catalog={p.get('catalog', 'localgaia')}")
-    return args
-
-
 @stage('spcc', version=1)
 def st_spcc(ctx, p, art):
     if p.get('fringe'):
@@ -863,8 +774,7 @@ def st_spcc(ctx, p, art):
     if not p.get('colour'):                      # a RAW of this set, or its folder; older projects have none and stay as they are
         return out
     from . import camera, colour
-    m = colour.find(p['colour'], {**art.get('meta', {}), **({'sensor': p['sensor']} if p.get('sensor') else {})},
-                    getattr(ctx.siril, 'exe', ''), ctx.log)
+    m = colour.find(p['colour'], {**art.get('meta', {}), **({'sensor': p['sensor']} if p.get('sensor') else {})}, ctx.log)
     if m is None:
         return out
     with fits.open(out['linear']) as f:
@@ -890,33 +800,45 @@ def _balance(ctx, p, art):
     if meta.get('solved') is False:
         ctx.log('   ảnh chưa định vị được: cân màu theo các sao trong ảnh, không dùng danh mục')
         return _star_balance(ctx, src, meta)
+    from astropy.wcs import WCS
+
+    from . import spcc
     sensor = p.get('sensor') or meta.get('sensor')
-    if not sensor:
-        # camera not in Siril's SPCC sensor list: photometric calibration against Gaia star colours instead
-        ctx.log(f"   no SPCC sensor profile for {meta.get('camera') or 'this camera'}: using PCC")
-        return _pcc(ctx, src, p, meta)
-    cmd = f'spcc "-oscsensor={sensor}"'
-    flt = p.get('filter', meta.get('spcc_filter'))
-    if flt:
-        cmd += f' "-oscfilter={flt}"'
-    cmd += f" -catalog={p.get('catalog', 'localgaia')}"
+    with fits.open(src) as f:
+        d, h = np.nan_to_num(f[0].data.astype(np.float32)), f[0].header.copy()
+    if d.ndim != 3 or d.shape[0] != 3:
+        return {'linear': src, 'meta': {**meta, 'color_method': 'none'}}
+    w = WCS(h, naxis=2)
+    ra, dec = (float(v) for v in w.all_pix2world([[(d.shape[2] - 1) / 2, (d.shape[1] - 1) / 2]], 0)[0])
+    radius = 1.05 * float(np.hypot(*d.shape[1:]) / 2 * np.sqrt(abs(np.linalg.det(w.pixel_scale_matrix))))
+    radius = min(radius, 6.)                     # wide pictures: the stars around the middle are plenty
     try:
-        return {'linear': _siril_image(ctx, src, [cmd], 'spcc'), 'meta': {**meta, 'color_method': 'spcc'}}
-    except SirilError as e:
-        # the star spectra come in 48 sky regions, often only partly installed; the star colours cover the whole sky
-        ctx.log('   ! máy chưa có dữ liệu phổ sao (SPCC) cho vùng trời này: cân màu bằng màu sao (PCC)'
-                if 'Chunk file not found' in str(e) else f'   ! cân màu theo phổ sao (SPCC) không chạy được, thử màu sao (PCC): {e}')
-        return _pcc(ctx, src, p, meta)
-
-
-def _pcc(ctx, src, p, meta):
-    try:
-        return {'linear': _siril_image(ctx, src, [f"pcc -catalog={p.get('catalog', 'localgaia')}"], 'pcc'),
-                'meta': {**meta, 'color_method': 'pcc'}}
-    except SirilError as e:
-        ctx.log(f'   ! cân màu theo danh mục không chạy được: {e}')
-        ctx.log('   app cân màu theo các sao trong ảnh')
-        return _star_balance(ctx, src, meta)
+        resp = spcc.response(sensor, p.get('filter', meta.get('spcc_filter'))) if sensor else None
+    except ValueError as e:
+        ctx.log(f'   ! {e}')
+        resp = spcc.response(sensor)
+    ways = []
+    if resp is None:                             # camera not in the sensor list: star colours, seen by a common sensor
+        ctx.log(f"   no SPCC sensor profile for {sensor or meta.get('camera') or 'this camera'}: using PCC")
+        resp = spcc.response(spcc.TYPICAL)
+    else:
+        ways.append(('spcc', lambda: spcc.spectra(ctx.tools.get('gaia_photo_catalog'), ra, dec, radius)))
+    ways.append(('pcc', lambda: spcc.temperatures(ctx.tools.get('gaia_astro_catalog'), ra, dec, radius)))
+    for name, stars in ways:
+        try:
+            k, _ = spcc.gains(d, w, stars(), resp, ctx.log)
+        except spcc.NoSpectra:
+            # the star spectra come in 48 sky regions, often only partly installed; the star colours cover the whole sky
+            ctx.log('   ! máy chưa có dữ liệu phổ sao (SPCC) cho vùng trời này: cân màu bằng màu sao (PCC)')
+        except (RuntimeError, OSError, ValueError, TypeError) as e:
+            ctx.log(f'   ! cân màu theo phổ sao (SPCC) không chạy được, thử màu sao (PCC): {e}' if name == 'spcc' else
+                    f'   ! cân màu theo danh mục không chạy được: {e}')
+        else:
+            out = ctx.work / f'{name}.fits'
+            fits.writeto(out, spcc.balance(d, k), h, overwrite=True)
+            return {'linear': str(out), 'meta': {**meta, 'color_method': name}}
+    ctx.log('   app cân màu theo các sao trong ảnh')
+    return _star_balance(ctx, src, meta)
 
 
 def _star_balance(ctx, src, meta):

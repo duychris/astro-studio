@@ -112,13 +112,8 @@ def _make_pano_fits(folder, n=6, h=480, w=640, seed=17):
 
 
 def _make_pano_solve(folder):
-    """Build 7 synthetic wide-field pano frames (frame 3 blinded by town lights) if Siril's stars.csv exists."""
+    """Build 7 synthetic wide-field pano frames (frame 3 blinded by town lights)."""
     from astrostudio import panosolve, widesolve
-    try:
-        if not widesolve.stars_csv().exists():
-            return False
-    except RuntimeError:
-        return False
     cat, mag, _ = widesolve.catalogue()
     rng = np.random.default_rng(3)
     ra, dec = panosolve.rad(265.0), panosolve.rad(22.0)
@@ -150,17 +145,11 @@ def _make_pano_solve(folder):
     return True
 
 
-class _FakeSiril:
-    """Stub Siril debayer: copies pre-generated FITS for each raw_XXXXX.nef into f_XXXXX.fits."""
-
-    def __init__(self, fits_src):
-        self.fits_src = Path(fits_src)
-
-    def run(self, workdir, commands, **_):
-        wd = Path(workdir)
-        for k, raw in enumerate(sorted(wd.glob('raw_*')), 1):
-            idx = int(raw.read_bytes().decode('ascii'))
-            shutil.copyfile(self.fits_src / f'src_{idx:02d}.fits', wd / f'f_{k:05d}.fits')
+def _opened(files, *_):
+    """The debayered frame that stands behind each made-up RAW file, in the numbers of the sensor"""
+    from astrostudio.imageio import load_fits_rgb
+    for f in files:
+        yield load_fits_rgb(Path(f).parent.parent / 'fits_src' / f'src_{int(Path(f).read_bytes()):02d}.fits') * np.float32(65535)
 
 
 def _worker_main(repo_path, data_dir):
@@ -176,6 +165,7 @@ def _worker_main(repo_path, data_dir):
         raise RuntimeError(f'loaded astrostudio from {loaded}, expected inside {repo}')
 
     quiet = lambda *_: None  # noqa: E731
+    stages_pano.colour_frames = _opened
     out = {}
     sky = np.load(data / 'sky.npy')
 
@@ -197,7 +187,7 @@ def _worker_main(repo_path, data_dir):
     # 4. stages_pano._prepare (6 frames: 4 + 2 batches)
     meta = json.loads((data / 'pano_meta.json').read_text(encoding='utf-8'))
     with tempfile.TemporaryDirectory(prefix='spd_prep_') as wd:
-        ctx = SimpleNamespace(work=Path(wd), siril=_FakeSiril(data / 'fits_src'), log=quiet)
+        ctx = SimpleNamespace(work=Path(wd), log=quiet)
         files = [Path(p) for p in meta['files']]
         t0 = time.perf_counter()
         frames, size, hot, sat, focal = stages_pano._prepare(ctx, files, meta['exif'], 600.0, 0.5, lambda *_: None)
@@ -308,14 +298,16 @@ def _check_invariants(check, tmp):
                 met_prep[0] = False
             return orig_trails(*a, **kw)
 
+        keep_open, stages_pano.colour_frames = stages_pano.colour_frames, _opened
         stages_pano.detect, stages_pano.detect_trails = _par_detect, _par_trails
         work = prep_dir / 'work'
         work.mkdir()
         try:
-            ctx = SimpleNamespace(work=work, siril=_FakeSiril(prep_dir / 'fits_src'), log=quiet)
+            ctx = SimpleNamespace(work=work, log=quiet)
             stages_pano._prepare(ctx, [Path(p) for p in pmeta['files']], pmeta['exif'], 600.0, 0.5, lambda *_: None)
         finally:
             stages_pano.detect, stages_pano.detect_trails = orig_detect, orig_trails
+            stages_pano.colour_frames = keep_open
 
         check('stages_pano: frames run concurrently across threads',
               met_prep[0], f'stages_pano={met_prep[0]}')

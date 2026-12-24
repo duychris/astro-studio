@@ -26,7 +26,7 @@ ROOT = GATE.parent
 DATA = Path(os.environ.get('ASTRO_GATE_DATA') or GATE / 'data')
 sys.path.insert(0, str(ROOT))
 
-from astrostudio import blindsolve, camera, colour, detail, finishing, imageio, presets, scan, siril, stackfile, stages, tools  # noqa: E402
+from astrostudio import blindsolve, camera, colour, detail, finishing, imageio, presets, scan, stackfile, stages, tools  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 fails = []
@@ -61,36 +61,14 @@ def rules():
     check('POST_KEYS are all in DEFAULTS', not missing, str(missing or ''))
     check('new projects: noise first, then sharpening, then stars, all our own', [s['stage'] for s in t('linear', linear='x')
           if s['params'].get('method') == 'own'] == ['denoise', 'sharpen', 'starnet'])
-    ctx = stages.Context(root=None, work=None, tools={}, siril=None, log=lambda *_: None)
+    ctx = stages.Context(root=None, work=None, tools={}, log=lambda *_: None)
     check('a switched-off step passes the image on unchanged',
           all(stages.REGISTRY[s](ctx, {'off': True}, {'linear': 'x.fits'}) == {} for s in ('sharpen', 'denoise')))
-    # Siril runs on the app's own settings, and a sky region without star spectra falls back to star colours
-    ini = siril.init_text({'graxpert_exe': r'C:\x\s.exe', 'siril_scripts': r'C:\p', 'siril_cli': 'c', 'gaia_astro_catalog': None})
-    check('Siril gets a settings file of its own', ini.split() ==
-          ['[core]', r'graxpert_path=C:\\x\\s.exe', '[gui]', r'script_path=C:\\p'], repr(ini))
     check('the tool check lists every tool', len(tools.check(tools.load())) == len(tools.DEFAULTS))
 
-    class NoSpectra:
-        def __init__(self, why, refuse='spcc'):
-            self.why, self.refuse = why, refuse
-
-        def run(self, work, cmds, **_):
-            if cmds[1].startswith(self.refuse):
-                raise siril.SirilError(self.why)
-            (Path(work) / 'pcc.fits').write_bytes(b'')
-
-    def colour(why):
-        with tempfile.TemporaryDirectory() as d:
-            c = stages.Context(root=Path(d), work=Path(d), tools={}, siril=NoSpectra(why), log=lambda *_: None)
-            try:
-                return stages.st_spcc(c, {}, {'linear': 'x.fits', 'meta': {'sensor': 's'}})['meta']['color_method']
-            except siril.SirilError:
-                return 'error'
-    check('no star spectra for this sky region: PCC instead', colour('log: Chunk file not found: x_13.dat') == 'pcc')
     # finding the place in the sky may fail, the project may not: colours then come from the picture's own stars
     with tempfile.TemporaryDirectory() as d:
-        c = stages.Context(root=Path(d), work=Path(d), tools={}, siril=NoSpectra('log: failed', ('spcc', 'pcc', 'platesolve')),
-                           log=lambda *_: None)
+        c = stages.Context(root=Path(d), work=Path(d), tools={}, log=lambda *_: None)
         g = np.random.default_rng(3)
         for name, n_star in (('stars', 60), ('empty', 0)):
             im = np.zeros((700, 1000), np.float32)
@@ -694,7 +672,7 @@ def milkyway_split(tmp):
     a[900:912, 700:712] = (1, .6, 1)                                         # green burnt first: a pink lamp
     imageio.write_fits_rgb(tmp / 'mw.fits', np.clip(a, 0, 1))
     params = {'lamps': True, 'flatten': True, 'fringe': True, 'whole': True, 'colour': 'a.NEF'}       # as projects before 2026-12-23 have it
-    ctx = stages.Context(root=tmp, work=tmp, tools={}, siril=None, log=lambda *_: None)
+    ctx = stages.Context(root=tmp, work=tmp, tools={}, log=lambda *_: None)
     f = str(tmp / 'mw.fits')
     solve, SM.solve_frame = SM.solve_frame, lambda *_: None                  # made-up stars match no catalogue: skip the search
     try:
@@ -733,7 +711,7 @@ def as_shot(tmp):
     for name, a in (('even', even), ('dim', dim), ('still', even * .5)):                          # the land stack on another scale
         imageio.write_fits_rgb(tmp / f'{name}.fits', a)
     cv2.imencode('.png', cv2.dilate(hill.astype(np.uint8), np.ones((25, 25), np.uint8)) * 255)[1].tofile(str(tmp / 'land_x.png'))
-    ctx = stages.Context(root=tmp, work=tmp / 'cache' / 'x', tools={}, siril=None, log=lambda *_: None)
+    ctx = stages.Context(root=tmp, work=tmp / 'cache' / 'x', tools={}, log=lambda *_: None)
     ctx.work.mkdir(parents=True)
 
     def split(name, meta=None, **p):
@@ -778,7 +756,7 @@ def as_shot(tmp):
         corner = [float(np.median(a[20:90, 20:90].mean(1)) / np.median(a[330:400, 700:800].mean(1))) for a in (dim.mean(2), q.mean(2))]
         check('as shot: corner removal does take the dark corners off', corner[0] < .65 and .88 < corner[1] < 1.08, np.round(corner, 2).tolist())
         gains, mat = np.array([2., 1., 1.5]), np.array([[1.5, -.4, -.1], [-.2, 1.5, -.3], [0, -.5, 1.5]])
-        # the RAW frame: 14 bits, black level 600; Siril scales its stack to the brightest pixel, here to 0.65 of the light
+        # the RAW frame: 14 bits, black level 600; an older stack is scaled to the brightest pixel, here to 0.65 of the light
         level, keep = .93 * 2 ** 14 - 600, (colour.maker, sensor.both, camera.raw_black, camera.white_level)
         colour.maker, camera.raw_black, camera.white_level = lambda *_: (gains, mat), lambda *_: 600., lambda *_: 16383
         try:
@@ -836,7 +814,7 @@ def sky_and_land_balance():
         check('balance: a folder of lights gives its first, middle and last RAW', [f.name for f in W.some([d])] == ['a.nef', 'c.NEF', 'e.nef'] and [f.name for f in W.some([d], 1)] == ['a.nef'])
     said, kept = [], (sensor.readings, W.some, W.camera.white_level, W.camera.raw_black, W.camera.orientation)
     W.some, W.camera.white_level, W.camera.raw_black = lambda f: list(f), lambda *_: burnt + 1008, lambda *_: 1008
-    ctx = N(siril=N(exe=''), log=said.append)
+    ctx = N(log=said.append)
 
     def mask(w, h):
         return cv2.resize((~hill).astype(np.float32), (w, h), interpolation=cv2.INTER_AREA)
@@ -885,11 +863,11 @@ def sky_and_land_balance():
 
 
 def dark_land(tmp):
-    """Land as dark as the noise keeps its colour. A Nikon D4 takes its black level off itself and cuts at 0; Siril leaves a 0 out of
-    a mean, and the owner's hills came out purple (2026-12-24: "Sao tiền cảnh bị hồng tím thế kia?")"""
-    import camera_synthetic as K
+    """Land as dark as the noise keeps its colour. A Nikon D4 takes its black level off itself and cuts at 0; a mean that leaves
+    the 0 out is too bright, and the owner's hills came out purple (2026-12-24: "Sao tiền cảnh bị hồng tím thế kia?")"""
+    import engine_synthetic as K
     from astropy.io import fits
-    from astrostudio import camera, colour, presets, stages, stages_camera as SC
+    from astrostudio import camera, colour, presets, raw as R, stages, stages_camera as SC
     rng, gains = np.random.default_rng(3), np.array([2., 1., 1.5], np.float32)
     H, W, noise = 240, 320, 10.
     # in sensor counts, top row first: sky, land, black land, a lamp
@@ -900,46 +878,13 @@ def dark_land(tmp):
     warm = np.zeros((H, W), np.float32)
     warm[rng.integers(0, H, 60), rng.integers(0, W, 60)] = 900
     at = np.where(y % 2 == 0, np.where(x % 2 == 0, 0, 1), np.where(x % 2 == 0, 1, 2))                     # RGGB
-    hdr = fits.Header({'BAYERPAT': 'RGGB', 'ROWORDER': 'BOTTOM-UP', 'XBAYROFF': 0, 'YBAYROFF': 0})
 
     def bare(light, hot=1., black=0):
         a = np.take_along_axis(light, at[..., None], 2)[..., 0] + warm * hot + black + rng.normal(0, noise, (H, W))
-        return np.clip(np.rint(a), 0, 16383).astype(np.uint16)[::-1]
+        return np.clip(np.rint(a), 0, 16383).astype(np.uint16)
 
-    class Siril(K.FakeSiril):
-        """leaves zeros out of a mean and cuts at 0, as the real one does"""
-        exe = ''
-
-        def run(self, workdir, commands, **kw):
-            d = Path(workdir)
-
-            def full(a):
-                a, o = a[::-1].astype(np.float32), []
-                for c in range(3):
-                    m = (at == c).astype(np.float32)
-                    k = np.ones((3, 3), np.float32)
-                    o.append(np.where(m > 0, a, cv2.filter2D(a * m, -1, k) / np.maximum(cv2.filter2D(m, -1, k), 1))[::-1])
-                return np.stack(o)
-            for c in commands:
-                t = c.split()
-                if t[0] == 'convert':
-                    for f in d.glob('raw_*.nef'):
-                        fits.writeto(d / f'light_{f.stem[4:]}.fits', np.load(f), hdr, overwrite=True)
-                elif t[0] == 'calibrate_single':
-                    fits.writeto(d / f'rgb_{t[1]}', full(fits.getdata(d / t[1])).astype(np.float32), overwrite=True)
-                elif t[0] == 'calibrate':
-                    m = [fits.getdata(d / x.split('=')[1]) * 65535 for x in t if x.startswith('-dark=')]
-                    for f in sorted(d.glob(f'{t[1]}_*.fits')):
-                        a = fits.getdata(f).astype(np.float32)
-                        a = np.clip(np.rint(a - m[0]) if m else a, 0, 65535)
-                        fits.writeto(d / f'pp_{f.name}', full(a).astype(np.uint16) if '-debayer' in t else a.astype(np.uint16), hdr, overwrite=True)
-                elif t[0] == 'stack':
-                    a = np.stack([fits.getdata(f).astype(np.float32) for f in sorted(d.glob(f'{t[1]}_*.fits'))])
-                    n = (a > 0).sum(0)
-                    fits.writeto(d / (c.split('-out=')[1] + '.fits'), (a.sum(0) / np.maximum(n, 1) / 65535).astype(np.float32), overwrite=True)
-                else:
-                    super().run(d, [c], **kw)
-    keep = camera.raw_black, camera.white_level, colour.maker, camera.read_exif
+    keep, back = (camera.raw_black, camera.white_level, colour.maker, camera.read_exif, R.read), K.no_stars_needed()
+    R.read = lambda f: (np.load(f), np.array([[0, 1], [1, 2]]))
     camera.white_level, colour.maker = lambda *_: 16383., lambda *_: (gains, np.eye(3, dtype=np.float32))
     camera.read_exif = lambda *_: {'camera': 'x'}
     ask = {s['stage']: s['params'] for s in presets.template('camera', preset='milkyway', lights=['a.nef'])}['stack_camera']
@@ -961,10 +906,10 @@ def dark_land(tmp):
                 if v:
                     p[k] = [str(f) for f in sorted((d / k).glob('*.nef'))]
             (d / 'w').mkdir()
-            r = SC.st_stack_camera(stages.Context(root=d / 'w', work=d / 'w', tools={}, siril=Siril(), log=lambda *_: None), p, {})
-            level = SC._shot_light([Path(p['lights'][0])], 'x', '', lambda *_: None)[1]
+            r = SC.st_stack_camera(stages.Context(root=d / 'w', work=d / 'w', tools={}, log=lambda *_: None), p, {})
+            level = SC._shot_light([Path(p['lights'][0])], 'x', lambda *_: None)[1]
             for part, f in (('land', r['land_stack']), ('sky', r['stacks'][0])):
-                if flats and part == 'sky':                      # Siril's own way with flats is as it was
+                if flats and part == 'sky':                      # with flats nothing is added below the black
                     continue
                 a = np.flipud(fits.getdata(f).transpose(1, 2, 0)) * level
                 for where, box, least in (('land', np.s_[155:175, 80:300], 1.), ('black land', np.s_[190:235, 20:300], 1.2)):
@@ -977,18 +922,15 @@ def dark_land(tmp):
                           dots.max() < 30 and abs(a[143:147, 43:47, 1].mean() / (level / gains[1]) - 1) < .02, f'{dots.max():.0f}, {a[143:147, 43:47].mean((0, 1))}')
                     check(f'dark land, {name}: the app stacks the land itself', bool(fits.getheader(f).get('OWNLAND')))
     finally:
-        camera.raw_black, camera.white_level, colour.maker, camera.read_exif = keep
+        camera.raw_black, camera.white_level, colour.maker, camera.read_exif, R.read = keep
+        back()
 
 
 def own_stack(tmp):
-    """The app's own stack of the sky (new Milky Way projects): colour and brightness of the frames as they were, nothing that crossed
-    a single frame, no coloured specks, clean edges; Siril takes over where it cannot run"""
-    from types import SimpleNamespace
+    """The stack of aligned frames: colour and brightness of the frames as they were, nothing that crossed
+    a single frame, no coloured specks, clean edges"""
     from astropy.io import fits
-    from astrostudio import ownstack, presets, stages_camera as SC
-    ask = {s['stage']: s['params'] for s in presets.template('camera', preset='milkyway', lights=['a.nef'])}['stack_camera']
-    others = [s['params'] for k in ('nebula', 'galaxy', 'clean') for s in presets.template('camera', preset=k, lights=['a.nef'])]
-    check('own stack: new Milky Way projects ask for it, no others', ask.get('own_stack') is True and not any('own_stack' in o for o in others))
+    from astrostudio import frames
     rng, n, H, W, BAR = np.random.default_rng(5), 12, 330, 460, np.float32([2400, 3000, 2700])
     yy, xx = np.mgrid[:H, :W].astype(np.float32)
     stars = np.zeros((H, W), np.float32)
@@ -1007,8 +949,8 @@ def own_stack(tmp):
         files.append(d / f'r_x_{i + 1:05d}.fits')
         fits.writeto(files[-1], np.clip(a, 0, 65535).round().astype(np.uint16), fits.Header({'ROWORDER': 'BOTTOM-UP'}))
     out, log = tmp / 'own.fits', []
-    ctx = SimpleNamespace(log=log.append)
-    check('own stack: it runs on this computer', SC._own_stack(ctx, d, 'x', out), ' | '.join(log[-1:]))
+    frames.stack(files, out, log=log.append)
+    check('own stack: it runs on this computer', out.is_file() and not list(tmp.glob('*.part')), ' | '.join(log[-1:]))
     a, hdr = fits.getdata(out) * 65535, fits.getheader(out)
     plain = np.median((stars < 1) & (yy < H - 60))
     bare = (stars < 1) & (yy < H - 60)
@@ -1026,46 +968,25 @@ def own_stack(tmp):
     shutil.rmtree(d)
     check('own stack: no frame is held open', not d.exists())
     d.mkdir()
-    keep = sys.modules['astrostudio.ownstack']
-    import astrostudio
-    sys.modules['astrostudio.ownstack'] = None
-    del astrostudio.ownstack
-    try:
-        check('own stack: without numba Siril does it, and the log says so', not SC._own_stack(ctx, d, 'x', out) and 'Siril' in log[-1], log[-1])
-    finally:
-        sys.modules['astrostudio.ownstack'] = astrostudio.ownstack = keep
     for i in range(9):
         (d / f'r_x_{i:05d}.fits').write_bytes(b'broken')
-    check('own stack: a fault leaves nothing behind, Siril does it', not SC._own_stack(ctx, d, 'x', tmp / 'new.fits') and not list(tmp.glob('new*')), log[-1])
-    del ownstack
+    try:
+        frames.stack(sorted(d.glob('*.fits')), tmp / 'new.fits')
+        fault = False
+    except (OSError, RuntimeError, ValueError, TypeError):
+        fault = True
+    check('own stack: a fault is told and leaves nothing behind', fault and not list(tmp.glob('new*')))
 
 
 def light_of_the_frames(tmp):
     """A landscape stack keeps the light of its RAW frames: black level off (a Nikon Z6 without darks came out purple in the dark,
     2026-12-24), a lamp that is burnt in some frames only stays white, dark corners go although land lies opposite"""
-    import camera_synthetic as K
+    import engine_synthetic as K
     from astropy.io import fits
-    from astrostudio import colour, milkyway, stages, stages_camera as SC
+    from astrostudio import colour, milkyway, raw as R, stages, stages_camera as SC
     black, level, gains = 1008., .93 * 16384 - 1008, np.array([2., 1., 1.5], np.float32)
-    dark = [False]
-
-    class Siril(K.FakeSiril):
-        exe = ''
-
-        def run(self, workdir, commands, **kw):
-            d = Path(workdir)
-            for f in (sorted(d.glob('raw_*.nef')) if commands[0].startswith('convert') else []):
-                fits.writeto(d / f'light_{f.stem[4:]}.fits', np.load(f), overwrite=True)
-            super().run(workdir, commands, **kw)
-            for c in commands:
-                if c.startswith('calibrate') and '-dark=' in c:
-                    for f in d.glob('pp_light_*.fits'):
-                        fits.writeto(f, np.clip(fits.getdata(f).astype(np.float32) - black, 0, None).astype(np.uint16), overwrite=True)
-                if c.startswith('stack'):                        # as Siril writes it: 1 = 65535, or its own darkest = 0 and brightest = 1
-                    f = d / (c.split('-out=')[1] + '.fits')
-                    a = fits.getdata(f) / 65535
-                    fits.writeto(f, (a - a.min()) / (a.max() - a.min()) if '-output_norm' in c else a, overwrite=True)
-    keep = camera.raw_black, camera.white_level, colour.maker, camera.read_exif
+    keep, back = (camera.raw_black, camera.white_level, colour.maker, camera.read_exif, R.read), K.no_stars_needed()
+    R.read = lambda f: (np.load(f), np.array([[0, 1], [1, 2]]))
     camera.raw_black, camera.white_level = lambda *_: black, lambda *_: 16383.
     colour.maker, camera.read_exif = lambda *_: (gains, np.eye(3, dtype=np.float32)), lambda *_: {'camera': 'x'}
     at = {s['stage']: s['params'] for s in presets.template('camera', preset='milkyway', lights=['a.nef'])}
@@ -1079,17 +1000,21 @@ def light_of_the_frames(tmp):
             files, mean = [], 0
             for i in range(6):
                 a = real.copy()
-                a[50:54, 40:44] = 5. if i % 2 else .3                           # a white lamp, burnt in half of the frames
+                a[48:56, 38:46] = 5. if i % 2 else .3                           # a white lamp, burnt in half of the frames
                 mean = mean + np.minimum(a, 1) / 6
-                raw = np.clip(np.rint(black + a / gains * level), 0, 16383).astype(np.uint16).transpose(2, 0, 1)[:, ::-1]
+                raw = np.clip(np.rint(black + a / gains * level), 0, 16383).astype(np.uint16)
+                raw = np.take_along_axis(raw, np.tile([[0, 1], [1, 2]], (32, 48))[..., None], 2)[..., 0]      # one colour for each pixel
                 files.append(src / f'f{i}.nef')
                 with open(files[-1], 'wb') as fh:
                     np.save(fh, raw)
+            night = src / 'dark.nef'
+            with open(night, 'wb') as fh:
+                np.save(fh, np.full((64, 96), int(black), np.uint16))
             work = tmp / f'w{with_dark}'
             work.mkdir()
-            ctx = stages.Context(root=work, work=work, tools={}, siril=Siril(), log=lambda *_: None)
+            ctx = stages.Context(root=work, work=work, tools={}, log=lambda *_: None)
             p = {'lights': [str(f) for f in files], **{k: v for k, v in at['stack_camera'].items() if k in ('land', 'land_mean', 'guess_land', 'as_shot')}}
-            r = SC.st_stack_camera(ctx, {**p, **({'darks': [str(files[0])]} if with_dark else {})}, {})
+            r = SC.st_stack_camera(ctx, {**p, **({'darks': [str(night)]} if with_dark else {})}, {})
             word = 'with darks' if with_dark else 'black level 1008, no darks'
             for name, f in (('sky', r['stacks'][0]), ('land', r['land_stack'])):
                 a = np.flipud(fits.getdata(f).transpose(1, 2, 0)) * gains
@@ -1097,7 +1022,8 @@ def light_of_the_frames(tmp):
                 check(f'light: {name} stack, {word}: sky, land and a flickering lamp as in the frames', r['meta'].get('light') and e[0] < .01 and e[1] < .04 and e[2] < .01,
                       np.round(e, 3).tolist())
     finally:
-        camera.raw_black, camera.white_level, colour.maker, camera.read_exif = keep
+        camera.raw_black, camera.white_level, colour.maker, camera.read_exif, R.read = keep
+        back()
     rng = np.random.default_rng(1)
     for (H, W), land, hill, sky in (((800, 1200), .4, 0, 'brighter downwards'), ((800, 1200), .55, 0, 'brighter downwards'),
                                     ((1200, 800), 0, .2, 'brighter downwards'), ((1200, 800), .2, 0, 'three times brighter on the left'),
@@ -1271,7 +1197,7 @@ def wide_files(tmp):
     fits.writeto(tmp / 'narrow.fits', planes((g * 65535).astype(np.int32)), hdr)
     work = tmp / 'wide'
     work.mkdir()
-    ctx = stages.Context(root=tmp, work=work, tools={}, siril=None, log=lambda *_: None)
+    ctx = stages.Context(root=tmp, work=work, tools={}, log=lambda *_: None)
     err, kept = {}, True
     for n in ('float.tif', 'int.tif', 'float.fits', 'int.fits', 'narrow.fits'):
         out = stages.REGISTRY['load'](ctx, {'linear': str(tmp / n)}, {})
@@ -1336,7 +1262,7 @@ def stack_files(tmp):
         check('exported FITS and TIFF hold the stack unchanged', np.array_equal(imageio.load_fits_rgb(f), g) and np.abs(tif - g).max() < 2e-5)
         work = tmp / 'again'
         work.mkdir()
-        ctx = stages.Context(root=tmp, work=work, tools={}, siril=None, log=lambda *_: None)
+        ctx = stages.Context(root=tmp, work=work, tools={}, log=lambda *_: None)
         meta = stages.REGISTRY['load'](ctx, {'linear': str(f)}, {})['meta']
         check('opened again, it knows its lens and is not colour-corrected twice',
               (meta.get('focal'), meta.get('pixelsize'), meta.get('colour_done')) == (20.0, 5.9, True), str(meta))
@@ -1370,7 +1296,7 @@ def stack_files(tmp):
 
 
 def own_stars(tmp):
-    """'starnet' (starless.py): stars gone, land untouched, Siril never called."""
+    """'starnet' (starless.py): stars gone, land untouched."""
     rng = np.random.default_rng(7)
     H = W = 480
     yy, xx = np.mgrid[:H, :W].astype(np.float32)
@@ -1385,7 +1311,7 @@ def own_stars(tmp):
     cv2.imwrite(str(tmp / 'own_mask.png'), mask)
     lines = []
     (tmp / 'own').mkdir()
-    ctx = SimpleNamespace(work=tmp / 'own', log=lines.append, siril=None)
+    ctx = SimpleNamespace(work=tmp / 'own', log=lines.append)
     got = stages.REGISTRY['starnet'](ctx, {'method': 'own'}, {'linear': str(tmp / 'own.fits'), 'sky_mask': str(tmp / 'own_mask.png')})
     b = imageio.load_fits_rgb(got['starless'])
     left = [abs(cv2.GaussianBlur(b - sky, (0, 0), 1)[y, x]).mean() > 1.5e-3 for y, x in spots if y < 370]
@@ -1412,7 +1338,7 @@ def noise_and_detail(tmp):
     h = fits.Header({'OBJCTRA': '05 35 17'})
     src = tmp / 'noisy.fits'
     imageio.write_fits_rgb(src, a, h)
-    ctx = SimpleNamespace(work=tmp / 'nd', log=lambda *_: None, siril=None)
+    ctx = SimpleNamespace(work=tmp / 'nd', log=lambda *_: None)
     ctx.work.mkdir()
     guess, stages._guessed_progress = stages._guessed_progress, lambda *_: contextlib.nullcontext()    # keeps no speed on file
     try:
@@ -1525,7 +1451,7 @@ def chain(tmp, name, ref, limit):
 
 if __name__ == '__main__':
     rules()
-    for m in ('robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'autotune_synthetic', 'curves_synthetic'):
+    for m in ('engine_synthetic', 'robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'autotune_synthetic', 'curves_synthetic'):
         __import__(m).run(check)
     flatten()
     milkyway_scene()

@@ -140,7 +140,7 @@ def _test_stages_trails_upright(check, tmp):
         work_old = sub / 'work_old'
         work_old.mkdir()
         try:
-            ctx_up = SimpleNamespace(work=work_up, log=lambda *_: None, siril=SimpleNamespace(exe=''))
+            ctx_up = SimpleNamespace(work=work_up, log=lambda *_: None)
             out_up = stages.REGISTRY['star_trails'](ctx_up, {
                 'lights': [str(f) for f in lfiles], 'darks': [str(dfile)], 'flats': [str(ffile)],
                 'clean': True, 'fringe': False, 'even': False, 'upright': True,
@@ -148,7 +148,7 @@ def _test_stages_trails_upright(check, tmp):
             project._write_preview(work_up, out_up, lambda *_: None)
 
             # legacy call without `upright` still runs cleanly and produces rotated output shape
-            ctx_old = SimpleNamespace(work=work_old, log=lambda *_: None, siril=SimpleNamespace(exe=''))
+            ctx_old = SimpleNamespace(work=work_old, log=lambda *_: None)
             out_old = stages.REGISTRY['star_trails'](ctx_old, {
                 'lights': [str(f) for f in lfiles], 'darks': [str(dfile)], 'flats': [str(ffile)],
                 'clean': True, 'fringe': False, 'even': False,

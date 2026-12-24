@@ -613,7 +613,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         act(m, tr('Dừng'), self.stop_run, 'Shift+F5')
         act(m, tr('Lưu và xuất'), self.apply_finish, 'Ctrl+R')
         m = mb.addMenu(tr('Trợ &giúp'))
-        act(m, tr('Kiểm tra công cụ (Siril, danh mục sao…)'), self.check_tools)
+        act(m, tr('Kiểm tra công cụ (danh mục sao, FFmpeg…)'), self.check_tools)
         act(m, tr('Model AI tải thêm…'), self.models.show)
         m.addSeparator()
         act(m, tr('Kiểm tra bản mới…'), self.check_update)

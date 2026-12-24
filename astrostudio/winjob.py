@@ -1,7 +1,7 @@
-"""Tie every process the engine starts (Siril, GraXpert) to the engine's own lifetime.
+"""Tie every process the engine starts (FFmpeg, workers) to the engine's own lifetime.
 
-On Windows a killed parent does not take its children with it, and Siril starts its Python scripts in a way that
-`taskkill /T` can miss once the middle process has gone. A Job Object with KILL_ON_JOB_CLOSE fixes that: the
+On Windows a killed parent does not take its children with it, and
+`taskkill /T` can miss one whose middle process has gone. A Job Object with KILL_ON_JOB_CLOSE fixes that: the
 engine puts itself in the job, children inherit it, and when the engine dies for any reason (Stop button, crash,
 closed window) Windows closes the job handle and ends every process still in it.
 """

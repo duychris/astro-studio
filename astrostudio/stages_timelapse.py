@@ -196,12 +196,12 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
     wb_src = ref_frame if ref_frame is not None else first_frame
     own = bool(p.get('as_shot'))
     if own:                                      # new projects (AGENTS.md 0.1): the maker's colours and nothing of our own
-        real, wb, m = colour.developer(str(files[0]), {'camera': cam}, getattr(ctx.siril, 'exe', ''), sat, ctx.log)
+        real, wb, m = colour.developer(str(files[0]), {'camera': cam}, sat, ctx.log)
         m, full, green = np.asarray(m, np.float32), float(sat), 1.0
         mean_c = real(mean)
     else:
         wb = pano.star_white_balance(wb_src, sky, sat, ctx.log)
-        m = colour.find(str(files[0]), {'camera': cam}, getattr(ctx.siril, 'exe', ''), ctx.log)
+        m = colour.find(str(files[0]), {'camera': cam}, ctx.log)
         full = float(sat * float(wb.min()))
 
         def real(a):

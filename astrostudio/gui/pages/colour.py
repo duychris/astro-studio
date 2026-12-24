@@ -16,7 +16,7 @@ class ColourPageMixin:
         g.setVerticalSpacing(8)
         g.addWidget(label(tr('Cách gỡ nền:')), 0, 0)
         self.c_method = QComboBox()
-        self.c_method.addItem(tr('Đa thức (Siril subsky)'), 'subsky')
+        self.c_method.addItem(tr('Đa thức'), 'subsky')
         self.c_method.addItem(tr('Tự động (Astro Studio)'), 'astro')
         g.addWidget(self.c_method, 0, 1)
         self.c_degree_lbl = label(tr('Bậc đa thức:'))
@@ -91,11 +91,7 @@ class ColourPageMixin:
         try:
             p = self.proj.data['pipeline'][self.proj.index_of('bge')].get('params', {})
             m = p.get('method', 'subsky')
-            gi = self.c_method.findData('graxpert')
-            if m == 'graxpert' and gi < 0:          # older projects only: new ones are offered our own method
-                self.c_method.addItem(tr('AI (GraXpert, dự án cũ)'), 'graxpert')
-            elif m != 'graxpert' and gi >= 0:
-                self.c_method.removeItem(gi)
+            m = 'astro' if m == 'graxpert' else m   # older projects: the step now does this for them
             self.c_method.setCurrentIndex(max(0, self.c_method.findData(m)))
             self.c_degree.setValue(int(p.get('degree', 1)) if m == 'subsky' else 1)
             self.c_smooth.setValue(int(round(float(p.get('smoothing', 0.5)) * 100)) if m == 'astro' else 50)
@@ -129,7 +125,6 @@ class ColourPageMixin:
                      'Chạy vài giây, không cần công cụ ngoài. Tinh vân phủ gần kín khung: tăng độ mượt.'),
             'subsky': tr('Một mặt phẳng hoặc đa thức bậc thấp: an toàn khi vật thể phủ gần kín khung, '
                       'nhưng không gỡ được tối góc hay nền cong.'),
-            'graxpert': tr('Dự án này đang dùng GraXpert. Chọn cách khác thì không cần GraXpert nữa.'),
         }.get(m, ''))
 
     def _apply_bge(self):
@@ -142,7 +137,7 @@ class ColourPageMixin:
         if p['method'] == 'subsky':
             p['degree'] = self.c_degree.value()
         elif p['method'] == 'astro':
-            # 'degree' and 'smoothing' mean other things to subsky and GraXpert: never carry them over
+            # 'degree' and 'smoothing' mean other things to the other method (and to GraXpert, once): never carry them over
             if old != 'astro':
                 p.pop('degree', None)
             s = self.c_smooth.value() / 100

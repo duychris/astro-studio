@@ -3,7 +3,7 @@ version (updates.py). None starts by itself: the window offers it, the user pres
 
 The catalogue is one file, Zenodo record 24910089 ("Siril Astrometry Catalogue extracted from Gaia DR4"). It lands where Siril itself
 looks, so an installed Siril and Astro Studio share it. The star spectra by sky region (SPCC) are not offered: the owner
-dropped them 2026-12-22, they only help cameras in Siril's sensor list."""
+dropped them 2026-12-22, they only help cameras in the sensor list."""
 import bz2
 import hashlib
 import os

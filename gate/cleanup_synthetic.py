@@ -34,7 +34,7 @@ tmp, keep = Path(tempfile.mkdtemp(prefix='astro_clean_')), dict(stages.REGISTRY)
 load = tools.load
 tools.load = lambda *a, **k: {}
 import astrostudio.project as P
-P.Siril, P._write_preview = (lambda *a, **k: None), (lambda *a, **k: None)
+P._write_preview = lambda *a, **k: None
 Project._export_stack = lambda self: None
 try:
     stages.REGISTRY.update({n: step(n, k, r) for n, k, r in NAMES})

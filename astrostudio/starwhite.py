@@ -64,9 +64,9 @@ def some(files, n=3):
 def by_stars(ctx, files, sky=None):
     """RAW frames of the set -> gains (R, G = 1, B) on the sensor's own colours that make a star like the sun white, or None.
     sky: function (width, height) -> sky mask of the whole upright frame"""
-    exe, light = getattr(ctx.siril, 'exe', ''), []
+    light = []
     for f in some(files):
-        got, burnt = sensor.readings(ctx, f), camera.white_level(f, exe)
+        got, burnt = sensor.readings(f), camera.white_level(f)
         if got is None or not burnt:
             continue
         black = camera.raw_black(f) or 0

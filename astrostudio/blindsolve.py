@@ -1,10 +1,10 @@
-"""Where in the sky is this picture? Finds centre, scale and rotation from the star pattern alone, so that Siril's plate
-solver (which needs a starting point) can do the exact job, or, when Siril gives up, so that the app can write the
+"""Where in the sky is this picture? Finds centre, scale and rotation from the star pattern alone, so that platesolve.py
+(which needs a starting point) can do the exact job, or, when that gives up, so that the app can write the
 coordinates itself.
 
 Neither the place nor the pixel scale has to be known; both help. Without the scale, or when it turns out wrong, the field
-widths of LADDER are tried one by one (many TIFFs, e.g. DeepSkyStacker's, record nothing). Catalogue: Siril's own Gaia
-extract (the file its plate solver uses) plus Siril's list of named stars for the few that are too bright for Gaia.
+widths of LADDER are tried one by one (many TIFFs, e.g. DeepSkyStacker's, record nothing). Catalogue: the Gaia
+extract made for Siril (platesolve.py reads the same file) plus Siril's list of named stars for the few that are too bright for Gaia.
 
 1. The brightest stars of every patch of sky, as many per picture area as the picture has bright detections.
 2. Triangles of neighbouring stars, compared by side ratios and size, sky region by sky region.
@@ -25,7 +25,7 @@ from scipy.spatial import cKDTree
 
 from .widesolve import catalogue, pix2vec
 
-HEAD, NPIX = 128, 786432             # Siril's 'astrometric extract': 128 bytes, star count index, then 16-byte records
+HEAD, NPIX = 128, 786432             # the 'astrometric extract' of Siril's makers: 128 bytes, star count index, then 16-byte records
 REC = np.dtype([('ra', '<i4'), ('dec', '<i4'), ('pm', '<i4'), ('teff', '<u2'), ('mag', '<i2')])
 PIXEL8 = 41253 / NPIX                # square degrees of one patch of the file's index
 SCALE_TOL, RATIO_TOL = 0.08, 0.004

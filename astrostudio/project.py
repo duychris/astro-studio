@@ -14,7 +14,6 @@ from pathlib import Path
 
 from . import presets, stackfile, tools
 from . import stages as S
-from .siril import Siril
 
 
 def _lock(fh):
@@ -215,7 +214,6 @@ class Project:
 
     def _run(self, start, until, force):
         cfg = tools.load()
-        siril = Siril(cfg.get('siril_cli'), log=self.log, cfg=cfg)
         pl = self.data['pipeline']
         i0 = self.index_of(start) if start is not None else 0
         i1 = self.index_of(until) if until is not None else len(pl) - 1
@@ -233,7 +231,7 @@ class Project:
             art = dict(prev['art'])
         self.log(f"== {self.data['name']}: stages {i0}..{i1} of {len(pl) - 1}")
         if len(str(self.root)) > 150:
-            self.log(f'   ! project folder path is {len(str(self.root))} characters; Windows tools (Siril) may fail '
+            self.log(f'   ! project folder path is {len(str(self.root))} characters; Windows programs may fail '
                      f'past 260 - prefer a short folder such as D:\\astro\\<name>')
         t_all = time.time()
         valid = self.valid(keys)
@@ -248,7 +246,7 @@ class Project:
             if force and i == i0:
                 clear_stack_cache(work, st['stage'], st.get('params', {}))
             work.mkdir(parents=True, exist_ok=True)
-            ctx = S.Context(root=self.root, work=work, tools=cfg, siril=siril, log=self.log)
+            ctx = S.Context(root=self.root, work=work, tools=cfg, log=self.log)
             self.log(f'-- {sid} {json.dumps(st.get("params", {}), ensure_ascii=False)[:300]}')
             t0 = time.time()
             self._note_outputs(i)

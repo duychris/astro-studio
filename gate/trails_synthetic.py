@@ -83,7 +83,7 @@ def stack(tmp, frames, pause=0, clean=True, orient=1, step='star_trails', **more
     work = Path(tmp) / f'work{len(list(Path(tmp).glob("work*")))}'
     work.mkdir()
     try:
-        ctx = SimpleNamespace(work=work, log=lines.append, siril=SimpleNamespace(exe=''))
+        ctx = SimpleNamespace(work=work, log=lines.append)
         out = stages.REGISTRY[step](ctx, {'lights': [str(f) for f in reversed(files)], 'clean': clean, **more}, {})
     finally:
         stages_trails._decode, camera.read_exif, camera.raw_black, stages_trails.colour.find, stages_trails.sensor.readings = old

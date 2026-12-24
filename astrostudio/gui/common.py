@@ -15,9 +15,7 @@ from .i18n import engine_text, tr
 from .theme import C
 
 SLOGAN = tr(_RAW_SLOGAN)
-TOOL_NAMES = {'siril_cli': 'Siril', 'graxpert_script': tr('Script GraXpert (dự án cũ)'),
-              'gaia_astro_catalog': tr('Danh mục sao Gaia (định vị, PCC)'), 'gaia_photo_catalog': tr('Phổ sao Gaia (SPCC)'),
-              'graxpert_exe': tr('GraXpert (dự án cũ)'), 'siril_scripts': tr('Thư mục script của Siril'),
+TOOL_NAMES = {'gaia_astro_catalog': tr('Danh mục sao Gaia (định vị, PCC)'), 'gaia_photo_catalog': tr('Phổ sao Gaia (SPCC)'),
               'ffmpeg': tr('FFmpeg (xuất video timelapse)')}
 LOGO = str(Path(__file__).with_name('logo.png'))
 ICON = str(Path(__file__).with_name('icon.ico'))      # drawn by setup/make_icon.py
@@ -438,7 +436,4 @@ def _plain_error(e):
         return tr('không đọc được một tệp ảnh (có thể tải dở). ') + e[:160]
     if 'No such file' in e or 'FileNotFound' in e:
         return tr('thiếu tệp. ') + e[:160]
-    if 'SirilError' in e:
-        why = [x.split(':', 1)[-1].strip() for x in e.splitlines()[1:] if 'Script execution' not in x]
-        return tr('Siril báo: ') + ('; '.join(why)[:200] or tr('không rõ nguyên nhân, xem Nhật ký'))
     return re.sub(r'^\w*(Error|Exception): ', '', e)[:240]

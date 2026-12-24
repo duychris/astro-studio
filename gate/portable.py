@@ -2,8 +2,8 @@
 
   python -s gate/portable.py [folder] [--image picture.tif]
 
-1. its Python takes nothing from outside the folder;  2. it finds its own Siril, and Siril knows the camera sensors; the app's own stack (numba) runs;
-3. it writes a video with its own FFmpeg, whose licence is beside it;  4. with an empty user profile and no other Python in reach, Siril works and builds no Python environment of its own;
+1. its Python takes nothing from outside the folder;  2. no Siril in it or used by it: the app reads RAW with its own LibRaw, knows the camera sensors, and stacks by itself (numba);
+3. it writes a video with its own FFmpeg, whose licence is beside it;  4. with an empty user profile and no other Python in reach, all of this still works;
 5. the window opens.  With --image: also runs a whole project on that picture in the empty profile (minutes)."""
 import argparse
 import json
@@ -18,13 +18,12 @@ PROBE = r'''
 import json, sys, os
 import cv2, scipy.ndimage, scipy.optimize, astropy.io.fits, astropy.wcs
 from PyQt6 import QtWidgets
-from astrostudio import tools, camera, colour, ownstack, presets, siril, video
+from astrostudio import tools, camera, colour, ownstack, presets, raw, spcc, video
 import numpy as np, subprocess
 from pathlib import Path
 import tempfile
 root = str(tools.BUNDLE)
 cfg = tools.load()
-out = siril.Siril(cfg['siril_cli'], log=lambda *a: None, cfg=cfg).run(Path(tempfile.mkdtemp()), ['spcc_list oscsensor'], quiet=True)
 ff = video.find_ffmpeg(cfg)
 mp4 = Path(tempfile.mkdtemp()) / 'thử.mp4'
 with video.VideoWriter(mp4, 320, 180, fps=24, cfg=cfg) as vw:
@@ -40,16 +39,15 @@ mods = {n: getattr(m, '__file__', None) for n, m in list(sys.modules.items())}
 print('@@' + json.dumps({
     'ffmpeg': str(ff), 'video': 'Video: h264' in seen and 'frame=   12' in seen,
     'stack': [float(own.mean()), float(own.std()), float(own[:, 100, 150].max())], 'compiled': os.environ['NUMBA_CACHE_DIR'],
-    'root': root, 'siril': cfg['siril_cli'], 'path': sys.path,
+    'root': root, 'raw': raw.version(), 'path': sys.path,
     'outside': sorted(f for f in mods.values() if f and not os.path.abspath(f).startswith(root)),
-    'sensors': out.count('Sony'), 'objects': len(camera._catalog()), 'curves': str(colour._database()),
-    'venv': [str(p) for p in tools.SIRIL_HOME.rglob('pyvenv.cfg')],
+    'sensors': len(spcc.response('Sony IMX571')[1]), 'objects': len(camera._catalog()), 'curves': str(colour._database()),
     'own': [s['params'].get('off') for s in presets.linear_chain() if s['stage'] in ('sharpen', 'denoise')]}))
 '''
 
 
 def clean_env(home):
-    """This computer's environment with an empty user profile and without the Python and Siril installed here."""
+    """This computer's environment with an empty user profile and without the Python installed here."""
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(('PYTHON', 'MSYS', 'XDG_', 'VIRTUAL_ENV'))}
     win = os.environ['SystemRoot']
     for d in ('Local', 'Roaming'):
@@ -83,16 +81,16 @@ def main():
             sys.exit('FAIL the folder\'s Python does not run')
         d = json.loads(line[2:])
         ok('only its own files are loaded', not d['outside'], str(d['outside'][:3] or ''))
-        ok('its own Siril', Path(d['siril']).is_relative_to(root), d['siril'])
+        ok('no Siril in it', not any(root.rglob('siril*.exe')) and not (root / 'siril').exists())
+        ok('its own LibRaw', d['raw'].startswith('0.22'), d['raw'])
         ok('the app stacks by itself, compiled into the user\'s folder', abs(d['stack'][0] - 3000) < 3 and d['stack'][1] < 25 and d['stack'][2] < 3120
            and Path(d['compiled']).is_relative_to(Path(tmp)) and any(Path(d['compiled']).rglob('*.nbc')), str([round(v, 1) for v in d['stack']]))
         ok('its own FFmpeg writes a video', Path(d['ffmpeg']).is_relative_to(root) and d['video'], d['ffmpeg'])
         ok('the licence and source address of FFmpeg', 'GNU GENERAL PUBLIC LICENSE' in (root / 'ffmpeg' / 'LICENSE').read_text(encoding='utf-8')
            and 'Source Code: https://' in (root / 'ffmpeg' / 'README.txt').read_text(encoding='utf-8'))
-        ok('camera sensors for SPCC', d['sensors'] > 0, f"{d['sensors']} Sony")
+        ok('camera sensors for SPCC', d['sensors'] > 0, f"{d['sensors']} points")
         ok('object names', d['objects'] > 1000, str(d['objects']))
         ok('sensitivity curves', Path(d['curves']).is_relative_to(root))
-        ok('no Python environment made by Siril', not d['venv'], str(d['venv'] or ''))
         ok('noise reduction and sharpening on in new projects', d['own'] == [None, None])
         code = ('import sys; from PyQt6.QtWidgets import QApplication; app = QApplication(["x"]); from astrostudio.gui import app as g, theme; '
                 'theme.apply(app); w = g.MainWindow(); w.show(); app.processEvents(); print("opened", w.windowTitle()); '
