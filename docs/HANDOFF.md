@@ -2,6 +2,15 @@
 
 Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Pano ống 50 mm không được nhận, nút tạo dự án mờ (Claude, 2026-12-24, nhánh `feat/ban-0.3.6`, worktree `stack-tif`)
+
+- Chủ dự án báo trên bản 0.3.5 đang cài, bộ `Downloads\Downloads\Duy Chris\50 1.8 35 panels x 60s x 1 (nef)`.
+- `scan.PANO_LONGEST` = 60 mm cho `is_pano`. `PANO_FOCAL` = 35 mm giữ nguyên cho dò mosaic và dò ảnh hỏng. Ống dài hơn 60 mm thì người dùng tự chọn Pano.
+- `importing.py`: `_mosaic_busy` chỉ khoá nút khi mục tiêu là Deep-sky (`_stacks_ui`); `_mosaic_for` nhớ bộ ảnh đã dò để không dò hai lần.
+- Kiểm: ba mục `import:` và một mục `scan.is_pano` trong `gate/round3_synthetic.py` (chạy trên code cũ thì đỏ). Bộ thật: 1,9 giây là nhận Pano, nút sáng. `gui_dot4_import` (vi, en), `i18n_check` đạt.
+  `run_parallel.py` 347/347, M31 và Orion lệch 0.
+- Bản cài trên máy và bộ cài trên trang CHƯA có sửa này; cần ra bản mới.
+
 ## Bản 0.3.5: ĐÃ PHÁT HÀNH, chưa gộp vào `main` (Claude, 2026-12-24, nhánh `feat/ban-0.3.5`, worktree `stack-tif`)
 
 Gồm `feat/timelapse` (b4c1cca, ảnh gốc đúng như máy chụp, ô Giữ tiền cảnh), stack TIF, sửa lỗi Làm nét, và bốn lỗi sáng màu tìm thêm trong đêm 24/12.

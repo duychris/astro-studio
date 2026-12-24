@@ -251,7 +251,8 @@ def preview_rgb(path, width=1600):
     return np.ascontiguousarray(np.arcsinh(y * 100) / np.arcsinh(100), dtype=np.float32)
 
 
-PANO_FOCAL = 35             # mm; longer lenses: a moved frame means a mosaic or a new target, not a Milky Way pano
+PANO_FOCAL = 35             # mm; up to here a set is a landscape: no mosaic check, no check for spoilt frames
+PANO_LONGEST = 60           # mm; longer lenses: a moved frame means a mosaic or a new target, not a Milky Way pano
 
 
 def _view(path):
@@ -276,8 +277,9 @@ def _view(path):
 
 
 def is_pano(files, most=14):
-    """True when a wide-angle set was shot by turning the camera between frames: the view of one frame is not found
-    in the next one even after allowing a shift of 8 %."""
+    """True when a set shot with a wide or normal lens was made by turning the camera between frames: the view of one
+    frame is not found in the next one even after allowing a shift of 8 %. A mosaic with several frames of each field
+    stays under the 60 % of turned pairs."""
     import cv2
     import numpy as np
     files = [str(f) for f in files if Path(f).suffix.lower() in camera.RAW_EXT]
@@ -285,7 +287,7 @@ def is_pano(files, most=14):
         return False
     ex = [camera.read_exif(f) for f in files[:200]]
     focal = [float(e.get('focal') or 0) for e in ex]
-    if not all(0 < f <= PANO_FOCAL for f in focal) or max(focal) > 1.05 * min(focal):
+    if not all(0 < f <= PANO_LONGEST for f in focal) or max(focal) > 1.05 * min(focal):
         return False
     order = sorted(range(len(files)), key=lambda i: (ex[i].get('date', ''), files[i]))
     pick = order if len(order) <= most else [order[int(round(k))] for k in np.linspace(0, len(order) - 1, most)]

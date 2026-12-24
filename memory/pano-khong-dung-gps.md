@@ -41,6 +41,7 @@ Pano + stack (nhiều ảnh chụp liên tục mỗi hướng, ví dụ 17–18 
 - `split_sweeps` phải tính khoảng nghỉ trung vị theo các cặp **có xoay thật (>5°)** giữa hai tấm cùng thời gian phơi; nếu tính trên mọi cặp thì khoảng nghỉ 3 giây trong cùng hướng chiếm đa số, tách nhầm mỗi hướng thành một lượt riêng khiến `horizon_frame` không thấy bước xoay nào.
 - Định vị theo tấm bên cạnh (`_guided_guesses`) phải ưu tiên khung hàng xóm cùng hướng chụp trước, rồi mới nội suy/ngoại suy giữa các hướng khác nhau trong cùng lượt.
 - `horizon_frame` dự phòng quét qua các cặp khác lượt khi cùng thời gian phơi nếu không có cặp xoay cùng lượt, và chọn vector tham chiếu dấu theo độ đồng thuận đa số thay vì `v[0]`.
+- Pano không chỉ chụp ống rộng: bộ thật có ống 50 mm, 35 hướng, mỗi hướng một tấm. `scan.is_pano` xét tới 60 mm; phân biệt với mosaic DSO bằng tỉ lệ cặp khung lệch hướng (từ 60 %), không bằng tiêu cự.
 - `scan.is_pano` phải lấy mẫu đều trên toàn bộ danh sách ảnh đã sắp theo thời gian, tránh chỉ xem 14 ảnh đầu bị kẹt trong vài hướng đầu.
 
 Luồng chính vẫn là máy ảnh, xem [[camera-first]]. Gu màu trời ở [[gu-anh-cua-chu-du-an]].

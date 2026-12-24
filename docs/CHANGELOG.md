@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.6, 2026-12-24
+
+Nhận pano chụp ống tới 60 mm, hết kẹt nút "Tạo dự án" (mục ngay bên dưới). Chưa phát hành.
+
+## 2026-12-24 (Claude, pano ống 50 mm)
+
+- App tự nhận bộ pano chụp bằng ống tới 60 mm. Trước đây chỉ xét tới 35 mm nên bộ 35 khung ống 50 mm bị coi là Deep-sky.
+- Nút "Tạo dự án" chỉ còn chờ bước dò mosaic khi mục tiêu là Deep-sky. Chọn Pano, Ngân Hà, Vệt sao, Timelapse thì tạo được ngay; trước đây nút mờ tới khi dò xong (44 giây với bộ trên).
+- Bộ được đoán là pano hoặc Ngân Hà mà đổi sang Deep-sky thì lúc đó app mới dò mosaic.
+
 ## 0.3.5, 2026-12-24
 
 Ảnh gốc đúng như máy chụp, cùng stack ảnh TIF và sửa lỗi Làm nét của 0.3.4 (chưa phát hành riêng).

@@ -150,7 +150,7 @@ class ImportPageMixin:
         self.i_mosaic_help.hide()
         v.addWidget(self.i_mosaic_help)
         self._mosaic_seen = None
-        self._mosaic_busy = False
+        self._mosaic_busy, self._mosaic_for = False, None
         self.i_bad = BadFrames()
         self.i_bad.help.setText(tr('Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, ví dụ đèn rọi vào ống kính. '
                                 'Bấm vào một ảnh để xem, tích để bỏ khỏi stack.'))
@@ -298,6 +298,9 @@ class ImportPageMixin:
             self._goal_wish = g
         elif self.scan_result.get('kind') in ('camera', 'images'):
             self._apply_goal(g)
+            if g == 0 and self._mosaic_for is not self.scan_result:      # guessed as something else at the scan
+                self._look_for_mosaic(self.scan_result)
+                self._stacks_ui()
         self._show_goal()
 
     def _apply_goal(self, g):
@@ -334,6 +337,7 @@ class ImportPageMixin:
         self.b_scan.setText(tr('Mở') if opening else tr('Quét'))
         self.i_table.hide()                     # nothing to list before a scan
         self.scan_result = None
+        self._mosaic_busy = False               # an answer still on its way is for the old scan
         self.s_infos = []
         self._refresh_stacks()
         self._import_view = None
@@ -396,6 +400,8 @@ class ImportPageMixin:
         self.i_pix.setVisible(pix)
         self.i_focal_lbl.setVisible(opening and not many or no_focal)
         self.i_focal.setVisible(opening and not many or no_focal)
+        if self._mosaic_busy:                   # only Deep-sky needs the answer; every other goal can start now
+            self.b_create.setEnabled(self._goal() != 0)
 
     def _offer_mw(self, on):
         """the second choice of 'Loại ảnh' is for one opened picture or one set of camera RAW frames (not a pano)"""
@@ -424,7 +430,7 @@ class ImportPageMixin:
         the stack step looks too and the frame check page shows it"""
         from ... import badframes
         self.i_bad.fill([])
-        if r.get('kind') not in ('camera', 'seestar') or r.get('pano') or self._mw_import() or self._trails_import():
+        if r.get('kind') not in ('camera', 'seestar') or self._mw_import() or self._trails_import():
             return
         lights = [g for g in r['groups'] if g['role'] == 'light']
         if any(0 < (g.get('focal') or 0) <= scan.PANO_FOCAL for g in lights):
@@ -456,9 +462,9 @@ class ImportPageMixin:
         self.i_mosaic.setChecked(False)
         self.i_mosaic_help.setText('')
         self.i_bad.fill([])
-        if r.get('kind') not in ('camera', 'seestar') or r.get('pano') or self._mw_import() or self._trails_import():
+        if r.get('kind') not in ('camera', 'seestar') or self._goal() != 0:
             return
-        self._mosaic_busy = True
+        self._mosaic_busy, self._mosaic_for = True, r
         self.i_mosaic_help.setText(tr('Đang xem ảnh chụp một hay nhiều ô trời…'))
         self.b_create.setEnabled(False)
         w = Worker(scan.find_mosaic, r['groups'], None, self.i_pix.value() or None)

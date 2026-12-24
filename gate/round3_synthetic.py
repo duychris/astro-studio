@@ -471,6 +471,46 @@ def _test_gui_items(check, tmp):
         check('importing._look_for_mosaic: skipped for Star Trails, runs for Deep-sky',
               trails_skipped and deepsky_ran, f'trails_skipped={trails_skipped} deepsky_ran={deepsky_ran}')
 
+        # ---------- 4b. 2026-12-24: 35 frames at 50 mm kept 'Tạo dự án' grey for 44 s, also after Pano was chosen
+        go = threading.Event()
+        scan.find_mosaic = lambda *a, **kw: (mosaic_calls.append(1), go.wait(20), None)[2]
+
+        def settle():
+            go.set()
+            for _ in range(200):
+                _pump(qt, 0.02)
+                if not w._mosaic_busy and not w._workers:
+                    break
+            go.clear()
+        w._scan_done(dict(fake_res))
+        waits = w._goal() == 0 and w._mosaic_busy and not w.b_create.isEnabled()
+        free = []
+        for g in (1, 2, 4, 5):
+            w._set_goal(g)
+            free.append(w._goal() == g and w.b_create.isEnabled())
+        w._set_goal(0)
+        waits_again = w._mosaic_busy and not w.b_create.isEnabled()
+        settle()
+        opened = w.b_create.isEnabled()
+        check('import: only Deep-sky waits for the mosaic check, every other goal can be created at once',
+              waits and all(free) and waits_again and opened, f'{waits} {free} {waits_again} {opened}')
+        mosaic_calls.clear()
+        w._scan_done({**fake_res, 'pano': True})
+        guessed = w._goal() == 5 and w.b_create.isEnabled() and not mosaic_calls
+        w._set_goal(0)
+        looked = w._mosaic_busy and not w.b_create.isEnabled()
+        settle()
+        w._set_goal(5)
+        w._set_goal(0)
+        once = len(mosaic_calls) == 1 and w.b_create.isEnabled()
+        check('import: a guessed panorama switched to Deep-sky gets its mosaic check, once', guessed and looked and once,
+              f'{guessed} {looked} {once} calls={len(mosaic_calls)}')
+        w._scan_done(dict(fake_res))
+        w._set_import_mode(0, rescan=False)     # left while the check runs: nothing to create there
+        gone = not w.b_create.isEnabled()
+        settle()
+        check('import: the button stays off with nothing opened, also when an old mosaic answer comes in', gone and not w.b_create.isEnabled())
+
         # ---------- 6a. delete_project stops and waits for _RecentLoader before moveToTrash
         p_del1 = project.Project.create(tmp / 'del_other', 'DelOther', [{'stage': 'load', 'params': {}}])
         p_del2 = project.Project.create(tmp / 'del_open', 'DelOpen', [{'stage': 'load', 'params': {}}])
@@ -658,11 +698,40 @@ def _test_export_again(check, tmp):
           (ok1, ok2, ok3, sorted(f.name for f in out.iterdir())))
 
 
+def _test_is_pano(check):
+    """which sets of frames are guessed to be a panorama: turned between frames, wide or normal lens (2026-12-24: 50 mm was left out)"""
+    rng = np.random.default_rng(11)
+
+    def field(seed, dx=0):
+        r = np.random.default_rng(seed)
+        img = np.zeros((640, 960), np.float32)
+        for x, y, a in zip(r.uniform(0, 1100, 500), r.uniform(0, 640, 500), r.uniform(60, 230, 500)):
+            cv2.circle(img, (int(x - dx), int(y)), 3, float(a), -1)
+        img = cv2.GaussianBlur(img, (0, 0), 3) + 40 + rng.normal(0, 1, img.shape)
+        return cv2.imencode('.jpg', np.clip(img, 0, 255).astype(np.uint8))[1].tobytes()
+
+    def guess(seeds, focal, step=0):
+        shots = {f'{i:03d}.nef': field(s, i * step) for i, s in enumerate(seeds)}
+        camera.read_exif = lambda f: {'focal': focal, 'date': f'2026:12:24 00:{int(Path(f).stem):02d}:00'}
+        camera.embedded_jpeg = lambda f: shots[Path(f).name]
+        return scan.is_pano(list(shots))
+    old = camera.read_exif, camera.embedded_jpeg
+    try:
+        turned, same, fields = range(12), [1] * 12, [i // 6 for i in range(24)]
+        got = {'14 mm': guess(turned, 14.), '50 mm': guess(turned, 50.), '85 mm': guess(turned, 85.),
+               '50 mm, one field': guess(same, 50.), '50 mm, drifting': guess(same, 50., 12), '50 mm, 4 fields x 6': guess(fields, 50.)}
+    finally:
+        camera.read_exif, camera.embedded_jpeg = old
+    want = {'14 mm': True, '50 mm': True, '85 mm': False, '50 mm, one field': False, '50 mm, drifting': False, '50 mm, 4 fields x 6': False}
+    check('scan.is_pano: a turned camera up to 60 mm, not one field, a slow drift or a mosaic', got == want, str({k: v for k, v in got.items() if v != want[k]}))
+
+
 def run(check):
     with tempfile.TemporaryDirectory(prefix='gate_r3_', ignore_cleanup_errors=True) as d:
         tmp = Path(d)
         _test_stages_trails_upright(check, tmp)
         _test_dust(check)
+        _test_is_pano(check)
         _test_export_again(check, tmp)
         _test_read_exif_truncated(check, tmp)
         _test_mwlayers_little_sky(check)
