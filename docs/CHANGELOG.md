@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.8 (chưa dựng bộ cài, chưa phát hành)
+## 0.3.8, 2026-12-24
 
 Hai mục ngay bên dưới: AI tô đất, nút Tự động, mask Ngân Hà mềm; kéo thanh là ảnh đổi theo.
 
