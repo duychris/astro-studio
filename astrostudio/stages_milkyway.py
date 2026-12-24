@@ -348,7 +348,8 @@ def st_mw_split(ctx, p, art):
     write_fits_rgb(out, np.clip(a + milkyway.PEDESTAL, 0, 1))
     cv2.imencode('.png', (m * 65535).astype(np.uint16))[1].tofile(str(mask))
     info.write_text(json.dumps({'sol': sol, 'line': [round(float(v), 4) for v in row], 'clear': [round(float(v), 2) for v in clear],
-                                **({'flat': True} if p.get('flatten') and not own else {}), **({'colour': True} if p.get('colour') else {}), **({'own': True, 'unit': unit} if own else {})}),
+                                **({'flat': True} if p.get('flatten') and not own else {}), **({'colour': True} if p.get('colour') else {}), **({'own': True, 'unit': unit} if own else {}),
+                                **({'own_band': True} if p.get('own_band') and own else {})}),
                     encoding='utf-8')
     pct(100, '')
     return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info), 'meta': {**meta, 'solved': sol is not None}}
@@ -371,11 +372,12 @@ def shown_as_shot(info):
 
 def how_shown(info):
     """What mw_split noted for mwlayers.develop. keep_colour: older projects, was this picture made for the curve that keeps
-    colours? unit: see shown_as_shot"""
+    colours? unit: see shown_as_shot. own_band, projects made since 2026-12-25: the Milky Way slider raises the light of the band
+    alone, not the sky in front of it"""
     with open(info, encoding='utf-8') as fh:
         d = json.load(fh)
     own = bool(d.get('own'))
-    return {'keep_colour': bool(d.get('colour')), 'unit': float(d['unit']) if own else None}
+    return {'keep_colour': bool(d.get('colour')), 'unit': float(d['unit']) if own else None, **({'own_band': True} if d.get('own_band') else {})}
 
 
 @stage('mw_finish', version=1)

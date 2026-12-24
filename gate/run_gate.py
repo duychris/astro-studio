@@ -583,6 +583,19 @@ def milkyway_region():
     k2 = {**k, 'D': cream.mean(2), 'C': cream - cream.mean(2, keepdims=True), 'Lg': cream.mean(2), 'around': front.mean(2)}
     left = (cream + R._maps(k2, {**off0, 'bg_sat': -1.})[1])[5, 5] - .03 * tone.mean()
     check('milky way region: a grey sky is grey in front of the band too, the band keeps its own colour', np.abs(left - np.float32([1.2, 1., .7]) * .01).max() < 4e-4, np.round(left * 100, 3).tolist())
+    # the Milky Way slider in new projects raises the band's own light, not the grey sky in front of it: as bright as before, but coloured
+    k3 = {**k2, 'layers': R._layers(k2['D'], k2['around'], sky1, 1.)}
+    def lit(**q):
+        G, more = R._maps(k3, {**off0, 'mw': 1., **q})[:2]
+        return ((cream if more is None else cream + more) * G)[5, 5]
+    gone = lambda v: 1 - v.min() / v.max()  # noqa: E731
+    was, now, grey = lit(), lit(own_band=True), lit(own_band=True, mw_sat=-1.)
+    check('milky way region: raised light has the colour of the band', gone(now) > 1.3 * gone(was) and gone(now) < gone(np.float32([1.2, 1., .7])) and now.argmin() == 2, f'{100 * gone(was):.0f} -> {100 * gone(now):.0f} %')
+    check('milky way region: it is as bright as it was', abs(now.mean() / was.mean() - 1) < 1e-3, f'{now.mean() / was.mean():.4f}')
+    check('milky way region: colour at the far left is still grey', gone(grey) < .01, f'{100 * gone(grey):.1f} %')
+    at0, plain0 = R._maps(k3, {**off0, 'own_band': True}), {**k3, 'D': front.mean(2), 'C': front - front.mean(2, keepdims=True), 'layers': R._layers(front.mean(2), front.mean(2), sky1, 1.)}
+    more = R._maps(plain0, {**off0, 'mw': 1., 'own_band': True})[1]
+    check('milky way region: nothing where there is no band, or with the slider at 0', at0[0] is None and at0[1] is None and (more is None or np.abs(more).max() < 1e-7))
     # a narrow bright core beside a wide pale end (the first soft mask left .24 of the core): the mask must be whole on both, fade slowly and leave the far sky alone
     shape = np.zeros_like(sky1)
     shape[:, :260], shape[160:240, 260:560] = 1, 1
@@ -719,7 +732,7 @@ def as_shot(tmp):
         return 255 * float(np.percentile(np.abs(mwlayers.srgb(a) - mwlayers.srgb(b))[part], 99))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     p = {s['stage']: s['params'] for s in pl}
-    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'flatten': True, 'balance': ['a.NEF']}
+    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'flatten': True, 'balance': ['a.NEF']}
           and p['stack_camera'].get('guess_land') is False and p['mw_layers'] == {}, p['mw_split'])
     check('as shot: corners, noise and sharpness are looked after without being asked', p['mw_split'].get('flatten') and not p['denoise'].get('off') and not p['sharpen'].get('off'))
     every, solve, SM.solve_frame = np.ones((h, w), bool), SM.solve_frame, lambda *_: None
@@ -730,6 +743,7 @@ def as_shot(tmp):
         final = mwlayers.finish(imageio.load_fits_rgb(out['linear']), imageio.load_fits_rgb(out['linear']), nightscape.load_mask(out['sky_mask']), None, how)
         d = 255 * float(np.percentile(np.abs(final - mwlayers.srgb(even)), 99))
         check('as shot: sliders at 0 show the stack', d < 1.5, f'{d:.2f} of 255')
+        check('as shot: only new projects say that the slider raises the band alone', 'own_band' not in how and split('even', own_band=True)[2].get('own_band') is True)
         check('as shot: a file that comes with its colours is not balanced', set(how) == {'keep_colour', 'unit'} and 'star_wb' not in mwlayers.DEFAULTS)
         q, out, _ = split('even', ground='land_x.png')
         m = nightscape.load_mask(out['sky_mask'])

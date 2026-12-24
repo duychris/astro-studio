@@ -96,9 +96,9 @@ MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'denoise', 'params': d
 def _mw_tail(source, flatten, lights=()):
     """source: the RAW file that tells the maker's colours, or True: the picture keeps the colours it has. ground: '' = the whole
     picture follows the stars; else the file with the land the user painted. flatten: no flats, so take off the lens's dark corners.
-    lights: RAW frames whose stars set the white balance of the sky; the land gets its own"""
+    lights: RAW frames whose stars set the white balance of the sky; the land gets its own. own_band: see stages_milkyway.how_shown"""
     tail = copy.deepcopy(MW_TAIL)
-    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, **({'flatten': True} if flatten else {}),
+    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, 'own_band': True, **({'flatten': True} if flatten else {}),
                          **({'balance': [str(f) for f in lights]} if lights else {})}
     return tail
 

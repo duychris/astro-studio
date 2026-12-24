@@ -27,6 +27,7 @@ REGIONS = ('mw', 'ha', 'sky', 'stars', 'land')
 # 170-200, 200-280, 280-346 degrees; here 60-170, so that no hue lies in two). Siril cuts hard at a range's edge and at the
 # background threshold, which speckles a noisy sky: here both fade.
 BAND_COLOUR = 9.                       # times its own colour, the saturation slider of the Milky Way at the far right
+RAISED_MOST = 4.        # times its own colour, at most, that comes with the light the Milky Way slider adds
 COLD, BAND_FULL = .25, .6      # share of the colour the blue side of the band gets; how much colour, against its light, it takes at most
 SIZES = (6, 14, 34, 80)                 # px at WORK wide: grain, knots, lanes, star clouds; the rest is the glow, and a town's haze is as wide: it gets less
 BAND_LIGHT = (.7, 1.2, 2.0, 2.5, 1.9)   # how far the Milky Way slider raises each of them, finest first
@@ -383,6 +384,12 @@ def _band_colour(d, r, L, p):
     return (d * ((1 - (1 - COLD) * (1 - asked) * cold) / np.sqrt(1 + (m / BAND_FULL) ** 2))[..., None]).astype(np.float32)
 
 
+def _raised_colour(D, lift):
+    """How much of the band's own colour comes with the light the Milky Way slider adds (see _maps). D: light against the sky in
+    front of the band; lift: the share of the raised light that the slider put there"""
+    return np.minimum(lift / np.maximum(D - 1, .02), RAISED_MOST) * _sm(D, 1., 1.06)
+
+
 def _maps(c, p):
     """-> sky gain, light added to the sky before it, land gain, light added to the land; None where nothing changes"""
     S, u, s0 = c['S'], c['u'], c['s0']
@@ -419,10 +426,18 @@ def _maps(c, p):
         Cb = c['C'] - (front - front.mean(2, keepdims=True)) * np.minimum(D, 1)[..., None]   # of the sky off it left the opposite one, blue
     kb = _band_saturation(p, Cb, D * s0, _above(D, off, p['mw_guard']) if p['mw_guard'] else None)
     kg = _saturation(p, 'bg_sat', c['C'], D * s0)
-    if kb is not None or kg is not None:
+    lift = 0.
+    if p.get('own_band') and c['model'] and p['mw'] > 0:
+        # what the slider adds is light of the band alone. The gain also raises the grey sky in front of it, two thirds of the light in
+        # the core of a D600 picture: brighter and no more coloured, so it looked washed out (the owner: "khiến màu nhạt đi nhiều")
+        lift = np.maximum(1 - np.exp(-_glow(c, p['mw'])), 0) * (1 + (0. if kb is None else np.minimum(kb, 0)))
+    if kb is not None or kg is not None or p.get('own_band') and np.any(lift):
         add = c['C'] * ((0. if kb is None else kb if Cb is c['C'] else np.minimum(kb, 0)) * c['band'] + (0. if kg is None else kg) * bg)[..., None].astype(np.float32)
-        if kb is not None and Cb is not c['C']:
-            add = add + _band_colour(Cb * np.maximum(kb, 0)[..., None], D, D * s0, p) * c['band'][..., None]
+        if kb is not None and Cb is not c['C'] or np.any(lift):
+            more = np.maximum(0. if kb is None else kb, 0) + _raised_colour(D, lift)
+            add = add + _band_colour(Cb * more[..., None], D, D * s0, p) * c['band'][..., None]
+        if np.any(lift):
+            add = add - ((front - front.mean(2, keepdims=True)) * (np.minimum(D, 1) * lift * c['band'])[..., None]).astype(np.float32)
     if kg is not None and c['model'] and np.min(kg) < 0:    # the light in front of the band is the same sky: grey beside it and
         v = (front - front.mean(2, keepdims=True)) * np.minimum(D, 1)[..., None]            # green over it is no grey sky
         add = add + (v * (np.minimum(kg, 0) * c['band'])[..., None]).astype(np.float32)

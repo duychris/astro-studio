@@ -2,6 +2,15 @@
 
 Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Làm nổi dải mà không nhạt màu (Claude, 2026-12-25, nhánh `fix/mau-dai`, worktree `mau-dai`, tách từ e1585d3)
+
+Chủ dự án: "Bước làm nổi dải ngân hà khiến màu nhạt đi nhiều - vì sao?", rồi "Sửa màu dải trước, xong mới đưa stack vào; hai nhánh riêng".
+
+- `mwlayers._maps`, `_raised_colour`: bật bằng `own_band`, template Ngân Hà mới ghi vào `mw_split`, `how_shown` đọc từ `sky.json`. Dự án cũ không có khoá nên không đổi, không tăng `version`. Pano chưa có khoá này.
+- Đo trên hai dự án thật (thanh kéo hết): bão hoà lõi D600 14 thành 23 %, D4 14 thành 21 %; độ sáng, trời, đất, khe bụi không đổi. Lý do và số: [memory/dai-nhat-mau-khi-lam-noi.md](../memory/dai-nhat-mau-khi-lam-noi.md).
+- VERIFIED: `run_parallel.py` 448 PASS, M31 và Orion lệch 0; ảnh D600, D4 trước và sau đã xem. Bốn mục mới trong `milky way region`, một mục `as shot` ở `run_gate.py`. `i18n_check.py` còn đỏ hai câu có từ trước (đất tự gộp, nhiễu máy cắt ở 0), đã dịch ở nhánh `feat/stack-rieng`.
+- PENDING: chủ dự án chưa xem trong cửa sổ app. Chưa gộp: `feat/pano-curve`, `fix/mau-stack` cũng sửa `mwlayers.py`. Bộ stack của app nằm ở nhánh `feat/stack-rieng`, không phụ thuộc nhánh này.
+
 ## Cân màu trời theo sao, đất cân riêng (Claude, 2026-12-24 tối, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
 Chủ dự án: "Vậy trả lại bước cân bằng màu. Trời cân màu theo sao, đất thì cân riêng"; "D600 và A7 là máy mod". Quyết định này thay lệnh bỏ cân trắng theo sao cùng ngày, chỉ cho ảnh Ngân Hà từ RAW.
