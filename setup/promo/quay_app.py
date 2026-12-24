@@ -20,6 +20,7 @@ from astrostudio.gui import app as A, theme  # noqa: E402
 
 scene, src, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
 want = json.loads(Path(sys.argv[4]).read_text('utf-8')) if len(sys.argv) > 4 else {}
+look = want.pop('_view', None)                         # [tâm x, tâm y, phần bề ngang ảnh] cần phóng vào
 A.QSettings = lambda *_: type('Q', (), {'value': lambda s, k, d=None, **_: d, 'setValue': lambda *_: None})()
 A.remember_project, A.recent_projects = lambda *_: None, lambda: []
 ffmpeg = shutil.which('ffmpeg') or str(next(Path(os.environ['LOCALAPPDATA'], 'Microsoft/WinGet/Packages').rglob('ffmpeg.exe')))
@@ -132,6 +133,12 @@ def open_copy():
     w.rail.select(5)
     assert pump(90, lambda: w.preview is not None and w.preview.prev is not None and getattr(w, '_last_final', None) is not None), 'không mở được bản xem trước'
     w.preview.ready.connect(lambda *_: drawn.append(1))
+    if look:
+        v, img = w.viewer, w.viewer.after
+        x, y, part = look
+        v.zoom = z = v.width() / (img.width() * part)
+        v.offset = QPointF((.5 - x) * img.width() * z, (.5 - y) * img.height() * z)
+        v.update()
     return w.land[w._land()]
 
 
@@ -158,7 +165,7 @@ def chinh():
     done = set()
     for tab, keys in ((0, ('exposure', 'temp', 'tint_gm', 'saturation')), (1, ('mw', 'mw_detail', 'mw_sat')), (3, ('cool', 'sky_ev')),
                       (1, tuple(k for k in want if k.startswith('mw_sat_'))), (3, tuple(k for k in want if k.startswith('bg_sat'))),
-                      (4, ('small_stars',)), (5, ('ground_sat',)), (0, ('contrast', 'highlights'))):
+                      (2, ('ha_gain',)), (4, ('small_stars',)), (5, ('ground_sat', 'ground_shadows')), (0, ('contrast', 'highlights', 'blacks'))):
         b = q.view.button(tab)
         go(spot(b), 8)
         b.click()

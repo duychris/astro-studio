@@ -14,6 +14,9 @@ Chủ dự án: "Vậy trả lại bước cân bằng màu. Trời cân màu th
 - VERIFIED: 25 phần của `run_parallel.py` 441 PASS, M31 và Orion lệch 0 (chạy riêng với `ASTRO_GATE_DATA`). Chưa mở cửa sổ app để xem, vì chỉ đổi engine và câu dịch.
 - Chủ dự án xem D600: "kéo mạnh ảnh này đi, data ngon vl". Mức kéo đã lưu trong dự án `Ngan_Ha_D600_thu`, ảnh ở `output/final_16bit.tif`. D600 đặt trên đế bám sao nên đất và cành cây nhoè; kéo "Độ sáng nền trời" và
   "Khử nhiễu nền trời" mạnh thì hiện viền quanh rặng cây nhoè đó.
+- Trang studio.skyradar.vn (2026-12-25, đã lên): ảnh mở đầu và ảnh chụp trang Hoàn thiện là D600; chú thích ghi rõ làm bằng bản chưa phát hành. Ảnh D4 cũ nằm ở `dist/site-cu`.
+- Video promo: `dist/promo-0.3.8/astro-studio-doc.mp4` và `-ngang.mp4` (53,9 giây, kèm `.srt`, `caption.txt`), CHƯA đăng. Dựng lại bằng `setup/promo/dung.py <doc|ngang> dist/promo-0.3.8 <ra.mp4>`;
+  thêm vài số giây ở cuối lệnh thì chỉ xuất khung để soi. Màu D600 trong video cần bước cân màu mới, bản 0.3.8 đang cho tải CHƯA có: nên phát hành 0.3.9 trước khi đăng.
 - PENDING: A7 mới có file FITS đã stack nên chưa thử RAW của nó; máy không phải lưới Bayer (Fuji X-Trans) không đo được sao, trời giữ cân trắng máy ghi; pano, vệt sao, timelapse chưa có bước này.
 
 ## Màu ảnh Ngân Hà và video promo: ĐANG DỞ, chờ chủ dự án chọn màu (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
