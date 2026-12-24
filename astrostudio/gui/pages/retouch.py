@@ -6,7 +6,7 @@ import os
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QMenu, QPushButton, QSlider, QWidget
 
-from ... import cleanlook, timelapse, tools
+from ... import cleanlook, curves, timelapse, tools
 from ..common import label
 from ..i18n import tr
 from ..theme import C
@@ -100,6 +100,7 @@ class RetouchMixin:
         if (self.rail.current != 5 or getattr(self, '_last_final', None) is None
                 or self.viewer.dust is not None or self.viewer.crop is not None or not self._mine()):
             return
+        self.end_pick()
         self.viewer.begin_dust(self.dust_spots, self.d_radius.value() / 1000.0)
         self._show_final(keep_view=not self.crop_cut)
         self._dust_sync_ui()
@@ -172,6 +173,7 @@ class RetouchMixin:
             v = self.ui_vals.get(k)
             if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
                 out[k] = round(min(max(float(v), lo), hi), 4)
+        out.update({k: c for k in curves.KEYS if (c := curves.clean(self.ui_vals.get(k)))})
         if stage == 'finish':
             out['flatten'] = bool(self.ui_vals.get('flatten', True))
             valid_bands = {b[0] for b in HueBands.BANDS}
@@ -269,13 +271,13 @@ class RetouchMixin:
                     kfs = timelapse.edit_keyframe({**self.ui_vals, 'keyframes': kfs}, self._tl_frame(), k, new_vals[k],
                                                   self.tl_slider.maximum() + 1)
                 new_vals['keyframes'] = kfs
-            self._set_land_ui(new_vals)
+            self._set_land_ui({**new_vals, **{k: values.get(k) for k in curves.KEYS}})
         else:
             base = self._default_ui(self._preset)
             base['_rest'] = dict(self.ui_vals.get('_rest') or {})
             base['ha_local'] = self.ui_vals.get('ha_local', False)
             base['look'] = self.ui_vals.get('look', '')
-            base['hsl'] = {}
+            base['hsl'], base['curve'] = {}, curves.clean(values.get('curve'))
             valid_bands = {b[0] for b in HueBands.BANDS}
             if base['look'] == 'clean':         # sliders this look has no row for: nobody could see or undo them
                 values = {k: v for k, v in values.items() if k not in cleanlook.UNUSED}

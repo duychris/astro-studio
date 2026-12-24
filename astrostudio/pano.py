@@ -80,6 +80,116 @@ def match_brightness(frames, H, t_ref, grid_step=1.5, log=print):
     return coef
 
 
+# ---------------------------------------------------------------- 1b. colour, only when asked for ('match' of pano_view)
+def _lean(xy, r2):
+    """what one frame may be corrected by: a factor and a slope each way; then what the lens does, the same in every frame"""
+    return np.stack([np.ones_like(r2), xy[..., 0], xy[..., 1], r2, r2 * r2], -1)
+
+
+def _broad(d):
+    """the slowest changes over the whole sky, of a direction (east-west, height, and their squares)"""
+    x, y, z = d[..., 0], d[..., 1], d[..., 2]
+    return np.stack([np.ones_like(x), x, y, z, x * y, y * z, x * z, x * x - y * y, 3 * z * z - 1], -1)
+
+
+def solve_colours(L, xy, r2, d):
+    """L: log light of every spot of the sky in every frame, frames x spots x 3, nan where not seen. Finds the factor and slope
+    per frame and colour that make the frames agree. Whatever that would change over the sky as a whole is taken out again
+    (_broad), so the light of a town, the band and the colour of the picture stay: only the steps between frames go.
+    Returns (frames x 3 colours x 3, 3 colours x 2, 3 colours x 9), and the disagreement before and after."""
+    from scipy.sparse import coo_matrix
+    n, m = L.shape[:2]
+    seen = np.isfinite(L).all(2)
+    seen &= seen.sum(0) >= 2
+    fr, sp = np.nonzero(seen)
+    own, lens, wide = np.zeros((n, 3, 3)), np.zeros((3, 2)), np.zeros((3, 9))
+    if len(fr) < 50:
+        return (own, lens, wide), (0., 0.)
+    B = _lean(xy[fr, sp], r2[fr, sp])
+    N, M = 3 * n + 2, len(fr)
+    col = np.concatenate([fr[:, None] * 3 + np.arange(3), np.tile([3 * n, 3 * n + 1], (M, 1))], 1)
+    A = coo_matrix((B.ravel(), (np.repeat(np.arange(M), 5), col.ravel())), shape=(M, N)).tocsr()
+    G = coo_matrix((np.ones(M), (sp, np.arange(M))), shape=(m, M)).tocsr()
+    hold = np.concatenate([np.tile([3e-3, 1e-2, 1e-2], n), [1e-2, 1e-2]]) * M / n              # near no change unless the frames insist
+    few = _broad(d)
+    bad = [0., 0.]
+    for c in range(3):
+        y = L[fr, sp, c]
+        w = np.ones(M)
+        for k in range(15):
+            tot = np.maximum(G @ w, 1e-9)
+            GA = G @ A.multiply(w[:, None]).tocsr()
+            Gy = G @ (w * y)
+            S = (A.T @ A.multiply(w[:, None]).tocsr() - GA.T @ GA.multiply(1 / tot[:, None]).tocsr()).toarray()
+            b = A.T @ (w * y) - GA.T @ (Gy / tot)
+            x = np.linalg.solve(S + np.diag(hold), -b)
+            z = y + A @ x
+            r = z - ((G @ (w * z)) / tot)[sp]
+            if not k:
+                bad[0] = max(bad[0], float(np.median(np.abs(y - ((G @ y) / np.maximum(G @ np.ones(M), 1))[sp]))))
+            q = 1.4826 * np.median(np.abs(r)) + 1e-6
+            w = 1 / (1 + (r / (2 * q)) ** 2)                                                   # cloud, planes and lights count little
+        bad[1] = max(bad[1], float(np.median(np.abs(r))))
+        own[:, c], lens[c] = x[:3 * n].reshape(n, 3), x[3 * n:]
+        cnt = np.asarray(G @ np.ones(M))
+        on = cnt > 0
+        mean = (G @ (A @ x))[on] / cnt[on]
+        F = few[on]
+        wide[c] = np.linalg.solve(F.T @ F + np.eye(9) * 1e-3 * on.sum(), F.T @ mean)
+    return (own, lens, wide), tuple(bad)
+
+
+def match_colours(frames, H, t_ref, coef, cg, alt_line, load, log=print):
+    """Reads the sky every frame saw and settles the colour between frames (solve_colours); sets frame.even = what 'lift' needs."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from .panoview import coarse_at
+    ok = _solved(frames)
+    az, al = np.meshgrid(np.radians(np.arange(0, 360, 2.0)), np.radians(np.arange(1, 90, 2.0)))
+    keep = np.random.default_rng(0).random(az.shape) < np.cos(al)                               # as many spots per patch of sky everywhere
+    az, al = az[keep], al[keep]
+    d = np.stack([np.cos(al) * np.cos(az), np.cos(al) * np.sin(az), np.sin(al)], -1).astype(np.float32)
+    cc, _ = coarse_at(cg, d[None])
+    d = d[deg(al) > np.interp(cc[0], np.arange(cg.W), alt_line) + 2]
+    dg = (d @ H).astype(np.float32)
+
+    def one(f):
+        img = load(f)
+        h, w = img.shape[:2]
+        q = max(2, round(min(h, w) / 250))
+        near = np.stack([img[i::q, j::q][:h // q, :w // q] for i in (0, q // 2) for j in (0, q // 2)] + [img[q // 4::q, q // 4::q][:h // q, :w // q]])
+        sm = cv2.GaussianBlur(cv2.medianBlur(np.median(near, 0).astype(np.float32), 5), (0, 0), 3)       # no stars left
+        pix, ex = project(f, f.R_sky().astype(np.float32), dg, img)
+        v = cv2.remap(sm, ((pix[:, 0:1] + .5) / q - .5).astype(np.float32), ((pix[:, 1:2] + .5) / q - .5).astype(np.float32), cv2.INTER_LINEAR)[:, 0]
+        v = v * (f.gain / vignette(pix, img.shape, coef))[:, None]
+        v[(ex < .03) | (v.min(1) <= 0)] = np.nan
+        return (np.log(v), *_place(pix, img.shape))
+    with ThreadPoolExecutor(4) as pool:
+        L, xy, r2 = map(np.stack, zip(*pool.map(one, ok)))
+    (own, lens, wide), bad = solve_colours(L, xy, r2, d)
+    for k, f in enumerate(ok):
+        f.even = own[k], lens, wide
+    log(f'   cân màu giữa các tấm: chỗ hai tấm chồng nhau lệch {100 * bad[0]:.1f} %, sau khi cân còn {100 * bad[1]:.1f} %')
+    return bad
+
+
+def _place(pix, shape):
+    """pixels -> where in the frame (-1 .. 1 each way), and the distance from the middle squared (1 in the corners)"""
+    h, w = shape[:2]
+    x, y = pix[:, 0] / (w - 1) * 2 - 1, pix[:, 1] / (h - 1) * 2 - 1
+    return np.stack([x, y], -1), np.clip((x * x * w * w + y * y * h * h) / (w * w + h * h), 0, 1)
+
+
+def lift(f, pix, shape, d, light, top):
+    """factor per pixel and colour for one frame (match_colours). Burnt lights get the same factor in every colour: white stays white"""
+    own, lens, wide = f.even
+    xy, r2 = _place(pix, shape)
+    e = _lean(np.clip(xy, -1, 1), r2) @ np.concatenate([own, lens], 1).T - _broad(d) @ wide.T
+    e = np.clip(e, -.4, .4)
+    white = _smooth(light.max(1), .8 * top, .95 * top)[:, None]
+    return np.exp(e + (e.mean(1, keepdims=True) - e) * white).astype(np.float32)
+
+
 # ---------------------------------------------------------------- 2. coarse pass
 def seam(cost, reach, lam):
     """Cheapest left-to-right path through cost (rows x columns), moving at most reach rows per column, lam per
@@ -408,9 +518,9 @@ TILE = 512
 GAP = 3.0                    # degrees over the skyline where the land layer may stand in for sky no frame has seen
 
 
-def render_view(frames, H, t_ref, lay, coef, v, load, progress=lambda *_: None, gap=GAP):
+def render_view(frames, H, t_ref, lay, coef, v, load, progress=lambda *_: None, gap=GAP, top=None):
     """render(), for any View (panoview.py) instead of the azimuth / altitude canvas. Tiles run side by side.
-    gap: 0 leaves sky that no frame has seen as render() does"""
+    gap: 0 leaves sky that no frame has seen as render() does. top: a burnt pixel; given when match_colours has been run"""
     import os
     from concurrent.futures import ThreadPoolExecutor
 
@@ -448,7 +558,11 @@ def render_view(frames, H, t_ref, lay, coef, v, load, progress=lambda *_: None, 
             return
         k = vignette(pix, img.shape, coef).reshape(shp)
         samp = cv2.remap(img, pix[:, 0].reshape(shp), pix[:, 1].reshape(shp), cv2.INTER_CUBIC,
-                         borderMode=cv2.BORDER_REPLICATE) * (f.gain / k)[..., None]
+                         borderMode=cv2.BORDER_REPLICATE)
+        fix = lift(f, pix, img.shape, np.nan_to_num(d.reshape(-1, 3)), samp.reshape(-1, 3), top).reshape(*shp, 3) if top else None
+        samp *= (f.gain / k)[..., None]
+        if fix is not None:
+            samp *= fix
         ex = ex.reshape(shp)
         wt = np.where(ex > 0, np.clip(ex / 0.15, 0, 1) ** 2, 0) * k * k * f.weight
         if mode == 'sky':                            # as in render(): leave out what was land when the frame was taken

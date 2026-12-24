@@ -5,12 +5,13 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 from PyQt6.QtCore import QRectF, Qt, QTimer
 from PyQt6.QtGui import QFont, QFontMetrics
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QPushButton,
                              QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
-from ... import autotune, cleanlook, milkyway, mwlayers, nightscape, presets, timelapse, trails
+from ... import autotune, cleanlook, curves, milkyway, mwlayers, nightscape, presets, timelapse, trails
 from ...post import crop_box, crop_frac, remove_dust
 from ...project import Project
 from .. import i18n, theme
@@ -18,6 +19,7 @@ from ..common import PreviewThread, _file_stamps, _plain_error, label, load_qima
 from ..i18n import tr
 from ..theme import C
 from .retouch import RetouchMixin
+from ..curve import CurveBox
 from ..widgets import DeflickerPlot, HueBands, SliderRow, to_qimage
 
 # ------------------------------------------------------------------ finish slider model
@@ -97,6 +99,8 @@ PANO_SLIDERS = [
     (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure')]),
     (tr('Cả ảnh'), [('contrast', tr('Tương phản'), -1.0, 1.0, 0, tr('Kéo xa vùng sáng và vùng tối'), PCT, 'Contrast'),
                 ('highlights', tr('Vùng sáng'), -1.0, 1.0, 0, tr('Kéo trái để lấy lại chi tiết ở chỗ quá sáng'), PCT, 'Highlights'),
+                ('shadows', tr('Vùng tối'), -1.0, 1.0, 0, tr('Kéo phải để thấy chi tiết ở chỗ tối'), PCT, 'Shadows'),
+                ('whites', tr('Vùng trắng'), -1.0, 1.0, 0, tr('Chỗ sáng nhất của ảnh'), PCT, 'Whites'),
                 ('blacks', tr('Vùng đen'), -1.0, 1.0, 0, tr('Chỗ tối nhất của ảnh. Kéo trái: đen sâu hơn'), FLIP, 'Blacks'),
                 ('temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, tr('Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
                 ('tint_gm', tr('Cân lục – hồng'), -1.0, 1.0, 0, tr('Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
@@ -219,6 +223,8 @@ LAND['timelapse_finish'] = (TIMELAPSE_SLIDERS, timelapse.DEFAULTS, ('timelapse_m
 AUTO = {'finish': {tr('Ánh sáng'): 'light', tr('Màu'): 'colour', tr('Nền trời'): 'sky'},
         'mw_layers': {tr('Cả ảnh'): 'whole', tr('Nền trời'): 'sky', tr('Mặt đất'): 'land'},
         'trails_finish': {tr('Cân trắng'): 'balance', tr('Bầu trời'): 'sky', tr('Mặt đất'): 'land', tr('Cả ảnh'): 'whole'}}
+# finish stages with a curve, and the group it stands in; a landscape has one for the sky and one for the land too
+CURVE = {'mw_layers': tr('Cả ảnh'), 'trails_finish': tr('Cả ảnh'), 'timelapse_finish': tr('Ảnh')}
 PRESETS = ('nebula', 'galaxy', 'clean')          # what a saved project may name; new ones always get presets.DEFAULT
 UI_ONLY = ('cool', 'halo', 'flatten', 'hsl_h', 'hsl_s', 'hsl_l')
 
@@ -232,6 +238,7 @@ def ui_from_params(p):
     ui['hsl'] = {k: list(v) for k, v in (p.get('hsl') or {}).items()}
     ui['ha_local'] = bool(p.get('ha_local', False))     # not a slider: galaxies split Ha by the light around
     ui['look'] = p.get('look', '')
+    ui['curve'] = curves.clean(p.get('curve'))
     made = params_from_ui(ui)
     ui['_rest'] = {k: v for k, v in p.items() if k not in made}     # values with no slider: carried along, never lost
     return ui
@@ -295,7 +302,7 @@ class FinishPageMixin(RetouchMixin):
 
     def _p_finish_land(self, stage):
         """-> the page and the parts of it that change"""
-        q = SimpleNamespace(rows={}, style=None, look=None, tl_mode=None, df_plot=None, hg_note=None)
+        q = SimpleNamespace(rows={}, curve=None, pick=None, style=None, look=None, tl_mode=None, df_plot=None, hg_note=None)
         sc, v = page(tr('Hoàn thiện'))
         if stage == 'trails_finish':
             v.addWidget(label(tr('Kiểu vệt'), 'headline'))
@@ -392,11 +399,19 @@ class FinishPageMixin(RetouchMixin):
                     q.hues[key].setAccessibleName(tr('Chọn màu để chỉnh: {gname}').format(gname=gname))
                     q.hues[key].bandChanged.connect(lambda _: self._show_region(q))
                     v.addWidget(q.hues[key])
+                if key == 'temp' and stage in CURVE:
+                    q.pick = self._pick_button()
+                    v.addWidget(q.pick, 0, Qt.AlignmentFlag.AlignLeft)
+                    extra_w.append(q.pick)
                 w = SliderRow(key, lab, lo, hi, defaults[key], decimals=dec, hint=hint, show=show, en=en)
                 w.valueChanged.connect(self._slider_changed)
                 w.sl.sliderReleased.connect(self._slider_released)
                 q.rows[key] = w
                 v.addWidget(w)
+            if CURVE.get(stage) == gname:
+                q.curve = self._curve_box(parts=True)
+                v.addWidget(q.curve)
+                extra_w.append(q.curve)
         v.addStretch()
         q.body = sc.widget()
         q.page, q.miss, q.miss_text = with_banner(sc)
@@ -426,7 +441,7 @@ class FinishPageMixin(RetouchMixin):
             q.rows['trail_ev'].setEnabled(mode != 'none')
             q.rows['trail_fade'].setEnabled(mode == 'grow')
         for b, name, (_, keys, _) in zip(q.group.buttons(), TIMELAPSE_GROUPS, q.groups):
-            on = any(not q.rows[x].is_default() for x in keys)
+            on = self._group_moved(q, keys)
             if name == TIMELAPSE_GROUPS[0] and mode != 'none':
                 on = True
             b.setText(f'{name} •' if on else name)
@@ -434,19 +449,26 @@ class FinishPageMixin(RetouchMixin):
     def _show_trail_group(self, q):
         """only the sliders of the chosen star-trail group; a dot on every group that has been adjusted"""
         i = max(0, q.group.checkedId())
-        for k, (head, keys, _) in enumerate(q.groups):
-            head.setVisible(k == i)
+        for k, (head, keys, extra_w) in enumerate(q.groups):
+            for w in (head, *extra_w):
+                w.setVisible(k == i)
             for key in keys:
                 q.rows[key].setVisible(k == i)
         for b, name, (_, keys, _) in zip(q.group.buttons(), TRAIL_GROUPS, q.groups):
-            b.setText(f'{name} •' if any(not q.rows[x].is_default() for x in keys) else name)
+            b.setText(f'{name} •' if self._group_moved(q, keys) else name)
+
+    @staticmethod
+    def _group_moved(q, keys):
+        """a slider of this group is away from its rest, or its curve is bent"""
+        return any(not q.rows[x].is_default() for x in keys) or ('contrast' in keys and q.curve is not None and q.curve.edited())
 
     def _show_region(self, q):
         """only the sliders of the chosen region; a dot on every region that has been adjusted"""
         i = max(0, q.view.checkedId())
         off = {f'{base}_{n}' if n else base for base, b in q.hues.items() for n, *_ in HUE_BANDS if n != b.current}
-        for k, (head, keys, _) in enumerate(q.groups):
-            head.setVisible(k == i)
+        for k, (head, keys, extra_w) in enumerate(q.groups):
+            for w in (head, *extra_w):
+                w.setVisible(k == i)
             for key in keys:                     # set once: a row shown and hidden again squeezes the others for a moment
                 q.rows[key].setVisible(k == i and key not in off)
             for base, b in q.hues.items():
@@ -458,7 +480,7 @@ class FinishPageMixin(RetouchMixin):
         q.view.button(5).setVisible(getattr(prev, 'has_land', True))
         q.note.setVisible(REGION_VIEWS[i][1] == 'ha' and not getattr(prev, 'has_ha', True))
         for b, (name, _), (_, keys, _) in zip(q.view.buttons(), REGION_VIEWS, q.groups):
-            b.setText(f'{name} •' if any(not q.rows[x].is_default() for x in keys) else name)
+            b.setText(f'{name} •' if self._group_moved(q, keys) else name)
 
     def _land_view(self):
         """what the preview of a landscape draws"""
@@ -470,6 +492,9 @@ class FinishPageMixin(RetouchMixin):
         stage = self._land()
         q, defaults = self.land[stage], LAND[stage][1]
         self.ui_vals = {**defaults, **{k: x for k, x in p.items() if k in defaults}}
+        if q.curve:
+            self.ui_vals.update({k: c for k in curves.KEYS if (c := curves.clean(p.get(k)))})
+            q.curve.set_values(self.ui_vals)
         if stage == 'timelapse_finish' and p.get('keyframes'):
             self.ui_vals['keyframes'] = timelapse.clean_keyframes(p.get('keyframes'))
         for k, w in q.rows.items():
@@ -682,12 +707,18 @@ class FinishPageMixin(RetouchMixin):
                 v.addWidget(w)
             self.f_heads[gname] = heads
             for k in keys:
+                if k == 'temp':
+                    self.f_pick = self._pick_button()
+                    v.addWidget(self.f_pick, 0, Qt.AlignmentFlag.AlignLeft)
                 key, lab, lo, hi, dec, _, hint, show, en = spec[k]
                 r = SliderRow(key, lab, lo, hi, 0.0 if lo < 0 else lo, decimals=dec, hint=hint, show=show, en=en)
                 r.valueChanged.connect(self._slider_changed)
                 r.sl.sliderReleased.connect(self._slider_released)
                 self.f_rows[k] = r
                 v.addWidget(r)
+            if gname == tr('Màu'):                       # light and colour both: it stands after them
+                self.f_curve = self._curve_box()
+                v.addWidget(self.f_curve)
             if gname == tr('Nền trời'):
                 self.f_flatten = QCheckBox(tr('Làm đều nền trời'))
                 self.f_flatten.toggled.connect(lambda on: self._slider_changed('flatten', on))
@@ -732,6 +763,7 @@ class FinishPageMixin(RetouchMixin):
     def _reset_edits(self, root=None):
         """root: the project whose values the sliders now show"""
         self._ui_root, self._dirty = root, False
+        self.end_pick()
         self.crop_cut = self._saved_crop() if root else None
         self.dust_spots = self._saved_dust() if root else []
         self.end_crop(False)
@@ -777,6 +809,7 @@ class FinishPageMixin(RetouchMixin):
                         out[k] = x
                 elif abs(float(x) - float(base[k])) > 1e-9:
                     out[k] = round(float(x), 4)
+            out.update({k: c for k in curves.KEYS if (c := curves.clean(self.ui_vals.get(k)))})
             if kfs:
                 out['keyframes'] = kfs
             return out
@@ -881,9 +914,13 @@ class FinishPageMixin(RetouchMixin):
     def undo(self):
         if self.viewer.land is not None:
             return self.viewer.land_undo()
+        if self.rail.current == 2:
+            return self._framing_step(self._fr_undo, self._fr_redo)
         self._step_back(self._undo, self._redo)
 
     def redo(self):
+        if self.rail.current == 2 and self.viewer.land is None:
+            return self._framing_step(self._fr_redo, self._fr_undo)
         self._step_back(self._redo, self._undo)
 
     def _defaults(self):
@@ -942,6 +979,7 @@ class FinishPageMixin(RetouchMixin):
         self.f_flatten.blockSignals(True)
         self.f_flatten.setChecked(ui.get('flatten', True))
         self.f_flatten.blockSignals(False)
+        self.f_curve.set_values(self.ui_vals)
         self._show_rows()
         self._depends()
 
@@ -1012,6 +1050,8 @@ class FinishPageMixin(RetouchMixin):
             for w in self.f_heads[g]:                    # one group needs no name, the layer button above says it; its button does
                 w.setVisible(bool(shown) and (i == 0 or g in AUTO['finish']))
         self.f_flatten.setVisible(tr('Nền trời') in groups and full)
+        self.f_pick.setVisible(not self.f_rows['temp'].isHidden())
+        self.f_curve.setVisible(i == 0)
         self.f_show_box.setVisible(i > 0)
         dimmed = LAYERS[i][1] == 'sky' and self._alone()
         self.f_view_hint.setText(self.VIEW_HINT[i] + (tr(' Đối tượng được làm tối bớt để dễ nhìn nền.') if dimmed else ''))
@@ -1021,7 +1061,7 @@ class FinishPageMixin(RetouchMixin):
         """a dot on every layer that has been adjusted: its sliders are out of sight when another one is chosen"""
         for b, (name, _, groups) in zip(self.f_view.buttons(), LAYERS):
             on = any(not self.f_rows[k].is_default() for g in groups if g not in (tr('Màu từng dải'), tr('Tách Ha')) for k in GROUPS[g])
-            on = on or (tr('Màu từng dải') in groups and bool(self.ui_vals.get('hsl')))
+            on = on or (tr('Màu từng dải') in groups and bool(self.ui_vals.get('hsl') or self.ui_vals.get('curve')))
             b.setText(f'{name} •' if on else name)
             b.setAccessibleName(tr('Lớp {name}').format(name=name) + (tr(', đã chỉnh') if on else ''))
 
@@ -1074,6 +1114,90 @@ class FinishPageMixin(RetouchMixin):
         if not self._debounce.isActive():
             self._debounce.start()
 
+    # ---------- the curve (gui/curve.py), and the picker of a neutral point
+    def _curve_box(self, parts=False):
+        w = CurveBox(parts)
+        w.changed.connect(self._curve_changed)
+        w.let_go.connect(self._slider_released)
+        return w
+
+    def _curve_changed(self, key, curve):
+        if not self._mine():
+            return
+        self._before_edit(key)
+        self.ui_vals[key] = curve
+        q = self.land.get(self._land())
+        if q is None:
+            self._mark_layers()
+        else:
+            {'mw_layers': self._show_region, 'trails_finish': self._show_trail_group, 'timelapse_finish': self._show_tl_group}[self._land()](q)
+        self._finish_busy()
+        self._dragged = self._moving = True
+        if not self._debounce.isActive():
+            self._debounce.start()
+
+    def _pick_button(self):
+        b = QPushButton(tr('Chấm điểm trung tính'))
+        b.setObjectName('small')
+        b.setCheckable(True)
+        b.setToolTip(tr('Bấm vào chỗ trong ảnh đáng ra phải xám hoặc trắng: đá, mây, tuyết.\nApp đặt hai thanh Nhiệt độ màu và Cân lục – hồng để chỗ đó hết ám màu'))
+        b.clicked.connect(self._start_pick)
+        return b
+
+    def _pick_btn(self):
+        q = self.land.get(self._land())
+        return q.pick if q else self.f_pick
+
+    def _start_pick(self, on):
+        prev = self.preview.prev if self.preview else None
+        ready = self._mine() and prev is not None and getattr(self, '_last_final', None) is not None
+        if on and not ready:
+            self._pick_btn().setChecked(False)
+            return self._finish_note(tr('Ảnh xem trước chưa mở xong. Chờ một chút rồi bấm lại.'))
+        if on:
+            self.end_crop(False)
+            self.end_dust(False)
+            self._tl_stop_play()
+        self.viewer.set_pick(on)
+        self._finish_note(tr('Bấm vào chỗ đáng ra phải xám hoặc trắng. Esc để thôi.') if on else '')
+
+    def end_pick(self):
+        if getattr(self, 'viewer', None) is None:
+            return
+        if self.viewer.pick:
+            self.viewer.set_pick(False)
+        for b in (self.f_pick, *(q.pick for q in self.land.values() if q.pick)):
+            b.setChecked(False)
+
+    def _picked(self, at):
+        """at: where on the picture shown, as fractions; None = Esc"""
+        self.end_pick()
+        prev = self.preview.prev if self.preview else None
+        raw = (getattr(prev, 'tap', None) or {}).get('raw')
+        if at is None or raw is None or not self._mine():
+            return self._finish_note('')
+        l, t, r, b = self.crop_cut or (0, 0, 0, 0)
+        h, w = raw.shape[:2]
+        x, y = int((l + at[0] * (1 - l - r)) * w), int((t + at[1] * (1 - t - b)) * h)
+        k = max(1, round(5 * w / prev._crop(prev.full).shape[1])) if hasattr(prev, 'full') else 5
+        rgb = np.median(raw[max(0, y - k):y + k + 1, max(0, x - k):x + k + 1].reshape(-1, 3), 0)
+        got = curves.white_point(rgb, 'land' if self._land() else 'deep')
+        if got is None:
+            return self._finish_note(tr('Chỗ này quá tối, không có màu để cân. Chọn chỗ sáng hơn.'))
+        temp, tint, reached = got
+        self._settle.stop()                              # a step of its own for undo
+        self._before_edit('pick')
+        self._settle.stop()
+        new = {**self.ui_vals, 'temp': round(temp, 4), 'tint_gm': round(tint, 4)}
+        if self._land() == 'timelapse_finish' and new.get('keyframes'):
+            for key in ('temp', 'tint_gm'):
+                new['keyframes'] = timelapse.edit_keyframe(new, self._tl_frame(), key, new[key], self.tl_slider.maximum() + 1)
+        (self._set_land_ui if self._land() else self._set_ui)(new)
+        self._auto_note = (tr('Đã cân theo điểm vừa chấm. Ctrl+Z để trở lại.') if reached else
+                           tr('Chỗ này ám màu quá mạnh, hai thanh đã kéo hết mức. Thử chấm chỗ khác.'))
+        self._finish_busy()
+        self._debounce.start()
+
     def _slider_released(self):
         """let go: the fine picture at once"""
         if self._dragged:
@@ -1101,6 +1225,9 @@ class FinishPageMixin(RetouchMixin):
             return
         self._show_final()
         q = self.land.get(self._land())
+        box = q.curve if q else self.f_curve
+        if box is not None and self.preview and self.preview.prev is not None:
+            box.set_hists((self.preview.prev.tap or {}).get('hist'))
         view = q.view if q else self.f_view
         # what was drawn, not what is ticked now
         vi = ([x[1] for x in REGION_VIEWS] if q and q.solo else ('final', 'line') if q else self.VIEWS).index(shown)
@@ -1185,6 +1312,7 @@ class FinishPageMixin(RetouchMixin):
         if (self.rail.current != 5 or getattr(self, '_last_final', None) is None
                 or self.viewer.crop is not None or self.viewer.dust is not None or not self._mine()):
             return
+        self.end_pick()
         l, t, r, b = self.crop_cut or (0, 0, 0, 0)
         self.c_ratio.blockSignals(True)
         self.c_ratio.setCurrentIndex(0)

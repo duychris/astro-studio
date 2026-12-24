@@ -2,6 +2,19 @@
 
 Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Học app "Astro Pano": xoay pano bằng tay, đường cong, cân màu (Claude, 2026-12-24, nhánh `feat/pano-curve`, worktree `pano-curve`)
+
+Chủ dự án: "Học người ta đây này", "Cả pano lẫn chỉnh sửa, slider, histogram, curve", "Nhiệt độ màu và căn Lục/Hồng làm thành 2 line chuyển màu", "Học rồi thì làm đi" (duyệt ba việc: hồ sơ màu, Soi loang, ô Cân màu giữa các tấm).
+Tách từ `feat/ai-cham-dat` (44923af). CHƯA gộp `main`, chưa push, chưa có trong bộ cài.
+
+- Engine: `curves.py`, `icc.py`, `pano.match_colours` và `lift`, `panoview` (khung `free`), `preview` (`tap`). Giao diện: `gui/curve.py`, `gui/pages/framing.py`, `ImageViewer` (`pick`, `turn`, `show_blotch`), `widgets.RAMPS`.
+- Không tăng `version` bước nào: mặc định ra ảnh giống từng bit, M31 và Orion lệch 0.
+- Số đo, hai pano thật, mức thường gặp / 5 % lệch nhất: 35 tấm sáng 2,0 / 11,6 % còn 1,0 / 3,1 %, đỏ–lục 1,9 / 5,5 còn 0,6 / 2,0; 72 tấm sáng 2,3 / 10,7 còn 1,0 / 4,3, lam–lục 2,0 / 7,4 còn 0,7 / 2,4. Màu chung cả pano lệch dưới 0,4 %.
+- Ảnh cỡ đầy đủ khớp bản xem trước khi có đường cong: lệch trung bình 0,002 đến 0,004 (Ngân Hà, Deep-sky, vệt sao).
+- Bản xem nhanh ở trang Kiểm tra khung KHÔNG thể hiện ô Cân màu, phải Dựng ảnh mới thấy (tooltip có ghi). Dựng lâu thêm khoảng 20 giây với 35 tấm.
+- Nhánh khác đang sửa `mwlayers.py`, `run_gate.py` (worktree `stack-tif`): phần sửa ở đây ngắn, gộp thì giữ cả hai.
+- Có thể làm tiếp nếu chủ dự án muốn: tô Giữ / Bỏ trên từng tấm pano (xoá máy bay, đèn xe). Bộ ảnh Hα / OIII chụp riêng: chỉ khi có nhu cầu.
+
 ## Màu ảnh Ngân Hà và video promo: ĐANG DỞ, chờ chủ dự án chọn màu (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
 Chủ dự án: "Ảnh đang bị nhiều vàng + lục, ngân hà bị chìm - contrast gắt nhưng màu chưa đúng", "Tăng thêm sức mạnh cho slider saturation của phần ngân hà", "Bấm auto như này cũng fail",

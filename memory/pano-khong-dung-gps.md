@@ -5,7 +5,7 @@ metadata:
   type: project
   status: active
   agent: Claude
-  last_verified: 2026-12-22
+  last_verified: 2026-12-24
 ---
 
 Pano Milky Way không đọc GPS trong file RAW và không đòi nơi chụp. Không thêm ô nhập vĩ độ, kinh độ.
@@ -43,5 +43,10 @@ Pano + stack (nhiều ảnh chụp liên tục mỗi hướng, ví dụ 17–18 
 - `horizon_frame` dự phòng quét qua các cặp khác lượt khi cùng thời gian phơi nếu không có cặp xoay cùng lượt, và chọn vector tham chiếu dấu theo độ đồng thuận đa số thay vì `v[0]`.
 - Pano không chỉ chụp ống rộng: bộ thật có ống 50 mm, 35 hướng, mỗi hướng một tấm. `scan.is_pano` xét tới 60 mm; phân biệt với mosaic DSO bằng tỉ lệ cặp khung lệch hướng (từ 60 %), không bằng tiêu cự.
 - `scan.is_pano` phải lấy mẫu đều trên toàn bộ danh sách ảnh đã sắp theo thời gian, tránh chỉ xem 14 ảnh đầu bị kẹt trong vài hướng đầu.
+
+Cân màu giữa các tấm (`pano.match_colours`, tham số `match`, mặc định tắt; chủ dự án duyệt 2026-12-24 sau khi xem app Astro Pano):
+- Một hệ số chung cho mỗi tấm là không đủ: hai pano thật lệch tới 11 % sáng, 5 đến 7 % màu ở chỗ chồng nhau. Hệ số và độ dốc riêng từng kênh thì còn 3 đến 4 % và 2 %.
+- Chỉ nhân, không trừ nền (app kia trừ): trừ thì đất tối bị mất chi tiết. Phần thay đổi chậm trên cả vùng trời (`_broad`) phải gỡ ra, nếu không màu cả pano trôi dần. Đèn cháy dùng một hệ số chung ba kênh, nếu không đèn có màu.
+- Mã của app kia không ghi giấy phép: chỉ học cách làm, không chép.
 
 Luồng chính vẫn là máy ảnh, xem [[camera-first]]. Gu màu trời ở [[gu-anh-cua-chu-du-an]].

@@ -38,8 +38,10 @@ def _smaller(x, f, size):
 class Live:
     """The picture that follows the hand. While a slider moves a smaller copy is drawn, 1/2 to 1/4 of the size: the largest this
     computer draws in LIVE ms. The hand rests, and render() draws the fine one.
-    A preview gives: render(), slow(), and smaller(f) -> the same preview at 1/f of its size."""
+    A preview gives: render(), slow(), and smaller(f) -> the same preview at 1/f of its size.
+    tap: what the last picture was before its curves and its white balance (curves.py)"""
     LIVE, SMALLEST = 90, 4
+    tap = None
     _size = 1                                            # 1/_size is drawn in the drag that goes on
 
     def draft(self, params, view='final'):
@@ -58,7 +60,7 @@ class Live:
         q = copies[f]
         cold = bool(q.slow(params, view))                # its first half may be old where that of the large one is not
         y, _ = q.render(params, view)
-        self.last_ms = q.last_ms
+        self.last_ms, self.tap = q.last_ms, q.tap
         if not new:                                      # the first one also gets things ready: no measure of the next
             took[f, cold] = q.last_ms
         return y, False
@@ -154,7 +156,7 @@ class FinishPreview(Live):
     def render(self, params, view='final'):
         """view: final image, or one layer alone (ha, rgb, sky, stars) with the sliders applied"""
         t0 = time.time()
-        p = dict(params)
+        p = {**params, 'tap': (tap := {})}
         p['scale'] = self.scale
         pair = self._clean_pair() if p.get('look') == 'clean' else (self.full, self.sl)
         p['anchor'] = self.anchor
@@ -180,6 +182,7 @@ class FinishPreview(Live):
             final = finishing.sky_view(final, self._core)
         elif view == 'stars':
             final = lay['stars']
+        self._tapped(tap)
         self.last_ms = int((time.time() - t0) * 1000)
         return self._crop(final), self._crop(neb)
 
@@ -213,6 +216,11 @@ class FinishPreview(Live):
         q.scale, q._stars, q._big, q._of = self.scale / f, None, None, self
         q._clean = q._core_key = q._split_key = None
         return q
+
+    def _tapped(self, tap):
+        if 'raw' in tap:
+            tap['raw'] = self._crop(tap['raw'])
+        self.tap = tap
 
     def _crop(self, a):
         for c in self.crops:
@@ -250,6 +258,7 @@ class PanoPreview(Live):
     slow = staticmethod(lambda *_: False)
     _crop = FinishPreview._crop
     linear_view = FinishPreview.linear_view
+    _tapped = FinishPreview._tapped
 
     def smaller(self, f):
         q = copy.copy(self)
@@ -295,6 +304,7 @@ class MilkyWayPreview:
     ensure_ref = staticmethod(lambda: None)
     _crop = FinishPreview._crop
     linear_view = FinishPreview.linear_view
+    _tapped = FinishPreview._tapped
 
     def slow(self, params, view='final'):
         return self._core is None or not milkyway.ready(self._core, params)
@@ -343,6 +353,7 @@ class LayersPreview(Live):
     slow = staticmethod(lambda *_: False)
     _crop = FinishPreview._crop
     linear_view = FinishPreview.linear_view
+    _tapped = FinishPreview._tapped
 
     def smaller(self, f):
         q, c = copy.copy(self), self._core
@@ -352,8 +363,9 @@ class LayersPreview(Live):
         return q
 
     def render(self, params, view='final'):
-        t0 = time.time()
-        y = self._crop(mwlayers.develop(self._core, {**params, **self.how}, view=view))
+        t0, tap = time.time(), {}
+        y = self._crop(mwlayers.develop(self._core, {**params, **self.how, 'tap': tap}, view=view))
+        self._tapped(tap)
         self.last_ms = int((time.time() - t0) * 1000)
         return y, y
 
@@ -376,6 +388,7 @@ class TrailsPreview(Live):
     slow = staticmethod(lambda *_: False)
     _crop = FinishPreview._crop
     linear_view = FinishPreview.linear_view
+    _tapped = FinishPreview._tapped
 
     def smaller(self, f):
         q = copy.copy(self)
@@ -383,8 +396,9 @@ class TrailsPreview(Live):
         return q
 
     def render(self, params, view='final'):
-        t0 = time.time()
-        y = trails.develop(self._c, params)
+        t0, tap = time.time(), {}
+        y = trails.develop(self._c, {**params, 'tap': tap})
+        self._tapped(tap)
         if view == 'line':
             y = nightscape.draw_line(y, self._c.sky)
         y = self._crop(y)
@@ -424,6 +438,7 @@ class TimelapsePreview(Live):
     slow = staticmethod(lambda *_: False)
     _crop = FinishPreview._crop
     linear_view = FinishPreview.linear_view
+    _tapped = FinishPreview._tapped
 
     def frame_info(self, idx):
         i = max(0, min(self.frame_count - 1, int(idx)))
@@ -484,11 +499,14 @@ class TimelapsePreview(Live):
                 t.add(self._get_proxy(j) * np.float32(2.0 ** df['ev'][j]) * np.asarray(df['wb'][j], np.float32))
                 t.frame_idx = j
             st = t.copy()
-        lin = self._get_proxy(idx)
+        lin, tap = self._get_proxy(idx), {}
+        fp['tap'] = tap
         y = timelapse.develop_frame(lin, self.sky, self.info, fp, df_ev=df['ev'][idx], df_wb=df['wb'][idx], trail_state=st)
         if timelapse.has_motion(params):
             t = idx / max(self.frame_count - 1, 1)
             y = timelapse.ken_burns_warp(y, t, y.shape[1], y.shape[0], params)
+            tap['raw'] = timelapse.ken_burns_warp(tap['raw'], t, y.shape[1], y.shape[0], params)
+        self._tapped(tap)
         if view == 'line':
             sky_draw = self.sky if not timelapse.has_motion(params) else timelapse.ken_burns_warp(
                 self.sky, idx / max(self.frame_count - 1, 1), y.shape[1], y.shape[0], params)

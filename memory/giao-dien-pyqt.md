@@ -5,7 +5,7 @@ metadata:
   type: feedback
   status: active
   agent: Claude
-  last_verified: 2026-12-20
+  last_verified: 2026-12-24
 ---
 
 - Chủ dự án muốn gọn: chọn lớp thì chỉ hiện thanh của lớp đó và kéo thấy ngay. Thêm thanh mới thì xếp vào một lớp trong `GROUPS`.
@@ -21,3 +21,6 @@ metadata:
   tạo trong Qt không truyền lên widget cha; muốn thử thật thì gửi WM_MOUSEHWHEEL vào cửa sổ thật.
 - Chữ trạng thái đổi trong lúc kéo phải nằm trong ô cao cố định, nếu không cả menu rung (chủ dự án đã phàn nàn).
 - Chụp offscreen: phông "Segoe UI Variable Text" không nhận, thay bằng "Segoe UI" để ảnh chụp đúng. Xem thêm [[gate-va-cache]].
+- Thanh Nhiệt độ màu và Lục – hồng phải có vạch chuyển màu "như mọi app edit khác" (chủ dự án, 2026-12-24). Khai trong `widgets.RAMPS` theo tên thanh; thanh màu mới cùng kiểu thì thêm vào đó.
+- Cửa sổ chính ghép từ nhiều mixin nên thuộc tính của trang này đè được lên hàm của trang kia mà không báo: `self._view` đặt ở trang pano từng làm hỏng trang Deep-sky (`_view()`). Đặt tên mới thì tìm trong cả `gui/` trước.
+- Lỗi trong slot khi chạy gate offscreen: tiến trình tắt với mã 127, không in gì. Đặt `sys.excepthook` ghi ra file là thấy.

@@ -301,6 +301,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         h.addWidget(b_100)
         self._view_tools = [self.v_caption, self.b_split, b_fit, b_100]
         self.crop_bar = self._crop_tools()
+        self.viewer.picked.connect(self._picked)
+        self.viewer.turned.connect(self._turned)
         self.crop_bar.hide()
         h.addWidget(self.crop_bar, 1)
         self.dust_bar = self._dust_tools()
@@ -483,6 +485,13 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.b_clip.setToolTip(tr('Tô đỏ điểm cháy sáng (≥254) và tô lam điểm chết đen (≤1) trên ảnh xem trước (phím J). Không ảnh hưởng ảnh xuất.'))
         self.b_clip.setAccessibleName(tr('Báo cháy sáng và chết đen'))
         self.b_clip.toggled.connect(self.viewer.set_clip)
+        self.b_blotch = QPushButton(tr('Soi loang'))
+        self.b_blotch.setCheckable(True)
+        self.b_blotch.setToolTip(tr('Phóng đại chênh lệch màu để tìm chỗ loang, vệt ghép, góc ám màu (phím L). Chỗ xám là đúng màu chung của ảnh. Không ảnh hưởng ảnh xuất.'))
+        self.b_blotch.toggled.connect(self.viewer.set_blotch)
+        self.b_clip.toggled.connect(lambda on: on and self.b_blotch.setChecked(False))          # one way of looking at a time
+        self.b_blotch.toggled.connect(lambda on: on and self.b_clip.setChecked(False))
+        h.addWidget(self.b_blotch, 0, Qt.AlignmentFlag.AlignVCenter)
         h.addWidget(self.b_clip, 0, Qt.AlignmentFlag.AlignVCenter)
         v = settings().value('hist_log', False)
         log_on = v in (True, 'true', 'True', 1, '1')
@@ -583,6 +592,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         act(m, tr('Xem 100%'), self.view_actual, 'Ctrl+1')
         act(m, tr('So sánh trước / sau'), lambda: self.b_split.toggle(), 'Ctrl+D')
         act(m, tr('Báo cháy / chết đen'), self.b_clip.toggle, 'J')
+        act(m, tr('Soi loang màu'), self.b_blotch.toggle, 'L')
         act(m, tr('Thu gọn / mở rộng thanh bước'), self._toggle_rail_compact, 'Ctrl+B')
         act(m, tr('Ẩn/hiện bảng điều khiển'), lambda: self.side.setVisible(not self.side.isVisible()), 'Ctrl+I')
         act(m, tr('Ẩn/hiện nhật ký'), lambda: self.b_log.toggle(), 'Ctrl+L')
@@ -687,9 +697,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
             self.i_land.leave()
         if i != 2:
             self.q_land.leave()
+            self.viewer.set_turn(False)
         if i != 5:
             self.end_crop(False)
             self.end_dust(False)
+            self.end_pick()
             self._tl_stop_play()
         self.b_crop.setVisible(i == 5)
         self.b_dust.setVisible(i == 5)
@@ -846,10 +858,10 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         elif i == 6:
             self._fill_export()
 
-    def _show(self, img, caption='', rgb=None, before=None, hist=True):
+    def _show(self, img, caption='', rgb=None, before=None, hist=True, keep=False):
         if isinstance(img, QImage) or img is None:
             self.viewer.empty_text = caption if img is None else self.viewer.empty_text
-            self.viewer.set_images(img, before, keep_view=False)
+            self.viewer.set_images(img, before, keep_view=keep)
         self._caption(caption)
         if not hist:
             self.hist.set_image(None)

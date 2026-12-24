@@ -3,7 +3,7 @@ Port of the script that produced the approved M31 and Orion finals; defaults rep
 import numpy as np
 import cv2
 
-from . import cleanlook, components
+from . import cleanlook, components, curves
 
 DEFAULTS = {
     'neb_k': 60.0,          # starless stretch: k (>= 1) or target median (< 1)
@@ -57,6 +57,8 @@ DEFAULTS = {
     'ha_local': False,      # galaxies: compare with the colour of the light around, not the stars
     'ha_ref': None,         # preview: components.reference() measured on the full-size pair
     'look': '',             # 'clean' = dark smooth sky, deep colour (cleanlook.py)
+    'curve': None,          # drawn by the user, after everything else (curves.py); None = straight
+    'tap': None,            # preview: a dict that learns what the picture was before white balance, tone and curve
 }
 
 
@@ -91,7 +93,7 @@ def _curve(x, toe=0.06, gamma=1.15):
 # parameters that only post() reads: moving them never needs the expensive first half
 POST_KEYS = {'exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'vibrance',
              'saturation', 'obj_lift', 'bg_dark', 'bg_smooth', 'star_reduce', 'star_color', 'hsl', 'small_keep',
-             'star_scale', 'sky_target', 'soft', 'soft_edge'}
+             'star_scale', 'sky_target', 'soft', 'soft_edge', 'curve', 'tap'}
 
 
 def finish(full, sl, params=None, log=print):
@@ -288,7 +290,9 @@ def post(core, params=None, log=print, layers=None):
         final = np.clip(final, 0, 1) ** g
         log(f'   sky lifted {s_now:.4f} -> {sky_t}')
     final = _bg_level(final, m, p, sg)
-    final = _develop(final, p, m)
+    if p['tap'] is not None:
+        p['tap']['raw'] = final
+    final = curves.apply(_develop(final, p, m), p)
     return final, neb
 
 

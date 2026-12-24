@@ -18,7 +18,7 @@ import copy
 import cv2
 import numpy as np
 
-from . import finishing, mwlayers, post, trails
+from . import curves, finishing, mwlayers, post, trails
 
 SIZE = 400                              # px wide: the copy the levels are read from
 LUM = np.array([.2126, .7152, .0722], np.float32)
@@ -341,6 +341,7 @@ def group(prev, stage, name, params, defaults, keys=None, cut=None):
     keys = [k for k in GROUPS[stage][name] if keys is None or k in keys]
     out = {k: float(defaults[k]) for k in keys}
     lv, kind = LEVELS[stage], PROBES[stage]
+    params = {k: x for k, x in params.items() if k not in curves.KEYS}     # a curve is the user's own, and may turn the picture round
     m = _Meter(kind(prev, params, cut), {**params, **out}, kind.REGION if name in ('light', 'colour', 'whole') else {})
     if name in ('light', 'whole'):
         _light(m, keys, lv, out)

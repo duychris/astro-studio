@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-24 (Claude, xoay pano bằng tay, đường cong, thanh màu, chưa phát hành, nhánh `feat/pano-curve`)
+
+- **Pano, trang Kiểm tra khung:** kéo ngay trên ảnh để xoay, giữ Shift hoặc nút phải để nghiêng. Khung "Tự do" cho gõ góc nhìn rộng × cao bằng độ. Có nút Cân thẳng, Về giữa, Hoàn tác (Ctrl+Z).
+  Xem được viền từng tấm kèm số tệp, bật tắt đường chân trời, và thanh "Xem sáng hơn" chỉ để nhìn. Xoay sang hướng khác thì chân trời đã cân vẫn thẳng.
+- **Đường cong** ở trang Hoàn thiện, có histogram phía sau, cho cả ba kênh hoặc từng kênh. Ngân Hà, pano, vệt sao, timelapse có thêm đường riêng cho trời và cho đất. Để thẳng thì ảnh không đổi một bit.
+- **Chấm điểm trung tính:** bấm vào chỗ đáng ra phải xám, app đặt hai thanh Nhiệt độ màu và Cân lục – hồng.
+- **Pano, ô "Cân màu giữa các tấm"** (mặc định tắt): trời đổi sáng trong lúc chụp làm pano loang màu, thấy vệt ghép; tích ô này rồi Dựng ảnh thì hết. Màu chung của cả pano giữ nguyên.
+- **File xuất ghi rõ là màu sRGB** (TIF, JPG, ảnh web, khung JPG của timelapse), để Photoshop và Lightroom hiện đúng màu như trong app. Điểm ảnh không đổi.
+- **Soi loang** (nút cạnh Báo cháy, phím L): phóng đại chênh lệch màu để tìm chỗ loang, vệt ghép, góc ám màu. Chỉ để nhìn.
+- Ảnh phong cảnh có thêm thanh Vùng tối và Vùng trắng. Các thanh nhiệt độ màu và lục – hồng có vạch chuyển màu như các app chỉnh ảnh khác.
+
 ## 2026-12-24 (Claude, thanh Độ bão hoà Ngân Hà mạnh hơn, nút Tự động hết hồng, chưa phát hành)
 
 - **Độ bão hoà của vùng Ngân Hà** (cả thanh chung và thanh từng màu): kéo hết cỡ giờ là 9 lần màu gốc, trước là 2,5 lần. Nửa đầu thanh vẫn nhẹ gần như cũ. Trời và đất không đổi.

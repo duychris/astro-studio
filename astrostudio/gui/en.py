@@ -434,8 +434,8 @@ WINDOW = {
     'Kiểu chiếu': 'Projection',
     'Kiểu chiếu của pano': 'Panorama projection',
     'Khung hình': 'Framing',
-    'Giữ hết ảnh': 'Keep everything',
-    'Không viền đen': 'No black edges',
+    'Giữ hết ảnh': 'Keep all',
+    'Không viền đen': 'No borders',
     'Ảnh xuất': 'Output image',
     'Cỡ ảnh pano': 'Panorama image size',
     'San nền trời': 'Flatten the sky',
@@ -446,7 +446,6 @@ WINDOW = {
     'Ảnh xuất {p0}×{p1}, {p2:.0f} MP. ': 'Output {p0}×{p1}, {p2:.0f} MP. ',
     'Khung này chưa được dựng.': 'This view has not been built yet.',
     'Đây là khung đang dùng.': 'This is the view in use.',
-    '{name}, xem nhanh · nét đứt cam: đường chân trời ngang': '{name}, quick view · orange dashes: level horizon line',
     'Không tìm thấy ảnh RAW gốc của dự án này. Nối lại ổ đĩa hoặc trả thư mục ảnh về chỗ cũ rồi thử lại.':
         'The original RAW files of this project were not found. Reconnect the drive or put the image folder back, then try again.',
     'Lượt': 'Sweep',
@@ -1380,9 +1379,95 @@ WINDOW = {
         'These frames point in several directions. To stitch them into one wide picture, choose Pano / Mosaic.',
     'Cho các ảnh chụp góc rộng, cùng một hướng. App stack theo sao. Có đất muốn giữ nét thì tích "Giữ tiền cảnh".':
         'For wide-angle frames shot in the same direction. The app stacks them on the stars. To keep the land sharp, tick "Keep the foreground".',
+    'Đường cong':
+        'Curve',
+    'Về thẳng':
+        'Straighten',
+    'Bỏ mọi điểm của đường đang chọn':
+        'Remove every point of the chosen curve',
+    'Bấm: thêm điểm · Kéo: chỉnh · Nhấp đúp: bỏ điểm\nTrái là chỗ tối, phải là chỗ sáng. Kéo lên thì sáng hơn':
+        'Click: add a point · Drag: adjust · Double-click: remove it\nLeft is dark, right is bright. Up is brighter',
+    'Kênh {p0}, {n} điểm.':
+        'Channel {p0}, {n} points.',
+    'Bấm để thêm điểm, kéo để chỉnh, nhấp đúp để bỏ':
+        'Click to add a point, drag to adjust, double-click to remove',
+    'Cả ba kênh màu cùng lúc':
+        'All three colour channels at once',
+    'Vào {p0} · Ra {p1}':
+        'In {p0} · Out {p1}',
+    'Đường cong chỉ cho: {name}':
+        'A curve only for: {name}',
+    'Chỉ kênh {p0}. Kéo lên: thêm màu này':
+        'Only the {p0} channel. Up: more of this colour',
+    'Chấm điểm trung tính':
+        'Pick a neutral point',
+    'Bấm vào chỗ trong ảnh đáng ra phải xám hoặc trắng: đá, mây, tuyết.\nApp đặt hai thanh Nhiệt độ màu và Cân lục – hồng để chỗ đó hết ám màu':
+        'Click a place that should be grey or white: rock, cloud, snow.\nThe app sets Temperature and Tint so that the colour cast there is gone',
+    'Đã cân theo điểm vừa chấm. Ctrl+Z để trở lại.':
+        'Balanced to the point you picked. Ctrl+Z to go back.',
+    'Chỗ này ám màu quá mạnh, hai thanh đã kéo hết mức. Thử chấm chỗ khác.':
+        'The cast here is too strong, both sliders are at their end. Try another place.',
+    'Kéo phải để thấy chi tiết ở chỗ tối':
+        'Right brings out detail in the dark parts',
+    'Bấm vào chỗ đáng ra phải xám hoặc trắng. Esc để thôi.':
+        'Click a place that should be grey or white. Esc to cancel.',
+    'Chỗ này quá tối, không có màu để cân. Chọn chỗ sáng hơn.':
+        'Too dark here, there is no colour to balance. Pick a brighter place.',
+    'Góc nhìn ngang':
+        'Horizontal field of view',
+    'Góc nhìn dọc':
+        'Vertical field of view',
+    'Nét đứt cam: chỗ cao 0 độ':
+        'Dashed orange line: altitude 0',
+    'Vẽ mép từng tấm và số cuối của tên tệp. Bấm một dòng trong bảng bên dưới để tô nổi tấm đó':
+        'Draws the edge of every photo and the last digits of its file name. Click a row in the table below to highlight that photo',
+    'Góc nhìn':
+        'View',
+    'Kéo ngay trên ảnh để xoay. Giữ Shift hoặc nút phải để nghiêng. Lăn chuột để phóng.':
+        'Drag on the picture to turn. Hold Shift or the right button to tilt. Scroll to zoom.',
+    'Bỏ mọi mức nghiêng và cong đã chỉnh tay':
+        'Remove the tilt and bend set by hand',
+    'Nhìn lại vào giữa phần đã chụp':
+        'Look at the middle of what was shot again',
+    'Khung lớn nhất không có góc trống':
+        'The largest frame with no empty corners',
+    'Mọi chỗ đã chụp, góc trống để đen':
+        'Everything that was shot, empty corners stay black',
+    'Khung bạn tự kéo và đặt cỡ, chỗ không có ảnh để đen':
+        'A frame you drag and size yourself, black where nothing was shot',
+    'Rộng × cao':
+        'Width × height',
+    'Khi xem':
+        'While viewing',
+    'Viền từng tấm':
+        'Photo outlines',
+    'Chỉ để dễ canh khung. Ảnh xuất ra không đổi.':
+        'Only to help with framing. The exported picture does not change.',
+    'Cân thẳng':
+        'Level',
+    'Về giữa':
+        'Centre',
+    'Gõ số để đặt khung tự do':
+        'Type a number to set a free frame',
+    '{name} · hướng {az:.0f}° · nghiêng {roll:.1f}° · cong {pitch:.1f}° · góc nhìn {w:.0f}° × {h:.0f}°':
+        '{name} · direction {az:.0f}° · tilt {roll:.1f}° · bend {pitch:.1f}° · field of view {w:.0f}° × {h:.0f}°',
+    'Soi loang':
+        'Find blotches',
+    'Soi loang màu':
+        'Find colour blotches',
+    'Phóng đại chênh lệch màu để tìm chỗ loang, vệt ghép, góc ám màu (phím L). Chỗ xám là đúng màu chung của ảnh. Không ảnh hưởng ảnh xuất.':
+        'Exaggerates colour differences to find patches, seams and tinted corners (L key). Grey means the usual colour of the picture. The exported picture is not affected.',
+    'Cân màu giữa các tấm':
+        'Match colour between photos',
+    'Bật khi pano loang màu hoặc thấy vệt ghép, vì trời đổi sáng trong lúc chụp. Màu chung của cả pano giữ nguyên. Thấy kết quả sau khi bấm Dựng ảnh.':
+        'Turn on when the panorama has colour patches or visible seams because the sky changed while you were shooting. The overall colour stays the same. You see the result after building the picture.',
 }
 
+
 ENGINE = {
+    'cân màu giữa các tấm': 'matching colour between photos',
+    '   cân màu giữa các tấm: chỗ hai tấm chồng nhau lệch {p0} %, sau khi cân còn {p1} %':
+        '   colour between photos: where two overlap they differ by {p0} %, after matching {p1} %',
     '   màu của hãng: cân trắng lúc chụp R x{p0}, B x{p1} và ma trận màu của máy':
         "   maker's colors: white balance as shot R x{p0}, B x{p1} and the camera's color matrix",
     '   màu: giữ nguyên màu có sẵn trong file, app không cân lại':

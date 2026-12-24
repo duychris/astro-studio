@@ -18,7 +18,7 @@ DEFAULTS = {
     'mw': 0.5,              # Milky Way structure: local contrast of the sky
     'small_stars': 0.4,     # 0 = keep every star, 1 = only the bright ones stay
     'cool': 1.0,            # 1 = the approved cool sky tone (presets.COOL_SKY), 0 = neutral, below 0 = warm
-    'contrast': 0.0, 'blacks': 0.0, 'highlights': 0.0,
+    'contrast': 0.0, 'blacks': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0,
     'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
 }
 SKY_TARGET = 0.25           # brightness of the empty sky after the stretch
@@ -222,6 +222,8 @@ def develop(core, params):
 
 def grade(y, p):
     """Sliders for the whole picture, on a developed one."""
+    if p.get('tap') is not None:                       # see curves.py
+        p['tap']['raw'] = y
     return strips(lambda y: _grade(y, p), y)
 
 
@@ -233,6 +235,8 @@ def _grade(y, p):
     L2 = np.clip(L, 0, 1)
     if p['highlights']:
         L2 = np.clip(L2 + p['highlights'] * 0.35 * _smooth(L2, 0.35, 1.0) * L2 * (1 - 0.5 * L2), 0, 1)
+    if p.get('shadows'):                                  # a gain, so black stays black and its noise is not torn out of it
+        L2 = np.clip(L2 * 2. ** (1.5 * p['shadows'] * (1 - _smooth(L2, 0., 0.45))), 0, 1)
     if p['contrast']:
         c = 0.28                                          # the pivot sits just above the sky
         z = np.where(L2 < c, c * (L2 / c) ** (1 + p['contrast'] * 0.8), L2 + p['contrast'] * 0.6 * (L2 - c) * (1 - L2))
@@ -240,6 +244,9 @@ def _grade(y, p):
     if p['blacks']:
         b = 0.12 * p['blacks']
         L2 = np.clip((L2 - b) / (1 - b), 0, 1) if b > 0 else L2 * (1 + b) - b
+    if p.get('whites'):
+        w = 0.25 * p['whites']
+        L2 = np.clip(L2 / (1 - w), 0, 1) if w > 0 else L2 * (1 + w)
     sat = 1 + p['saturation']
     y = L2 + (y - L) * sat * (np.maximum(L2, 1e-4) / np.maximum(L, 1e-4))
     return np.clip(y, 0, 1).astype(np.float32)

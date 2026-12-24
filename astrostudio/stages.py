@@ -1312,6 +1312,9 @@ def st_export(ctx, p, art):
         else:
             _save_jpg(targets['web'], a, 92, long_edge=int(web_size))
         outputs.append(str(targets['web']))
+    from . import icc
+    for o in outputs:
+        icc.tag(o)
     owned.update(_norm(o) for o in outputs)
     try:
         tmp = rec_file.with_suffix('.tmp')

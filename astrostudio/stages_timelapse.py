@@ -10,7 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import badframes, camera, colour, milkyway, nightscape, pano, timelapse, trails, video
+from . import badframes, camera, colour, icc, milkyway, nightscape, pano, timelapse, trails, video
 from .imageio import imread, load_fits_rgb, read_tiff_any, write_fits_rgb, write_jpg
 from .stages import _need, stage
 from .stages_camera import _files
@@ -625,7 +625,9 @@ def st_timelapse_export(ctx, p, art):
                 ok, buf = cv2.imencode('.jpg', (np.clip(y[..., ::-1], 0, 1) * 255.0 + 0.5).astype(np.uint8),
                                        [cv2.IMWRITE_JPEG_QUALITY, 95])
                 if ok:
-                    buf.tofile(str(frames_dir / f'{base}_{i + 1:05d}.jpg'))
+                    jpg = frames_dir / f'{base}_{i + 1:05d}.jpg'
+                    buf.tofile(str(jpg))
+                    icc.tag(jpg)
             if i == n // 2:
                 write_jpg(ctx.work / 'preview.jpg', y, 90, 1280)
             ctx.log(f'   %% {int(100 * (i + 1) / n)} xuất video {i + 1}/{n}')

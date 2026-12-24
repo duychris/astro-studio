@@ -351,8 +351,13 @@ def st_pano_view(ctx, p, art):
     lay.strips = [(by[n], z[f'strip{i}_l'], z[f'strip{i}_r']) for i, n in enumerate(d['strips'])]
     v, q = panoview.plan(a.cg, a.covered, a.scene, p, a.native)
     ctx.log(f'   {NAMES[q["proj"]]}, khung {v.W}×{v.H} ({v.W * v.H / 1e6:.0f} MP), {deg(v.step) * 60:.1f}′ mỗi điểm ảnh ở giữa')
-    rgb, sky, cov = pano.render_view(frames, a.H, d['t_ref'], lay, z['coef'], v, _loader(z['hot']),
-                                     lambda k, n: ctx.log(f'   %% {int(90 * k / n)} ghép tấm {k}/{n}'))
+    load, own = _loader(z['hot']), {}
+    if p.get('match'):                                                  # only when the user ticked it
+        ctx.log('   %% 1 cân màu giữa các tấm')
+        pano.match_colours(frames, a.H, d['t_ref'], z['coef'], a.cg, z['alt_line'], load, ctx.log)
+        own = {'top': float(d['sat'])}
+    rgb, sky, cov = pano.render_view(frames, a.H, d['t_ref'], lay, z['coef'], v, load,
+                                     lambda k, n: ctx.log(f'   %% {int(90 * k / n)} ghép tấm {k}/{n}'), **own)
     if p.get('as_shot'):
         return _as_shot(ctx, rgb, sky, cov, d, panoview.galactic_latitude(v, a.H, POLE), art)
     wb = pano.star_white_balance(rgb, sky, d['sat'], ctx.log)

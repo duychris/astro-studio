@@ -172,6 +172,40 @@ def views():
     return out, e
 
 
+def free():
+    """the window that is dragged by hand -> {what: worst error}, in pixels or degrees"""
+    cg = panosolve.Grid(rad(20), rad(240), rad(-35), rad(90), rad(0.2))
+    ok = np.zeros((cg.H, cg.W), bool)
+    ok[int(20 / .2):int(120 / .2), 40:-40] = True
+    sc = {'centre': [np.cos(rad(130)) * .8, -np.sin(rad(130)) * .8, .6], 'top': 70.0}
+    out = {k: 0. for k in ('there and back', 'fov', 'same picture', 'turned: still straight', 'turned: looks there')}
+    for proj in panoview.PROJ:
+        base = {'proj': proj, 'roll': 4., 'pitch': -3.}
+        v, _ = panoview.plan(cg, ok, sc, base, rad(1 / 60))
+        s = v.scaled(v.step * v.W / 200)
+        d = s.dirs(0, s.H, 0, s.W)
+        x, y = s.pixels(d.reshape(-1, 3))
+        gy, gx = np.mgrid[0:s.H, 0:s.W]
+        e = np.hypot(x - gx.ravel(), y - gy.ravel())
+        out['there and back'] = max(out['there and back'], float(np.nanmax(e)), float(np.isfinite(e).mean() < .9))
+        m = v.middle()
+        a, b = panoview.fov(v)
+        w, h = panoview.extent(proj, m[1], a, b)
+        out['fov'] = max(out['fov'], abs(np.degrees(w - v.W * v.step)), abs(np.degrees(h - v.H * v.step)))
+        # taking hold of the picture must not change it
+        f, _ = panoview.plan(cg, ok, sc, {**base, 'frame': 'free', 'size': [v.W * v.step, v.H * v.step], 'at': list(m)}, rad(1 / 60))
+        fs = f.scaled(f.step * f.W / 200)
+        q = fs.dirs(0, 1, 0, 1)[0, 0] @ d[0, 0], fs.dirs(fs.H - 1, fs.H, fs.W - 1, fs.W)[0, 0] @ d[-1, -1]
+        out['same picture'] = max(out['same picture'], *(float(np.degrees(np.arccos(np.clip(k, -1, 1)))) for k in q))
+    for az, roll, pitch, to in ((.3, 4., -3., 1.7), (2., -20., 12., -2.6), (1., 0., 0., 2.), (0., 30., 0., 3.1)):
+        a, r, p = panoview.steer(az, roll, pitch, to)
+        T, U = panoview._turn(az, roll, pitch), panoview._turn(a, r, p)
+        out['turned: still straight'] = max(out['turned: still straight'], float(np.degrees(np.arccos(np.clip(T[2] @ U[2], -1, 1)))))
+        f = [k.T @ np.array([np.cos(z), -np.sin(z), 0]) for k, z in ((T, to), (U, a))]
+        out['turned: looks there'] = max(out['turned: looks there'], float(np.degrees(np.arccos(np.clip(f[0] @ f[1], -1, 1)))))
+    return out
+
+
 def auto_horizon():
     """What the app chooses by itself, for a low band and for rows up to the zenith -> lowest altitude in the middle of the
     picture, degrees: the horizon must stay in it"""
@@ -303,3 +337,41 @@ if __name__ == '__main__':
     if len(sys.argv) > 1:
         a, m, *_ = scene()
         cv2.imwrite(sys.argv[1], (nightscape.finish(a, m, {}) * 255).astype(np.uint8)[..., ::-1])
+
+
+def colours():
+    """match_colours on made-up numbers: 12 frames of one sky, each with its own tint, brightness and sloping glow, a lens that
+    loses red in the corners, noise, and cloud over a tenth of the spots. -> what is left between frames, what became of the sky"""
+    from astrostudio import pano
+    rng = np.random.default_rng(4)
+    m, n = 900, 12
+    az, al = rng.uniform(0, 2.4, m), rng.uniform(.1, 1.2, m)
+    d = np.stack([np.cos(al) * np.cos(az), np.cos(al) * np.sin(az), np.sin(al)], -1)
+    sky = np.stack([.5 * d[:, 0], .2 * d[:, 2], -.4 * d[:, 0] + .3 * d[:, 1]], -1)                       # a town on one side
+    L, xy, r2 = np.full((n, m, 3), np.nan), np.zeros((n, m, 2)), np.zeros((n, m))
+    for k in range(n):
+        x, y = (az - .2 * k - .1) / .45, (al - (.4 if k % 2 else .85)) / .45
+        xy[k], r2[k] = np.stack([x, y], -1), np.clip((x * x + y * y) / 2, 0, 1)
+        on = (np.abs(x) < 1) & (np.abs(y) < 1)
+        tint = rng.normal(0, .05, 3) + np.stack([x, y], -1) @ rng.normal(0, .04, (2, 3))
+        v = sky + tint + np.outer(r2[k], [-.06, 0, .02]) + rng.normal(0, .004, (m, 3))
+        v[rng.random(m) < .1] += .4
+        L[k, on] = v[on]
+    (own, lens, wide), bad = pano.solve_colours(L, xy, r2, d)
+    fix = np.stack([pano._lean(xy[k], r2[k]) @ np.concatenate([own[k], lens], 1).T - pano._broad(d) @ wide.T for k in range(n)])
+    now, was = np.nanmedian(L + fix, 0), np.nanmedian(L, 0)
+    ok = np.isfinite(L).all(2).sum(0) >= 2
+    shift = np.linalg.lstsq(pano._broad(d[ok]), (now - was)[ok], rcond=None)[0]
+    left = np.nanmedian(np.abs(L + fix - now)[:, ok])
+    return {'frames agree': float(left), 'and did not before': float(np.nanmedian(np.abs(L - was)[:, ok])),
+            'the sky as a whole keeps its colour': float(np.abs(pano._broad(d[ok]) @ shift).mean()), 'told': bad}
+
+
+def burnt():
+    """a burnt lamp gets one factor for all three colours, a dim one its own"""
+    from types import SimpleNamespace
+
+    from astrostudio import pano
+    f = SimpleNamespace(even=(np.array([[.1, 0, 0], [0, 0, 0], [-.1, 0, 0]]), np.zeros((3, 2)), np.zeros((3, 9))))
+    k = pano.lift(f, np.full((2, 2), 50.), (101, 101), np.tile([1., 0, 0], (2, 1)), np.array([[1., 1, 1], [.1, .1, .1]]), 1.)
+    return float(np.ptp(k[0])), float(np.ptp(k[1]))

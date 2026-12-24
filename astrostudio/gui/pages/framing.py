@@ -2,11 +2,13 @@
 import math
 from pathlib import Path
 
+import cv2
+import numpy as np
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QHeaderView, QPushButton, QTableWidget, QTableWidgetItem,
-                             QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QHeaderView, QPushButton, QTableWidget, QTableWidgetItem,
+                             QSizePolicy, QVBoxLayout, QWidget)
 
-from ... import nightscape, presets
+from ... import nightscape, panoview, presets
 from ..common import BadFrames, label, load_qimage, page, seg
 from ..i18n import tr
 from ..landbrush import LandBrush, first_look
@@ -27,8 +29,8 @@ class FramingPageMixin:
             ('stereo', tr('Mắt cá mềm'), tr('Chân trời cong, trời cao tự nhiên hơn. Hợp với pano nhiều tầng.')),
             ('allsky', tr('Toàn bầu trời'), tr('Đỉnh trời ở giữa, chân trời chạy vòng quanh. Hợp khi chụp gần kín bầu trời.'))]
     SIZES = [(12.0, tr('Nhỏ, 12 MP')), (24.0, tr('Vừa, 24 MP')), (40.0, tr('Lớn, 40 MP')), (80.0, tr('Rất lớn, 80 MP'))]
-    FRAMING = [('az', tr('Hướng nhìn'), -180.0, 180.0, 0, tr('Đơn vị độ. Kéo phải: nhìn sang phải'), (1, 0)),
-               ('alt', tr('Độ cao tâm ảnh'), -10.0, 90.0, 0, tr('Đơn vị độ. 0: chân trời ở giữa · 90: đỉnh trời ở giữa'), (1, 0)),
+    FRAMING = [('az', tr('Hướng nhìn'), -180.0, 180.0, 1, tr('Đơn vị độ. Kéo phải: nhìn sang phải'), (1, 0)),
+               ('alt', tr('Độ cao tâm ảnh'), -10.0, 90.0, 1, tr('Đơn vị độ. 0: chân trời ở giữa · 90: đỉnh trời ở giữa'), (1, 0)),
                ('roll', tr('Nghiêng chân trời'), -45.0, 45.0, 1, tr('Đơn vị độ. Kéo phải: bên phải ảnh hạ xuống'), (1, 0)),
                ('pitch', tr('Cong chân trời'), -45.0, 45.0, 1, tr('Đơn vị độ. Kéo phải: giữa ảnh nhô lên, hai đầu hạ xuống'), (1, 0)),
                ('left', tr('Cắt bên trái'), 0.0, 0.8, 0, tr('Phần trăm bề ngang'), PCT), ('right', tr('Cắt bên phải'), 0.0, 0.8, 0, tr('Phần trăm bề ngang'), PCT),
@@ -107,6 +109,9 @@ class FramingPageMixin:
         v.setContentsMargins(0, 0, 0, 12)
         v.setSpacing(12)
         self.w_rows, self._pano_align = {}, (None, None)
+        self._free = None                       # {'size', 'at'} of frame 'free' (panoview.py)
+        self._exact, self._hold, self._az_was = {}, None, 0.0      # what a drag set, finer than the sliders show; a drag that goes on
+        self._fr_undo, self._fr_redo, self._fr_now, self._pv = [], [], None, None
 
         def rows(*keys):
             for key, lab, lo, hi, dec, hint, show in self.FRAMING:
@@ -119,16 +124,69 @@ class FramingPageMixin:
         self.w_proj.setAccessibleName(tr('Kiểu chiếu của pano'))
         for key, name, _ in self.PROJ:
             self.w_proj.addItem(name, key)
-        self.w_proj.activated.connect(lambda _: self._framing_changed())
+        self.w_proj.activated.connect(lambda _: self._framing_changed('proj'))
         v.addWidget(self.w_proj)
         self.w_hint = label('', 'caption', wrap=True)
         v.addWidget(self.w_hint)
+        v.addWidget(label(tr('Góc nhìn'), 'headline'))
+        v.addWidget(label(tr('Kéo ngay trên ảnh để xoay. Giữ Shift hoặc nút phải để nghiêng. Lăn chuột để phóng.'), 'caption', wrap=True))
+        h = QHBoxLayout()
+        h.setSpacing(6)
+        self.w_level, self.w_mid, self.w_undo = (QPushButton(x) for x in (tr('Cân thẳng'), tr('Về giữa'), tr('Hoàn tác')))
+        for b, tip, do in ((self.w_level, tr('Bỏ mọi mức nghiêng và cong đã chỉnh tay'), self._level),
+                           (self.w_mid, tr('Nhìn lại vào giữa phần đã chụp'), self._middle), (self.w_undo, 'Ctrl+Z', self.undo)):
+            b.setToolTip(tip)
+            b.setStyleSheet('padding: 0 10px;')
+            b.clicked.connect(do)
+            h.addWidget(b)
+        h.addStretch()
+        v.addLayout(h)
         rows('az', 'alt', 'roll', 'pitch')
         v.addWidget(label(tr('Khung hình'), 'headline'))
-        b, self.w_frame = seg([tr('Không viền đen'), tr('Giữ hết ảnh')])
-        self.w_frame.idClicked.connect(lambda _: self._framing_changed())
+        b, self.w_frame = seg([tr('Không viền đen'), tr('Giữ hết ảnh'), tr('Tự do')])
+        for x, tip in zip(self.w_frame.buttons(), (tr('Khung lớn nhất không có góc trống'), tr('Mọi chỗ đã chụp, góc trống để đen'),
+                                                   tr('Khung bạn tự kéo và đặt cỡ, chỗ không có ảnh để đen'))):
+            x.setToolTip(tip)
+            x.setStyleSheet('padding: 0 5px;')
+        self.w_frame.idClicked.connect(self._frame_picked)
         v.addWidget(b)
+        h = QHBoxLayout()
+        h.setSpacing(6)
+        h.addWidget(label(tr('Rộng × cao'), 'body'), 1)
+        self.w_fov = []
+        for name in (tr('Góc nhìn ngang'), tr('Góc nhìn dọc')):
+            x = QDoubleSpinBox()
+            x.setRange(5, 360)
+            x.setDecimals(1)
+            x.setSuffix('°')
+            x.setFixedWidth(76)
+            x.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+            x.setAlignment(Qt.AlignmentFlag.AlignRight)
+            x.setKeyboardTracking(False)
+            x.setAccessibleName(name)
+            x.setToolTip(name + '. ' + tr('Gõ số để đặt khung tự do'))
+            x.valueChanged.connect(self._fov_typed)
+            if self.w_fov:
+                h.addWidget(label('×', 'secondary'))
+            h.addWidget(x)
+            self.w_fov.append(x)
+        v.addLayout(h)
         rows('left', 'right', 'top', 'bottom')
+        v.addWidget(label(tr('Khi xem'), 'headline'))
+        self.w_line, self.w_edges = QCheckBox(tr('Đường chân trời')), QCheckBox(tr('Viền từng tấm'))
+        self.w_line.setChecked(True)
+        self.w_line.setToolTip(tr('Nét đứt cam: chỗ cao 0 độ'))
+        self.w_edges.setToolTip(tr('Vẽ mép từng tấm và số cuối của tên tệp. Bấm một dòng trong bảng bên dưới để tô nổi tấm đó'))
+        h = QHBoxLayout()
+        for x in (self.w_line, self.w_edges):
+            x.toggled.connect(lambda _: self._framing_timer.start())
+            h.addWidget(x)
+        h.addStretch()
+        v.addLayout(h)
+        self.w_bright = SliderRow('bright', tr('Xem sáng hơn'), 0.0, 1.0, 0.0, decimals=0, show=PCT,
+                                  hint=tr('Chỉ để dễ canh khung. Ảnh xuất ra không đổi.'))
+        self.w_bright.valueChanged.connect(lambda *_: self._framing_timer.start())
+        v.addWidget(self.w_bright)
         v.addWidget(label(tr('Ảnh xuất'), 'headline'))
         self.w_size = QComboBox()
         self.w_size.setAccessibleName(tr('Cỡ ảnh pano'))
@@ -136,6 +194,11 @@ class FramingPageMixin:
             self.w_size.addItem(name, mp)
         self.w_size.activated.connect(lambda _: self._framing_changed())
         v.addWidget(self.w_size)
+        self.w_match = QCheckBox(tr('Cân màu giữa các tấm'))
+        self.w_match.setToolTip(tr('Bật khi pano loang màu hoặc thấy vệt ghép, vì trời đổi sáng trong lúc chụp. '
+                                'Màu chung của cả pano giữ nguyên. Thấy kết quả sau khi bấm Dựng ảnh.'))
+        self.w_match.clicked.connect(lambda _: self._framing_changed())
+        v.addWidget(self.w_match)
         self.w_flat = QCheckBox(tr('San nền trời'))
         self.w_flat.setToolTip(tr('Bớt loang màu và chênh sáng giữa các vùng trời. Tắt để giữ đúng ánh trời máy ghi được. '
                                'Ảnh xem nhanh ở trang này không thể hiện tuỳ chọn này.'))
@@ -145,6 +208,10 @@ class FramingPageMixin:
         self._framing_timer.setSingleShot(True)
         self._framing_timer.setInterval(15)
         self._framing_timer.timeout.connect(self._draw_framing)
+        self._fr_settle = QTimer(self)                   # moves less than this apart are one step for undo
+        self._fr_settle.setSingleShot(True)
+        self._fr_settle.setInterval(700)
+        self.q_table.itemSelectionChanged.connect(lambda: self._framing_timer.start() if self.w_edges.isChecked() and self.w_edges.isVisible() else None)
         return box
 
     def _release_pano_align(self):
@@ -158,28 +225,180 @@ class FramingPageMixin:
                 pass
         self._pano_align = (None, None)
 
+    # ---------- the frame that is dragged by hand
+    def _val(self, key):
+        """a slider, or the finer value a drag gave it as long as the slider still shows that one"""
+        w, x = self.w_rows[key], self._exact.get(key)
+        return x if x is not None and abs(x - w.value()) <= .51 * 10 ** -w.decimals else w.value()
+
+    def _put(self, **vals):
+        for k, x in vals.items():
+            w = self.w_rows[k]
+            x = (x + 180) % 360 - 180 if k == 'az' else min(max(x, w.lo), w.hi)
+            self._exact[k] = x
+            w.set_value(x)
+        self._az_was = self._val('az')
+
+    def _az0(self):
+        c = self._pano_align[1].scene['centre']
+        return math.atan2(-c[1], c[0])
+
+    def _look_to(self, az, base):
+        """turn to azimuth az (radians), the scene stays as straight as it is in base: az in radians, roll, pitch in degrees"""
+        az, roll, pitch = panoview.steer(*base, az)
+        self._put(az=math.degrees(az - self._az0()), roll=roll, pitch=pitch)
+
+    def _pose(self):
+        return self._az0() + math.radians(self._val('az')), self._val('roll'), self._val('pitch')
+
+    def _go_free(self):
+        """from the picture as it is now, so nothing jumps when it is taken hold of"""
+        v = self._pv
+        if self._free is None and v is not None:
+            x, y = v.middle()
+            if v.proj in panoview.ROUND:
+                self._alt_auto = False
+                self._put(alt=math.degrees(v.alt))
+            else:                                        # a band along the horizon: sideways is where one looks
+                self._look_to(v.az + x, self._pose())
+                x = 0.0
+            self._free = {'size': [v.W * v.step, v.H * v.step], 'at': [x, y]}
+        self.w_frame.button(2).setChecked(True)
+
+    def _frame_picked(self, i):
+        if i == 2:
+            self._go_free()
+        else:
+            self._free = None
+        self._framing_changed()
+
+    def _fov_typed(self, _):
+        if self._pv is None:
+            return
+        self._go_free()
+        y = self._free['at'][1]
+        now, new = panoview.fov(self._pv), [x.value() for x in self.w_fov]
+        size = panoview.extent(self._pv.proj, y, *new)
+        for i in (0, 1):                                 # the side that was not typed keeps its exact size
+            if abs(now[i] - new[i]) > .06:
+                self._free['size'][i] = size[i]
+        self._framing_changed()
+
+    def _level(self):
+        self._put(roll=0.0, pitch=0.0)
+        self._framing_changed()
+
+    def _middle(self):
+        self._look_to(self._az0(), self._pose())
+        self._alt_auto = True
+        if self._free and self._pv is not None:
+            c = np.asarray(self._pano_align[1].scene['centre'], float)
+            alt = math.asin(min(max(c[2] / np.linalg.norm(c), -1), 1))
+            self._free['at'] = [0.0, 0.0 if self._pv.proj in panoview.ROUND else panoview.height(self._pv.proj, alt)]
+        self._framing_changed()
+
+    def _turned(self, kind, how):
+        """a drag on the picture, always reckoned from where it began: the scene follows the hand"""
+        if kind == 'end':
+            self._hold = None
+            self._framing_timer.start()
+            return
+        if self._pano_align[1] is None or self._pv is None:
+            return
+        if self._hold is None:
+            self._go_free()
+            self._hold = self._pose(), list(self._free['at']), self._pv
+            if self._pv.proj == 'stereo':
+                self._alt_auto = False
+                self._put(alt=math.degrees(self._pv.alt))
+        (x0, y0), (x1, y1), side = how
+        pose, at, v = self._hold
+        w, h = self._free['size']
+        dx, dy = (x1 - x0) * w, (y1 - y0) * h
+        if kind == 'roll':                               # the hand goes round the middle of the picture
+            a, b = (math.atan2((y - .5) * h, (x - .5) * w) for x, y in ((x0, y0), (x1, y1)))
+            self._put(roll=pose[1] + math.degrees((b - a + math.pi) % (2 * math.pi) - math.pi))
+        elif v.proj == 'stereo':
+            (a0, b0), (a1, b1) = ((at[0] + (x - .5) * w, at[1] + (.5 - y) * h) for x, y in ((x0, y0), (x1, y1)))
+            az, up = panoview.grab(v, (a0, b0), (a1, b1))
+            self._look_to(az, pose)
+            self._put(alt=math.degrees(up))
+        elif v.proj == 'allsky':                         # the zenith stays, the horizon goes round it
+            a, b = (math.atan2(at[1] + (.5 - y) * h, at[0] + (x - .5) * w) for x, y in ((x0, y0), (x1, y1)))
+            self._look_to(pose[0] - (b - a), pose)
+        elif side:
+            self._look_to(pose[0] - dx, pose)
+        else:
+            top = panoview.EDGE[v.proj][1]
+            self._free['at'] = [at[0], min(max(at[1] + dy, -top), top)]
+        self._framing_changed()
+
+    def _refit(self, proj):
+        """another projection for a free frame: the same place, as wide and as high as before"""
+        a, v = self._pano_align[1], self._pv
+        new = panoview.choose(a.scene) if proj == 'auto' else proj
+        if self._free is None or v is None or new == v.proj:
+            return
+        if 'allsky' in (new, v.proj):                    # the whole dome and a view of the horizon have no frame in common
+            self._free = None
+            return self.w_frame.button(1).setChecked(True)
+        az, alt = panoview.look(v)
+        self._look_to(az, self._pose())
+        y = 0.0 if new in panoview.ROUND else panoview.height(new, alt)
+        if new == 'stereo':
+            self._alt_auto = False
+            self._put(alt=math.degrees(alt))
+        self._free = {'size': panoview.extent(new, y, *panoview.fov(v)), 'at': [0.0, y]}
+
+    # ---------- undo on this page
+    def _framing_step(self, src, dst):
+        if not src or self._pano_align[1] is None or self.q_view.isHidden():
+            return
+        dst.append(self._framing())
+        self._set_framing(src.pop())
+        self._fr_now = self._framing()
+        self._fr_settle.stop()
+        self._framing_timer.start()
+
+    def _note_step(self):
+        now = self._framing()
+        if now != self._fr_now:
+            if not self._fr_settle.isActive() and self._fr_now is not None:
+                self._fr_undo = (self._fr_undo + [self._fr_now])[-60:]
+                self._fr_redo = []
+            self._fr_settle.start()
+            self._fr_now = now
+
     def _set_framing(self, p):
-        from ... import panoview
         d = {**panoview.DEFAULTS, **p}
+        free = d['frame'] == 'free' and d['size']
+        self._free = {'size': list(d['size']), 'at': list(d['at'] or (0.0, 0.0))} if free else None
+        self._exact = {k: float(d[k] or 0.0) for k in ('az', 'alt', 'roll', 'pitch')}
         self.w_proj.setCurrentIndex(max(0, self.w_proj.findData(d['proj'])))
         self._alt_auto = d['alt'] is None               # follows the picture until the slider is moved
         for k, w in self.w_rows.items():
             w.set_value(d[k] or 0.0)
-        self.w_frame.button(int(d['frame'] == 'all')).setChecked(True)
+        self._az_was = self._val('az')
+        self.w_frame.button(2 if free else int(d['frame'] == 'all')).setChecked(True)
         i = min(range(len(self.SIZES)), key=lambda j: abs(self.SIZES[j][0] - d['mp']))
         self.w_size.setCurrentIndex(i)
+        self.w_match.setChecked(bool(d.get('match')))
         self.w_flat.setChecked(bool(d.get('flatten', True)))
         self.w_flat.setVisible(not self._pano_kept().get('as_shot'))         # a new project keeps the sky as it was shot
 
     def _framing(self):
         """what the controls say, as parameters of 'pano_view': only what differs from the defaults"""
-        from ... import panoview
-        p = {k: round(w.value(), 4) for k, w in self.w_rows.items()}
+        p = {k: round(self._val(k), 4) + 0.0 for k in self.w_rows}
         if self._alt_auto or not self._uses_alt():
             p.pop('alt')
-        p.update(proj=self.w_proj.currentData(), frame='all' if self.w_frame.checkedId() else 'fill', mp=self.w_size.currentData())
+        p.update(proj=self.w_proj.currentData(), frame='all' if self.w_frame.checkedId() == 1 else 'fill', mp=self.w_size.currentData())
+        if self._free:                                   # its size says it all, the crop is not read
+            p = {k: x for k, x in p.items() if k not in ('left', 'right', 'top', 'bottom')}
+            p.update(frame='free', **{k: [round(float(x), 5) + 0.0 for x in self._free[k]] for k in ('size', 'at')})
         kept = self._pano_kept()
         out = {**{k: x for k, x in p.items() if x != panoview.DEFAULTS[k]}, **kept}
+        if self.w_match.isChecked():
+            out['match'] = True
         return out if self.w_flat.isChecked() or kept.get('as_shot') else {**out, 'flatten': False}
 
     def _pano_kept(self):
@@ -190,29 +409,47 @@ class FramingPageMixin:
         return {k: had[k] for k in ('even', 'whole', 'as_shot') if k in had}
 
     def _uses_alt(self):
-        from ... import panoview
         a, p = self._pano_align[1], self.w_proj.currentData()
         return (panoview.choose(a.scene) if p == 'auto' and a else p) == 'stereo'
 
     def _framing_changed(self, key=None):
-        if key == 'alt':
-            self._alt_auto = False
+        if self._pano_align[1] is not None:
+            if key == 'alt':
+                self._alt_auto = False
+            elif key == 'az' and (self._val('roll') or self._val('pitch')):      # turning must not tilt a horizon that was put straight
+                az = self._val('az')
+                self._look_to(self._az0() + math.radians(az), (self._az0() + math.radians(self._az_was), self._val('roll'), self._val('pitch')))
+                self._exact['az'] = az
+                self.w_rows['az'].set_value(az)
+            elif key == 'proj':
+                self._refit(self.w_proj.currentData())
+            self._az_was = self._val('az')
+            self._note_step()
         if not self._framing_timer.isActive():           # left to run out, so the picture follows the drag
             self._framing_timer.start()
 
     def _draw_framing(self):
-        from ... import panoview
         a = self._pano_align[1]
         if a is None or self.rail.current != 2:
             return
         self.w_hint.setText(next(h for k, _, h in self.PROJ if k == self.w_proj.currentData()))
         self.w_rows['alt'].setVisible(self._uses_alt())
+        for k in ('left', 'right', 'top', 'bottom'):
+            self.w_rows[k].setVisible(self._free is None)
+        self.w_undo.setEnabled(bool(self._fr_undo))
+        self.w_level.setEnabled(bool(self._val('roll') or self._val('pitch')))
         try:
             view, q = panoview.plan(a.cg, a.covered, a.scene, self._framing(), a.native)
         except (RuntimeError, ValueError):
             self.w_info.setText(tr('Không còn phần ảnh nào trong khung này. Giảm bớt mức nghiêng hoặc mức cắt.'))
             self.w_apply.setEnabled(False)
             return self._show_next()
+        self._pv = view
+        around = panoview.fov(view)
+        for x, deg in zip(self.w_fov, around):
+            x.blockSignals(True)
+            x.setValue(deg)
+            x.blockSignals(False)
         if self._alt_auto and self._uses_alt():
             self.w_rows['alt'].set_value(math.degrees(view.alt))
         pic = a.picture
@@ -224,15 +461,27 @@ class FramingPageMixin:
                 except Exception:                           # only a preview: an uneven one is better than no page
                     a.even = a.picture
             pic = a.even
-        rgb = panoview.quick(a.cg, pic, view)
+        key = id(pic), self.w_bright.value()
+        if key[1] > 0:                                   # only to look at: the picture that is laid out, not the one that is made
+            if getattr(a, 'lit', (None,))[0] != key:
+                a.lit = key, cv2.LUT(pic, (255 * (np.arange(256) / 255) ** (1 / (1 + 2 * key[1])) + .5).astype(np.uint8))
+            pic = a.lit[1]
+        rgb = panoview.quick(a.cg, pic, view, 800 if self._hold else 1200, level=self.w_line.isChecked())     # smaller while the hand moves
+        small = view.scaled(view.step * view.W / rgb.shape[1])
+        if self.w_edges.isChecked():
+            if not hasattr(a, 'edges'):
+                a.edges = panoview.edges(a.data, a.H)
+            i = self.q_table.currentRow() if self.q_table.selectedItems() else -1
+            rgb = panoview.outline(rgb, small, a.edges, self._pano_names[i] if 0 <= i < len(self._pano_names) else None)
         name = next(n for k, n, _ in self.PROJ if k == q['proj'])
         new = self._framing() != self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {})
         self.w_info.setText(tr('Ảnh xuất {p0}×{p1}, {p2:.0f} MP. ').format(p0=view.W, p1=view.H, p2=view.W * view.H / 1e6)
                             + (tr('Khung này chưa được dựng.') if new else tr('Đây là khung đang dùng.')))
         self.w_apply.setEnabled(self.proc is None and new)
         self._show_next()
-        import numpy as np
-        self._show(to_qimage(rgb.astype(np.float32) / 255), tr('{name}, xem nhanh · nét đứt cam: đường chân trời ngang').format(name=name))
+        self._show(to_qimage(rgb.astype(np.float32) / 255), tr('{name} · hướng {az:.0f}° · nghiêng {roll:.1f}° · cong {pitch:.1f}° · góc nhìn {w:.0f}° × {h:.0f}°').format(
+            name=name, az=self._val('az'), roll=self._val('roll'), pitch=self._val('pitch'), w=around[0], h=around[1]), keep=self.viewer.turn)
+        self.viewer.set_turn(True)
 
     def _apply_framing(self):
         if not self.proj or self.proc:
@@ -287,6 +536,7 @@ class FramingPageMixin:
         self.q_pitch.set_value(p.get('pitch', 0))
         art = self._art(first) or {}
         rows = art.get('pano_info') or []
+        self._pano_names = [f['name'] for f in rows]
         for j, f in enumerate(rows):
             self.q_table.insertRow(j)
             name = f"{Path(f['name']).stem}\n{f['exp']:g}s · {tr('chỉ mặt đất') if f['layer'] == 'đất' else tr('trời và đất')}"
@@ -318,6 +568,7 @@ class FramingPageMixin:
             self.q_view.setEnabled(True)
             self.w_foot.setEnabled(True)
             self._set_framing(self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {}))
+            self._fr_undo, self._fr_redo, self._fr_now = [], [], self._framing()
             return self._draw_framing()
         self.q_note.setText(tr('Sai số tính bằng phút cung, càng nhỏ càng khớp. Vạch cam trên ảnh giữa là ranh giới app '
                             'dùng để tách trời và đất.'))
@@ -357,8 +608,6 @@ class FramingPageMixin:
         """the tick box as the project has it; what the user has painted since stays until it is applied"""
         name = self._land_params().get('ground')
         if self._land_of != (str(self.proj.root), name):
-            import cv2
-            import numpy as np
             f = self.proj.root / name if name else None
             mask = cv2.imdecode(np.fromfile(str(f), np.uint8), cv2.IMREAD_GRAYSCALE) if f and f.exists() else None
             self.q_land.single = not self._has('stack_camera')
@@ -411,8 +660,6 @@ class FramingPageMixin:
     def _show_line(self, stage, art, caption):
         f = self._stage_dir(stage) / 'preview.jpg'
         if f.exists() and Path(art['sky_mask']).exists():
-            import cv2
-            import numpy as np
             rgb = cv2.imdecode(np.fromfile(str(f), np.uint8), cv2.IMREAD_COLOR)[..., ::-1].astype(np.float32) / 255
             rgb = nightscape.draw_line(rgb, nightscape.load_mask(art['sky_mask']))
             return self._show(to_qimage(rgb), caption, rgb=rgb)
@@ -453,6 +700,8 @@ class FramingPageMixin:
         self.start_run()
 
     def _fill_qc(self):
+        self.viewer.set_turn(False)
+        self._pv = self._hold = None
         self._fill_bad()
         self.q_table.setRowCount(0)
         pano = self._is_pano()

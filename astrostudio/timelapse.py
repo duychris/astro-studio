@@ -12,20 +12,20 @@ import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
 
-from . import camera, mwlayers, nightscape, trails
+from . import camera, curves, mwlayers, nightscape, trails
 
 PROXY_WIDTH = 1280
 TRAIL_MODES = ('none', 'grow', 'comet')
 
 GRADE_KEYS = (
-    'exposure', 'contrast', 'highlights', 'blacks', 'temp', 'tint_gm', 'saturation',
+    'exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'saturation',
     'sky_ev', 'sky_sat', 'sky_temp', 'sky_tint',
     'ground_ev', 'ground_sat', 'ground_temp', 'ground_tint',
 )
 
 DEFAULTS = {
     # overall light & colour
-    'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'blacks': 0.0,
+    'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0, 'blacks': 0.0,
     'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
     # sky & land separate grading
     'sky_ev': 0.0, 'sky_sat': 0.0, 'sky_temp': 0.0, 'sky_tint': 0.0,
@@ -514,6 +514,9 @@ def develop_frame(lin, sky, info, frame_params, df_ev=0.0, df_wb=None, trail_sta
         y = mwlayers.srgb(x) if is_raw else np.power(np.clip(x, 0.0, 1.0), np.float32(1.0 / 2.2))
 
     # skip nightscape.grade when all grade sliders are neutral
-    if any(abs(float(p.get(k, 0.0))) > 1e-6 for k in ('contrast', 'highlights', 'blacks', 'temp', 'tint_gm', 'saturation')):
+    if p.get('tap') is not None:
+        p['tap']['raw'] = y
+    if any(abs(float(p.get(k, 0.0))) > 1e-6 for k in ('contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'saturation')):
         y = nightscape.grade(y, p)
+    y = curves.apply(y, p, sky_m)
     return np.clip(y, 0.0, 1.0).astype(np.float32)

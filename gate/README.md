@@ -42,6 +42,9 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `trails_synthetic.py [ảnh ra]` | Vệt sao trên khung giả có đáp án (gate gọi sẵn): vệt liền, vệ tinh, điểm nóng, chân trời, kiểu vệt |
 | `gui_land.py [thư mục ảnh ra] [vi\|en]` | Ô "Giữ tiền cảnh" và cọ tô ở trang Nhập ảnh, Kiểm tra khung: chưa tô thì không cho chạy, tô, tẩy, hoàn tác, lưu, mở lại |
 | `gui_models.py <thư mục ảnh ra> [vi\|en] [model.zip ảnh]` | Danh sách model AI (tải, dừng, tải tiếp, xoá; máy chủ giả) và "Giữ tiền cảnh" tự tô: tích là chạy, sửa bằng cọ không bị ghi đè, rời trang, lỗi. Thêm zip và ảnh thì chạy model thật |
+| `curves_synthetic.py` | Đường cong, điểm trung tính, Vùng tối, Vùng trắng, hồ sơ màu của file xuất, Soi loang trên ảnh giả: để thẳng thì giống từng bit. Gate gọi sẵn |
+| `gui_curve.py <vi\|en> <dự án> <thư mục mới>` | Đường cong, histogram, chấm điểm trung tính bằng chuột và phím thật (Deep-sky, Ngân Hà, vệt sao, timelapse); chỉ đọc file lớn của dự án |
+| `gui_turn.py <vi\|en> <dự án pano đã căn> <thư mục mới>` | Kéo xoay pano: cảnh phải bám tay, chân trời giữ thẳng, góc nhìn, viền từng tấm, hoàn tác; không đụng dự án |
 | `gui_trails.py import\|project\|make …` | Trang của chế độ vệt sao; `make` mở cửa sổ thật, chạy trọn từ RAW tới ảnh xuất |
 | `i18n_check.py [dự án] [thư mục ra]` | Tìm chữ chưa có tiếng Anh trong code; thêm dự án thì mở đủ 7 trang ở tiếng Anh, tìm chữ Việt còn sót và nút bị cắt |
 | `compare.py a b` | So hai ảnh bất kỳ, in PSNR |
