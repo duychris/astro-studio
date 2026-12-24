@@ -38,6 +38,15 @@ nav a:hover{color:var(--ink);text-decoration:underline}
 figcaption{margin-top:12px;color:var(--ink2);font-size:1rem;line-height:1.5}
 figcaption b{display:block;color:var(--ink);font-weight:600}
 
+.big{margin-top:40px!important}
+.big a{display:block;overflow:hidden;border-radius:8px}
+.big img{width:100%}
+.big video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:8px;background:#000}
+.styles{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 20px;margin-top:40px!important}
+.styles li{color:var(--ink2);font-size:1rem;line-height:1.5}
+.styles img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:6px;margin-bottom:10px}
+.styles b{display:block;color:var(--ink);font-weight:600}
+
 .app{background:var(--panel)}
 .app .lead{margin-top:16px}
 .screen{display:block;margin-top:36px}
@@ -66,8 +75,8 @@ footer>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 32p
 footer a{display:inline-flex;align-items:center;min-height:44px}
 footer span+span a{margin-right:20px}
 
-@media(max-width:900px){.intro,.split{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr);gap:20px}.tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.shots figure{grid-column:1/-1}.shots .wide img{aspect-ratio:3/2}.rows.pair>div{grid-template-columns:minmax(0,1fr)}.btn{width:100%;justify-content:center}.tools{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.intro,.split{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr);gap:20px}.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.styles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.styles .more{grid-column:1/-1}.shots figure{grid-column:1/-1}.shots .wide img{aspect-ratio:3/2}.rows.pair>div{grid-template-columns:minmax(0,1fr)}.btn{width:100%;justify-content:center}.tools{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:360px){nav{gap:0}nav a{padding:0 8px;font-size:.9375rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .after{margin-top:32px!important}

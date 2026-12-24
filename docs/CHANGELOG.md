@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-24 (Claude, trang studio.skyradar.vn làm lại bằng 0.3.8)
+
+- Ảnh Ngân Hà, star trails, Vùng Orion làm lại từ đầu trong app 0.3.8. Thêm mục Star trails với bảy kiểu vệt, mục Timelapse có video, và các tính năng mới của 0.3.8.
+- Máy chủ trang trả video theo từng đoạn để Safari phát được.
+
 ## 2026-12-24 (Claude, núi đen ở ảnh xem trước, chưa phát hành)
 
 - **Trang Chạy, ảnh có tiền cảnh:** ở bước Khử nhiễu và Làm nét, ảnh xem trước dùng nhầm kiểu kéo sáng của ảnh tinh vân nên núi đen kịt, trời ngả lục hơn. Nay giữ đúng kiểu của bước Tách trời và đất. Chỉ sai lúc hiển thị, file và ảnh cuối không đổi.

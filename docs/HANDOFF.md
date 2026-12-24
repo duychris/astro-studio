@@ -2,6 +2,19 @@
 
 Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Trang studio.skyradar.vn làm lại bằng 0.3.8 (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
+
+Chủ dự án: "làm lại ảnh mà đưa lên đi", "Cập nhật luôn cả các tính năng lên portal", "Xem còn sót tính năng nào ko? Ví dụ timelapse - startrail nhiều style", "Tìm ảnh thì tìm ở Downloads, làm lại từ đầu".
+Gu nhận xét lúc xem: "Dư hồng, dải ngân hà thiếu màu sắc", nên ảnh Ngân Hà và vệt sao bớt hồng, dải Ngân Hà đậm màu hơn. Kéo thanh là ảnh đổi theo là sửa lỗi, đừng kể là tính năng.
+
+- **Dự án làm trong app thật**: `C:\Users\admin\Pictures\AstroStudio\portal-0.3.8\`, bốn dự án `Ngan_Ha_D4`, `Vet_sao_D4`, `Orion_A7`, `Timelapse_D4`; thông số thanh trượt nằm trong từng dự án.
+  Thư mục `anh\` ở đó là HARD LINK tới ảnh gốc trong Downloads: không sửa, không ghi đè file nào trong đó.
+- Trang: mục Star trails (bảy kiểu, ô ảnh dựng bằng chính hàm vẽ của app), mục Timelapse có video, mục Tinh vân; thêm AI tô đất, nút Tự động, vùng Ngân Hà mềm, màu từng dải.
+- `site/src/index.js`: `/video/*` trả từng đoạn (206), vì Safari không phát video nếu máy chủ trả nguyên file. CSP trong `_headers` thêm `media-src 'self'`.
+- Ảnh mới có đuôi `-038-`; ảnh trên trang được nhớ đệm một ngày nên đổi ảnh thì đổi tên.
+- PENDING: ảnh Vòng Barnard (D600) và M42 (Dwarf 3) vẫn là bản 0.3.2 vì ảnh gốc không có trong Downloads; trang có ghi rõ.
+- **Núi đen ở ảnh xem trước bước 4, 5 của Ngân Hà**: đã sửa ở f270607 (`project._write_preview(scene=...)`), chỉ là ảnh xem trước, dữ liệu không sai. CHƯA có trong 0.3.8, chờ bản sau.
+
 ## Bản 0.3.8: ĐÃ PHÁT HÀNH, chưa gộp vào `main` (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
 Chủ dự án: "Gộp và dựng 0.3.8", "Phiên sau sẽ build và publish", rồi "đọc handoff và tiếp tục đi". CHƯA cho gộp `main` hay push GitHub. `main` là tổ tiên thẳng của nhánh này nên gộp sẽ không đụng gì.

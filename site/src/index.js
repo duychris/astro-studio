@@ -1,7 +1,24 @@
-// studio.skyradar.vn/tai/<file>: installers from the private R2 bucket. Everything else is a static file in public/.
+// studio.skyradar.vn/tai/<file>: installers from the private R2 bucket. /video/<file>: static, in parts. Everything else is a static file in public/.
+// Safari only plays a video when the server answers with the bytes it asked for; static files always come whole.
+async function video(req, res) {
+  const m = req.method === 'GET' && res.status === 200 && req.headers.get('Range')?.match(/^bytes=(\d*)-(\d*)$/);
+  const h = new Headers(res.headers);
+  if (res.status === 200) h.set('Accept-Ranges', 'bytes');
+  if (!m || !(m[1] || m[2])) return new Response(res.body, { status: res.status, headers: h });
+  const all = await res.arrayBuffer(), size = all.byteLength;
+  const from = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const to = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (from > to) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+  h.set('Content-Range', `bytes ${from}-${to}/${size}`);
+  h.set('Content-Length', String(to - from + 1));
+  return new Response(all.slice(from, to + 1), { status: 206, headers: h });
+}
+
 export default {
   async fetch(req, env) {
-    const name = new URL(req.url).pathname.match(/^\/tai\/([\w.-]+)$/)?.[1];
+    const path = new URL(req.url).pathname;
+    if (path.startsWith('/video/')) return video(req, await env.ASSETS.fetch(req));
+    const name = path.match(/^\/tai\/([\w.-]+)$/)?.[1];
     if (!name) return env.ASSETS.fetch(req);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
     let range = req.method === 'GET' && req.headers.get('Range')?.match(/^bytes=(?:(\d+)-\d*|-[1-9]\d*)$/);
