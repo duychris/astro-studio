@@ -2,6 +2,16 @@
 
 Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Bản 0.3.9: dựng và thử xong, CHƯA lên trang (Claude, 2026-12-25, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
+
+Chủ dự án giao ở phiên "Thoát ly siril" trước khi ngủ: "nhắn cho task handoff phát hành bản 0.3.9 … Push web / update". Lệnh `release.py publish` bị bộ kiểm quyền của phiên chặn, chờ chủ dự án cho phép.
+
+- Bộ cài: `dist/SkyRadar-Astro-Studio-0.3.9-setup.exe` trong worktree `stack-tif`, 197 MB, dựng từ ed53fed, SHA-256 384a30b79dcaa5a2ab6b6e8cbb5c7c9e72a6292ebd4b7dd49dabf5de915dc87d.
+- `release.py prepare` đã chạy, trang và `update.json` đã commit ở nhánh này. Còn lại: `python -s setup/release.py publish` từ worktree này, kiểm trang thật, rồi đẩy nhánh lên `main`. Đừng dựng lại: SHA sẽ khác.
+- VERIFIED: `gate/portable.py` đạt trên bản dựng. Cài 0.3.8 thật (AppId riêng) rồi cập nhật lên 0.3.9: 6.918 tệp khớp bản dựng, thư mục `siril` cũ mất, không sót tệp, biểu tượng ngoài màn hình không bị đụng.
+  App 0.3.8 nhận chữ ký của `update.json` mới. Bản đã cài chạy trọn 11 NEF D600 (7 phút 27, không tô đất). Trang xem ở 1440 và 375 điểm.
+- PENDING: tải và cập nhật qua mạng từ trang thật; máy Windows sạch; Fuji X-Trans. Video promo chưa đăng.
+
 ## App không còn Siril, chuẩn bị 0.3.9 (Claude, đêm 2026-12-25, nhánh `feat/bo-siril`, worktree `bo-siril`)
 
 Chủ dự án giao trước khi ngủ: bỏ Siril khỏi lõi app, gộp hết vào `main`, nhờ phiên "Đọc handoff và tiếp tục" phát hành 0.3.9, viết phần tự phát triển trong Giới thiệu và trên trang, đẩy trang và bản cập nhật.
