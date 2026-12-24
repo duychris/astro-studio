@@ -132,7 +132,7 @@ thành vệt bẩn khi trời sáng; đường chân trời ở đoạn sương 
 - Popular Science, "19 breathtaking images from the Milky Way Photographer of the Year 2026 awards"; PhotoPills, "15 Stunning Milky Way
   photographers you need to follow". Hướng dẫn chỉnh màu: NatureTTL (nhiệt độ màu 4500-5000 K cho trời tối không trăng, bão hoà chỉ tăng nhẹ),
   Lonely Speck (giữ Saturation và Vibrance dưới +50).
-- Mô hình AI tìm trời (xiongzhu666/Sky-Segmentation-and-Post-processing, trang GitHub ghi MIT): chưa tải, chưa thử trên ảnh đêm. Chỉ cần tới nếu
+- Mô hình AI tìm trời (xiongzhu666/Sky-Segmentation-and-Post-processing, trang GitHub ghi MIT): chưa tải, chưa thử trên ảnh đêm. So với các model khác: [tach-dat-ai.md](tach-dat-ai.md). Chỉ cần tới nếu
   đường tự tìm cộng kéo tay vẫn chưa đủ.
 
 ## Kế hoạch đưa vào app
