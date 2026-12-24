@@ -1,6 +1,7 @@
 # Model AI giúp tô vùng đất: ứng viên và giấy phép
 
 Claude, 2026-12-24. Chủ dự án hỏi có nhúng được AI chạy trên máy không, rồi chọn việc "Tô sẵn vùng đất" với điều kiện **chưa tải, chưa gắn vào app**.
+**Chốt cùng ngày, lời chủ dự án:** "App miễn phí, open source. AI sẽ là tính năng tải thêm - người dùng tự tải model". Bộ cài không kèm model.
 Mới đọc tài liệu và giấy phép ở trang gốc. Chưa chạy model nào, chưa có con số nào trên ảnh đêm của mình.
 
 ## Vướng luật của dự án
@@ -19,18 +20,20 @@ Mới đọc tài liệu và giấy phép ở trang gốc. Chưa chạy model n�
 | Depth Anything 3 Mono Large (ByteDance) | Apache-2.0 | 1.337 MB | Tự tìm trời, kèm độ sâu | Quá nặng. Bản Small (137 MB) không có phần tìm trời |
 
 Lưu ý về skyseg: file LICENSE trong kho là MIT, nhưng bản 176 MB tác giả để ở Baidu chứ không để trong kho, và không nói học từ ảnh nào.
-Trước đó tác giả còn viết không công bố bản chính xác cao vì dùng trong sản phẩm của họ. Muốn đóng vào bộ cài thì nên hỏi tác giả một câu.
+Trước đó tác giả còn viết không công bố bản chính xác cao vì dùng trong sản phẩm của họ.
 
-## Không dùng được
+## Người dùng tự tải thì giấy phép còn vướng gì
 
-| Model | Vì sao |
+App không phát tán model nên không cần quyền đóng gói, cũng không phải lo model có hợp GPL không. Còn lại hai câu: người dùng có được dùng nó để làm ảnh không, và có tải được dễ dàng không.
+
+| Model | Người dùng tự tải thì sao |
 |---|---|
-| MoGe-2 (Microsoft) | Code MIT nhưng trọng số CC BY-NC-SA 4.0, cấm thương mại. Vài trang đăng lại vẫn ghi MIT |
-| SegFormer (NVIDIA) | Chỉ cho nghiên cứu và đánh giá |
-| SkyWater-Seg | Trang ghi MIT, nhưng là SegFormer MiT-B2 dạy thêm: nhiều khả năng vướng điều khoản NVIDIA |
-| Mask2Former (Meta) | Code MIT, trọng số trong MODEL_ZOO là CC BY-NC 4.0 |
-| SAM 3 (Meta) | Giấy phép riêng, phải xin mới tải được, 3,4 GB. Chưa đọc điều khoản |
+| MoGe-2 (Microsoft), Mask2Former (Meta) | Trọng số CC BY-NC(-SA) 4.0: chơi ảnh cho vui thì được, **bán ảnh hay chụp thuê thì không**. Dùng thì app phải nói rõ. Vài trang đăng lại MoGe-2 vẫn ghi nhầm là MIT |
+| SAM 3 (Meta) | Giấy phép riêng, không cấm thương mại, cấm vài mục đích như quân sự. Phải có tài khoản Hugging Face và xin duyệt mới tải được, 3,4 GB: quá phiền |
+| SegFormer (NVIDIA) | Vẫn loại: chỉ cho "nghiên cứu hoặc đánh giá", làm ảnh cá nhân không nằm trong đó |
+| SkyWater-Seg | Vẫn loại: trang ghi MIT nhưng là SegFormer MiT-B2 dạy thêm, nhiều khả năng vướng điều khoản NVIDIA |
 
+SAM 2.1 (Apache-2.0) và skyseg (MIT) không giới hạn việc bán ảnh, nên vẫn đứng đầu.
 Bài học: trang GitHub ghi MIT là nói về **code**. Phải tìm dòng nói riêng về trọng số.
 
 ## Chưa biết
@@ -40,12 +43,14 @@ Bài học: trang GitHub ghi MIT là nói về **code**. Phải tìm dòng nói 
 - Khó nhất chắc là núi đen trên trời đen, sương sát chân trời, cây, bụi Ngân Hà. Nên đưa cho model bản đã làm sáng (`landbrush.brighter`) thay vì ảnh gốc.
 - SAM thu ảnh về 1024 × 1024 nên mép thô so với ảnh 24 MP. Phải kéo mép về ảnh lớn, hoặc để người dùng sửa bằng cọ.
 
-## Nếu gắn vào app
+## Khi gắn vào app
 
-- Bộ cài hiện không có gì để chạy model. ONNX Runtime: MIT, file cài 16,7 MB. OpenCV đang kèm (5.1) có sẵn `cv2.dnn` đọc được ONNX, chưa thử với các model này.
-- Bộ cài đang 242 MB, mỗi lần cập nhật là tải lại cả file. Đóng SAM vào thì thêm khoảng 130 MB **mỗi lần** cập nhật.
-  Nên để tải riêng một lần khi người dùng bật lần đầu, như FFmpeg của Timelapse.
-- Không có model thì cọ tay vẫn phải chạy như cũ. Ghi giấy phép vào `THIRD_PARTY.md`.
+- Theo lối của danh mục sao Gaia (`downloads.star_catalogue`, `gui/data.py`): app mời, người dùng bấm nút thì tải thẳng từ nguồn, ghim SHA-256, đứt mạng thì tải tiếp. Hiện tên model, tác giả, giấy phép và cỡ tệp trước nút tải.
+- Không có model thì cọ tay chạy y như cũ, không nhắc đi nhắc lại.
+- SAM 2.1 tiny có hai nguồn, đều Apache-2.0: `vietanhdev/segment-anything-2.1-onnx-models` (một gói 117 MB) và `onnx-community/sam2.1-hiera-tiny-ONNX`
+  (tệp rời, bản int8 khoảng 61 MB, bản đủ khoảng 156 MB). Bản int8 nhẹ hơn nhưng chưa biết mép có kém đi không.
+- Bộ cài hiện không có gì để chạy model. Thử `cv2.dnn` của OpenCV 5.1 đang kèm trước; không chạy được mới thêm ONNX Runtime (MIT, 16,7 MB).
+- Ghi model vào `THIRD_PARTY.md` là đồ người dùng tự tải.
 
 ## Đề nghị
 
