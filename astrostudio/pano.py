@@ -7,6 +7,8 @@
    Ground layer: mean of every frame where they agree (far land, cloud); where they do not (near ground shifts from
    frame to frame, because the camera does not turn about its lens) one frame per strip, joined along the least
    visible seam. Longer exposures of the same scene, shot for the land, count more there and never enter the sky."""
+import threading
+
 import numpy as np
 import cv2
 
@@ -78,6 +80,116 @@ def match_brightness(frames, H, t_ref, grid_step=1.5, log=print):
     log(f'   tối góc của ống kính: góc ảnh còn {np.exp(coef.sum()) * 100:.0f} % độ sáng; các tấm lệch nhau '
         f'{100 * 1.4826 * np.median(np.abs(b)):.0f} %, sau khi cân còn {100 * s:.1f} %')
     return coef
+
+
+# ---------------------------------------------------------------- 1b. colour, only when asked for ('match' of pano_view)
+def _lean(xy, r2):
+    """what one frame may be corrected by: a factor and a slope each way; then what the lens does, the same in every frame"""
+    return np.stack([np.ones_like(r2), xy[..., 0], xy[..., 1], r2, r2 * r2], -1)
+
+
+def _broad(d):
+    """the slowest changes over the whole sky, of a direction (east-west, height, and their squares)"""
+    x, y, z = d[..., 0], d[..., 1], d[..., 2]
+    return np.stack([np.ones_like(x), x, y, z, x * y, y * z, x * z, x * x - y * y, 3 * z * z - 1], -1)
+
+
+def solve_colours(L, xy, r2, d):
+    """L: log light of every spot of the sky in every frame, frames x spots x 3, nan where not seen. Finds the factor and slope
+    per frame and colour that make the frames agree. Whatever that would change over the sky as a whole is taken out again
+    (_broad), so the light of a town, the band and the colour of the picture stay: only the steps between frames go.
+    Returns (frames x 3 colours x 3, 3 colours x 2, 3 colours x 9), and the disagreement before and after."""
+    from scipy.sparse import coo_matrix
+    n, m = L.shape[:2]
+    seen = np.isfinite(L).all(2)
+    seen &= seen.sum(0) >= 2
+    fr, sp = np.nonzero(seen)
+    own, lens, wide = np.zeros((n, 3, 3)), np.zeros((3, 2)), np.zeros((3, 9))
+    if len(fr) < 50:
+        return (own, lens, wide), (0., 0.)
+    B = _lean(xy[fr, sp], r2[fr, sp])
+    N, M = 3 * n + 2, len(fr)
+    col = np.concatenate([fr[:, None] * 3 + np.arange(3), np.tile([3 * n, 3 * n + 1], (M, 1))], 1)
+    A = coo_matrix((B.ravel(), (np.repeat(np.arange(M), 5), col.ravel())), shape=(M, N)).tocsr()
+    G = coo_matrix((np.ones(M), (sp, np.arange(M))), shape=(m, M)).tocsr()
+    hold = np.concatenate([np.tile([3e-3, 1e-2, 1e-2], n), [1e-2, 1e-2]]) * M / n              # near no change unless the frames insist
+    few = _broad(d)
+    bad = [0., 0.]
+    for c in range(3):
+        y = L[fr, sp, c]
+        w = np.ones(M)
+        for k in range(15):
+            tot = np.maximum(G @ w, 1e-9)
+            GA = G @ A.multiply(w[:, None]).tocsr()
+            Gy = G @ (w * y)
+            S = (A.T @ A.multiply(w[:, None]).tocsr() - GA.T @ GA.multiply(1 / tot[:, None]).tocsr()).toarray()
+            b = A.T @ (w * y) - GA.T @ (Gy / tot)
+            x = np.linalg.solve(S + np.diag(hold), -b)
+            z = y + A @ x
+            r = z - ((G @ (w * z)) / tot)[sp]
+            if not k:
+                bad[0] = max(bad[0], float(np.median(np.abs(y - ((G @ y) / np.maximum(G @ np.ones(M), 1))[sp]))))
+            q = 1.4826 * np.median(np.abs(r)) + 1e-6
+            w = 1 / (1 + (r / (2 * q)) ** 2)                                                   # cloud, planes and lights count little
+        bad[1] = max(bad[1], float(np.median(np.abs(r))))
+        own[:, c], lens[c] = x[:3 * n].reshape(n, 3), x[3 * n:]
+        cnt = np.asarray(G @ np.ones(M))
+        on = cnt > 0
+        mean = (G @ (A @ x))[on] / cnt[on]
+        F = few[on]
+        wide[c] = np.linalg.solve(F.T @ F + np.eye(9) * 1e-3 * on.sum(), F.T @ mean)
+    return (own, lens, wide), tuple(bad)
+
+
+def match_colours(frames, H, t_ref, coef, cg, alt_line, load, log=print):
+    """Reads the sky every frame saw and settles the colour between frames (solve_colours); sets frame.even = what 'lift' needs."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from .panoview import coarse_at
+    ok = _solved(frames)
+    az, al = np.meshgrid(np.radians(np.arange(0, 360, 2.0)), np.radians(np.arange(1, 90, 2.0)))
+    keep = np.random.default_rng(0).random(az.shape) < np.cos(al)                               # as many spots per patch of sky everywhere
+    az, al = az[keep], al[keep]
+    d = np.stack([np.cos(al) * np.cos(az), np.cos(al) * np.sin(az), np.sin(al)], -1).astype(np.float32)
+    cc, _ = coarse_at(cg, d[None])
+    d = d[deg(al) > np.interp(cc[0], np.arange(cg.W), alt_line) + 2]
+    dg = (d @ H).astype(np.float32)
+
+    def one(f):
+        img = load(f)
+        h, w = img.shape[:2]
+        q = max(2, round(min(h, w) / 250))
+        near = np.stack([img[i::q, j::q][:h // q, :w // q] for i in (0, q // 2) for j in (0, q // 2)] + [img[q // 4::q, q // 4::q][:h // q, :w // q]])
+        sm = cv2.GaussianBlur(cv2.medianBlur(np.median(near, 0).astype(np.float32), 5), (0, 0), 3)       # no stars left
+        pix, ex = project(f, f.R_sky().astype(np.float32), dg, img)
+        v = cv2.remap(sm, ((pix[:, 0:1] + .5) / q - .5).astype(np.float32), ((pix[:, 1:2] + .5) / q - .5).astype(np.float32), cv2.INTER_LINEAR)[:, 0]
+        v = v * (f.gain / vignette(pix, img.shape, coef))[:, None]
+        v[(ex < .03) | (v.min(1) <= 0)] = np.nan
+        return (np.log(v), *_place(pix, img.shape))
+    with ThreadPoolExecutor(4) as pool:
+        L, xy, r2 = map(np.stack, zip(*pool.map(one, ok)))
+    (own, lens, wide), bad = solve_colours(L, xy, r2, d)
+    for k, f in enumerate(ok):
+        f.even = own[k], lens, wide
+    log(f'   cân màu giữa các tấm: chỗ hai tấm chồng nhau lệch {100 * bad[0]:.1f} %, sau khi cân còn {100 * bad[1]:.1f} %')
+    return bad
+
+
+def _place(pix, shape):
+    """pixels -> where in the frame (-1 .. 1 each way), and the distance from the middle squared (1 in the corners)"""
+    h, w = shape[:2]
+    x, y = pix[:, 0] / (w - 1) * 2 - 1, pix[:, 1] / (h - 1) * 2 - 1
+    return np.stack([x, y], -1), np.clip((x * x * w * w + y * y * h * h) / (w * w + h * h), 0, 1)
+
+
+def lift(f, pix, shape, d, light, top):
+    """factor per pixel and colour for one frame (match_colours). Burnt lights get the same factor in every colour: white stays white"""
+    own, lens, wide = f.even
+    xy, r2 = _place(pix, shape)
+    e = _lean(np.clip(xy, -1, 1), r2) @ np.concatenate([own, lens], 1).T - _broad(d) @ wide.T
+    e = np.clip(e, -.4, .4)
+    white = _smooth(light.max(1), .8 * top, .95 * top)[:, None]
+    return np.exp(e + (e.mean(1, keepdims=True) - e) * white).astype(np.float32)
 
 
 # ---------------------------------------------------------------- 2. coarse pass
@@ -408,9 +520,69 @@ TILE = 512
 GAP = 3.0                    # degrees over the skyline where the land layer may stand in for sky no frame has seen
 
 
-def render_view(frames, H, t_ref, lay, coef, v, load, progress=lambda *_: None, gap=GAP):
+FAINT = 1e-6                    # what is left of a photo where the user dropped it: seen only where no other photo has anything
+
+
+def _chosen(frames, H, t_ref, lay, v, tiles, marks):
+    """how far each place of the picture belongs to photos the user painted 'keep' on -> {'sky', 'ground'}: 0 .. 1; None: nowhere"""
+    from .panoview import coarse_at
+    out = None
+    for f in frames:
+        if f.name not in marks or not marks[f.name][..., 1].any():
+            continue
+        out = out or {m: np.zeros((v.H, v.W), np.float32) for m in ('sky', 'ground')}
+        for mode in ('sky', 'ground') if f.short else ('ground',):
+            for (y, y1, x, x1), mid, size, *_ in tiles:
+                M = f.R_sky() if mode == 'sky' else f.R_ground(t_ref)
+                if np.arccos(np.clip(H @ M @ [0, 0, 1.0] @ mid, -1, 1)) >= size + np.arccos(reach(f)):
+                    continue
+                dg = (np.nan_to_num(v.dirs(y, y1, x, x1).reshape(-1, 3), nan=0.0) @ H).astype(np.float32)
+                pix, ex = project(f, M.astype(np.float32), dg, marks[f.name])
+                k = _mark(marks[f.name], pix, (y1 - y, x1 - x))[..., 1] * _smooth(ex, 0, .03).reshape(y1 - y, x1 - x)
+                if mode == 'sky':                          # land in that photo is not sky, painted or not
+                    dl = dg @ Rz(SID * (f.t - t_ref)) @ H.T
+                    c, _ = coarse_at(lay.g, dl[None])
+                    lim = np.interp(c[0], np.arange(lay.g.W), lay.alt_land)
+                    k = k * _smooth(deg(np.arcsin(np.clip(dl[:, 2], -1, 1))), lim, lim + .2).reshape(k.shape)
+                np.maximum(out[mode][y:y1, x:x1], k, out=out[mode][y:y1, x:x1])
+    return out
+
+
+def _mark(m, pix, shape):
+    """what is painted at pixels of a photo as large as m: drop, keep"""
+    return cv2.remap(m, pix[:, 0].reshape(shape), pix[:, 1].reshape(shape), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+
+
+class Lean:
+    """The way from the picture to a photo bends so little that every 8th pixel is enough, those between lie on straight lines.
+    For looking only: the build reckons every pixel"""
+
+    def __init__(self, v):
+        self.n = n = next(n for n in (8, 4, 2, 1) if n * v.step < .025 or n == 1)
+        self.H, self.W = v.H, v.W
+        ny, nx = (-(-k // n) + 2 for k in (v.H, v.W))                   # one row and column more on every side
+        q = type(v)(v.proj, v.az, v.alt, v.turn, v.x0 - n * v.step, v.y1 + n * v.step, v.step * n, nx, ny)
+        self.nodes = q.dirs(0, ny, 0, nx, cut=False).astype(np.float32)
+        self.dirs = self.fill(self.nodes, (0, ny, 0, nx))[1]
+        if np.isnan(q.dirs(0, ny, 0, nx)).any():                        # the round edge of the sky
+            self.dirs[np.isnan(v.dirs(0, v.H, 0, v.W, np.float32)[..., 0])] = np.nan
+
+    def fill(self, a, at):
+        """values at the nodes of rows at[0]:at[1], columns at[2]:at[3] -> the pixels between them, and the values there"""
+        n = self.n
+        big = cv2.resize(a, (a.shape[1] * n, a.shape[0] * n), interpolation=cv2.INTER_LINEAR) if n > 1 else a
+        y, x = n * (at[0] - 1), n * (at[2] - 1)
+        box = max(y, 0), min(y + big.shape[0], self.H), max(x, 0), min(x + big.shape[1], self.W)
+        return box, big[box[0] - y:box[1] - y, box[2] - x:box[3] - x]
+
+
+def render_view(frames, H, t_ref, lay, coef, v, load, progress=lambda *_: None, gap=GAP, top=None, marks=None, skip=(), parts=None, ready=None, lean=False):
     """render(), for any View (panoview.py) instead of the azimuth / altitude canvas. Tiles run side by side.
-    gap: 0 leaves sky that no frame has seen as render() does"""
+    gap: 0 leaves sky that no frame has seen as render() does. top: a burnt pixel; given when match_colours has been run
+    marks: {photo: H x W x 2 float32, drop and keep as painted, 0 .. 1}. skip: names of photos used only where no other has anything
+    parts: a dict that gets 'sky' and 'ground', each (picture, where it holds something 0 .. 1). ready(frames): those that will be read
+    lean: quicker and very nearly the same, to look at (Lean). load may then give a part of a photo: .img, .at = its first column and
+    row, .shape = of the whole photo"""
     import os
     from concurrent.futures import ThreadPoolExecutor
 
@@ -421,11 +593,14 @@ def render_view(frames, H, t_ref, lay, coef, v, load, progress=lambda *_: None, 
     fe = 0.2 / deg(cg.step)
     acc = {m: np.zeros((v.H, v.W, 3), np.float32) for m in ('sky', 'ground', 'one')}
     wsum = {m: np.zeros((v.H, v.W), np.float32) for m in acc}
-    tiles = []
+    tiles, eased = [], Lean(v) if lean else None
+
+    def dirs(box):
+        return eased.dirs[box[0]:box[1], box[2]:box[3]] if lean else v.dirs(*box)
     for y in range(0, v.H, TILE):
         for x in range(0, v.W, TILE):
             box = y, min(y + TILE, v.H), x, min(x + TILE, v.W)
-            d = v.dirs(*box)
+            d = dirs(box)
             see = ~np.isnan(d[..., 0])
             if not see.any():
                 continue
@@ -436,6 +611,80 @@ def render_view(frames, H, t_ref, lay, coef, v, load, progress=lambda *_: None, 
             mid /= max(np.linalg.norm(mid), 1e-9)
             size = float(np.arccos(np.clip(np.nanmin(d.reshape(-1, 3) @ mid), -1, 1)))
             tiles.append((box, mid, size, bool((alt > up - fea - .1)[see].any()), bool((alt < up + fea + max(gap, .1))[see].any())))
+
+    marks, skip = marks or {}, set(skip or ())
+    locks = {m: threading.Lock() for m in acc}
+    chosen = _chosen(ok, H, t_ref, lay, v, tiles, marks) if marks else None
+    tiny = (1e-20, 1e-20) if marks or skip else (1e-9, 1e-12)
+
+    def share(f, pix, img, box, mode):
+        """what the user wants of this photo here: 0 .. 1"""
+        y, y1, x, x1 = box
+        drop = keep = np.float32(0)
+        if f.name in marks:
+            m = marks[f.name]
+            k = np.float32([m.shape[1] / img.shape[1], m.shape[0] / img.shape[0]])
+            drop, keep = np.moveaxis(_mark(m, ((pix + .5) * k - .5).astype(np.float32), (y1 - y, x1 - x)), -1, 0)
+        s = (1 - drop) * (keep if f.name in skip else 1)
+        return s if chosen is None else s * (1 - chosen[mode][y:y1, x:x1] * (1 - keep))
+
+    def quick(f, img, mode):
+        """one() for the whole picture, with all but the photo itself and the edge of the land reckoned at the nodes"""
+        e, factor, land, size = eased, f.weight, None, eased.nodes.shape[:2]
+        M = f.R_sky() if mode == 'sky' else f.R_ground(t_ref)
+        d = e.nodes.reshape(-1, 3)
+        pix, ex = project(f, M.astype(np.float32), d @ H.astype(np.float32), img)
+        ex = ex.reshape(size)
+        if not (ex > 0).any():
+            return
+        rows, cols = (np.nonzero((ex > 0).any(k))[0] for k in (1, 0))
+        at = max(rows[0] - 2, 0), min(rows[-1] + 3, size[0]), max(cols[0] - 2, 0), min(cols[-1] + 3, size[1])
+        cell = np.s_[at[0]:at[1], at[2]:at[3]]
+        pix, ex, d = (q.reshape(*size, -1)[cell] for q in (pix, ex, d))
+        shape, pix, d = ex.shape[:2], np.ascontiguousarray(pix).reshape(-1, 2), np.ascontiguousarray(d).reshape(-1, 3)
+        k = vignette(pix, img.shape, coef)
+        box, px = e.fill(pix.reshape(*shape, 2), at)
+        y, y1, x, x1 = box
+        if mode == 'sky':
+            back = H @ Rz(SID * (f.t - t_ref)) @ H.T
+            was = (d @ back.T.astype(np.float32)).reshape(*shape, 3)
+            lim = np.interp(coarse_at(cg, was)[0], xs, lay.alt_land)
+            keep = 1e-3 * np.exp(-((f.t - t_ref) / 40) ** 2) + 1e-7
+            if (was[..., 2] < np.sin(np.radians(np.minimum(lim + .3 + deg(v.step) * e.n, 90)))).any():
+                dl = cv2.transform(eased.dirs[y:y1, x:x1], back)
+                lim = np.interp(coarse_at(cg, dl)[0], xs, lay.alt_land)
+                land = (_smooth(deg(np.arcsin(np.clip(np.nan_to_num(dl[..., 2]), -1, 1))), lim, lim + .2) + keep).astype(np.float32)
+            else:
+                factor = f.weight * (1 + keep)
+        ex = e.fill(ex[..., 0].astype(np.float32), at)[1]
+        g, w = (e.fill(q.astype(np.float32).reshape(shape), at)[1] for q in (f.gain / k, k * k * factor))
+        x0, y0 = getattr(img, 'at', (0, 0))
+        samp = cv2.remap(getattr(img, 'img', img), px - np.float32([x0, y0]), None, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+        if top:
+            fix = np.log(lift(f, pix, img.shape, d, np.zeros_like(d), top)).astype(np.float32).reshape(*shape, 3)
+            fix, light = e.fill(fix, at)[1].copy(), samp.max(-1)
+            if light.max() > .8 * top:
+                fix += (fix.mean(-1, keepdims=True) - fix) * _smooth(light, .8 * top, .95 * top)[..., None]
+            samp *= np.exp(fix)
+        samp *= g[..., None]
+        wt = np.clip(ex / np.float32(.15), 0, 1) ** 2 * w
+        if land is not None:
+            wt *= land
+        want = share(f, px.reshape(-1, 2), img, box, mode) if marks or skip else None
+        if want is not None:
+            wt = (wt * np.maximum(want, FAINT)).astype(np.float32)
+        part, sl = samp * wt[..., None], np.s_[y:y1, x:x1]
+        with locks[mode]:
+            acc[mode][sl] += part
+            wsum[mode][sl] += wt
+        if mode == 'ground' and f.name in strip:
+            cc, rc = coarse_at(cg, eased.dirs[sl])
+            le, ri = (np.interp(rc, np.arange(cg.H), q) for q in strip[f.name])
+            ws = _smooth(cc, le - fe, le + fe) * (1 - _smooth(cc, ri - fe, ri + fe)) * _smooth(ex, 0.0, 0.03)
+            ws = (ws if want is None else ws * want).astype(np.float32)
+            with locks['one']:
+                acc['one'][sl] += samp * ws[..., None]
+                wsum['one'][sl] += ws
 
     def one(f, img, box, mode):
         y, y1, x, x1 = box
@@ -448,7 +697,11 @@ def render_view(frames, H, t_ref, lay, coef, v, load, progress=lambda *_: None, 
             return
         k = vignette(pix, img.shape, coef).reshape(shp)
         samp = cv2.remap(img, pix[:, 0].reshape(shp), pix[:, 1].reshape(shp), cv2.INTER_CUBIC,
-                         borderMode=cv2.BORDER_REPLICATE) * (f.gain / k)[..., None]
+                         borderMode=cv2.BORDER_REPLICATE)
+        fix = lift(f, pix, img.shape, np.nan_to_num(d.reshape(-1, 3)), samp.reshape(-1, 3), top).reshape(*shp, 3) if top else None
+        samp *= (f.gain / k)[..., None]
+        if fix is not None:
+            samp *= fix
         ex = ex.reshape(shp)
         wt = np.where(ex > 0, np.clip(ex / 0.15, 0, 1) ** 2, 0) * k * k * f.weight
         if mode == 'sky':                            # as in render(): leave out what was land when the frame was taken
@@ -458,6 +711,9 @@ def render_view(frames, H, t_ref, lay, coef, v, load, progress=lambda *_: None, 
             lim = np.interp(cc, xs, lay.alt_land).reshape(shp)
             keep = 1e-3 * np.exp(-((f.t - t_ref) / 40) ** 2) + 1e-7
             wt = wt * (_smooth(a, lim, lim + 0.2) + keep)
+        want = share(f, pix, img, box, mode) if marks or skip else None
+        if want is not None:
+            wt = wt * np.maximum(want, FAINT)
         wt = wt.astype(np.float32)
         acc[mode][y:y1, x:x1] += samp * wt[..., None]
         wsum[mode][y:y1, x:x1] += wt
@@ -465,36 +721,58 @@ def render_view(frames, H, t_ref, lay, coef, v, load, progress=lambda *_: None, 
             cc, rc = coarse_at(cg, d)
             le, ri = (np.interp(rc, np.arange(cg.H), q) for q in strip[f.name])
             ws = (_smooth(cc, le - fe, le + fe) * (1 - _smooth(cc, ri - fe, ri + fe)) * _smooth(ex, 0.0, 0.03)).astype(np.float32)
+            if want is not None:
+                ws = (ws * want).astype(np.float32)
             acc['one'][y:y1, x:x1] += samp * ws[..., None]
             wsum['one'][y:y1, x:x1] += ws
     with ThreadPoolExecutor(max(1, min(8, (os.cpu_count() or 4) - 2))) as pool:
-        for k, f in enumerate(ok):
-            img = load(f)
+        work = []
+        for f in ok:
             jobs = []
             for mode in ('sky', 'ground'):
                 if mode == 'sky' and not f.short:
                     continue
                 axis = H @ (f.R_sky() if mode == 'sky' else f.R_ground(t_ref)) @ np.array([0, 0, 1.0])
                 for box, mid, size, sky, land in tiles:
-                    if (sky if mode == 'sky' else land) and np.arccos(np.clip(axis @ mid, -1, 1)) < size + np.arccos(reach(f)):
-                        jobs.append(pool.submit(one, f, img, box, mode))
-            for j in jobs:
+                    if (sky if mode == 'sky' else land or parts is not None) and np.arccos(np.clip(axis @ mid, -1, 1)) < size + np.arccos(reach(f)):
+                        jobs.append((box, mode))
+            work.append((f, jobs))
+        if ready:
+            ready([f for f, jobs in work if jobs])
+        if lean:
+            for j in [pool.submit(quick, f, load(f), m) for f, jobs in work for m in sorted({m for _, m in jobs})]:
                 j.result()
-            del img
+                try:
+                    progress(0, 1)
+                except BaseException:                    # not wanted any more: what has not begun yet need not begin
+                    pool.shutdown(cancel_futures=True)
+                    raise
+            work = []
+        for k, (f, jobs) in enumerate(work):
+            if jobs:
+                img = load(f)
+                for j in [pool.submit(one, f, img, *job) for job in jobs]:
+                    j.result()
+                del img
             progress(k + 1, len(ok))
     out = np.zeros((v.H, v.W, 3), np.float32)
     mask, cov = np.zeros((v.H, v.W), np.float32), np.zeros((v.H, v.W), bool)
+    if parts is not None:
+        parts.update({m: (np.zeros_like(out), np.zeros_like(mask)) for m in ('sky', 'ground')})
     for box, *_ in tiles:
         y, y1, x, x1 = box
         sl = np.s_[y:y1, x:x1]
-        d = v.dirs(*box)
+        d = dirs(box)
         cc, rc = coarse_at(cg, d)
         sw, gw, ow = (wsum[m][sl] for m in ('sky', 'ground', 'one'))
-        gnd = acc['ground'][sl] / np.maximum(gw, 1e-9)[..., None]
+        gnd = acc['ground'][sl] / np.maximum(gw, tiny[0])[..., None]
         near = cv2.remap(lay.near, cc, rc, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         near = (near * _smooth(ow, 0.3, 0.9)).astype(np.float32)[..., None]
         gnd += (acc['one'][sl] / np.maximum(ow, 1e-6)[..., None] - gnd) * near
-        sky = acc['sky'][sl] / np.maximum(sw, 1e-12)[..., None]
+        sky = acc['sky'][sl] / np.maximum(sw, tiny[1])[..., None]
+        if parts is not None:
+            for m, pic, a in (('sky', sky, _smooth(sw, 0, 1e-2)), ('ground', gnd, gw > 0)):
+                parts[m][0][sl], parts[m][1][sl] = pic, a
         alt = deg(np.arcsin(np.clip(np.nan_to_num(d[..., 2], nan=-1.0), -1, 1)))
         up, fea = np.interp(cc, xs, lay.alt_line), np.interp(cc, xs, lay.feather)
         m = np.where(sw > 0, _smooth(alt, up - fea, up + fea), 0)

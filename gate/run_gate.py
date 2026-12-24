@@ -212,6 +212,13 @@ def rules():
         check(f'pano view: {k} fills the frame, is not mirrored, crops and keeps to the size', x['filled'] > 0.99 and x['way'] and
               x['all'] <= 1 and x['unit'] < 1e-6 and abs(x['cut'] - 0.5) < 0.02 and x['mp'] < 41, str(x))
     check('pano view: straightening to the right lowers the right side', lev[1] > lev[0] + 3, str(lev))
+    for k, e in pano_synthetic.free().items():
+        check(f'pano, free frame: {k}', e < (.6 if k == 'same picture' else .02), f'{e:.4f}')
+    q = pano_synthetic.colours()
+    check('pano, colour between photos: the steps go', q['frames agree'] < .3 * q['and did not before'], str(q))
+    check('pano, colour between photos: the sky as a whole keeps its colour', q['the sky as a whole keeps its colour'] < .01, str(q))
+    q = pano_synthetic.burnt()
+    check('pano, colour between photos: a burnt lamp stays white', q[0] < 1e-6 < q[1], str(q))
     low = pano_synthetic.auto_horizon()
     check('pano view: the automatic choice keeps the horizon in the picture', max(low) < -5, str([round(x, 1) for x in low]))
     hi, lo = pano_synthetic.ridge()
@@ -220,6 +227,13 @@ def rules():
     check('pano: a square pit in the skyline is closed, valleys and steps stay', e[0] < 0.25 and e[1] == 0 and e[2] == 0, str(e))
     d, dm, n = pano_synthetic.same_as_before()
     check('pano view: the plain projection gives what the older step gave', d < 0.002 and dm < 1e-3 and n > 0.5, f'{d:.5f} {dm:.5f} {n:.2f}')
+    for k, e in pano_synthetic.chosen().items():
+        check(f'pano, photos chosen by hand: {k}', e < (.005 if 'quick' in k else .5 if 'keep' in k or 'itself' in k else 1e-3), f'{e:.4f}')
+    off, turned = pano_synthetic.levelled()
+    check('pano: points clicked along the horizon make it level', off < .2, f'{off:.3f} deg, view turned {turned:.1f}')
+    with tempfile.TemporaryDirectory() as d:
+        same, seen, plain = pano_synthetic.layer_file(d)
+    check('pano: a layer for Photoshop reads back the same', same and seen and plain, f'{same} {seen} {plain}')
     import lens_synthetic
     fit, n, bent, flat, hit, marked = lens_synthetic.follow()
     check('lens: stars followed to the edges of a very wide frame', fit == n and bent < .35 and bent < .5 * flat,
@@ -500,7 +514,7 @@ def regions(rgb, sl, mask):
         diff = np.abs(q - base).max(2)
         if diff.max() < .01:
             idle.append(k)
-        whole = k in ('exposure', 'contrast', 'highlights', 'blacks', 'temp', 'tint_gm', 'saturation')
+        whole = k in ('exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'saturation')
         if not whole and diff[S if k.startswith('ground') else land].max() > 1e-6:
             bad.append(k)
         off = max(off, float(np.abs(R.develop(c, p, (rgb, sl)) - q).mean()))
@@ -1511,7 +1525,7 @@ def chain(tmp, name, ref, limit):
 
 if __name__ == '__main__':
     rules()
-    for m in ('robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'autotune_synthetic'):
+    for m in ('robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'autotune_synthetic', 'curves_synthetic'):
         __import__(m).run(check)
     flatten()
     milkyway_scene()

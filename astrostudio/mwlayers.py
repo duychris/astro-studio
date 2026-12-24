@@ -9,7 +9,7 @@ multiplied by the same maps, enlarged, so the preview and the export agree and t
 import cv2
 import numpy as np
 
-from . import components, nightscape
+from . import components, curves, nightscape
 from .milkyway import PEDESTAL, WORK, _fit, _g, _gm, _sm, galactic_latitude, trees
 from .strips import strips
 
@@ -20,7 +20,7 @@ DEFAULTS = {
     'sky_ev': 0.0, 'cool': 0.0, 'bg_sat': 0.0, 'haze': 0.0, 'bg_smooth': 0.0,    # the sky around it
     'stars': 1.0, 'small_stars': 1.0, 'star_sat': 0.0,
     'ground_ev': 0.0, 'ground_shadows': 0.0, 'ground_highlights': 0.0, 'ground_temp': 0.0, 'ground_sat': 0.0,
-    'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
+    'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0, 'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
 }
 REGIONS = ('mw', 'ha', 'sky', 'stars', 'land')
 # colour by range of hue, after Siril's Color Saturation (its ranges, measured on a colour chart: 346-20, 20-60, 60-200,
@@ -529,7 +529,7 @@ def develop(c, params, full=None, view='final'):
     x = (sky * S + land * (1 - S)) * 2. ** p['exposure']
     draw = curve_colour if p.get('keep_colour') else curve
     y = srgb(x, p['unit']) if p.get('unit') else draw(x, c['s0'], c['white']).astype(np.float32)
-    y = nightscape.grade(np.minimum(y, 1), p)
+    y = curves.apply(nightscape.grade(np.minimum(y, 1), p), p, S)
     if view in REGIONS:
         w = {'mw': c['band'], 'ha': np.clip(c['ha'] / (.12 * c['s0']), 0, 1), 'sky': bg, 'land': 1 - c['S'],
              'stars': _sm(np.maximum(c['a'] - c['sl'], 0).mean(2) / c['s0'], .3, 1.) * c['S']}[view]

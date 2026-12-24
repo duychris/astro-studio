@@ -13,7 +13,7 @@ import copy
 import cv2
 import numpy as np
 
-from . import mwlayers, nightscape
+from . import curves, mwlayers, nightscape
 
 STAR = 15.041                       # arcsec per second a star moves at the celestial equator
 SMALL = 8                           # the background of a frame is worked out on a copy this much smaller
@@ -21,7 +21,7 @@ DEFAULTS = {
     'trail_ev': 0.0, 'faint': 1.0, 'comet': 0.0, 'ends': 0.0, 'dash': 0.0, 'head': 0.0, 'swirl': 0.0, 'sky_temp': 0.0, 'sky_tint': 0.0, 'ground_temp': 0.0, 'ground_tint': 0.0, 'trail_sat': 0.0,                                    # trails
     'sky_ev': 0.0, 'sky_sat': 0.0,                                                                    # the sky behind them
     'ground_ev': 0.0, 'ground_sat': 0.0, 'paint': 0.0,                                                # land
-    'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
+    'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0, 'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
 }
 
 # ready-made looks: the sliders that shape a trail; every other slider stays as it is
@@ -549,12 +549,12 @@ def develop(c, params):
     back = c.empty_sky() if p['swirl'] else c.mean
     if c.own:
         x = (tuned(back, p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(land * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
-        return nightscape.grade(mwlayers.srgb(x, 2.0 ** p['exposure']), p)
+        return curves.apply(nightscape.grade(mwlayers.srgb(x, 2.0 ** p['exposure']), p), p, sky)
     x = (tuned(back * anchor['grey'], p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(lamp_light(land * c.ground) * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
     x = (x * np.float32(2.0 ** p['exposure'])).astype(np.float32)
     y = mwlayers.curve_colour(x, s0)
     y += (np.minimum(mwlayers.curve(x, s0), 1) - y) * (1 - sky)     # lamps and lit fog fade to white as in a camera
-    return nightscape.grade(np.minimum(y, 1), p)
+    return curves.apply(nightscape.grade(np.minimum(y, 1), p), p, sky)
 
 
 def finish(layers, params):

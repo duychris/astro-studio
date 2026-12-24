@@ -1,9 +1,10 @@
 """Reusable widgets: before/after image viewer, RGB histogram strip, labelled slider, step rail."""
 import time
 
+import cv2
 import numpy as np
 from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QConicalGradient, QFont, QImage, QPainter, QPainterPath, QPen
+from PyQt6.QtGui import QColor, QConicalGradient, QFont, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
                              QSlider, QVBoxLayout, QWidget)
 
@@ -33,6 +34,32 @@ def _clip_overlay(img):
     return QImage(a.data, w, h, 3 * w, QImage.Format.Format_RGB888).copy()
 
 
+def _blotch_view(img):
+    """Soi loang: the stars smoothed away, light and dark pulled far apart, and every colour that differs from the usual colour of
+    this picture made strong. An even sky comes out grey; a patch, a step between two frames or a cast in a corner stands out."""
+    rgb = img.convertToFormat(QImage.Format.Format_RGB888)
+    h, w, stride = rgb.height(), rgb.width(), rgb.bytesPerLine()
+    ptr = rgb.constBits()
+    ptr.setsize(rgb.sizeInBytes())
+    a = np.frombuffer(ptr, np.uint8).reshape(h, stride)[:, :w * 3].reshape(h, w, 3)
+    k = max(1, round(max(h, w) / 700))
+    a = cv2.resize(a.astype(np.float32), (max(1, w // k), max(1, h // k)), interpolation=cv2.INTER_AREA) / 255
+    on = (a.max(2) > .004).astype(np.float32)                              # not the empty corners
+    s = max(1.5, max(a.shape[:2]) / 200)
+    part = np.maximum(cv2.GaussianBlur(on, (0, 0), s), 1e-3)
+    soft = cv2.GaussianBlur(cv2.medianBlur(a, 5) * on[..., None], (0, 0), s) / part[..., None]
+    lum, m = soft.mean(2), on > 0
+    if m.sum() < 50:
+        return img
+    lo, mid, hi = np.percentile(lum[m], (5, 50, 95))
+    tint = (soft - lum[..., None]) / np.maximum(lum, .03)[..., None]
+    tint -= np.median(tint[m], 0)
+    gain = np.clip(.3 / max(float(np.percentile(np.abs(tint[m]).max(1), 95)), 1e-3), .3, 6)         # a colourful picture needs less
+    y = .45 + .3 * np.clip((lum - mid) / max(hi - lo, .02), -1, 1)
+    out = np.clip(y[..., None] + gain * tint, 0, 1) * on[..., None]
+    return to_qimage(cv2.resize(out, (w, h), interpolation=cv2.INTER_LINEAR))
+
+
 class ImageViewer(QWidget):
     """Shows 'after' with an optional 'before' on the left of a draggable vertical split.
     Wheel = zoom about the pointer, drag = pan, double-click = fit. Hold '\\' to see 'before' alone."""
@@ -45,6 +72,12 @@ class ImageViewer(QWidget):
     clip_toggled = pyqtSignal()
     land_changed = pyqtSignal()           # a stroke of the land brush ended, or was taken back
     brush_changed = pyqtSignal(int)
+    turned = pyqtSignal(str, object)      # 'look', 'roll': (where the drag began, where it is, went sideways) as fractions; 'end'
+    picked = pyqtSignal(object)           # (x, y) as fractions of the picture, None: Esc
+    clicked = pyqtSignal(float, float)    # a place of the panorama, as fractions, touched without dragging it
+    moved = pyqtSignal()                  # another part of the picture is on screen, or in another size
+    line_changed = pyqtSignal()
+    line_done = pyqtSignal(bool)          # Enter: True, Esc: False
 
     def __init__(self):
         super().__init__()
@@ -52,8 +85,8 @@ class ImageViewer(QWidget):
         self.draft = False
         self.split = 0.5          # fraction of the view width
         self.show_split = False
-        self.show_clip = False
-        self._clip_img = None
+        self.show_clip = self.show_blotch = False
+        self._clip_img = self._blotch_img = None
         self.zoom = None          # None = fit
         self.offset = QPointF(0, 0)
         self._drag = None
@@ -68,6 +101,14 @@ class ImageViewer(QWidget):
         self.land = None          # QImage the size of the painted mask while the land brush is on: opaque = land
         self.land_steps = []      # what it was before each stroke
         self.brush, self.erase = 90, False            # brush width on screen, so zooming in makes it finer
+        self.turn = False         # a drag turns the panorama instead of moving its picture
+        self.pick = False         # the next click names a point of the picture
+        self.ink = None           # colour of the brush, None: the accent colour
+        self.line = None          # [[x, y], ...] as fractions while the points of the horizon are being set
+        self.spot = None          # (x, y) as fractions: the place that was clicked
+        self.detail = None        # (QImage, QRectF as fractions): a sharper piece laid over the picture
+        self.busy = ''            # said in the corner of the picture
+        self._press = self._was = None
         self.brand = None         # (QPixmap, name, slogan): start screen, until a project is open
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -80,9 +121,10 @@ class ImageViewer(QWidget):
         if keep_view and self.zoom is not None and self.after is not None and after is not None:
             self.zoom *= self.after.width() / after.width()       # same part, same size, when the full render comes in
         self.unit, self.draft = unit, draft
+        self.detail = None
         self.after = after
         self.before = before
-        self._clip_img = None
+        self._clip_img = self._blotch_img = None
         self.show_split = before is not None and self.show_split
         if not keep_view:
             self.zoom = None
@@ -105,6 +147,12 @@ class ImageViewer(QWidget):
             self._clip_img = None
             self.update()
 
+    def set_blotch(self, on):
+        if self.show_blotch != bool(on):
+            self.show_blotch = bool(on)
+            self._blotch_img = None
+            self.update()
+
     def fit(self):
         self.zoom = None
         self.offset = QPointF(0, 0)
@@ -114,6 +162,22 @@ class ImageViewer(QWidget):
         if self.after is not None:
             self.zoom = 1.0
             self.offset = QPointF(0, 0)
+            self.update()
+
+    def set_detail(self, img, rect):
+        self.detail = (img, QRectF(rect)) if img is not None else None
+        self.update()
+
+    def set_busy(self, text):
+        if self.busy != text:
+            self.busy = text
+            self.update()
+
+    def look_closer(self, zoom):
+        """that size, about the middle of the window"""
+        if self.after is not None:
+            _, s = self._geom()
+            self.zoom, self.offset = zoom, self.offset * (zoom / s)
             self.update()
 
     def _geom(self):
@@ -137,16 +201,27 @@ class ImageViewer(QWidget):
             p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.empty_text)
             return
         r, s = self._geom()
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, s < 1.0 or self.draft)       # the pixels of a draft are not those of the picture
+        if self._was != (r, self.width(), self.height()):
+            self._was = r, self.width(), self.height()
+            self.moved.emit()
+        smooth = s < 1.0 or self.draft or self.turn and s * (self.unit or 1) < 1.5       # the pixels of a draft are not those of the picture
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, smooth)
         if self._hold_before and self.before is not None:
             src = self.before
         elif self.show_clip:
             if self._clip_img is None:
                 self._clip_img = _clip_overlay(self.after)
             src = self._clip_img
+        elif self.show_blotch:
+            if self._blotch_img is None:
+                self._blotch_img = _blotch_view(self.after)
+            src = self._blotch_img
         else:
             src = self.after
         p.drawImage(r, src)
+        if self.detail and src is self.after:
+            img, q = self.detail
+            p.drawImage(QRectF(r.x() + q.x() * r.width(), r.y() + q.y() * r.height(), q.width() * r.width(), q.height() * r.height()), img)
         if self.show_split and not self._hold_before and self.before is not None:
             x = self.width() * self.split
             clip = QRectF(0, 0, x, self.height())
@@ -169,10 +244,15 @@ class ImageViewer(QWidget):
             self._paint_dust(p, r)
         if self.land is not None:
             self._paint_land(p, r)
-        if self.unit:
+        if self.line is not None:
+            self._paint_line(p, r)
+        if self.spot is not None:
+            self._paint_spot(p, QPointF(r.x() + self.spot[0] * r.width(), r.y() + self.spot[1] * r.height()))
+        if self.unit or self.busy:
             p.setFont(font(11))
             p.setPen(QColor(C['label2']))
-            p.drawText(QRectF(8, self.height() - 22, 200, 18), Qt.AlignmentFlag.AlignLeft, f'{s * self.unit * 100:.0f}%')
+            p.drawText(QRectF(8, self.height() - 22, 400, 18), Qt.AlignmentFlag.AlignLeft,
+                       '  '.join(x for x in (f'{s * self.unit * 100:.0f}%' if self.unit else '', self.busy) if x))
 
     # ---------- crop frame
     HANDLES = ('lt', 't', 'rt', 'r', 'rb', 'b', 'lb', 'l')
@@ -324,15 +404,104 @@ class ImageViewer(QWidget):
             p.drawEllipse(self._last_pos, rad, rad)
         p.restore()
 
+    # ---------- points along the horizon
+    def begin_line(self):
+        self.line = []
+        self.setCursor(Qt.CursorShape.CrossCursor)
+        self.setFocus()
+        self.update()
+
+    def end_line(self):
+        self.line = self._drag = None
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        self.update()
+
+    def _line_px(self, r):
+        return [QPointF(r.x() + x * r.width(), r.y() + y * r.height()) for x, y in self.line]
+
+    def _line_click(self, pos):
+        """a point more, or the one under the pointer less"""
+        r, _ = self._geom()
+        near = [i for i, q in enumerate(self._line_px(r)) if (q - pos).manhattanLength() < 14]
+        if near:
+            self.line.pop(near[-1])
+        elif r.contains(pos):
+            self.line.append([(pos.x() - r.x()) / r.width(), (pos.y() - r.y()) / r.height()])
+        else:
+            return
+        self.line_changed.emit()
+        self.update()
+
+    def _paint_line(self, p, r):
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        at = sorted(self._line_px(r), key=lambda q: q.x())
+        for colour, width in ((QColor(0, 0, 0, 170), 3.), (QColor(C['accent']), 1.3)):
+            p.setPen(QPen(colour, width))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            for a, b in zip(at, at[1:]):
+                p.drawLine(a, b)
+            for q in at:
+                p.drawEllipse(q, 6, 6)
+
+    def _paint_spot(self, p, q):
+        """a ring with four marks, open in the middle so the place itself stays in sight"""
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for colour, width in ((QColor(0, 0, 0, 170), 3.5), (QColor(C['label']), 1.5)):
+            p.setPen(QPen(colour, width))
+            p.drawEllipse(q, 11, 11)
+            for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                p.drawLine(QPointF(q.x() + 11 * x, q.y() + 11 * y), QPointF(q.x() + 17 * x, q.y() + 17 * y))
+
+    # ---------- turning a panorama by hand
+    def set_turn(self, on):
+        if self.turn != bool(on):
+            self.turn = bool(on)
+            self.setCursor(Qt.CursorShape.OpenHandCursor if on else Qt.CursorShape.ArrowCursor)
+
+    def _larger(self):
+        """zoomed in: part of the picture is out of sight, so a drag moves it"""
+        r, _ = self._geom()
+        return r.width() > self.width() + 1 or r.height() > self.height() + 1
+
+    def _turn_kind(self, e):
+        if e.button() == Qt.MouseButton.RightButton or e.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            return 'roll'
+        return 'look' if e.button() == Qt.MouseButton.LeftButton and not self._larger() else None
+
+    def _turning(self, pos):
+        """the first few pixels decide whether the drag goes sideways or up"""
+        kind, start, side = self._drag
+        d = pos - start
+        if side is None:
+            if max(abs(d.x()), abs(d.y())) < 6:
+                return
+            side = abs(d.x()) >= abs(d.y())
+            self._drag = (kind, start, side)
+        r, _ = self._geom()
+        at = [((q.x() - r.left()) / r.width(), (q.y() - r.top()) / r.height()) for q in (start, pos)]
+        self.turned.emit(kind, (*at, side))
+
+    # ---------- a point of the picture
+    def set_pick(self, on):
+        self.pick = bool(on) and self.after is not None
+        self.setCursor(Qt.CursorShape.CrossCursor if self.pick else Qt.CursorShape.ArrowCursor)
+        if self.pick:
+            self.setFocus()
+
     # ---------- land brush: left button paints, right or middle button moves the picture
     LAND_MAX, LAND_UNDO = 1600, 12
 
-    def begin_land(self, mask=None):
+    def begin_land(self, mask=None, ink=None):
+        """mask: what is painted already, uint8; or a QImage of what this gave, in several colours. ink: colour of the brush"""
         k = min(1., self.LAND_MAX / max(self.after.width(), self.after.height()))
         w, h = max(1, round(self.after.width() * k)), max(1, round(self.after.height() * k))
         self.land, self.land_steps = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied), []
         self.land.fill(Qt.GlobalColor.transparent)
-        if mask is not None:
+        self.ink = ink
+        if isinstance(mask, QImage):
+            self.land = mask.scaled(w, h).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+        elif mask is not None:
             a = np.ascontiguousarray(mask)
             paint = QImage(self.land)
             paint.fill(QColor(C['accent']))
@@ -342,7 +511,7 @@ class ImageViewer(QWidget):
         self.update()
 
     def end_land(self):
-        self.land = self._drag = None
+        self.land = self._drag = self.ink = None
         self.land_steps = []
         self.setCursor(Qt.CursorShape.ArrowCursor)
         self.update()
@@ -390,14 +559,14 @@ class ImageViewer(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         if self.erase:
             p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
-        p.setPen(QPen(QColor(C['accent']), max(1., self.brush * k), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.setPen(QPen(QColor(self.ink or C['accent']), max(1., self.brush * k), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         a, b = (a - r.topLeft()) * k, (b - r.topLeft()) * k
         p.drawLine(a, b) if a != b else p.drawPoint(a)
         p.end()
         self.update()
 
     def _paint_land(self, p, r):
-        p.setOpacity(.5)
+        p.setOpacity(.35 if self.ink else .5)             # red and blue hide more of a dark photo than the accent colour does
         p.drawImage(r, self.land)
         p.setOpacity(1)
         if self._last_pos is not None and self.underMouse() and not (self._drag and self._drag[0] == 'pan'):
@@ -444,6 +613,10 @@ class ImageViewer(QWidget):
 
     def mousePressEvent(self, e):
         x = e.position().x()
+        self._press = e.position() if self.turn and self.after is not None and e.button() == Qt.MouseButton.LeftButton else None
+        if self.line is not None:
+            self._drag = ('line' if e.button() == Qt.MouseButton.LeftButton else 'pan', e.position())
+            return
         if self.land is not None:
             if e.button() == Qt.MouseButton.LeftButton:
                 self._land_step()
@@ -461,6 +634,13 @@ class ImageViewer(QWidget):
         if self.dust is not None and self.after is not None and e.button() == Qt.MouseButton.LeftButton:
             self._drag = ('dust', e.position(), e.position())
             return
+        if self.pick and e.button() == Qt.MouseButton.LeftButton:
+            self._drag = ('pick', e.position())
+            return
+        if self.turn and self.after is not None and (kind := self._turn_kind(e)):
+            self._drag = (kind, e.position(), None)
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            return
         self._drag = ('split' if self._near_split(x) else 'pan', e.position())
 
     def mouseMoveEvent(self, e):
@@ -473,6 +653,11 @@ class ImageViewer(QWidget):
                 self._drag = ('land', pos)
                 return
             self.update()
+        elif self.line is not None:
+            if self._drag and self._drag[0] == 'line':
+                if (pos - self._drag[1]).manhattanLength() <= 5:
+                    return
+                self._drag = ('pan', self._drag[1])          # moving the picture to find the horizon
         elif self.crop is not None and self.after is not None:
             if self._drag and self._drag[0] == 'crop':
                 _, start, kind, rect = self._drag
@@ -496,6 +681,16 @@ class ImageViewer(QWidget):
                 self.setCursor(Qt.CursorShape.PointingHandCursor if self._dust_hit(pos) is not None
                                else Qt.CursorShape.CrossCursor)
                 self.update()
+        elif self.turn and self.after is not None:
+            if self._drag and self._drag[0] in ('look', 'roll'):
+                self._turning(pos)
+                return
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+        elif self.pick:
+            if self._drag and self._drag[0] == 'pick':
+                if (pos - self._drag[1]).manhattanLength() <= 5:
+                    return
+                self._drag = ('pan', self._drag[1])          # moving the picture to find the place
         else:
             self.setCursor(Qt.CursorShape.SplitHCursor if self._near_split(x) or (self._drag and self._drag[0] == 'split')
                            else Qt.CursorShape.ArrowCursor)
@@ -537,13 +732,29 @@ class ImageViewer(QWidget):
                 self.update()
             return
         was, self._drag = self._drag, None
+        press, self._press = self._press, None
+        if was and was[0] == 'line' and self.after is not None:
+            return self._line_click(was[1])
+        if press is not None and self.turn and was and (was[0] == 'pan' or was[0] == 'look' and was[2] is None) and (e.position() - press).manhattanLength() < 5:
+            r, _ = self._geom()
+            if r.contains(press):
+                self.clicked.emit((press.x() - r.x()) / r.width(), (press.y() - r.y()) / r.height())
+        if was and was[0] in ('look', 'roll'):
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            self.turned.emit('end', None)
+            return
+        if was and was[0] == 'pick' and self.after is not None:
+            r, _ = self._geom()
+            if r.contains(was[1]):
+                self.picked.emit(((was[1].x() - r.left()) / r.width(), (was[1].y() - r.top()) / r.height()))
+            return
         if self.land is not None:
             self.setCursor(Qt.CursorShape.BlankCursor)
             if was and was[0] == 'land':
                 self.land_changed.emit()
 
     def mouseDoubleClickEvent(self, _):
-        if self.crop is None and self.dust is None and self.land is None:        # two quick dabs of the brush are not a wish to zoom out
+        if self.crop is None and self.dust is None and self.land is None and self.line is None and not self.pick:        # two quick dabs of the brush are not a wish to zoom out
             self.fit()
 
     def wheelEvent(self, e):
@@ -556,7 +767,7 @@ class ImageViewer(QWidget):
             return
         r, s = self._geom()
         f = 1.25 ** (e.angleDelta().y() / 120)           # a touchpad sends many small steps, a wheel one of 120
-        ns = min(max(s * f, 0.05), 8.0)
+        ns = min(max(s * f, 0.05), max(8.0, 2 / (self.unit or 1)) if self.turn or self.line is not None else 8.0)
         pos = e.position()
         # keep the image point under the pointer fixed
         rel = (pos - r.topLeft()) / s
@@ -570,10 +781,15 @@ class ImageViewer(QWidget):
         self.update()
 
     def keyPressEvent(self, e):
-        if self.crop is not None and e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape):
+        done = e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape)
+        if done and (self.line is not None or self.ink is not None):
+            self.line_done.emit(e.key() != Qt.Key.Key_Escape)
+        elif self.crop is not None and e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape):
             self.crop_done.emit(e.key() != Qt.Key.Key_Escape)
         elif self.dust is not None and e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape):
             self.dust_done.emit(e.key() != Qt.Key.Key_Escape)
+        elif self.pick and e.key() == Qt.Key.Key_Escape:
+            self.picked.emit(None)
         elif e.key() == Qt.Key.Key_J and not e.modifiers() and not e.isAutoRepeat():
             self.clip_toggled.emit()
         elif self.land is not None and e.key() in (Qt.Key.Key_BracketLeft, Qt.Key.Key_BracketRight):
@@ -812,6 +1028,7 @@ class SliderRow(QWidget):
         top.addWidget(self.box)
         v.addLayout(top)
         self.sl = _Slider(origin=self._to_pos(0.0) if lo < 0 < hi else 0)
+        self.sl.ramp = RAMPS.get(key)
         self.sl.setRange(0, self.steps)
         self.sl.setSingleStep(self.steps // 100)
         self.sl.setPageStep(self.steps // 10)
@@ -893,6 +1110,11 @@ class SliderRow(QWidget):
         e.setAccepted(_swipe.step(self, e))             # not taken: the page behind scrolls
 
 
+# sliders between two colours have those colours on their line, left to right as the picture turns
+WARMTH, TINT = ('#3D7BFF', '#8FA6C8', '#C9C4B8', '#E3C35C', '#FFB300'), ('#2FB457', '#8DB795', '#C4C4C4', '#CF93C0', '#E0409F')
+RAMPS = {**dict.fromkeys(('temp', 'sky_temp', 'ground_temp', 'cool'), WARMTH), **dict.fromkeys(('tint_gm', 'sky_tint', 'ground_tint'), TINT)}
+
+
 class _Slider(QSlider):
     """Press anywhere on the line and the handle goes there and follows; near the default it catches."""
     reset = pyqtSignal()
@@ -900,7 +1122,7 @@ class _Slider(QSlider):
 
     def __init__(self, origin=0):
         super().__init__(Qt.Orientation.Horizontal)
-        self.origin, self.tick, self._grab = origin, None, None
+        self.origin, self.tick, self._grab, self.ramp = origin, None, None, None
         self.setFixedHeight(22)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
 
@@ -923,9 +1145,16 @@ class _Slider(QSlider):
             p.drawLine(QPointF(x, y - 7), QPointF(x, y + 7))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(C['track' if on else 'line']))
-        p.drawRoundedRect(QRectF(self.EDGE - 2, y - 2, self.width() - 2 * self.EDGE + 4, 4), 2, 2)
+        if self.ramp and on:
+            g = QLinearGradient(self.EDGE, 0, self.width() - self.EDGE, 0)
+            for i, c in enumerate(self.ramp):
+                g.setColorAt(i / (len(self.ramp) - 1), QColor(c))
+            p.setBrush(g)
+            p.drawRoundedRect(QRectF(self.EDGE - 3, y - 3, self.width() - 2 * self.EDGE + 6, 6), 3, 3)
+        else:
+            p.drawRoundedRect(QRectF(self.EDGE - 2, y - 2, self.width() - 2 * self.EDGE + 4, 4), 2, 2)
         x, x0 = self._x(self.value()), self._x(self.origin)
-        if on and abs(x - x0) > 0.5:
+        if on and abs(x - x0) > 0.5 and not self.ramp:
             p.setBrush(QColor(C['accent']))
             p.drawRect(QRectF(min(x, x0), y - 2, abs(x - x0), 4))
         if self.hasFocus() and on:
@@ -934,6 +1163,9 @@ class _Slider(QSlider):
             p.drawEllipse(QPointF(x, y), 9.0, 9.0)
             p.setPen(Qt.PenStyle.NoPen)
         hot = self.underMouse() or self._grab is not None
+        if self.ramp and on and not self.hasFocus():       # a dark ring, or the handle is lost on a bright line
+            p.setBrush(QColor(C['bg.panel']))
+            p.drawEllipse(QPointF(x, y), 8.5, 8.5)
         p.setBrush(QColor(C['label3'] if not on else '#FFFFFF' if hot else C['label']))
         p.drawEllipse(QPointF(x, y), 6.5 if hot and on else 6.0, 6.5 if hot and on else 6.0)
 

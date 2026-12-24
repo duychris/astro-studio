@@ -1199,6 +1199,25 @@ def st_devignette(ctx, p, art):
     return _tif_stage(ctx, art, lambda a: post.devignette(a, int(p.get('tile', 120)), log=ctx.log), 'devignette')
 
 
+def _pano_state(ctx, art):
+    """where the aligned photos of this project are, how they were laid out, and the panorama they gave"""
+    d = json.loads((Path(ctx.root) / 'project.json').read_text(encoding='utf-8'))
+    k = next((k for k, s in enumerate(d['pipeline']) if s['stage'] == 'pano_view'), None)
+    if k is None or not art.get('pano'):
+        raise RuntimeError('chỉ dự án pano mới xuất được từng lớp')
+    made = next((r['art'] for n, r in d['state'].items() if n.endswith('pano_view') and (r.get('art') or {}).get('linear')), {})
+    return {'folder': Path(art['pano']).parent, 'view': d['pipeline'][k].get('params', {}), 'image': made.get('linear')}
+
+
+def _covered(pano):
+    """where the panorama has a picture at all, from the file it was built into"""
+    if not pano['image'] or not Path(pano['image']).is_file():
+        raise RuntimeError('không còn ảnh pano đã dựng. Mở trang Kiểm tra khung, bấm Dựng ảnh rồi xuất')
+    from .nightscape import PEDESTAL
+    none = (load_fits_rgb(pano['image']) <= PEDESTAL + 1e-6).all(-1).astype(np.uint8)
+    return cv2.morphologyEx(none, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) == 0        # a black dot in the picture is no hole
+
+
 @stage('export')
 def st_export(ctx, p, art):
     src = _need(art, 'image', 'export')
@@ -1210,6 +1229,7 @@ def st_export(ctx, p, art):
     fmts = [k for k in ('tif', 'jpg', 'web') if k in p.get('formats', ('tif', 'jpg', 'web'))]
     if not fmts:
         raise RuntimeError('chưa chọn định dạng tệp nào để xuất')
+    more = [k for k in ('parts', 'photos', 'clear') if k in (p.get('layers') or ())]        # a panorama taken apart, for Photoshop
     web_size = p.get('web_size', None)      # None = legacy default (1600 px width), 0 = original, >0 = long edge
     rec_file = ctx.work / 'exported.json'
 
@@ -1252,10 +1272,15 @@ def st_export(ctx, p, art):
             out['jpg'] = outdir / f'{base}.jpg'
         if 'web' in fmts:
             out['web'] = outdir / f'{base}_preview.jpg'
+        if 'parts' in more:
+            out.update({k: outdir / f'{base}_{k}.tif' for k in ('troi', 'tien_canh')})
+        if 'photos' in more:
+            out['photos'] = outdir / f'{base}_layers'
         return out
 
     def _collides(targets):
-        return any(t.exists() and _norm(t) not in owned for t in targets.values())
+        files = [f for t in targets.values() for f in (t.iterdir() if t.is_dir() else [t] if t.exists() else [])]
+        return any(_norm(f) not in owned for f in files)
 
     base = name
     targets = _targets(base)
@@ -1292,7 +1317,21 @@ def st_export(ctx, p, art):
         buf.tofile(str(dst))
 
     outputs = []
-    if 'tif' in targets:
+    pano = _pano_state(ctx, art) if more else None
+    if 'tif' in targets and 'clear' in more:
+        from . import panophotos
+        if a is None:
+            a = read_tif16(src)
+        seen = _covered(pano)
+        if cut:
+            seen = seen[y0:y1, x0:x1]
+        if seen.shape != a.shape[:2]:
+            raise RuntimeError('khung pano đã đổi so với ảnh hoàn thiện. Chạy lại rồi xuất')
+        a4 = np.dstack([to_u16(a), seen.astype(np.uint16) * 65535])
+        panophotos.write_layer(targets['tif'], a.shape[1], a.shape[0], lambda r0, r1: a4[r0:r1])
+        outputs.append(str(targets['tif']))
+        del a4
+    elif 'tif' in targets:
         if cut or dust:
             ok, buf = cv2.imencode('.tif', to_u16(a)[..., ::-1])
             if not ok:
@@ -1312,6 +1351,20 @@ def st_export(ctx, p, art):
         else:
             _save_jpg(targets['web'], a, 92, long_edge=int(web_size))
         outputs.append(str(targets['web']))
+    from . import icc
+    for o in outputs:
+        if not ('clear' in more and o == str(targets.get('tif'))):
+            icc.tag(o)
+    if 'parts' in more or 'photos' in more:
+        from . import panophotos
+        ctx.log(f'   {len(outputs)} ảnh đã xong, giờ xuất các lớp cho Photoshop')
+        made = panophotos.export_layers(pano['folder'], pano['view'], ctx.root, outdir, base, 'parts' in more, 'photos' in more, 'clear' in more,
+                                        (x0, y0, x1, y1) if cut else None, ctx.log, lambda k, what: ctx.log(f'   %% {int(100 * k)} {what}'))
+        now = {_norm(o) for o in made}
+        for f in (targets['photos'].iterdir() if 'photos' in more else ()):         # layers of an earlier export that are none of this one
+            if _norm(f) in owned and _norm(f) not in now:
+                f.unlink()
+        outputs += made
     owned.update(_norm(o) for o in outputs)
     try:
         tmp = rec_file.with_suffix('.tmp')

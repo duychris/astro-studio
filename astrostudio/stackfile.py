@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 from astropy.io import fits
 
+from . import icc
 from .imageio import TIFF_COLOR_MARK, autostretch, load_fits_rgb, set_tiff_software, to_u16
 
 KEEP_FREE = 3e9                 # bytes the later steps still need: with less left, a run does not write these files by itself
@@ -134,6 +135,7 @@ def export(proj, keep_free=0):
         if not ok:
             raise OSError(f'cannot encode {f}')
         buf.tofile(str(f))
+        icc.tag(f)                                                 # the TIFF and FITS hold light as it is, not sRGB: no label
 
     def tif(f):
         ok, buf = cv2.imencode('.tif', to_u16(a)[..., ::-1])

@@ -50,10 +50,11 @@ def to_remove(root, keep_output):
     """-> the paths that go when the project is deleted: the folder itself when nothing in it is to stay"""
     root = Path(root)
     there = {p.name for p in root.iterdir()}
+    marks = sorted(n for n in there if re.fullmatch(r'marks_.+_[0-9a-f]{10}\.png', n))         # painted on photos of a panorama
     keep = keep_output and (root / 'output').is_dir() and any((root / 'output').iterdir())
-    if there <= set(OWN) and not keep:
+    if there <= {*OWN, *marks} and not keep:
         return [root]
-    return [root / n for n in OWN if n in there and not (keep and n == 'output')]
+    return [root / n for n in (*marks, *OWN) if n in there and not (keep and n == 'output')]
 
 
 def clear_stack_cache(work, stage, params):

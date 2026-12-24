@@ -29,6 +29,7 @@ from .pages.finish import (BASE, COOL, EV, FLIP, GROUPS, GUARD, HUE_BANDS, LAND,
                            ui_from_params)
 from .pages.framing import FramingPageMixin
 from .pages.importing import ImportPageMixin
+from .pages.photos import PhotoPageMixin
 from .pages.project import ProjectPageMixin
 from .pages.run import RunPageMixin
 from .theme import C
@@ -48,7 +49,7 @@ __all__ = [
 ]
 
 
-class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMixin, ColourPageMixin,
+class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageMixin, RunPageMixin, ColourPageMixin,
                  FinishPageMixin, ExportPageMixin, QMainWindow):
     def __init__(self):
         super().__init__()
@@ -109,6 +110,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.tl_bar = self._timeline_bar()
         self.tl_bar.hide()
         cv.addWidget(self.tl_bar)
+        cv.addWidget(self._photo_bar())
         self.view_bar = self._view_bar()
         cv.addWidget(self.view_bar)
         self.hist_bar = self._hist_bar()
@@ -189,7 +191,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         wh.setContentsMargins(0, 0, 0, 0)
         wh.setSpacing(6)
         self.w_reset = QPushButton(tr('Về mặc định'))
-        self.w_reset.clicked.connect(lambda: (self._set_framing({}), self._framing_changed()))
+        self.w_reset.clicked.connect(lambda: (self._set_framing({k: x for k, x in self._framing().items() if k in ('masks', 'skip')}), self._framing_changed()))
         self.w_apply = QPushButton(tr('Dựng ảnh'))
         self.w_apply.setObjectName('primary')
         self.w_apply.setToolTip(tr('Không phải căn lại các tấm: chạy từ bước Dựng khung hình'))
@@ -301,6 +303,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         h.addWidget(b_100)
         self._view_tools = [self.v_caption, self.b_split, b_fit, b_100]
         self.crop_bar = self._crop_tools()
+        self.viewer.picked.connect(self._picked)
+        self.viewer.turned.connect(self._turned)
         self.crop_bar.hide()
         h.addWidget(self.crop_bar, 1)
         self.dust_bar = self._dust_tools()
@@ -483,6 +487,13 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.b_clip.setToolTip(tr('Tô đỏ điểm cháy sáng (≥254) và tô lam điểm chết đen (≤1) trên ảnh xem trước (phím J). Không ảnh hưởng ảnh xuất.'))
         self.b_clip.setAccessibleName(tr('Báo cháy sáng và chết đen'))
         self.b_clip.toggled.connect(self.viewer.set_clip)
+        self.b_blotch = QPushButton(tr('Soi loang'))
+        self.b_blotch.setCheckable(True)
+        self.b_blotch.setToolTip(tr('Phóng đại chênh lệch màu để tìm chỗ loang, vệt ghép, góc ám màu (phím L). Chỗ xám là đúng màu chung của ảnh. Không ảnh hưởng ảnh xuất.'))
+        self.b_blotch.toggled.connect(self.viewer.set_blotch)
+        self.b_clip.toggled.connect(lambda on: on and self.b_blotch.setChecked(False))          # one way of looking at a time
+        self.b_blotch.toggled.connect(lambda on: on and self.b_clip.setChecked(False))
+        h.addWidget(self.b_blotch, 0, Qt.AlignmentFlag.AlignVCenter)
         h.addWidget(self.b_clip, 0, Qt.AlignmentFlag.AlignVCenter)
         v = settings().value('hist_log', False)
         log_on = v in (True, 'true', 'True', 1, '1')
@@ -583,6 +594,9 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         act(m, tr('Xem 100%'), self.view_actual, 'Ctrl+1')
         act(m, tr('So sánh trước / sau'), lambda: self.b_split.toggle(), 'Ctrl+D')
         act(m, tr('Báo cháy / chết đen'), self.b_clip.toggle, 'J')
+        act(m, tr('Soi loang màu'), self.b_blotch.toggle, 'L')
+        act(m, tr('Cắt khung ảnh'), self.start_crop, 'C')
+        act(m, tr('Cân theo chân trời'), self._start_level, 'G')
         act(m, tr('Thu gọn / mở rộng thanh bước'), self._toggle_rail_compact, 'Ctrl+B')
         act(m, tr('Ẩn/hiện bảng điều khiển'), lambda: self.side.setVisible(not self.side.isVisible()), 'Ctrl+I')
         act(m, tr('Ẩn/hiện nhật ký'), lambda: self.b_log.toggle(), 'Ctrl+L')
@@ -686,10 +700,18 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         if i != 1:
             self.i_land.leave()
         if i != 2:
+            if self._wide is not None:
+                self.end_crop(False)
+            self._leave_photos()
+            self._bar_shows()
+            self.viewer.spot = None
+            self.viewer.set_busy('')
             self.q_land.leave()
+            self.viewer.set_turn(False)
         if i != 5:
             self.end_crop(False)
             self.end_dust(False)
+            self.end_pick()
             self._tl_stop_play()
         self.b_crop.setVisible(i == 5)
         self.b_dust.setVisible(i == 5)
@@ -775,8 +797,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
                             tr('Chạy xong thì sang được bước sau.'))
         # at most one primary button per screen: the page's own active action wins, else Run all, else Next
         done = bool(self.proj) and self.proc is None and all(r[1] == 'done' for r in self.proj.status())
-        w_main = framing and self.w_apply.isEnabled() and self.proc is None
-        cropping = self.viewer.crop is not None
+        cropping = self.viewer.crop is not None or self.viewer.line is not None or self.viewer.ink is not None
+        w_main = framing and self.w_apply.isEnabled() and self.proc is None and not cropping
         dusting = self.viewer.dust is not None
         f_main = fin and self.b_apply.isEnabled() and self.proc is None and not cropping and not dusting
         e_can = bool(self.proj) and self.proc is None and bool(self._export_formats())
@@ -785,7 +807,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         _set_main(self.b_apply, f_main)
         self.b_export.setEnabled(e_can)
         _set_main(self.b_export, e_main)
-        _set_main(self.b_crop_ok, cropping)
+        _set_main(self.b_crop_ok, self.viewer.crop is not None)
         _set_main(self.b_dust_ok, dusting)
         own = self.rail.current in (0, 1) or w_main or f_main or e_main or cropping or dusting
         _set_main(self.b_next, open_ and ready and done and not own and not back)
@@ -846,10 +868,10 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         elif i == 6:
             self._fill_export()
 
-    def _show(self, img, caption='', rgb=None, before=None, hist=True):
+    def _show(self, img, caption='', rgb=None, before=None, hist=True, keep=False):
         if isinstance(img, QImage) or img is None:
             self.viewer.empty_text = caption if img is None else self.viewer.empty_text
-            self.viewer.set_images(img, before, keep_view=False)
+            self.viewer.set_images(img, before, keep_view=keep)
         self._caption(caption)
         if not hist:
             self.hist.set_image(None)

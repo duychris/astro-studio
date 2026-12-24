@@ -28,7 +28,7 @@ DEFAULTS = {
     'small_stars': 1.0,         # 1 = as the look has them, 0 = only the bright ones stay
     'stars': 1.0,               # brightness of all stars
     'ground_ev': 0.0,
-    'contrast': 0.0, 'blacks': 0.0, 'highlights': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
+    'contrast': 0.0, 'blacks': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
 }
 DEFAULT_STYLE = 'slate'          # projects that name no look were made with this one
 NEW_STYLE = 'natural'            # what a new project gets

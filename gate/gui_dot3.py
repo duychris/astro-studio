@@ -29,7 +29,7 @@ from PyQt6.QtCore import QEvent, QObject, QPointF, Qt, pyqtSignal  # noqa: E402
 from PyQt6.QtGui import QMouseEvent  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
-from astrostudio import imageio, stages  # noqa: E402
+from astrostudio import icc, imageio, stages  # noqa: E402
 from astrostudio.gui import app as A, common as CMOD, theme  # noqa: E402
 from astrostudio.gui.pages import run as run_mod  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
@@ -245,6 +245,8 @@ try:
     ref_a = imageio.read_tif16(fin_tif)
     imageio.write_jpg(ref_dir / 'final.jpg', ref_a, 95)
     imageio.write_jpg(ref_dir / 'final_preview.jpg', ref_a, 92, 1600)
+    for f in ref_dir.iterdir():             # every exported file says that its colours are sRGB
+        icc.tag(f)
 
     exp_work = p_e.root / 'cache' / '02_export'
     exp_work.mkdir(parents=True, exist_ok=True)
@@ -441,8 +443,8 @@ try:
     all_dots = all('•' in b.text() for b in qt.group.buttons())
     trail_cuts = [b.text() for b in qt.group.buttons()
                   if b.fontMetrics().horizontalAdvance(b.text().replace('&', '')) > b.width() - 2]
-    check('item4e star trails finish splits 24 sliders into 5 segmented groups with dots and no cutoff',
-          tab_counts == [8, 4, 2, 3, 7] and all_dots and not trail_cuts,
+    check('item4e star trails finish splits 26 sliders into 5 segmented groups with dots and no cutoff',
+          tab_counts == [8, 4, 2, 3, 9] and all_dots and not trail_cuts,
           f'counts={tab_counts}, dots={all_dots}, cuts={trail_cuts}')
     w._close_project()
 
