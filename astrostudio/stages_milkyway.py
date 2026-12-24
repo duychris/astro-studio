@@ -213,6 +213,20 @@ def painted_sky(file, w, h, frame=None):
     return np.where(m > .998, 1, np.where(m < .002, 0, m)).astype(np.float32)
 
 
+def true_dark(a):
+    """Where a picture is as dark as its own noise, one point has no colour to tell: cutting off what lies below 0 there gives red
+    and blue light nobody photographed. The colour of the few points around it is used, its own brightness is kept."""
+    low = np.stack([cv2.GaussianBlur(a[..., c], (0, 0), 6) for c in range(3)], -1)
+    lum, soft = a.mean(2), low.mean(2)
+    dark = soft < np.percentile(soft[::4, ::4], 10)
+    noise = 1.4826 * float(np.median(np.abs((a[..., 0] - low[..., 0])[dark]))) + 1e-9
+    t = np.clip((soft / noise - 4) / 8, 0, 1)
+    w = (1 - t * t * (3 - 2 * t))[..., None].astype(np.float32)
+    low = np.maximum(low, 0)
+    own = low * (np.maximum(lum, 0) / np.maximum(low.mean(2), 1e-9))[..., None]
+    return (a + (own - a) * w).astype(np.float32)
+
+
 @stage('mw_split', version=1)
 def st_mw_split(ctx, p, art):
     a = load_fits_rgb(_need(art, 'linear', 'mw_split'))
@@ -271,7 +285,7 @@ def st_mw_split(ctx, p, art):
     else:
         ctx.log('   không tô đất: cả ảnh là trời, ghép theo sao')
     if own:                                      # the shadows are what the stack was made for: nothing is taken off them
-        a = np.maximum(a, 0)
+        a = np.maximum(true_dark(a) if meta.get('below_black') else a, 0)
     else:
         black = np.percentile(a[::4, ::4].reshape(-1, 3), .05, axis=0).astype(np.float32)
         a = np.maximum(a - black * .95, 0)

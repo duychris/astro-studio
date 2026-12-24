@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 (Claude, đất tối hết hồng tím, chưa phát hành)
+
+- **Màu đất tối** ở ảnh Ngân Hà có tiền cảnh giờ đúng như máy chụp. Trước đây rừng, núi tối bằng mức nhiễu bị dư đỏ và lam, thành hồng tím khi kéo sáng. Bản stack cũng bớt mảng lục ở góc trời. Chỉ áp cho dự án tạo mới.
+- **Phần đất do app tự gộp**: xếp các tấm chồng lên nhau rồi lấy trung bình, không qua Siril nữa. Siril chỉ lo phần trời ghép theo sao.
+- **Nút Tự động** ở ảnh có tiền cảnh khử màu nền trời bằng thanh bão hoà của nền, không nhuộm cả ảnh nữa nên đất giữ nguyên màu.
+- **Thanh bão hoà nền trời** kéo trái thì lớp sáng nền phủ trước dải Ngân Hà cũng mất màu theo, dải giữ màu của chính nó. Dự án đã kéo thanh này sẽ đổi màu nhẹ ở vùng dải.
+
 ## 2026-12-24 (Claude, dải Ngân Hà mượt hơn và đúng màu hơn, chưa phát hành)
 
 - **Thanh Dải Ngân Hà** nâng ánh sáng theo mảng lớn, hạt li ti giữ gần như cũ. **Thanh Chi tiết** có giới hạn, nên khe bụi không còn thành mảng có mép.

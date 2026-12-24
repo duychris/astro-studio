@@ -147,10 +147,13 @@ def milky_way(check, tmp):
     check('auto, Milky Way: a warm sky turns grey', np.ptp(np.median(z({}), 0)) / v.mean() > .1 and np.ptp(v) / v.mean() < .04, np.round(v * 255, 1).tolist())
     check('auto, Milky Way: pressing twice is pressing once', mw(P, 'whole', w) == w, (w, mw(P, 'whole', w)))
     s = mw(P, 'sky')
-    check('auto, Milky Way: what the sky has put right is not put right twice', abs(mw(P, 'whole', s)['temp']) < .04 and s['cool'] != 0, (s, mw(P, 'whole', s)))
+    check('auto, Milky Way: what the sky has put right is not put right twice', abs(mw(P, 'whole', s)['bg_sat'] - s['bg_sat']) < .04 and s['bg_sat'] < -.3, (s, mw(P, 'whole', s)))
     dark = mw(P, 'whole', {'sky_ev': -1.0})
     check('auto, Milky Way: a sky made darker on purpose stays darker', dark['exposure'] <= max(w['exposure'], 0) + .02, (dark, w))
     check('auto, Milky Way: a noisy sky is smoothed, a quiet one is not asked twice', 0 <= s['bg_smooth'] <= .8 and mw(P, 'sky', s) == s, (s, mw(P, 'sky', s)))
+    hill = A.Bands(P, d0).land
+    check('auto, Milky Way: a grey sky leaves the colour of the land alone', w['temp'] == w['tint_gm'] == 0 > w['bg_sat'] and
+          float(np.abs(np.ptp(np.median(A.Bands(P, d0).shot({**d0, **w, 'exposure': 0})[hill], 0) / np.median(A.Bands(P, d0).shot(d0)[hill], 0)))) < .02, w)
     # Nikon D4 at 14 mm, 2026-12-24: a green corner made the whole sky pink, and the fog over the town pinker still
     pink = lambda v, on: float(np.median((v[on][:, 1] - (v[on][:, 0] + v[on][:, 2]) / 2) / v[on].mean(1)))  # noqa: E731
     for name, bad in (('a green corner', Bands(cast=(.95, 1.12, .97), corner=.6)), ('fog under street lamps', Bands(cast=(.86, 1.12, .95), corner=.6, fog=(.16, .14, .09)))):

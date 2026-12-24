@@ -40,5 +40,7 @@ shadow luôn", "không cộng hưởng highlight shadow khi stack". Áp cho cả
 - Đèn, sao sáng: đừng chia ảnh rồi chặn trần ở 1 (tham số `whole` giữ nguyên). Ảnh xem trước sau stack không cắt đen.
 - DSO: `FINISH['clean']` có `tint` 1,1,1 và `sat` 1,0. Đừng nâng lại để ảnh "đậm" hơn, đó là việc của thanh trượt.
 - ĐÃ THỬ VÀ BỎ: cân màu mặt đất theo từng mức sáng. Sương vàng thành xám nhưng mảng đèn lam bị đậm lên, và chủ dự án không muốn đụng sáng tối.
+- **Màu sai thì tìm bước làm sai mà sửa, đừng gợi ý kéo thanh bù:** "Mày đừng gạ tao thêm bớt màu, cái cần là FIX MÀU" (2026-12-24, đất hồng tím do Siril, xem [[bay-siril-va-ai]]).
+- Trời lục thì khử màu của riêng trời (`bg_sat`), đừng kéo Lục/Hồng cả ảnh: đất và sương sẽ ngả hồng.
 - Màu thật giữ lại: tinh vân, dải Ngân Hà, sao, ánh đèn.
 - Đo đất thì so đúng điểm ảnh: bước tách có cắt viền stack (đọc dòng "cắt viền" trong nhật ký), lệch vài chục hàng là ra số sai.

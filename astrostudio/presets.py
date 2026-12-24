@@ -143,6 +143,7 @@ def template(kind, **kw):
             sp['land_mean'] = True               # a plain mean of them: drifting cloud stays smooth
             sp['guess_land'] = False             # the user paints the land, the app does not look for it
             sp['as_shot'] = True                 # the light of the frames kept: black level off, 1 = a burnt pixel
+            sp['below_black'] = True             # and its darkest land: noise below 0 is not cut off when the dark is taken off
             # no edge depth: the land hidden for the star alignment and lit cloud fool it; the land stack fills the land
             tail = _mw_tail(str(kw['lights'][0]), not sp.get('flats'))
             return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE, edge_depth=False, dark_land=True)}] + tail

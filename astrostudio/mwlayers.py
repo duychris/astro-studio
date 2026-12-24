@@ -423,6 +423,9 @@ def _maps(c, p):
         add = c['C'] * ((0. if kb is None else kb if Cb is c['C'] else np.minimum(kb, 0)) * c['band'] + (0. if kg is None else kg) * bg)[..., None].astype(np.float32)
         if kb is not None and Cb is not c['C']:
             add = add + _band_colour(Cb * np.maximum(kb, 0)[..., None], D, D * s0, p) * c['band'][..., None]
+    if kg is not None and c['model'] and np.min(kg) < 0:    # the light in front of the band is the same sky: grey beside it and
+        v = (front - front.mean(2, keepdims=True)) * np.minimum(D, 1)[..., None]            # green over it is no grey sky
+        add = add + (v * (np.minimum(kg, 0) * c['band'])[..., None]).astype(np.float32)
     if p['ha_gain'] or p['ha_hue']:
         d = c['ha'][..., None] * (components.gain(p['ha_gain'], 6.) * components.ha_colour(p['ha_hue']) - components.H_ALPHA)
         add = d if add is None else add + d

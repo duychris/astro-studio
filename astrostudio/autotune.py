@@ -39,7 +39,7 @@ GREY = .02                              # a cast smaller than this is not seen: 
 GROUPS = {
     'finish': {'light': ('exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks'), 'colour': ('temp', 'tint_gm'),
                'sky': ('bg_dark', 'cool', 'bg_smooth')},
-    'mw_layers': {'whole': ('exposure', 'contrast', 'highlights', 'blacks', 'temp', 'tint_gm'), 'sky': ('sky_ev', 'cool', 'bg_smooth'),
+    'mw_layers': {'whole': ('exposure', 'contrast', 'highlights', 'blacks', 'temp', 'tint_gm', 'bg_sat'), 'sky': ('sky_ev', 'cool', 'bg_smooth', 'bg_sat'),
                   'land': ('ground_ev', 'ground_highlights')},
     'trails_finish': {'balance': ('sky_temp', 'sky_tint'), 'sky': ('sky_ev',), 'land': ('ground_ev',),
                       'whole': ('exposure', 'contrast', 'highlights', 'blacks', 'temp', 'tint_gm')},
@@ -301,7 +301,18 @@ def _grey(m, warm, green, out, sign=1, span=.8):
         put(warm, sign * m.agreed(lambda real: _solve(lambda v: m.cast(real, **{warm: sign * v})[0], 0.0, -span, span, .003)))
 
 
-def _sky(m, stage, keys, lv, out):
+def _grey_sky(m, out):
+    """With land in the picture the colour of the air is taken off the sky alone: balancing the whole picture against a green sky
+    turned the hills pink (the owner, 2026-12-24: "Sao tiền cảnh bị hồng tím thế kia?")"""
+    def cast(v):
+        x = m.shot(bg_sat=-v)[m.probe.sky]
+        r, g, b = (float(c) for c in np.median(x, 0))
+        return max(abs(r - b), abs(g - (r + b) / 2)) / max((r + g + b) / 3, 1e-4)
+    if m.seen('sky') and cast(0.) >= GREY:
+        out['bg_sat'] = m.p['bg_sat'] = round(-_solve(lambda v: -cast(v), -GREY, 0, 1, .002), 2) + 0.0
+
+
+def _sky(m, stage, keys, lv, out, alone):
     """the empty sky: into its range, grey, quiet"""
     lo, hi = lv['sky']
     k, rise = ('bg_dark', -1) if stage == 'finish' else ('sky_ev', 1)
@@ -310,7 +321,9 @@ def _sky(m, stage, keys, lv, out):
     s = m.level('sky')
     if not lo * .97 <= s <= hi * 1.03:
         out[k] = m.p[k] = round(rise * _solve(lambda v: m.level('sky', **{k: rise * v}), lo if s < lo else hi, -1, 1), 2) + 0.0
-    if 'cool' in keys:
+    if alone:
+        _grey_sky(m, out)
+    elif 'cool' in keys:
         _grey(m, 'cool', None, out, sign=-1, span=2.0)
     if 'bg_smooth' in keys and m.probe.noise is not None:
         n = m.probe.noise({**out, 'bg_smooth': 0.0})
@@ -342,14 +355,20 @@ def group(prev, stage, name, params, defaults, keys=None, cut=None):
     out = {k: float(defaults[k]) for k in keys}
     lv, kind = LEVELS[stage], PROBES[stage]
     m = _Meter(kind(prev, params, cut), {**params, **out}, kind.REGION if name in ('light', 'colour', 'whole') else {})
+    alone = 'bg_sat' in out and m.seen('land', .02)
+    if 'bg_sat' in out and not alone:                       # no land: the whole picture is balanced, that slider stays where it is
+        del out['bg_sat']
+        m.p['bg_sat'] = params.get('bg_sat', 0.0)
     if name in ('light', 'whole'):
         _light(m, keys, lv, out)
-    if name in ('colour', 'whole'):
+    if alone and name == 'whole':
+        _grey_sky(m, out)
+    elif name in ('colour', 'whole'):
         _grey(m, 'temp', 'tint_gm', out)
     if name == 'balance':
         _grey(m, 'sky_temp', 'sky_tint', out)
     if name == 'sky':
-        _sky(m, stage, keys, lv, out)
+        _sky(m, stage, keys, lv, out, alone)
     if name == 'land' and m.seen('land'):
         _land(m, keys, lv, out)
     return out

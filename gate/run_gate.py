@@ -579,6 +579,10 @@ def milkyway_region():
          'C': lane - lane.mean(2, keepdims=True), 'Ca': 0 * lane, 'ha': 0 * sky1, 'Lg': lane.mean(2), 'alone': front.mean(2)}
     d1 = R._maps(k, {**off0, 'mw_sat': 1.})[1]
     check('milky way region: a lane darker than the sky does not turn blue', np.abs(d1).max() < 1e-4 * .03, f'{np.abs(d1).max() / .03:.5f} of the sky')
+    cream = lane + np.float32([1.2, 1., .7]) * .01                              # the band's own light on top of that sky
+    k2 = {**k, 'D': cream.mean(2), 'C': cream - cream.mean(2, keepdims=True), 'Lg': cream.mean(2), 'around': front.mean(2)}
+    left = (cream + R._maps(k2, {**off0, 'bg_sat': -1.})[1])[5, 5] - .03 * tone.mean()
+    check('milky way region: a grey sky is grey in front of the band too, the band keeps its own colour', np.abs(left - np.float32([1.2, 1., .7]) * .01).max() < 4e-4, np.round(left * 100, 3).tolist())
     # a narrow bright core beside a wide pale end (the first soft mask left .24 of the core): the mask must be whole on both, fade slowly and leave the far sky alone
     shape = np.zeros_like(sky1)
     shape[:, :260], shape[160:240, 260:560] = 1, 1
@@ -770,6 +774,102 @@ def as_shot(tmp):
     for name, a, b in (('noise reduction', dn, even), ('sharpening', sh, dn)):
         k = np.array([[np.median(a[c][:, i]) / np.median(b[c][:, i]) for i in range(3)] for c in (~hill, hill)])
         check(f'as shot: {name} leaves brightness and colour alone', abs(k - 1).max() < .015, np.round(k, 3).tolist())
+
+
+def dark_land(tmp):
+    """Land as dark as the noise keeps its colour. A Nikon D4 takes its black level off itself and cuts at 0; Siril leaves a 0 out of
+    a mean, and the owner's hills came out purple (2026-12-24: "Sao tiền cảnh bị hồng tím thế kia?")"""
+    import camera_synthetic as K
+    from astropy.io import fits
+    from astrostudio import camera, colour, presets, stages, stages_camera as SC
+    rng, gains = np.random.default_rng(3), np.array([2., 1., 1.5], np.float32)
+    H, W, noise = 240, 320, 10.
+    # in sensor counts, top row first: sky, land, black land, a lamp
+    real = np.zeros((H, W, 3), np.float32) + [150, 280, 170]
+    real[120:], real[180:], real[140:150, 40:50] = [10, 20, 11], [4, 12, 5], 16000
+    y, x = np.mgrid[:H, :W]
+    fall = (1 - .9 * (((x - W / 2) / W) ** 2 + ((y - H / 2) / H) ** 2)).astype(np.float32)
+    warm = np.zeros((H, W), np.float32)
+    warm[rng.integers(0, H, 60), rng.integers(0, W, 60)] = 900
+    at = np.where(y % 2 == 0, np.where(x % 2 == 0, 0, 1), np.where(x % 2 == 0, 1, 2))                     # RGGB
+    hdr = fits.Header({'BAYERPAT': 'RGGB', 'ROWORDER': 'BOTTOM-UP', 'XBAYROFF': 0, 'YBAYROFF': 0})
+
+    def bare(light, hot=1., black=0):
+        a = np.take_along_axis(light, at[..., None], 2)[..., 0] + warm * hot + black + rng.normal(0, noise, (H, W))
+        return np.clip(np.rint(a), 0, 16383).astype(np.uint16)[::-1]
+
+    class Siril(K.FakeSiril):
+        """leaves zeros out of a mean and cuts at 0, as the real one does"""
+        exe = ''
+
+        def run(self, workdir, commands, **kw):
+            d = Path(workdir)
+
+            def full(a):
+                a, o = a[::-1].astype(np.float32), []
+                for c in range(3):
+                    m = (at == c).astype(np.float32)
+                    k = np.ones((3, 3), np.float32)
+                    o.append(np.where(m > 0, a, cv2.filter2D(a * m, -1, k) / np.maximum(cv2.filter2D(m, -1, k), 1))[::-1])
+                return np.stack(o)
+            for c in commands:
+                t = c.split()
+                if t[0] == 'convert':
+                    for f in d.glob('raw_*.nef'):
+                        fits.writeto(d / f'light_{f.stem[4:]}.fits', np.load(f), hdr, overwrite=True)
+                elif t[0] == 'calibrate_single':
+                    fits.writeto(d / f'rgb_{t[1]}', full(fits.getdata(d / t[1])).astype(np.float32), overwrite=True)
+                elif t[0] == 'calibrate':
+                    m = [fits.getdata(d / x.split('=')[1]) * 65535 for x in t if x.startswith('-dark=')]
+                    for f in sorted(d.glob(f'{t[1]}_*.fits')):
+                        a = fits.getdata(f).astype(np.float32)
+                        a = np.clip(np.rint(a - m[0]) if m else a, 0, 65535)
+                        fits.writeto(d / f'pp_{f.name}', full(a).astype(np.uint16) if '-debayer' in t else a.astype(np.uint16), hdr, overwrite=True)
+                elif t[0] == 'stack':
+                    a = np.stack([fits.getdata(f).astype(np.float32) for f in sorted(d.glob(f'{t[1]}_*.fits'))])
+                    n = (a > 0).sum(0)
+                    fits.writeto(d / (c.split('-out=')[1] + '.fits'), (a.sum(0) / np.maximum(n, 1) / 65535).astype(np.float32), overwrite=True)
+                else:
+                    super().run(d, [c], **kw)
+    keep = camera.raw_black, camera.white_level, colour.maker, camera.read_exif
+    camera.white_level, colour.maker = lambda *_: 16383., lambda *_: (gains, np.eye(3, dtype=np.float32))
+    camera.read_exif = lambda *_: {'camera': 'x'}
+    ask = {s['stage']: s['params'] for s in presets.template('camera', preset='milkyway', lights=['a.nef'])}['stack_camera']
+    check('dark land: a new Milky Way project asks for it', ask.get('below_black') is True)
+    ask = {k: v for k, v in ask.items() if k in ('land', 'land_mean', 'guess_land', 'as_shot', 'below_black')}
+    try:
+        for name, black, flats in (('a camera that cuts its black off', 0, False), ('a black level of 600', 600, False), ('with flats', 0, True)):
+            camera.raw_black = lambda *_, b=black: b
+            d = tmp / f'dark{black}{flats}'
+            sets = {'lights': [bare(real * (fall[..., None] if flats else 1), .9, black) for _ in range(24)],
+                    'darks': [bare(real * 0, 1., black) for _ in range(24)],
+                    'flats': [bare(np.zeros_like(real) + fall[..., None] * [3000, 6000, 4000], 0., black) for _ in range(4)] if flats else []}
+            p = dict(ask)
+            for k, v in sets.items():
+                (d / k).mkdir(parents=True)
+                for i, a in enumerate(v):
+                    with open(d / k / f'f{i:02d}.nef', 'wb') as fh:
+                        np.save(fh, a)
+                if v:
+                    p[k] = [str(f) for f in sorted((d / k).glob('*.nef'))]
+            (d / 'w').mkdir()
+            r = SC.st_stack_camera(stages.Context(root=d / 'w', work=d / 'w', tools={}, siril=Siril(), log=lambda *_: None), p, {})
+            level = SC._shot_light([Path(p['lights'][0])], 'x', '', lambda *_: None)[1]
+            for part, f in (('land', r['land_stack']), ('sky', r['stacks'][0])):
+                if flats and part == 'sky':                      # Siril's own way with flats is as it was
+                    continue
+                a = np.flipud(fits.getdata(f).transpose(1, 2, 0)) * level
+                for where, box, least in (('land', np.s_[155:175, 80:300], 1.), ('black land', np.s_[190:235, 20:300], 1.2)):
+                    got, want = np.median(a[box].reshape(-1, 3), 0) if part == 'land' else a[box].reshape(-1, 3).mean(0), real[box][0, 0]
+                    check(f'dark land, {name}: {where} of the {part} stack has its own colour', abs(got - want).max() < least,
+                          f'{np.round(got, 1).tolist()} for {want.tolist()}')
+                if part == 'land':
+                    dots = a[185:235, 10:310]
+                    check(f'dark land, {name}: no hot points left, the lamp is as bright as it was',
+                          dots.max() < 30 and abs(a[143:147, 43:47, 1].mean() / (level / gains[1]) - 1) < .02, f'{dots.max():.0f}, {a[143:147, 43:47].mean((0, 1))}')
+                    check(f'dark land, {name}: the app stacks the land itself', bool(fits.getheader(f).get('OWNLAND')))
+    finally:
+        camera.raw_black, camera.white_level, colour.maker, camera.read_exif = keep
 
 
 def light_of_the_frames(tmp):
@@ -1277,6 +1377,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         as_shot_more(Path(d))
         light_of_the_frames(Path(d))
+        dark_land(Path(d))
     if not (DATA / 'approved').exists():
         print('SKIP  image checks: gate/data/ is not on this computer')
     else:
