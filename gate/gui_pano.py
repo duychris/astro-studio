@@ -13,6 +13,8 @@ from PyQt6.QtCore import QEventLoop, QSettings
 from PyQt6.QtWidgets import QApplication
 from astrostudio.gui import theme
 from astrostudio.gui.app import MainWindow
+from astrostudio import panophotos
+panophotos.sharpness = lambda *_, **__: {}         # it would be kept in the project, which is only read
 
 what, src, out = sys.argv[1], sys.argv[2], Path(sys.argv[3])
 out.mkdir(parents=True, exist_ok=True)

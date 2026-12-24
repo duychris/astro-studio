@@ -8,7 +8,13 @@
   số điểm ảnh sẽ xuất. Mở lại vẫn kéo rộng ra được. Bốn thanh cắt theo phần trăm chỉ còn hiện ở dự án cũ đã dùng chúng.
 - **Đường cong** ở trang Hoàn thiện, có histogram phía sau, cho cả ba kênh hoặc từng kênh. Ngân Hà, pano, vệt sao, timelapse có thêm đường riêng cho trời và cho đất. Để thẳng thì ảnh không đổi một bit.
 - **Chấm điểm trung tính:** bấm vào chỗ đáng ra phải xám, app đặt hai thanh Nhiệt độ màu và Cân lục – hồng.
-- **Pano, ô "Cân màu giữa các tấm"** (mặc định tắt): trời đổi sáng trong lúc chụp làm pano loang màu, thấy vệt ghép; tích ô này rồi Dựng ảnh thì hết. Màu chung của cả pano giữ nguyên.
+- **Pano, ô "Cân màu giữa các tấm"** (mặc định tắt): trời đổi sáng trong lúc chụp làm pano loang màu, thấy vệt ghép; tích ô này thì hết, thấy ngay trên ảnh xem trước. Màu chung của cả pano giữ nguyên.
+- **Pano, phóng tới 100 % ngay lúc canh khung:** app vẽ từ chính các ảnh gốc, không phải bản xem nhanh nữa. Nút 100 % cho một điểm ảnh của pano bằng một điểm ảnh màn hình.
+- **Pano, cân theo chân trời** (nút "Cân theo chân trời…" hoặc phím G): bấm vài điểm dọc chân trời, pano tự thẳng lại.
+- **Pano, bấm một chỗ để biết nó thuộc tấm nào**, chuyển qua lại giữa các tấm cùng chụp chỗ đó, mở riêng tấm đó ra xem, hoặc bỏ hẳn tấm đó.
+- **Pano, tô Bỏ (đỏ) và Giữ (xanh) trên từng tấm:** xoá máy bay, đèn xe, người đi qua, hoặc chọn tấm đẹp hơn ở chỗ chồng nhau. Không làm thủng ảnh: chỗ không còn tấm nào khác thì vẫn lấy tấm cũ.
+- **Pano, báo tấm bị mềm hoặc rung:** bảng khung có thêm cột Cỡ sao, tấm nào sao to hơn hẳn thì ghi tên ra. App không tự bỏ tấm nào.
+- **Pano, xuất lớp cho Photoshop** ở trang Xuất ảnh (mặc định tắt): trời và tiền cảnh thành hai ảnh, từng tấm thành một lớp đã uốn đúng chỗ, chỗ trống trong suốt. Mọi tệp cùng cỡ, chồng khít lên nhau.
 - **File xuất ghi rõ là màu sRGB** (TIF, JPG, ảnh web, khung JPG của timelapse), để Photoshop và Lightroom hiện đúng màu như trong app. Điểm ảnh không đổi.
 - **Soi loang** (nút cạnh Báo cháy, phím L): phóng đại chênh lệch màu để tìm chỗ loang, vệt ghép, góc ám màu. Chỉ để nhìn.
 - Ảnh phong cảnh có thêm thanh Vùng tối và Vùng trắng. Các thanh nhiệt độ màu và lục – hồng có vạch chuyển màu như các app chỉnh ảnh khác.

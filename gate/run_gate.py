@@ -227,6 +227,13 @@ def rules():
     check('pano: a square pit in the skyline is closed, valleys and steps stay', e[0] < 0.25 and e[1] == 0 and e[2] == 0, str(e))
     d, dm, n = pano_synthetic.same_as_before()
     check('pano view: the plain projection gives what the older step gave', d < 0.002 and dm < 1e-3 and n > 0.5, f'{d:.5f} {dm:.5f} {n:.2f}')
+    for k, e in pano_synthetic.chosen().items():
+        check(f'pano, photos chosen by hand: {k}', e < (.005 if 'quick' in k else .5 if 'keep' in k or 'itself' in k else 1e-3), f'{e:.4f}')
+    off, turned = pano_synthetic.levelled()
+    check('pano: points clicked along the horizon make it level', off < .2, f'{off:.3f} deg, view turned {turned:.1f}')
+    with tempfile.TemporaryDirectory() as d:
+        same, seen, plain = pano_synthetic.layer_file(d)
+    check('pano: a layer for Photoshop reads back the same', same and seen and plain, f'{same} {seen} {plain}')
     import lens_synthetic
     fit, n, bent, flat, hit, marked = lens_synthetic.follow()
     check('lens: stars followed to the edges of a very wide frame', fit == n and bent < .35 and bent < .5 * flat,

@@ -114,6 +114,21 @@ class ExportPageMixin:
             cb.setToolTip(tip)
             cb.toggled.connect(lambda _: self._export_opts_changed())
             sv.addWidget(cb)
+        self.e_layer_box = QWidget()                     # panoramas only: what it was joined from
+        lv = QVBoxLayout(self.e_layer_box)
+        lv.setContentsMargins(0, 6, 0, 0)
+        lv.setSpacing(10)
+        lv.addWidget(label(tr('Lớp cho Photoshop'), 'headline'))
+        self.e_layers = {}
+        for k, text, tip in (('parts', tr('Trời và tiền cảnh thành hai ảnh riêng'), tr('Hai tệp TIF nằm khít lên ảnh chính. Trời ghép theo sao, tiền cảnh ghép theo mặt đất.')),
+                             ('photos', tr('Từng tấm thành lớp'), tr('Mỗi tấm gốc một tệp TIF, đã uốn vào đúng chỗ trong pano, phần còn lại trong suốt.')),
+                             ('clear', tr('Chỗ trống trong suốt'), tr('Góc không có ảnh thành trong suốt thay vì đen, ở tệp TIF 16-bit và hai ảnh riêng.'))):
+            cb = self.e_layers[k] = QCheckBox(text)
+            cb.setToolTip(tip)
+            cb.toggled.connect(lambda _: self._export_opts_changed())
+            lv.addWidget(cb)
+        lv.addWidget(label(tr('Các lớp giữ màu máy chụp, chưa có chỉnh sửa ở trang Hoàn thiện.'), 'caption', wrap=True))
+        sv.addWidget(self.e_layer_box)
         v.addWidget(self.e_still_box)
 
         # --- timelapse video options
@@ -259,6 +274,7 @@ class ExportPageMixin:
     def _export_opts_changed(self):
         self.e_q.setEnabled(self.e_fmts['jpg'].isChecked())
         self.e_web_size.setEnabled(self.e_fmts['web'].isChecked())
+        self.e_layers['clear'].setEnabled(self.e_fmts['tif'].isChecked() or self.e_layers['parts'].isChecked())
         self._update_export_estimate()
         self._show_next()
 
@@ -314,7 +330,34 @@ class ExportPageMixin:
                 else:
                     wpx = min(px, ws * ws * 0.67)
             total += wpx * _jpg_bpp(92)
-        self.e_est.setText(tr('Ước tính: khoảng {p0} ({n} tệp)').format(p0=_est_fmt_size(total), n=len(fmts)))
+        n, more = len(fmts), self._export_layers()
+        if dims and ('parts' in more or 'photos' in more):
+            total += self._layer_bytes(w, h, 'parts' in more, 'photos' in more)
+            n += 2 * ('parts' in more) + ('photos' in more) * sum(bool(f.get('stars')) for f in (self._art('pano_align') or {}).get('pano_info') or [])
+        self.e_est.setText(tr('Ước tính: khoảng {p0} ({n} tệp)').format(p0=_est_fmt_size(total), n=n))
+
+    def _can_layer(self):
+        """a panorama joined in the maker's colours, the way projects are made now"""
+        return self._has('pano_align') and bool(self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {}).get('as_shot'))
+
+    def _export_layers(self):
+        if not self.proj or not self._can_layer():
+            return []
+        return [k for k, cb in self.e_layers.items() if cb.isChecked() and cb.isEnabled()]
+
+    def _layer_bytes(self, w, h, *which):
+        from ... import panophotos
+        f = Path((self._art('pano_align') or {}).get('pano', ''))
+        try:
+            return panophotos.layer_bytes(f.parent, self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {}), w, h, *which)
+        except (OSError, RuntimeError, ValueError, KeyError):
+            return 0.
+
+    @staticmethod
+    def _told(outs):
+        """the files by name, the photos of a panorama as one line"""
+        single = [Path(o) for o in outs if Path(o).parent.name.endswith('_layers')]
+        return [Path(o).name for o in outs if Path(o) not in single] + ([tr('{p0}: {p1} tấm').format(p0=single[0].parent.name, p1=len(single))] if single else [])
 
     def _fill_export(self):
         vid = self._is_video_export()
@@ -333,7 +376,7 @@ class ExportPageMixin:
         rec = self.proj.data['state'].get(self.proj.stage_id(ei), {})
         outs = (rec.get('art') or {}).get('outputs') or []
         ok = rec.get('status') == 'done'
-        self.e_files.setText('\n'.join(Path(o).name for o in outs) if ok and outs else tr('Chưa có.'))
+        self.e_files.setText('\n'.join(self._told(outs)) if ok and outs else tr('Chưa có.'))
         self.e_files.setToolTip('\n'.join(outs) if ok else '')
         self._vid_mp4 = next((o for o in outs if o.lower().endswith('.mp4') and Path(o).exists()), None) if vid and ok else None
         self.b_open_vid.setVisible(bool(self._vid_mp4))
@@ -379,6 +422,11 @@ class ExportPageMixin:
         for k, cb in self.e_fmts.items():
             cb.blockSignals(True)
             cb.setChecked(k in fmts)
+            cb.blockSignals(False)
+        self.e_layer_box.setVisible(self._can_layer())
+        for k, cb in self.e_layers.items():
+            cb.blockSignals(True)
+            cb.setChecked(k in (p.get('layers') or ()))
             cb.blockSignals(False)
         ws = p.get('web_size', None)
         idx = self.e_web_size.findData(ws)
@@ -434,6 +482,10 @@ class ExportPageMixin:
             p['formats'] = fmts
         else:
             p.pop('formats', None)
+        if self._export_layers():
+            p['layers'] = self._export_layers()
+        else:
+            p.pop('layers', None)
         ws = self.e_web_size.currentData()
         if ws is None:
             p.pop('web_size', None)

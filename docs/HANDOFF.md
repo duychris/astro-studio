@@ -11,7 +11,7 @@ Tách từ `feat/ai-cham-dat` (44923af). CHƯA gộp `main`, chưa push, chưa c
 - Không tăng `version` bước nào: mặc định ra ảnh giống từng bit, M31 và Orion lệch 0.
 - Số đo, hai pano thật, mức thường gặp / 5 % lệch nhất: 35 tấm sáng 2,0 / 11,6 % còn 1,0 / 3,1 %, đỏ–lục 1,9 / 5,5 còn 0,6 / 2,0; 72 tấm sáng 2,3 / 10,7 còn 1,0 / 4,3, lam–lục 2,0 / 7,4 còn 0,7 / 2,4. Màu chung cả pano lệch dưới 0,4 %.
 - Ảnh cỡ đầy đủ khớp bản xem trước khi có đường cong: lệch trung bình 0,002 đến 0,004 (Ngân Hà, Deep-sky, vệt sao).
-- Bản xem nhanh ở trang Kiểm tra khung KHÔNG thể hiện ô Cân màu, phải Dựng ảnh mới thấy (tooltip có ghi). Dựng lâu thêm khoảng 20 giây với 35 tấm.
+- Ô Cân màu thấy ngay trên ảnh xem trước (vẽ từ ảnh gốc). Dựng lâu thêm khoảng 20 giây với 35 tấm.
 - VERIFIED: gate đủ 441 PASS; `gui_curve`, `gui_turn`, `gui_auto`, `gui_finish`, `gui_layers`, `gui_round3`, `gui_timelapse`, `gui_trails`, `gui_pano framing` đạt.
 - VERIFIED: `gui_regions` đạt khi các màu của nền trong bản chép để ở 0. Dự án Ngan_Ha_D4 lưu sẵn chúng ở -1, lúc đó `bg_sat` không còn màu để bớt nên bài kiểm báo `nothing changed`.
 - Histogram của đường cong tính ở mỗi bước kéo: đã giảm từ khoảng 26 ms còn 9 ms mỗi hình (bản nét 87 còn 10 ms). `gui_curve` chạy lại đạt cả bốn dự án.
@@ -22,9 +22,20 @@ Tách từ `feat/ai-cham-dat` (44923af). CHƯA gộp `main`, chưa push, chưa c
   VERIFIED: `gui_turn` (35 tấm vi và en, 72 tấm vi), bốn kiểu chiếu, chân trời nghiêng, Hoàn tác, Esc; `gui_pano framing`, `gui_finish`, `gui_round3`, `gui_dot3`, `gui_dot4`; đã xem ảnh chụp cửa sổ 1440 × 900 và 1100 × 680.
   VERIFIED: gate engine đầy đủ sau khi thêm phần cắt, 441 PASS, M31 và Orion lệch 0.
   `gui_dot3`, `gui_dot4` so tệp xuất từng byte nên trượt từ lúc thêm hồ sơ màu sRGB (1e52a3a); nay so điểm ảnh, hoặc gắn hồ sơ vào bản mẫu rồi mới so. PENDING: chủ dự án chưa kéo thử.
-- Đọc kỹ Astro Pano lần hai (2026-12-24), những thứ app mình chưa có, xếp theo mức nên làm: phóng 1:1 từ ảnh gốc ngay lúc canh khung (mình chỉ có bản xem 1200 px);
-  bấm vài điểm trên chân trời để cân thẳng; bấm vào một chỗ trên pano để biết tấm nào, xem ảnh gốc của tấm đó; cảnh báo tấm mềm, sương; xuất từng tấm thành lớp riêng, nền trong suốt.
-- Có thể làm tiếp nếu chủ dự án muốn: tô Giữ / Bỏ trên từng tấm pano (xoá máy bay, đèn xe). Bộ ảnh Hα / OIII chụp riêng: chỉ khi có nhu cầu.
+- **Sáu việc học tiếp từ Astro Pano** (chủ dự án: "6 mục trên đều ok… rồi làm 6 mục đi 1 lượt đi", 2026-12-24): phóng 100 % từ ảnh gốc, cân theo chân trời (G), bấm để biết tấm nào,
+  tô Giữ / Bỏ và bỏ tấm, báo tấm mềm, xuất lớp cho Photoshop. Nghiên cứu màu hai app: [nghien-cuu/mau-pano-hai-app.md](nghien-cuu/mau-pano-hai-app.md), kết luận giữ nguyên cách cân màu.
+  - Engine: `pano.render_view` (`marks`, `skip`, `parts`, `lean`), `panophotos.py`, `panoview.level` và `ray`, `st_export` (`layers`). Giao diện: `gui/pages/photos.py`, `ImageViewer` (`line`, `spot`, `ink`, `detail`), trang Xuất ảnh.
+  - Tham số mới vắng mặt thì `pano_view` ra đúng từng bit như trước (so hai bản mã, hai kiểu chiếu, trên pano 35 tấm). Không tăng `version`.
+  - Vùng tô lưu thành `marks_<tấm>_<mã>.png` ở gốc dự án; xoá dự án thì đi theo dự án.
+  - Tốc độ xem 100 %: khoảng 2 đến 5 giây; bật Cân màu lần đầu với 72 tấm khoảng 30 giây, sau đó nhớ lại.
+  - VERIFIED: gate engine đầy đủ 450 PASS, M31 và Orion lệch 0. `gui_photos` 35 tấm đủ sáu phần (view, paint, skip, level, soft, export; tiếng Việt và tiếng Anh), 72 tấm phần view.
+    `gui_turn` 35 tấm en và 72 tấm vi, `pano_layers`, `gui_pano framing`, `gui_finish`, `gui_round3`, `gui_dot3`, `gui_dot4`, `gui_delete`, `gui_regions` (304 giây, màu nền trong bản chép để ở 0), `i18n_check` đạt.
+  - VERIFIED: chạy trọn một bản chép pano 35 tấm ở 12 MP, có vùng tô và một tấm bị bỏ, xuất đủ lớp: 34 tấm cùng trời và tiền cảnh, 36 tệp. Bước xuất khoảng 200 giây, cả dự án khoảng 9 phút rưỡi
+    (nhật ký ghi 10.686 giây vì máy ngủ từ 21:07 đến 23:55).
+  - Lớp giữ màu máy chụp, không theo chỉnh sửa ở trang Hoàn thiện, nên khác màu ảnh chính. Trang Xuất ảnh có ghi rõ.
+  - VERIFIED: Photoshop 2026 mở được ảnh chính, trời, tiền cảnh và một tấm: 16 bit, sRGB, cùng 4983 × 2408, chỗ trống trong suốt.
+  - PENDING: chủ dự án chưa dùng thử.
+- Có thể làm tiếp nếu chủ dự án muốn: vibrance cho Ngân Hà và pano. Bộ ảnh Hα / OIII chụp riêng: chỉ khi có nhu cầu.
 
 ## Màu ảnh Ngân Hà và video promo: ĐANG DỞ, chờ chủ dự án chọn màu (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 

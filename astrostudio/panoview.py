@@ -6,7 +6,7 @@ import re
 import cv2
 import numpy as np
 
-from .panosolve import deg, rad
+from .panosolve import deg, lens_of, pix2vec, rad
 
 # key, how far it can show from its centre
 PROJ = ('equirect', 'mercator', 'stereo', 'allsky')
@@ -45,9 +45,9 @@ class View:
             r, u, f = self.axes
             self.axes = np.array([r, -f, u])
 
-    def dirs(self, r0, r1, c0, c1, kind=np.float64):
+    def dirs(self, r0, r1, c0, c1, kind=np.float64, cut=True):
         """unit vectors in the solved horizon axes for a block of pixels, rows x cols x 3; nan where nothing is shown.
-        kind: float32 is exact enough for the small pictures and much faster"""
+        kind: float32 is exact enough for the small pictures and much faster. cut: False goes on past the edge instead of nan"""
         x = (self.x0 + (np.arange(c0, c1) + .5) * self.step)[None, :].astype(kind)
         y = (self.y1 - (np.arange(r0, r1) + .5) * self.step)[:, None].astype(kind)
         if self.proj in ('equirect', 'mercator'):
@@ -55,14 +55,16 @@ class View:
             x, lat = np.broadcast_arrays(x, lat)
             c = np.cos(lat)
             v = np.stack([c * np.sin(x), np.sin(lat), c * np.cos(x)], -1)
-            v[(np.abs(x) > np.pi + 1e-6) | (np.abs(lat) > np.pi / 2)] = np.nan
+            far = (np.abs(x) > np.pi + 1e-6) | (np.abs(lat) > np.pi / 2)
         else:
             x, y = np.broadcast_arrays(x, y)
             r = np.hypot(x, y)
             t = 2 * np.arctan(r / 2) if self.proj == 'stereo' else 2 * np.arcsin(np.minimum(r / 2, 1))
             s = np.sin(t) / np.maximum(r, 1e-12)
             v = np.stack([x * s, y * s, np.cos(t)], -1)
-            v[t > (rad(150) if self.proj == 'stereo' else rad(100))] = np.nan
+            far = t > (rad(150) if self.proj == 'stereo' else rad(100))
+        if cut:
+            v[far] = np.nan
         return v @ (self.axes @ self.turn).astype(kind)
 
     def pixels(self, d):
@@ -156,6 +158,33 @@ def steer(az, roll, pitch, to):
     return float(a), float(deg(r)), float(deg(p))
 
 
+def level(az, roll, pitch, dirs, spread=.15, lift=2., trust=12.):
+    """Straighten the scene along points the user clicked on the horizon (N x 3, solved axes): they come to lie at one height, close
+    to 0 when the points leave that open, and the look stays where it is. spread, lift, trust in degrees: how well one clicks, how far
+    a far ridge stands over the true horizon, how far off the scene may be now. Same units as steer() -> az, roll, pitch, how far off
+    the points still are (degrees)"""
+    d = np.asarray(dirs, float)
+    T = _turn(az, roll, pitch)
+    up, h = T[2], 0.
+    for _ in range(12):                                  # n = up turned a little, height h: least squares, with what is likely as further rows
+        e1 = np.cross(up, [1., 0, 0] if abs(up[0]) < .9 else [0, 1., 0])
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(up, e1)
+        off = T[2] - up
+        A = np.vstack([np.c_[d @ e1, d @ e2, -np.ones(len(d))] / rad(spread), [[0, 0, 1 / rad(lift)], [1 / rad(trust), 0, 0], [0, 1 / rad(trust), 0]]])
+        b = np.r_[-(d @ up) / rad(spread), 0, off @ e1 / rad(trust), off @ e2 / rad(trust)]
+        x, y, h = np.linalg.lstsq(A, b, rcond=None)[0]
+        up = up + x * e1 + y * e2
+        up /= np.linalg.norm(up)
+    a, ahead = az, np.array([np.cos(az), -np.sin(az), 0]) @ T
+    for _ in range(8):
+        f = np.array([np.cos(a), -np.sin(a), 0])
+        r, p = -np.arcsin(np.clip(up @ np.cross(f, [0, 0, 1.]), -1, 1)), np.arctan2(up @ f, up[2])
+        g = _turn(a, deg(r), deg(p)) @ ahead
+        a += (np.arctan2(-g[1], g[0]) - a + np.pi) % (2 * np.pi) - np.pi
+    return float(a), float(deg(r)), float(deg(p)), float(np.sqrt(np.mean(deg(np.arcsin(np.clip(d @ up, -1, 1)) - h) ** 2)))
+
+
 def grab(v, start, now):
     """'stereo': where to look so that what lay at 'start' of view v lies at 'now', both on the plane -> azimuth, altitude in radians
     of the straightened scene. The way up stays up, so close to the zenith it is as near as can be"""
@@ -170,6 +199,11 @@ def grab(v, start, now):
     return float(np.arctan2(-d[1], d[0]) - np.arctan2(-e[1], e[0])), alt
 
 
+def ray(v, x, y):
+    """the direction (solved horizon axes) at a place of the picture given as fractions; nan where nothing is shown"""
+    return View(v.proj, v.az, v.alt, v.turn, v.x0 + (x * v.W - .5) * v.step, v.y1 - (y * v.H - .5) * v.step, v.step, 1, 1).dirs(0, 1, 0, 1)[0, 0]
+
+
 def look(v):
     """azimuth and altitude (radians, straightened scene) of the middle of the picture"""
     x, y = v.middle()
@@ -179,7 +213,7 @@ def look(v):
 
 def edges(data, H, n=10):
     """align.json -> [(name, points along the edge of that photo as directions, N x 3)], solved horizon axes"""
-    from .panosolve import Frame, lens_of, pix2vec
+    from .panosolve import Frame
     out = []
     for f in data['frames']:
         if not f.get('sol'):

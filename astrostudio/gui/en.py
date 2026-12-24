@@ -459,7 +459,6 @@ WINDOW = {
     'không rõ': 'unknown',
     'Chưa ghép pano. Bấm "Chạy tất cả" trước.': 'The panorama is not stitched yet. Click "Run all" first.',
     'Chưa có ảnh pano': 'No panorama yet',
-    'Sai số tính bằng phút cung, càng nhỏ càng khớp.': 'The error is in arcminutes; smaller is better.',
     ' Không định vị được nên bỏ: {p0}.': ' Could not be located and was left out: {p0}.',
     'Tệp trung gian không còn. Bấm "Chạy tất cả" để tạo lại.':
         'Intermediate files are gone. Click "Run all" to create them again.',
@@ -1427,8 +1426,6 @@ WINDOW = {
         'Draws the edge of every photo and the last digits of its file name. Click a row in the table below to highlight that photo',
     'Góc nhìn':
         'View',
-    'Kéo ngay trên ảnh để xoay. Giữ Shift hoặc nút phải để nghiêng. Lăn chuột để phóng.':
-        'Drag on the picture to turn. Hold Shift or the right button to tilt. Scroll to zoom.',
     'Bỏ mọi mức nghiêng và cong đã chỉnh tay':
         'Remove the tilt and bend set by hand',
     'Nhìn lại vào giữa phần đã chụp':
@@ -1463,12 +1460,93 @@ WINDOW = {
         'Exaggerates colour differences to find patches, seams and tinted corners (L key). Grey means the usual colour of the picture. The exported picture is not affected.',
     'Cân màu giữa các tấm':
         'Match colour between photos',
-    'Bật khi pano loang màu hoặc thấy vệt ghép, vì trời đổi sáng trong lúc chụp. Màu chung của cả pano giữ nguyên. Thấy kết quả sau khi bấm Dựng ảnh.':
-        'Turn on when the panorama has colour patches or visible seams because the sky changed while you were shooting. The overall colour stays the same. You see the result after building the picture.',
+    'Cân theo chân trời': 'Level along the horizon',
+    'Cân theo chân trời…': 'Level along the horizon…',
+    'Bấm vài điểm dọc chân trời trên ảnh, pano tự thẳng lại. Phím G':
+        'Click a few points along the horizon in the picture and the panorama levels itself. Key G',
+    'Lớp cho Photoshop': 'Layers for Photoshop',
+    'Trời và tiền cảnh thành hai ảnh riêng': 'Sky and foreground as two pictures',
+    'Hai tệp TIF nằm khít lên ảnh chính. Trời ghép theo sao, tiền cảnh ghép theo mặt đất.':
+        'Two TIF files that lie exactly on the main picture. The sky is joined by the stars, the foreground by the ground.',
+    'Từng tấm thành lớp': 'Every photo as a layer',
+    'Mỗi tấm gốc một tệp TIF, đã uốn vào đúng chỗ trong pano, phần còn lại trong suốt.':
+        'One TIF file for each photo, already bent into its place in the panorama, the rest transparent.',
+    'Chỗ trống trong suốt': 'Transparent empty areas',
+    'Góc không có ảnh thành trong suốt thay vì đen, ở tệp TIF 16-bit và hai ảnh riêng.':
+        'Corners without a picture become transparent instead of black, in the 16-bit TIF and the two separate pictures.',
+    'Các lớp giữ màu máy chụp, chưa có chỉnh sửa ở trang Hoàn thiện.':
+        "The layers keep the camera's colors, without the edits of the Finish page.",
+    '{p0}: {p1} tấm': '{p0}: {p1} photos',
+    'Bật khi pano loang màu hoặc thấy vệt ghép, vì trời đổi sáng trong lúc chụp. Màu chung của cả pano giữ nguyên.':
+        'Turn on when the panorama has colour patches or visible seams because the sky changed while you were shooting. The overall colour stays the same.',
+    'Kéo ngay trên ảnh để xoay. Giữ Shift hoặc nút phải để nghiêng. Lăn chuột để phóng. Bấm một chỗ để biết nó thuộc tấm nào.':
+        'Drag on the picture to turn. Hold Shift or the right button to tilt. Scroll to zoom. Click a place to see which photo it comes from.',
+    'Cỡ sao': 'Star size',
+    'Sai số tính bằng phút cung, càng nhỏ càng khớp. Cỡ sao tính bằng điểm ảnh của ảnh gốc, càng nhỏ càng nét.':
+        'The error is in arcminutes; smaller is better. Star size is in pixels of the original photo; smaller is sharper.',
+    ' Các điểm bấm trên chân trời lệch nhau {p0:.1f}°.':
+        ' The points clicked on the horizon are {p0:.1f}° apart in height.',
+    'Tấm trước ở chỗ này': 'Previous photo at this place',
+    'Tấm sau ở chỗ này': 'Next photo at this place',
+    'Mở tấm này': 'Open photo',
+    'Xem riêng tấm này, tô phần muốn giữ hoặc bỏ': 'See this photo alone and paint what to keep or drop',
+    'Bỏ tấm này': 'Leave out',
+    'Không dùng tấm này, trừ chỗ không còn tấm nào khác. Bấm lại để dùng.':
+        'Do not use this photo, except where there is no other. Click again to use it.',
+    'Cỡ cọ. Phím [ và ] cũng đổi cỡ cọ': 'Brush size. The keys [ and ] change it too',
+    'Xong': 'Done',
+    'Bỏ mọi điểm đã bấm': 'Remove all points',
+    'Đang vẽ từ ảnh gốc…': 'Drawing from the original photos…',
+    'Bỏ': 'Drop',
+    'Giữ': 'Keep',
+    'Tô đỏ: chỗ này lấy từ tấm khác. Dùng cho máy bay, đèn xe, người đi qua':
+        'Paints red: other photos are used here. For planes, headlights, people walking by',
+    'Tô xanh: chỗ này chỉ lấy từ tấm này': 'Paints blue: only this photo is used here',
+    'Xoá nét đã tô': 'Erases what was painted',
+    'đã tô': 'painted',
+    'Dùng lại': 'Use again',
+    'Bấm vài điểm dọc chân trời, càng cách xa nhau càng chuẩn. Bấm lại điểm cũ để bỏ.':
+        'Click a few points along the horizon, the farther apart the better. Click a point again to remove it.',
+    '{p0}: màu máy chụp, chưa chỉnh. Giữ chuột phải để kéo ảnh.':
+        "{p0}: the camera's colors, not edited. Hold the right button to move the photo.",
+    'Các điểm này không nằm trên một chân trời. Chưa đổi gì.':
+        'These points do not lie on one horizon. Nothing was changed.',
+    'tấm {p0} trong {p1} tấm ở chỗ này': 'photo {p0} of {p1} at this place',
+    'sao to gấp {p0:.1f} lần tấm khác': 'stars {p0:.1f}× as large as in other photos',
+    'Đã có {p0} điểm. Cần ít nhất 2.': '{p0} point set. At least 2 are needed.',
+    'Đã có {p0} điểm. Bấm Áp dụng để cân.': '{p0} points set. Click Apply to level.',
+    'mềm': 'soft',
+    'Tấm bị mềm hoặc rung, sao to hơn hẳn: {p0}. Bấm vào dòng đó để mở xem hoặc bỏ.':
+        'Soft or shaken photos, with much larger stars: {p0}. Click that row to open it or leave it out.',
 }
 
 
 ENGINE = {
+    '   thêm {p0} tệp lớp cho Photoshop': '   {p0} more files, layers for Photoshop',
+    '   độ nét các tấm đều nhau, sao rộng khoảng {p0:.1f} điểm ảnh':
+        '   the photos are equally sharp, stars about {p0:.1f} pixels wide',
+    '   ! {p0} tấm bị mềm, sao to hơn các tấm khác: ': '   ! {p0} soft photos, stars larger than in the others: ',
+    '{p0} ({p1:.1f} lần)': '{p0} ({p1:.1f}×)',
+    'dự án này ghép bằng cách cũ, không xuất được từng lớp':
+        'this project was joined the old way, its layers cannot be exported',
+    'không còn các tấm đã căn. Mở trang Chạy, chạy lại từ bước căn pano rồi xuất':
+        'the aligned photos are gone. Open the Run page, run again from the alignment step, then export',
+    'ổ đĩa còn {p0:.0f} GB, các lớp cần khoảng {p1:.0f} GB. Dọn bớt, chọn thư mục khác hoặc giảm cỡ ảnh pano':
+        '{p0:.0f} GB left on the disk, the layers need about {p1:.0f} GB. Free some space, choose another folder or make the panorama smaller',
+    'không đọc được vùng Giữ / Bỏ đã tô trên {p0}: thiếu tệp {p1}':
+        'the Keep / Drop marks painted on {p0} could not be read: file {p1} is missing',
+    '{p0} lớn hơn 4 GB, tệp TIF không chứa nổi. Giảm cỡ ảnh pano':
+        '{p0} is larger than 4 GB, more than a TIF file can hold. Make the panorama smaller',
+    'xuất trời và tiền cảnh': 'exporting sky and foreground',
+    'xuất từng tấm {p0}/{p1}': 'exporting single photos {p0}/{p1}',
+    'chỉ dự án pano mới xuất được từng lớp': 'only panorama projects can export layers',
+    'không còn ảnh pano đã dựng. Mở trang Kiểm tra khung, bấm Dựng ảnh rồi xuất':
+        'the built panorama is gone. Open the Check frames page, click Build image, then export',
+    '   {p0} ảnh đã xong, giờ xuất các lớp cho Photoshop': '   {p0} pictures done, now the layers for Photoshop',
+    'khung pano đã đổi so với ảnh hoàn thiện. Chạy lại rồi xuất':
+        'the panorama frame changed after the picture was finished. Run again, then export',
+    '   vùng Giữ / Bỏ trên {p0} tấm, bỏ hẳn {p1} tấm': '   Keep / Drop marks on {p0} photos, {p1} photos left out',
+    '   ! không đo được độ nét các tấm: {p0}': '   ! the sharpness of the photos could not be measured: {p0}',
     'cân màu giữa các tấm': 'matching colour between photos',
     '   cân màu giữa các tấm: chỗ hai tấm chồng nhau lệch {p0} %, sau khi cân còn {p1} %':
         '   colour between photos: where two overlap they differ by {p0} %, after matching {p1} %',

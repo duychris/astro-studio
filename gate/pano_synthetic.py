@@ -279,6 +279,75 @@ def same_as_before(n=5):
     return float(np.abs(a[0] - b[0])[both].max() / base.max()), float(np.abs(a[1] - b[1])[both].max()), float(both.mean())
 
 
+def chosen():
+    """keep, drop and photos left out, on five overlapping photos that are each one plain colour; and the quick way of drawing
+    -> {what: worst error, or how much is wrong}"""
+    h, w = 400, 600
+    frames, tone = [], {}
+    for i in range(5):
+        a, z = rad(20), rad(60 + 30 * i)
+        fwd, up = np.array([np.cos(a) * np.cos(z), -np.cos(a) * np.sin(z), np.sin(a)]), np.array(
+            [-np.sin(a) * np.cos(z), np.sin(a) * np.sin(z), np.cos(a)])
+        f = Frame(str(i), 0.0, None, w, h)
+        f.sol = {'R': np.stack([np.cross(fwd, up), up, fwd], 1).tolist(), 'f': 420.0, 'k1': 0.0, 'k2': 0.0, 'parity': 1}
+        f.exp = 20.0
+        frames.append(f)
+        tone[f.name] = np.full((h, w, 3), 100.0 * (i + 1), np.float32)
+    H, coef = np.eye(3), np.zeros(3)
+    cg = panosolve.make_grid(frames, H, 0.0, rad(.2))
+    lay = pano.Layout(cg, np.full(cg.W, int(75 / .2)), np.zeros((cg.H, cg.W), np.float32), np.ones(cg.W, np.float32), [])
+    v = panoview.View('equirect', 0.0, 0.0, np.eye(3), rad(60), rad(35), rad(.1), 1800, 250)
+    draw = lambda **k: pano.render_view(frames, H, 0.0, lay, coef, v, lambda f: tone[f.name], gap=0, **k)  # noqa: E731
+    plain, _, cov = draw()
+    full, none = np.ones((h, w), np.float32), np.zeros((h, w), np.float32)
+    drop, keep = {'2': np.dstack([full, none])}, {'2': np.dstack([none, full])}
+    mine = draw(skip=['0', '1', '3', '4'])                       # only '2' where it reaches, the others round it
+    out, alone, keeps = draw(marks=drop), draw(skip=['2']), draw(marks=keep)
+    inner = cv2.erode((np.abs(mine[0][..., 0] - 300) < .5).astype(np.uint8), np.ones((25, 25), np.uint8)) > 0
+    others = np.abs(plain[..., 0] - 300) > 1                     # somebody else is there too
+    parts = {}
+    draw(parts=parts)
+    sky, al = parts['sky']
+    return {'keep: only that photo': float(np.abs(keeps[0][..., 0] - 300)[inner].max()),
+            'drop: nothing of it where others are': float(np.abs(out[0] - alone[0])[others & inner].max()),
+            'left out: no hole where it was alone': float((cov & ~alone[2]).mean()),
+            'drop: no hole either': float((cov & ~out[2]).mean()),
+            'nothing chosen: nothing changes': float(np.abs(draw(marks={}, skip=())[0] - plain).max()),
+            'the quick way draws the same': float(np.percentile(np.abs(draw(lean=True)[0] - plain)[cov], 99.9)) / 500,
+            'the sky by itself': float(np.abs(sky - plain)[(al > .999) & (v.y1 - np.arange(v.H) * v.step > rad(18))[:, None]].max())}
+
+
+def levelled():
+    """points on a horizon that lies crooked -> degrees they are off afterwards, and how far the view turned away"""
+    rng, worst, turned = np.random.default_rng(2), 0., 0.
+    for roll, pitch, n in ((7, -4, 9), (-12, 9, 4), (3, 0, 2)):
+        T = panoview._turn(1.0, roll, pitch)                      # the horizon the user sees lies level in this one
+        z = np.linspace(-.9, .9, n) + rng.normal(0, .05, n)
+        pts = np.stack([np.cos(z), -np.sin(z), np.zeros(n)], -1) @ T
+        az, r, p, off = panoview.level(1.0, 0.0, 0.0, pts)
+        U = panoview._turn(az, r, p)
+        worst = max(worst, float(np.degrees(np.abs(np.arcsin(np.clip(pts @ U[2], -1, 1)) - np.arcsin(np.clip(pts @ U[2], -1, 1)).mean()).max())))
+        turned = max(turned, abs(float(np.degrees((az - 1.0 + np.pi) % (2 * np.pi) - np.pi))))
+    return worst, turned
+
+
+def layer_file(tmp):
+    """a 16-bit picture with a see-through part, written and read back -> same, and as other programs see it"""
+    from PIL import Image
+
+    from astrostudio import panophotos
+    rng = np.random.default_rng(6)
+    a = rng.integers(0, 65536, (301, 407, 4), dtype=np.uint16)
+    f = Path(tmp) / 'layer.tif'
+    panophotos.write_layer(f, 407, 301, lambda y0, y1: a[y0:y1])
+    b = cv2.imdecode(np.fromfile(str(f), np.uint8), cv2.IMREAD_UNCHANGED)
+    with Image.open(f) as im:
+        info = im.mode, im.size, len(im.info.get('icc_profile') or b'') > 100
+    panophotos.write_layer(f, 407, 301, lambda y0, y1: a[y0:y1, :, :3], alpha=False)
+    c = cv2.imdecode(np.fromfile(str(f), np.uint8), cv2.IMREAD_UNCHANGED)
+    return bool((b[..., [2, 1, 0, 3]] == a).all()), info == ('RGBA', (407, 301), True), bool((c[..., ::-1] == a[..., :3]).all())
+
+
 def scene(w=1600, seed=1):
     """Linear night landscape and its sky mask: town glow on one side, a bright band, a dark ridge, and mist that is
     as bright as the sky behind it, through which the mask makes a jump."""

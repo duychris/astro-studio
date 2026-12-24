@@ -371,6 +371,8 @@ class RunPageMixin:
             self.rail.select(2)
             return self.say(tr('Đã tích "Giữ tiền cảnh" nhưng chưa tô xong vùng đất. Tô lên ảnh, hoặc bỏ tích, rồi bấm lại.'), error=True)
         self._commit_finish()
+        self._leave_photos()
+        self._close_photos()                           # the run may write those files anew
         args = ['-s', '-u', '-m', 'astrostudio', 'run', str(self.proj.root)]
         if start is not None and force_from:
             # drop this stage and every stage after it, and clear reusable stack files of this stage

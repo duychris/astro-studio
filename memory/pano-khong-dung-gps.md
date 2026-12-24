@@ -48,5 +48,11 @@ Cân màu giữa các tấm (`pano.match_colours`, tham số `match`, mặc đ�
 - Một hệ số chung cho mỗi tấm là không đủ: hai pano thật lệch tới 11 % sáng, 5 đến 7 % màu ở chỗ chồng nhau. Hệ số và độ dốc riêng từng kênh thì còn 3 đến 4 % và 2 %.
 - Chỉ nhân, không trừ nền (app kia trừ): trừ thì đất tối bị mất chi tiết. Phần thay đổi chậm trên cả vùng trời (`_broad`) phải gỡ ra, nếu không màu cả pano trôi dần. Đèn cháy dùng một hệ số chung ba kênh, nếu không đèn có màu.
 - Mã của app kia không ghi giấy phép: chỉ học cách làm, không chép.
+- Đã đo lại kỹ (`docs/nghien-cuu/mau-pano-hai-app.md`): nhân và cộng như app kia không hơn chỉ nhân, độ dốc cong chỉ bớt thêm 0,1 điểm. Đừng thử lại.
+
+Vùng Giữ / Bỏ và lớp Photoshop (2026-12-24):
+- Bỏ một tấm hay tô Bỏ không bao giờ được làm thủng ảnh: tấm đó vẫn lấp chỗ không còn tấm nào khác (`pano.FAINT`).
+- Lớp xuất phải vẽ từ ảnh cỡ đầy đủ như bản dựng (`fine=True`); vẽ từ ảnh thu nhỏ thì sao không trùng ảnh chính khi pano nhỏ.
+- Độ nét chỉ báo, không tự bớt trọng số tấm mềm.
 
 Luồng chính vẫn là máy ảnh, xem [[camera-first]]. Gu màu trời ở [[gu-anh-cua-chu-du-an]].

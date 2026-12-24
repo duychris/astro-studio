@@ -1409,6 +1409,8 @@ class FinishPageMixin(RetouchMixin):
     def view_actual(self):
         if self.viewer.crop is not None or self.viewer.dust is not None:       # the frame and the circles belong to the picture shown
             return self.viewer.actual_size()
+        if self.rail.current == 2 and self.viewer.unit and self._framing_shown():         # one pixel of the panorama for one on screen
+            return self.viewer.look_closer(1 / self.viewer.unit)
         if self.rail.current in (5, 6) and self.proj:
             d = self._stage_dir(self._finish_stage())
             img, when = None, tr('lần xuất gần nhất')

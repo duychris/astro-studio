@@ -131,7 +131,7 @@ class FramingPageMixin:
         self.w_hint = label('', 'caption', wrap=True)
         v.addWidget(self.w_hint)
         v.addWidget(label(tr('Góc nhìn'), 'headline'))
-        v.addWidget(label(tr('Kéo ngay trên ảnh để xoay. Giữ Shift hoặc nút phải để nghiêng. Lăn chuột để phóng.'), 'caption', wrap=True))
+        v.addWidget(label(tr('Kéo ngay trên ảnh để xoay. Giữ Shift hoặc nút phải để nghiêng. Lăn chuột để phóng. Bấm một chỗ để biết nó thuộc tấm nào.'), 'caption', wrap=True))
         h = QHBoxLayout()
         h.setSpacing(6)
         self.w_level, self.w_mid, self.w_undo = (QPushButton(x) for x in (tr('Cân thẳng'), tr('Về giữa'), tr('Hoàn tác')))
@@ -143,6 +143,10 @@ class FramingPageMixin:
             h.addWidget(b)
         h.addStretch()
         v.addLayout(h)
+        self.w_horizon = QPushButton(tr('Cân theo chân trời…'))
+        self.w_horizon.setToolTip(tr('Bấm vài điểm dọc chân trời trên ảnh, pano tự thẳng lại. Phím G'))
+        self.w_horizon.clicked.connect(lambda: self._start_level())
+        v.addWidget(self.w_horizon, 0, Qt.AlignmentFlag.AlignLeft)
         rows('az', 'alt', 'roll', 'pitch')
         v.addWidget(label(tr('Khung hình'), 'headline'))
         b, self.w_frame = seg([tr('Không viền'), tr('Giữ hết ảnh'), tr('Tự do')])
@@ -202,7 +206,7 @@ class FramingPageMixin:
         v.addWidget(self.w_size)
         self.w_match = QCheckBox(tr('Cân màu giữa các tấm'))
         self.w_match.setToolTip(tr('Bật khi pano loang màu hoặc thấy vệt ghép, vì trời đổi sáng trong lúc chụp. '
-                                'Màu chung của cả pano giữ nguyên. Thấy kết quả sau khi bấm Dựng ảnh.'))
+                                'Màu chung của cả pano giữ nguyên.'))
         self.w_match.clicked.connect(lambda _: self._framing_changed())
         v.addWidget(self.w_match)
         self.w_flat = QCheckBox(tr('San nền trời'))
@@ -217,12 +221,19 @@ class FramingPageMixin:
         self._fr_settle = QTimer(self)                   # moves less than this apart are one step for undo
         self._fr_settle.setSingleShot(True)
         self._fr_settle.setInterval(700)
-        self.q_table.itemSelectionChanged.connect(lambda: self._framing_timer.start() if self.w_edges.isChecked() and self.w_edges.isVisible() else None)
+        self.q_table.itemSelectionChanged.connect(self._row_clicked)
         return box
 
     def _release_pano_align(self):
         if hasattr(self, '_framing_timer'):
             self._framing_timer.stop()
+        if hasattr(self, 'photo_bar'):
+            self._photo = None
+            self.viewer.end_line()
+            if self.viewer.ink is not None:
+                self.viewer.end_land()
+            self._bar_shows()
+            self._close_photos()
         _, a = getattr(self, '_pano_align', (None, None))
         if a is not None and getattr(a, 'z', None) is not None:
             try:
@@ -280,9 +291,11 @@ class FramingPageMixin:
 
     # ---------- the crop frame on the picture (the tool itself: finish.py, ImageViewer)
     def _framing_shown(self):
-        return self.rail.current == 2 and self._pano_align[1] is not None and self._pv is not None and not self.q_view.isHidden()
+        return self.rail.current == 2 and self._pano_align[1] is not None and self._pv is not None and not self.q_view.isHidden() and self._photo is None
 
     def _start_frame_crop(self):
+        self._leave_photos()
+        self._close_card()
         a = self._pano_align[1]
         try:
             self._wide = panoview.wider(a.cg, a.covered, a.scene, self._framing(), a.native, self._pv)
@@ -404,12 +417,16 @@ class FramingPageMixin:
     def _framing_step(self, src, dst):
         if self._wide is not None:                       # back out of the crop frame first
             return self.end_crop(False)
+        if self.viewer.line is not None:
+            return self._end_level(False)
         if not src or self._pano_align[1] is None or self.q_view.isHidden():
             return
         dst.append(self._framing())
         self._set_framing(src.pop())
         self._fr_now = self._framing()
         self._fr_settle.stop()
+        self._rows_said()
+        self._card_said() if self._card else None
         self._framing_timer.start()
 
     def _note_step(self):
@@ -436,6 +453,7 @@ class FramingPageMixin:
         i = min(range(len(self.SIZES)), key=lambda j: abs(self.SIZES[j][0] - d['mp']))
         self.w_size.setCurrentIndex(i)
         self.w_match.setChecked(bool(d.get('match')))
+        self._masks, self._skip, self._off = dict(d.get('masks') or {}), set(d.get('skip') or ()), None
         self.w_flat.setChecked(bool(d.get('flatten', True)))
         self.w_flat.setVisible(not self._pano_kept().get('as_shot'))         # a new project keeps the sky as it was shot
 
@@ -452,6 +470,10 @@ class FramingPageMixin:
         out = {**{k: x for k, x in p.items() if x != panoview.DEFAULTS[k]}, **kept}
         if self.w_match.isChecked():
             out['match'] = True
+        if self._masks:                                  # painted on single photos, and photos left out (photos.py)
+            out['masks'] = dict(sorted(self._masks.items()))
+        if self._skip:
+            out['skip'] = sorted(self._skip)
         return out if self.w_flat.isChecked() or kept.get('as_shot') else {**out, 'flatten': False}
 
     def _pano_kept(self):
@@ -468,6 +490,8 @@ class FramingPageMixin:
     def _framing_changed(self, key=None):
         if self._wide is not None:                       # something else was changed: the frame on the picture no longer fits it
             self.end_crop(False)
+        self._leave_photos()
+        self._off = None
         if self._pano_align[1] is not None:
             if key == 'alt':
                 self._alt_auto = False
@@ -485,7 +509,7 @@ class FramingPageMixin:
 
     def _draw_framing(self):
         a = self._pano_align[1]
-        if a is None or self.rail.current != 2:
+        if a is None or self.rail.current != 2 or self._photo:
             return
         self.w_hint.setText(next(h for k, _, h in self.PROJ if k == self.w_proj.currentData()))
         self.w_rows['alt'].setVisible(self._uses_alt())
@@ -519,35 +543,39 @@ class FramingPageMixin:
         key = id(pic), self.w_bright.value()
         if key[1] > 0:                                   # only to look at: the picture that is laid out, not the one that is made
             if getattr(a, 'lit', (None,))[0] != key:
-                a.lit = key, cv2.LUT(pic, (255 * (np.arange(256) / 255) ** (1 / (1 + 2 * key[1])) + .5).astype(np.uint8))
+                a.lit = key, cv2.LUT(pic, self._light(key[1]))
             pic = a.lit[1]
         shown = self._wide or view
         rgb = panoview.quick(a.cg, pic, shown, 800 if self._hold else 1200, level=self.w_line.isChecked())     # smaller while the hand moves
         small = shown.scaled(shown.step * shown.W / rgb.shape[1])
-        if self.w_edges.isChecked():
-            if not hasattr(a, 'edges'):
-                a.edges = panoview.edges(a.data, a.H)
-            i = self.q_table.currentRow() if self.q_table.selectedItems() else -1
-            rgb = panoview.outline(rgb, small, a.edges, self._pano_names[i] if 0 <= i < len(self._pano_names) else None)
+        rgb = self._outlined(rgb, small)
         name = next(n for k, n, _ in self.PROJ if k == q['proj'])
         new = self._framing() != self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {})
         self.w_info.setText(tr('Ảnh xuất {p0}×{p1}, {p2:.0f} MP. ').format(p0=view.W, p1=view.H, p2=view.W * view.H / 1e6)
-                            + (tr('Khung này chưa được dựng.') if new else tr('Đây là khung đang dùng.')))
+                            + (tr('Khung này chưa được dựng.') if new else tr('Đây là khung đang dùng.'))
+                            + (tr(' Các điểm bấm trên chân trời lệch nhau {p0:.1f}°.').format(p0=self._off) if self._off and self._off > .3 else ''))
         self.w_apply.setEnabled(self.proc is None and new)
         self._show_next()
         if self._wide is not None:
             self.viewer.set_turn(False)                  # a drag beside the frame must not turn the scene under it
-            return self._show(to_qimage(rgb.astype(np.float32) / 255), '', keep=False)
-        self.b_crop.setVisible(True)
+            self._show(to_qimage(rgb.astype(np.float32) / 255), '', keep=False)
+            return self._detail_soon()
+        self.b_crop.setVisible(self.viewer.line is None)
         self.b_crop.setEnabled(True)
         self._show(to_qimage(rgb.astype(np.float32) / 255), tr('{name} · hướng {az:.0f}° · nghiêng {roll:.1f}° · cong {pitch:.1f}° · góc nhìn {w:.0f}° × {h:.0f}°').format(
-            name=name, az=self._val('az'), roll=self._val('roll'), pitch=self._val('pitch'), w=around[0], h=around[1]), keep=self.viewer.turn)
-        self.viewer.set_turn(True)
+            name=name, az=self._val('az'), roll=self._val('roll'), pitch=self._val('pitch'), w=around[0], h=around[1]), keep=self.viewer.turn or self.viewer.line is not None)
+        self.viewer.unit = rgb.shape[1] / view.W
+        x = view.pixels(self._card['d'][None]) if self._card and self._card['d'] is not None else None
+        self.viewer.spot = ((float(x[0][0]) + .5) / view.W, (float(x[1][0]) + .5) / view.H) if x is not None and np.isfinite(x[0][0]) else None
+        self.viewer.set_turn(self.viewer.line is None)
+        self._place_detail()
+        self._detail_soon()
 
     def _apply_framing(self):
         if not self.proj or self.proc:
             return
         self.end_crop(True)                              # what is seen is what is built
+        self._leave_photos()
         self.proj.data['pipeline'][self.proj.index_of('pano_view')]['params'] = self._framing()
         self.proj.save()
         self.rail.select(3)
@@ -590,7 +618,7 @@ class FramingPageMixin:
         self.start_run()
 
     def _fill_qc_pano(self):
-        self.q_table.setHorizontalHeaderLabels([tr('Khung'), tr('Lượt'), tr('Sao'), tr('Sai số')])
+        self.q_table.setHorizontalHeaderLabels([tr('Khung'), tr('Lượt'), tr('Sao'), tr('Sai số'), tr('Cỡ sao')])
         new = self._has('pano_align')
         first = 'pano_align' if new else 'pano'
         p = self.proj.data['pipeline'][self.proj.index_of(first)].get('params', {})
@@ -606,6 +634,7 @@ class FramingPageMixin:
             err = f.get('resid_arcsec')
             for c, x in enumerate((name, f['sweep'], f.get('stars', tr('không rõ')), f'{err / 60:.1f}′' if err else '—')):
                 self.q_table.setItem(j, c, QTableWidgetItem(str(x)))
+            self.q_table.item(j, 0).setData(Qt.ItemDataRole.UserRole, name)
         if not rows:
             self.q_view.setEnabled(False)
             self.w_foot.setEnabled(False)
@@ -615,8 +644,9 @@ class FramingPageMixin:
         if new:
             from ...stages_pano import open_align
             lost = [f['name'] for f in rows if not f.get('stars')]
-            self.q_note.setText(tr('Sai số tính bằng phút cung, càng nhỏ càng khớp.')
+            self._note_text = (tr('Sai số tính bằng phút cung, càng nhỏ càng khớp. Cỡ sao tính bằng điểm ảnh của ảnh gốc, càng nhỏ càng nét.')
                                 + (tr(' Không định vị được nên bỏ: {p0}.').format(p0=", ".join(lost)) if lost else ''))
+            self.q_note.setText(self._note_text)
             f = Path(art.get('pano', ''))
             if not f.is_file():
                 self.q_view.setEnabled(False)
@@ -632,6 +662,8 @@ class FramingPageMixin:
             self._old_cut = False
             self._set_framing(self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {}))
             self._fr_undo, self._fr_redo, self._fr_now = [], [], self._framing()
+            self._open_photos(f.parent)
+            self._rows_said()
             return self._draw_framing()
         self.q_note.setText(tr('Sai số tính bằng phút cung, càng nhỏ càng khớp. Vạch cam trên ảnh giữa là ranh giới app '
                             'dùng để tách trời và đất.'))
@@ -764,9 +796,13 @@ class FramingPageMixin:
 
     def _fill_qc(self):
         self.viewer.set_turn(False)
+        self._leave_photos()
+        self._card = None
+        self._bar_shows()
         self._pv = self._hold = None
         self._fill_bad()
         self.q_table.setRowCount(0)
+        self.q_table.setColumnCount(5 if self._has('pano_align') else 4)
         pano = self._is_pano()
         mw = self._has('mw_split')
         self.q_sub.setText(tr('Chọn cách trải pano lên ảnh. Ảnh giữa đổi theo ngay; các tấm không phải căn lại.') if self._has('pano_align')

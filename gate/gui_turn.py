@@ -16,7 +16,7 @@ from PyQt6.QtCore import QPoint, QPointF, Qt  # noqa: E402
 from PyQt6.QtGui import QWheelEvent  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
-from astrostudio import panoview  # noqa: E402
+from astrostudio import panophotos, panoview  # noqa: E402
 from astrostudio.gui import app as A, theme  # noqa: E402
 from astrostudio.gui.i18n import tr  # noqa: E402
 
@@ -31,6 +31,7 @@ for f in [*src.glob('cache/*/*.jpg'), *src.glob('cache/*/*.png')]:
     shutil.copy(f, root / 'cache' / f.parent.name)
 A.QSettings = lambda *_: type('Q', (), {'value': lambda s, k, d=None, **_: d, 'setValue': lambda *_: None})()
 A.remember_project = lambda *_: None
+panophotos.sharpness = lambda *_, **__: {}               # it would be kept beside the photos, in the project that is only read
 app = QApplication(sys.argv[:1])
 if not real:
     theme.FONT = 'Segoe UI'
@@ -232,7 +233,7 @@ w.w_edges.setChecked(True); pump(.5)
 w.q_table.selectRow(3); pump(.4)
 shot('5-edges')
 check('the edges are drawn', w.viewer.after != lit)
-w.w_edges.setChecked(False)
+w.w_edges.setChecked(False); w._close_card()              # the photo picked in the table keeps its edge until it is let go
 keep = w._framing()
 w.w_bright.set_value(1., emit=True); pump(.4)
 check('brighter to look at, nothing stored', w._framing() == keep and w.viewer.after != lit)

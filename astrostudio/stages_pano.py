@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 from astropy.io import fits
 
-from . import camera, colour, mwlayers, nightscape, pano, panosolve, panoview
+from . import camera, colour, mwlayers, nightscape, pano, panophotos, panosolve, panoview
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .panosolve import Frame, Grid, deg, rad
 from .stages import _link_or_copy, _need, stage
@@ -325,6 +325,11 @@ def st_pano_align(ctx, p, art):
          'strips': [s[0].name for s in lay.strips], 'rgb_cam': None if a.rgb_cam is None else a.rgb_cam.tolist(),
          **({'maker': [gains, m]} if own else {})}, ensure_ascii=False, default=float), encoding='utf-8')
     cv2.imencode('.jpg', pic[..., ::-1])[1].tofile(str(ctx.work / 'preview.jpg'))
+    try:                                                               # a hint for the user, never a reason to stop
+        (ctx.work / 'sharp.json').unlink(missing_ok=True)
+        panophotos.sharpness(ctx.work, log=ctx.log)
+    except Exception as e:  # noqa: BLE001
+        ctx.log(f'   ! không đo được độ nét các tấm: {e}')
     pct(63, '')
     return {'pano': str(ctx.work / 'align.json'), 'pano_info': info,
             'meta': {**art.get('meta', {}), 'camera': a.cam, 'focal': a.focal, 'pixelsize': a.pix}}
@@ -336,19 +341,9 @@ def st_pano_view(ctx, p, art):
     the place of the Milky Way in it: the inputs of 'starnet' and 'mw_layers'"""
     from .milkyway import POLE
     folder = Path(_need(art, 'pano', 'pano_view')).parent
-    a = open_align(folder)
+    ph = panophotos.open_photos(folder)
+    a, frames, lay = ph.a, ph.frames, ph.lay
     d, z = a.data, a.z
-    frames = []
-    for r in d['frames']:
-        f = Frame(r['name'], r['t'], None, r['w'], r['h'])
-        for k in FRAME_KEYS:
-            setattr(f, k, r[k])
-        f.file = folder / 'frames' / r['file']
-        frames.append(f)
-    by = {f.name: f for f in frames}
-    lay = pano.Layout.__new__(pano.Layout)
-    lay.g, lay.alt_line, lay.feather, lay.alt_land, lay.near = a.cg, z['alt_line'], z['feather'], z['alt_land'], z['near']
-    lay.strips = [(by[n], z[f'strip{i}_l'], z[f'strip{i}_r']) for i, n in enumerate(d['strips'])]
     v, q = panoview.plan(a.cg, a.covered, a.scene, p, a.native)
     ctx.log(f'   {NAMES[q["proj"]]}, khung {v.W}×{v.H} ({v.W * v.H / 1e6:.0f} MP), {deg(v.step) * 60:.1f}′ mỗi điểm ảnh ở giữa')
     load, own = _loader(z['hot']), {}
@@ -356,6 +351,9 @@ def st_pano_view(ctx, p, art):
         ctx.log('   %% 1 cân màu giữa các tấm')
         pano.match_colours(frames, a.H, d['t_ref'], z['coef'], a.cg, z['alt_line'], load, ctx.log)
         own = {'top': float(d['sat'])}
+    if p.get('masks') or p.get('skip'):                                 # painted, or left out, on the framing page
+        own.update(marks=panophotos.read_marks(ctx.root, p.get('masks')), skip=p.get('skip') or ())
+        ctx.log(f'   vùng Giữ / Bỏ trên {len(p.get("masks") or {})} tấm, bỏ hẳn {len(p.get("skip") or ())} tấm')
     rgb, sky, cov = pano.render_view(frames, a.H, d['t_ref'], lay, z['coef'], v, load,
                                      lambda k, n: ctx.log(f'   %% {int(90 * k / n)} ghép tấm {k}/{n}'), **own)
     if p.get('as_shot'):

@@ -26,6 +26,8 @@ from PyQt6.QtGui import QMouseEvent  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 from astrostudio.gui import app as A  # noqa: E402
 from astrostudio.gui import theme  # noqa: E402
+from astrostudio import panophotos  # noqa: E402
+panophotos.sharpness = lambda *_, **__: {}               # it would be kept in the project, which is only read
 
 SECONDS, HZ = 3.0, 125                    # one drag, and how often a mouse reports
 FPS, LAG = 8, 400                         # the least pictures a second, and the longest wait (ms) for one. Before 0.3.8: 2 and 850
