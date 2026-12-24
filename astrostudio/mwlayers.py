@@ -138,13 +138,33 @@ def _saturation(p, key, C, L, keep=None):
     return k if keep is None else np.where(k > 0, k * keep, k)                   # taking colour away needs no guard
 
 
+BAND_TINT = .25             # how far the colour of the band itself may lie from that of the sky, in log
+
+
+def _front_colour(v, out, clear, sky):
+    """out, the log light in front of the Milky Way on tiles, with a colour that can be: what is seen is that light and the band's
+    together, so the two colours differ by no more than the band's share of the light times BAND_TINT. Where no tile of plain
+    sky is near, the fitted surface knows nothing of this and may run away in one channel."""
+    z = np.log(np.maximum(v, 1e-9))
+    L, lum = out.mean(2, keepdims=True), z.mean(2, keepdims=True)
+    k = clear.astype(np.float32)
+    even = lambda x, r: _g((x * k[..., None]).astype(np.float32), r) / np.maximum(_g(k, r), 1e-3)[..., None]  # noqa: E731
+    seen = even(z - lum, 2.)
+    room = BAND_TINT * np.clip(1 - np.exp(L - lum), 0, .8) + .01
+    c = out - L
+    fix = (np.clip(c, seen - room, seen + room) - c) * (clear & ~sky)[..., None]
+    return (out + even(fix, 2.) * k[..., None]).astype(np.float32)
+
+
 def sky_surface(sl, S, near, st, grid=64):
     """The light of the sky itself, without the Milky Way: town light, air glow, dark corners. -> surface h x w x 3, the colour
     and brightness of the cleanest fifth of the sky, which the rest is brought down to, the tiles that are sky, and
     how much every tile looks like sky by its stars; None = too little sky to tell.
     Fitted in log on tiles of sky off the band: cubic, and a wide correction where there are tiles. st: the light of the stars; the
     fit starts from the tiles richest in them, and those that do not go with it are dropped (land nobody painted, cloud lit by a
-    lamp). Across the band and the land it never leaves the range of the sky seen."""
+    lamp). Across the band and the land it never leaves the range of the sky seen.
+    Its colour is held to what is seen under the band, see _front_colour: over a corner the band covers the fit guessed 30 % too
+    little red, which came back as a red cloud of "Milky Way" (D4, 2026-12-24)."""
     H, W = S.shape
     t = max(4, W // grid)
     gh, gw = H // t, W // t
@@ -182,6 +202,7 @@ def sky_surface(sl, S, near, st, grid=64):
     out = np.clip(out, *(np.percentile(z[good], q, axis=0) + e for q, e in ((.5, -.1), (99.5, .1)))).astype(np.float32)
     L, sky = out.mean(2), np.zeros((gh, gw), bool)
     sky[on] = good
+    out = _front_colour(v, out, (tile(S).min(2)[..., 0] > .99) & (v.min(2) > 0) & (sky | ~on), sky)
     level = np.exp(np.median(out[sky & (L <= np.percentile(L[sky], 20))], 0)).astype(np.float32)
     return np.exp(cv2.resize(_g(out, 1.), (W, H), interpolation=cv2.INTER_CUBIC)), level, sky, np.clip(rich / need, 0, 1)
 

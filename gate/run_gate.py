@@ -547,6 +547,18 @@ def milkyway_region():
               f'{255 * off[plain].max():.1f}/255 there, {255 * off[core].mean(1).max():.0f}/255 in the band')
         full = np.abs(R.develop(c, {**how, 'mw_sat': 1., 'mw': .5}, (rgb, sl)) - yb).mean()
         check(f'milky way region, {name}: the preview shows what the full render gives', full < .004, f'{full:.4f}')
+    # the surface of the sky ran away in red over a corner only the band covers: a red cloud that is not there
+    Y, X = np.mgrid[0:40, 0:64] / np.array([40, 64])[:, None, None]
+    front = np.log(.03 * np.stack([.9 - .1 * X, np.ones((40, 64)), 1.02 + .05 * Y], 2))
+    share = .3 * np.exp(-((Y - .1 - .3 * X) / .25) ** 2)
+    tiles = np.exp(front) * (1 + share[..., None] * np.array([1.12, 1, .92]))
+    plain, clear = share < .06, np.ones((40, 64), bool)
+    away = np.stack([-.4 * np.clip(1 - np.hypot(X, Y) / .5, 0, 1), np.zeros((40, 64)), np.zeros((40, 64))], 2)
+    tone = lambda q: q[..., 0] - q[..., 1]  # noqa: E731
+    bad, kept = R._front_colour(tiles, front + away, clear, plain), R._front_colour(tiles, front, clear, plain)
+    off = float(np.abs(tone(bad) - tone(front))[:8, :8].max())
+    check('milky way region: the sky under the band cannot have a colour nobody sees', off < .2 < .3 < np.abs(tone(away)[:8, :8]).max(), f'red off by {100 * off:.0f} %, was {100 * np.abs(tone(away)[:8, :8]).max():.0f} %')
+    check('milky way region: a sky that fits what is seen stays as fitted', np.abs(kept - front).max() < .01, f'{np.abs(kept - front).max():.4f}')
     old = R.prepare(rgb, sl, m, sol, work=w)
     check('milky way region: projects from before the painted land keep theirs', old['model'] is None and slope(old['band']) > 14)
     few = R.prepare(rgb, sl, np.where((x < 90) & (y < 90), 1, 0).astype(np.float32), sol, work=w, own=True)
