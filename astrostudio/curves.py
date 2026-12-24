@@ -77,8 +77,9 @@ def draw(y, curve):
 
 def hist(y, w=None):
     """3 x 256: how much of the picture has each value. w: how much each pixel counts"""
-    a = (np.clip(y[::2, ::2], 0, 1) * 255 + .5).astype(np.uint8)
-    w = None if w is None else w[::2, ::2].ravel()
+    k = max(1, round((y.shape[0] * y.shape[1] / 120000) ** .5))         # a shape to look at: this many pixels are plenty
+    a = (np.clip(y[::k, ::k], 0, 1) * 255 + .5).astype(np.uint8)
+    w = None if w is None else w[::k, ::k].ravel()
     return np.stack([np.bincount(a[..., c].ravel(), w, 256) for c in range(3)]).astype(np.float32)
 
 
@@ -86,16 +87,18 @@ def apply(y, params, sky=None):
     """the curves of the page on the finished picture. sky: H x W, 1 = sky; without it only 'curve' counts"""
     tap = params.get('tap')
     h = {} if tap is not None else None
+    was, whole = y, None if h is None else hist(y)
     if sky is not None:
         sky = sky[..., 0] if sky.ndim == 3 else sky
         if h is not None:
-            h['curve_sky'], h['curve_land'] = hist(y, sky), hist(y, 1 - sky)
+            h['curve_sky'] = hist(y, sky)
+            h['curve_land'] = np.maximum(whole - h['curve_sky'], 0)
         a, b = draw(y, params.get('curve_sky')), draw(y, params.get('curve_land'))
         if a is not y or b is not y:
             m = sky[..., None].astype(np.float32)
             y = a * m + b * (1 - m)
     if h is not None:
-        h['curve'] = hist(y)
+        h['curve'] = whole if y is was else hist(y)                     # worked out on every step of a drag: no more than needed
         tap['hist'] = h
     return draw(y, params.get('curve'))
 

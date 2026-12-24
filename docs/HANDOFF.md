@@ -13,7 +13,9 @@ Tách từ `feat/ai-cham-dat` (44923af). CHƯA gộp `main`, chưa push, chưa c
 - Ảnh cỡ đầy đủ khớp bản xem trước khi có đường cong: lệch trung bình 0,002 đến 0,004 (Ngân Hà, Deep-sky, vệt sao).
 - Bản xem nhanh ở trang Kiểm tra khung KHÔNG thể hiện ô Cân màu, phải Dựng ảnh mới thấy (tooltip có ghi). Dựng lâu thêm khoảng 20 giây với 35 tấm.
 - VERIFIED: gate đủ 441 PASS; `gui_curve`, `gui_turn`, `gui_auto`, `gui_finish`, `gui_layers`, `gui_round3`, `gui_timelapse`, `gui_trails`, `gui_pano framing` đạt.
-- PENDING: `gui_regions` trên bản chép Ngan_Ha_D4 báo `bg_sat: nothing changed`. Dự án đó lưu sẵn các màu của nền ở -1 (tím -0,5) nên có lẽ không còn màu để bớt; nhánh này không sửa phần `bg_sat`. Chưa chạy lại với các thanh đó về 0. `gui_drag` chưa chạy (phải chạy một mình vì đo thời gian).
+- VERIFIED: `gui_regions` đạt khi các màu của nền trong bản chép để ở 0. Dự án Ngan_Ha_D4 lưu sẵn chúng ở -1, lúc đó `bg_sat` không còn màu để bớt nên bài kiểm báo `nothing changed`.
+- Histogram của đường cong tính ở mỗi bước kéo: đã giảm từ khoảng 26 ms còn 9 ms mỗi hình (bản nét 87 còn 10 ms). `gui_curve` chạy lại đạt cả bốn dự án.
+- PENDING: `gui_drag` báo chậm (Ngân Hà, 3 đến 5 hình/giây) ở cả bản trước khi sửa (44923af: 2,0 đến 4,0) lẫn bản này. Lúc đo có tiến trình khác chiếm máy, số dao động mạnh; cần đo lại khi máy rảnh rồi mới kết luận.
 - `gui_turn` bản tiếng Anh có một lần trượt mục tốc độ kéo (166 ms) khi máy chạy nhiều bài cùng lúc; chạy lại thì đạt.
 - Nhánh khác đang sửa `mwlayers.py`, `run_gate.py` (worktree `stack-tif`): phần sửa ở đây ngắn, gộp thì giữ cả hai.
 - Có thể làm tiếp nếu chủ dự án muốn: tô Giữ / Bỏ trên từng tấm pano (xoá máy bay, đèn xe). Bộ ảnh Hα / OIII chụp riêng: chỉ khi có nhu cầu.
