@@ -1,11 +1,11 @@
 {
- "version": "0.3.6",
+ "version": "0.3.7",
  "vi": [
-  "Tự nhận bộ pano chụp bằng ống tới 60 mm. Trước đây ống dài hơn 35 mm bị coi là Deep-sky.",
-  "Nút Tạo dự án không còn mờ trong lúc app xem ảnh chụp mấy ô trời, trừ khi bạn chọn Deep-sky."
+  "Trang Nhập ảnh: Pano và Mosaic chung một mục, bên trong chọn Pano Ngân Hà hoặc Mosaic deep-sky.",
+  "Bộ Deep-sky chụp nhiều ô trời thì app tự chuyển sang Mosaic. Chọn Mosaic bằng tay thì tạo dự án được ngay."
  ],
  "en": [
-  "Panoramas shot with lenses up to 60 mm are recognized. Until now anything longer than 35 mm was taken for Deep-sky.",
-  "Create project is no longer grayed out while the app checks how many fields were shot, unless Deep-sky is chosen."
+  "Import page: panoramas and mosaics now share one goal. Inside it, choose Milky Way panorama or Deep-sky mosaic.",
+  "A Deep-sky set that covers several fields switches to a mosaic by itself. Choose the mosaic by hand and the project can be created at once."
  ]
 }

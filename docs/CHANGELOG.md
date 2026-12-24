@@ -1,6 +1,10 @@
 # Changelog
 
-## 2026-12-24 (Claude, Pano và Mosaic chung một mục — nhánh `feat/pano-mosaic`, chưa phát hành)
+## 0.3.7, 2026-12-24
+
+Pano và Mosaic chung một mục trên trang Nhập ảnh (mục ngay bên dưới). Chưa phát hành.
+
+## 2026-12-24 (Claude, Pano và Mosaic chung một mục)
 
 - Trang Nhập ảnh: mục "Pano" thành **Pano / Mosaic**, bên trong chọn **Pano Ngân Hà** hoặc **Mosaic deep-sky**. Ô tích "Ghép mosaic" ở Deep-sky bỏ đi.
 - Bộ Deep-sky mà app thấy nhiều ô trời thì tự sang Mosaic deep-sky (trước đây là tự tích ô). Bấm lại Deep-sky thì giữ một ô, app có câu nhắc và không tự đổi nữa.
