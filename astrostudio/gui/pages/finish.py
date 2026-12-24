@@ -1,6 +1,7 @@
 """Finish page: deep-sky layer sliders, Milky Way / pano / star-trail sliders, undo/redo and live preview."""
 import copy
 import math
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -391,6 +392,7 @@ class FinishPageMixin(RetouchMixin):
                     v.addWidget(q.hues[key])
                 w = SliderRow(key, lab, lo, hi, defaults[key], decimals=dec, hint=hint, show=show, en=en)
                 w.valueChanged.connect(self._slider_changed)
+                w.sl.sliderReleased.connect(self._slider_released)
                 q.rows[key] = w
                 v.addWidget(w)
         v.addStretch()
@@ -616,6 +618,7 @@ class FinishPageMixin(RetouchMixin):
                 key, lab, lo, hi, dec, _, hint, show, en = spec[k]
                 r = SliderRow(key, lab, lo, hi, 0.0 if lo < 0 else lo, decimals=dec, hint=hint, show=show, en=en)
                 r.valueChanged.connect(self._slider_changed)
+                r.sl.sliderReleased.connect(self._slider_released)
                 self.f_rows[k] = r
                 v.addWidget(r)
             if gname == tr('Nền trời'):
@@ -626,8 +629,10 @@ class FinishPageMixin(RetouchMixin):
         self._set_mode(0)
         self._debounce = QTimer(self)           # started once and left to run out, so the picture follows the drag
         self._debounce.setSingleShot(True)
-        self._debounce.setInterval(40)
-        self._debounce.timeout.connect(self._request_preview)
+        self._debounce.setInterval(15)
+        self._debounce.timeout.connect(self._debounced)
+        self._moving = self._dragged = False    # the next picture is one of many; a slider was moved and is still held
+        self._moved_at = 0.0
         self._busy = QTimer(self)
         self._busy.setSingleShot(True)
         self._busy.setInterval(700)
@@ -993,17 +998,34 @@ class FinishPageMixin(RetouchMixin):
             self._show_tl_group(self.land['timelapse_finish'])
             self._refresh_tl_ui()
         self._finish_busy()
+        row, now = (self.land[self._land()].rows if self._land() else self.f_rows).get(key), time.monotonic()
+        held = hasattr(row, 'sl') and row.sl.isSliderDown()
+        self._dragged = self._dragged or held
+        self._moving = held or now - self._moved_at < 0.3        # wheel and arrow keys: one move soon after another
+        self._moved_at = now
         if not self._debounce.isActive():
             self._debounce.start()
 
-    def _request_preview(self):
+    def _slider_released(self):
+        """let go: the fine picture at once"""
+        if self._dragged:
+            self._dragged = self._moving = False
+            self._debounce.stop()
+            self._request_preview()
+
+    def _debounced(self):
+        live, self._moving = self._moving, False
+        self._request_preview(live)
+
+    def _request_preview(self, live=False):
+        """live: a slider is moving, so a quick smaller picture first"""
         if self.preview and self.preview.prev is not None and self.preview.stage in LAND:
             req = dict(self.ui_vals)
             if self.preview.stage == 'timelapse_finish':
                 req['_frame'] = self._tl_frame()
-            self.preview.request(req, self._land_view())
+            self.preview.request(req, self._land_view(), live)
         elif self.preview and self.preview.prev is not None:
-            self.preview.request(params_from_ui(self.ui_vals), self._view())
+            self.preview.request(params_from_ui(self.ui_vals), self._view(), live)
 
     def _preview_ready(self, final, shown, ms):
         self._last_final = final
@@ -1029,8 +1051,10 @@ class FinishPageMixin(RetouchMixin):
             final = remove_dust(final, spots)
         editing = self.viewer.crop is not None or self.viewer.dust is not None
         cut = None if editing else self.crop_cut
+        prev = self.preview.prev if self.preview else None
+        draft = prev is not None and final.shape[1] < prev._crop(prev.full).shape[1]
         self.viewer.set_images(self._cut(to_qimage(final), cut), self._cut(getattr(self, '_before', None), cut), keep_view,
-                               unit=self._preview_unit(final))
+                               unit=self._preview_unit(final), draft=draft)
         self.viewer.set_split(self.b_split.isChecked() and not editing)
         if cut:
             x0, y0, x1, y1 = crop_box(final.shape[1], final.shape[0], cut)

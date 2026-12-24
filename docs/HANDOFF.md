@@ -2,6 +2,19 @@
 
 Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Kéo thanh là ảnh đổi theo (Claude, 2026-12-24, nhánh `feat/keo-truc-tiep`, tách từ be372c2)
+
+- Chủ dự án: "Khi kéo slider - ảnh chưa đc thay đổi ngay mà phải nhả tay mới thấy", rồi "Không cần quá nhạy đâu", "tao nhìn có thay đổi là ok rồi. Commit gộp đi". Đừng ép tốc độ thêm.
+- Nguyên nhân: mỗi hình 1600 px mất 260–690 ms vì numpy chạy một nhân; trang Kiểm tra khung thì hẹn giờ bị khởi động lại sau mỗi lần chuột nhích nên không vẽ hình nào.
+- Sửa: `preview.Live` (bản nháp lúc kéo), `strips.py` (chia nhân cho `mwlayers.srgb`, `nightscape.grade`), `PreviewThread` nhận `live`, nhả tay thì xin bản nét ngay.
+  `mwlayers._maps` và `develop` cố ý không đụng: `fix/mau-stack` đang sửa dở hai hàm đó. `_smaller` đã thu nhỏ được cả bộ map nằm trong tuple (`model` của nhánh ấy).
+- Đo bằng `gate/gui_drag.py` (cửa sổ thật, pano 20 mm): từ 1,3–2,3 lên khoảng 12–19 hình/giây, chờ lâu nhất từ 1.249 ms xuống dưới 320 ms. Timelapse 9–15 hình/giây (đo trước khi sửa mục Deep-sky).
+- Còn chậm, chủ dự án chấp nhận: Deep-sky thanh Độ sáng tinh vân và Ha 2–4 hình/giây; thả ra rồi nắm ngay thanh khác thì khựng 1–2 giây. Vệt sao thanh Xoáy khoảng 1 hình/giây.
+- Một lần kéo Độ nổi chi tiết ở pano không ra hình nào suốt 3 giây; kéo lại 45 lần không gặp nữa, CHƯA rõ nguyên nhân. `gui_drag.py --debug` in ra chỗ các luồng đang đứng nếu gặp lại.
+- VERIFIED: `run_parallel.py` 350/350, M31 và Orion lệch 0; `gui_timelapse vi`, `gui_round3`, `gui_layers` (Deep-sky), `gui_regions` (pano 20 mm), `i18n_check` đạt; đã xem ảnh chụp trang Hoàn thiện (nền tối, app không có nền sáng). `srgb`, `grade` giống từng bit bản cũ.
+- Trang Kiểm tra khung kéo trong cửa sổ thật: 2,3–5,7 hình/giây, chờ lâu nhất 662 ms, đo lúc máy đang chạy việc khác hết nhân. Trước đây không hình nào. Dưới ngưỡng 8 hình/giây của `gui_drag.py` nên bài đó báo FAIL.
+- CHƯA kiểm: `gui_look.py`; kéo lại Deep-sky trong cửa sổ sau lần sửa cuối (nhớ sao lớn); chủ dự án chưa dùng trên bản cài, vì chưa dựng bộ cài mới.
+
 ## Bản 0.3.7: Pano và Mosaic chung một mục (Claude, 2026-12-24, nhánh `feat/ban-0.3.7`, worktree `stack-tif`)
 
 - Chủ dự án hỏi "Pano/Mosaic có thể gộp chung 1 menu đc ko?", rồi "Làm luôn", rồi "Dựng 0.3.7", rồi "Phát hành 0.3.7. Để phần dở nguyên đó". Chưa gộp `main`, chưa push GitHub.

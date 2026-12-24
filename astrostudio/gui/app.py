@@ -326,6 +326,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self.tl_slider.setRange(0, 0)
         self.tl_slider.setAccessibleName(tr('Vị trí khung timelapse'))
         self.tl_slider.valueChanged.connect(self._tl_scrub)
+        self.tl_slider.sliderReleased.connect(self._request_preview)
         h.addWidget(self.tl_slider, 1)
         self.tl_info = label('', 'caption')
         self.tl_info.setMinimumWidth(140)
@@ -396,7 +397,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         if not self.b_tl_play.isChecked():
             self._tl_sync_rows()
         self._refresh_tl_ui()
-        self._request_preview()
+        self._request_preview(live=self.b_tl_play.isChecked() or self.tl_slider.isSliderDown())
 
     def _tl_toggle_kf(self):
         if self._land() != 'timelapse_finish' or not self._mine():

@@ -49,6 +49,7 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `gui_delete.py <thư mục mới>` | Nút "Xoá dự án" trên các dự án giả tự tạo (thêm `window` để mở cửa sổ thật và thử Thùng rác thật) |
 | `gui_shots.py <dự án> <thư mục ra>` | Mở app ẩn, chụp cả 7 trang |
 | `gui_finish.py <dự án> <thư mục ra>` | Thử thanh trượt |
+| `gui_drag.py <dự án> [thanh…] [--framing]` | Kéo thanh trong cửa sổ thật, đếm số hình đổi mỗi giây trước khi nhả tay. Chạy một mình, vì nó đo thời gian |
 | `gui_import.py <thư mục RAW> <file.png>` | Thử trang Nhập |
 | `gui_progress.py <dự án> <thư mục ra>` | Thử thanh tiến trình; bước khử nhiễu và làm nét của dự án sẽ chạy lại |
 

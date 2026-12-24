@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 (Claude, kéo thanh là ảnh đổi theo, nhánh `feat/keo-truc-tiep`)
+
+- Trang Hoàn thiện: đang kéo thanh thì ảnh đổi theo tay, không phải nhả ra mới thấy. Lúc kéo ảnh hơi mềm, dừng tay hoặc nhả ra là nét lại. Áp cho Ngân Hà, pano, Deep-sky, vệt sao, timelapse
+  (cả lúc kéo thanh thời gian).
+- Trang Kiểm tra khung của pano: kéo Nghiêng, Xoay, Cắt cũng thấy ngay.
+- Deep-sky: sau khi thả một thanh nặng (Độ sáng tinh vân…), bản nét ra nhanh hơn 2 đến 3 lần.
+- Ảnh xuất ra không đổi.
+
 ## 0.3.7, 2026-12-24
 
 Pano và Mosaic chung một mục trên trang Nhập ảnh (mục ngay bên dưới).

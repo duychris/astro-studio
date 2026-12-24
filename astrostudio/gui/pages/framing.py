@@ -143,7 +143,7 @@ class FramingPageMixin:
         v.addWidget(self.w_flat)
         self._framing_timer = QTimer(self)
         self._framing_timer.setSingleShot(True)
-        self._framing_timer.setInterval(40)
+        self._framing_timer.setInterval(15)
         self._framing_timer.timeout.connect(self._draw_framing)
         return box
 
@@ -197,7 +197,8 @@ class FramingPageMixin:
     def _framing_changed(self, key=None):
         if key == 'alt':
             self._alt_auto = False
-        self._framing_timer.start()
+        if not self._framing_timer.isActive():           # left to run out, so the picture follows the drag
+            self._framing_timer.start()
 
     def _draw_framing(self):
         from ... import panoview

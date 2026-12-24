@@ -49,6 +49,7 @@ class ImageViewer(QWidget):
     def __init__(self):
         super().__init__()
         self.after = self.before = None
+        self.draft = False
         self.split = 0.5          # fraction of the view width
         self.show_split = False
         self.show_clip = False
@@ -73,11 +74,12 @@ class ImageViewer(QWidget):
         self.setMinimumSize(320, 240)
         self.setAccessibleName(tr('Ảnh xem trước'))
 
-    def set_images(self, after=None, before=None, keep_view=True, unit=None):
-        """unit: size of this picture / size of the real one; None when it is not known (no % is shown then)"""
+    def set_images(self, after=None, before=None, keep_view=True, unit=None, draft=False):
+        """unit: size of this picture / size of the real one; None when it is not known (no % is shown then)
+        draft: a smaller copy that stands in for the picture while a slider moves"""
         if keep_view and self.zoom is not None and self.after is not None and after is not None:
             self.zoom *= self.after.width() / after.width()       # same part, same size, when the full render comes in
-        self.unit = unit
+        self.unit, self.draft = unit, draft
         self.after = after
         self.before = before
         self._clip_img = None
@@ -135,7 +137,7 @@ class ImageViewer(QWidget):
             p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.empty_text)
             return
         r, s = self._geom()
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, s < 1.0)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, s < 1.0 or self.draft)       # the pixels of a draft are not those of the picture
         if self._hold_before and self.before is not None:
             src = self.before
         elif self.show_clip:

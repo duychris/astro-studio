@@ -191,7 +191,9 @@ class Worker(QThread):
 
 
 class PreviewThread(QThread):
-    """Loads FinishPreview once, then renders only the latest requested params."""
+    """Loads FinishPreview once, then renders only the latest requested params. While a slider moves (live) it draws smaller copies,
+    one after the other; the fine picture comes when the slider has rested for REST seconds, or at once when it is let go."""
+    REST = 0.3
     ready = pyqtSignal(object, object, int)     # picture, which view it is, ms
     loaded = pyqtSignal(object)                  # before image
     failed = pyqtSignal(str)
@@ -202,19 +204,28 @@ class PreviewThread(QThread):
         self.stamp = _file_stamps(self.paths) if stamp is None else stamp
         self.stage = stage
         self.crops = crops                       # crop steps that follow 'finish', so the preview shows the final frame
-        self._params = None
+        self._params = self._job = None         # _job: params, view, live
         self._ev = threading.Event()
         self._stop = False
-        self.prev = None
+        self._ref = self.prev = None
 
-    def request(self, params, view='final'):
+    def request(self, params, view='final', live=False):
         self._params = dict(params)
-        self._view = view
+        self._job = self._params, view, live
         self._ev.set()
 
     def stop(self):
         self._stop = True
         self._ev.set()
+
+    def _measure_ref(self):
+        """idle: the Ha / RGB reference is measured now, not on first use"""
+        try:
+            self.prev.ensure_ref()
+        except Exception as e:  # noqa: BLE001
+            self.prev.ha_ref = {'k': 1.0, 'k_spread': [1.0, 1.0], 'stars': 0, 'b': [0.0, 0.0, 0.0], 'noise': [1e-4] * 3}
+            if not self._stop:
+                self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
 
     def run(self):
         from ..preview import FinishPreview, LayersPreview, MilkyWayPreview, PanoPreview, TimelapsePreview, TrailsPreview
@@ -229,25 +240,21 @@ class PreviewThread(QThread):
             return
         while not self._stop:
             if not self._ev.wait(timeout=1.5):
-                if self.stage == 'finish' and self.prev.ha_ref is None:          # idle: measure the Ha / RGB reference now, not on first use
-                    try:
-                        self.prev.ensure_ref()
-                    except Exception as e:  # noqa: BLE001
-                        self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))
-                        self.prev.ha_ref = {'k': 1.0, 'k_spread': [1.0, 1.0], 'stars': 0,
-                                            'b': [0.0, 0.0, 0.0], 'noise': [1e-4] * 3}
+                if self.stage == 'finish' and self.prev.ha_ref is None and not self._ref:
+                    self._ref = threading.Thread(target=self._measure_ref, daemon=True)      # beside this one: a slider may move any moment
+                    self._ref.start()
                 continue
             self._ev.clear()
             if self._stop:
                 break
-            p, view = self._params, getattr(self, '_view', 'final')
+            p, view, live = self._job
             try:
-                if self.prev.slow(p, view):
-                    final, _ = self.prev.quick(p, view)
+                if live or self.prev.slow(p, view):
+                    final, fine = self.prev.draft(p, view)
                     self.ready.emit(final, view, self.prev.last_ms)
-                    if self._ev.wait(timeout=0.2):           # the slider is still moving: the fine one can wait
+                    if fine or self._ev.wait(timeout=self.REST if live else 0.2):     # the slider is still moving: the fine one can wait
                         continue
-                final, _ = self.prev.render(p, view)
+                final = self.prev.fine(p, view)
                 self.ready.emit(final, view, self.prev.last_ms)
             except Exception as e:  # noqa: BLE001
                 self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))

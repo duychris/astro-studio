@@ -11,6 +11,7 @@ import numpy as np
 
 from . import components, nightscape
 from .milkyway import PEDESTAL, WORK, _fit, _g, _gm, _sm, galactic_latitude, trees
+from .strips import strips
 
 SOFT, WHITE = .6, 60.           # the curve: arcsinh, the sky lands near 34/255, light 60 times the sky is white
 DEFAULTS = {
@@ -249,8 +250,10 @@ def curve(x, s0, white=WHITE):
 def srgb(x, unit=1.):
     """linear light -> screen, the sRGB standard on every channel: colours, shadows and lights are shown as they are in the
     file, nothing pressed down or brought out. unit: see shown_as_shot"""
-    x = np.clip(x * np.float32(unit), 0, 1)
-    return np.where(x <= .0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055).astype(np.float32)
+    def draw(x):
+        x = np.clip(x * np.float32(unit), 0, 1)
+        return np.where(x <= .0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055).astype(np.float32)
+    return strips(draw, x)
 
 
 def curve_colour(x, s0, white=WHITE):

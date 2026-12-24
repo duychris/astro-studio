@@ -2,6 +2,7 @@
 point taken from the full-size image, so slider moves render in about a second."""
 import copy
 import json
+import threading
 import time
 
 import cv2
@@ -21,7 +22,60 @@ def _shrink(a, width):
     return cv2.resize(a, (width, int(round(h * s))), interpolation=cv2.INTER_NEAREST), s
 
 
-class FinishPreview:
+def _smaller(x, f, size):
+    """what a picture was prepared into, at 1/f of the size: every map of size = (h, w) in it, in dicts and tuples too"""
+    if isinstance(x, dict):
+        return {k: _smaller(v, f, size) for k, v in x.items()}
+    if isinstance(x, tuple):
+        return tuple(_smaller(v, f, size) for v in x)
+    if not isinstance(x, np.ndarray) or x.shape[:2] != tuple(size):
+        return x
+    h, w = size
+    y = cv2.resize(x.astype(np.float32), (max(1, round(w / f)), max(1, round(h / f))), interpolation=cv2.INTER_AREA)
+    return y > .5 if x.dtype == bool else y
+
+
+class Live:
+    """The picture that follows the hand. While a slider moves a smaller copy is drawn, 1/2 to 1/4 of the size: the largest this
+    computer draws in LIVE ms. The hand rests, and render() draws the fine one.
+    A preview gives: render(), slow(), and smaller(f) -> the same preview at 1/f of its size."""
+    LIVE, SMALLEST = 90, 4
+    _size = 1                                            # 1/_size is drawn in the drag that goes on
+
+    def draft(self, params, view='final'):
+        """-> the picture, and whether it is the fine one already"""
+        took, copies = self.__dict__.setdefault('_took', {}), self.__dict__.setdefault('_copies', {})
+        heavy = bool(self.slow(params, view))
+        f = max(self._size, 2 if heavy else 1)
+        while f < self.SMALLEST and took.get((f, heavy), 0) > self.LIVE:
+            f += 1
+        self._size = f                                   # never larger again in the same drag: sharp, soft, sharp would flicker
+        if f == 1:
+            return self.fine(params, view, rest=False), True
+        new = f not in copies
+        if new:
+            copies[f] = self.smaller(f)
+        q = copies[f]
+        cold = bool(q.slow(params, view))                # its first half may be old where that of the large one is not
+        y, _ = q.render(params, view)
+        self.last_ms = q.last_ms
+        if not new:                                      # the first one also gets things ready: no measure of the next
+            took[f, cold] = q.last_ms
+        return y, False
+
+    def fine(self, params, view='final', rest=True):
+        took = self.__dict__.setdefault('_took', {})
+        heavy = bool(self.slow(params, view))
+        y, _ = self.render(params, view)
+        if rest:                                         # the drag is over; a size that was a little too slow gets another try
+            self._size = 1
+            for k in took:
+                took[k] *= .9
+        took[1, heavy] = self.last_ms
+        return y
+
+
+class FinishPreview(Live):
     def __init__(self, linear_path, starless_path, width=1200, crops=()):
         self.crops = crops
         full = load_fits_rgb(linear_path)
@@ -30,10 +84,11 @@ class FinishPreview:
         self.anchor = finishing.anchors(sl)
         self.full, self.scale = _shrink(full, width)
         self.sl, _ = _shrink(sl, width)
+        self._lock = threading.RLock()                   # the reference is measured beside the drawing
         self._big = (full, sl)        # kept until the Ha / RGB reference is measured on the full-size pair
         self._stars = self._star_pixels(full, sl)
         self.ha_ref = None
-        self._clean = self._quick = self._core_key = self._split_key = self._big_last = None
+        self._clean = self._core_key = self._split_key = self._big_last = self._big_key = self._of = None
         self.width = width
         self.last_ms = 0
 
@@ -48,6 +103,13 @@ class FinishPreview:
         return d.shape, idx, full.reshape(-1, 3)[idx], sl.reshape(-1, 3)[idx]
 
     def _big_stars(self, core):
+        """found on the full-size picture, which takes seconds: kept as long as the stars are drawn the same way"""
+        key = tuple(float(core.get(k, 0)) for k in ('star_off', 'star_k', 'bp', 'star_toe'))
+        if self._big_last is None or key != self._big_key:
+            self._big_last, self._big_key = self._find_big(core), key
+        return self._big_last
+
+    def _find_big(self, core):
         shape, idx, f, b = self._stars
         if 'star_off' in core:                             # the 'clean' look
             ls = finishing._asinh((f - b).max(1) - core['star_off'], core['star_k'], 0.0) ** 1.1
@@ -62,21 +124,29 @@ class FinishPreview:
 
     def ensure_ref(self):
         """Star colour, sky pedestal and noise for the Ha / RGB split: measured on the full-size images, like the
-        full render, then the big arrays are let go. A few seconds; the preview thread runs it while idle."""
+        full render, then the big arrays are let go. A few seconds; the window has it done while nothing is asked for."""
+        if self.ha_ref is None and self._of is not None:
+            self.ha_ref = self._of.ensure_ref()
         if self.ha_ref is None:
             self._clean_pair()
-            self.ha_ref = components.reference(*self._big, log=lambda *_: None)
-            self._big = None
+            with self._lock:
+                if self.ha_ref is None:
+                    self.ha_ref = components.reference(*self._big, log=lambda *_: None)
+                    self._big = None
         return self.ha_ref
 
     def _clean_pair(self):
         """The small pair for the 'clean' look: averaged, since that look has no noise-based clip and point sampling
         would show noise the full render smooths away. Its noise figures come from the full-size pair."""
-        if self._clean is None:
-            full, sl = self._big
-            size = self.full.shape[1::-1]
-            self._clean = [cv2.resize(x, size, interpolation=cv2.INTER_AREA) for x in (full, sl)]
-            self.anchor['clean'] = cleanlook.measure(full, sl)
+        if self._clean is None and self._of is not None:
+            self._clean = [cv2.resize(x, self.full.shape[1::-1], interpolation=cv2.INTER_AREA) for x in self._of._clean_pair()]
+        if self._clean is None:                          # asked before the lock: ensure_ref holds it for seconds, and drawing must not wait
+            with self._lock:
+                if self._clean is None:
+                    full, sl = self._big
+                    size = self.full.shape[1::-1]
+                    self.anchor['clean'] = cleanlook.measure(full, sl)
+                    self._clean = [cv2.resize(x, size, interpolation=cv2.INTER_AREA) for x in (full, sl)]
         return self._clean
 
     VIEWS = ('final', 'ha', 'rgb', 'sky', 'stars')
@@ -98,11 +168,12 @@ class FinishPreview:
         if key != self._core_key:
             self._core = finishing.finish_core(*pair, p, log=lambda *_: None)
             self._core_key = key
-            if self._stars is None:                        # the quick copy: same stars as on the main one
-                if self._big_last is not None:
-                    self._core['big_stars'] = self._big_last
+            if self._of is not None:                       # a smaller copy: the same stars as on the main one
+                big = self._of._big_last
+                if big is not None:
+                    self._core['big_stars'] = cv2.resize(big, self.full.shape[1::-1], interpolation=cv2.INTER_NEAREST)
             elif self.scale < 1:
-                self._core['big_stars'] = self._big_last = self._big_stars(self._core)
+                self._core['big_stars'] = self._big_stars(self._core)
         lay = {}
         final, neb = finishing.post(self._core, p, log=lambda *_: None, layers=lay)
         if view == 'sky':
@@ -135,21 +206,13 @@ class FinishPreview:
             p['ha_ref'] = self.ha_ref
         return self._key(p) != self._core_key
 
-    def quick(self, params, view='final'):
-        """The same picture at half the size, a quarter of the work: shown while a slow slider is moving."""
-        if self._quick is None:
-            q = self._quick = copy.copy(self)
-            size = (max(1, self.full.shape[1] // 2), max(1, self.full.shape[0] // 2))
-            q.full, q.sl = (cv2.resize(x, size, interpolation=cv2.INTER_NEAREST) for x in (self.full, self.sl))
-            q._clean = [cv2.resize(x, size, interpolation=cv2.INTER_AREA) for x in self._clean_pair()]
-            q.scale, q._stars, q._big, q._quick = self.scale / 2, None, None, None
-            q._core_key = q._split_key = None
-        q = self._quick
-        q.ha_ref = self.ensure_ref() if components.active(params) else self.ha_ref
-        q._big_last = None if self._big_last is None else cv2.resize(self._big_last, q.full.shape[1::-1], interpolation=cv2.INTER_NEAREST)
-        out = q.render(params, view)
-        self.last_ms = q.last_ms
-        return out
+    def smaller(self, f):
+        q = copy.copy(self)
+        size = (max(1, self.full.shape[1] // f), max(1, self.full.shape[0] // f))
+        q.full, q.sl = (cv2.resize(x, size, interpolation=cv2.INTER_NEAREST) for x in (self.full, self.sl))
+        q.scale, q._stars, q._big, q._of = self.scale / f, None, None, self
+        q._clean = q._core_key = q._split_key = None
+        return q
 
     def _crop(self, a):
         for c in self.crops:
@@ -165,7 +228,7 @@ class FinishPreview:
         return self._crop(np.arcsinh(y * 100) / np.arcsinh(100))
 
 
-class PanoPreview:
+class PanoPreview(Live):
     """Same idea for a night landscape ('pano_finish'): linear pano + sky mask."""
     VIEWS = ('final', 'line')
 
@@ -184,9 +247,15 @@ class PanoPreview:
         self.last_ms = 0
 
     ensure_ref = staticmethod(lambda: None)          # nothing to measure ahead of time
-    slow = staticmethod(lambda *_: False)            # fast enough to need no quick copy
+    slow = staticmethod(lambda *_: False)
     _crop = FinishPreview._crop
     linear_view = FinishPreview.linear_view
+
+    def smaller(self, f):
+        q = copy.copy(self)
+        q.full, q.mask = _smaller((self.full, self.mask), f, self.mask.shape)
+        q._core_key = None
+        return q
 
     def render(self, params, view='final'):
         """view: the picture, or the picture with the line between sky and land drawn on it"""
@@ -239,8 +308,11 @@ class MilkyWayPreview:
         y = self._crop(y)
         return y, y
 
-    def quick(self, params, view='final'):
-        return self._draw(self._small, params, view)
+    def draft(self, params, view='final'):
+        return self._draw(self._small, params, view)[0], False
+
+    def fine(self, params, view='final'):
+        return self.render(params, view)[0]
 
     def render(self, params, view='final'):
         if self._core is None:
@@ -249,7 +321,7 @@ class MilkyWayPreview:
         return self._draw(self._core, params, view)
 
 
-class LayersPreview:
+class LayersPreview(Live):
     """The same picture edited region by region ('mw_layers'). view: the picture, or one region with the rest dark"""
     VIEWS = ('final', *mwlayers.REGIONS)
 
@@ -272,6 +344,13 @@ class LayersPreview:
     _crop = FinishPreview._crop
     linear_view = FinishPreview.linear_view
 
+    def smaller(self, f):
+        q, c = copy.copy(self), self._core
+        q._core = _smaller(c, f, (c['H'], c['W']))
+        h, w = q._core['S'].shape
+        q._core.update(W=w, H=h, u=c['u'] * w / c['W'])
+        return q
+
     def render(self, params, view='final'):
         t0 = time.time()
         y = self._crop(mwlayers.develop(self._core, {**params, **self.how}, view=view))
@@ -279,7 +358,7 @@ class LayersPreview:
         return y, y
 
 
-class TrailsPreview:
+class TrailsPreview(Live):
     """Star trails ('trails_finish'). view: the picture, or 'line' = with the border between sky and land"""
     VIEWS = ('final', 'line')
 
@@ -298,6 +377,11 @@ class TrailsPreview:
     _crop = FinishPreview._crop
     linear_view = FinishPreview.linear_view
 
+    def smaller(self, f):
+        q = copy.copy(self)
+        q._c = self._c.smaller(f)
+        return q
+
     def render(self, params, view='final'):
         t0 = time.time()
         y = trails.develop(self._c, params)
@@ -308,7 +392,7 @@ class TrailsPreview:
         return y, y
 
 
-class TimelapsePreview:
+class TimelapsePreview(Live):
     """Fast timeline preview for timelapse ('timelapse_finish') backed by 16-bit linear proxies."""
     VIEWS = ('final', 'line')
     CACHE = 768e6                                # bytes of proxies kept in memory, about 115 frames of 3:2
@@ -333,6 +417,7 @@ class TimelapsePreview:
         self._trail_key = None
         self._trail = None
         self._max_cache = max(8, int(self.CACHE / max(self.info['proxy_width'] * self.info['proxy_height'] * 6, 1)))
+        self._of, self._f = None, 1                      # a smaller copy: of which preview, and how much smaller
         self.last_ms = 0
 
     ensure_ref = staticmethod(lambda: None)
@@ -344,7 +429,15 @@ class TimelapsePreview:
         i = max(0, min(self.frame_count - 1, int(idx)))
         return self.frames[i]
 
+    def smaller(self, f):
+        q = copy.copy(self)
+        q._of, q._f, q._trail, q._trail_key = self, f, None, None
+        q.sky = _smaller(self.sky, f, self.sky.shape)
+        return q
+
     def _get_proxy(self, idx):
+        if self._of is not None:
+            return _smaller(self._of._get_proxy(idx), self._f, self._of.sky.shape)
         if idx in self._cache:
             self._cache.move_to_end(idx)
         else:
@@ -354,6 +447,9 @@ class TimelapsePreview:
         return timelapse.proxy_linear(self._cache[idx])
 
     def _deflicker(self, params):
+        if self._of is not None:
+            df, self._df_key = self._of._deflicker(params), self._of._df_key
+            return df
         key = tuple(round(float(params.get(k, timelapse.DEFAULTS[k]) or 0.0), 4)
                     for k in ('deflicker', 'deflicker_smooth', 'holy_grail', 'deflicker_wb'))
         if key != self._df_key:
@@ -380,6 +476,9 @@ class TimelapsePreview:
             if t is None or self._trail_key != tkey or t.frame_idx >= idx or (mode == 'comet' and t.frame_idx < idx - 1 - tkey[1]):
                 t = timelapse.TrailState(mode, tkey[1], tkey[2], self.info.get('own'))
                 t.frame_idx = max(0, idx - tkey[1]) - 1 if mode == 'comet' else -1
+                of = self._of
+                if of is not None and of._trail_key == tkey and t.frame_idx < of._trail.frame_idx < idx:
+                    t.acc, t.frame_idx = _smaller(of._trail.acc, self._f, of.sky.shape), of._trail.frame_idx      # not every frame again
                 self._trail, self._trail_key = t, tkey
             for j in range(t.frame_idx + 1, idx):
                 t.add(self._get_proxy(j) * np.float32(2.0 ** df['ev'][j]) * np.asarray(df['wb'][j], np.float32))
