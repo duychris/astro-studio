@@ -82,6 +82,14 @@ Timelapse, tự báo và cài bản mới, sửa mây sáng sát đồi (ba mụ
 - Ước tính chỗ trống và thời gian theo số đo thật; bộ nhớ đệm xem trước giới hạn 768 MB; thư mục có FITS đã stack kèm JPG lại mở thành Ảnh đã stack.
 - Thử trên ba set của máy D4 (404 tấm): đủ các loại timelapse và hai ảnh startrail, kết quả ở [HANDOFF.md](HANDOFF.md).
 
+## 2026-12-23 (Claude, nút Tự động cho thanh trượt — nhánh `feat/nut-tu-dong`)
+
+- Trang Hoàn thiện có nút **Tự động** cạnh tên nhóm thanh trượt: đo ảnh rồi đặt các thanh của nhóm đó. DSO: Ánh sáng, Màu, Nền trời. Dải Ngân Hà và pano (`mw_layers`): Cả ảnh, Nền trời,
+  Mặt đất. Vệt sao: Cân trắng, Bầu trời, Mặt đất, Cả ảnh. Thanh thuộc về gu (độ bão hoà, Ha, sao, Làm nổi đối tượng, kiểu vệt) không có tự động.
+- Chỉ chạy khi bấm, không tự chạy lúc mở ảnh. Một lần Ctrl+Z là về như cũ. Bấm hai lần ra đúng như bấm một lần. Kéo thanh trong lúc app đang đo thì giữ thanh theo tay người dùng.
+- `autotune.py` (mới) chỉ tính số cho thanh trượt, không đụng điểm ảnh; không đổi mặc định hay `version` bước nào.
+- Kiểm thử mới: `gate/autotune_synthetic.py` (nằm trong `run_gate.py`, `run_parallel.py`), `gate/gui_auto.py`.
+
 ## 2026-12-23 (Gemini, timelapse)
 
 - Thêm mục tiêu thứ 5 **Timelapse** trên trang Nhập ảnh (nhận chuỗi RAW máy ảnh lẫn JPG/TIF) và nút **"Tạo Timelapse từ bộ ảnh này…"** trên dự án Vệt sao (tạo dự án song song dùng lại đúng ảnh gốc, không sao chép).

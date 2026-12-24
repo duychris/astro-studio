@@ -195,6 +195,7 @@ class PreviewThread(QThread):
     ready = pyqtSignal(object, object, int)     # picture, which view it is, ms
     loaded = pyqtSignal(object)                  # before image
     failed = pyqtSignal(str)
+    tuned = pyqtSignal(object, object, str)      # what was asked, {slider: value} or None, why not
 
     def __init__(self, paths, crops=(), stage='finish', stamp=None):
         super().__init__()
@@ -203,6 +204,7 @@ class PreviewThread(QThread):
         self.stage = stage
         self.crops = crops                       # crop steps that follow 'finish', so the preview shows the final frame
         self._params = None
+        self._want, self._job = False, None      # a picture is owed; a group of sliders to measure
         self._ev = threading.Event()
         self._stop = False
         self.prev = None
@@ -210,7 +212,20 @@ class PreviewThread(QThread):
     def request(self, params, view='final'):
         self._params = dict(params)
         self._view = view
+        self._want = True
         self._ev.set()
+
+    def measure(self, token, group, params, defaults, keys, cut):
+        """'Tự động' of a group (autotune.py), here because the preview it measures belongs to this thread. Answers with tuned"""
+        self._job = token, (group, dict(params), dict(defaults), tuple(keys), cut)
+        self._ev.set()
+
+    def _measure(self, token, job):
+        from ..autotune import group
+        try:
+            self.tuned.emit(token, group(self.prev, self.stage, *job), '')
+        except Exception as e:  # noqa: BLE001
+            self.tuned.emit(token, None, engine_text(f'{type(e).__name__}: {e}'))
 
     def stop(self):
         self._stop = True
@@ -240,12 +255,19 @@ class PreviewThread(QThread):
             self._ev.clear()
             if self._stop:
                 break
+            job, self._job = self._job, None
+            if job:
+                self._measure(*job)
+            if not self._want:
+                continue
+            self._want = False                       # before the values are read: a newer request must not get lost
             p, view = self._params, getattr(self, '_view', 'final')
             try:
                 if self.prev.slow(p, view):
                     final, _ = self.prev.quick(p, view)
                     self.ready.emit(final, view, self.prev.last_ms)
                     if self._ev.wait(timeout=0.2):           # the slider is still moving: the fine one can wait
+                        self._want = True
                         continue
                 final, _ = self.prev.render(p, view)
                 self.ready.emit(final, view, self.prev.last_ms)

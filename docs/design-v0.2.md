@@ -134,6 +134,11 @@ Mọi thanh mới mặc định 0 = không đổi gì, nên ảnh đã duyệt g
 (kéo giãn, mask, màu nền) nên các thanh này chỉ chạy lại nửa sau. Riêng các thanh Ha và RGB đổi ảnh tuyến tính
 trước khi kéo giãn, nên chạy lại cả hai nửa (khoảng 1 s trên ảnh xem trước).
 
+**Tự động** (chủ dự án chốt 2026-12-23): nút nhỏ bên phải tên nhóm, một nút cho cả nhóm, chỉ ở nhóm có thứ đo được (sáng tối, cân màu, nền,
+nhiễu). Không tự chạy khi mở ảnh, vì kết quả mặc định phải trung tính. Bấm xong thanh trượt chạy tới số mới và vẫn kéo tiếp được; dòng trạng thái ghi
+thanh nào vừa đổi, hoặc "đã vừa, không cần chỉnh thêm". Cả nhóm là một bước hoàn tác. Thanh đang ẩn (Nâng cao) không bị đổi. Chọn lớp Nền thì vẫn hiện
+tên nhóm Nền trời để có chỗ cho nút.
+
 **Xem: Cả ảnh | Chỉ lớp này** (không có ở lớp Ảnh). Mặc định Cả ảnh: bấm chọn lớp không làm mất ảnh tổng quan, để khi kéo còn biết điểm
 dừng (chủ dự án yêu cầu 2026-12-22). Chọn Chỉ lớp này thì ảnh giữa hiện riêng lớp đang chỉnh, giữ nguyên khi đổi lớp: Ha và RGB hiện trên nền đen; Nền hiện
 ảnh hoàn chỉnh với đối tượng bị làm tối 60 %; Sao là lớp sao. Một control chỉ chọn trạng thái, tối đa 5–7 ô
