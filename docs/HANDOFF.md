@@ -20,6 +20,7 @@ Tách từ `feat/ai-cham-dat` (44923af). CHƯA gộp `main`, chưa push, chưa c
 - Nhánh khác đang sửa `mwlayers.py`, `run_gate.py` (worktree `stack-tif`): phần sửa ở đây ngắn, gộp thì giữ cả hai.
 - Cắt khung pano trên ảnh: `panoview.wider`, `place`, `piece`; trang gọi lại khung cắt sẵn có của `ImageViewer`. Áp dụng xong thành khung `free`. 120 khung tính ra giống hệt bản trước.
   VERIFIED: `gui_turn` (35 tấm vi và en, 72 tấm vi), bốn kiểu chiếu, chân trời nghiêng, Hoàn tác, Esc; `gui_pano framing`, `gui_finish`, `gui_round3`, `gui_dot3`, `gui_dot4`; đã xem ảnh chụp cửa sổ 1440 × 900 và 1100 × 680.
+  VERIFIED: gate engine đầy đủ sau khi thêm phần cắt, 441 PASS, M31 và Orion lệch 0.
   `gui_dot3`, `gui_dot4` so tệp xuất từng byte nên trượt từ lúc thêm hồ sơ màu sRGB (1e52a3a); nay so điểm ảnh, hoặc gắn hồ sơ vào bản mẫu rồi mới so. PENDING: chủ dự án chưa kéo thử.
 - Đọc kỹ Astro Pano lần hai (2026-12-24), những thứ app mình chưa có, xếp theo mức nên làm: phóng 1:1 từ ảnh gốc ngay lúc canh khung (mình chỉ có bản xem 1200 px);
   bấm vài điểm trên chân trời để cân thẳng; bấm vào một chỗ trên pano để biết tấm nào, xem ảnh gốc của tấm đó; cảnh báo tấm mềm, sương; xuất từng tấm thành lớp riêng, nền trong suốt.
