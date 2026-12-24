@@ -505,6 +505,36 @@ def _test_gui_items(check, tmp):
         once = len(mosaic_calls) == 1 and w.b_create.isEnabled()
         check('import: a guessed panorama switched to Deep-sky gets its mosaic check, once', guessed and looked and once,
               f'{guessed} {looked} {once} calls={len(mosaic_calls)}')
+        # ---------- 4c. 'Pano / Mosaic' (2026-12-24): several fields move Deep-sky there, once; after that the goal is the user's
+        two = {'mosaic': True, 'unsure': False, 'apart': [], 'fields': [1, 2]}
+        scan.find_mosaic = lambda *a, **kw: (mosaic_calls.append(1), go.wait(20), two)[2]
+
+        def state():
+            return w._goal(), w._mosaic_import(), w._pano_import(), not w.i_join_box.isHidden(), w.i_join.checkedId(), w.i_goal.checkedId()
+        mosaic, panorama, deep = (5, True, False, True, 1, 5), (5, False, True, True, 0, 5), (0, False, False, False, 0, 0)
+        mosaic_calls.clear()
+        w._scan_done(dict(fake_res))
+        settle()
+        moved = state() == mosaic and w.b_create.isEnabled()
+        w._set_goal(0)
+        stays = state() == deep and w.b_create.isEnabled() and 'Pano / Mosaic' in w.i_mosaic_help.text()
+        w._set_goal(5)
+        back = state() == mosaic
+        w._set_join(0)
+        as_pano = state() == panorama
+        check('import: several fields turn Deep-sky into Pano / Mosaic; Deep-sky and Pano can still be chosen',
+              moved and stays and back and as_pano and len(mosaic_calls) == 1, f'{moved} {stays} {back} {as_pano} calls={len(mosaic_calls)}')
+        w._scan_done({**fake_res, 'pano': True})
+        w._set_join(1)                          # by hand, the check still running
+        at_once = state() == mosaic and w._mosaic_busy and w.b_create.isEnabled()
+        w._set_goal(0)
+        settle()
+        check('import: a mosaic chosen by hand can be created at once, and leaving it is not undone by the answer',
+              at_once and state() == deep and w.b_create.isEnabled(), f'{at_once} {state()}')
+        w._scan_done({**fake_res, 'tif': True})
+        settle()
+        tif = state() == (5, True, False, False, 1, 5) and w.i_goal.button(5).isEnabled() and not w.i_goal.button(2).isEnabled()
+        check('import: TIF frames can be a mosaic, never a panorama', tif, str(state()))
         w._scan_done(dict(fake_res))
         w._set_import_mode(0, rescan=False)     # left while the check runs: nothing to create there
         gone = not w.b_create.isEnabled()

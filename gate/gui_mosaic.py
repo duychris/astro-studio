@@ -26,9 +26,9 @@ try:
     pump(0.3); w.grab().save(str(out / 'dang_xem.png'))
     print('waiting:', w.i_mosaic_help.text(), '| create enabled:', w.b_create.isEnabled())
     while w._mosaic_busy and time.time() - t < 120: pump(0.1)
-    pump(0.5); print(f'{time.time() - t:.0f} s:', w.i_mosaic.isChecked(), w.i_mosaic_help.text(), '| create enabled:', w.b_create.isEnabled())
+    pump(0.5); print(f'{time.time() - t:.0f} s: goal', w.i_goal.checkedButton().text(), '>', w.i_join.checkedButton().text(), '|', w.i_mosaic_help.text(), '| create enabled:', w.b_create.isEnabled())
     w.grab().save(str(out / 'raw.png'))
-    w.i_mosaic.click(); pump(0.2); print('off:', w.i_mosaic_help.text()); w.i_mosaic.click()
+    was = w._goal(); w.i_goal.button(0).click(); pump(0.2); print('Deep-sky:', w.i_mosaic_help.text()); w.grab().save(str(out / 'deep_sky.png')); w.i_goal.button(was).click()
     w.resize(1100, 640); pump(0.3); w.grab().save(str(out / 'raw_nho.png')); w.resize(1440, 900)
     if sys.argv[3:]:
         w._set_import_mode(0, rescan=False); w._open_many(sys.argv[3:]); pump(4)

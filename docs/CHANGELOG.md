@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 (Claude, Pano và Mosaic chung một mục — nhánh `feat/pano-mosaic`, chưa phát hành)
+
+- Trang Nhập ảnh: mục "Pano" thành **Pano / Mosaic**, bên trong chọn **Pano Ngân Hà** hoặc **Mosaic deep-sky**. Ô tích "Ghép mosaic" ở Deep-sky bỏ đi.
+- Bộ Deep-sky mà app thấy nhiều ô trời thì tự sang Mosaic deep-sky (trước đây là tự tích ô). Bấm lại Deep-sky thì giữ một ô, app có câu nhắc và không tự đổi nữa.
+- Chọn Mosaic bằng tay thì tạo dự án được ngay, không phải chờ bước dò. Seestar và ảnh TIF cũng vào được mục này (chỉ có mosaic).
+- Dự án tạo ra không đổi: `gate/gui_dot4_import.py` so 32 tình huống với trang Nhập cũ, thêm ba mục `import:` trong `gate/round3_synthetic.py`.
+
 ## 0.3.6, 2026-12-24
 
 Nhận pano chụp ống tới 60 mm, hết kẹt nút "Tạo dự án" (mục ngay bên dưới).

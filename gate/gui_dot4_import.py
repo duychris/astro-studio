@@ -28,16 +28,22 @@ land = {**base, 'kind': 'linear', 'file': {**info, 'focal': 14}}
 TWO = {'mosaic': True, 'unsure': False, 'apart': [], 'fields': [1, 2]}
 # name, scan, mosaic answer, old clicks, new clicks after the scan, goal shown at the end (None: whatever it is)
 CASES = [
-    ('deep-sky', deep, None, '', '', 0), ('deep-sky mosaic', deep, TWO, '', '', 0), ('wide, guessed', wide, None, '', '', 1),
+    ('deep-sky', deep, None, '', '', 0), ('deep-sky mosaic', deep, TWO, '', '', 5), ('wide, guessed', wide, None, '', '', 1),
     ('pano, guessed', pano, None, '', '', 5), ('deep-sky set as Milky Way', deep, None, 'mw', 'goal1', 1),
     ('wide set as deep-sky', wide, None, 'dso', 'goal0', 0), ('wide as pano', wide, None, 'pano', 'goal5', 5),
     ('pano as one direction', pano, None, 'pano mw', 'goal1', 1), ('wide as trails', wide, None, 'trails', 'goal2', 2),
     ('pano as trails', pano, None, 'trails', 'goal2', 2), ('trails and back to deep-sky', deep, None, 'trails trails', 'goal2 goal0', 0),
-    ('pano, trails, pano', pano, None, 'trails pano', 'goal2 goal5', 5), ('seestar', see, None, '', '', 0), ('seestar mosaic', see, TWO, '', '', 0),
+    ('pano, trails, pano', pano, None, 'trails pano', 'goal2 goal5', 5), ('seestar', see, None, '', '', 0), ('seestar mosaic', see, TWO, '', '', 5),
     ('dwarf', dwarf, None, '', '', 0), ('opened stack', one, None, '', '', 3), ('opened landscape', land, None, '', '', 3),
     ('opened stack as landscape', one, None, 'mw', 'mw', 3), ('several stacks', 'many', None, '', '', 3),
     ('trails chosen first', wide, None, 'trails', 'first2', 2), ('deep-sky chosen first', wide, None, 'dso', 'first0', 0),
-    ('Milky Way chosen first', deep, None, 'mw', 'first1', 1)]
+    ('Milky Way chosen first', deep, None, 'mw', 'first1', 1),
+    # 2026-12-24: 'Ghép mosaic' left Deep-sky for 'Pano / Mosaic'
+    ('several fields, one kept', deep, TWO, 'mosaic', 'goal0', 0), ('mosaic by hand', deep, None, 'mosaic', 'goal5', 5),
+    ('seestar mosaic by hand', see, None, 'mosaic', 'goal5', 5), ('wide as mosaic', wide, None, 'dso mosaic', 'goal5 join1', 5),
+    ('pano as mosaic', pano, None, 'pano dso mosaic', 'join1', 5), ('mosaic as pano', deep, TWO, 'pano', 'join0', 5),
+    ('mosaic, trails, mosaic', deep, TWO, 'trails trails', 'goal2 goal5', 5), ('mosaic, pano, deep-sky', deep, TWO, 'mosaic', 'join0 goal0', 0),
+    ('mosaic chosen first', deep, None, 'mosaic', 'first5', 5), ('pano chosen first', wide, None, 'pano', 'first5', 5)]
 
 
 def child(tree, new, tmp, shots):
@@ -96,18 +102,20 @@ def child(tree, new, tmp, shots):
         for a in acts:
             if a.startswith('goal'):
                 w.i_goal.button(int(a[-1])).click()
+            elif a.startswith('join'):
+                w.i_join.button(int(a[-1])).click()
             elif a in ('mw', 'dso'):
                 w.i_preset.setCurrentIndex(a == 'mw')
             else:
-                {'pano': w.i_pano, 'trails': w.i_trails}[a].click()
+                {'pano': w.i_pano, 'trails': w.i_trails, 'mosaic': w.i_mosaic}[a].click()
             app.processEvents()
         dest = tmp / ('new' if new else 'old') / f'{k:02d}' / 'P'
         w.i_dest.setText(str(dest))
-        if shots and k in (0, 3, 8, 15):
+        if shots and k in (0, 1, 3, 8, 15, 22):
             w.grab().save(str(Path(shots) / f'nhap_{k:02d}.png'))
         w._create_project()
         f = dest / 'project.json'
-        cut = [b.text() for b in w.i_goal.buttons() if b.fontMetrics().horizontalAdvance(b.text().replace('&&', '&')) > b.width() - 6] if new else []
+        cut = [b.text() for b in w.i_goal.buttons() + ([] if w.i_join_box.isHidden() else w.i_join.buttons()) if b.fontMetrics().horizontalAdvance(b.text().replace('&&', '&')) > b.width() - 6] if new else []
         out[name] = {'pipeline': json.loads(f.read_text(encoding='utf-8'))['pipeline'] if f.exists() else None, 'note': w.i_status.text(),
                      'goal': w.i_goal.checkedId() if new else None, 'cut': cut,
                      'odd': [str(w.i_goal.button(i).isEnabled()) for i in range(6)] if new else []}
@@ -153,7 +161,8 @@ for name, _r, _m, _o, _n, goal in CASES:
         x['pipeline'][1]['params'] = {'as_shot': True}
         x['pipeline'][2:2] = [s for s in presets.MW_TAIL if s['stage'] in ('denoise', 'sharpen')]
     ok = x['pipeline'] is not None and x['pipeline'] == y['pipeline'] and y['goal'] == goal and not y['cut']
-    ok = ok and ([y['odd'][i] for i in (1, 2, 5)] == ['False'] * 3) == (name.split()[0] in ('seestar', 'dwarf'))
+    kind = name.split()[0]                                      # a Seestar can make a mosaic, a Dwarf set neither
+    ok = ok and [y['odd'][i] for i in (1, 2, 5)] == [str(kind not in ('seestar', 'dwarf'))] * 2 + [str(kind != 'dwarf')]
     bad += not ok
     print('ok  ' if ok else 'FAIL', name, '' if ok else f"goal {y['goal']} (want {goal}) cut {y['cut']} {y['odd']}\n   old {x['note']} {json.dumps(x['pipeline'])[:400]}\n   new {y['note']} {json.dumps(y['pipeline'])[:400]}")
 print(f'FAILED: {bad}' if bad else 'all ok')

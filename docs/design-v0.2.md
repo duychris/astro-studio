@@ -95,8 +95,10 @@ Không dùng weight Light/Thin cho chữ nhỏ (`typography.md › Ensuring legi
 
 ## Màn Nhập: máy ảnh trước
 
-**Từ 2026-12-24:** đầu màn là sáu mục tiêu, hai hàng: **Deep-sky | Ngân Hà | Pano** và **Vệt sao | Timelapse | Ảnh đã stack** (`GOALS`, `GOAL_ORDER` trong
-`gui/pages/importing.py`). Ngân Hà là stack một hướng, có ô "Giữ tiền cảnh"; Pano là ghép khung nhiều hướng. Chúng chỉ điều khiển các công tắc cũ (Mở ảnh / Stack, Ghép pano, Ghép vệt sao, Loại ảnh), nên dự án tạo ra không đổi.
+**Từ 2026-12-24:** đầu màn là sáu mục tiêu, hai hàng: **Deep-sky | Ngân Hà | Pano / Mosaic** và **Vệt sao | Timelapse | Ảnh đã stack** (`GOALS`, `GOAL_ORDER` trong
+`gui/pages/importing.py`). Ngân Hà là stack một hướng, có ô "Giữ tiền cảnh"; Pano / Mosaic là ghép khung nhiều hướng. Chúng chỉ điều khiển các công tắc cũ (Mở ảnh / Stack, Ghép pano, Ghép mosaic, Ghép vệt sao, Loại ảnh), nên dự án tạo ra không đổi.
+**Pano / Mosaic** có segmented control thứ hai ngay dưới: **Pano Ngân Hà | Mosaic deep-sky** (`JOINS`; `segmented-controls.md › Best practices`: các lựa chọn liên quan chặt với nhau). App chọn sẵn: bộ RAW xoay hướng là Pano, bộ Deep-sky
+mà dò thấy nhiều ô trời thì tự sang Mosaic một lần, sau đó mục tiêu là của người dùng. Seestar và TIF chỉ ghép mosaic được nên không hiện hàng này. Đang ở Deep-sky mà bộ ảnh có nhiều ô trời thì dưới bảng có câu nhắc.
 App tự đoán sau khi quét; mục tiêu bấm trước khi quét thì được giữ. Đoạn dưới mô tả hai chế độ nằm bên dưới.
 
 **Khung cắt** (trang Hoàn thiện): lúc kéo khung, hàng nút dưới ảnh đổi thành cỡ ảnh · tỉ lệ · Toàn ảnh · Huỷ · Áp dụng (Esc, Enter), và Áp dụng là nút

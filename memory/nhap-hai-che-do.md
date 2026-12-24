@@ -1,6 +1,6 @@
 ---
 name: nhap-hai-che-do
-description: Màn Nhập có sáu mục tiêu, Ngân Hà và Pano là hai mục riêng; bên dưới vẫn là hai đường Stack và Mở ảnh
+description: Màn Nhập có sáu mục tiêu; Pano và Mosaic chung một mục, Ngân Hà là mục riêng; bên dưới vẫn là hai đường Stack và Mở ảnh
 metadata:
   node_type: memory
   type: project
@@ -11,11 +11,12 @@ metadata:
   modified: 2026-12-18T15:32:51.882Z
 ---
 
-Màn Nhập hiện **sáu mục tiêu**: Deep-sky, Ngân Hà, Pano, Vệt sao, Timelapse, Ảnh đã stack. App tự đoán sau khi quét,
+Màn Nhập hiện **sáu mục tiêu**: Deep-sky, Ngân Hà, Pano / Mosaic, Vệt sao, Timelapse, Ảnh đã stack. App tự đoán sau khi quét,
 người dùng đổi được, và chọn được nơi lưu dự án. Đây chỉ là lớp vỏ: mục cuối đi đường **Mở ảnh**, các mục kia đi đường **Stack** dưới đây.
 
 **Đừng gộp Ngân Hà với Pano** (chủ dự án, 2026-12-24): "Ngân hà là stack, pano là ghép khung". Ô "Giữ tiền cảnh" chỉ thuộc mục Ngân Hà.
-Phần tạo dự án không đổi, `gate/gui_dot4_import.py` so 22 tình huống.
+**Pano và Mosaic chung một mục** (chủ dự án, 2026-12-24: "Pano/Mosaic có thể gộp chung 1 menu đc ko?", rồi "Làm luôn"): cả hai là ghép khung. Bên trong có hai lựa chọn Pano Ngân Hà và Mosaic deep-sky; cách xử lý vẫn riêng.
+Phần tạo dự án không đổi, `gate/gui_dot4_import.py` so 32 tình huống với trang Nhập cũ.
 
 Yêu cầu gốc (2026-12-18): màn Nhập có hai dạng, **Mở ảnh** (một file) và **Stack** (thư mục ảnh thô).
 Mở ảnh nhận FITS, TIFF và một file RAW đơn. Bước `load` đổi RAW/TIFF sang FITS 32-bit: RAW qua Siril

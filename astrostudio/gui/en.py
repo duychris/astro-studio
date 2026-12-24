@@ -320,9 +320,6 @@ WINDOW = {
     'Stack thư mục ảnh thô': 'Stack a folder of raw frames',
     'Chọn…': 'Browse…',
     'Quét': 'Scan',
-    'Ghép mosaic': 'Join a mosaic',
-    'Ảnh chụp nhiều ô trời cạnh nhau. App chia ảnh theo ô, stack từng ô rồi ghép thành một ảnh lớn.':
-        'Frames that cover several fields of sky side by side. The app sorts them by field, stacks each one, then joins them into one large image.',
     'Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, ví dụ đèn rọi vào ống kính. Bấm vào một ảnh để xem, tích để bỏ khỏi stack.':
         'These have light in them that the neighboring frames do not, such as a lamp shining into the lens. Click a frame to view it, tick it to leave it out of the stack.',
     'Dùng cả khung Dwarf đánh dấu "failed" (app tự loại khung mờ)':
@@ -361,12 +358,12 @@ WINDOW = {
     '{name} (kéo sáng để xem{p1})': '{name} (stretched for viewing{p1})',
     '{name}: không mở được ảnh này': '{name}: this image could not be opened',
     'Đang xem ảnh chụp một hay nhiều ô trời…': 'Checking whether the frames show one field or several…',
-    ' nên đã tự bật. Mỗi ô được stack riêng rồi ghép lại.':
-        ', so this is switched on. Each field is stacked on its own, then joined.',
-    'App thấy {n} ô trời cạnh nhau': 'The app found {n} fields of sky side by side',
-    '. Không ghép mosaic thì chỉ còn vùng trời của một ô.': '. Without the mosaic, only one field remains.',
-    'Ảnh chụp {n} hướng khác nhau nhưng app chưa định vị được nên không tự bật. Nếu là các ô cạnh nhau thì tích vào đây.':
-        'The frames point in {n} different directions, but the app could not locate them yet, so this stays off. If they are fields side by side, tick this box.',
+    'App thấy {n} ô trời cạnh nhau. Mỗi ô được stack riêng rồi ghép lại.':
+        'The app found {n} fields of sky side by side. Each one is stacked on its own, then joined.',
+    'App thấy {n} ô trời cạnh nhau, Deep-sky chỉ giữ một ô. Muốn ghép hết thì chọn Pano / Mosaic.':
+        'The app found {n} fields of sky side by side, and Deep-sky keeps only one of them. To join them all, choose Pano / Mosaic.',
+    'Ảnh chụp {n} hướng khác nhau nhưng app chưa định vị được. Nếu là các ô cạnh nhau thì chọn Pano / Mosaic.':
+        'The frames point in {n} different directions, but the app could not locate them yet. If they are fields side by side, choose Pano / Mosaic.',
     'Ảnh chụp {n} hướng khác nhau. App stack từng hướng rồi ghép những ô định vị được.':
         'The frames point in {n} different directions. The app stacks each one, then joins the fields it can locate.',
     'App xem lại từng ảnh lúc stack. Nếu mọi ảnh chụp cùng một ô thì stack như thường.':
@@ -1333,8 +1330,14 @@ WINDOW = {
         'Frames of different directions, stitched into one wide picture',
     'Thư mục ảnh RAW chụp nhiều khung cạnh nhau, máy trên chân cố định và xoay dần. App ghép các khung thành một ảnh rộng.':
         'A folder of RAW frames side by side, taken from a fixed tripod that was turned step by step. The app stitches them into one wide picture.',
-    'Các khung này chụp nhiều hướng. Muốn ghép chúng thành một ảnh rộng thì chọn Pano.':
-        'These frames point in several directions. To stitch them into one wide picture, choose Pano.',
+    'Pano Ngân Hà': 'Milky Way panorama',
+    'Ống góc rộng, xoay máy sau mỗi tấm. Có mặt đất cũng được': 'A wide lens, the camera turned after each frame. Land in the picture is fine',
+    'Mosaic deep-sky': 'Deep-sky mosaic',
+    'Ống dài hoặc kính thiên văn, mỗi ô trời chụp nhiều tấm': 'A long lens or a telescope, with many frames of each field',
+    'Thư mục ảnh chụp nhiều ô trời cạnh nhau, mỗi ô nhiều tấm. App stack từng ô rồi ghép thành một ảnh lớn.':
+        'A folder of frames that cover several fields of sky side by side, with many frames of each. The app stacks each field, then joins them into one large image.',
+    'Các khung này chụp nhiều hướng. Muốn ghép chúng thành một ảnh rộng thì chọn Pano / Mosaic.':
+        'These frames point in several directions. To stitch them into one wide picture, choose Pano / Mosaic.',
     'Cho các ảnh chụp góc rộng, cùng một hướng. App stack theo sao. Có đất muốn giữ nét thì tích "Giữ tiền cảnh".':
         'For wide-angle frames shot in the same direction. The app stacks them on the stars. To keep the land sharp, tick "Keep the foreground".',
 }

@@ -30,8 +30,11 @@ GOALS = [('Deep-sky', tr('Tinh vân, thiên hà, cụm sao: nhiều ảnh thô c
          ('Timelapse', tr('Chuỗi ảnh chụp liên tục ghép thành video MP4 mượt'),
           tr('Thư mục ảnh RAW (hoặc JPG/TIF) chụp liên tục. App tự khử nhấp nháy, hỗ trợ chuyển ngày/đêm (Holy Grail), '
              'vệt sao chổi và lia khung hình mượt ra video MP4.')),
-         ('Pano', tr('Nhiều khung khác hướng ghép thành một ảnh rộng'),
-          tr('Thư mục ảnh RAW chụp nhiều khung cạnh nhau, máy trên chân cố định và xoay dần. App ghép các khung thành một ảnh rộng.'))]
+         ('Pano / Mosaic', tr('Nhiều khung khác hướng ghép thành một ảnh rộng'), '')]       # its help is in JOINS
+JOINS = [(tr('Pano Ngân Hà'), tr('Ống góc rộng, xoay máy sau mỗi tấm. Có mặt đất cũng được'),
+          tr('Thư mục ảnh RAW chụp nhiều khung cạnh nhau, máy trên chân cố định và xoay dần. App ghép các khung thành một ảnh rộng.')),
+         (tr('Mosaic deep-sky'), tr('Ống dài hoặc kính thiên văn, mỗi ô trời chụp nhiều tấm'),
+          tr('Thư mục ảnh chụp nhiều ô trời cạnh nhau, mỗi ô nhiều tấm. App stack từng ô rồi ghép thành một ảnh lớn.'))]
 GOAL_ORDER = (0, 1, 5, 2, 4, 3)          # as shown, three in a row; the number of a goal is its place in GOALS
 
 
@@ -72,6 +75,15 @@ class ImportPageMixin:
             gg.setColumnStretch(c, 1)
         self.i_goal.idClicked.connect(self._set_goal)
         v.addWidget(self.i_goal_box)
+        self.i_join_box, self.i_join = seg([j[0] for j in JOINS])        # the two kinds of 'Pano / Mosaic'
+        for i, (b, j) in enumerate(zip(self.i_join.buttons(), JOINS)):
+            b.setToolTip(j[1])
+            b.setAccessibleName(j[0])
+            b.setMinimumHeight(30)
+        self.i_join.idClicked.connect(self._set_join)
+        self.i_join_box.hide()
+        v.addWidget(self.i_join_box)
+        self._join = None                         # the kind chosen by hand for these frames
         self.i_now = label('', 'caption', wrap=True)
         v.insertWidget(1, self.i_now)
         self.i_help = label('', 'secondary', wrap=True)
@@ -141,9 +153,7 @@ class ImportPageMixin:
         self.i_clean.setChecked(True)
         self.i_clean.hide()
         v.addWidget(self.i_clean)
-        self.i_mosaic = QCheckBox(tr('Ghép mosaic'))
-        self.i_mosaic.setToolTip(tr('Ảnh chụp nhiều ô trời cạnh nhau. App chia ảnh theo ô, stack từng ô rồi ghép thành một ảnh lớn.'))
-        self.i_mosaic.clicked.connect(self._mosaic_clicked)
+        self.i_mosaic = QCheckBox('Mosaic')       # never shown: 'Pano / Mosaic' above sets it
         self.i_mosaic.hide()
         v.addWidget(self.i_mosaic)
         self.i_mosaic_help = label('', 'caption', wrap=True)
@@ -151,6 +161,7 @@ class ImportPageMixin:
         v.addWidget(self.i_mosaic_help)
         self._mosaic_seen = None
         self._mosaic_busy, self._mosaic_for = False, None
+        self._mosaic_moves = True                 # several fields found: the goal changes by itself, once for each scan
         self.i_bad = BadFrames()
         self.i_bad.help.setText(tr('Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, ví dụ đèn rọi vào ống kính. '
                                 'Bấm vào một ảnh để xem, tích để bỏ khỏi stack.'))
@@ -269,7 +280,7 @@ class ImportPageMixin:
         self._set_import_mode(self.i_mode.checkedId(), rescan=False)
         return sc
 
-    # ---------- the goal: six buttons that set the older switches (mode, pano, star trails, timelapse, kind of picture) below them
+    # ---------- the goal: six buttons that set the older switches (mode, pano, mosaic, star trails, timelapse, kind of picture) below them
     def _goal(self):
         if self._opening():
             return 3
@@ -277,17 +288,35 @@ class ImportPageMixin:
             return 4
         if self._trails_import():
             return 2
-        return 5 if self._pano_import() else 1 if self._mw_import() else 0
+        return 5 if self._pano_import() or self._mosaic_import() else 1 if self._mw_import() else 0
+
+    def _join_kind(self):
+        """of 'Pano / Mosaic', the place in JOINS: what the user chose for these frames, else what they look like"""
+        r = self.scan_result or {}
+        if r.get('kind') == 'seestar' or r.get('tif'):
+            return 1                              # a panorama is made from the RAW frames of a camera
+        if self._join is not None or r.get('pano'):
+            return self._join or 0
+        focal = [g.get('focal') or 0 for g in r.get('groups', []) if g['role'] == 'light']
+        return int(bool(self._mosaic_seen and self._mosaic_seen['mosaic']) or min(focal, default=0) > scan.PANO_LONGEST)
+
+    def _set_join(self, k):
+        self._join = k
+        self._set_goal(5)
 
     def _show_goal(self):
         kind = (self.scan_result or {}).get('kind')
-        g = self._goal_wish if self._goal_wish is not None and self.scan_result is None else self._goal()
+        wish = self._goal_wish if self.scan_result is None else None
+        g = wish if wish is not None else self._goal()
         self.i_goal.button(g).setChecked(True)
         tif = bool((self.scan_result or {}).get('tif'))             # star trails and panoramas are made from RAW only
         for i in (0, 1, 2, 5):
-            self.i_goal.button(i).setEnabled(kind != 'images' and (i == 0 or kind not in ('dwarf', 'seestar')) and not (i in (2, 5) and tif))
+            self.i_goal.button(i).setEnabled(kind != 'images' and (i == 0 or kind != 'dwarf') and (i in (0, 5) or kind != 'seestar') and not (i == 2 and tif))
         self.i_goal.button(4).setEnabled(kind not in ('dwarf', 'seestar'))
-        self.i_help.setText(GOALS[g][2])
+        k = self._join_kind() if self.scan_result is None else int(self._mosaic_import())
+        self.i_join.button(k).setChecked(True)
+        self.i_join_box.setVisible(g == 5 and kind != 'seestar' and not tif)       # those can only be a mosaic
+        self.i_help.setText(JOINS[k][2] if g == 5 else GOALS[g][2])
 
     def _set_goal(self, g):
         p = Path(self.i_path.text().strip().strip('"') or '-')
@@ -296,22 +325,26 @@ class ImportPageMixin:
             self._set_import_mode(0 if g == 3 else 1, rescan=p.is_file() if g == 3 else p.is_dir())
         elif self.scan_result is None or not self.b_scan.isEnabled():
             self._goal_wish = g
-        elif self.scan_result.get('kind') in ('camera', 'images'):
+        elif self.scan_result.get('kind') in ('camera', 'images', 'seestar'):
             self._apply_goal(g)
-            if g == 0 and self._mosaic_for is not self.scan_result:      # guessed as something else at the scan
+            if (g == 0 or self._mosaic_import()) and self._mosaic_for is not self.scan_result:      # guessed as something else at the scan
                 self._look_for_mosaic(self.scan_result)
                 self._stacks_ui()
         self._show_goal()
 
     def _apply_goal(self, g):
-        """on a scanned set of camera RAW (or JPG/TIF) frames"""
+        """on a scanned set of camera RAW (or JPG/TIF, Seestar) frames"""
         if self.scan_result and self.scan_result.get('kind') == 'images':
             g = 4
-        elif g in (2, 5) and (self.scan_result or {}).get('tif'):
+        elif g == 2 and (self.scan_result or {}).get('tif'):
             g = 0
+        mosaic = g == 5 and self._join_kind() == 1
+        if mosaic:
+            self._mosaic_moves = False            # from here on the goal is the user's
         self.i_timelapse.setChecked(g == 4)
         self.i_trails.setChecked(g == 2)
-        self.i_pano.setChecked(g == 5)
+        self.i_pano.setChecked(g == 5 and not mosaic)
+        self.i_mosaic.setChecked(mosaic)
         self._stacks_ui()
         if self.i_preset.count() > 1 and g != 4:
             self.i_preset.setCurrentIndex(1 if g == 1 else 0)
@@ -377,7 +410,7 @@ class ImportPageMixin:
         self._show_goal()
         self.i_pano_help.setVisible(pano or mw and camera_set and bool(r.get('pano')))
         if not pano:
-            self.i_pano_help.setText(tr('Các khung này chụp nhiều hướng. Muốn ghép chúng thành một ảnh rộng thì chọn Pano.'))
+            self.i_pano_help.setText(tr('Các khung này chụp nhiều hướng. Muốn ghép chúng thành một ảnh rộng thì chọn Pano / Mosaic.'))
         self.i_land.setVisible(mw)
         self._enter_land_import()
         self.i_trails_help.setVisible(trails_on)
@@ -386,8 +419,9 @@ class ImportPageMixin:
         for x in (self.i_run_lbl, self.i_run):
             x.setVisible((trails_on or tl_on) and self.i_run.count() > 0)
         many_ok = not opening and r.get('kind') in ('camera', 'seestar') and not pano and not mw and not trails_on and not tl_on
-        self.i_mosaic.setVisible(many_ok)
-        self.i_mosaic_help.setVisible(many_ok and bool(self.i_mosaic_help.text()))
+        note = self._mosaic_note() if many_ok else ''
+        self.i_mosaic_help.setText(note)
+        self.i_mosaic_help.setVisible(bool(note))
         self.i_bad.setVisible(many_ok and self.i_bad.list.count() > 0)
         # a pano needs no object; pixel size and focal length are asked only when the frames do not tell
         for x in (self.i_target_lbl, self.i_target, self.i_target_hint):
@@ -457,16 +491,13 @@ class ImportPageMixin:
                    else tr('{name}: không mở được ảnh này').format(name=name), hist=False)
 
     def _look_for_mosaic(self, r):
-        """after a scan: do the lights show several fields? The answer ticks the box; it stays the user's to change"""
+        """do the lights show several fields? The answer turns Deep-sky into a mosaic; the goal stays the user's to change.
+        The caller runs _stacks_ui after it"""
         self._mosaic_seen, self._mosaic_busy = None, False
-        self.i_mosaic.setChecked(False)
-        self.i_mosaic_help.setText('')
         self.i_bad.fill([])
-        if r.get('kind') not in ('camera', 'seestar') or self._goal() != 0:
+        if r.get('kind') not in ('camera', 'seestar') or self._goal() != 0 and not self._mosaic_import():
             return
         self._mosaic_busy, self._mosaic_for = True, r
-        self.i_mosaic_help.setText(tr('Đang xem ảnh chụp một hay nhiều ô trời…'))
-        self.b_create.setEnabled(False)
         w = Worker(scan.find_mosaic, r['groups'], None, self.i_pix.value() or None)
         w.done.connect(lambda m, r=r: self._mosaic_found(r, m))
         w.failed.connect(lambda _e, r=r: self._mosaic_found(r, None))
@@ -477,34 +508,36 @@ class ImportPageMixin:
             return                                             # another folder was scanned meanwhile
         self._mosaic_busy, self._mosaic_seen = False, m
         self.b_create.setEnabled(True)
-        self.i_mosaic.setChecked(bool(m and m['mosaic']))
-        self._mosaic_text()
+        if m and m['mosaic'] and self._mosaic_moves and self._goal() == 0:
+            self._join = 1
+            self._apply_goal(5)
+        self._stacks_ui()
         self._look_for_bad(r)                                  # one after the other: both read every frame
 
-    def _mosaic_clicked(self, _on):
-        self._mosaic_text()
-
-    def _mosaic_text(self):
-        m, on, n = self._mosaic_seen, self.i_mosaic.isChecked(), 0
+    def _mosaic_note(self):
+        """for Deep-sky and for a mosaic: what the look at the frames found"""
+        if self._mosaic_busy:
+            return tr('Đang xem ảnh chụp một hay nhiều ô trời…')
+        m, on = self._mosaic_seen, self._mosaic_import()
         n = len(m['fields']) if m else 0
         t = ''
         if m and m['mosaic']:
-            t = tr('App thấy {n} ô trời cạnh nhau').format(n=n) + (tr(' nên đã tự bật. Mỗi ô được stack riêng rồi ghép lại.') if on else
-                                                    tr('. Không ghép mosaic thì chỉ còn vùng trời của một ô.'))
+            t = (tr('App thấy {n} ô trời cạnh nhau. Mỗi ô được stack riêng rồi ghép lại.') if on else
+                 tr('App thấy {n} ô trời cạnh nhau, Deep-sky chỉ giữ một ô. Muốn ghép hết thì chọn Pano / Mosaic.')).format(n=n)
         elif m and m['unsure']:
-            t = (tr('Ảnh chụp {n} hướng khác nhau nhưng app chưa định vị được nên không tự bật. '
-                 'Nếu là các ô cạnh nhau thì tích vào đây.').format(n=n) if not on else
-                 tr('Ảnh chụp {n} hướng khác nhau. App stack từng hướng rồi ghép những ô định vị được.').format(n=n))
+            t = (tr('Ảnh chụp {n} hướng khác nhau. App stack từng hướng rồi ghép những ô định vị được.') if on else
+                 tr('Ảnh chụp {n} hướng khác nhau nhưng app chưa định vị được. Nếu là các ô cạnh nhau thì chọn Pano / Mosaic.')).format(n=n)
         elif on:
             t = tr('App xem lại từng ảnh lúc stack. Nếu mọi ảnh chụp cùng một ô thì stack như thường.')
         if m and m['apart']:
             t += (' ' if t else '') + (tr("Có {p0} ảnh chụp vùng trời khác hẳn: "
                                        'nên tách ra thư mục riêng.').format(p0=sum(len(g['files']) for g in m['apart'])))
-        self.i_mosaic_help.setText(t)
-        self._stacks_ui()
+        return t
 
     def _mosaic_import(self):
-        return not self.i_mosaic.isHidden() and self.i_mosaic.isChecked()
+        """'Stack' as a mosaic: RAW frames of a camera or a Seestar, stacked field by field."""
+        return (not self._opening() and (self.scan_result or {}).get('kind') in ('camera', 'seestar') and self.i_mosaic.isChecked()
+                and not (self._pano_import() or self._trails_import() or self._timelapse_import() or self._mw_import()))
 
     def _pano_import(self):
         """'Stack' with the pano box ticked on a set of camera RAW frames."""
@@ -838,6 +871,10 @@ class ImportPageMixin:
             self._set_import_mode(0)
             return
         self.scan_result = r
+        self._mosaic_seen, self._mosaic_busy, self._mosaic_moves = None, False, True
+        self.i_mosaic.setChecked(False)
+        if self._goal_wish != 5:
+            self._join = None                     # chosen for the frames before these
         t = self.i_table
         t.setVisible(r['kind'] in ('camera', 'seestar', 'dwarf', 'images'))
         t.blockSignals(True)
@@ -972,7 +1009,7 @@ class ImportPageMixin:
                 all(0 < (g.get('focal') or 0) <= scan.PANO_FOCAL for g in lights):
             self.i_preset.setCurrentIndex(1)
         wish, self._goal_wish = self._goal_wish, None
-        if kind == 'camera' and wish in (0, 1, 2, 4, 5):
+        if kind == 'camera' and wish in (0, 1, 2, 4, 5) or kind == 'seestar' and wish == 5:
             self._apply_goal(wish)
         self._look_for_mosaic(r)
         self._stacks_ui()
