@@ -13,6 +13,7 @@ Chủ dự án (2026-12-24): "App miễn phí, open source. AI sẽ là tính n�
 **Why:** bộ cài giữ nhẹ, không phát tán model của người khác nên không vướng quyền đóng gói và GPL.
 
 **How to apply:**
+- Màn hình: "cho người dùng danh sách và tính năng của từng model kèm dung lượng. Bấm là tải thôi". Model thử đạt trên ảnh đêm thật mới được vào danh sách; để model ngoài thư mục cài.
 - Bộ cài và repo không kèm model. Dùng lối tải của danh mục sao Gaia (`downloads.py`, `gui/data.py`): app mời, người dùng bấm, tải từ nguồn gốc, kiểm SHA-256.
 - Không có model thì mọi thứ chạy như cũ; AI không được là bước bắt buộc.
 - Vẫn phải đọc giấy phép của **trọng số**, không phải của code: loại cấm thương mại thì người bán ảnh không dùng được, loại "chỉ nghiên cứu" thì bỏ.

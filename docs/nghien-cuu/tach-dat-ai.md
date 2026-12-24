@@ -45,6 +45,16 @@ Bài học: trang GitHub ghi MIT là nói về **code**. Phải tìm dòng nói 
 
 ## Khi gắn vào app
 
+**Màn hình, lời chủ dự án (2026-12-24):** "cho người dùng danh sách và tính năng của từng model kèm dung lượng. Bấm là tải thôi".
+
+- Một hộp danh sách, mỗi model một dòng: tên, làm được gì (một câu, tiếng thường), dung lượng, nút **Tải**. Đang tải thì dòng đó hiện thanh tiến độ và nút Dừng; tải xong hiện "Đã có" và nút Xoá.
+  Model nào cấm thương mại thì thêm đúng một dòng "Không dùng cho ảnh bán". Tác giả và giấy phép để ở chữ nhỏ có link, không bắt bấm đồng ý.
+- Mở từ thanh menu, và từ một nút cạnh cọ ở ô "Giữ tiền cảnh" khi máy chưa có model nào làm việc đó.
+- **Chỉ model đã chạy đạt trên ảnh đêm thật mới được vào danh sách.** Hiện chưa model nào qua bước này.
+- Trong code: mỗi model là một `downloads.Item` cộng tên và câu mô tả; dùng lại `gui/data.Download` (đã có dừng, tải tiếp, kiểm SHA-256). Gói `.zip` thì giữ nguyên và đọc thẳng bằng `zipfile`.
+- Model phải nằm **ngoài thư mục cài**: trình cài xoá file cũ khi cập nhật, để trong đó là mỗi bản mới người dùng phải tải lại.
+- Model tự đoán đất (skyseg) mà vào danh sách thì trái luật 5 ở trên: phải được chủ dự án đồng ý riêng.
+
 - Theo lối của danh mục sao Gaia (`downloads.star_catalogue`, `gui/data.py`): app mời, người dùng bấm nút thì tải thẳng từ nguồn, ghim SHA-256, đứt mạng thì tải tiếp. Hiện tên model, tác giả, giấy phép và cỡ tệp trước nút tải.
 - Không có model thì cọ tay chạy y như cũ, không nhắc đi nhắc lại.
 - SAM 2.1 tiny có hai nguồn, đều Apache-2.0: `vietanhdev/segment-anything-2.1-onnx-models` (một gói 117 MB) và `onnx-community/sam2.1-hiera-tiny-ONNX`
