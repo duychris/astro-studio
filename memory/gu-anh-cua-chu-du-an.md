@@ -42,4 +42,5 @@ metadata:
 Kết quả (2026-12-21): chủ dự án dừng việc làm tay D4, chê thẩm mỹ của Claude. Từ đó trở đi, với việc chỉnh màu và độ sáng ảnh, Claude chỉ làm phần kỹ thuật và đưa bảng đánh số để chủ dự án chọn ngay từ đầu, không tự chọn một bản rồi gửi.
 - **Cập nhật 2026-12-22:** chủ dự án nói kiểu nền sáng và Thiên hà "có dùng đc đâu" và bảo bỏ chọn Kiểu ảnh. Giao diện chỉ còn Nền tối; đừng thêm lại nút chọn kiểu cho ảnh DSO.
 - **2026-12-24, ghép thử giờ xanh D4 bằng script ngoài app:** chủ dự án chê "Quá gắt, quá gắt, không có tý gì gọi là MƯỢT", và hỏi "Việc này liên quan gì tới app?". Dải Ngân Hà phải mượt: đừng đẩy tương phản cục bộ, đừng để mây bụi thành mảng rời có mép.
+- **2026-12-24, màu dải Ngân Hà:** chê vùng ám xanh ở khe bụi cạnh lõi, "thực tế làm gì có màu đấy". Chỗ tối không có màu riêng: khe bụi xám hoặc nâu, lõi kem cam, bão hoà lõi khoảng 21 % (trung vị 19 ảnh đoạt giải; ảnh làm tay D4 19 %). Dải nổi nhờ độ sáng, không nhờ bão hoà.
   Đừng làm ảnh bằng script riêng khi chủ dự án nói về app: việc phải nằm trong app, muốn thử ngoài app thì nói trước và hỏi.

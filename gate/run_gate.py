@@ -533,7 +533,7 @@ def milkyway_region():
     rgb = (sl + st).astype(np.float32)
     sol = {'lat': (cv2.resize(axis, (90, 60)) * .09).tolist()}
     how = {'unit': 4.}
-    core, plain, high = ~hill & (np.abs(d) < 45) & (y < 540), ~hill & (np.abs(d) > 260) & (y < 540), y < 520
+    core, plain, high = ~hill & (np.abs(d) < 45) & (y < 540), ~hill & (np.abs(d) > 260) & (y < 540), y < 485      # open sky: over the hill it fades on purpose, within a tenth of the height
     slope = lambda b: float(np.percentile(np.hypot(*np.gradient(cv2.GaussianBlur(b, (0, 0), 2)))[high], 99.9)) * w  # noqa: E731
     for name, m in (('land painted', (~hill).astype(np.float32)), ('land not painted', np.ones((h, w), np.float32))):
         c = R.prepare(rgb, sl, m, sol, work=w, own=True)
@@ -562,6 +562,41 @@ def milkyway_region():
     old = R.prepare(rgb, sl, m, sol, work=w)
     check('milky way region: projects from before the painted land keep theirs', old['model'] is None and slope(old['band']) > 14)
     few = R.prepare(rgb, sl, np.where((x < 90) & (y < 90), 1, 0).astype(np.float32), sol, work=w, own=True)
+    # colour of the band: none where there is no light, little on the blue side unless asked for, and a ceiling
+    sky1, (yy1, xx1) = np.ones((400, 800), np.float32), np.mgrid[0:400, 0:800].astype(np.float32)
+    off0 = {**R.DEFAULTS}
+    paint = lambda rgb1, r1, **q: R._band_colour(np.float32([[rgb1]]), np.float32([[r1]]), np.float32([[1.]]), {**off0, **q})[0, 0]  # noqa: E731
+    warm, blue = (.1, 0, -.1), (-.1, 0, .1)
+    check('milky way region: a dark lane is given no colour', np.abs(paint(blue, .9)).max() < 1e-6 and np.abs(paint(warm, .9)).max() < 1e-6)
+    check('milky way region: the core goes warm, not blue, unless blue is asked for', paint(warm, 1.5)[0] > .09 and paint(blue, 1.5)[2] < .03 < .09 < paint(blue, 1.5, mw_sat_blue=1.)[2])
+    top = paint((9., 0, -9.), 1.5)
+    check('milky way region: its colour has a ceiling', np.sqrt((top ** 2).sum()) < R.BAND_FULL * 1.01 and top[0] == -top[2], f'{np.sqrt((top ** 2).sum()):.2f}')
+    # a sky that is not grey, and in it a lane at .8 of its light and of its very colour: the slider must leave it as it is
+    tone = np.float32([.7, 1., .87])
+    lane = np.tile(tone, (400, 800, 1)) * (1 - .2 * np.exp(-((yy1 - 200) / 60) ** 2))[..., None] * .03
+    front = np.tile(tone, (400, 800, 1)) * .03
+    k = {'S': sky1, 'u': 1., 's0': .027, 'band': sky1, 'where': sky1, 'near': sky1, 'D': lane.mean(2), 'around': front.mean(2), 'layers': (), 'model': (front,),
+         'C': lane - lane.mean(2, keepdims=True), 'Ca': 0 * lane, 'ha': 0 * sky1, 'Lg': lane.mean(2), 'alone': front.mean(2)}
+    d1 = R._maps(k, {**off0, 'mw_sat': 1.})[1]
+    check('milky way region: a lane darker than the sky does not turn blue', np.abs(d1).max() < 1e-4 * .03, f'{np.abs(d1).max() / .03:.5f} of the sky')
+    # a narrow bright core beside a wide pale end (the first soft mask left .24 of the core): the mask must be whole on both, fade slowly and leave the far sky alone
+    shape = np.zeros_like(sky1)
+    shape[:, :260], shape[160:240, 260:560] = 1, 1
+    soft = R._feather(cv2.GaussianBlur(shape, (0, 0), 6), sky1, np.full_like(sky1, 400), .5)
+    check('milky way region: the soft mask is whole on the narrow core too', soft[200, 480] > .6 and soft[200, 100] > .9 and soft[200, 780] < .1
+          and np.abs(np.diff(soft, axis=0)).max() < .03, f'core {soft[200, 480]:.2f}, wide end {soft[200, 100]:.2f}, far {soft[200, 780]:.2f}')
+    # the sliders of the band: its glow comes forward more than its grain, lanes do not go to black, a hard edge is not driven on
+    glow = np.exp(-((yy1 - 200) / 90) ** 2)
+    light = 1 + .4 * glow * (1 + .1 * np.sin(xx1 / 2.5)) - .5 * np.exp(-((xx1 - 400) / 14) ** 2) * glow
+    k = {'layers': R._layers(light, np.ones_like(light), sky1, 1.), 'near': sky1}
+    check('milky way region: the layers of light add up to the whole', np.abs(sum(k['layers']) - np.log(light)).max() < 1e-4)
+    g = np.log(light) + R._glow(k, 1.)
+    wave = lambda x: float(np.ptp(x[200, 600:700]))  # noqa: E731
+    rise = lambda x: float(x[200, 600:700].mean() - x[5, 600:700].mean())  # noqa: E731
+    check('milky way region: the slider raises the glow, not the grain', rise(g) > 2.4 * rise(np.log(light)) and wave(g) / wave(np.log(light)) < .8 * rise(g) / rise(np.log(light)),
+          f'glow x{rise(g) / rise(np.log(light)):.2f}, grain x{wave(g) / wave(np.log(light)):.2f}')
+    d1 = R._relief(k, 1.)
+    check('milky way region: more detail has a limit at a hard edge', .05 < np.abs(d1).max() < sum(q * m for q, m in R.BAND_RELIEF) and np.allclose(R._relief(k, -1.), -d1))
     check('milky way region: too little sky to tell, still a picture', few['model'] is None and np.isfinite(R.develop(few, {**how, 'mw': 1., 'mw_sat': 1.})).all())
 
 

@@ -13,7 +13,7 @@ Chủ dự án (2026-12-24): "mask ngân hà app đang tự làm bị cứng vi�
 **Why:** kéo thanh Ngân Hà mà thấy đường viền trên trời là ảnh trông giả.
 
 **How to apply:**
-- `mwlayers._feather`: độ mềm bằng 1,2 lần nửa bề dày dải. Mức 1,5 thì loang hơn nửa bầu trời, đừng lên nữa. Chỗ giáp đất giữ sát mép.
+- `mwlayers._feather`: độ mềm bằng 0,95 lần nửa bề dày dải, rồi chia cho mức quanh đó để lõi hẹp vẫn đủ 1 (không chia thì lõi D4 chỉ còn 0,37). Rộng hơn thì loang xuống chân trời, mây ở đó bị nhuộm màu. Chỗ giáp đất giữ sát mép.
 - Mask cũ có quầng đỏ trên trời trống: làm mềm không chữa được, phải vẽ lại theo ánh sáng dư rồi mới làm mềm.
 - Hai mask: `band` (mềm) cho thanh trượt, `where` (cứng) để đo. Dùng nhầm `band` để đo thì nền trời lẫn ánh Ngân Hà.
 - AI (SAM) không khoanh được dải Ngân Hà. Xem [[ai-tai-them]].

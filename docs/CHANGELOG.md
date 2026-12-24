@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 (Claude, dải Ngân Hà mượt hơn và đúng màu hơn, chưa phát hành)
+
+- **Thanh Dải Ngân Hà** nâng ánh sáng theo mảng lớn, hạt li ti giữ gần như cũ. **Thanh Chi tiết** có giới hạn, nên khe bụi không còn thành mảng có mép.
+- **Khe bụi không còn ám xanh** khi kéo Độ bão hoà Ngân Hà. Chỗ tối không được thêm màu, lõi ngả kem cam. Mây sao xanh chỉ đậm lên khi kéo thanh màu lam, lam ngọc hoặc tím. Màu có trần, theo số đo 19 ảnh đoạt giải.
+- Mask vùng Ngân Hà giữ trọn phần lõi hẹp, trước đây lõi chỉ được khoảng 40 % tác dụng của thanh. Dự án làm bằng bản cũ hơn sẽ báo "cần chạy lại" ở trang Hoàn thiện.
+
 ## 2026-12-24 (Claude, thanh Độ bão hoà Ngân Hà mạnh hơn, nút Tự động hết hồng, chưa phát hành)
 
 - **Độ bão hoà của vùng Ngân Hà** (cả thanh chung và thanh từng màu): kéo hết cỡ giờ là 9 lần màu gốc, trước là 2,5 lần. Nửa đầu thanh vẫn nhẹ gần như cũ. Trời và đất không đổi.

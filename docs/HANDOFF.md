@@ -10,7 +10,15 @@ Chủ dự án: "Ảnh đang bị nhiều vàng + lục, ngân hà bị chìm - 
 - **Thanh bão hoà Ngân Hà**: `mwlayers._band_saturation`, `BAND_COLOUR` = 9; `mw_layers` lên `version=3`. **Nút Tự động**: `autotune.PINK`, `_lit`. Cả hai CHƯA có trong 0.3.8.
 - VERIFIED: `run_parallel.py`, M31 và Orion lệch 0; ba phần `stack_files`, `round3_synthetic`, `timelapse_synthetic` lần đầu hỏng vì tiến trình con in tiếng Việt ra cp1252, đã thêm `-X utf8` và chạy lại đạt.
   `autotune_synthetic` 38, `gui_auto` trên Ngan_Ha_D4 đạt.
-- **Chờ chọn**: `dist/promo-0.3.8/bang-mau-ngan-ha.jpg`, thông số ở `dist/promo-0.3.8/mau-ngan-ha/ban-<số>.json`. Chọn xong mới xuất ảnh, thay ảnh trên trang (đổi tên file), quay cảnh `chinh`, làm hook.
+- **Dải mượt, khe bụi hết ám xanh** (chủ dự án: "không có tý gì gọi là MƯỢT", "vùng bị ám xanh ở lõi MW thực tế làm gì có màu đấy", "Xem task học người ta để áp dụng quy tắc màu"):
+  `_layers`, `_glow`, `_relief`, `_feather`, `_band_colour` (`COLD` .25, `BAND_FULL` .6) trong `mwlayers.py`. Nguyên nhân ám xanh: khe tối hơn nền trời mà bị trừ trọn màu nền, nên còn lại màu ngược là xanh,
+  rồi thanh bão hoà nhân lên. Quy tắc lấy từ `docs/nghien-cuu/milkyway-tien-canh.md` (19 ảnh đoạt giải). Kiểm: năm mục `milky way region` trong `run_gate.py`.
+- VERIFIED cho phần dải mượt và màu: `run_parallel.py` 411 PASS, M31 và Orion lệch 0; `gui_regions.py` đạt trên bản sao Ngan_Ha_D4 với thanh về mặc định (dự án đã kéo hết màu nền về -1 thì bài này báo nhầm `bg_sat`).
+- **Tiền cảnh hồng tím** (chủ dự án: "Sao tiền cảnh bị hồng tím thế kia?"), hai nguyên nhân. (1) Thanh Lục/Hồng áp lên cả ảnh: kéo +0,5 để khử ám lục của trời thì biển mây ngả hồng; bảng mới để 0,33 và hạ bão hoà nền trời, đất.
+  (2) Lỗi ở bước stack, CHƯA sửa, chờ chủ dự án cho phép: trừ dark ở 16-bit cắt điểm âm về 0. Sườn núi trái D4, mức R/G/B của máy: ảnh thô trừ dark đúng 1,3/11,2/2,5 (5 khung), cắt ở 0 thì 5,2/12,6/6,2, file `land_cam.fits` 10,3/14,4/10,6.
+  Chỗ sáng (nền trời) lệch không đáng kể. Hướng sửa: chừa một mức đen trước khi trừ dark rồi trừ lại sau khi stack (`dark0` trong `stages_camera.py` đã có chỗ), chỉ cho ảnh có tiền cảnh; phần tăng thêm từ 5 lên 10 chưa rõ do đâu.
+- Phiên "Học người ta đây này" (nhánh `feat/pano-curve`, chưa commit lúc viết) cũng sửa `mwlayers.py`, `run_gate.py`: gộp hai nhánh thì xem lại hai file đó.
+- **Chờ chọn**: bảng mới `dist/ngan-ha-muot-bang.jpg` và `dist/ngan-ha-muot-soi.jpg`, thông số `dist/ngan-ha-muot/ban-<số>.json` (bảng cũ trong `dist/promo-0.3.8/` đã bị chê, bỏ). Chọn xong mới xuất ảnh, thay ảnh trên trang (đổi tên file), quay cảnh `chinh`, làm hook.
 - Hai file `CHI_6427…copy3.tif`, `CHI_6428…copy.tif` cạnh ảnh gốc D4 (Photoshop, 2025-03) là bản chủ dự án làm tay từ cùng bộ, dùng để so màu; chụp lúc gần sáng nên trời khác giờ với 30 tấm đem stack.
 - Vùng lam ngọc trong stack: ngay dưới dải và phía trên phải. Máy ảnh màu không tách được vạch Oxy nên chỉ là ASSUMPTION; đừng kéo tắt sắc lam ngọc của dải (`mw_sat_cyan`) để khử ám lục.
 - Mask đất của Ngan_Ha_D4 do AI tô có bậc đứng ở x≈2310, làm hiện vệt cắt ở chân trời khi kéo màu mạnh. Đã vá tay (`land_f4f01dfbb8.png`) và chạy lại tới bước tách sao.

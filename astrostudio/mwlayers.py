@@ -27,6 +27,10 @@ REGIONS = ('mw', 'ha', 'sky', 'stars', 'land')
 # 170-200, 200-280, 280-346 degrees; here 60-170, so that no hue lies in two). Siril cuts hard at a range's edge and at the
 # background threshold, which speckles a noisy sky: here both fade.
 BAND_COLOUR = 9.                       # times its own colour, the saturation slider of the Milky Way at the far right
+COLD, BAND_FULL = .25, .6      # share of the colour the blue side of the band gets; how much colour, against its light, it takes at most
+SIZES = (6, 14, 34, 80)                 # px at WORK wide: grain, knots, lanes, star clouds; the rest is the glow, and a town's haze is as wide: it gets less
+BAND_LIGHT = (.7, 1.2, 2.0, 2.5, 1.9)   # how far the Milky Way slider raises each of them, finest first
+BAND_RELIEF = ((.5, .05), (1.3, .12), (1.5, .2), (.8, .3))                       # detail slider: (how far, where it bends over)
 HUES = {'red': (346, 20), 'orange': (20, 60), 'green': (60, 170), 'cyan': (170, 200), 'blue': (200, 280), 'purple': (280, 346)}
 HUE_SLIDERS = ('mw_sat', 'bg_sat', 'ground_sat')                                 # each also as <name>_<hue>
 DEFAULTS |= {f'{k}_{h}': 0.0 for k in HUE_SLIDERS for h in HUES}
@@ -242,10 +246,15 @@ def _feather(band, S, up, u):
     It sees sky only, and the edge towards the land stays where it is."""
     on = (band > .5).astype(np.uint8)
     half = float(cv2.distanceTransform(on, cv2.DIST_L2, 5).max()) if on.any() and not on.all() else 0.
-    b = _gm(band, S, float(np.clip(1.2 * half, 90 * u, 320 * u))) * S
+    soft = float(np.clip(.95 * half, 90 * u, 210 * u))
+    b = _gm(band, S, soft) * S
+    # so wide a blur drains the band where it is narrow, and that is the core: the sliders reached it with .37 of their strength and
+    # the wide pale end with all of it. Measured against the band nearby, the middle is whole everywhere and only the outside fades
+    b = b / np.hypot(_gm(b, band * S + 1e-4, soft), .14 * max(float(b.max()), 1e-3))
     if (S < .5).any():
-        b = b * _sm(up / len(S), 0, .04)
-    return np.clip(b * min(1 / max(float(b.max()), 1e-3), 2.), 0, 1).astype(np.float32)       # the middle stays as strong as it was
+        # low down only the band itself: dark cloud lies there, and the slider would colour it blue and purple
+        b = b * _sm(up / len(S), 0, .04) * (1 - (1 - _sm(up / len(S), 0, .1)) * (1 - _sm(_gm(band, S, .5 * soft), .05, .5)))
+    return np.clip(b, 0, 1).astype(np.float32)
 
 
 def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work=WORK, own=False):
@@ -328,9 +337,50 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
         f'khí hydro (Ha) phủ {100 * found:.3f} % bầu trời')
     lum = np.maximum(a.mean(2), 0).astype(np.float32)
     return {'W': W, 'H': H, 'u': u, 'a': a, 'sl': sl, 'S': S, 's0': s0, 'model': model, 'near': near, 'band': band, 'where': where, 'around': around, 'D': D,
+            'layers': _layers(D, around, S, u) if own else (),
             'alone': alone, 'ha': ha, 'has_ha': found > 1e-5, 'C': _chroma(sl, raw, 5 * u), 'Ca': _chroma(a, lum, 3 * u),
             'Lg': np.maximum(_g(lum, 2 * u), .02 * s0),
             'white': float(np.clip(np.percentile(_g(lum, 2 * u), 99.9) / s0, 12, WHITE))}
+
+
+def _layers(D, around, S, u):
+    """log of the light against the sky in front of the band, taken apart by size: what is finer than each of SIZES and coarser
+    than the one before it, and last the glow that is left. They add up to the whole."""
+    x = np.log(np.clip(D / around, .3, 12)).astype(np.float32)
+    out = []
+    for r in SIZES:
+        y = _gm(x, S, r * u)
+        out.append(x - y)
+        x = y
+    return (*out, x)
+
+
+def _glow(c, v):
+    """Milky Way slider -> gain, in logarithms. The glow of the band is raised most and its grain least, so it comes forward as one
+    soft light: one power for all of it made hard-edged patches out of the dust (the owner: 'nothing smooth in it', 2026-12-24).
+    The lanes sink half as far as the light rises, and the brightest part bends over instead of burning out."""
+    t = sum(k * x for k, x in zip(BAND_LIGHT, c['layers']))
+    t = v * (1 + .5 * v) * np.where(t > 0, t, .4 * t)                            # gentle at first, far at the end
+    return np.where(t > 0, t / (1 + np.maximum(t, 0) / 3), t) * c['near']
+
+
+def _relief(c, v):
+    """Detail slider -> gain, in logarithms. Every size bends over at its own limit: a faint lane shows, a hard edge is not driven
+    harder and gets no rim; the finest size, where the grain is, takes the smallest part."""
+    t = sum(k * m * np.tanh(x / m) for (k, m), x in zip(BAND_RELIEF, c['layers']))
+    return v * t * c['near']
+
+
+def _band_colour(d, r, L, p):
+    """Colour the saturation slider adds to the Milky Way, held to what good pictures of it show (19 awarded ones measured, docs/
+    nghien-cuu/milkyway-tien-canh.md): one run from cool grey to cream, 21 % saturation in the core, no colour where there is no light.
+    d: colour to add; r: light against the sky in front; L: light. The blue side only follows when its own slider asks for it."""
+    d = d * _sm(r, .92, 1.06)[..., None]
+    size = np.sqrt((d * d).sum(2)) + 1e-9
+    cold = _sm((d[..., 2] - d[..., 0]) / size, -.2, .7)
+    asked = min(max(p['mw_sat_blue'], p['mw_sat_cyan'], p['mw_sat_purple'], 0.), 1.)
+    m = size / np.maximum(L, 1e-6)
+    return (d * ((1 - (1 - COLD) * (1 - asked) * cold) / np.sqrt(1 + (m / BAND_FULL) ** 2))[..., None]).astype(np.float32)
 
 
 def _maps(c, p):
@@ -338,10 +388,17 @@ def _maps(c, p):
     S, u, s0 = c['S'], c['u'], c['s0']
     G = add = GL = addL = None
     mul = lambda g, x: x if g is None else g * x  # noqa: E731
-    if p['mw']:                                    # a power of the brightness against the sky around: it never reaches black
+    if c['layers'] and (p['mw'] > 0 or p['mw_detail']):
+        t = 0.
+        if p['mw'] > 0:
+            t = t + _glow(c, p['mw'])
+        if p['mw_detail']:
+            t = t + _relief(c, p['mw_detail'])
+        G = mul(G, np.exp(t).astype(np.float32))
+    if p['mw'] and not (c['layers'] and p['mw'] > 0):                                    # a power of the brightness against the sky around: it never reaches black
         e = 2. * p['mw'] if p['mw'] > 0 else p['mw']
         G = mul(G, np.clip(c['D'] / c['around'], .3, 12) ** (e * c['near']))
-    if p['mw_detail']:
+    if p['mw_detail'] and not c['layers']:
         G = mul(G, np.clip(c['D'] / np.maximum(_gm(c['D'], S, 24 * u), .05 * s0), .4, 2.5) ** (1.6 * p['mw_detail'] * c['near']))
     bg = S * (1 - c['band'])
     if p['sky_ev']:
@@ -358,14 +415,14 @@ def _maps(c, p):
     D, off = c['D'] / c['around'], (S > .99) & (c['where'] < .02)
     Cb = c['C']
     if c['model']:                                 # the band's own light: more colour must not tint the sky in front of it too
-        front = c['model'][0]
-        Cb = c['C'] - (front - front.mean(2, keepdims=True))
+        front = c['model'][0]                      # a lane darker than that sky lacks light, it has no colour of its own: taking all
+        Cb = c['C'] - (front - front.mean(2, keepdims=True)) * np.minimum(D, 1)[..., None]   # of the sky off it left the opposite one, blue
     kb = _band_saturation(p, Cb, D * s0, _above(D, off, p['mw_guard']) if p['mw_guard'] else None)
     kg = _saturation(p, 'bg_sat', c['C'], D * s0)
     if kb is not None or kg is not None:
         add = c['C'] * ((0. if kb is None else kb if Cb is c['C'] else np.minimum(kb, 0)) * c['band'] + (0. if kg is None else kg) * bg)[..., None].astype(np.float32)
         if kb is not None and Cb is not c['C']:
-            add = add + Cb * (np.maximum(kb, 0) * c['band'])[..., None].astype(np.float32)
+            add = add + _band_colour(Cb * np.maximum(kb, 0)[..., None], D, D * s0, p) * c['band'][..., None]
     if p['ha_gain'] or p['ha_hue']:
         d = c['ha'][..., None] * (components.gain(p['ha_gain'], 6.) * components.ha_colour(p['ha_hue']) - components.H_ALPHA)
         add = d if add is None else add + d
