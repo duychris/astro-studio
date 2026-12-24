@@ -2,14 +2,21 @@
 
 Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Pano và Mosaic chung một mục (Claude, 2026-12-24, nhánh `feat/pano-mosaic` tách từ `feat/ban-0.3.6`, worktree `stack-tif`)
+## Bản 0.3.7: Pano và Mosaic chung một mục (Claude, 2026-12-24, nhánh `feat/ban-0.3.7`, worktree `stack-tif`)
 
-- Chủ dự án hỏi "Pano/Mosaic có thể gộp chung 1 menu đc ko?", rồi bảo "Làm luôn". CHƯA dựng bộ cài, CHƯA phát hành, chưa gộp `main`, chưa push.
+- Chủ dự án hỏi "Pano/Mosaic có thể gộp chung 1 menu đc ko?", rồi "Làm luôn", rồi "Dựng 0.3.7". Trang và `update.json` vẫn là 0.3.6. Chưa gộp `main`, chưa push.
+- **Bộ cài 0.3.7 đã dựng, CHƯA phát hành** (chủ dự án mới bảo dựng): `dist/SkyRadar-Astro-Studio-0.3.7-setup.exe`, 241,927,630 byte, dựng từ commit 8a270aa, SHA-256
+  `b98fb67cc71f865ea6cc38dfa96591c0537b31f7fb13444e417b45ea833c8ad6`. Muốn phát hành: `setup/release.py prepare` rồi `publish` (lời "có gì mới" đã viết sẵn).
+  Kiểm: `gate/portable.py` đạt; Python trong bản dựng nhận đúng pano 50 mm, 20 mm, D600 là Ngân Hà, bấm Mosaic thì dự án có tham số `mosaic`; `update_synthetic` 29/29, `gui_update` (vi, en), `update_installer.py` đạt.
+  Cài thử cùng nội dung với `AppId` khác vào thư mục tạm: đủ 9.398 file, `portable.py` đạt, gỡ sạch.
 - `gui/pages/importing.py`: `JOINS` và `i_join` (hai lựa chọn), `_join_kind` (app đoán), `_set_join`. `i_pano` và `i_mosaic` là công tắc ẩn, chỉ `_apply_goal` đặt. `_mosaic_moves`: bước dò chỉ được đổi mục tiêu một lần cho mỗi lần quét.
   Tham số ghi vào dự án không đổi nên không chạy `run_gate.py`.
 - VERIFIED: `gui_dot4_import` (vi, en) 32/32, `round3_synthetic`, `i18n_check`, `gui_pano import` đạt. Bộ thật 50 mm 35 tấm: đoán Pano, bấm Mosaic thì nút sáng ngay; bấm Deep-sky thì 65 giây sau thấy 22 ô trời và tự sang Mosaic.
   Chủ dự án đã tạo và đang chạy một pano 20 mm (72 tấm) trong cửa sổ bản này.
-- Chưa thử: stack trọn một bộ mosaic deep-sky chụp thật (vẫn chưa có bộ nào trên máy), Seestar thật.
+- Chưa thử: stack trọn một bộ mosaic deep-sky chụp thật (vẫn chưa có bộ nào trên máy), Seestar thật, cài đè lên bản đang dùng, máy Windows sạch.
+- **Phần còn dở ở nơi khác, KHÔNG có trong 0.3.7** (soi 2026-12-24, 11:25). Chưa commit: `fix/mau-stack` ở worktree `mau-stack` (18 file: màu bản stack, Gỡ nền; thư mục gốc `feat/timelapse` có 13 file là bản cũ hơn của
+  cùng việc này) và `claude/modest-visvesvaraya-67f4cc` (15 file: dự án không mất khi tắt máy đột ngột, nút chạy lại). Đã commit mà chưa gộp: `feat/nut-tu-dong` (f9196ec), `feat/soi-anh-that` (157d569).
+  Worktree `mosaic` và `pano-tuy-chon` (không ở nhánh nào, sửa lần cuối 2026-12-22) còn file dở của hai tính năng đã vào app; chưa đối chiếu từng dòng nên đừng xoá.
 
 ## Pano ống 50 mm không được nhận, nút tạo dự án mờ (Claude, 2026-12-24, nhánh `feat/ban-0.3.6`, worktree `stack-tif`)
 
