@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-24 (Claude, núi đen ở ảnh xem trước, chưa phát hành)
+
+- **Trang Chạy, ảnh có tiền cảnh:** ở bước Khử nhiễu và Làm nét, ảnh xem trước dùng nhầm kiểu kéo sáng của ảnh tinh vân nên núi đen kịt, trời ngả lục hơn. Nay giữ đúng kiểu của bước Tách trời và đất. Chỉ sai lúc hiển thị, file và ảnh cuối không đổi.
+
 ## 0.3.8, 2026-12-24
 
 Hai mục ngay bên dưới: AI tô đất, nút Tự động, mask Ngân Hà mềm; kéo thanh là ảnh đổi theo.

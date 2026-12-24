@@ -267,7 +267,7 @@ class Project:
                                        'finished': datetime.now().isoformat(timespec='seconds'),
                                        'art': {k: v for k, v in art.items()}}
             self.save()
-            _write_preview(work, out, self.log)
+            _write_preview(work, out, self.log, scene=any(x['stage'] in ('mw_split', 'pano_view') for x in self.data['pipeline']))
             if i == stackfile.source_index(pl):
                 self._export_stack()
             self.log(f'   done in {time.time() - t0:.1f}s')
@@ -335,7 +335,7 @@ class Project:
         self.save()
 
 
-def _write_preview(work, out, log, width=1600):
+def _write_preview(work, out, log, width=1600, scene=False):
     """Small JPG of what this stage produced, so the app can show every step as it finishes."""
     try:
         import cv2
@@ -361,7 +361,8 @@ def _write_preview(work, out, log, width=1600):
                 mid = np.maximum(np.median(a[::3, ::3], (0, 1)), 1e-9)
                 a = np.maximum(a * (mid.mean() / mid), 0).astype(np.float32)
             # linked: colour casts stay visible
-            a = autostretch(a, plain=step in ('stack_camera', 'combine', 'mw_split', 'pano_view', 'star_trails'))
+            # scene: a picture with land keeps the look of its split in every later step; the deep-sky black point would cut the hills to black
+            a = autostretch(a, plain=scene or step in ('stack_camera', 'combine', 'mw_split', 'pano_view', 'star_trails'))
         imwrite(work / 'preview.jpg', cv2.cvtColor((np.clip(a, 0, 1) * 255).astype(np.uint8),
                                                    cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
     except Exception as e:  # noqa: BLE001 - a preview must never fail the run

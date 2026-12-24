@@ -98,6 +98,19 @@ def _test_imageio(check, tmp):
              and info is not None and (info['width'], info['height'], info['bits']) == (64, 48, 16) and prev_ok)
     check('imageio: Vietnamese paths work for read/write, scan.tiff_info and preview', vn_ok)
 
+    # a night landscape: the hills keep their dim light in the preview of the denoise and sharpen steps too
+    from astropy.io import fits
+    step = tmp / '04_sharpen'
+    step.mkdir()
+    lin = np.full((3, 120, 160), .0120, np.float32) + np.random.default_rng(5).normal(0, .0008, (3, 120, 160)).astype(np.float32)
+    lin[:, :40] = np.linspace(.0024, .0040, 40, dtype=np.float32)[None, :, None]            # FITS rows run upwards: the land
+    fits.writeto(step / 'sharp.fits', lin)
+    land = {}
+    for scene in (False, True):
+        project._write_preview(step, {'linear': str(step / 'sharp.fits')}, lambda *_: None, scene=scene)
+        land[scene] = float((imageio.imread(step / 'preview.jpg')[-36:-4].max(2) > 3).mean())
+    check('preview: the land of a night landscape is not cut to black after the split', land[True] > .8 > land[False], str(land))
+
 
 def _test_flatten_bg(check, tmp):
     work = tmp / 'Thư mục nền'
