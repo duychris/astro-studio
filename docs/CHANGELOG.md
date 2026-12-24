@@ -2,7 +2,7 @@
 
 ## 0.3.6, 2026-12-24
 
-Nhận pano chụp ống tới 60 mm, hết kẹt nút "Tạo dự án" (mục ngay bên dưới). Chưa phát hành.
+Nhận pano chụp ống tới 60 mm, hết kẹt nút "Tạo dự án" (mục ngay bên dưới).
 
 ## 2026-12-24 (Claude, pano ống 50 mm)
 

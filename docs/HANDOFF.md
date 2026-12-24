@@ -9,10 +9,15 @@ Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; l
 - `importing.py`: `_mosaic_busy` chỉ khoá nút khi mục tiêu là Deep-sky (`_stacks_ui`); `_mosaic_for` nhớ bộ ảnh đã dò để không dò hai lần.
 - Kiểm: ba mục `import:` và một mục `scan.is_pano` trong `gate/round3_synthetic.py` (chạy trên code cũ thì đỏ). Bộ thật: 1,9 giây là nhận Pano, nút sáng. `gui_dot4_import` (vi, en), `i18n_check` đạt.
   `run_parallel.py` 347/347, M31 và Orion lệch 0.
-- **Bộ cài 0.3.6 đã dựng, CHƯA phát hành** (chủ dự án mới bảo dựng, chưa bảo đưa lên trang): `dist/SkyRadar-Astro-Studio-0.3.6-setup.exe`, 241,932,471 byte, dựng từ commit ad9fd60, SHA-256
-  `267448e1da639b1d0f7411f55bbb4f1c29a61e357eb0f2a3e5a5edef84fe9bf3`. `site/` và `update.json` vẫn là 0.3.5; muốn phát hành thì chạy `setup/release.py prepare` rồi `publish` (lời "có gì mới" đã viết sẵn).
+- **Bộ cài 0.3.6 ĐÃ PHÁT HÀNH** 2026-12-24 (chủ dự án bảo "Phát hành luôn", "Gửi update luôn"): `dist/SkyRadar-Astro-Studio-0.3.6-setup.exe`, 241,932,471 byte, dựng từ commit ad9fd60, SHA-256
+  `267448e1da639b1d0f7411f55bbb4f1c29a61e357eb0f2a3e5a5edef84fe9bf3`. Trang và `update.json` đã ký: commit 1b65ed9. CHƯA push GitHub, chưa gộp `main`.
+  Kiểm trên trang thật: code của 0.3.3, 0.3.4, 0.3.5 đều thấy 0.3.6; code 0.3.5 tải trọn file, chữ ký và SHA đạt; 0.3.6 hỏi thì báo mới nhất. 20 file của trang khớp từng byte, `index.html` chỉ thừa
+  đoạn đo lượt xem Cloudflare chèn. Chưa bấm nút cập nhật trong cửa sổ app từ đầu tới cuối trên trang thật.
 - Bản dựng: `gate/portable.py` đạt; Python trong bản dựng nhận đúng pano 50 mm và 20 mm, D600 một hướng vẫn là Ngân Hà. `gui_update` (vi, en), `update_synthetic` 29/29 đạt.
   Trình cài: `update_installer.py` đạt; cài thử cùng nội dung với `AppId` khác vào thư mục tạm: đủ 9.398 file, `portable.py` đạt, gỡ sạch. CHƯA cài đè lên bản 0.3.5 thật và chưa thử trên máy Windows sạch.
+- **Nút Tự động CHƯA có trong bản phát hành nào**: chỉ ở `feat/nut-tu-dong` (f9196ec, tách từ `8275268`). Chủ dự án hỏi 2026-12-24 vì không thấy. Gộp thử thì xung đột 6 file, code chỉ có `gui/pages/finish.py`
+  và hai file gate. `autotune.py` viết trước luật 0.1 và `as_shot`, nên gộp xong phải đo lại trên dự án mới.
+- Pano 50 mm của chủ dự án chạy trọn 7 bước bằng code này: 1042 giây, 34/35 tấm (`_NIK1505.nef` không định vị được).
 - Máy chủ dự án còn đang cài 0.3.5. Bản 0.3.6 KHÔNG có phần Gỡ nền và sửa màu khung số 1 (còn dở ở `feat/timelapse`, `fix/mau-stack`).
 
 ## Bản 0.3.5: ĐÃ PHÁT HÀNH, chưa gộp vào `main` (Claude, 2026-12-24, nhánh `feat/ban-0.3.5`, worktree `stack-tif`)
