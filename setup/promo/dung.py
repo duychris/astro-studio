@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 kind, D, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
-stills = [float(x) for x in sys.argv[4:]]
+stills = [float(x) for x in sys.argv[4:] if x != '--tieng']
 V = kind == 'doc'
 W, H, FPS = (1080, 1920, 30) if V else (1920, 1080, 30)
 FONTS = Path('C:/Users/admin/Project/sky_radar/assets/fonts')
@@ -29,24 +29,18 @@ def font(n, w='Bold'):
 
 # ---- lời và mốc ----
 LINES = {c['id']: c['noi'] for c in json.loads((HERE / 'kich-ban.json').read_text('utf-8'))}
-LEAST = {'hook': 4.6, 'nhieu': 3.9, 'nhap': 8.1, 'chinh': 9.0, 'vetsao': 5.8, 'timelapse': 4.1, 'skyradar': 7.0, 'ket': 11.2}
-t, SCENES, SAY = 0., [], []
+READ = json.loads((D / 'giong2/khop.json').read_text('utf-8'))     # khop.py: mỗi cảnh một file giọng, giờ thật của từng câu
+LEAST = {'hook': 4.4, 'nhieu': 3.6, 'nhap': 7.2, 'chinh': 8.4, 'vetsao': 5.4, 'timelapse': 3.6, 'skyradar': 6.8, 'ket': 9.8}
+t, SCENES, SAY, VOICE = 0., [], [], []
 for name, lines in LINES.items():
-    a, at = t, t + .15
-    starts = []
-    for i, s in enumerate(lines):
-        f = D / 'giong' / f'{name}_{i}.wav'
-        with wave.open(str(f)) as w:
-            n = w.getnframes() / w.getframerate()
-        if name == 'chinh' and i == 1:
-            at = a + 2.7
-        if name == 'ket' and i == 2:
-            at += .35
-        SAY.append((at, at + n, s, f))
-        starts.append(at - a)
-        at += n + .12
-    t = max(a + LEAST[name], at + .25)
-    SCENES.append((name, a, t, starts))
+    got = READ[name]['lines']
+    lead = .25 - got[0][0]                                    # tiếng đầu tiên vang lên 0,25 giây sau khi vào cảnh
+    VOICE.append((t + lead, D / 'giong2' / READ[name]['file']))
+    st = [(p + lead, q + lead) for p, q in got]
+    SAY += [(t + p, t + q, s) for (p, q), s in zip(st, lines)]
+    end = max(t + LEAST[name], t + st[-1][1] + .45)
+    SCENES.append((name, t, end, st))
+    t = end
 TOTAL = t
 
 
@@ -174,7 +168,7 @@ def app(f, photo, panel):
 
 def s_hook(u, n, st):
     a = C.copy()
-    k = round(W * .5 * (1 - ease((u - st[1] - .35) / 1.5)))
+    k = round(W * .5 * (1 - ease((u - st[1][0] - .1) / 1.4)))
     if k > 5:
         a[:, :k] = G[:, :k]
         a[:, max(0, k - 3):k + 3] = 255
@@ -186,7 +180,7 @@ def s_hook(u, n, st):
 
 
 def s_nhieu(u, n, st):
-    if u < st[1] - .06:
+    if u < st[1][0] - .06:
         a = G.copy()
     else:                                      # cắt sang chỗ dải, cỡ gần 100 %
         h = 1500 if V else 1080
@@ -198,8 +192,10 @@ def s_nhieu(u, n, st):
 
 
 def s_nhap(u, n, st):
-    if u < st[2] - .06:
-        s = np.interp(u, [0, st[0] + .5, st[1], st[1] + .7, st[1] + 1.2, st[1] + 1.6], [0, .3, 1.1, 2.3, 2.75, 3.2])
+    if u < st[2][0] - .06:
+        p, q = st[1]                           # "Chọn thư mục ảnh, AI tô sẵn phần đất": tích đúng lúc nói AI
+        d = q - p
+        s = np.interp(u, [0, p - .5, p + .1, p + .3 * d, p + .42 * d, p + .55 * d, q], [0, .3, 1.1, 2.0, 2.66, 3.15, 3.6])
         if s < 1.4:
             return app(nhap.at(s), (1140, 610, 2120, 1300), (2740, 180, 3840, 780))
         return app(nhap.at(s), (1140, 900, 2120, 1590), (2740, 1330, 3840, 1930))
@@ -221,7 +217,8 @@ def s_nhap(u, n, st):
 
 
 def s_chinh(u, n, st):
-    s = np.interp(u, [0, 2.2, n - 1.2, n], [0, 1.95, 15.6, 17.1])
+    # nói tới vùng nào thì mở nhóm thanh của vùng đó: 3,3 Ngân Hà - 6,6 nền - 10 sao - 11 đất - 12 cả ảnh
+    s = np.interp(u, [0, st[0][0] + .7, st[1][0], st[2][0], st[2][1] + .1, st[3][1], n], [0, 1., 1.95, 3.3, 11.9, 15.6, 17.1])
     return app(chinh.at(s), (760, 165, 2870, 1650), (2990, 300, 3840, 1200))
 
 
@@ -241,7 +238,7 @@ _web = {}
 
 
 def s_skyradar(u, n, st):
-    s = np.interp(u, [0, st[1], st[1] + .8, n], [0, 7.6, 9.4, 13.3])
+    s = np.interp(u, [0, st[0][0] + .55 * (st[0][1] - st[0][0]), st[1][0] - .1, st[1][0] + .35, n], [0, 7.05, 7.9, 10.2, 13.3])
     i = int(np.searchsorted(web_t, s, 'right')) - 1
     if i not in _web:
         _web.clear()
@@ -254,7 +251,7 @@ def s_skyradar(u, n, st):
     paste(a, fit(f[k:k + round(w * 1.08)], 1000, H), W - 1000, 0)
     put(a, icon(150), 460, 330)
     put(a, words('SkyRadar', 84, 'ExtraBold'), 460, 480)
-    put(a, words('Đêm nào trời trong, chỗ nào đủ tối', 40, 'Medium', width=620), 460, 580)
+    put(a, words('Chỗ nào đủ tối, đêm nào trời trong', 40, 'Medium', width=620), 460, 580)
     return a
 
 
@@ -268,7 +265,7 @@ def icon(n):
 
 
 def s_ket(u, n, st):
-    ask = u > st[2] - .1
+    ask = u > st[2][0] - .1
     a = (C * (.32 if ask else .5)).astype(np.uint8)
     y = 420 if V else 190
     put(a, icon(230 if V else 180), W / 2, y)
@@ -290,8 +287,8 @@ def frame(t):
     i = next((i for i, s in enumerate(SCENES) if t < s[2]), len(SCENES) - 1)
     name, a, b, st = SCENES[i]
     im = DRAW[name](t - a, b - a, st)
-    for p, q, text, _ in SAY:
-        if name != 'ket' and p - .05 <= t < q + .1:           # cảnh cuối đã có chữ to
+    for p, q, text in SAY:
+        if name != 'ket' and p - .06 <= t < q + .12:           # cảnh cuối đã có chữ to
             side = name == 'skyradar' and not V                # bản đồ ở bên phải, đừng che
             put(im, words(text, 52 if V else 46, 'Bold', plate=190, width=900 if V else 760 if side else 1500), 460 if side else W / 2, CAP_Y - 30 * side)
             break
@@ -300,7 +297,7 @@ def frame(t):
 
 def srt():
     f = lambda s: f'{int(s // 3600):02}:{int(s // 60 % 60):02}:{int(s % 60):02},{round(s % 1 * 1000) % 1000:03}'
-    return '\n'.join(f'{i}\n{f(p)} --> {f(q + .1)}\n{s}\n' for i, (p, q, s, _) in enumerate(SAY, 1))
+    return '\n'.join(f'{i}\n{f(p)} --> {f(q + .1)}\n{s}\n' for i, (p, q, s) in enumerate(SAY, 1))
 
 
 if stills:
@@ -309,18 +306,54 @@ if stills:
     print(round(TOTAL, 2), [(n, round(a, 2)) for n, a, *_ in SCENES])
     sys.exit()
 
-cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-stream_loop', '-1', '-i', str(MUSIC)]
-for *_, f in SAY:
-    cmd += ['-i', str(f)]
-n = len(SAY)
-voice = ''.join(f'[{i + 2}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={round(p * 1000)}:all=1[v{i}];' for i, (p, *_) in enumerate(SAY))
-mix = (voice + ''.join(f'[v{i}]' for i in range(n)) + f'amix={n}:normalize=0:duration=longest,apad=whole_dur={TOTAL:.2f},asplit[v][k];'
-       f'[1:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{TOTAL:.2f},volume=0.32,afade=t=in:d=0.6,afade=t=out:st={TOTAL - 1.6:.2f}:d=1.6[m];'
-       '[m][k]sidechaincompress=threshold=0.02:ratio=5:attack=40:release=500[d];'
-       f'[v][d]amix=2:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000,atrim=0:{TOTAL:.2f}[a]')
-cmd += ['-filter_complex', mix, '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-maxrate', '16M', '-bufsize', '24M', '-pix_fmt', 'yuv420p',
-        '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-vf', 'scale=out_color_matrix=bt709:out_range=tv',
-        '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', f'{TOTAL:.2f}', str(out)]
+SR = 48000
+
+
+def sound(f, sec=None):
+    a = subprocess.run(['ffmpeg', '-v', 'error', *(['-stream_loop', '-1'] if sec else []), '-i', str(f), *(['-t', f'{sec:.3f}'] if sec else []), '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'],
+                       capture_output=True, check=True).stdout
+    return np.frombuffer(a, np.float32).reshape(-1, 2).copy()
+
+
+def level(a):
+    """độ to của phần có tiếng, dB"""
+    e = np.sqrt((a[:len(a) // 960 * 960].reshape(-1, 960, 2) ** 2).mean((1, 2)))
+    return 20 * np.log10(np.sqrt(np.mean(e[e > .1 * np.percentile(e, 95)] ** 2)))
+
+
+def mix():
+    """giọng to đều nhau, nhạc nền một mức từ đầu tới cuối (không hạ xuống nâng lên theo giọng)"""
+    n = round(TOTAL * SR)
+    bed = sound(MUSIC, TOTAL)[:n]
+    bed *= 10 ** ((-37 - level(bed)) / 20)
+    edge = np.minimum(np.arange(n) / (.8 * SR), (n - np.arange(n)) / (2. * SR)).clip(0, 1)
+    out = bed * edge[:, None]
+    for at, f in VOICE:
+        a = sound(f)
+        a *= 10 ** ((-17 - level(a)) / 20)
+        k = round(.015 * SR)
+        a[:k] *= np.linspace(0, 1, k)[:, None]
+        a[-k:] *= np.linspace(1, 0, k)[:, None]
+        i = round(at * SR)
+        j = max(0, -i)
+        m = min(len(a), n - i)
+        out[i + j:i + m] += a[j:m]
+    return out / 2                             # chừa chỗ cho đỉnh tiếng; độ to chỉnh lại lúc ghi video
+
+
+raw = out.with_suffix('.wav')
+with wave.open(str(raw), 'wb') as w:
+    w.setparams((2, 2, SR, 0, 'NONE', ''))
+    w.writeframes((mix().clip(-1, 1) * 32767).astype('<i2').tobytes())
+said = subprocess.run(['ffmpeg', '-hide_banner', '-i', str(raw), '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace').stderr
+gain = -14 - float([x for x in said.splitlines() if ' I: ' in x][-1].split('I:')[1].split('LUFS')[0])
+if '--tieng' in sys.argv:                      # chỉ làm phần tiếng để kiểm
+    print(raw, round(TOTAL, 2), 'giây, nâng', round(gain, 1), 'dB')
+    sys.exit()
+cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-i', str(raw), '-map', '0:v', '-map', '1:a',
+       '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-maxrate', '16M', '-bufsize', '24M', '-pix_fmt', 'yuv420p',
+       '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-vf', 'scale=out_color_matrix=bt709:out_range=tv',
+       '-af', f'volume={gain:.2f}dB,alimiter=limit=0.84:attack=3:release=60:level=0', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', f'{TOTAL:.2f}', str(out)]
 pipe = subprocess.Popen(cmd, stdin=subprocess.PIPE)
 cuts, last, left = {round(s[1] * FPS) for s in SCENES[1:]}, None, 0
 for i in range(round(TOTAL * FPS)):
@@ -336,5 +369,6 @@ for i in range(round(TOTAL * FPS)):
 pipe.stdin.close()
 if pipe.wait():
     sys.exit('ffmpeg hỏng')
+raw.unlink()
 out.with_suffix('.srt').write_text(srt(), 'utf-8')
 print(out, round(TOTAL, 2), 'giây')

@@ -1,10 +1,10 @@
 [
- {"id": "hook", "noi": ["Nửa bên này là file gốc.", "Nửa bên kia vẫn đêm đó, vẫn cái máy đó."], "doc": ["Nửa bên này là phai gốc.", "Nửa bên kia vẫn đêm đó, vẫn cái máy đó."]},
- {"id": "nhieu", "noi": ["Máy mod chụp về, mở lên thấy tím lịm,", "dải Ngân Hà thì mờ mờ."], "doc": ["Máy mốt chụp về, mở lên thấy tím lịm,", "dải Ngân Hà thì mờ mờ."]},
- {"id": "nhap", "noi": ["Astro Studio làm đúng khúc này.", "Chọn thư mục ảnh, AI tô sẵn phần đất,", "rồi 11 tấm được căn theo sao và chồng lại cho mịn."], "doc": ["Át trô Sờ tiu đi ô làm đúng khúc này.", "Chọn thư mục ảnh, ây ai tô sẵn phần đất,", "rồi mười một tấm được căn theo sao, và chồng lại cho mịn."]},
- {"id": "chinh", "noi": ["Bấm Tự động để lấy điểm xuất phát,", "rồi kéo tay cho ra đúng ý mình."], "doc": ["Bấm Tự động để lấy điểm xuất phát,", "rồi kéo tay cho ra đúng ý mình."]},
- {"id": "vetsao", "noi": ["Để máy bấm liên tục nửa tiếng thì có vệt sao,", "bảy kiểu, đổi qua đổi lại thoải mái."], "doc": ["Để máy bấm liên tục nửa tiếng thì có vệt sao,", "bảy kiểu, đổi qua đổi lại thoải mái."]},
- {"id": "timelapse", "noi": ["Vẫn bộ ảnh đó, thêm một nút nữa là ra timelapse."], "doc": ["Vẫn bộ ảnh đó, thêm một nút nữa là ra tham láp."]},
- {"id": "skyradar", "noi": ["Trước khi đi, SkyRadar coi giúp đêm nào trời trong,", "chỗ nào đủ tối.", "Chụp về thì tới lượt Astro Studio."], "doc": ["Trước khi đi, Sờ cai ra đa coi giúp đêm nào trời trong,", "chỗ nào đủ tối.", "Chụp về thì tới lượt Át trô Sờ tiu đi ô."]},
- {"id": "ket", "noi": ["App miễn phí, chạy trên Windows,", "tải ở studio.skyradar.vn.", "Còn bạn, trong máy đang có bộ ảnh sao nào", "chụp xong rồi để đó chưa xử lý?"], "doc": ["Áp miễn phí, chạy trên Uyn đâu,", "tải ở sờ tiu đi ô chấm sờ cai ra đa chấm vi en.", "Còn bạn, trong máy đang có bộ ảnh sao nào,", "chụp xong rồi để đó, chưa xử lý?"]}
+ {"id": "hook", "noi": ["Nửa bên này là file gốc.", "Nửa bên kia, vẫn đêm đó, vẫn cái máy đó."]},
+ {"id": "nhieu", "noi": ["Máy mod chụp về, mở lên thấy tím lịm,", "dải Ngân Hà thì mờ mờ."]},
+ {"id": "nhap", "noi": ["Astro Studio làm đúng khúc này.", "Chọn thư mục ảnh, AI tô sẵn phần đất,", "rồi 11 tấm được căn theo sao và chồng lại cho mịn."]},
+ {"id": "chinh", "noi": ["Bấm Tự động để lấy điểm xuất phát,", "rồi kéo tay cho ra đúng ý mình.", "Dải Ngân Hà, nền trời, sao, mặt đất,", "mỗi thứ có bộ thanh riêng."]},
+ {"id": "vetsao", "noi": ["Để máy bấm liên tục nửa tiếng thì có vệt sao,", "bảy kiểu, đổi qua đổi lại thoải mái."]},
+ {"id": "timelapse", "noi": ["Vẫn bộ ảnh đó, thêm một nút nữa là ra timelapse."]},
+ {"id": "skyradar", "noi": ["Trước khi đi, SkyRadar coi giúp chỗ nào đủ tối,", "đêm nào trời trong.", "Chụp về thì tới lượt Astro Studio."]},
+ {"id": "ket", "noi": ["App miễn phí, chạy trên Windows,", "tải ở studio.skyradar.vn.", "Còn bạn, trong máy đang có bộ ảnh sao nào chụp xong rồi để đó,", "chưa xử lý?"]}
 ]
