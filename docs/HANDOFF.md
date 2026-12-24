@@ -2,24 +2,24 @@
 
 Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## VIỆC TIẾP: dựng và phát hành 0.3.8 (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
+## Bản 0.3.8: ĐÃ PHÁT HÀNH, chưa gộp vào `main` (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
-Chủ dự án: "Gộp và dựng 0.3.8", rồi đổi: "Chạy kiểm, lưu memory rồi dừng. Phiên sau sẽ build và publish". Đã gộp, đã kiểm. **CHƯA dựng, CHƯA phát hành, số bản trong code còn là 0.3.7.**
-Lời đó cho dựng và phát hành 0.3.8; CHƯA cho gộp `main` hay push GitHub.
+Chủ dự án: "Gộp và dựng 0.3.8", "Phiên sau sẽ build và publish", rồi "đọc handoff và tiếp tục đi". CHƯA cho gộp `main` hay push GitHub. `main` là tổ tiên thẳng của nhánh này nên gộp sẽ không đụng gì.
+Gồm hai mục ngay bên dưới: AI tô đất, nút Tự động, mask Ngân Hà mềm; và kéo thanh là ảnh đổi theo.
 
-0.3.8 gồm hai mục ngay bên dưới: AI tô đất, nút Tự động, mask Ngân Hà mềm; và kéo thanh là ảnh đổi theo.
-
-Các bước, theo `setup/README.md`:
-1. `__version__ = '0.3.8'` trong `astrostudio/__init__.py`, commit. `setup/release_notes.json` đã viết cho 0.3.8 (vi, en). Bỏ chữ "(chưa dựng…)" ở mục 0.3.8 trong CHANGELOG, thêm ngày.
-2. `build_portable.py`, `gate/portable.py`, `build_installer.py`. **Kiểm thêm lần này:** Python trong bản dựng phải chạy được model AI (`cv2.dnn`). Chép `gate/gui_models.py` vào `<thư mục trống>/gate/` rồi chạy bằng
-   `dist/SkyRadar Astro Studio/python/python.exe` kèm zip model (`%LOCALAPPDATA%\AstroStudio\models`) và một ảnh có đất: để ở chỗ khác thì nó mới dùng code của bản dựng.
-3. `gate/update_installer.py`, cài thử với `AppId` khác vào thư mục tạm như bản 0.3.7.
-4. `release.py prepare`, xem lại, commit, `release.py publish`, rồi kiểm trên trang thật như bản 0.3.7.
-
-Kiểm sau khi gộp, đều đạt: `run_parallel.py` 394/394, M31 và Orion lệch 0. `gui_timelapse vi`, `gui_round3`, `gui_land vi`, `gui_models vi`, `i18n_check`, `autotune_synthetic`; `gui_auto` trên pano 20 mm (vi) và 50 mm (en);
-`gui_regions` pano 20 mm; `gui_drag` pano 20 mm trong cửa sổ thật: 11–15 hình/giây, chờ lâu nhất 224 ms. `gui_layers` Deep-sky 30/30 (cần đặt `PYTHONPATH` là thư mục code, bỏ `-s`).
-`gui_regions.py` đã sửa: trước đó nó báo lỗi oan với dự án chủ dự án đã chỉnh.
-Chưa thử: chủ dự án chưa dùng bản gộp này; kéo thanh Deep-sky trong cửa sổ thật; `gui_look.py`; hai mục "Chưa thử" ở dưới.
+- **Bộ cài**: `dist/SkyRadar-Astro-Studio-0.3.8-setup.exe`, 241,961,088 byte, dựng từ commit cde91a7, SHA-256
+  `16ff234741993a40b7ab35c7de479b57cfee71945edd14bd8d9315b330ff0e72`. Trang và `update.json` đã ký: commit 10e6e37.
+- VERIFIED trên máy: `gate/portable.py` đạt; `update_synthetic`, `gui_update` (vi, en), `update_installer.py`, `i18n_check` đạt. Cài thử cùng nội dung với `AppId` khác (chỉ nén nhanh hơn): đủ 9.406 file, giống từng byte,
+  `portable.py` đạt, gỡ sạch.
+- VERIFIED: Python trong bản dựng chạy được model AI thật trên một tấm D600: tô 20,2 %, khoảng 10 giây lúc máy đang bận, bằng đúng kết quả của Python trên máy. Cây trơ cành vẫn ra một mảng gồm cả trời giữa các cành, như đã biết.
+  Bẫy khi thử lại: bản dựng không có `PyQt6.QtTest` nên phải thay dòng import đó trong bản chép của `gui_models.py`; JPEG nhúng trong NEF chụp dọc phải xoay cho đứng trước, để nằm ngang thì AI báo không thấy đất (app tự xoay theo EXIF).
+- VERIFIED trên trang thật: code của 0.3.3 đến 0.3.7 đều thấy 0.3.8, 0.3.8 hỏi thì báo mới nhất; code 0.3.7 tải trọn file, chữ ký và SHA đạt. Trang khớp repo, đủ 8 ảnh trong trình duyệt.
+- Trang, mục hỏi đáp: thêm "tải model AI tô vùng đất nếu bạn muốn dùng" vào câu app cần mạng làm gì, vì câu cũ không còn đúng.
+- Kiểm code sau khi gộp (trước khi dựng, sau đó chỉ đổi số bản): `run_parallel.py` 394/394, M31 và Orion lệch 0; `gui_timelapse vi`, `gui_round3`, `gui_land vi`, `gui_models vi`, `autotune_synthetic`; `gui_auto` trên pano 20 mm (vi)
+  và 50 mm (en); `gui_regions` pano 20 mm; `gui_drag` pano 20 mm trong cửa sổ thật 11–15 hình/giây; `gui_layers` Deep-sky 30/30 (cần đặt `PYTHONPATH` là thư mục code, bỏ `-s`).
+- Chưa thử: chủ dự án chưa dùng bản này; cài đè lên bản đang dùng; bấm nút cập nhật trong cửa sổ app từ đầu tới cuối trên trang thật; máy Windows sạch; kéo thanh Deep-sky trong cửa sổ thật; `gui_look.py`; hai mục "Chưa thử" ở dưới.
+- Phần còn dở ở nơi khác, KHÔNG có trong 0.3.8 (đếm lại 2026-12-24, 14:19): `fix/mau-stack` 18 file (màu bản stack, Gỡ nền) và `claude/modest-visvesvaraya-67f4cc` 15 file (dự án không mất khi tắt máy đột ngột, nút chạy lại)
+  chưa commit; `feat/soi-anh-that` (157d569) đã commit mà chưa gộp. Chi tiết ở cuối mục 0.3.7.
 
 ## AI tô đất, nút Tự động, mask Ngân Hà mềm (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
