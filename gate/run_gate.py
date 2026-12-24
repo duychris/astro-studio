@@ -433,6 +433,7 @@ def milkyway_scene():
     check('new milky way projects start neutral: no slider set', next(s for s in presets.template('milkyway', linear='a')
                                                                               if s['stage'] == 'mw_layers')['params'] == {})
     regions(lrgb, lsl, up)
+    milkyway_region()
 
 
 def regions(rgb, sl, mask):
@@ -501,6 +502,50 @@ def regions(rgb, sl, mask):
     check('regions: every slider changes the picture', not idle, idle)
     check('regions: sky sliders leave the land alone, land sliders the sky', not bad, bad)
     check('regions: the preview shows what the full render gives', off < .004, f'{off:.4f}')
+
+
+def milkyway_region():
+    """mwlayers: which part of the sky counts as the Milky Way, and that it has no edge to see. A made-up sky with a town's glow over
+    one side, a band with a dark lane, stars, a dark hill with fog lit from below: once painted as land, once not."""
+    from astrostudio import mwlayers as R
+    rng = np.random.default_rng(11)
+    h, w = 720, 1080
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    wave = cv2.resize(rng.normal(0, 1, (9, 13)).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
+    axis = (x - w / 2) * .8 + (y - h / 2) * .6
+    d = axis + 18 * wave                                                                            # distance from the middle of the band
+    mw = .5 * np.exp(-(d / 75) ** 2) * (1 - .75 * np.exp(-((d - 15) / 16) ** 2))
+    glow = np.stack([.9 * np.exp(-x / 260), 1.6 * np.exp(-x / 300), .5 * np.exp(-x / 280)], 2)      # green, brightest at the left
+    sky = .03 * (np.array([.9, 1, 1.05], np.float32) * (1 + glow) + mw[..., None] * np.array([1.2, 1, .7], np.float32))
+    pts = np.zeros((h, w), np.float32)
+    p = (rng.random((9000, 2)) * [w, h]).astype(int)
+    pts[p[:, 1], p[:, 0]] = 10 ** rng.uniform(-1, .7, len(p))
+    hill = y > 600 + 40 * np.sin(x / 110)
+    fog = hill & (y > 660) & (x > 600)
+    st = np.where(hill, 0, cv2.GaussianBlur(pts, (0, 0), 1.))[..., None]
+    sl = np.where(hill[..., None], .004, sky) + np.where(fog, .2, 0)[..., None]
+    sl = (sl + rng.normal(0, .0004, (h, w, 3)) + R.PEDESTAL).astype(np.float32)
+    rgb = (sl + st).astype(np.float32)
+    sol = {'lat': (cv2.resize(axis, (90, 60)) * .09).tolist()}
+    how = {'unit': 4.}
+    core, plain, high = ~hill & (np.abs(d) < 45) & (y < 540), ~hill & (np.abs(d) > 260) & (y < 540), y < 520
+    slope = lambda b: float(np.percentile(np.hypot(*np.gradient(cv2.GaussianBlur(b, (0, 0), 2)))[high], 99.9)) * w  # noqa: E731
+    for name, m in (('land painted', (~hill).astype(np.float32)), ('land not painted', np.ones((h, w), np.float32))):
+        c = R.prepare(rgb, sl, m, sol, work=w, own=True)
+        b = c['band']
+        check(f'milky way region, {name}: the glow and the land are not in it', b[core].mean() > .8 and b[plain].mean() < .03 and b[fog].mean() < .05,
+              f'band {b[core].mean():.2f}, sky {b[plain].mean():.3f}, fog {b[fog].mean():.3f}')
+        check(f'milky way region, {name}: it fades out, no edge', slope(b) < 14, f'from 1 to 0 over {100 / slope(b):.1f} % of the width')
+        ya, yb = (R.develop(c, {**how, **q}) for q in ({}, {'mw_sat': 1., 'mw': .5}))
+        off = np.abs(cv2.GaussianBlur(yb - ya, (0, 0), 6))
+        check(f'milky way region, {name}: its sliders leave the empty sky alone', off[plain].max() < .012 < .03 < off[core].mean(1).max(),
+              f'{255 * off[plain].max():.1f}/255 there, {255 * off[core].mean(1).max():.0f}/255 in the band')
+        full = np.abs(R.develop(c, {**how, 'mw_sat': 1., 'mw': .5}, (rgb, sl)) - yb).mean()
+        check(f'milky way region, {name}: the preview shows what the full render gives', full < .004, f'{full:.4f}')
+    old = R.prepare(rgb, sl, m, sol, work=w)
+    check('milky way region: projects from before the painted land keep theirs', old['model'] is None and slope(old['band']) > 14)
+    few = R.prepare(rgb, sl, np.where((x < 90) & (y < 90), 1, 0).astype(np.float32), sol, work=w, own=True)
+    check('milky way region: too little sky to tell, still a picture', few['model'] is None and np.isfinite(R.develop(few, {**how, 'mw': 1., 'mw_sat': 1.})).all())
 
 
 def camera_colours():

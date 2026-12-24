@@ -120,6 +120,94 @@ def _saturation(p, key, C, L, keep=None):
     return k if keep is None else np.where(k > 0, k * keep, k)                   # taking colour away needs no guard
 
 
+def sky_surface(sl, S, near, st, grid=64):
+    """The light of the sky itself, without the Milky Way: town light, air glow, dark corners. -> surface h x w x 3, the colour
+    and brightness of the cleanest fifth of the sky, which the rest is brought down to, the tiles that are sky, and
+    how much every tile looks like sky by its stars; None = too little sky to tell.
+    Fitted in log on tiles of sky off the band: cubic, and a wide correction where there are tiles. st: the light of the stars; the
+    fit starts from the tiles richest in them, and those that do not go with it are dropped (land nobody painted, cloud lit by a
+    lamp). Across the band and the land it never leaves the range of the sky seen."""
+    H, W = S.shape
+    t = max(4, W // grid)
+    gh, gw = H // t, W // t
+    tile = lambda x: x[:gh * t, :gw * t].reshape(gh, t, gw, t, -1).transpose(0, 2, 1, 3, 4).reshape(gh, gw, t * t, -1)  # noqa: E731
+    v = np.median(tile(sl), 2)
+    w = (tile(S).min(2)[..., 0] > .99) * (1 - tile(near).mean(2)[..., 0]) * (v.min(2) > 0)
+    on = w > .5
+    if on.sum() < 60:
+        return None
+    y, x = np.mgrid[0:gh, 0:gw]
+    X, Y = (x + .5) / gw * 2 - 1, (y + .5) / gh * 2 - 1
+    T = np.stack([X ** i * Y ** j for i in range(4) for j in range(4 - i)], -1)
+    A, z = T[on], np.log(v[on])
+    stiff = .01 * np.sqrt(len(z)) * np.eye(A.shape[1])[1:]                        # no wild terms where no tile holds them
+    has = (tile(st).max(2)[..., 0] > .15 * v.mean(2)).astype(np.float32)          # is there a star in it
+    rich = cv2.erode(cv2.blur(has, (5, 5), borderType=cv2.BORDER_REFLECT), np.ones((3, 3), np.uint8))
+    need = max(.6 * float(np.percentile(rich[on], 90)), 1e-3)
+    lum, wt = z.mean(1), (rich[on] >= need).astype(np.float64)
+    if wt.sum() < 40:                                                            # hardly a star anywhere: nothing to choose by
+        wt[:], rich[:] = 1, need
+    seed = wt > 0
+    for _ in range(15):                                                          # which tiles are sky
+        k = np.sqrt(w[on] * wt)[:, None]
+        r = lum - A @ np.linalg.lstsq(np.r_[A * k, stiff], np.r_[lum * k[:, 0], np.zeros(len(stiff))], rcond=None)[0]
+        s = max(1.4826 * float(np.median(np.abs(r[seed]))), .01)
+        wt = seed / (1 + (r / (2 * s)) ** 2) ** 2
+    good = np.abs(r) < 4 * s
+    wt = good / (1 + (r / (2 * s)) ** 2) ** 2
+    k = np.sqrt(w[on] * wt)[:, None]
+    co = np.linalg.lstsq(np.r_[A * k, stiff], np.r_[z * k, np.zeros((len(stiff), 3))], rcond=None)[0]
+    full, kk = np.zeros((gh, gw, 3), np.float32), np.zeros((gh, gw), np.float32)
+    full[on], kk[on] = z - A @ co, (k[:, 0] ** 2) * good
+    n, d = _g(full * kk[..., None], .1 * gw), _g(kk, .1 * gw)
+    out = T @ co + n / (d + .1 * d.max())[..., None]
+    out = np.clip(out, *(np.percentile(z[good], q, axis=0) + e for q, e in ((.5, -.1), (99.5, .1)))).astype(np.float32)
+    L, sky = out.mean(2), np.zeros((gh, gw), bool)
+    sky[on] = good
+    level = np.exp(np.median(out[sky & (L <= np.percentile(L[sky], 20))], 0)).astype(np.float32)
+    return np.exp(cv2.resize(_g(out, 1.), (W, H), interpolation=cv2.INTER_CUBIC)), level, sky, np.clip(rich / need, 0, 1)
+
+
+def _band(sl, S, near, lat, model, u):
+    """Where the Milky Way is, drawn by its own light: what stands over the surface of the sky, in the channel that shows it best
+    (seen through dust it is red and hardly brighter). Dark lanes between bright parts belong to it. The stars' positions only tell
+    where to look, with a wide fade: they never draw an edge, or the band would be a straight stripe."""
+    H, W = S.shape
+    B, _, seen, starry = model
+    e = (np.stack([_gm(sl[..., i], S, 8 * u) for i in range(3)], 2) / B - 1).max(2).astype(np.float32)
+    off = e[(near < .1) & (cv2.resize(seen.astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST) > 0)]      # plain sky, not a hill
+    md = float(np.median(off)) if off.size > 500 else 0.
+    sd = 1.4826 * float(np.median(np.abs(off - md))) if off.size > 500 else .02
+    f = max(1, int(6 * u))
+    e = cv2.resize(np.where(S > .5, np.clip(e - md, -.5, 3), 0).astype(np.float32), (W // f, H // f), interpolation=cv2.INTER_AREA)
+    disc = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, int(r * u / f)) + 1,) * 2)  # noqa: E731
+    e = cv2.morphologyEx(e, cv2.MORPH_OPEN, disc(16), borderType=cv2.BORDER_REFLECT)                              # a star's halo is not the band
+    small = lambda x: cv2.resize(x.astype(np.float32), e.shape[::-1], interpolation=cv2.INTER_AREA)  # noqa: E731
+    look = small(near if lat is None else S * (1 - _sm(np.abs(lat), 12, 32)) * near ** .25)
+    look = look * _sm(_g(cv2.resize(starry.astype(np.float32), e.shape[::-1], interpolation=cv2.INTER_LINEAR), 20 * u / f), .3, .8)
+    e = e * (look > .02)
+    fill = _g(cv2.morphologyEx(e, cv2.MORPH_CLOSE, disc(110), borderType=cv2.BORDER_REFLECT), 45 * u / f)         # over the dark lanes
+    if lat is not None:                          # the great rift is wide: near the plane light is carried over it from further away
+        far = _g(cv2.morphologyEx(e, cv2.MORPH_CLOSE, disc(330), borderType=cv2.BORDER_REFLECT), 60 * u / f)
+        fill = np.maximum(fill, far * (1 - _sm(small(np.abs(lat)), 4, 18)))
+    e = np.maximum(_g(e, 18 * u / f), .85 * fill)
+    core = e[look > .9]
+    top = float(np.percentile(core, 95)) if core.size > 50 else 5 * sd
+    m = _g((look * _sm(e, .5 * sd, max(5 * sd, .6 * top))).astype(np.float32), 16 * u / f)
+    return np.clip(cv2.resize(m, (W, H), interpolation=cv2.INTER_CUBIC) * S, 0, 1).astype(np.float32)
+
+
+def _feather(band, S, up, u):
+    """The mask melting into the sky around it: a blur as wide as the band itself asks for, so no slider shows where it ends.
+    It sees sky only, and the edge towards the land stays where it is."""
+    on = (band > .5).astype(np.uint8)
+    half = float(cv2.distanceTransform(on, cv2.DIST_L2, 5).max()) if on.any() and not on.all() else 0.
+    b = _gm(band, S, float(np.clip(.55 * half, 50 * u, 160 * u))) * S
+    if (S < .5).any():
+        b = b * _sm(up / len(S), 0, .04)
+    return np.clip(b * min(1 / max(float(b.max()), 1e-3), 1.25), 0, 1).astype(np.float32)       # the middle stays as strong as it was
+
+
 def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work=WORK, own=False):
     """Linear picture, the same without stars, sky mask, plate solution or None -> the maps no slider changes.
     own: the mask is what the user painted, taken as it is; no trees or skyline are looked for."""
@@ -163,9 +251,18 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
         s0 = min(s0, float(np.median(raw[(away > .9) & sky])))
     around = np.maximum(_gm(raw, away, 170 * u), .2 * s0)                         # the sky the band lies on
     D = np.maximum(_gm(raw, S, 2.5 * u), .05 * s0)
-    band = near * _sm(_gm(raw, S, 45 * u) / around, .97, 1.14)                    # one piece, with the lanes inside it
-    if sol is not None and ('lat' in sol or own):
-        band = np.maximum(band, .75 * near)          # a panorama shows the whole arch: its faint stretches belong to it too
+    model = sky_surface(sl, S, near, np.maximum(a - sl, 0).mean(2)) if own else None                             # older projects keep the mask they were edited with
+    if model is not None:                        # a glow over half the frame is neither the band nor the sky around it: see _band
+        around = np.maximum(model[0].mean(2), .2 * s0)
+        r = _gm(raw, S, 8 * u) / around
+        near = (near * _sm(r, .4, .7) * (1 - _sm(r, 3.5, 5))).astype(np.float32)   # a mountain or a lamp in front of it
+        band = _band(sl, S, near, None if sol is None else galactic_latitude(sol, W, H), model, u)
+    else:
+        band = near * _sm(_gm(raw, S, 45 * u) / around, .97, 1.14)                # one piece, with the lanes inside it
+        if sol is not None and ('lat' in sol or own):
+            band = np.maximum(band, .75 * near)      # a panorama shows the whole arch: its faint stretches belong to it too
+    if own:
+        band = _feather(band, S, up, u)
     alone = _gm(raw, S * (1 - band) + .02 * S, 60 * u)
 
     # hydrogen: red beyond the colour of the light around it. The land is filled with sky, or its lamps would count
@@ -189,7 +286,7 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     log(f'   mức trời {s0:.4f}; {"dải Ngân Hà theo định vị sao" if sol is not None else "dải Ngân Hà theo độ sáng"}; '
         f'khí hydro (Ha) phủ {100 * found:.3f} % bầu trời')
     lum = np.maximum(a.mean(2), 0).astype(np.float32)
-    return {'W': W, 'H': H, 'u': u, 'a': a, 'sl': sl, 'S': S, 's0': s0, 'near': near, 'band': band, 'around': around, 'D': D,
+    return {'W': W, 'H': H, 'u': u, 'a': a, 'sl': sl, 'S': S, 's0': s0, 'model': model, 'near': near, 'band': band, 'around': around, 'D': D,
             'alone': alone, 'ha': ha, 'has_ha': found > 1e-5, 'C': _chroma(sl, raw, 5 * u), 'Ca': _chroma(a, lum, 3 * u),
             'Lg': np.maximum(_g(lum, 2 * u), .02 * s0),
             'white': float(np.clip(np.percentile(_g(lum, 2 * u), 99.9) / s0, 12, WHITE))}
@@ -218,10 +315,16 @@ def _maps(c, p):
         v = p['cool'] * bg[..., None]
         G = mul(G, 1 + v * np.array([-.10, 0, .14], np.float32))
     D, off = c['D'] / c['around'], (S > .99) & (c['band'] < .02)
-    kb = _saturation(p, 'mw_sat', c['C'], D * s0, _above(D, off, p['mw_guard']) if p['mw_guard'] else None)
+    Cb = c['C']
+    if c['model']:                                 # the band's own light: more colour must not tint the sky in front of it too
+        front = c['model'][0]
+        Cb = c['C'] - (front - front.mean(2, keepdims=True))
+    kb = _saturation(p, 'mw_sat', Cb, D * s0, _above(D, off, p['mw_guard']) if p['mw_guard'] else None)
     kg = _saturation(p, 'bg_sat', c['C'], D * s0)
     if kb is not None or kg is not None:
-        add = c['C'] * ((0. if kb is None else kb) * c['band'] + (0. if kg is None else kg) * bg)[..., None].astype(np.float32)
+        add = c['C'] * ((0. if kb is None else kb if Cb is c['C'] else np.minimum(kb, 0)) * c['band'] + (0. if kg is None else kg) * bg)[..., None].astype(np.float32)
+        if kb is not None and Cb is not c['C']:
+            add = add + Cb * (np.maximum(kb, 0) * c['band'])[..., None].astype(np.float32)
     if p['ha_gain'] or p['ha_hue']:
         d = c['ha'][..., None] * (components.gain(p['ha_gain'], 6.) * components.ha_colour(p['ha_hue']) - components.H_ALPHA)
         add = d if add is None else add + d
