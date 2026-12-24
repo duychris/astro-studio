@@ -69,7 +69,7 @@ class ColourPageMixin:
         if self._has('mw_split'):
             self.c_info.setText('')
             return self._show(load_qimage(self._stage_dir('mw_split') / 'preview.jpg'),
-                              kept if 'ground' in given('mw_split') else
+                              kept if 'ground' in given('mw_split') and not given('mw_split').get('balance') else
                               tr('Ảnh này đã cân màu theo sao lúc tách trời và đất; màu chỉnh ở trang Hoàn thiện.'))
         if self._has('star_trails'):
             self.c_info.setText('')

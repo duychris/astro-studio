@@ -1355,8 +1355,8 @@ WINDOW = {
     'Màu giữ đúng như máy chụp hoặc như file gốc. Muốn đổi màu thì chỉnh ở trang Hoàn thiện.':
         'Colors are kept as shot, or as in the original file. To change them, use the Finish page.',
     'Chọn phần đất cần giữ nét khi ghép.': 'Choose the land to keep sharp in the stack.',
-    'Dự án này làm theo cách cũ: app tự đoán vùng đất, tự cân màu và kéo sáng. Bấm nút dưới để ghép lại theo cách mới: chỉ giữ vùng bạn tô, màu và độ sáng đúng như máy chụp.':
-        'This project was made the older way: the app guessed the land, balanced the colors and brightened the picture. The button below stacks it the new way: only the land you paint is kept, colors and brightness are as shot.',
+    'Dự án này làm theo cách cũ: app tự đoán vùng đất, tự cân màu và kéo sáng. Bấm nút dưới để ghép lại theo cách mới: chỉ giữ vùng bạn tô, độ sáng đúng như máy chụp.':
+        'This project was made the older way: the app guessed the land, balanced the colors and brightened the picture. The button below stacks it the new way: only the land you paint is kept, brightness is as shot.',
     'Lưu và ghép lại': 'Save and stack again',
     'Tô vùng đất cần giữ': 'Paint the land to keep',
     'Ảnh đã ghép, chưa chỉnh gì': 'The stacked picture, not edited',
@@ -1398,6 +1398,9 @@ ENGINE = {
         'the painted land covers almost the whole picture: erase some of it on the Check frames page',
     'lấy vùng đất đã tô': 'taking the painted land',
     'cân màu theo sao': 'white balance on the stars',
+    '   máy tự trừ mức đen: nhiễu {p0} bị máy cắt ở 0, tính lại ánh sáng vùng tối theo đó':
+        '   the camera takes the black level off itself: noise {p0} was cut off at 0, the light of dark areas is worked out again',
+    '   mặt đất: app tự lấy trung bình {p0} ảnh, không qua Siril': '   land: the app averaged {p0} frames itself, without Siril',
     '   cân màu trời theo {p0} sao: R x{p1}, B x{p2}': '   sky white balance on {p0} stars: R x{p1}, B x{p2}',
     '   ! chỉ đo được {p0} sao trong file RAW: trời giữ cân trắng máy ghi lúc chụp':
         '   ! only {p0} stars could be measured in the RAW files: the sky keeps the white balance as shot',

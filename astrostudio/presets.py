@@ -1,5 +1,6 @@
 """Finishing presets (values the user approved) and pipeline templates."""
 import copy
+from pathlib import Path
 
 # new projects: weigh thin stack borders by their real depth and crop them away
 COMBINE = {'edge_depth': True, 'coverage': 0.65}
@@ -96,10 +97,13 @@ MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'denoise', 'params': d
 def _mw_tail(source, flatten, lights=()):
     """source: the RAW file that tells the maker's colours, or True: the picture keeps the colours it has. ground: '' = the whole
     picture follows the stars; else the file with the land the user painted. flatten: no flats, so take off the lens's dark corners.
-    lights: RAW frames whose stars set the white balance of the sky; the land gets its own"""
+    lights: RAW frames whose stars set the white balance of the sky; the land gets its own. Other files
+    (TIF, JPG) keep the colours they have"""
+    from .camera import RAW_EXT
+    lights = [str(f) for f in lights if str(f).lower().endswith(RAW_EXT) or Path(f).is_dir()]
     tail = copy.deepcopy(MW_TAIL)
     tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, **({'flatten': True} if flatten else {}),
-                         **({'balance': [str(f) for f in lights]} if lights else {})}
+                         **({'balance': lights} if lights else {})}
     return tail
 
 
@@ -110,7 +114,7 @@ def _few(lights):
 
 def keep_land(pipeline, name):
     """The land the user painted: file name inside the project folder, '' = none, the whole picture follows the stars.
-    A project made before this choice existed becomes a new one: nothing guessed, colours and brightness as shot."""
+    A project made before this choice existed becomes a new one: nothing guessed, brightness as shot, colours from the camera's numbers and the stars."""
     at = {s['stage']: s.setdefault('params', {}) for s in pipeline}
     old = at['mw_split']
     if 'ground' not in old:

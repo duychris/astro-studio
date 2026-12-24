@@ -1,6 +1,19 @@
 # Bàn giao
 
-Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+
+## Bản 0.3.9: TẠM DỪNG theo lời chủ dự án; video promo dựng lại phần tiếng (Claude, 2026-12-25, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
+
+Chủ dự án: "Phát hành 0.3.9", rồi "Dừng chưa build 0.3.9 vội - có 1 số task chưa xong. Làm video thôi". Chưa dựng bộ cài, chưa đưa gì lên trang. Chờ chủ dự án bảo mới làm tiếp.
+
+- **Để dành**: `dist/cho-0.3.9/ban-0.3.9.patch` gồm số bản, `setup/release_notes.json`, ba câu trên trang (áp bằng `git apply`; thêm ý mới nếu có task gộp thêm). CHANGELOG lúc phát hành: thêm mục `## 0.3.9, <ngày>` trên các mục "chưa phát hành".
+- Câu trên trang "Với ảnh phong cảnh đêm… màu và độ sáng đúng như máy ảnh đã chụp" sẽ sai với ảnh Ngân Hà kể từ 0.3.9; bản vá đã sửa.
+- Đã sửa trong app (chữ ở trang Định vị & cân màu và Kiểm ảnh, hai dòng nhật ký tiếng Anh, `presets._mw_tail` chỉ đo sao từ RAW). VERIFIED: `run_parallel.py` 443 PASS, M31 và Orion lệch 0; `i18n_check`, `gui_land vi` đạt.
+  PENDING trước khi dựng: `gui_regions.py` chưa chạy lại từ 267b71b; gộp các task khác thì chạy lại bộ kiểm.
+- **Video**: chủ dự án chê "Phần audio chưa khớp, bị giật - phát âm tiếng Anh kém". Nguyên nhân: mỗi nửa câu đọc riêng rồi ghép, nhạc nền hạ lên hạ xuống theo giọng, tiếng Anh viết kiểu phiên âm ("Sờ tiu đi ô") nên bộ đọc đọc sai.
+  Nay mỗi cảnh đọc một hơi, tiếng Anh viết như thường, nhạc một mức; `setup/promo/khop.py` tìm chỗ nghỉ thật để đặt phụ đề và hình. Dựng: `giong.py` (Python của skyradar-marketing), `khop.py`, rồi `dung.py <doc|ngang> dist/promo-0.3.8 <ra.mp4>`
+  (`--tieng`: chỉ làm phần tiếng; thêm số giây: chỉ xuất khung).
+- Thành phẩm: `dist/promo-0.3.8/astro-studio-doc.mp4`, `-ngang.mp4`, 49,5 giây, kèm `.srt`, `caption.txt`. Chủ dự án đã nghe và chốt bản này ("Nghe được rồi", 2026-12-25). CHƯA đăng, chỉ đăng khi chủ dự án bảo; bản trước nằm ở `ban-cu/`. Màu D600 trong video cần bước cân màu của 0.3.9, nên phát hành rồi hãy đăng.
 
 ## Cân màu trời theo sao, đất cân riêng (Claude, 2026-12-24 tối, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
@@ -15,8 +28,7 @@ Chủ dự án: "Vậy trả lại bước cân bằng màu. Trời cân màu th
 - Chủ dự án xem D600: "kéo mạnh ảnh này đi, data ngon vl". Mức kéo đã lưu trong dự án `Ngan_Ha_D600_thu`, ảnh ở `output/final_16bit.tif`. D600 đặt trên đế bám sao nên đất và cành cây nhoè; kéo "Độ sáng nền trời" và
   "Khử nhiễu nền trời" mạnh thì hiện viền quanh rặng cây nhoè đó.
 - Trang studio.skyradar.vn (2026-12-25, đã lên): ảnh mở đầu và ảnh chụp trang Hoàn thiện là D600; chú thích ghi rõ làm bằng bản chưa phát hành. Ảnh D4 cũ nằm ở `dist/site-cu`.
-- Video promo: `dist/promo-0.3.8/astro-studio-doc.mp4` và `-ngang.mp4` (53,9 giây, kèm `.srt`, `caption.txt`), CHƯA đăng. Dựng lại bằng `setup/promo/dung.py <doc|ngang> dist/promo-0.3.8 <ra.mp4>`;
-  thêm vài số giây ở cuối lệnh thì chỉ xuất khung để soi. Màu D600 trong video cần bước cân màu mới, bản 0.3.8 đang cho tải CHƯA có: nên phát hành 0.3.9 trước khi đăng.
+- Video promo: xem mục 0.3.9 ở trên cùng.
 - PENDING: A7 mới có file FITS đã stack nên chưa thử RAW của nó; máy không phải lưới Bayer (Fuji X-Trans) không đo được sao, trời giữ cân trắng máy ghi; pano, vệt sao, timelapse chưa có bước này.
 
 ## Màu ảnh Ngân Hà và video promo: ĐANG DỞ, chờ chủ dự án chọn màu (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-25 (Claude, chữ trong app khớp với cân màu mới, chưa phát hành)
+
+- Trang Định vị & cân màu ghi đúng là ảnh Ngân Hà từ RAW đã cân màu theo sao (trước đó ghi "giữ đúng như máy chụp"). Hai dòng nhật ký stack có bản tiếng Anh.
+- Đổi dự án Ngân Hà cũ làm từ TIF, JPG sang cách mới thì không còn thử đo sao trong file RAW không có; màu vốn vẫn giữ nguyên.
+
 ## 2026-12-24 (Claude, cân màu trời theo sao, đất cân riêng, chưa phát hành)
 
 - **Ảnh Ngân Hà từ RAW được cân màu**: bầu trời cân theo màu của sao trong ảnh, hết ngả lục lam; phần đất cân riêng, sương và núi hết ám lục mà cây vẫn xanh, đèn vẫn ấm. Độ sáng không đổi.
