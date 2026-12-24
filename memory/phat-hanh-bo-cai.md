@@ -27,3 +27,5 @@ Chốt 2026-12-18: bản phát hành là bộ cài kèm sẵn công cụ ("hư�
 - Vừa deploy xong thì khoảng một phút đầu có máy chủ Cloudflare chưa có file mới: trang mới mà ảnh trả 404, hoặc trang cũ mà ảnh cũ đã mất. `site/public/_headers` cho `/img/*` nhớ một ngày, kể cả lỗi 404,
   nên trình duyệt nào mở trang đúng lúc đó thấy ảnh vỡ cả ngày (tải lại cứng thì hết). Cloudflare còn tự chèn đoạn đo lượt xem vào cuối `index.html`
   và phần của họ vào đầu `robots.txt`: hai file này lệch so với repo là bình thường. Kiểm trang phải hỏi nhiều lượt tới khi khớp hết, rồi mới mở trình duyệt.
+- Mạng đứt giữa chừng khi `publish` thì trang vẫn là bản cũ, chạy lại lệnh là được. Đứt sau "Upload complete" thì đợi mạng khoẻ, tự tải file về so mã băm trước rồi mới chạy lại:
+  script mà lại đứt lúc so thì tưởng kho chưa có file và tải lên lại 242 MB. Trang không cho tải nối (`Range` trả về 200), phải tải một lần từ đầu.

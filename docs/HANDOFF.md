@@ -4,9 +4,11 @@ Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; l
 
 ## Bản 0.3.7: Pano và Mosaic chung một mục (Claude, 2026-12-24, nhánh `feat/ban-0.3.7`, worktree `stack-tif`)
 
-- Chủ dự án hỏi "Pano/Mosaic có thể gộp chung 1 menu đc ko?", rồi "Làm luôn", rồi "Dựng 0.3.7". Trang và `update.json` vẫn là 0.3.6. Chưa gộp `main`, chưa push.
-- **Bộ cài 0.3.7 đã dựng, CHƯA phát hành** (chủ dự án mới bảo dựng): `dist/SkyRadar-Astro-Studio-0.3.7-setup.exe`, 241,927,630 byte, dựng từ commit 8a270aa, SHA-256
-  `b98fb67cc71f865ea6cc38dfa96591c0537b31f7fb13444e417b45ea833c8ad6`. Muốn phát hành: `setup/release.py prepare` rồi `publish` (lời "có gì mới" đã viết sẵn).
+- Chủ dự án hỏi "Pano/Mosaic có thể gộp chung 1 menu đc ko?", rồi "Làm luôn", rồi "Dựng 0.3.7", rồi "Phát hành 0.3.7. Để phần dở nguyên đó". Chưa gộp `main`, chưa push GitHub.
+- **Bộ cài 0.3.7 ĐÃ PHÁT HÀNH** 2026-12-24, 12:35: `dist/SkyRadar-Astro-Studio-0.3.7-setup.exe`, 241,927,630 byte, dựng từ commit 8a270aa, SHA-256
+  `b98fb67cc71f865ea6cc38dfa96591c0537b31f7fb13444e417b45ea833c8ad6`. Trang và `update.json` đã ký: commit 3b61ee7.
+  Kiểm trên trang thật: code của 0.3.3, 0.3.4, 0.3.5, 0.3.6 đều thấy 0.3.7; code 0.3.5 tải trọn file, chữ ký và SHA đạt; 0.3.7 hỏi thì báo mới nhất. 21 file của trang khớp, đã mở trang trong trình duyệt.
+  Mạng yếu nên phải chạy `publish` ba lần: lần đầu đứt lúc tải lên, lần hai đứt lúc tải về so. Chưa bấm nút cập nhật trong cửa sổ app từ đầu tới cuối trên trang thật.
   Kiểm: `gate/portable.py` đạt; Python trong bản dựng nhận đúng pano 50 mm, 20 mm, D600 là Ngân Hà, bấm Mosaic thì dự án có tham số `mosaic`; `update_synthetic` 29/29, `gui_update` (vi, en), `update_installer.py` đạt.
   Cài thử cùng nội dung với `AppId` khác vào thư mục tạm: đủ 9.398 file, `portable.py` đạt, gỡ sạch.
 - `gui/pages/importing.py`: `JOINS` và `i_join` (hai lựa chọn), `_join_kind` (app đoán), `_set_join`. `i_pano` và `i_mosaic` là công tắc ẩn, chỉ `_apply_goal` đặt. `_mosaic_moves`: bước dò chỉ được đổi mục tiêu một lần cho mỗi lần quét.

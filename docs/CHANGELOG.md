@@ -2,7 +2,7 @@
 
 ## 0.3.7, 2026-12-24
 
-Pano và Mosaic chung một mục trên trang Nhập ảnh (mục ngay bên dưới). Chưa phát hành.
+Pano và Mosaic chung một mục trên trang Nhập ảnh (mục ngay bên dưới).
 
 ## 2026-12-24 (Claude, Pano và Mosaic chung một mục)
 
