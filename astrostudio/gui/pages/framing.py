@@ -4,7 +4,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QRectF, Qt, QTimer
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QHeaderView, QPushButton, QTableWidget, QTableWidgetItem,
                              QSizePolicy, QVBoxLayout, QWidget)
 
@@ -112,6 +112,8 @@ class FramingPageMixin:
         self._free = None                       # {'size', 'at'} of frame 'free' (panoview.py)
         self._exact, self._hold, self._az_was = {}, None, 0.0      # what a drag set, finer than the sliders show; a drag that goes on
         self._fr_undo, self._fr_redo, self._fr_now, self._pv = [], [], None, None
+        self._wide, self._cut_from = None, None  # the whole panorama under the crop frame while it is dragged, and where the frame was
+        self._old_cut = False                   # a project framed before the crop tool: its cut is in per cent of each side
 
         def rows(*keys):
             for key, lab, lo, hi, dec, hint, show in self.FRAMING:
@@ -143,7 +145,7 @@ class FramingPageMixin:
         v.addLayout(h)
         rows('az', 'alt', 'roll', 'pitch')
         v.addWidget(label(tr('Khung hình'), 'headline'))
-        b, self.w_frame = seg([tr('Không viền đen'), tr('Giữ hết ảnh'), tr('Tự do')])
+        b, self.w_frame = seg([tr('Không viền'), tr('Giữ hết ảnh'), tr('Tự do')])
         for x, tip in zip(self.w_frame.buttons(), (tr('Khung lớn nhất không có góc trống'), tr('Mọi chỗ đã chụp, góc trống để đen'),
                                                    tr('Khung bạn tự kéo và đặt cỡ, chỗ không có ảnh để đen'))):
             x.setToolTip(tip)
@@ -171,6 +173,10 @@ class FramingPageMixin:
             h.addWidget(x)
             self.w_fov.append(x)
         v.addLayout(h)
+        self.w_crop = QPushButton(tr('Kéo khung cắt trên ảnh'))
+        self.w_crop.setToolTip(tr('Hiện mọi chỗ đã chụp, kéo cạnh, góc hoặc giữa khung để chọn phần giữ lại. Phím C'))
+        self.w_crop.clicked.connect(self.start_crop)
+        v.addWidget(self.w_crop, 0, Qt.AlignmentFlag.AlignLeft)
         rows('left', 'right', 'top', 'bottom')
         v.addWidget(label(tr('Khi xem'), 'headline'))
         self.w_line, self.w_edges = QCheckBox(tr('Đường chân trời')), QCheckBox(tr('Viền từng tấm'))
@@ -272,6 +278,50 @@ class FramingPageMixin:
             self._free = None
         self._framing_changed()
 
+    # ---------- the crop frame on the picture (the tool itself: finish.py, ImageViewer)
+    def _framing_shown(self):
+        return self.rail.current == 2 and self._pano_align[1] is not None and self._pv is not None and not self.q_view.isHidden()
+
+    def _start_frame_crop(self):
+        a = self._pano_align[1]
+        try:
+            self._wide = panoview.wider(a.cg, a.covered, a.scene, self._framing(), a.native, self._pv)
+        except (RuntimeError, ValueError):
+            return False
+        self._cut_from = panoview.place(self._pv, self._wide)
+        l, t, r, b = self._cut_from
+        self.viewer.begin_crop(QRectF(l, t, r - l, b - t))
+        self._draw_framing()
+        return True
+
+    def _end_frame_crop(self, keep):
+        wide, self._wide = self._wide, None
+        c, now = self.viewer.crop, self._cut_from
+        self.viewer.end_crop()
+        self._crop_mode(False)
+        if keep and c is not None:
+            new = c.left(), c.top(), c.right(), c.bottom()
+            if max(abs(p - q) for p, q in zip(new, now)) > 5e-4:
+                self._fr_settle.stop()                   # a step of its own
+                self._pv, self._free = panoview.piece(wide, *new), None
+                self._go_free()
+                self._framing_changed()
+                self._fr_settle.stop()
+        if self._framing_shown():
+            self._draw_framing()
+
+    def _crop_filled(self):
+        """the largest frame without an empty corner"""
+        a = self._pano_align[1]
+        p = {k: x for k, x in self._framing().items() if k not in ('size', 'at', 'left', 'right', 'top', 'bottom')}
+        l, t, r, b = panoview.place(panoview.plan(a.cg, a.covered, a.scene, {**p, 'frame': 'fill'}, a.native)[0], self._wide)
+        self.c_ratio.setCurrentIndex(0)
+        self.viewer.set_crop(QRectF(l, t, r - l, b - t))
+
+    def _frame_crop_size(self, c):
+        v = panoview.sized(panoview.piece(self._wide, c.left(), c.top(), c.right(), c.bottom()), self._pano_align[1].native, self.w_size.currentData())
+        return '{2} × {3} · {0:.0f}° × {1:.0f}°'.format(*panoview.fov(v), v.W, v.H)
+
     def _fov_typed(self, _):
         if self._pv is None:
             return
@@ -352,6 +402,8 @@ class FramingPageMixin:
 
     # ---------- undo on this page
     def _framing_step(self, src, dst):
+        if self._wide is not None:                       # back out of the crop frame first
+            return self.end_crop(False)
         if not src or self._pano_align[1] is None or self.q_view.isHidden():
             return
         dst.append(self._framing())
@@ -378,6 +430,7 @@ class FramingPageMixin:
         self._alt_auto = d['alt'] is None               # follows the picture until the slider is moved
         for k, w in self.w_rows.items():
             w.set_value(d[k] or 0.0)
+        self._old_cut = self._old_cut or any(d[k] for k in ('left', 'right', 'top', 'bottom'))
         self._az_was = self._val('az')
         self.w_frame.button(2 if free else int(d['frame'] == 'all')).setChecked(True)
         i = min(range(len(self.SIZES)), key=lambda j: abs(self.SIZES[j][0] - d['mp']))
@@ -413,6 +466,8 @@ class FramingPageMixin:
         return (panoview.choose(a.scene) if p == 'auto' and a else p) == 'stereo'
 
     def _framing_changed(self, key=None):
+        if self._wide is not None:                       # something else was changed: the frame on the picture no longer fits it
+            self.end_crop(False)
         if self._pano_align[1] is not None:
             if key == 'alt':
                 self._alt_auto = False
@@ -435,7 +490,7 @@ class FramingPageMixin:
         self.w_hint.setText(next(h for k, _, h in self.PROJ if k == self.w_proj.currentData()))
         self.w_rows['alt'].setVisible(self._uses_alt())
         for k in ('left', 'right', 'top', 'bottom'):
-            self.w_rows[k].setVisible(self._free is None)
+            self.w_rows[k].setVisible(self._free is None and self._old_cut)
         self.w_undo.setEnabled(bool(self._fr_undo))
         self.w_level.setEnabled(bool(self._val('roll') or self._val('pitch')))
         try:
@@ -466,8 +521,9 @@ class FramingPageMixin:
             if getattr(a, 'lit', (None,))[0] != key:
                 a.lit = key, cv2.LUT(pic, (255 * (np.arange(256) / 255) ** (1 / (1 + 2 * key[1])) + .5).astype(np.uint8))
             pic = a.lit[1]
-        rgb = panoview.quick(a.cg, pic, view, 800 if self._hold else 1200, level=self.w_line.isChecked())     # smaller while the hand moves
-        small = view.scaled(view.step * view.W / rgb.shape[1])
+        shown = self._wide or view
+        rgb = panoview.quick(a.cg, pic, shown, 800 if self._hold else 1200, level=self.w_line.isChecked())     # smaller while the hand moves
+        small = shown.scaled(shown.step * shown.W / rgb.shape[1])
         if self.w_edges.isChecked():
             if not hasattr(a, 'edges'):
                 a.edges = panoview.edges(a.data, a.H)
@@ -479,6 +535,11 @@ class FramingPageMixin:
                             + (tr('Khung này chưa được dựng.') if new else tr('Đây là khung đang dùng.')))
         self.w_apply.setEnabled(self.proc is None and new)
         self._show_next()
+        if self._wide is not None:
+            self.viewer.set_turn(False)                  # a drag beside the frame must not turn the scene under it
+            return self._show(to_qimage(rgb.astype(np.float32) / 255), '', keep=False)
+        self.b_crop.setVisible(True)
+        self.b_crop.setEnabled(True)
         self._show(to_qimage(rgb.astype(np.float32) / 255), tr('{name} · hướng {az:.0f}° · nghiêng {roll:.1f}° · cong {pitch:.1f}° · góc nhìn {w:.0f}° × {h:.0f}°').format(
             name=name, az=self._val('az'), roll=self._val('roll'), pitch=self._val('pitch'), w=around[0], h=around[1]), keep=self.viewer.turn)
         self.viewer.set_turn(True)
@@ -486,6 +547,7 @@ class FramingPageMixin:
     def _apply_framing(self):
         if not self.proj or self.proc:
             return
+        self.end_crop(True)                              # what is seen is what is built
         self.proj.data['pipeline'][self.proj.index_of('pano_view')]['params'] = self._framing()
         self.proj.save()
         self.rail.select(3)
@@ -567,6 +629,7 @@ class FramingPageMixin:
                 self._pano_align = (key, open_align(f.parent))
             self.q_view.setEnabled(True)
             self.w_foot.setEnabled(True)
+            self._old_cut = False
             self._set_framing(self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {}))
             self._fr_undo, self._fr_redo, self._fr_now = [], [], self._framing()
             return self._draw_framing()

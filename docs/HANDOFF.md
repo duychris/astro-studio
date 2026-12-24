@@ -18,6 +18,11 @@ Tách từ `feat/ai-cham-dat` (44923af). CHƯA gộp `main`, chưa push, chưa c
 - PENDING: `gui_drag` báo chậm (Ngân Hà, 3 đến 5 hình/giây) ở cả bản trước khi sửa (44923af: 2,0 đến 4,0) lẫn bản này. Lúc đo có tiến trình khác chiếm máy, số dao động mạnh; cần đo lại khi máy rảnh rồi mới kết luận.
 - `gui_turn` bản tiếng Anh có một lần trượt mục tốc độ kéo (166 ms) khi máy chạy nhiều bài cùng lúc; chạy lại thì đạt.
 - Nhánh khác đang sửa `mwlayers.py`, `run_gate.py` (worktree `stack-tif`): phần sửa ở đây ngắn, gộp thì giữ cả hai.
+- Cắt khung pano trên ảnh: `panoview.wider`, `place`, `piece`; trang gọi lại khung cắt sẵn có của `ImageViewer`. Áp dụng xong thành khung `free`. 120 khung tính ra giống hệt bản trước.
+  VERIFIED: `gui_turn` (35 tấm vi và en, 72 tấm vi), bốn kiểu chiếu, chân trời nghiêng, Hoàn tác, Esc; `gui_pano framing`, `gui_finish`, `gui_round3`, `gui_dot3`, `gui_dot4`; đã xem ảnh chụp cửa sổ 1440 × 900 và 1100 × 680.
+  `gui_dot3`, `gui_dot4` so tệp xuất từng byte nên trượt từ lúc thêm hồ sơ màu sRGB (1e52a3a); nay so điểm ảnh, hoặc gắn hồ sơ vào bản mẫu rồi mới so. PENDING: chủ dự án chưa kéo thử.
+- Đọc kỹ Astro Pano lần hai (2026-12-24), những thứ app mình chưa có, xếp theo mức nên làm: phóng 1:1 từ ảnh gốc ngay lúc canh khung (mình chỉ có bản xem 1200 px);
+  bấm vài điểm trên chân trời để cân thẳng; bấm vào một chỗ trên pano để biết tấm nào, xem ảnh gốc của tấm đó; cảnh báo tấm mềm, sương; xuất từng tấm thành lớp riêng, nền trong suốt.
 - Có thể làm tiếp nếu chủ dự án muốn: tô Giữ / Bỏ trên từng tấm pano (xoá máy bay, đèn xe). Bộ ảnh Hα / OIII chụp riêng: chỉ khi có nhu cầu.
 
 ## Màu ảnh Ngân Hà và video promo: ĐANG DỞ, chờ chủ dự án chọn màu (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)

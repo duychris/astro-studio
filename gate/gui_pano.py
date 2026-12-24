@@ -69,6 +69,8 @@ try:
         w.w_proj.setCurrentIndex(i)
         w.w_proj.activated.emit(i)
         now()
+        w._old_cut = True                                              # the cut in per cent: only for projects that already have one
+        now()
         for key, row in w.w_rows.items():
             if row.isHidden():
                 bad.append(f'{key} hidden')

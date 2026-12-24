@@ -160,6 +160,62 @@ p_ = w._framing(); w._set_framing({}); w._set_framing(p_)
 check('it comes back with the project', w.w_match.isChecked() and w._framing() == p_)
 w.w_match.click(); pump(.2)
 check('and off again leaves no trace', 'match' not in w._framing())
+# the crop frame on the picture
+def corners(q):
+    return np.array([q.dirs(r, r + 1, c, c + 1)[0, 0] for r in (0, q.H - 1) for c in (0, q.W - 1)])
+
+
+def crop_drag(kind, dx, dy):
+    """take a handle of the frame with the mouse and move it by a part of the picture"""
+    v = w.viewer
+    r, c = v._geom()[0], v._crop_px()
+    a = QPointF(c.left() if 'l' in kind else c.right() if 'r' in kind else c.center().x(),
+                c.top() if 't' in kind else c.bottom() if 'b' in kind else c.center().y())
+    b = a + QPointF(dx * r.width(), dy * r.height())
+    QTest.mousePress(v, L, NO, a.toPoint())
+    for i in range(1, 5):
+        QTest.mouseMove(v, (a + (b - a) * i / 4).toPoint())
+    QTest.mouseRelease(v, L, NO, b.toPoint())
+    pump(.1)
+
+
+for proj, roll in (('mercator', 0.), ('equirect', 6.), ('stereo', 4.), ('allsky', 0.)):
+    w._set_framing({'proj': proj, 'roll': roll}); w._framing_changed(); pump(1.)
+    had, n, was = w._framing(), len(w._fr_undo), w._pv
+    w.start_crop(); pump(.3)
+    c = w.viewer.crop
+    check(f'crop, {proj}: the frame in use lies on everything that was shot', c is not None and w.crop_bar.isVisible() and not w.b_crop.isVisible()
+          and np.abs(corners(panoview.piece(w._wide, c.left(), c.top(), c.right(), c.bottom())) - corners(was)).max() < .01)
+    shot(f'8-crop-{proj}')
+    w.viewer.crop_done.emit(False); pump(.3)
+    check(f'crop, {proj}: Esc changes nothing', w._framing() == had and w.viewer.crop is None and w.b_crop.isVisible() and len(w._fr_undo) == n)
+    w.start_crop(); pump(.2)
+    crop_drag('r', -.08, 0); crop_drag('lt', .05, .06); crop_drag('', .02, .01)
+    c, wide = w.viewer.crop, w._wide
+    want = corners(panoview.piece(wide, c.left(), c.top(), c.right(), c.bottom()))
+    size = w.c_size.text()
+    w.viewer.crop_done.emit(True); pump(.6)
+    off = np.degrees(np.arccos(np.clip((corners(w._pv) * want).sum(1), -1, 1))).max()
+    check(f'crop, {proj}: what was in the frame is what is left', off < .4 and w._framing().get('frame') == 'free', f'{off:.2f} degrees')
+    check(f'crop, {proj}: the size it told', all(abs(int(a) - b) <= max(3, .004 * b) for a, b in zip(size.split('·')[0].split('×'), (w._pv.W, w._pv.H))), f'{size} | {w._pv.W} {w._pv.H}')
+    check(f'crop, {proj}: one step back', len(w._fr_undo) == n + 1, f'{n} {len(w._fr_undo)}')
+    w.start_crop(); pump(.2)
+    c = w.viewer.crop
+    check(f'crop, {proj}: it can be opened again wider', c.width() < .97 and np.abs(np.array([w._wide.W * w._wide.step, wide.W * wide.step]) / (wide.W * wide.step) - 1).max() < .25)
+    w.b_crop_fill.click(); pump(.1); w.end_crop(True); pump(.5)
+    a_ = w._pano_align[1]
+    check(f'crop, {proj}: no empty corner on request', panoview.covers(a_.cg, a_.covered, w._pv.scaled(w._pv.step * w._pv.W / 300)).mean() > .985)
+    w.undo(); pump(.3); w.undo(); pump(.3)
+    check(f'crop, {proj}: undone', w._framing() == had)
+w._set_framing({}); w._framing_changed(); pump(.8)
+w.start_crop(); pump(.2)
+w.w_rows['roll'].set_value(3., emit=True); pump(.3)
+check('another control closes the crop frame', w.viewer.crop is None and w._wide is None and abs(w._val('roll') - 3) < .01 and w._framing().get('frame') != 'free')
+w.start_crop(); pump(.2); w.rail.select(5); pump(.3)
+check('so does leaving the page', w.viewer.crop is None and w._wide is None)
+w.rail.select(2); pump(1.)
+cut = any(w.proj.data['pipeline'][w.proj.index_of('pano_view')].get('params', {}).get(k) for k in ('left', 'right', 'top', 'bottom'))
+check('the per cent sliders are only for a project that has such a cut', w.w_rows['left'].isHidden() != cut, f'{cut}')
 # the angles
 w._set_framing({}); project('mercator'); w._go_free(); w._framing_changed(); pump(.3)
 w._free['at'][1] = .4; w._framing_changed(); pump(.3)       # far from the zenith: there a window in degrees has a top

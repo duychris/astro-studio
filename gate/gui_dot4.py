@@ -107,7 +107,7 @@ check('redo', w.crop_cut == [.1, .2, .4, .2])
 w.rail.select(6); pump(.3)
 check('kept in the project as a parameter of export', export_params().get('crop') == [.1, .2, .4, .2])
 w.rail.select(5); pump(1)
-check('back on the page it is still there', w.crop_cut == [.1, .2, .4, .2] and v.after.width() < full[0], f'{w.crop_cut} {v.after and v.after.width()} {full}')
+check('back on the page it is still there', w.crop_cut == [.1, .2, .4, .2] and abs(v.after.width() / v.after.height() - full[0] * .5 / (full[1] * .6)) < .02, f'{w.crop_cut} {v.after and v.after.width()} {full}')
 w.start_crop(); w._crop_whole(); w.end_crop(True); w._commit_finish()
 check('whole picture = no parameter at all', 'crop' not in export_params())
 w.start_crop(); v.set_crop(QRectF(.1, .2, .5, .6)); w.apply_finish()
@@ -128,7 +128,7 @@ check('TIF holds exactly the pixels in the frame', np.array_equal(t, a[60:240, 5
 j = cv2.imdecode(np.fromfile(out[1], np.uint8), cv2.IMREAD_COLOR)
 check('JPG has the same size', j.shape[:2] == (180, 251), str(j.shape))
 plain = stages.REGISTRY['export'](ctx, {'name': 'y', 'dir': str(tmp / 'o')}, art)['outputs']
-check('without a frame the TIF is a plain copy', Path(plain[0]).read_bytes() == (tmp / 'a.tif').read_bytes())
+check('without a frame the TIF holds the same pixels', np.array_equal(read_tif16(plain[0]), read_tif16(tmp / 'a.tif')))
 import shutil
 shutil.rmtree(tmp)
 print('FAILED: ' + '; '.join(bad) if bad else 'all ok')

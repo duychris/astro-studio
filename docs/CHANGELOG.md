@@ -4,6 +4,8 @@
 
 - **Pano, trang Kiểm tra khung:** kéo ngay trên ảnh để xoay, giữ Shift hoặc nút phải để nghiêng. Khung "Tự do" cho gõ góc nhìn rộng × cao bằng độ. Có nút Cân thẳng, Về giữa, Hoàn tác (Ctrl+Z).
   Xem được viền từng tấm kèm số tệp, bật tắt đường chân trời, và thanh "Xem sáng hơn" chỉ để nhìn. Xoay sang hướng khác thì chân trời đã cân vẫn thẳng.
+- **Cắt khung pano ngay trên ảnh** (nút Cắt hoặc phím C ở trang Kiểm tra khung): hiện mọi chỗ đã chụp, kéo cạnh, góc hoặc giữa khung để chọn phần giữ lại. Có tỉ lệ khung, nút Không viền,
+  số điểm ảnh sẽ xuất. Mở lại vẫn kéo rộng ra được. Bốn thanh cắt theo phần trăm chỉ còn hiện ở dự án cũ đã dùng chúng.
 - **Đường cong** ở trang Hoàn thiện, có histogram phía sau, cho cả ba kênh hoặc từng kênh. Ngân Hà, pano, vệt sao, timelapse có thêm đường riêng cho trời và cho đất. Để thẳng thì ảnh không đổi một bit.
 - **Chấm điểm trung tính:** bấm vào chỗ đáng ra phải xám, app đặt hai thanh Nhiệt độ màu và Cân lục – hồng.
 - **Pano, ô "Cân màu giữa các tấm"** (mặc định tắt): trời đổi sáng trong lúc chụp làm pano loang màu, thấy vệt ghép; tích ô này rồi Dựng ảnh thì hết. Màu chung của cả pano giữ nguyên.

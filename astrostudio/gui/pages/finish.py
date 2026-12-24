@@ -1295,6 +1295,10 @@ class FinishPageMixin(RetouchMixin):
         b.setToolTip(tr('Bỏ cắt: khung trùm hết ảnh'))
         b.clicked.connect(self._crop_whole)
         h.addWidget(b)
+        self.b_crop_fill = QPushButton(tr('Không viền'))
+        self.b_crop_fill.setToolTip(tr('Khung lớn nhất không có góc trống'))
+        self.b_crop_fill.clicked.connect(lambda: self._crop_filled())
+        h.addWidget(self.b_crop_fill)
         b = QPushButton(tr('Huỷ'))
         b.setToolTip('Esc')
         b.clicked.connect(lambda: self.end_crop(False))
@@ -1309,6 +1313,14 @@ class FinishPageMixin(RetouchMixin):
         return box
 
     def start_crop(self):
+        if self.viewer.crop is None and self._framing_shown():
+            self.c_ratio.blockSignals(True)
+            self.c_ratio.setCurrentIndex(0)
+            self.c_ratio.blockSignals(False)
+            if self._start_frame_crop():
+                self._crop_moved()
+                self._crop_mode(True)
+            return
         if (self.rail.current != 5 or getattr(self, '_last_final', None) is None
                 or self.viewer.crop is not None or self.viewer.dust is not None or not self._mine()):
             return
@@ -1325,6 +1337,8 @@ class FinishPageMixin(RetouchMixin):
     def end_crop(self, keep):
         if getattr(self, 'viewer', None) is None or self.viewer.crop is None:
             return
+        if self._wide is not None:
+            return self._end_frame_crop(keep)
         c = self.viewer.crop
         self.viewer.end_crop()
         self._crop_mode(False)
@@ -1342,7 +1356,8 @@ class FinishPageMixin(RetouchMixin):
     def _crop_mode(self, on):
         for w in self._view_tools:
             w.setVisible(not on)
-        self.b_crop.setVisible(not on and self.rail.current == 5)
+        self.b_crop.setVisible(not on and (self.rail.current == 5 or self._framing_shown()))
+        self.b_crop_fill.setVisible(self._wide is not None)
         self.b_dust.setVisible(not on and self.rail.current == 5)
         self.crop_bar.setVisible(on)
         self._show_next()
@@ -1361,6 +1376,8 @@ class FinishPageMixin(RetouchMixin):
         img, c = self.viewer.after, self.viewer.crop
         if img is None or c is None:
             return
+        if self._wide is not None:
+            return self.c_size.setText(self._frame_crop_size(c))
         u = self.viewer.unit or 1.0
         self.c_size.setText(f'{round(c.width() * img.width() / u)} × {round(c.height() * img.height() / u)}')
 

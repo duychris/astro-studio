@@ -259,8 +259,33 @@ def plan(cg, covered, scene, params, native):
         if t > .9:
             cut[i], cut[i + 1] = cut[i] * .9 / t, cut[i + 1] * .9 / t
     v = v.crop(box[0] + int(h * cut[0]), box[1] - int(h * cut[1]), box[2] + int(w * cut[2]), box[3] - int(w * cut[3]))
-    full = v.W * v.H * (s / native) ** 2
-    return v.scaled(native * max(1.0, (full / (p['mp'] * 1e6)) ** .5)), p
+    return sized(v, native, p['mp']), p
+
+
+def sized(v, native, mp):
+    """as large as the picture will be made: no finer than the photos, no more than mp million pixels"""
+    return v.scaled(native * max(1.0, (v.W * v.H * (v.step / native) ** 2 / (mp * 1e6)) ** .5))
+
+
+def wider(cg, covered, scene, params, native, v):
+    """what the crop tool cuts from: everything that was shot and all of v, the picture as params have it now, laid out as v is"""
+    a, _ = plan(cg, covered, scene, {k: x for k, x in params.items() if k not in ('size', 'at', 'left', 'right', 'top', 'bottom')} | {'frame': 'all'}, native)
+    x0, y1 = min(a.x0, v.x0), max(a.y1, v.y1)
+    x1, y0 = max(q.x0 + q.W * q.step for q in (a, v)), min(q.y1 - q.H * q.step for q in (a, v))
+    return View(v.proj, v.az, v.alt, v.turn, x0, y1, a.step, round((x1 - x0) / a.step), round((y1 - y0) / a.step))
+
+
+def place(v, wide):
+    """where v lies on wide: left, top, right, bottom as fractions"""
+    w, h = wide.W * wide.step, wide.H * wide.step
+    x, y = (v.x0 - wide.x0) / w, (wide.y1 - v.y1) / h
+    return tuple(float(min(max(k, 0.), 1.)) for k in (x, y, x + v.W * v.step / w, y + v.H * v.step / h))
+
+
+def piece(wide, l, t, r, b):
+    """the way back from place()"""
+    return View(wide.proj, wide.az, wide.alt, wide.turn, wide.x0 + l * wide.W * wide.step, wide.y1 - t * wide.H * wide.step, wide.step,
+                max(1, round((r - l) * wide.W)), max(1, round((b - t) * wide.H)))
 
 
 def _window(cg, covered, native, p, az, alt):
@@ -272,7 +297,7 @@ def _window(cg, covered, native, p, az, alt):
     v = View(p['proj'], az, alt, _turn(az, p['roll'], p['pitch']), x - w / 2, y + h / 2, s, round(w / s), max(16, round(h / s)))
     if not covers(cg, covered, v.scaled(3 * s)).any():                              # a coarse look is enough for yes or no
         raise RuntimeError('không có phần ảnh nào nằm trong khung đã chọn')
-    return v.scaled(native * max(1.0, (v.W * v.H * (s / native) ** 2 / (p['mp'] * 1e6)) ** .5))
+    return sized(v, native, p['mp'])
 
 
 def covers(cg, covered, v):

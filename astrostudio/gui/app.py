@@ -593,6 +593,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         act(m, tr('So sánh trước / sau'), lambda: self.b_split.toggle(), 'Ctrl+D')
         act(m, tr('Báo cháy / chết đen'), self.b_clip.toggle, 'J')
         act(m, tr('Soi loang màu'), self.b_blotch.toggle, 'L')
+        act(m, tr('Cắt khung ảnh'), self.start_crop, 'C')
         act(m, tr('Thu gọn / mở rộng thanh bước'), self._toggle_rail_compact, 'Ctrl+B')
         act(m, tr('Ẩn/hiện bảng điều khiển'), lambda: self.side.setVisible(not self.side.isVisible()), 'Ctrl+I')
         act(m, tr('Ẩn/hiện nhật ký'), lambda: self.b_log.toggle(), 'Ctrl+L')
@@ -696,6 +697,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         if i != 1:
             self.i_land.leave()
         if i != 2:
+            if self._wide is not None:
+                self.end_crop(False)
             self.q_land.leave()
             self.viewer.set_turn(False)
         if i != 5:
@@ -787,8 +790,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
                             tr('Chạy xong thì sang được bước sau.'))
         # at most one primary button per screen: the page's own active action wins, else Run all, else Next
         done = bool(self.proj) and self.proc is None and all(r[1] == 'done' for r in self.proj.status())
-        w_main = framing and self.w_apply.isEnabled() and self.proc is None
         cropping = self.viewer.crop is not None
+        w_main = framing and self.w_apply.isEnabled() and self.proc is None and not cropping
         dusting = self.viewer.dust is not None
         f_main = fin and self.b_apply.isEnabled() and self.proc is None and not cropping and not dusting
         e_can = bool(self.proj) and self.proc is None and bool(self._export_formats())
