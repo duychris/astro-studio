@@ -29,8 +29,8 @@ Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; l
 - VERIFIED: `gui_dot4_import` (vi, en) 32/32, `round3_synthetic`, `i18n_check`, `gui_pano import` đạt. Bộ thật 50 mm 35 tấm: đoán Pano, bấm Mosaic thì nút sáng ngay; bấm Deep-sky thì 65 giây sau thấy 22 ô trời và tự sang Mosaic.
   Chủ dự án đã tạo và đang chạy một pano 20 mm (72 tấm) trong cửa sổ bản này.
 - Chưa thử: stack trọn một bộ mosaic deep-sky chụp thật (vẫn chưa có bộ nào trên máy), Seestar thật, cài đè lên bản đang dùng, máy Windows sạch.
-- PENDING, AI giúp tô vùng đất: chủ dự án chốt AI là phần tải thêm, người dùng tự tải model (`memory/ai-tai-them.md`). Mới đọc giấy phép, chưa tải và chưa thử model nào ([tach-dat-ai.md](nghien-cuu/tach-dat-ai.md)). Đề nghị SAM 2.1 tiny (Apache-2.0), người dùng chấm vào đất để không trái luật "app không đoán".
-  Tải model về thử phải được chủ dự án đồng ý trước.
+- PENDING, AI giúp tô vùng đất: chủ dự án chốt AI là phần tải thêm, người dùng tự tải model (`memory/ai-tai-them.md`). Đã thử SAM 2.1 tiny (Apache-2.0) ngoài app trên bảy ảnh đêm: mép núi đạt, cây trơ cành không đạt, `cv2.dnn` sẵn trong app chạy được ([tach-dat-ai.md](nghien-cuu/tach-dat-ai.md)). Người dùng chấm vào đất nên không trái luật "app không đoán". Chưa viết code nào trong app.
+  Tải model khác về thử phải được chủ dự án đồng ý trước.
 - **Phần còn dở ở nơi khác, KHÔNG có trong 0.3.7** (soi 2026-12-24, 11:25). Chưa commit: `fix/mau-stack` ở worktree `mau-stack` (18 file: màu bản stack, Gỡ nền; thư mục gốc `feat/timelapse` có 13 file là bản cũ hơn của
   cùng việc này) và `claude/modest-visvesvaraya-67f4cc` (15 file: dự án không mất khi tắt máy đột ngột, nút chạy lại). Đã commit mà chưa gộp: `feat/nut-tu-dong` (f9196ec), `feat/soi-anh-that` (157d569).
   Worktree `mosaic` và `pano-tuy-chon` (không ở nhánh nào, sửa lần cuối 2026-12-22) còn file dở của hai tính năng đã vào app; chưa đối chiếu từng dòng nên đừng xoá.
