@@ -183,19 +183,21 @@ def star_trails(check, tmp):
 
 
 def shown_as_shot(check, _tmp):
-    """new night landscapes keep the colours of the camera: Auto sets light and grain, never colour"""
-    cast, colour = (1.35, 1, .8), ('cool', 'temp', 'tint_gm')
-    v = Bands(cast, own=True, light=.5)
-    q = {}
+    """new night landscapes open with the colours of the camera; Auto may balance them, that is what the button is pressed for"""
+    v, q = Bands((1.35, 1, .8), own=True, light=.5), {}
+
+    def cast(p):
+        r, g, b = np.median(np.asarray(v.render(p)[0], np.float32)[(v.mask > .99) & (v._core['where'] < .05)], 0)
+        return abs(r - b) / ((r + g + b) / 3)
     for g in ('sky', 'land', 'whole'):
         q |= A.group(v, 'mw_layers', g, q, zero('mw_layers', g))
-    grey = A.group(Bands(cast), 'mw_layers', 'whole', {}, zero('mw_layers', 'whole'))
-    check('auto, as shot: the colours stay as the camera took them', not any(q[k] for k in colour) and grey['temp'], f'{q}; an older project: {grey["temp"]}')
-    check('auto, as shot: a dark picture still gets lighter', q['exposure'] + q['sky_ev'] > .3, q)
+    check('auto, as shot: the white balance is set too', cast(q) < .06 < .25 < cast({}), f'{cast({}):.2f} -> {cast(q):.3f}')
+    check('auto, as shot: a dark picture gets lighter', q['exposure'] + q['sky_ev'] > .3, q)
+    check('auto, as shot: pressing twice is pressing once', A.group(v, 'mw_layers', 'whole', q, zero('mw_layers', 'whole')) == {k: q[k] for k in A.GROUPS['mw_layers']['whole']})
     t = Paths()
     t._c.own = True
-    check('auto, as shot: star trails keep their colours too', not any(any(A.group(t, 'trails_finish', g, {}, zero('trails_finish', g)).get(k) for k in
-          ('sky_temp', 'sky_tint', 'temp', 'tint_gm')) for g in ('balance', 'whole')))
+    b = A.group(t, 'trails_finish', 'balance', {}, zero('trails_finish', 'balance'))
+    check('auto, as shot: star trails too', abs(b['sky_temp']) > .05, b)
 
 
 PARTS = {'deep': deep_sky, 'mw': milky_way, 'trails': star_trails, 'as_shot': shown_as_shot}

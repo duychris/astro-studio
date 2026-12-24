@@ -4,12 +4,13 @@ It runs only when the button is pressed, and it only moves sliders: no pixel is 
 What it can measure is technical: how bright the sky, the object and the brightest light are, whether the empty sky is grey, how
 noisy it is. Colour strength, stars, hydrogen, the shape of trails are taste and have no button.
 
-Three rules keep it predictable:
+Two rules keep it predictable:
   * the sliders of the group are measured from their defaults, so pressing twice gives the same as pressing once;
   * the group of the whole picture never works against the sliders of the regions. Somebody who made the sky darker or bluer does
-    not get that undone by it, and what a region has put right already is not put right twice: see _Meter.agreed();
-  * a night landscape that shows the colours as the camera took them keeps them: only light, contrast and grain are set there
-    (the owner, 2026-12-24: the sky is never pulled to grey). See as_shot().
+    not get that undone by it, and what a region has put right already is not put right twice: see _Meter.agreed().
+
+White balance is part of it, night landscapes too. That colours must stay as the camera took them is a rule for everything before
+the finishing page (AGENTS.md 0.1); here somebody pressed a button (the owner, 2026-12-24).
 
 The levels aimed for come from pictures the owner approved or handed in as samples, see LEVELS."""
 import copy
@@ -31,6 +32,7 @@ LEVELS = {
 LEVELS['trails_finish'] = LEVELS['mw_layers']
 QUIET = 1.1 / 255                       # noise of the sky that no longer shows at the size of the preview
 RIDGE = .8                              # hills on the skyline against the sky right over them, at most
+GREENEST = 97                           # per cent of the sky that must not be greener than grey
 GREY = .02                              # a cast smaller than this is not seen: leave the sliders alone
 # what each group may move, in the order of the sliders on the page
 GROUPS = {
@@ -47,11 +49,6 @@ def sky_tint(v):
     """the slider 'Màu nền' of a deep-sky picture -> gains (R, G, B) of the sky. Above 0 cool, below 0 warm"""
     return ([round(1 + 0.04 * v, 4), round(1 - 0.03 * v, 4), round(1 + 0.18 * v, 4)] if v >= 0 else
             [round(1 - 0.08 * v, 4), 1.0, round(1 + 0.14 * v, 4)])
-
-
-def as_shot(prev):
-    """does the picture show the colours just as the camera took them?"""
-    return bool((getattr(prev, 'how', None) or {}).get('unit')) or bool(getattr(getattr(prev, '_c', None), 'own', False))
 
 
 def _small(a, size):
@@ -216,10 +213,14 @@ class _Meter:
         return float(np.percentile(self.shot(real, **new)[on] @ LUM, q))
 
     def cast(self, real=True, **new):
-        """how far the empty sky is from grey: red against blue, green against both"""
-        r, g, b = (float(x) for x in np.median(self.shot(real, **new)[self.probe.sky], 0))
-        s = max((r + g + b) / 3, 1e-4)
-        return (r - b) / s, (g - (r + b) / 2) / s
+        """how far the empty sky is from grey: red against blue in the middle of it, green against both in its greenest part.
+        A sky has gradients: with the middle just grey, the light over the horizon came out green (two panoramas, 2026-12-24)"""
+        x, on = self.shot(real, **new), self.probe.sky
+        r, _, b = (float(c) for c in np.median(x[on], 0))
+        v = cv2.blur(x.astype(np.float32), (9, 9))[cv2.erode(on.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0]
+        v = v if len(v) > 200 else x[on]                             # the grain is not colour, and no light from beside the sky
+        s = np.maximum(v.mean(1), 1e-4)
+        return (r - b) / max(float(np.median(s)), 1e-4), float(np.percentile((v[:, 1] - (v[:, 0] + v[:, 2]) / 2) / s, GREENEST))
 
     def agreed(self, find):
         """find(real) -> where a slider belongs, in the picture as it is and with the regions at rest. The smaller move when both
@@ -276,7 +277,7 @@ def _grey(m, warm, green, out, sign=1, span=.8):
         out[k] = m.p[k] = round(float(x), 2) + 0.0
     for _ in range(2):
         if green:
-            put(green, m.agreed(lambda real: _solve(lambda v: -m.cast(real, **{green: v})[1], 0.0, -.6, .6, .003)))
+            put(green, m.agreed(lambda real: _solve(lambda v: -m.cast(real, **{green: v})[1], 0.0, -.9, .9, .003)))
         put(warm, sign * m.agreed(lambda real: _solve(lambda v: m.cast(real, **{warm: sign * v})[0], 0.0, -span, span, .003)))
 
 
@@ -323,13 +324,12 @@ def group(prev, stage, name, params, defaults, keys=None, cut=None):
     m = _Meter(kind(prev, params, cut), {**params, **out}, kind.REGION if name in ('light', 'colour', 'whole') else {})
     if name in ('light', 'whole'):
         _light(m, keys, lv, out)
-    own = as_shot(prev)
-    if name in ('colour', 'whole') and not own:
+    if name in ('colour', 'whole'):
         _grey(m, 'temp', 'tint_gm', out)
-    if name == 'balance' and not own:
+    if name == 'balance':
         _grey(m, 'sky_temp', 'sky_tint', out)
     if name == 'sky':
-        _sky(m, stage, [k for k in keys if k != 'cool'] if own else keys, lv, out)
+        _sky(m, stage, keys, lv, out)
     if name == 'land' and m.seen('land'):
         _land(m, keys, lv, out)
     return out

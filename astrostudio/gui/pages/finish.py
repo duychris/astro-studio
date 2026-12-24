@@ -542,9 +542,6 @@ class FinishPageMixin(RetouchMixin):
             self._finish_note(tr('Ảnh xem trước chưa mở xong. Chờ một chút rồi bấm lại.'))
             return
         group = AUTO[stage][gname]
-        if group == 'balance' and autotune.as_shot(t.prev):
-            self._finish_note(tr('Ảnh này giữ đúng màu máy chụp, Tự động không đụng vào màu.'))
-            return
         if self._land():
             params, rest, rows = dict(self.ui_vals), LAND[stage][1], self.land[stage].rows
         else:

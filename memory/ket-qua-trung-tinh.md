@@ -13,11 +13,12 @@ shadow luôn", "không cộng hưởng highlight shadow khi stack". Áp cho cả
 [[gu-anh-cua-chu-du-an]] cho dự án mới.
 
 **Luật cấm (chủ dự án, 2026-12-23, cao hơn mọi dòng khác trong kho nhớ nói về màu và sáng; áp cho dự án mới, ảnh Orion và M31 đã duyệt giữ nguyên):**
+- **Phạm vi (chủ dự án, 2026-12-24):** "Cấm đổi màu chỉ ở bước pre-processing thôi", "Tự động thì nó đc cân cả wb chứ". Luật dưới đây áp từ lúc mở ảnh tới hết khử nhiễu, làm nét. Trang Hoàn thiện và nút Tự động được đổi màu, vì người dùng bấm.
 - **Cấm đổi màu.** "Giữ nguyên màu của sensor/profile hãng. Cấm can thiệp." RAW: cân trắng máy ghi lúc chụp và ma trận màu của hãng, hết. TIF/JPG: màu trong file là màu cuối.
   Không cân theo sao, không kéo nền về xám, không đổi màu đèn, sương, sao. Gỡ tối góc phải nhân ba kênh cùng một hệ số.
 - **Cấm làm tối tiền cảnh và vùng tối.** "CẤM TÔ ĐẬM TIỀN CẢNH, vì nó đen sì mất chi tiết." Đất sáng đúng bằng bản stack; không trừ mức đen, không ngoại lệ (thanh "Vùng đen" để người dùng tự kéo).
   Stack là để vùng tối có thêm chi tiết mà kéo sáng; trừ đi là vứt chi tiết đó.
-- **Cấm đoán vùng đất.** Ô "Giữ tiền cảnh": tích thì người dùng phải tô vùng đất; không tích thì cả ảnh ghép theo sao, không tách, không dán gì.
+- **Vùng đất (đổi 2026-12-24):** ô "Giữ tiền cảnh": tích là "AI tự bôi phần trời và đảo ngược mặt nạ [...] user có thể modify bằng cọ"; chưa tải model thì người dùng tô; không tích thì cả ảnh ghép theo sao, không tách, không dán gì.
 - **Bắt buộc có: gỡ tối góc, khử nhiễu, làm nét**, và "nguyên tắc là nó KHÔNG ẢNH HƯỞNG TỚI ÁNH SÁNG MÀU SẮC". Đừng hiểu máy móc "cấm can thiệp" thành tắt ba bước này.
 - **Bỏ hẳn cân trắng theo sao ở ảnh phong cảnh.** Chủ dự án (2026-12-24): bước này làm ảnh "thiên về dark green nhiều, không còn neutral như gốc"; làm lại thành ô bật tắt đo đúng thì
   "có vẻ vô dụng", "Bỏ luôn". Đừng đề xuất lại. (Lý do ngả lục: sao nhỏ sau giải màu dư đỏ và lam, trừ theo nó là cả ảnh ngả lục.) Danh mục Gaia vẫn giữ: dùng để định vị ảnh.
