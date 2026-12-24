@@ -12,6 +12,9 @@ Tách từ `feat/ai-cham-dat` (44923af). CHƯA gộp `main`, chưa push, chưa c
 - Số đo, hai pano thật, mức thường gặp / 5 % lệch nhất: 35 tấm sáng 2,0 / 11,6 % còn 1,0 / 3,1 %, đỏ–lục 1,9 / 5,5 còn 0,6 / 2,0; 72 tấm sáng 2,3 / 10,7 còn 1,0 / 4,3, lam–lục 2,0 / 7,4 còn 0,7 / 2,4. Màu chung cả pano lệch dưới 0,4 %.
 - Ảnh cỡ đầy đủ khớp bản xem trước khi có đường cong: lệch trung bình 0,002 đến 0,004 (Ngân Hà, Deep-sky, vệt sao).
 - Bản xem nhanh ở trang Kiểm tra khung KHÔNG thể hiện ô Cân màu, phải Dựng ảnh mới thấy (tooltip có ghi). Dựng lâu thêm khoảng 20 giây với 35 tấm.
+- VERIFIED: gate đủ 441 PASS; `gui_curve`, `gui_turn`, `gui_auto`, `gui_finish`, `gui_layers`, `gui_round3`, `gui_timelapse`, `gui_trails`, `gui_pano framing` đạt.
+- PENDING: `gui_regions` trên bản chép Ngan_Ha_D4 báo `bg_sat: nothing changed`. Dự án đó lưu sẵn các màu của nền ở -1 (tím -0,5) nên có lẽ không còn màu để bớt; nhánh này không sửa phần `bg_sat`. Chưa chạy lại với các thanh đó về 0. `gui_drag` chưa chạy (phải chạy một mình vì đo thời gian).
+- `gui_turn` bản tiếng Anh có một lần trượt mục tốc độ kéo (166 ms) khi máy chạy nhiều bài cùng lúc; chạy lại thì đạt.
 - Nhánh khác đang sửa `mwlayers.py`, `run_gate.py` (worktree `stack-tif`): phần sửa ở đây ngắn, gộp thì giữ cả hai.
 - Có thể làm tiếp nếu chủ dự án muốn: tô Giữ / Bỏ trên từng tấm pano (xoá máy bay, đèn xe). Bộ ảnh Hα / OIII chụp riêng: chỉ khi có nhu cầu.
 
