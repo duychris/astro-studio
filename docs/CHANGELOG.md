@@ -5,6 +5,11 @@
 - Trang Định vị & cân màu ghi đúng là ảnh Ngân Hà từ RAW đã cân màu theo sao (trước đó ghi "giữ đúng như máy chụp"). Hai dòng nhật ký stack có bản tiếng Anh.
 - Đổi dự án Ngân Hà cũ làm từ TIF, JPG sang cách mới thì không còn thử đo sao trong file RAW không có; màu vốn vẫn giữ nguyên.
 
+## 2026-12-25 (Claude, làm nổi dải mà không nhạt màu, chưa phát hành)
+
+- **Thanh "Làm nổi Dải Ngân Hà"** giờ nâng ánh sáng của riêng dải. Trước đây nó nâng luôn lớp trời xám nằm trước dải, nên dải sáng lên mà trông bạc. Độ sáng khi kéo vẫn như cũ, chỉ màu của dải đậm lên;
+  trời, đất và khe bụi giữ nguyên. Chỉ áp cho dự án tạo mới.
+
 ## 2026-12-24 (Claude, cân màu trời theo sao, đất cân riêng, chưa phát hành)
 
 - **Ảnh Ngân Hà từ RAW được cân màu**: bầu trời cân theo màu của sao trong ảnh, hết ngả lục lam; phần đất cân riêng, sương và núi hết ám lục mà cây vẫn xanh, đèn vẫn ấm. Độ sáng không đổi.

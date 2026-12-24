@@ -36,3 +36,4 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Ngừng dài là set khác](ngung-dai-la-set-khac.md) — không ghép qua chỗ ngừng dài; kiểm từng tấm dark
 - [AI là phần tải thêm](ai-tai-them.md) — người dùng tự tải model; tích "Giữ tiền cảnh" là AI tìm trời, phần còn lại thành đất, sửa bằng cọ
 - [Mask Ngân Hà](mask-ngan-ha.md) — viền tan thật rộng, giáp đất sát mép; AI không khoanh được dải
+- [Dải nhạt màu khi làm nổi](dai-nhat-mau-khi-lam-noi.md) — thanh từng nhân sáng cả lớp trời xám trước dải; nay ánh sáng thêm vào mang màu của dải (`own_band`, dự án mới)

@@ -15,6 +15,15 @@ Chủ dự án: "Phát hành 0.3.9", rồi "Dừng chưa build 0.3.9 vội - có
   (`--tieng`: chỉ làm phần tiếng; thêm số giây: chỉ xuất khung).
 - Thành phẩm: `dist/promo-0.3.8/astro-studio-doc.mp4`, `-ngang.mp4`, 49,5 giây, kèm `.srt`, `caption.txt`. Chủ dự án đã nghe và chốt bản này ("Nghe được rồi", 2026-12-25). CHƯA đăng, chỉ đăng khi chủ dự án bảo; bản trước nằm ở `ban-cu/`. Màu D600 trong video cần bước cân màu của 0.3.9, nên phát hành rồi hãy đăng.
 
+## Làm nổi dải mà không nhạt màu (Claude, 2026-12-25, nhánh `fix/mau-dai`, worktree `mau-dai`, tách từ e1585d3)
+
+Chủ dự án: "Bước làm nổi dải ngân hà khiến màu nhạt đi nhiều - vì sao?", rồi "Sửa màu dải trước, xong mới đưa stack vào; hai nhánh riêng".
+
+- `mwlayers._maps`, `_raised_colour`: bật bằng `own_band`, template Ngân Hà mới ghi vào `mw_split`, `how_shown` đọc từ `sky.json`. Dự án cũ không có khoá nên không đổi, không tăng `version`. Pano chưa có khoá này.
+- Đo trên hai dự án thật (thanh kéo hết): bão hoà lõi D600 14 thành 23 %, D4 14 thành 21 %; độ sáng, trời, đất, khe bụi không đổi. Lý do và số: [memory/dai-nhat-mau-khi-lam-noi.md](../memory/dai-nhat-mau-khi-lam-noi.md).
+- VERIFIED: `run_parallel.py` 448 PASS, M31 và Orion lệch 0; ảnh D600, D4 trước và sau đã xem. Bốn mục mới trong `milky way region`, một mục `as shot` ở `run_gate.py`. `i18n_check.py` còn đỏ hai câu có từ trước (đất tự gộp, nhiễu máy cắt ở 0), đã dịch ở nhánh `feat/stack-rieng`.
+- PENDING: chủ dự án chưa xem trong cửa sổ app. Chưa gộp: `feat/pano-curve`, `fix/mau-stack` cũng sửa `mwlayers.py`. Bộ stack của app nằm ở nhánh `feat/stack-rieng`, không phụ thuộc nhánh này.
+
 ## Cân màu trời theo sao, đất cân riêng (Claude, 2026-12-24 tối, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
 Chủ dự án: "Vậy trả lại bước cân bằng màu. Trời cân màu theo sao, đất thì cân riêng"; "D600 và A7 là máy mod". Quyết định này thay lệnh bỏ cân trắng theo sao cùng ngày, chỉ cho ảnh Ngân Hà từ RAW.
