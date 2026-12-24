@@ -7,7 +7,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Làm gì cũng mở cho xem](lam-gi-cung-mo-cho-xem.md) — không chạy ẩn; tiến trình ở Terminal, ảnh và app mở ra màn hình
 - [Gu ảnh của chủ dự án](gu-anh-cua-chu-du-an.md) — DSO chỉ còn nền tối mịn (mẫu 2026-12-19; bỏ chọn kiểu 2026-12-22); ít sao nhỏ, SPCC; Milky Way màu thật, sáng, mép mượt (mẫu 2026-12-21)
 - [Máy ảnh trước](camera-first.md) — Dwarf/Seestar chỉ là tuỳ chọn
-- [File trên máy trước](local-files-first.md) — không tối ưu cho NAS, không dùng ổ Z:
+- [File trên máy trước](local-files-first.md) — ảnh để thử nằm ở `C:\Users\admin\Downloads`, quét ở đó; không tối ưu cho NAS, không dùng ổ Z:
 - [Bộ cài kèm công cụ, gửi bản mới](phat-hanh-bo-cai.md) — đích phát hành; app tự cập nhật, phát hành chỉ bằng `setup/release.py`, giữ khoá ký
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
 - [Gate và cache](gate-va-cache.md) — ảnh đã duyệt không đổi, khi nào tăng version
