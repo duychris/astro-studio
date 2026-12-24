@@ -8,6 +8,8 @@ stands above a frame's own background goes into the trails. Both are kept as lay
   finish    the layers and the sliders -> picture ('trails_finish')
 
 The pipeline stages are in stages_trails.py."""
+import copy
+
 import cv2
 import numpy as np
 
@@ -295,6 +297,16 @@ class Layers:
         self.ground = np.array(ground, np.float32)                  # white balance of the land beside that of the sky
         self.frames, self.turn, self._swirled = max(frames, 2), np.radians(degrees), (0.0, None)
         self.mean, self.trail, self.light, self.when, self.sky = np.maximum(linear - trail, 0), trail, light, when, sky
+
+    def smaller(self, f):
+        """the same layers at 1/f of the size"""
+        h, w = self.sky.shape
+        small = lambda a: cv2.resize(a, (max(1, round(w / f)), max(1, round(h / f))), interpolation=cv2.INTER_AREA)  # noqa: E731
+        c, lum = copy.copy(self), _lum(self.trail) + 1e-7
+        c.when = small(self.when * lum) / small(lum)
+        c.mean, c.trail, c.light, c.sky = (small(a) for a in (self.mean, self.trail, self.light, self.sky))
+        c._swirled = (0.0, None)
+        return c
 
     def swirled(self, v):
         """-> trail and when as if the lens had been zoomed during the series; the last one is kept, it takes a while"""

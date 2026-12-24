@@ -120,7 +120,8 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `components.py` | Tách ảnh không sao thành Ha (phần đỏ dư so với màu sao), RGB (phần còn lại của đối tượng) và nền, cho các thanh "Ha và RGB". Mọi thanh = 0 thì không chạy |
 | `stackfile.py` | Xuất ảnh vừa ghép (stack, pano) ra `output/` trước các bước chỉnh; không phải một bước nên không đổi khoá cache |
 | `presets.py` | Giá trị đã duyệt (`nebula`, `galaxy`), `clean` là mặc định (`DEFAULT`) và mẫu chuỗi bước |
-| `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu |
+| `preview.py` | Xem trước ảnh nhỏ cho thanh trượt, lưu đệm nửa đầu. Lớp `Live`: đang kéo thì vẽ bản nháp 1/2 đến 1/4 cỡ (tự chọn theo sức máy), dừng tay hoặc nhả ra thì vẽ bản nét. Loại xem trước mới phải có `render`, `slow`, `smaller` |
+| `strips.py` | Chia ảnh thành dải cho nhiều nhân CPU, kết quả giống từng bit; chỉ dùng cho hàm tính từng điểm ảnh (không làm nhoè, không đo trung bình cả ảnh) |
 | `cleanup.py` | Dọn tệp trung gian: bước đã dọn (`cleaned` trong `project.json`) chỉ tính là xong khi bước ngay sau còn xong, xem `Project.valid` |
 | `siril.py` | Chạy siril-cli bằng tệp cấu hình riêng (`-i siril.ini`) |
 | `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là Siril dừng theo |

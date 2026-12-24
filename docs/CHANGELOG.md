@@ -1,6 +1,8 @@
 # Changelog
 
-## Chưa phát hành (nhánh `feat/ai-cham-dat`)
+## 0.3.8 (chưa dựng bộ cài, chưa phát hành)
+
+Hai mục ngay bên dưới: AI tô đất, nút Tự động, mask Ngân Hà mềm; kéo thanh là ảnh đổi theo.
 
 ## 2026-12-24 (Claude, AI tô đất, nút Tự động, mask Ngân Hà mềm)
 
@@ -9,6 +11,14 @@
 - **Nút Tự động** cạnh tên mỗi nhóm thanh trượt ở trang Hoàn thiện: đo ảnh rồi đặt sáng tối, cân trắng, nền, nhiễu. Chỉ chạy khi bấm, Ctrl+Z trở lại được.
   Ảnh Ngân Hà, pano, vệt sao giờ cũng được cân trắng khi bấm, và không để nền ngả lục ở chân trời.
 - **Mask Ngân Hà** vẽ theo ánh sáng thật của dải, mép tan dần rộng hơn nhiều so với trước; chỗ giáp đất vẫn sát mép. Dự án đang có sẽ báo "cần chạy lại" ở trang Hoàn thiện, chạy vài giây.
+
+## 2026-12-24 (Claude, kéo thanh là ảnh đổi theo, nhánh `feat/keo-truc-tiep`)
+
+- Trang Hoàn thiện: đang kéo thanh thì ảnh đổi theo tay, không phải nhả ra mới thấy. Lúc kéo ảnh hơi mềm, dừng tay hoặc nhả ra là nét lại. Áp cho Ngân Hà, pano, Deep-sky, vệt sao, timelapse
+  (cả lúc kéo thanh thời gian).
+- Trang Kiểm tra khung của pano: kéo Nghiêng, Xoay, Cắt cũng thấy ngay.
+- Deep-sky: sau khi thả một thanh nặng (Độ sáng tinh vân…), bản nét ra nhanh hơn 2 đến 3 lần.
+- Ảnh xuất ra không đổi.
 
 ## 0.3.7, 2026-12-24
 

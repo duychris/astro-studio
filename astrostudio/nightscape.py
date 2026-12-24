@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 from .presets import COOL_SKY
+from .strips import strips
 
 PEDESTAL = 0.002            # added by stages_pano so that noise around black is kept
 
@@ -221,6 +222,10 @@ def develop(core, params):
 
 def grade(y, p):
     """Sliders for the whole picture, on a developed one."""
+    return strips(lambda y: _grade(y, p), y)
+
+
+def _grade(y, p):
     if p['temp'] or p['tint_gm']:
         y = y * np.array([1 + 0.25 * p['temp'] + 0.08 * p['tint_gm'], 1 - 0.16 * p['tint_gm'],
                           1 - 0.25 * p['temp'] + 0.08 * p['tint_gm']], np.float32)

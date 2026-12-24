@@ -1,11 +1,15 @@
 {
- "version": "0.3.7",
+ "version": "0.3.8",
  "vi": [
-  "Trang Nhập ảnh: Pano và Mosaic chung một mục, bên trong chọn Pano Ngân Hà hoặc Mosaic deep-sky.",
-  "Bộ Deep-sky chụp nhiều ô trời thì app tự chuyển sang Mosaic. Chọn Mosaic bằng tay thì tạo dự án được ngay."
+  "Trang Hoàn thiện: kéo thanh trượt là ảnh đổi theo ngay, không phải nhả tay mới thấy.",
+  "Nút Tự động cạnh tên mỗi nhóm thanh trượt: app đo ảnh rồi đặt sáng tối, cân trắng, nền trời. Ctrl+Z để trở lại.",
+  "Giữ tiền cảnh: tích ô là AI tô sẵn vùng đất, bạn sửa lại bằng cọ. Cần tải model một lần (117 MB); ảnh không rời máy bạn.",
+  "Vùng Ngân Hà tan dần vào nền trời, hết viền cứng và quầng đỏ. Dự án cũ sẽ mời chạy lại bước này, mất vài giây."
  ],
  "en": [
-  "Import page: panoramas and mosaics now share one goal. Inside it, choose Milky Way panorama or Deep-sky mosaic.",
-  "A Deep-sky set that covers several fields switches to a mosaic by itself. Choose the mosaic by hand and the project can be created at once."
+  "Finish page: the picture follows a slider while you drag it, not only once you let go.",
+  "Auto button beside the name of each group of sliders: the app measures the picture, then sets light, white balance and sky. Ctrl+Z takes it back.",
+  "Keep the foreground: tick the box and AI paints the land for you to correct with the brush. It needs one model download (117 MB); your pictures stay on your computer.",
+  "The Milky Way area now fades into the sky, with no hard edge or red halo. Older projects ask to run this step again; it takes a few seconds."
  ]
 }

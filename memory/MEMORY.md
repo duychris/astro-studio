@@ -9,6 +9,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Máy ảnh trước](camera-first.md) — Dwarf/Seestar chỉ là tuỳ chọn
 - [File trên máy trước](local-files-first.md) — ảnh để thử nằm ở `C:\Users\admin\Downloads`, quét ở đó; không tối ưu cho NAS, không dùng ổ Z:
 - [Bộ cài kèm công cụ, gửi bản mới](phat-hanh-bo-cai.md) — đích phát hành; app tự cập nhật, phát hành chỉ bằng `setup/release.py`, giữ khoá ký
+- [Bản 0.3.8: dựng và phát hành](ban-0-3-8-dung-va-phat-hanh.md) — đã gộp, đã kiểm, chưa dựng; làm ở worktree `stack-tif`, nhánh `feat/ai-cham-dat`
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
 - [Gate và cache](gate-va-cache.md) — ảnh đã duyệt không đổi, khi nào tăng version
 - [Bẫy Siril](bay-siril-va-ai.md) — tiến trình, 16-bit, đường dẫn dài, tiến trình con

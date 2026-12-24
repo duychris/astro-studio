@@ -2,9 +2,28 @@
 
 Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## VIỆC TIẾP: dựng và phát hành 0.3.8 (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
+
+Chủ dự án: "Gộp và dựng 0.3.8", rồi đổi: "Chạy kiểm, lưu memory rồi dừng. Phiên sau sẽ build và publish". Đã gộp, đã kiểm. **CHƯA dựng, CHƯA phát hành, số bản trong code còn là 0.3.7.**
+Lời đó cho dựng và phát hành 0.3.8; CHƯA cho gộp `main` hay push GitHub.
+
+0.3.8 gồm hai mục ngay bên dưới: AI tô đất, nút Tự động, mask Ngân Hà mềm; và kéo thanh là ảnh đổi theo.
+
+Các bước, theo `setup/README.md`:
+1. `__version__ = '0.3.8'` trong `astrostudio/__init__.py`, commit. `setup/release_notes.json` đã viết cho 0.3.8 (vi, en). Bỏ chữ "(chưa dựng…)" ở mục 0.3.8 trong CHANGELOG, thêm ngày.
+2. `build_portable.py`, `gate/portable.py`, `build_installer.py`. **Kiểm thêm lần này:** Python trong bản dựng phải chạy được model AI (`cv2.dnn`). Chép `gate/gui_models.py` vào `<thư mục trống>/gate/` rồi chạy bằng
+   `dist/SkyRadar Astro Studio/python/python.exe` kèm zip model (`%LOCALAPPDATA%\AstroStudio\models`) và một ảnh có đất: để ở chỗ khác thì nó mới dùng code của bản dựng.
+3. `gate/update_installer.py`, cài thử với `AppId` khác vào thư mục tạm như bản 0.3.7.
+4. `release.py prepare`, xem lại, commit, `release.py publish`, rồi kiểm trên trang thật như bản 0.3.7.
+
+Kiểm sau khi gộp, đều đạt: `run_parallel.py` 394/394, M31 và Orion lệch 0. `gui_timelapse vi`, `gui_round3`, `gui_land vi`, `gui_models vi`, `i18n_check`, `autotune_synthetic`; `gui_auto` trên pano 20 mm (vi) và 50 mm (en);
+`gui_regions` pano 20 mm; `gui_drag` pano 20 mm trong cửa sổ thật: 11–15 hình/giây, chờ lâu nhất 224 ms. `gui_layers` Deep-sky 30/30 (cần đặt `PYTHONPATH` là thư mục code, bỏ `-s`).
+`gui_regions.py` đã sửa: trước đó nó báo lỗi oan với dự án chủ dự án đã chỉnh.
+Chưa thử: chủ dự án chưa dùng bản gộp này; kéo thanh Deep-sky trong cửa sổ thật; `gui_look.py`; hai mục "Chưa thử" ở dưới.
+
 ## AI tô đất, nút Tự động, mask Ngân Hà mềm (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
-**CHƯA dựng bộ cài, CHƯA phát hành** (lời chủ dự án). Tách từ `feat/ban-0.3.7`, đã gộp `feat/nut-tu-dong`. Chưa gộp `main`, chưa push.
+Nằm trong bộ cài 0.3.8, xem mục trên cùng. Tách từ `feat/ban-0.3.7`, đã gộp `feat/nut-tu-dong`. Chưa gộp `main`, chưa push.
 
 - **AI tô đất.** Đi qua ba kiểu trong một ngày: chấm từng ngọn núi, rồi "Tô TRỜI sẽ dễ hơn tô ĐẤT chứ?", rồi chủ dự án chốt: tích ô là AI tự tìm trời và đảo mặt nạ, sửa bằng cọ. Luật 5 ở `AGENTS.md` đã đổi theo.
   Kiểu Chấm đã gỡ. Model và số đo: [tach-dat-ai.md](nghien-cuu/tach-dat-ai.md).
@@ -12,11 +31,21 @@ Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; l
 - **Mask Ngân Hà.** `mwlayers._feather`; `where` là mask cứng để đo, `band` là mask mềm cho thanh trượt. `mw_layers` lên `version=2`. Khi gộp `fix/mau-stack` thì `mwlayers.py` và `run_gate.py` sẽ đụng: giữ `_feather` và `where`.
 - VERIFIED: `run_parallel.py` 393/393, M31 và Orion lệch 0 (chạy ở 6b51028; sau đó không đụng bước xử lý nào). `gui_models` (vi, en) 28, `gui_land` (vi, en) 24, `autotune_synthetic` 34, `gui_auto` trên hai pano thật, `i18n_check` đạt.
   Cửa sổ thật: 6 NEF D600, tải model bằng nút trong app 15 giây, tô xong sau 5,7 giây. Pano 20 mm: Tự động ra Nhiệt độ màu −40, Cân lục – hồng −62; chủ dự án tự chỉnh trước đó là −47 và −60.
-- PENDING, gộp `feat/ban-0.3.7` (9cc0f75, "kéo thanh là ảnh đổi theo") vào nhánh này: CHƯA làm, chờ chủ dự án nói trong phiên này. Đã thử `git merge-tree`: xung đột ở `gui/common.py`, CHANGELOG, HANDOFF.
-  `PreviewThread._job` là hai thứ khác nhau: bên kia là hình cần vẽ (params, view, live), bên này là nhóm thanh cần đo cho nút Tự động. Đổi tên một bên, giữ `live`, `_want` và `_params` (`gate/gui_timelapse.py` đọc).
-  Bên kia bỏ `preview.quick`, thay bằng lớp `Live`; `common.py` bên này còn gọi `prev.quick`. `_measure_ref` chạy luồng riêng nên có thể trùng lúc với `measure`.
-  Gộp xong chạy: `run_parallel.py`, `gui_timelapse`, `gui_round3`, `gui_layers`, `gui_regions`, `gui_drag`, `gui_auto`, `autotune_synthetic`, `gui_models`, `gui_land`.
+- Đã gộp `feat/ban-0.3.7` (9cc0f75, "kéo thanh là ảnh đổi theo") vào nhánh này. `PreviewThread`: `_job` = hình cần vẽ (params, view, live), `_tune` = nhóm thanh cần đo cho nút Tự động, `_want` = còn nợ một hình.
 - Chưa thử: máy yếu (lúc tìm trời cần khoảng 2,4 GB RAM trong vài giây, xong thì trả lại), stack trọn một bộ với vùng đất do AI tô, ảnh có trời chỉ lọt qua vòm đá hay tán lá.
+
+## Kéo thanh là ảnh đổi theo (Claude, 2026-12-24, nhánh `feat/keo-truc-tiep`, tách từ be372c2)
+
+- Chủ dự án: "Khi kéo slider - ảnh chưa đc thay đổi ngay mà phải nhả tay mới thấy", rồi "Không cần quá nhạy đâu", "tao nhìn có thay đổi là ok rồi. Commit gộp đi". Đừng ép tốc độ thêm.
+- Nguyên nhân: mỗi hình 1600 px mất 260–690 ms vì numpy chạy một nhân; trang Kiểm tra khung thì hẹn giờ bị khởi động lại sau mỗi lần chuột nhích nên không vẽ hình nào.
+- Sửa: `preview.Live` (bản nháp lúc kéo), `strips.py` (chia nhân cho `mwlayers.srgb`, `nightscape.grade`), `PreviewThread` nhận `live`, nhả tay thì xin bản nét ngay.
+  `mwlayers._maps` và `develop` cố ý không đụng: `fix/mau-stack` đang sửa dở hai hàm đó. `_smaller` đã thu nhỏ được cả bộ map nằm trong tuple (`model` của nhánh ấy).
+- Đo bằng `gate/gui_drag.py` (cửa sổ thật, pano 20 mm): từ 1,3–2,3 lên khoảng 12–19 hình/giây, chờ lâu nhất từ 1.249 ms xuống dưới 320 ms. Timelapse 9–15 hình/giây (đo trước khi sửa mục Deep-sky).
+- Còn chậm, chủ dự án chấp nhận: Deep-sky thanh Độ sáng tinh vân và Ha 2–4 hình/giây; thả ra rồi nắm ngay thanh khác thì khựng 1–2 giây. Vệt sao thanh Xoáy khoảng 1 hình/giây.
+- Một lần kéo Độ nổi chi tiết ở pano không ra hình nào suốt 3 giây; kéo lại 45 lần không gặp nữa, CHƯA rõ nguyên nhân. `gui_drag.py --debug` in ra chỗ các luồng đang đứng nếu gặp lại.
+- VERIFIED: `run_parallel.py` 350/350, M31 và Orion lệch 0; `gui_timelapse vi`, `gui_round3`, `gui_layers` (Deep-sky), `gui_regions` (pano 20 mm), `i18n_check` đạt; đã xem ảnh chụp trang Hoàn thiện (nền tối, app không có nền sáng). `srgb`, `grade` giống từng bit bản cũ.
+- Trang Kiểm tra khung kéo trong cửa sổ thật: 2,3–5,7 hình/giây, chờ lâu nhất 662 ms, đo lúc máy đang chạy việc khác hết nhân. Trước đây không hình nào. Dưới ngưỡng 8 hình/giây của `gui_drag.py` nên bài đó báo FAIL.
+- CHƯA kiểm: `gui_look.py`; kéo lại Deep-sky trong cửa sổ sau lần sửa cuối (nhớ sao lớn); chủ dự án chưa dùng trên bản cài, vì chưa dựng bộ cài mới.
 
 ## Bản 0.3.7: Pano và Mosaic chung một mục (Claude, 2026-12-24, nhánh `feat/ban-0.3.7`, worktree `stack-tif`)
 

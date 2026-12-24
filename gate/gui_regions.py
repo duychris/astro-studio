@@ -77,6 +77,7 @@ try:
     pump(90, lambda: w.v_caption.text().startswith('Xem trước'))
     print(w.v_caption.text(), '| Ha:', w.preview.prev.has_ha)
     q = w.land['mw_layers']
+    start = w._finish_params()                               # the owner may have edited this project already
     plain, _ = drawn(w._request_preview)
     shot('0_Ảnh')
     for i, (name, view) in enumerate(A.REGION_VIEWS):
@@ -117,7 +118,7 @@ try:
             shot(f'{i}_{name}')
             drawn(q.solo.click)
     pump(1)
-    if w._finish_params() != {}:
+    if w._finish_params() != start:
         fails.append(f'after undo: {w._finish_params()}')
     q.view.button(1).click()
     drawn(lambda: q.rows['mw'].set_value(.8, emit=True))
