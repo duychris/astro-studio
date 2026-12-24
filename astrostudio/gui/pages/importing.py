@@ -119,7 +119,7 @@ class ImportPageMixin:
         self.i_pano_help = label('', 'caption', wrap=True)
         self.i_pano_help.hide()
         v.addWidget(self.i_pano_help)
-        self.i_land = LandBrush(self.viewer)
+        self.i_land = LandBrush(self.viewer, self.models)
         self.i_land.changed.connect(self._land_import_changed)
         self.i_land.hide()
         v.addWidget(self.i_land)

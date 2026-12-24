@@ -18,6 +18,7 @@ from .common import (ICON, LOGO, PKG_ROOT, SLOGAN, STAGE_NAMES, STAGE_WEIGHT, ST
                      _set_main, _set_prop, _short, _size, _solve_state, label, load_qimage, page, recent_projects,
                      remember_project, seg, settings, steady, with_banner)
 from .data import StarData
+from .models import Models
 from .update import Updates, wanted
 from .i18n import tr
 from .pages.colour import ColourPageMixin
@@ -69,6 +70,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self._run_total = 0
         self.stars = StarData(self)          # the star catalogue: missing, on its way, or here
         self.stars.arrived.connect(self._stars_arrived)
+        self.models = Models(self)           # AI models the user may fetch, and the thread they run on
         self.updates = Updates(self)         # a newer version of the app; main() asks, not the window: gates open windows too
         self.updates.told.connect(self._update_told)
         self._build()
@@ -597,6 +599,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         act(m, tr('Lưu và xuất'), self.apply_finish, 'Ctrl+R')
         m = mb.addMenu(tr('Trợ &giúp'))
         act(m, tr('Kiểm tra công cụ (Siril, danh mục sao…)'), self.check_tools)
+        act(m, tr('Model AI tải thêm…'), self.models.show)
         m.addSeparator()
         act(m, tr('Kiểm tra bản mới…'), self.check_update)
         a = act(m, tr('Tự kiểm tra bản mới khi mở app'), lambda on: settings().setValue('auto_update', on))
@@ -612,7 +615,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         i18n.save(lang)
         if lang == i18n.LANG:
             return
-        if self.proc or self.stars.job or getattr(self, '_stack_busy', False):         # never cut a run or a download short
+        if self.proc or self.stars.job or self.models.coming or getattr(self, '_stack_busy', False):         # never cut a run or a download short
             return self.say(tr('Đã lưu. Ngôn ngữ mới dùng từ lần mở app sau.', lang))
         m = QMessageBox(self)                    # in the language just chosen
         m.setWindowTitle(APP_NAME)
@@ -641,7 +644,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
 
     def install_update(self):
         """Close the app and let setup take over; main() starts it once this window is gone."""
-        if self.proc or self.stars.job or getattr(self, '_stack_busy', False):         # never cut a run or a download short
+        if self.proc or self.stars.job or self.models.coming or getattr(self, '_stack_busy', False):         # never cut a run or a download short
             return self.say(tr('App đang chạy dở việc khác. Xong rồi bấm lại để cài bản mới.'))
         cmd = self.updates.setup(self.proj.root if self.proj else None)
         if cmd and self.close():
@@ -1051,9 +1054,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, RunPageMix
         self._release_pano_align()
         for d in (self.stars, self.updates):
             d.stop()
+        self.models.close()
         for d in (self.stars, self.updates):    # at most 30 s, the network call; what was fetched stays
             if d.job:
                 d.job.wait()
+        self.models.wait()
         self._closing = True
         self._wait_workers()
         super().closeEvent(e)

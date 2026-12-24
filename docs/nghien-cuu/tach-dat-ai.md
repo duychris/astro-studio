@@ -2,7 +2,7 @@
 
 Claude, 2026-12-24. Chủ dự án hỏi có nhúng được AI chạy trên máy không, rồi chọn việc "Tô sẵn vùng đất" với điều kiện **chưa tải, chưa gắn vào app**.
 **Chốt cùng ngày, lời chủ dự án:** "App miễn phí, open source. AI sẽ là tính năng tải thêm - người dùng tự tải model". Bộ cài không kèm model.
-Giấy phép đọc ở trang gốc. Mới chạy thử SAM 2.1 tiny, đạt trừ cây trơ cành; chưa gắn vào app.
+Giấy phép đọc ở trang gốc. **Đã gắn SAM 2.1 tiny vào app theo lối tìm trời**, xem "Chốt: hỏi TRỜI" gần cuối; các mục trước đó là lúc còn khảo sát.
 
 ## Vướng luật của dự án
 
@@ -76,10 +76,18 @@ Bảy ảnh JPEG nhúng trong RAW, thu cạnh dài về 2048 (riêng ảnh pano 
 - **OpenCV 5.1 trong app chạy được luôn**, mask trùng từng điểm với ONNX Runtime: không cần thêm thư viện. Nạp ảnh 2,4 s một lần (ONNX Runtime 1,5 đến 1,8 s), mỗi lần chấm khoảng 0,1 s.
 - **Chưa thử:** so với vùng người dùng tự tô (trên máy không còn file `land_*.png` nào), kéo mép về ảnh đủ cỡ, trên bản stack, RAM và tốc độ ở máy yếu, bản int8 và bản Small.
 
-## Đề nghị
+## Chốt: hỏi TRỜI, đừng hỏi đất (2026-12-24)
 
-Gắn SAM 2.1 tiny làm model đầu tiên trong danh sách: thêm kiểu "Chấm" cạnh Cọ và Tẩy, chấm xong sửa bằng cọ như thường.
-Đường không cần AI, cọ bám mép bằng `cv2.grabCut`, chưa thử.
+Chủ dự án hỏi "Tô TRỜI sẽ dễ hơn tô ĐẤT chứ?". Đo lại trên bảy ảnh thì đúng: trời là một mảng liền, một câu hỏi là xong, và lấy luôn cây trơ cành, núi xa, sương, đèn, tức mọi chỗ mà hỏi từng ngọn núi còn sót.
+Sau đó chủ dự án chốt cho app tự hỏi ngay khi tích "Giữ tiền cảnh" (luật 5 trong `AGENTS.md`).
+
+- 206 điểm hỏi rải trên phần trời của bảy ảnh: 200 điểm cho mask khớp đáp án của số đông trên 0,97. Sáu điểm lệch đều ở ảnh cây trơ cành sát mép.
+- App hỏi từ 5 điểm ở nửa trên, lấy đáp án được bốn đáp án kia đồng ý nhất: khớp từ 0,996 trên cả bảy ảnh. Pano 20 mm (tỉ lệ 2:1) cũng đạt.
+- Bẫy: model hay thích "cả tấm ảnh" nhất (trừ điểm đáp án phủ đáy ảnh, `BOTTOM`); chấm lên Ngân Hà thì có khi chỉ ra cái lõi (bắt đáp án phải chạm mép trên); chừa vệt vài điểm ảnh sát viền (`to_the_rim`).
+- Ngưỡng 0 của model nằm cao hơn mép núi 2 đến 3 phần nghìn cạnh dài; lấy −1 thì sát hơn (`EDGE`).
+- Cây trơ cành: lấy cả tán, gồm trời giữa các cành. Dùng được, không phải tô tay.
+- RAM: nửa nặng của model cần khoảng 2,4 GB trong lúc xem ảnh. App nạp, dùng, thả ngay; sau đó còn đúng mức ban đầu.
+- **SAM không khoanh được dải Ngân Hà**: chấm vào dải thì ra cả bầu trời, hoặc gần như không ra gì, kể cả khi bỏ sao và kéo tương phản. Mask Ngân Hà vẫn tính theo ánh sáng.
 
 ## Nguồn
 

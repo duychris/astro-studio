@@ -34,6 +34,7 @@ Các phần trên không bị sửa mã. Bản dựng chỉ bỏ bớt tệp kh�
 |---|---|---|
 | Danh mục sao Gaia DR4 rút gọn cho Siril ([10.5281/zenodo.24910089](https://doi.org/10.5281/zenodo.24910089)) | App hỏi rồi tải từ Zenodo (1,2 GB) để định vị sao | Trang Zenodo không ghi giấy phép (kiểm 2026-12-23), nên app không phân phối lại |
 | Danh mục phổ sao Gaia DR3 cho Siril ([10.5281/zenodo.14738271](https://doi.org/10.5281/zenodo.14738271)) | Không bắt buộc, tự cài bằng `setup/install_gaia.py` | CC BY 4.0 |
+| Model SAM 2.1 tiny của Meta, bản ONNX do vietanhdev xuất ([Hugging Face](https://huggingface.co/vietanhdev/segment-anything-2.1-onnx-models)) | Không bắt buộc. Người dùng bấm tải trong app (117 MB) để app tô sẵn vùng đất | Apache-2.0 |
 | GraXpert | Cài riêng, chỉ dự án cũ cần | Phần mềm GPL-3.0; model chưa kiểm |
 
 Danh mục Gaia trên Zenodo do Ian Cass, Adrian Knagg-Baugh, Cécile Melis, Cyril Richard và Vincent Hourdin (bản DR4) soạn từ dữ liệu của ESA Gaia.

@@ -2,6 +2,18 @@
 
 Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## AI tô đất, nút Tự động, mask Ngân Hà mềm (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
+
+**CHƯA dựng bộ cài, CHƯA phát hành** (lời chủ dự án). Tách từ `feat/ban-0.3.7`, đã gộp `feat/nut-tu-dong`. Chưa gộp `main`, chưa push.
+
+- **AI tô đất.** Đi qua ba kiểu trong một ngày: chấm từng ngọn núi, rồi "Tô TRỜI sẽ dễ hơn tô ĐẤT chứ?", rồi chủ dự án chốt: tích ô là AI tự tìm trời và đảo mặt nạ, sửa bằng cọ. Luật 5 ở `AGENTS.md` đã đổi theo.
+  Kiểu Chấm đã gỡ. Model và số đo: [tach-dat-ai.md](nghien-cuu/tach-dat-ai.md).
+- **Nút Tự động.** Chủ dự án: "Tự động thì nó đc cân cả wb chứ", "Cấm đổi màu chỉ ở bước pre-processing thôi". `autotune.py`: thước ám lục lấy phần trời lục nhất (`GREENEST`), không lấy giữa trời.
+- **Mask Ngân Hà.** `mwlayers._feather`; `where` là mask cứng để đo, `band` là mask mềm cho thanh trượt. `mw_layers` lên `version=2`. Khi gộp `fix/mau-stack` thì `mwlayers.py` và `run_gate.py` sẽ đụng: giữ `_feather` và `where`.
+- VERIFIED: `run_parallel.py` 393/393, M31 và Orion lệch 0 (chạy ở 6b51028; sau đó không đụng bước xử lý nào). `gui_models` (vi, en) 28, `gui_land` (vi, en) 24, `autotune_synthetic` 34, `gui_auto` trên hai pano thật, `i18n_check` đạt.
+  Cửa sổ thật: 6 NEF D600, tải model bằng nút trong app 15 giây, tô xong sau 5,7 giây. Pano 20 mm: Tự động ra Nhiệt độ màu −40, Cân lục – hồng −62; chủ dự án tự chỉnh trước đó là −47 và −60.
+- Chưa thử: máy yếu (lúc tìm trời cần khoảng 2,4 GB RAM trong vài giây, xong thì trả lại), stack trọn một bộ với vùng đất do AI tô, ảnh có trời chỉ lọt qua vòm đá hay tán lá.
+
 ## Bản 0.3.7: Pano và Mosaic chung một mục (Claude, 2026-12-24, nhánh `feat/ban-0.3.7`, worktree `stack-tif`)
 
 - Chủ dự án hỏi "Pano/Mosaic có thể gộp chung 1 menu đc ko?", rồi "Làm luôn", rồi "Dựng 0.3.7", rồi "Phát hành 0.3.7. Để phần dở nguyên đó". Chưa gộp `main`, chưa push GitHub.
@@ -16,10 +28,10 @@ Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; l
 - VERIFIED: `gui_dot4_import` (vi, en) 32/32, `round3_synthetic`, `i18n_check`, `gui_pano import` đạt. Bộ thật 50 mm 35 tấm: đoán Pano, bấm Mosaic thì nút sáng ngay; bấm Deep-sky thì 65 giây sau thấy 22 ô trời và tự sang Mosaic.
   Chủ dự án đã tạo và đang chạy một pano 20 mm (72 tấm) trong cửa sổ bản này.
 - Chưa thử: stack trọn một bộ mosaic deep-sky chụp thật (vẫn chưa có bộ nào trên máy), Seestar thật, cài đè lên bản đang dùng, máy Windows sạch.
-- PENDING, AI giúp tô vùng đất: chủ dự án chốt AI là phần tải thêm, người dùng tự tải model (`memory/ai-tai-them.md`). Đã thử SAM 2.1 tiny (Apache-2.0) ngoài app trên bảy ảnh đêm: mép núi đạt, cây trơ cành không đạt, `cv2.dnn` sẵn trong app chạy được ([tach-dat-ai.md](nghien-cuu/tach-dat-ai.md)). Người dùng chấm vào đất nên không trái luật "app không đoán". Chưa viết code nào trong app.
-  Tải model khác về thử phải được chủ dự án đồng ý trước.
+- AI giúp tô vùng đất: đã làm, xem mục trên cùng.
+  Tải model khác về thử vẫn phải được chủ dự án đồng ý trước.
 - **Phần còn dở ở nơi khác, KHÔNG có trong 0.3.7** (soi 2026-12-24, 11:25). Chưa commit: `fix/mau-stack` ở worktree `mau-stack` (18 file: màu bản stack, Gỡ nền; thư mục gốc `feat/timelapse` có 13 file là bản cũ hơn của
-  cùng việc này) và `claude/modest-visvesvaraya-67f4cc` (15 file: dự án không mất khi tắt máy đột ngột, nút chạy lại). Đã commit mà chưa gộp: `feat/nut-tu-dong` (f9196ec), `feat/soi-anh-that` (157d569).
+  cùng việc này) và `claude/modest-visvesvaraya-67f4cc` (15 file: dự án không mất khi tắt máy đột ngột, nút chạy lại). Đã commit mà chưa gộp: `feat/soi-anh-that` (157d569).
   Worktree `mosaic` và `pano-tuy-chon` (không ở nhánh nào, sửa lần cuối 2026-12-22) còn file dở của hai tính năng đã vào app; chưa đối chiếu từng dòng nên đừng xoá.
 
 ## Pano ống 50 mm không được nhận, nút tạo dự án mờ (Claude, 2026-12-24, nhánh `feat/ban-0.3.6`, worktree `stack-tif`)
@@ -35,8 +47,7 @@ Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; l
   đoạn đo lượt xem Cloudflare chèn. Chưa bấm nút cập nhật trong cửa sổ app từ đầu tới cuối trên trang thật.
 - Bản dựng: `gate/portable.py` đạt; Python trong bản dựng nhận đúng pano 50 mm và 20 mm, D600 một hướng vẫn là Ngân Hà. `gui_update` (vi, en), `update_synthetic` 29/29 đạt.
   Trình cài: `update_installer.py` đạt; cài thử cùng nội dung với `AppId` khác vào thư mục tạm: đủ 9.398 file, `portable.py` đạt, gỡ sạch. CHƯA cài đè lên bản 0.3.5 thật và chưa thử trên máy Windows sạch.
-- **Nút Tự động CHƯA có trong bản phát hành nào**: chỉ ở `feat/nut-tu-dong` (f9196ec, tách từ `8275268`). Chủ dự án hỏi 2026-12-24 vì không thấy. Gộp thử thì xung đột 6 file, code chỉ có `gui/pages/finish.py`
-  và hai file gate. `autotune.py` viết trước luật 0.1 và `as_shot`, nên gộp xong phải đo lại trên dự án mới.
+- Nút Tự động chưa có trong bản phát hành nào; đã gộp vào `feat/ai-cham-dat` (mục trên cùng).
 - Pano 50 mm của chủ dự án chạy trọn 7 bước bằng code này: 1042 giây, 34/35 tấm (`_NIK1505.nef` không định vị được).
 - Máy chủ dự án còn đang cài 0.3.5. Bản 0.3.6 KHÔNG có phần Gỡ nền và sửa màu khung số 1 (còn dở ở `feat/timelapse`, `fix/mau-stack`).
 
@@ -177,7 +188,7 @@ Còn lại:
   - **Timelapse chưa có nút**: màu theo mốc (keyframes) cần cách đặt riêng, và phần timelapse đang được sửa dở ở thư mục chính. Làm sau khi phần đó commit.
   - Dự án cũ dùng `pano_finish`, `mw_finish` không có nút.
   - Chủ dự án chưa chấm mức sáng app tự đặt.
-  - Chưa gộp. Bản sửa dở ở thư mục chính cũng đụng `gui/pages/finish.py`, `gui/en.py`: ghép thì giữ cả hai bên.
+  - Đã gộp vào `feat/ai-cham-dat` 2026-12-24. Bản sửa dở ở thư mục chính cũng đụng `gui/pages/finish.py`, `gui/en.py`: ghép thì giữ cả hai bên.
 
 ## Timelapse (Gemini, 2026-12-23, nhánh `feat/timelapse`, đã gộp vào 0.3.3)
 

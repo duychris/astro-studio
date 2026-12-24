@@ -22,7 +22,7 @@ Người dùng cuối không cần biết các công cụ đó.
 **theo mục này**. Riêng ảnh Orion, M31 đã duyệt và dự án cũ giữ nguyên kết quả (luật 2, 3 ở mục 2).
 
 1. **Ra file stack sạch, thế thôi.** Mọi thanh trượt ở 0 thì ảnh đúng là file stack: sáng như lúc chụp, xem bằng đường sRGB chuẩn. Đẹp là việc của người dùng.
-2. **CẤM đổi màu.** RAW: cân trắng máy ghi lúc chụp và ma trận màu của hãng (`colour.maker`), không thêm gì. TIF, JPG: giữ màu có sẵn trong file.
+2. **CẤM đổi màu ở phần xử lý trước** (từ lúc mở ảnh tới hết khử nhiễu, làm nét). Chủ dự án, 2026-12-24: "Cấm đổi màu chỉ ở bước pre-processing thôi". Ở trang Hoàn thiện thì người dùng đổi thoải mái, và nút **Tự động** được cân cả WB vì chính họ bấm. RAW: cân trắng máy ghi lúc chụp và ma trận màu của hãng (`colour.maker`), không thêm gì. TIF, JPG: giữ màu có sẵn trong file.
    Không kéo nền trời về xám, không sửa màu đèn, sương, sao, không tăng bão hoà.
    Không cân trắng theo sao, kể cả dưới dạng ô bật tắt: chủ dự án đã bỏ ô đó (2026-12-24). Muốn đổi màu thì có thanh nhiệt độ màu và lục – hồng.
 3. **CẤM dìm tối, CẤM đẩy sáng, CẤM tự thêm tương phản.** Vùng tối là nơi stack có công nhất: không trừ mức đen, không ép bóng. Tiền cảnh không bao giờ tối hơn bản stack.
@@ -31,8 +31,10 @@ Người dùng cuối không cần biết các công cụ đó.
    như mọi phần mềm RAW; quên trừ thì vùng tối ra tím (`stages_camera._shot_light`, tham số `as_shot`).
 4. **BẮT BUỘC có, và chỉ được làm sạch:** gỡ tối góc, khử nhiễu, làm nét. Ba bước này không được làm đổi ánh sáng và màu sắc:
    gỡ tối góc chỉ bù phần ống kính làm tối, ba kênh nhân cùng một hệ số, áp đều cả khung như hồ sơ ống kính (không chỗ nào tối đi, giữa ảnh giữ nguyên); khử nhiễu và làm nét phải giữ nguyên độ sáng và màu trung bình của từng vùng.
-5. **Vùng đất do người dùng tô, app không đoán.** Ô "Giữ tiền cảnh": tích thì phải tô vùng cần giữ rồi mới chạy; không tích thì cả ảnh ghép theo sao, không tách, không dán gì vào.
-6. **Đơn giản trước.** Đừng thêm thuật toán hay AI để đoán thay người dùng. Thiếu thứ gì để ra ảnh đẹp thì thêm thanh trượt, giá trị 0 = không đổi.
+5. **Vùng đất: AI tô sẵn khi người dùng tích ô, người dùng sửa bằng cọ.** Chủ dự án, 2026-12-24: "Khi user tick chọn: Giữ mặt đất - AI tự bôi phần trời và đảo ngược mặt nạ để trên nguyên tắc
+   vẫn là giữ mặt đất, user có thể modify bằng cọ". Máy chưa có model thì người dùng tô tay. Không tích thì cả ảnh ghép theo sao, không tách, không dán gì vào. Các bước xử lý không bao giờ tự đoán đất:
+   chúng chỉ dùng vùng đã hiện trên màn hình cho người dùng thấy và sửa.
+6. **Đơn giản trước.** Đừng thêm thuật toán hay AI để đoán thay người dùng. (Chỗ chủ dự án đã cho phép: tô đất ở luật 5, nút Tự động khi bấm.) Thiếu thứ gì để ra ảnh đẹp thì thêm thanh trượt, giá trị 0 = không đổi.
 7. **Đo rồi mới nói.** Đụng vào màu, sáng, tối thì đo với bản stack trước và sau từng bước. Ba bài kiểm `as_shot`, `as_shot_more`, `light_of_the_frames` trong `gate/run_gate.py` canh các luật này:
    nó đỏ thì sửa code, không sửa bài kiểm.
 
@@ -122,7 +124,8 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `cleanup.py` | Dọn tệp trung gian: bước đã dọn (`cleaned` trong `project.json`) chỉ tính là xong khi bước ngay sau còn xong, xem `Project.valid` |
 | `siril.py` | Chạy siril-cli bằng tệp cấu hình riêng (`-i siril.ini`) |
 | `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là Siril dừng theo |
-| `gui/landbrush.py` | Ô "Giữ tiền cảnh" và cọ tô vùng đất, dùng ở trang Nhập ảnh và Kiểm tra khung; vùng tô lưu thành `land_*.png` trong dự án |
+| `gui/landbrush.py` | Ô "Giữ tiền cảnh" ở trang Nhập ảnh và Kiểm tra khung: tích thì AI tô sẵn đất (có model), cọ và tẩy để sửa; vùng tô lưu thành `land_*.png` trong dự án |
+| `landai.py`, `gui/models.py` | Model AI người dùng tự tải: danh sách, tải, xoá, luồng chạy. `find_sky` hỏi SAM 2.1 từ 5 điểm ở nửa trên ảnh, phần còn lại là đất. Model nằm ở `%LOCALAPPDATA%\AstroStudio\models` |
 | `gui/` | `app.py` (cửa sổ, menu, thanh bước, `main`), `common.py` (tiện ích, luồng nền, `BadFrames`), `pages/` (7 mixin theo trang: `project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`), `widgets.py`, `theme.py` (màu, chữ), `i18n.py` và `en.py` (tiếng Anh) |
 
 **Thêm một bước:** viết hàm có `@stage('ten')` trong `stages.py`, thêm vào mẫu ở `presets.py`, rồi vào

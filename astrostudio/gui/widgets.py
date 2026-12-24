@@ -366,6 +366,17 @@ class ImageViewer(QWidget):
             self.land_changed.emit()
             self.update()
 
+    def land_set(self, mask):
+        """what is painted from now on, as one step the user can take back. mask: uint8 the size of land_mask()"""
+        self._land_step()
+        a = np.ascontiguousarray(mask)
+        paint = QImage(self.land.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        paint.fill(QColor(C['accent']))
+        paint.setAlphaChannel(QImage(a.data, a.shape[1], a.shape[0], a.shape[1], QImage.Format.Format_Grayscale8))
+        self.land = paint.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+        self.land_changed.emit()
+        self.update()
+
     def set_brush(self, px):
         self.brush = int(min(max(px, 8), 300))
         self.update()

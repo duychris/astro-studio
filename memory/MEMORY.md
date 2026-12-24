@@ -28,8 +28,9 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Dải Ngân Hà: file sạch trước kéo sáng](milkyway-pre-stretch.md) — app dựng file kiểu Sequator; gu ảnh để thanh trượt; land_mean, lamps, flatten
 - [Màu thật của máy ảnh](mau-that-cua-may-anh.md) — ảnh nhạt là do thiếu ma trận màu, đừng bù bằng bão hoà
 - [Vệt sao](vet-sao.md) — ghép vệt thật từ nhiều tấm, không dựng giả; kiểu vệt tính từ lớp `when`
-- [CẤM tự đổi màu, dìm tối, đẩy sáng](ket-qua-trung-tinh.md) — màu của cảm biến/hồ sơ hãng, đất sáng đúng bản stack, vùng đất do người dùng tô; đọc trước khi đụng màu hay độ sáng
+- [CẤM tự đổi màu, dìm tối, đẩy sáng](ket-qua-trung-tinh.md) — màu của cảm biến/hồ sơ hãng, đất sáng đúng bản stack, chỉ áp cho phần xử lý trước, Hoàn thiện và nút Tự động được cân WB; đọc trước khi đụng màu hay độ sáng
 - [Vòng tròn quanh sao](vong-tron-quanh-sao.md) — tách sao để sót sao; soi ảnh cuối ở 100 %
 - [Timelapse](timelapse.md) — 3 bước prep/finish/export, FFmpeg tuỳ chọn, proxy 16-bit, deflicker giữ dốc sáng, Holy Grail + PCHIP, sao chổi trên nền trời
 - [Ngừng dài là set khác](ngung-dai-la-set-khac.md) — không ghép qua chỗ ngừng dài; kiểm từng tấm dark
-- [AI là phần tải thêm](ai-tai-them.md) — người dùng tự tải model, bộ cài không kèm; không có model thì app vẫn đủ dùng
+- [AI là phần tải thêm](ai-tai-them.md) — người dùng tự tải model; tích "Giữ tiền cảnh" là AI tìm trời, phần còn lại thành đất, sửa bằng cọ
+- [Mask Ngân Hà](mask-ngan-ha.md) — viền tan thật rộng, giáp đất sát mép; AI không khoanh được dải

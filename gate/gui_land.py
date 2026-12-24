@@ -16,6 +16,7 @@ import numpy as np  # noqa: E402
 from PyQt6.QtCore import QPoint, Qt  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
+from astrostudio import landai  # noqa: E402
 from astrostudio.gui import app as A, theme  # noqa: E402
 
 shots = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -34,6 +35,7 @@ app = QApplication([])
 theme.apply(app)
 with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
     d = Path(d)
+    landai.FOLDER = d / 'models'             # no AI model here, whatever this computer has: the hand paints (gui_models.py has the rest)
     raw = d / 'raw'
     raw.mkdir()
     pic = np.full((400, 600, 3), 40, np.uint8)

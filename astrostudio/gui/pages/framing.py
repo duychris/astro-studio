@@ -59,7 +59,7 @@ class FramingPageMixin:
         self.q_bad.changed.connect(self._restack_ui)
         self.q_bad.layout().addWidget(self.q_restack, 0, Qt.AlignmentFlag.AlignLeft)
         v.addWidget(self.q_bad)
-        self.q_land = LandBrush(self.viewer)
+        self.q_land = LandBrush(self.viewer, self.models)
         self.q_land.changed.connect(self._land_qc_changed)
         self.q_land_old = label(tr('Dự án này làm theo cách cũ: app tự đoán vùng đất, tự cân màu và kéo sáng. Bấm nút dưới để ghép lại '
                                    'theo cách mới: chỉ giữ vùng bạn tô, màu và độ sáng đúng như máy chụp.'), 'secondary', wrap=True)

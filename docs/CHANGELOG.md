@@ -1,5 +1,15 @@
 # Changelog
 
+## Chưa phát hành (nhánh `feat/ai-cham-dat`)
+
+## 2026-12-24 (Claude, AI tô đất, nút Tự động, mask Ngân Hà mềm)
+
+- **AI tô sẵn đất:** tích "Giữ tiền cảnh" là app tìm bầu trời và tô phần còn lại, khoảng 6 giây, rồi sửa bằng Cọ hoặc Tẩy. Cần tải model SAM 2.1 tiny một lần (117 MB). Không tải thì tô tay như cũ.
+- **Danh sách model AI** (menu Trợ giúp, hoặc nút cạnh cọ): tên, làm được gì, dung lượng, giấy phép; tải, dừng, tải tiếp, xoá. Model chạy trên máy, ảnh không gửi đi đâu.
+- **Nút Tự động** cạnh tên mỗi nhóm thanh trượt ở trang Hoàn thiện: đo ảnh rồi đặt sáng tối, cân trắng, nền, nhiễu. Chỉ chạy khi bấm, Ctrl+Z trở lại được.
+  Ảnh Ngân Hà, pano, vệt sao giờ cũng được cân trắng khi bấm, và không để nền ngả lục ở chân trời.
+- **Mask Ngân Hà** vẽ theo ánh sáng thật của dải, mép tan dần rộng hơn nhiều so với trước; chỗ giáp đất vẫn sát mép. Dự án đang có sẽ báo "cần chạy lại" ở trang Hoàn thiện, chạy vài giây.
+
 ## 0.3.7, 2026-12-24
 
 Pano và Mosaic chung một mục trên trang Nhập ảnh (mục ngay bên dưới).

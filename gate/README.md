@@ -41,6 +41,7 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `portable.py [thư mục] [--image ảnh]` | Kiểm bản standalone với hồ sơ người dùng trống: chỉ dùng file của nó, Siril chạy, cửa sổ mở. `--image` chạy trọn một dự án |
 | `trails_synthetic.py [ảnh ra]` | Vệt sao trên khung giả có đáp án (gate gọi sẵn): vệt liền, vệ tinh, điểm nóng, chân trời, kiểu vệt |
 | `gui_land.py [thư mục ảnh ra] [vi\|en]` | Ô "Giữ tiền cảnh" và cọ tô ở trang Nhập ảnh, Kiểm tra khung: chưa tô thì không cho chạy, tô, tẩy, hoàn tác, lưu, mở lại |
+| `gui_models.py <thư mục ảnh ra> [vi\|en] [model.zip ảnh]` | Danh sách model AI (tải, dừng, tải tiếp, xoá; máy chủ giả) và "Giữ tiền cảnh" tự tô: tích là chạy, sửa bằng cọ không bị ghi đè, rời trang, lỗi. Thêm zip và ảnh thì chạy model thật |
 | `gui_trails.py import\|project\|make …` | Trang của chế độ vệt sao; `make` mở cửa sổ thật, chạy trọn từ RAW tới ảnh xuất |
 | `i18n_check.py [dự án] [thư mục ra]` | Tìm chữ chưa có tiếng Anh trong code; thêm dự án thì mở đủ 7 trang ở tiếng Anh, tìm chữ Việt còn sót và nút bị cắt |
 | `compare.py a b` | So hai ảnh bất kỳ, in PSNR |

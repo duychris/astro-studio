@@ -111,7 +111,6 @@ WINDOW = {
     'Tự động chỉnh nhóm {gname}': 'Adjust {gname} automatically',
     'Đo ảnh rồi đặt: {names}.\nCác thanh khác giữ nguyên. Ctrl+Z để trở lại.':
         'Measures the picture, then sets: {names}.\nThe other sliders stay. Ctrl+Z goes back.',
-    'Ảnh này giữ đúng màu máy chụp, Tự động không đụng vào màu.': 'This picture keeps the colours of the camera. Auto leaves colour alone.',
     'Đang đo ảnh…': 'Measuring the picture…',
     'Ảnh xem trước chưa mở xong. Chờ một chút rồi bấm lại.': 'The preview is still opening. Wait a moment, then press again.',
     'Không đo được ảnh: {p0}': 'Could not measure the picture: {p0}',
@@ -1297,8 +1296,8 @@ WINDOW = {
     'Chưa xuất video':
         'No video exported yet',
     'Giữ tiền cảnh': 'Keep the foreground',
-    'Đất lấy từ các ảnh ghép không theo sao nên giữ nét. Bạn tô vùng đất, app không tự đoán.':
-        'The land comes from the frames stacked without following the stars, so it stays sharp. You paint it; the app does not guess.',
+    'Đất lấy từ các ảnh ghép không theo sao nên giữ nét. Có model AI thì app tô sẵn vùng đất, bạn sửa lại bằng Cọ hoặc Tẩy.':
+        'The land comes from frames stacked without following the stars, so it stays sharp. With an AI model the app paints the land for you; correct it with Brush or Eraser.',
     'Cỡ cọ': 'Brush size',
     'Phím [ và ] cũng đổi cỡ cọ': 'The [ and ] keys change it as well',
     'Xoá hết': 'Clear all',
@@ -1310,6 +1309,37 @@ WINDOW = {
     'Tẩy': 'Eraser',
     'Tô thêm vùng đất': 'Paint more land',
     'Xoá chỗ tô nhầm': 'Erase what should not be painted',
+    'Xem và tải…': 'See and get…',
+    'Mở danh sách model AI': 'Open the list of AI models',
+    'AI tô đất': 'Paint land with AI',
+    'AI tô lại': 'Paint again with AI',
+    'AI tìm bầu trời rồi tô phần còn lại': 'AI finds the sky and paints the rest',
+    'Thay mọi nét đã tô. Hoàn tác được.': 'Replaces everything painted. Can be undone.',
+    'Có model AI thì app tô sẵn phần đất. Tải một lần, {p0}.': 'With an AI model the app paints the land for you. One download, {p0}.',
+    'AI đang tìm mép trời, vài giây…': 'AI is finding where the sky ends, a few seconds…',
+    'AI tô phần không phải trời. Chỗ nào lem thì sửa bằng Cọ hoặc Tẩy.':
+        'AI painted what is not sky. Touch it up with Brush or Eraser.',
+    'AI không thấy đất trong ảnh này. Có đất thì tô bằng Cọ.':
+        'AI sees no land in this picture. If there is some, paint it with the brush.',
+    'AI không tìm ra bầu trời trong ảnh này. Tô đất bằng Cọ.': 'AI found no sky in this picture. Paint the land with the brush.',
+    'Đang tải model. {p0}': 'Downloading the model. {p0}',
+    'Model AI tải thêm': 'AI models',
+    'Model AI tải thêm…': 'AI models…',
+    'Tô sẵn vùng đất khi bạn tích "Giữ tiền cảnh": nó tìm bầu trời, phần còn lại là đất. Bạn sửa lại bằng Cọ hoặc Tẩy. Cây trơ cành thì nó lấy cả tán, gồm cả trời giữa các cành.':
+        'Paints the land when you tick "Keep the foreground": it finds the sky, the rest is land. Correct it with Brush or Eraser. Of a bare tree it takes the whole crown, with the sky between the branches.',
+    'Model chạy ngay trên máy bạn, ảnh không gửi đi đâu. Không tải thì app vẫn đủ dùng.':
+        'A model runs on your computer; your pictures are sent nowhere. The app is complete without one.',
+    'Không dùng được cho ảnh bán hay chụp thuê.': 'Not for pictures you sell or are paid for.',
+    'Của {by}, giấy phép {licence}. {link}': 'By {by}, {licence} licence. {link}',
+    'Tải': 'Download',
+    'Trang của model': 'Page of the model',
+    'Tiến độ tải {p0}': 'Download of {p0}',
+    'Tải {p0}, {p1}': 'Download {p0}, {p1}',
+    'Xoá khỏi máy': 'Remove from this computer',
+    'Đã có trên máy, dùng được ngay.': 'On this computer, ready to use.',
+    'Đã tải {p0} / {p1}, phần này được giữ.': '{p0} of {p1} fetched and kept.',
+    'Không xoá được: {e}': 'Could not remove it: {e}',
+    'Model AI chạy bị lỗi: {e}': 'The AI model failed: {e}',
     'Không tích: cả ảnh được chỉnh như bầu trời.': 'Not ticked: the whole picture is edited as sky.',
     'Không tích: cả ảnh ghép theo sao, không tách và không dán gì. Đất trong khung sẽ hơi nhoè.':
         'Not ticked: the whole picture follows the stars, nothing is cut out or pasted in. Land in the frame turns slightly soft.',
