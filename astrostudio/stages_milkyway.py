@@ -9,7 +9,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import camera, colour, lens, milkyway, mwlayers, nightscape, sensor
+from . import camera, colour, lens, milkyway, mwlayers, nightscape, sensor, starwhite
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .pano import star_white_balance
 from .stages import _need, stage
@@ -291,8 +291,11 @@ def st_mw_split(ctx, p, art):
         a = np.maximum(a - black * .95, 0)
     unit = 1.
     if own:                                      # the maker's colours and nothing else, or those the file came with
-        got = colour.maker(p.get('colour'), meta, getattr(ctx.siril, 'exe', ''), ctx.log)
-        raw = None if got is None else Path(p['colour'])
+        source = p.get('colour')
+        if isinstance(source, str) and Path(source).is_dir():        # a folder was given as the lights
+            source = str(next(iter(starwhite.some([source], 1)), source))
+        got = colour.maker(source, meta, getattr(ctx.siril, 'exe', ''), ctx.log)
+        raw = None if got is None else Path(source)
         if got is not None:
             burnt = 1. if meta.get('light') else sensor.burnt_level(ctx, raw, a)
             if burnt is None:
@@ -300,7 +303,13 @@ def st_mw_split(ctx, p, art):
                 burnt = max(float(a.max()), 1e-6)
             else:
                 ctx.log(f'   độ sáng: đúng như tấm RAW lúc chụp, mức cháy sáng của cảm biến nằm ở {burnt:.2f} trong bản stack')
-            a = camera.maker_colour(a, *got, burnt) / np.float32(burnt)
+            if p.get('balance'):                 # the sky by its stars, the land by itself
+                pct(80, 'cân màu theo sao')
+                file = p['ground'] and ctx.work.parent.parent / p['ground']
+                star = starwhite.by_stars(ctx, p['balance'], file and (lambda W, H: painted_sky(file, W, H)))
+                a = starwhite.develop(a, got, burnt, m, star, camera.daylight(raw, getattr(ctx.siril, 'exe', '')), ctx.log)
+            else:
+                a = camera.maker_colour(a, *got, burnt) / np.float32(burnt)
     else:
         top = max(float(np.percentile(a[::4, ::4], 99.99)), 1e-6)
         wb = star_white_balance(a / top, m, .9, ctx.log)

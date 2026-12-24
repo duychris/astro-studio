@@ -15,13 +15,13 @@ shadow luôn", "không cộng hưởng highlight shadow khi stack". Áp cho cả
 **Luật cấm (chủ dự án, 2026-12-23, cao hơn mọi dòng khác trong kho nhớ nói về màu và sáng; áp cho dự án mới, ảnh Orion và M31 đã duyệt giữ nguyên):**
 - **Phạm vi (chủ dự án, 2026-12-24):** "Cấm đổi màu chỉ ở bước pre-processing thôi", "Tự động thì nó đc cân cả wb chứ". Luật dưới đây áp từ lúc mở ảnh tới hết khử nhiễu, làm nét. Trang Hoàn thiện và nút Tự động được đổi màu, vì người dùng bấm.
 - **Cấm đổi màu.** "Giữ nguyên màu của sensor/profile hãng. Cấm can thiệp." RAW: cân trắng máy ghi lúc chụp và ma trận màu của hãng, hết. TIF/JPG: màu trong file là màu cuối.
-  Không cân theo sao, không kéo nền về xám, không đổi màu đèn, sương, sao. Gỡ tối góc phải nhân ba kênh cùng một hệ số.
+  Không kéo nền về xám, không đổi màu đèn, sương, sao. Gỡ tối góc phải nhân ba kênh cùng một hệ số.
 - **Cấm làm tối tiền cảnh và vùng tối.** "CẤM TÔ ĐẬM TIỀN CẢNH, vì nó đen sì mất chi tiết." Đất sáng đúng bằng bản stack; không trừ mức đen, không ngoại lệ (thanh "Vùng đen" để người dùng tự kéo).
   Stack là để vùng tối có thêm chi tiết mà kéo sáng; trừ đi là vứt chi tiết đó.
 - **Vùng đất (đổi 2026-12-24):** ô "Giữ tiền cảnh": tích là "AI tự bôi phần trời và đảo ngược mặt nạ [...] user có thể modify bằng cọ"; chưa tải model thì người dùng tô; không tích thì cả ảnh ghép theo sao, không tách, không dán gì.
 - **Bắt buộc có: gỡ tối góc, khử nhiễu, làm nét**, và "nguyên tắc là nó KHÔNG ẢNH HƯỞNG TỚI ÁNH SÁNG MÀU SẮC". Đừng hiểu máy móc "cấm can thiệp" thành tắt ba bước này.
-- **Bỏ hẳn cân trắng theo sao ở ảnh phong cảnh.** Chủ dự án (2026-12-24): bước này làm ảnh "thiên về dark green nhiều, không còn neutral như gốc"; làm lại thành ô bật tắt đo đúng thì
-  "có vẻ vô dụng", "Bỏ luôn". Đừng đề xuất lại. (Lý do ngả lục: sao nhỏ sau giải màu dư đỏ và lam, trừ theo nó là cả ảnh ngả lục.) Danh mục Gaia vẫn giữ: dùng để định vị ảnh.
+- **Cân trắng theo sao: đã trả lại cho ảnh Ngân Hà** (2026-12-24, quyết định sau cùng): "Vậy trả lại bước cân bằng màu. Trời cân màu theo sao, đất thì cân riêng". Trước đó cùng ngày
+  bước này bị bỏ vì làm ảnh "thiên về dark green nhiều" (sao nhỏ sau giải màu dư đỏ và lam). Nay đo trên cảm biến trần: [[can-mau-troi-dat]]. Pano, vệt sao, timelapse chưa trả lại.
 - Bản đầy đủ nằm ở `AGENTS.md` mục 0.1, đó là bản gốc.
 - "Người ta stack RAW để edit, không phải stack RAW để lấy cái màu theo cảm tính của 1 AI agent." Đẹp là việc của người dùng và thanh trượt.
 
@@ -29,7 +29,7 @@ shadow luôn", "không cộng hưởng highlight shadow khi stack". Áp cho cả
 
 **How to apply:**
 - Đo, đừng nhìn: tỉ lệ đỏ/lục và lam/lục theo lưới vùng trời, ở mỗi bước. Ống kính làm góc mất đỏ khoảng 10 đến 15 %.
-- `lens.even_sky` (tham số `even`), cân trắng theo sao, `lamps`, `lamp_light`: chỉ còn cho dự án cũ, dự án mới không bật (luật cấm ở trên).
+- `lens.even_sky` (tham số `even`), `pano.star_white_balance`, `lamps`, `lamp_light`: chỉ còn cho dự án cũ, dự án mới không bật (luật cấm ở trên).
 - Siril (`-output_norm`) co giãn bản stack cho điểm tối nhất bằng 0, sáng nhất bằng 1: đừng lấy hai điểm đó làm thước. Dự án phong cảnh mới bỏ cờ này, giữ số của cảm biến
   rồi trừ mức đen và chia cho mức cháy (`stages_camera`, `as_shot`). `sensor.burnt_level` chỉ còn cho dự án không có tham số đó.
 - **Thử bằng máy có mức đen khác 0** (Z6, Sony, Canon), đừng chỉ thử D4: D4 mức đen 0 nên che mất lỗi quên trừ, trên Z6 vùng tối ra tím, lục gấp 9 lần, đỏ lam gấp 17 (2026-12-24).

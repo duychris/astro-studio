@@ -344,8 +344,13 @@ def white_level(path, siril):
     return _raw_colour(path, siril)[2]
 
 
+def daylight(path, siril):
+    """The white balance for daylight that libraw has for this model as it left the factory: gains (R, G, B), green is 1; or None"""
+    return _raw_colour(path, siril)[3]
+
+
 def _raw_colour(path, siril):
-    """-> matrix or None, white balance as shot or None, the reading of a burnt pixel or None"""
+    """-> matrix or None, white balance as shot or None, the reading of a burnt pixel or None, daylight balance or None"""
     import ctypes as C
 
     import numpy as np
@@ -353,7 +358,7 @@ def _raw_colour(path, siril):
     if path.is_dir():
         path = next((f for f in sorted(path.iterdir()) if f.suffix.lower() in RAW_EXT), path)
     if path.suffix.lower() not in RAW_EXT:
-        return None, None, None
+        return None, None, None, None
     try:
         folder = Path(siril).resolve().parent
         dll = sorted(folder.glob('libraw*.dll')) + sorted(folder.glob('libraw*.so*')) + sorted(folder.glob('libraw*.dylib'))
@@ -368,21 +373,25 @@ def _raw_colour(path, siril):
         h = lib.libraw_init(0)
         try:
             if lib.libraw_open_buffer(h, data, len(data)):
-                return None, None, None
+                return None, None, None, None
             m = np.array([[lib.libraw_get_rgb_cam(h, i, j) for j in range(3)] for i in range(3)], np.float32)
             wb = np.array([lib.libraw_get_cam_mul(h, i) for i in range(3)], np.float32)
-            white = 0
+            white, sun = 0, np.zeros(3, np.float32)
+            if hasattr(lib, 'libraw_get_pre_mul'):
+                lib.libraw_get_pre_mul.restype, lib.libraw_get_pre_mul.argtypes = C.c_float, [C.c_void_p, C.c_int]
+                sun = np.array([lib.libraw_get_pre_mul(h, i) for i in range(3)], np.float32)
             if hasattr(lib, 'libraw_get_color_maximum'):
                 lib.libraw_get_color_maximum.restype, lib.libraw_get_color_maximum.argtypes = C.c_int, [C.c_void_p]
                 white = lib.libraw_get_color_maximum(h)
         finally:
             lib.libraw_close(h)
     except (OSError, IndexError, AttributeError, TypeError):
-        return None, None, None
+        return None, None, None, None
     # each row adds up to 1 (white stays white); the identity means that libraw does not know this camera
     good = np.isfinite(m).all() and np.abs(m.sum(1) - 1).max() < 0.02 and 0.1 < np.abs(m - np.eye(3)).max() < 3
     fair = np.isfinite(wb).all() and wb.min() > 0 and wb.max() < 12 * wb.min()
-    return m if good else None, wb / wb.min() if fair else None, white if white > 1000 else None
+    return m if good else None, wb / wb.min() if fair else None, white if white > 1000 else None, \
+        sun / sun[1] if np.isfinite(sun).all() and sun.min() > 0 else None
 
 
 def maker_colour(rgb, gains, m, top):

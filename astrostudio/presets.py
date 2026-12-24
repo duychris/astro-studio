@@ -93,12 +93,19 @@ MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'denoise', 'params': d
            {'stage': 'mw_layers', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
 
 
-def _mw_tail(source, flatten):
+def _mw_tail(source, flatten, lights=()):
     """source: the RAW file that tells the maker's colours, or True: the picture keeps the colours it has. ground: '' = the whole
-    picture follows the stars; else the file with the land the user painted. flatten: no flats, so take off the lens's dark corners"""
+    picture follows the stars; else the file with the land the user painted. flatten: no flats, so take off the lens's dark corners.
+    lights: RAW frames whose stars set the white balance of the sky; the land gets its own"""
     tail = copy.deepcopy(MW_TAIL)
-    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, **({'flatten': True} if flatten else {})}
+    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, **({'flatten': True} if flatten else {}),
+                         **({'balance': [str(f) for f in lights]} if lights else {})}
     return tail
+
+
+def _few(lights):
+    """first, middle and last frame: enough stars to measure"""
+    return [lights[i] for i in sorted({0, len(lights) // 2, len(lights) - 1})]
 
 
 def keep_land(pipeline, name):
@@ -107,7 +114,7 @@ def keep_land(pipeline, name):
     at = {s['stage']: s.setdefault('params', {}) for s in pipeline}
     old = at['mw_split']
     if 'ground' not in old:
-        new = _mw_tail(old.get('colour') or True, bool(old.get('flatten')))[0]['params']
+        new = _mw_tail(old.get('colour') or True, bool(old.get('flatten')), [old['colour']] if isinstance(old.get('colour'), str) else ())[0]['params']
         old.clear()
         old.update(new)
         if 'stack_camera' in at:
@@ -145,7 +152,7 @@ def template(kind, **kw):
             sp['as_shot'] = True                 # the light of the frames kept: black level off, 1 = a burnt pixel
             sp['below_black'] = True             # and its darkest land: noise below 0 is not cut off when the dark is taken off
             # no edge depth: the land hidden for the star alignment and lit cloud fool it; the land stack fills the land
-            tail = _mw_tail(str(kw['lights'][0]), not sp.get('flats'))
+            tail = _mw_tail(str(kw['lights'][0]), not sp.get('flats'), _few(kw['lights']))
             return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE, edge_depth=False, dark_land=True)}] + tail
         sp['check_frames'] = True                # names frames with a lamp or a lit band in them; changes no pixel
         if kw.get('skip'):

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 (Claude, cân màu trời theo sao, đất cân riêng, chưa phát hành)
+
+- **Ảnh Ngân Hà từ RAW được cân màu**: bầu trời cân theo màu của sao trong ảnh, hết ngả lục lam; phần đất cân riêng, sương và núi hết ám lục mà cây vẫn xanh, đèn vẫn ấm. Độ sáng không đổi.
+  Không cần tải danh mục sao. Chỉ áp cho dự án tạo mới từ RAW; ảnh TIF, JPG giữ màu có sẵn trong file.
+- **Sửa lỗi**: tạo dự án Ngân Hà bằng dòng lệnh với cả thư mục RAW thì ảnh bị mất màu của máy, ra ngả lục.
+- **Máy đã đổi kính lọc** (máy mod, dư đỏ): app tự nhận ra và cân cả đất theo màu ban ngày đo được từ sao, nên ảnh hết tím hồng.
+
 ## 2026-12-24 (Claude, đất tối hết hồng tím, chưa phát hành)
 
 - **Màu đất tối** ở ảnh Ngân Hà có tiền cảnh giờ đúng như máy chụp. Trước đây rừng, núi tối bằng mức nhiễu bị dư đỏ và lam, thành hồng tím khi kéo sáng. Bản stack cũng bớt mảng lục ở góc trời. Chỉ áp cho dự án tạo mới.

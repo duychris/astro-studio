@@ -2,6 +2,20 @@
 
 Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Cân màu trời theo sao, đất cân riêng (Claude, 2026-12-24 tối, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
+
+Chủ dự án: "Vậy trả lại bước cân bằng màu. Trời cân màu theo sao, đất thì cân riêng"; "D600 và A7 là máy mod". Quyết định này thay lệnh bỏ cân trắng theo sao cùng ngày, chỉ cho ảnh Ngân Hà từ RAW.
+
+- **Chỗ làm**: `astrostudio/starwhite.py`, gọi trong `st_mw_split` khi có khoá `balance` (ba tấm RAW: đầu, giữa, cuối); template Ngân Hà mới có khoá này, dự án cũ không đổi, không tăng `version`.
+  Cách đo và lý do: [memory/can-mau-troi-dat.md](../memory/can-mau-troi-dat.md). `camera.daylight` đọc mức ban ngày của hãng từ libraw để nhận ra máy mod.
+- **Lỗi cũ tìm thêm, đã sửa**: tạo dự án Ngân Hà bằng dòng lệnh với cả thư mục RAW thì `colour` là thư mục, `colour.maker` không đọc được nên ảnh mất cân trắng và ma trận màu. Giao diện luôn truyền từng file nên không dính.
+- Đo thật: D4 trời R 2,03 B 1,45 (Gaia 2,01/1,49), đất G x0,94; D600 R 1,13 B 1,56 (Gaia 1,11/1,59), app nhận ra máy mod. Dự án: `portal-0.3.8/Ngan_Ha_D4_v2`, `Ngan_Ha_D600_thu`.
+  Ảnh: `dist/can-mau-Ngan_Ha_D4_v2.jpg`, `dist/can-mau-D600.jpg`.
+- VERIFIED: 25 phần của `run_parallel.py` 441 PASS, M31 và Orion lệch 0 (chạy riêng với `ASTRO_GATE_DATA`). Chưa mở cửa sổ app để xem, vì chỉ đổi engine và câu dịch.
+- Chủ dự án xem D600: "kéo mạnh ảnh này đi, data ngon vl". Mức kéo đã lưu trong dự án `Ngan_Ha_D600_thu`, ảnh ở `output/final_16bit.tif`. D600 đặt trên đế bám sao nên đất và cành cây nhoè; kéo "Độ sáng nền trời" và
+  "Khử nhiễu nền trời" mạnh thì hiện viền quanh rặng cây nhoè đó.
+- PENDING: A7 mới có file FITS đã stack nên chưa thử RAW của nó; máy không phải lưới Bayer (Fuji X-Trans) không đo được sao, trời giữ cân trắng máy ghi; pano, vệt sao, timelapse chưa có bước này.
+
 ## Màu ảnh Ngân Hà và video promo: ĐANG DỞ, chờ chủ dự án chọn màu (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
 Chủ dự án: "Ảnh đang bị nhiều vàng + lục, ngân hà bị chìm - contrast gắt nhưng màu chưa đúng", "Tăng thêm sức mạnh cho slider saturation của phần ngân hà", "Bấm auto như này cũng fail",
@@ -150,7 +164,7 @@ Chỉ áp cho dự án mới; dự án cũ giữ tham số cũ nên kết quả 
 - **`stack_camera` có `as_shot`** (chỉ Ngân Hà mới): trừ mức đen của cảm biến, cắt cháy ở từng tấm, không cho Siril co giãn. 0 = không có sáng, 1 = điểm cháy.
 - **Pano, vệt sao, timelapse**: tham số `as_shot`. Vệt sao: `trails.sensor_colour` trả màu vệt về số đo cảm biến, đèn cắt trắng ở từng tấm trước khi cộng.
 - **Ô "Giữ tiền cảnh"** và cọ tô: `gui/landbrush.py`, trang Nhập ảnh và Kiểm tra khung.
-- **Cân trắng theo sao: BỎ** ở Ngân Hà, pano, vệt sao, timelapse (chủ dự án: "có vẻ vô dụng", "Bỏ luôn"). Gaia vẫn giữ để định vị; DSO còn dùng nó để cân màu.
+- **Cân trắng theo sao: BỎ** ở pano, vệt sao, timelapse (chủ dự án: "có vẻ vô dụng", "Bỏ luôn"); ở Ngân Hà đã trả lại tối 2026-12-24, xem mục đầu file. Gaia vẫn giữ để định vị; DSO còn dùng nó để cân màu.
 - Kiểm: `as_shot`, `as_shot_more`, `light_of_the_frames` trong `gate/run_gate.py`; `gate/gui_land.py`.
 
 Bốn lỗi tìm thêm và đã sửa (đo trên ảnh thật):

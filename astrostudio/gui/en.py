@@ -1397,6 +1397,17 @@ ENGINE = {
     'vùng đất đã tô phủ gần hết ảnh: xoá bớt ở trang Kiểm tra khung':
         'the painted land covers almost the whole picture: erase some of it on the Check frames page',
     'lấy vùng đất đã tô': 'taking the painted land',
+    'cân màu theo sao': 'white balance on the stars',
+    '   cân màu trời theo {p0} sao: R x{p1}, B x{p2}': '   sky white balance on {p0} stars: R x{p1}, B x{p2}',
+    '   ! chỉ đo được {p0} sao trong file RAW: trời giữ cân trắng máy ghi lúc chụp':
+        '   ! only {p0} stars could be measured in the RAW files: the sky keeps the white balance as shot',
+    '   ! màu sao lệch quá xa cân trắng lúc chụp: trời giữ cân trắng máy ghi':
+        '   ! the star colors are too far from the white balance as shot: the sky keeps the balance as shot',
+    '   máy đã đổi kính lọc (dư đỏ): đất cũng lấy màu ban ngày đo theo sao, không theo cân trắng máy ghi':
+        '   camera with its filter changed (too much red): the land also takes the daylight balance measured on the stars',
+    '   cân màu đất riêng: đất không ngả lục hay hồng': '   land balanced on its own: no green or pink cast',
+    '   cân màu đất riêng: bớt ngả lục, G x{p0}': '   land balanced on its own: less green, G x{p0}',
+    '   cân màu đất riêng: bớt ngả hồng, G x{p0}': '   land balanced on its own: less pink, G x{p0}',
     '   ! không so được độ sáng bản stack với tấm RAW: lấy điểm sáng nhất làm mức cháy sáng':
         '   ! the brightness of the stack could not be compared with the RAW frame: its brightest point counts as burnt',
     '   ánh sáng giữ đúng như file RAW: trừ mức đen {p0} của máy, cháy sáng ở {p1}':

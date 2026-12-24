@@ -24,7 +24,9 @@ Người dùng cuối không cần biết các công cụ đó.
 1. **Ra file stack sạch, thế thôi.** Mọi thanh trượt ở 0 thì ảnh đúng là file stack: sáng như lúc chụp, xem bằng đường sRGB chuẩn. Đẹp là việc của người dùng.
 2. **CẤM đổi màu ở phần xử lý trước** (từ lúc mở ảnh tới hết khử nhiễu, làm nét). Chủ dự án, 2026-12-24: "Cấm đổi màu chỉ ở bước pre-processing thôi". Ở trang Hoàn thiện thì người dùng đổi thoải mái, và nút **Tự động** được cân cả WB vì chính họ bấm. RAW: cân trắng máy ghi lúc chụp và ma trận màu của hãng (`colour.maker`), không thêm gì. TIF, JPG: giữ màu có sẵn trong file.
    Không kéo nền trời về xám, không sửa màu đèn, sương, sao, không tăng bão hoà.
-   Không cân trắng theo sao, kể cả dưới dạng ô bật tắt: chủ dự án đã bỏ ô đó (2026-12-24). Muốn đổi màu thì có thanh nhiệt độ màu và lục – hồng.
+   **Ngoại lệ duy nhất, ảnh Ngân Hà từ RAW** (chủ dự án, 2026-12-24, quyết định sau cùng, thay lệnh bỏ cân trắng theo sao cùng ngày): "Vậy trả lại bước cân bằng màu. Trời cân màu theo sao, đất thì cân riêng."
+   Làm ở `starwhite.py`: đo sao trên cảm biến trần, không đo trên ảnh đã giải màu (sao nhỏ ở đó dư đỏ và lam, cân theo là cả ảnh ngả lục). Chỉ đổi màu, không đổi độ sáng.
+   Pano, vệt sao, timelapse và file TIF, JPG vẫn giữ màu có sẵn.
 3. **CẤM dìm tối, CẤM đẩy sáng, CẤM tự thêm tương phản.** Vùng tối là nơi stack có công nhất: không trừ mức đen, không ép bóng. Tiền cảnh không bao giờ tối hơn bản stack.
    Độ sáng tính theo mức cháy sáng của cảm biến, không theo điểm sáng nhất hay tối nhất trong bản stack: Siril co giãn theo hai điểm đó nên ảnh D4 từng tối mất 35 %.
    "Không trừ mức đen" là nói về bóng của ảnh. Mức đen của **cảm biến** (số máy ghi khi không có ánh sáng: Z6 1008, Sony 512, Canon 2048, D4 0) thì phải trừ đúng bằng số đó trước khi cân trắng,

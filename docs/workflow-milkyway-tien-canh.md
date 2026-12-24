@@ -107,7 +107,7 @@ Chuỗi bước Dải Ngân Hà của app: `stack_camera` → `combine` → `mw_
 |---|---|---|
 | 1. Stack | `stack_camera` có dark; máy đứng yên thì stack thêm một bản không căn sao cho đất | Đủ |
 | 2. Gỡ nền | Không có bước riêng. Ánh trời bị trừ trong `mw_finish`, tức là sau cân màu và sau StarNet | **Sai thứ tự** |
-| 3. Cân màu | Cân trắng theo sao trong `mw_split`, ngay sau khi trừ mức đen | Cân trên nền chưa gỡ quầng đèn |
+| 3. Cân màu | Trời cân theo sao, đất cân riêng, trong `mw_split` (`starwhite.py`) | Cân trên nền chưa gỡ quầng đèn |
 | Khử nhiễu | Tự viết (NL-means trên độ sáng, làm nhoè màu) bên trong `mw_finish`. Cosmic Clarity đã bị bỏ vì làm đám sao trông như vẽ | Thiếu bước khử nhiễu thật trên ảnh không sao |
 | 4. StarNet | `starnet -stretch` | Đủ |
 | 5. Kéo giãn không sao | Kiểu "Màu thật": mỗi kênh một đường cong riêng. Các kiểu khác nhuộm màu trời theo ảnh mẫu | **Không giữ màu**: màu trôi theo độ sáng |

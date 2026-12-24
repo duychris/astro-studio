@@ -26,6 +26,8 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Nút Tự động](nut-tu-dong.md) — một nút cho mỗi nhóm thanh, chỉ chạy khi bấm, không đụng phần thuộc về gu
 - [Thanh bước gọn](thanh-buoc-gon.md) — chỉ hiện bước người dùng phải làm; xong bước nào có nút Tiếp
 - [Dải Ngân Hà: file sạch trước kéo sáng](milkyway-pre-stretch.md) — app dựng file kiểu Sequator; gu ảnh để thanh trượt; land_mean, lamps, flatten
+- [Cân màu trời và đất](can-mau-troi-dat.md) — trời theo sao đo trên cảm biến trần, đất gỡ ám riêng; không cần Gaia
+- [Máy ảnh mod](may-anh-mod.md) — D600 và A7 dư đỏ, cân trắng máy ghi không dùng được
 - [Màu thật của máy ảnh](mau-that-cua-may-anh.md) — ảnh nhạt là do thiếu ma trận màu, đừng bù bằng bão hoà
 - [Vệt sao](vet-sao.md) — ghép vệt thật từ nhiều tấm, không dựng giả; kiểu vệt tính từ lớp `when`
 - [CẤM tự đổi màu, dìm tối, đẩy sáng](ket-qua-trung-tinh.md) — màu của cảm biến/hồ sơ hãng, đất sáng đúng bản stack, chỉ áp cho phần xử lý trước, Hoàn thiện và nút Tự động được cân WB; đọc trước khi đụng màu hay độ sáng

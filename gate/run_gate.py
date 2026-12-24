@@ -719,7 +719,7 @@ def as_shot(tmp):
         return 255 * float(np.percentile(np.abs(mwlayers.srgb(a) - mwlayers.srgb(b))[part], 99))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     p = {s['stage']: s['params'] for s in pl}
-    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'flatten': True}
+    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'flatten': True, 'balance': ['a.NEF']}
           and p['stack_camera'].get('guess_land') is False and p['mw_layers'] == {}, p['mw_split'])
     check('as shot: corners, noise and sharpness are looked after without being asked', p['mw_split'].get('flatten') and not p['denoise'].get('off') and not p['sharpen'].get('off'))
     every, solve, SM.solve_frame = np.ones((h, w), bool), SM.solve_frame, lambda *_: None
@@ -730,7 +730,7 @@ def as_shot(tmp):
         final = mwlayers.finish(imageio.load_fits_rgb(out['linear']), imageio.load_fits_rgb(out['linear']), nightscape.load_mask(out['sky_mask']), None, how)
         d = 255 * float(np.percentile(np.abs(final - mwlayers.srgb(even)), 99))
         check('as shot: sliders at 0 show the stack', d < 1.5, f'{d:.2f} of 255')
-        check('as shot: no balance on the stars is measured or offered', set(how) == {'keep_colour', 'unit'} and 'star_wb' not in mwlayers.DEFAULTS)
+        check('as shot: a file that comes with its colours is not balanced', set(how) == {'keep_colour', 'unit'} and 'star_wb' not in mwlayers.DEFAULTS)
         q, out, _ = split('even', ground='land_x.png')
         m = nightscape.load_mask(out['sky_mask'])
         land, sky = m < .01, m > .99
@@ -774,6 +774,86 @@ def as_shot(tmp):
     for name, a, b in (('noise reduction', dn, even), ('sharpening', sh, dn)):
         k = np.array([[np.median(a[c][:, i]) / np.median(b[c][:, i]) for i in range(3)] for c in (~hill, hill)])
         check(f'as shot: {name} leaves brightness and colour alone', abs(k - 1).max() < .015, np.round(k, 3).tolist())
+
+
+def sky_and_land_balance():
+    """The owner, 2026-12-24: "Trời cân màu theo sao, đất thì cân riêng". A made-up RAW frame: stars whose colour is known on a teal sky,
+    a green land under them, lamps and plants on it."""
+    from types import SimpleNamespace as N
+    from astrostudio import sensor, starwhite as W
+    rng = np.random.default_rng(5)
+    H, V, burnt = 1200, 1800, 16000.
+    y, x = np.mgrid[:H, :V]
+    hill = y > 800
+    sun = np.array([.5, 1, .66], np.float32)                 # what a star like the sun leaves in R, G, B of this sensor
+    scene = np.where(hill[..., None], np.array([18., 40, 20], np.float32), np.array([150., 360, 210], np.float32))      # both greenish after 1.7, 1, 1.7
+    scene[1000:1100, 200:600] = (12, 60, 14)                 # a meadow
+    pts = np.zeros((H, V, 3), np.float32)
+    at = np.stack([rng.integers(20, V - 20, 500), rng.integers(20, 780, 500)], 1)
+    heat = rng.normal(0, .18, 500)[:, None]                  # blue ones and orange ones around the middle
+    pts[at[:, 1], at[:, 0]] = 10 ** rng.uniform(4.3, 5.6, (500, 1)) * sun * (1 / W.TYPICAL[0], 1, 1 / W.TYPICAL[1]) * np.exp(heat * (-1, 0, 1))
+    light = np.minimum(scene + cv2.GaussianBlur(pts, (0, 0), 1.6), burnt)
+    lamps = np.zeros((H, V, 3), np.float32)
+    for lx, ly in zip(rng.integers(40, V - 40, 900), rng.integers(840, H - 40, 900)):
+        lamps[ly, lx] = np.array([9e4, 6e4, 5e3])            # a town, far more orange points than there are stars
+    town = np.minimum(light + cv2.GaussianBlur(lamps, (0, 0), 1.6), burnt)
+    sites = [[(0, 0)], [(0, 1), (1, 0)], [(1, 1)]]
+    c = np.where(y % 2 == 0, np.where(x % 2 == 0, 0, 1), np.where(x % 2 == 0, 1, 2))
+
+    def bare(a):
+        return np.clip(np.take_along_axis(a, c[..., None], 2)[..., 0] + rng.normal(0, 8, (H, V)) + 1008, 0, 65535).astype(np.float32) / 65535
+    with tempfile.TemporaryDirectory() as d:
+        for n in ('b.nef', 'a.nef', 'c.NEF', 'd.nef', 'e.nef', 'notes.txt'):
+            (Path(d) / n).touch()
+        check('balance: a folder of lights gives its first, middle and last RAW', [f.name for f in W.some([d])] == ['a.nef', 'c.NEF', 'e.nef'] and [f.name for f in W.some([d], 1)] == ['a.nef'])
+    said, kept = [], (sensor.readings, W.some, W.camera.white_level, W.camera.raw_black, W.camera.orientation)
+    W.some, W.camera.white_level, W.camera.raw_black = lambda f: list(f), lambda *_: burnt + 1008, lambda *_: 1008
+    ctx = N(siril=N(exe=''), log=said.append)
+
+    def mask(w, h):
+        return cv2.resize((~hill).astype(np.float32), (w, h), interpolation=cv2.INTER_AREA)
+    try:
+        W.camera.orientation, sensor.readings = lambda *_: None, lambda *_: (bare(town), sites)
+        star = W.by_stars(ctx, ['a'], mask)
+        off = np.abs(star * sun / sun[1] - 1).max()
+        check('balance: a star like the sun is white, lamps on the land are no stars', off < .03, f'{star} off {off:.3f}')
+        turned = np.rot90(town, -1)                          # held upright: the sensor lies on its side
+        W.camera.orientation = lambda *_: 8
+        side = np.rot90(c, -1)
+        sensor.readings = lambda *_: (np.clip(np.take_along_axis(turned, side[..., None], 2)[..., 0] + 1008, 0, 65535).astype(np.float32) / 65535,
+                                      sensor.turned(sites, (H, V), -1))
+        got = W.by_stars(ctx, ['a'], mask)
+        check('balance: the land is found in a frame that lies on its side', got is not None and np.abs(got / star - 1).max() < .02, got)
+        W.camera.orientation, sensor.readings = lambda *_: None, lambda *_: (bare(np.where(hill[..., None], light, scene)), sites)
+        check('balance: too few stars, nothing is guessed', W.by_stars(ctx, ['a'], mask) is None)
+        sensor.readings = lambda *_: None
+        check('balance: a sensor of another kind, nothing is guessed', W.by_stars(ctx, ['a'], mask) is None)
+    finally:
+        sensor.readings, W.some, W.camera.white_level, W.camera.raw_black, W.camera.orientation = kept
+    light[1150:1160, 1000:1010] = burnt                      # a burnt lamp
+    shot, matrix = np.array([1.7, 1, 1.7], np.float32), np.array([[1.7, -.6, -.1], [-.15, 1.5, -.35], [0, -.4, 1.4]], np.float32)
+    m = cv2.GaussianBlur((~hill).astype(np.float32), (0, 0), 3)
+    old = W.camera.maker_colour(light / burnt, shot, matrix, 1.)
+    new = W.develop(light / burnt, (shot, matrix), 1., m, star, np.array([2.2, 1, 1.3]), said.append)
+    lum = lambda a: a @ W.LUM
+    for name, part in (('sky', np.s_[20:760]), ('land', np.s_[1110:1190, 20:900])):
+        k = float(np.median(lum(new[part])) / np.median(lum(old[part])))
+        check(f'balance: the {name} is as bright as before', abs(k - 1) < .01, f'{k:.3f}')
+    green = lambda a, part: float(np.log(np.median(a[part][..., 1]) / np.sqrt(np.median(a[part][..., 0]) * np.median(a[part][..., 2]))))
+    hillside, meadow = np.s_[1110:1190, 20:900], np.s_[1010:1090, 210:590]
+    check('balance: the green cast on the land goes, no pink comes', -.02 < green(new, hillside) < .06 < green(old, hillside), (green(old, hillside), green(new, hillside)))
+    check('balance: a meadow stays green', green(new, meadow) > .3, green(new, meadow))
+    lamp = new[1153:1157, 1003:1007].reshape(-1, 3).mean(0)
+    check('balance: a burnt lamp stays white', np.ptp(lamp) < .01 and lamp.min() > .98, lamp)
+    pink = W.cast(np.where(hill[..., None], np.array([.02, .017, .02], np.float32), .1).astype(np.float32), hill.astype(np.float32))
+    mixed = np.full((H, V, 3), .02, np.float32)
+    mixed[::2, :, 1] *= 1.3                                  # half of it greener, half not: colours of things, no cast
+    mixed = cv2.resize(mixed[:40, :40], (V, H), interpolation=cv2.INTER_NEAREST)
+    check('balance: a pink cast goes the same way, colours of things do not', pink > 1.1 and abs(W.cast(mixed, np.ones((H, V), np.float32)) - 1) < .02, pink)
+    red = W.develop(light / burnt, (shot, matrix), 1., m, star * [.5, 1, 1], np.array([2.2, 1, 1.3]), said.append)
+    check('balance: a camera without its red filter is noticed', any('đổi kính lọc' in s for s in said) and red[hillside][..., 0].mean() < new[hillside][..., 0].mean())
+    same = W.develop(light / burnt, (shot, matrix), 1., np.ones((H, V), np.float32), None, None, said.append)
+    check('balance: no stars and no land, the picture is as shot', np.abs(same - old).max() < 1e-6)
 
 
 def dark_land(tmp):
@@ -1378,6 +1458,7 @@ if __name__ == '__main__':
         as_shot_more(Path(d))
         light_of_the_frames(Path(d))
         dark_land(Path(d))
+        sky_and_land_balance()
     if not (DATA / 'approved').exists():
         print('SKIP  image checks: gate/data/ is not on this computer')
     else:
