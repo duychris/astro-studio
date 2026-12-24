@@ -10,6 +10,12 @@
 - **Thanh "Làm nổi Dải Ngân Hà"** giờ nâng ánh sáng của riêng dải. Trước đây nó nâng luôn lớp trời xám nằm trước dải, nên dải sáng lên mà trông bạc. Độ sáng khi kéo vẫn như cũ, chỉ màu của dải đậm lên;
   trời, đất và khe bụi giữ nguyên. Chỉ áp cho dự án tạo mới.
 
+## 2026-12-25 (Claude, app tự ghép phần trời ảnh Ngân Hà, chưa phát hành)
+
+- **Phần trời ghép theo sao giờ do app tự ghép**, không qua Siril. Màu trời là trung bình của cả bộ ảnh thay vì theo tấm đầu; mép cây, mép núi bớt hẳn đốm tím và lục; sao nét ngang Siril.
+  Chỉ áp cho dự án Ngân Hà tạo mới từ 8 tấm RAW trở lên. Siril vẫn lo trừ dark, giải màu và ghép các loại ảnh khác.
+- **Bộ cài có sẵn numba**, người dùng không phải tải thêm gì. Máy nào không chạy được thì app tự quay về ghép bằng Siril.
+
 ## 2026-12-24 (Claude, cân màu trời theo sao, đất cân riêng, chưa phát hành)
 
 - **Ảnh Ngân Hà từ RAW được cân màu**: bầu trời cân theo màu của sao trong ảnh, hết ngả lục lam; phần đất cân riêng, sương và núi hết ám lục mà cây vẫn xanh, đèn vẫn ấm. Độ sáng không đổi.

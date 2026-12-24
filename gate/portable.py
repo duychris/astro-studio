@@ -2,7 +2,7 @@
 
   python -s gate/portable.py [folder] [--image picture.tif]
 
-1. its Python takes nothing from outside the folder;  2. it finds its own Siril, and Siril knows the camera sensors;
+1. its Python takes nothing from outside the folder;  2. it finds its own Siril, and Siril knows the camera sensors; the app's own stack (numba) runs;
 3. it writes a video with its own FFmpeg, whose licence is beside it;  4. with an empty user profile and no other Python in reach, Siril works and builds no Python environment of its own;
 5. the window opens.  With --image: also runs a whole project on that picture in the empty profile (minutes)."""
 import argparse
@@ -18,7 +18,7 @@ PROBE = r'''
 import json, sys, os
 import cv2, scipy.ndimage, scipy.optimize, astropy.io.fits, astropy.wcs
 from PyQt6 import QtWidgets
-from astrostudio import tools, camera, colour, presets, siril, video
+from astrostudio import tools, camera, colour, ownstack, presets, siril, video
 import numpy as np, subprocess
 from pathlib import Path
 import tempfile
@@ -30,10 +30,16 @@ mp4 = Path(tempfile.mkdtemp()) / 'thử.mp4'
 with video.VideoWriter(mp4, 320, 180, fps=24, cfg=cfg) as vw:
     for i in range(12):
         vw.write(np.full((180, 320, 3), i / 12, np.float32))
+rng, few = np.random.default_rng(1), Path(tempfile.mkdtemp())
+for i in range(9):
+    a = rng.normal(3000, 60, (3, 200, 300)); a[:, 100, 150] += 9000 * (i == 4)
+    astropy.io.fits.writeto(few / f'r_{i}.fits', a.round().astype(np.uint16))
+own = ownstack.stack(sorted(few.glob('*.fits')))[0]
 seen = subprocess.run([str(ff), '-hide_banner', '-i', str(mp4), '-map', '0:v', '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace').stderr
 mods = {n: getattr(m, '__file__', None) for n, m in list(sys.modules.items())}
 print('@@' + json.dumps({
     'ffmpeg': str(ff), 'video': 'Video: h264' in seen and 'frame=   12' in seen,
+    'stack': [float(own.mean()), float(own.std()), float(own[:, 100, 150].max())], 'compiled': os.environ['NUMBA_CACHE_DIR'],
     'root': root, 'siril': cfg['siril_cli'], 'path': sys.path,
     'outside': sorted(f for f in mods.values() if f and not os.path.abspath(f).startswith(root)),
     'sensors': out.count('Sony'), 'objects': len(camera._catalog()), 'curves': str(colour._database()),
@@ -78,6 +84,8 @@ def main():
         d = json.loads(line[2:])
         ok('only its own files are loaded', not d['outside'], str(d['outside'][:3] or ''))
         ok('its own Siril', Path(d['siril']).is_relative_to(root), d['siril'])
+        ok('the app stacks by itself, compiled into the user\'s folder', abs(d['stack'][0] - 3000) < 3 and d['stack'][1] < 25 and d['stack'][2] < 3120
+           and Path(d['compiled']).is_relative_to(Path(tmp)) and any(Path(d['compiled']).rglob('*.nbc')), str([round(v, 1) for v in d['stack']]))
         ok('its own FFmpeg writes a video', Path(d['ffmpeg']).is_relative_to(root) and d['video'], d['ffmpeg'])
         ok('the licence and source address of FFmpeg', 'GNU GENERAL PUBLIC LICENSE' in (root / 'ffmpeg' / 'LICENSE').read_text(encoding='utf-8')
            and 'Source Code: https://' in (root / 'ffmpeg' / 'README.txt').read_text(encoding='utf-8'))

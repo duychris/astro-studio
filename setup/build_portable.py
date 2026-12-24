@@ -19,7 +19,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 NAME = 'SkyRadar Astro Studio'
 # what the app imports (grep over astrostudio/); their own requirements are followed from the package metadata
-PACKAGES = ['numpy', 'scipy', 'astropy', 'opencv-python', 'PyQt6', 'certifi']
+PACKAGES = ['numpy', 'scipy', 'astropy', 'opencv-python', 'PyQt6', 'certifi', 'numba']
 # PyQt6 ships all of Qt; the app draws with these three
 QT_MODULES = {'QtCore', 'QtGui', 'QtWidgets', 'sip', '__init__'}
 QT_DLLS = re.compile(r'^(Qt6(Core|Gui|Widgets|Svg|Network|DBus)|opengl32sw|msvcp140.*|vcruntime140.*|concrt140|d3dcompiler_47|'
@@ -58,7 +58,7 @@ def keep(rel):
         return False
     if p[0] == 'cv2' and p[-1].startswith('opencv_videoio_ffmpeg'):
         return False                                  # video files only
-    if p[0] in ('numpy', 'scipy') and 'tests' in p:
+    if p[0] in ('numpy', 'scipy', 'numba', 'llvmlite') and 'tests' in p:
         return False
     if p[0] == 'PyQt6':
         if len(p) == 2:

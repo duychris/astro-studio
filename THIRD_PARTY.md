@@ -22,6 +22,8 @@ Mỗi bản dựng ghi commit của nó trong `bundle.json` và phiên bản t�
 | SciPy 1.18.1 | Tính toán | BSD-3-Clause | <https://pypi.org/project/scipy/1.18.1/> |
 | OpenCV (opencv-python 5.1.0.95) | Xử lý ảnh | Apache-2.0 | <https://pypi.org/project/opencv-python/5.1.0.95/> |
 | Astropy 8.0.3, astropy-iers-data, PyERFA 2.0.1.5 | Toạ độ, FITS | BSD-3-Clause | <https://pypi.org/project/astropy/8.0.3/> |
+| Numba 0.68.1 | Biên dịch bộ ghép ảnh riêng của app (`ownstack.py`) | BSD-2-Clause | <https://pypi.org/project/numba/0.68.1/> |
+| llvmlite 0.50.0 (gồm LLVM) | Numba cần | BSD-2-Clause; LLVM: Apache-2.0 với ngoại lệ LLVM | <https://pypi.org/project/llvmlite/0.50.0/> |
 | certifi 2026.11.20 | Chứng chỉ khi tải dữ liệu | MPL-2.0 | <https://pypi.org/project/certifi/2026.11.20/> |
 | PyYAML 6.0.5, packaging 26.4 | Astropy cần | MIT; Apache-2.0 hoặc BSD-2-Clause | <https://pypi.org/project/PyYAML/6.0.5/>, <https://pypi.org/project/packaging/26.4/> |
 

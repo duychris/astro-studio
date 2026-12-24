@@ -319,6 +319,29 @@ def _stack_fields(ctx, p, art, lights):
     return {'stacks': stacks, 'stacks_aligned': False, 'stacks_info': info, 'meta': meta}
 
 
+def _own_stack(ctx, d, seq, out):
+    """The app's own stack (ownstack.py) of frames that lens.py has aligned -> True when it is there; else Siril stacks them"""
+    try:
+        from . import ownstack
+    except Exception as e:                                  # numba is not there, or may not run on this computer
+        ctx.log(f'   ! bộ stack của app không chạy được trên máy này, dùng Siril: {e}')
+        return False
+    frames = sorted(d.glob(f'r_{seq}_*.fits'))
+    if len(frames) < OWN_LEAST:                             # too few to tell what does not belong
+        return False
+    try:
+        lost, facts = ownstack.stack_file(frames, out, lambda v: ctx.log(f'   %% {int(v)} ghép ảnh'))
+    except Exception as e:
+        ctx.log(f'   ! bộ stack của app gặp lỗi, dùng Siril: {e}')
+        return False
+    ctx.log(f'   trời: app tự ghép {len(frames)} ảnh, không qua Siril; bỏ {100 * lost:.1f} % số đo lạc; '
+            f'ảnh mờ nhất có sao to gấp {facts["soft"].max():.2f} lần ảnh nét nhất')
+    return True
+
+
+OWN_LEAST = 8                  # frames; fewer are left to Siril's median
+
+
 @stage('stack_camera', version=2)
 def st_stack_camera(ctx, p, art):
     lights = _files(p['lights'])
@@ -660,6 +683,7 @@ def st_stack_camera(ctx, p, art):
 
     # without Siril's own registration there are no star sizes to weigh the frames by
     rej_own = rej.replace('wfwhm', 'noise')
+    own = bool(p.get('own_stack') and shot)      # in the numbers of the frames, as `as_shot` wants them
     times = {}
     if p.get('land') and p.get('lens_align'):
         t = None if lights[0].suffix.lower() in camera.FITS_EXT else when(lights)
@@ -685,7 +709,8 @@ def st_stack_camera(ctx, p, art):
                     f.replace(d / f.name)
                 ctx.siril.run(d, [f'seqapplyreg {seq} -interp=lanczos4 {filt}'.strip()], bits=16, name='applyreg.ssf')
             _clean(d, f'{seq}_*')
-            ctx.siril.run(d, [f'stack r_{seq} {rej_own if bent else rej}{norm} -32b -out=../stk_cam_01'], bits=16, name='stack.ssf')
+            if not (own and bent and _own_stack(ctx, d, seq, out)):
+                ctx.siril.run(d, [f'stack r_{seq} {rej_own if bent else rej}{norm} -32b -out=../stk_cam_01'], bits=16, name='stack.ssf')
             shutil.rmtree(d, ignore_errors=True)
         stacks.append(str(out))
         info.append({'file': str(out), 'filter': '', 'frames': n})
@@ -738,10 +763,11 @@ def st_stack_camera(ctx, p, art):
                     raise RuntimeError(f'mẻ {j} chỉ canh sao được {max(got, 0)}/{len(files)} ảnh. Dọn thêm chỗ trống trên ổ đĩa '
                                        'để ghép một mẻ, hoặc bỏ bớt ảnh mây, ảnh rung')
                 _clean(d, f'{seq}_*')
-                ctx.siril.run(d, [f'stack r_{seq} {rej_own}{norm} -32b -out=../stk_cam_{j:02d}'] if bent else
-                                 [f'unselect r_{seq} 1 1',
-                                  f'stack r_{seq} {rej}{norm} -32b -filter-included {filt}'
-                                  f' -out=../stk_cam_{j:02d}'], bits=16, name='stack.ssf')
+                if not (own and bent and _own_stack(ctx, d, seq, out)):
+                    ctx.siril.run(d, [f'stack r_{seq} {rej_own}{norm} -32b -out=../stk_cam_{j:02d}'] if bent else
+                                     [f'unselect r_{seq} 1 1',
+                                      f'stack r_{seq} {rej}{norm} -32b -filter-included {filt}'
+                                      f' -out=../stk_cam_{j:02d}'], bits=16, name='stack.ssf')
                 shutil.rmtree(d, ignore_errors=True)
                 if not out.exists():
                     raise RuntimeError(f'batch {j} was not stacked')

@@ -24,6 +24,22 @@ Chủ dự án: "Bước làm nổi dải ngân hà khiến màu nhạt đi nhi�
 - VERIFIED: `run_parallel.py` 448 PASS, M31 và Orion lệch 0; ảnh D600, D4 trước và sau đã xem. Bốn mục mới trong `milky way region`, một mục `as shot` ở `run_gate.py`. `i18n_check.py` còn đỏ hai câu có từ trước (đất tự gộp, nhiễu máy cắt ở 0), đã dịch ở nhánh `feat/stack-rieng`.
 - PENDING: chủ dự án chưa xem trong cửa sổ app. Chưa gộp: `feat/pano-curve`, `fix/mau-stack` cũng sửa `mwlayers.py`. Bộ stack của app nằm ở nhánh `feat/stack-rieng`, không phụ thuộc nhánh này.
 
+## App tự ghép phần trời ảnh Ngân Hà (Claude, 2026-12-25, nhánh `feat/stack-rieng`, worktree `stack-rieng`, tách từ e1585d3)
+
+Chủ dự án: "Tao nghĩ có khi cần "thoát ly" nốt cái siril thôi", rồi "Làm cả hai", "hai nhánh riêng", "Sao ko đưa sẵn numba vào bộ cài?".
+
+- `astrostudio/ownstack.py` (numba), gọi từ `stages_camera._own_stack`, bật bằng `own_stack` trong template Ngân Hà mới. Dự án cũ và loại ảnh khác vẫn ghép bằng Siril, không tăng `version`.
+  Ít hơn 8 khung, căn sao phải nhờ Siril, máy thiếu numba hoặc gặp lỗi: Siril ghép như cũ, nhật ký có ghi. Số đo và lý do: [memory/thu-stack-rieng.md](../memory/thu-stack-rieng.md).
+- numba 0.68.1 và llvmlite 0.50.0 đã cài vào `%LOCALAPPDATA%\siril\venv`, có trong `setup/build_portable.py`, `THIRD_PARTY.md`; `gate/portable.py` bắt bản dựng phải tự ghép được.
+  Lần ghép đầu trên mỗi máy biên dịch khoảng 10 giây, lưu ở `%LOCALAPPDATA%\AstroStudio\numba`.
+- VERIFIED: `run_parallel.py` 455 PASS (thêm phần `own_stack`), M31 và Orion lệch 0; `i18n_check.py` đạt (dịch luôn hai câu cũ còn thiếu); `build_portable.py` rồi `gate/portable.py` đạt, numba chạy trong bản dựng.
+  Bộ cài nặng thêm khoảng 135 MB trên đĩa, nén còn chừng 45 MB. CHƯA đóng file setup.
+- VERIFIED bằng dự án thật chạy từ dòng lệnh: `thu-stack-rieng-20261224/D4-stack-app` trọn chuỗi, `D600-stack-app` phần stack. Viền lục tím ở mép núi, mép cây hết. Ảnh so: `thu-stack-rieng-20261224/lan-4-trong-app/`.
+- D600: trời mới sáng gấp 1,94 lần bản Siril, và đó là đúng: tấm đầu chụp ISO 400 f/2.8, mười tấm sau ISO 560 f/2.4, Siril kéo cả bộ về tấm đầu nên trời tối bằng nửa phần đất.
+  Hạt sáng tối của nền D600 nhiều hơn Siril chừng 19 % vì khung nét được tính nhiều hơn; hạt màu ít hơn 7 %. D4 ngang nhau.
+- PENDING: chưa thử flat, DSO, Dwarf, máy có mức đen khác 0 bằng ảnh thật. Siril còn lo: đổi RAW, master dark, trừ dark, debayer. Chưa gộp; nhánh `fix/mau-dai` độc lập, hai nhánh cùng sửa
+  `presets.py`, `run_gate.py`, `CHANGELOG.md`, `HANDOFF.md`, `MEMORY.md` nên khi gộp phải giữ cả hai phần.
+
 ## Cân màu trời theo sao, đất cân riêng (Claude, 2026-12-24 tối, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
 Chủ dự án: "Vậy trả lại bước cân bằng màu. Trời cân màu theo sao, đất thì cân riêng"; "D600 và A7 là máy mod". Quyết định này thay lệnh bỏ cân trắng theo sao cùng ngày, chỉ cho ảnh Ngân Hà từ RAW.
