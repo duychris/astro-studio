@@ -360,7 +360,7 @@ def st_mw_finish(ctx, p, art):
     return _finish(ctx, p, art, 'mw_finish', milkyway.finish)
 
 
-@stage('mw_layers', version=2)
+@stage('mw_layers', version=3)
 def st_mw_layers(ctx, p, art):
     return _finish(ctx, {**p, **how_shown(_need(art, 'sky_info', 'mw_layers'))}, art, 'mw_layers', mwlayers.finish)
 

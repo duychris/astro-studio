@@ -38,7 +38,7 @@ class Bands:
     how = {'keep_colour': True, 'unit': None}
     _crop = staticmethod(lambda a: a)
 
-    def __init__(self, cast=(1, 1, 1), land=.012, hills=None, own=False, light=1.):
+    def __init__(self, cast=(1, 1, 1), land=.012, hills=None, own=False, light=1., corner=1., fog=None):
         self.how = {'keep_colour': True, 'unit': light if own else None}
         rng = np.random.default_rng(5)
         w, h = 900, 600
@@ -48,6 +48,9 @@ class Bands:
         on = y > ridge
         land = np.where(y < ridge + 60, land if hills is None else hills, land)          # far hills in haze, brighter than the ground
         sl = np.where(on, land, s)[..., None] * np.where(on[..., None], 1., np.array(cast)) + rng.normal(0, 8e-4, (h, w, 3)) + mwlayers.PEDESTAL
+        sl[..., 0] *= np.where((x > 780) & (y < 130), corner, 1.)                       # where the lens loses red
+        if fog is not None:
+            sl = np.where((on & (x > 450))[..., None], np.array(fog, np.float32), sl)      # fog lit by the lamps of a town
         self.mask = cv2.GaussianBlur((~on).astype(np.float32), (0, 0), 1)
         self._core = mwlayers.prepare(sl.astype(np.float32), sl.astype(np.float32), self.mask, None, work=900, own=own)
 
@@ -148,6 +151,15 @@ def milky_way(check, tmp):
     dark = mw(P, 'whole', {'sky_ev': -1.0})
     check('auto, Milky Way: a sky made darker on purpose stays darker', dark['exposure'] <= max(w['exposure'], 0) + .02, (dark, w))
     check('auto, Milky Way: a noisy sky is smoothed, a quiet one is not asked twice', 0 <= s['bg_smooth'] <= .8 and mw(P, 'sky', s) == s, (s, mw(P, 'sky', s)))
+    # Nikon D4 at 14 mm, 2026-12-24: a green corner made the whole sky pink, and the fog over the town pinker still
+    pink = lambda v, on: float(np.median((v[on][:, 1] - (v[on][:, 0] + v[on][:, 2]) / 2) / v[on].mean(1)))  # noqa: E731
+    for name, bad in (('a green corner', Bands(cast=(.95, 1.12, .97), corner=.6)), ('fog under street lamps', Bands(cast=(.86, 1.12, .95), corner=.6, fog=(.16, .14, .09)))):
+        q, pr = mw(bad, 'whole'), A.Bands(bad, d0)
+        v = pr.shot({**d0, **q})
+        lit = pr.land & (v @ A.LUM > 1.3 * float(np.median(v[pr.sky] @ A.LUM)))
+        got = [pink(v, pr.sky)] + ([pink(v, lit)] if 'fog' in name else [])
+        check(f'auto, Milky Way: {name} does not turn the picture pink', min(got) > -.05 and pink(v, pr.sky) < pink(pr.shot(d0), pr.sky), (np.round(got, 3).tolist(), q))
+        check(f'auto, Milky Way: {name}, pressing twice is pressing once', mw(bad, 'whole', q) == q)
     black = Bands(land=.013)
     g = mw(black, 'land')
     pr = A.Bands(black, d0)

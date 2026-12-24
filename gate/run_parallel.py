@@ -10,7 +10,7 @@ parts|={m:f'__import__("{m}").run(G.check)' for m in ('robust_synthetic','camera
 parts|={'m31':T+"G.chain(Path(d),'m31_fast','M31_16bit.tif',0)",'orion':T+"G.chain(Path(d),'orion','Orion_16bit.tif',2)"}
 def one(kv):
     t=time.time()
-    r=subprocess.run([sys.executable,'-s','-c',"import sys;sys.path[:0]=['gate','.'];sys.argv=['run_gate.py']\nimport run_gate as G\n"+kv[1]+"\nsys.exit(1 if G.fails else 0)"],cwd=repo,capture_output=True,text=True,encoding='utf-8',errors='replace')
+    r=subprocess.run([sys.executable,'-X','utf8','-s','-c',"import sys;sys.path[:0]=['gate','.'];sys.argv=['run_gate.py']\nimport run_gate as G\n"+kv[1]+"\nsys.exit(1 if G.fails else 0)"],cwd=repo,capture_output=True,text=True,encoding='utf-8',errors='replace')
     return kv[0],r,time.time()-t
 bad=0;n=0
 with ThreadPoolExecutor(5) as ex:

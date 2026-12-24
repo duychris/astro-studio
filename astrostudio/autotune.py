@@ -32,7 +32,8 @@ LEVELS = {
 LEVELS['trails_finish'] = LEVELS['mw_layers']
 QUIET = 1.1 / 255                       # noise of the sky that no longer shows at the size of the preview
 RIDGE = .8                              # hills on the skyline against the sky right over them, at most
-GREENEST = 97                           # per cent of the sky that must not be greener than grey
+GREENEST = 97                           # per cent of the sky that must not be greener than grey,
+PINK = .03                              # as long as neither the middle of it nor lamplight on the land gets pinker than this. See _Meter.cast
 GREY = .02                              # a cast smaller than this is not seen: leave the sliders alone
 # what each group may move, in the order of the sliders on the page
 GROUPS = {
@@ -214,13 +215,32 @@ class _Meter:
 
     def cast(self, real=True, **new):
         """how far the empty sky is from grey: red against blue in the middle of it, green against both in its greenest part.
-        A sky has gradients: with the middle just grey, the light over the horizon came out green (two panoramas, 2026-12-24)"""
+        A sky has gradients: with the middle just grey, the light over the horizon came out green (two panoramas, 2026-12-24).
+        The greenest part alone may be one corner where the lens loses red (Nikon D4, 14 mm): grey there made the whole sky pink,
+        the owner: "Bấm auto như này cũng fail". So whichever comes first. The owner's own edit of a panorama has the middle at -.03.
+        Fog lit by street lamps turns pink before a sky with airglow is grey: it has a say too"""
         x, on = self.shot(real, **new), self.probe.sky
         r, _, b = (float(c) for c in np.median(x[on], 0))
         v = cv2.blur(x.astype(np.float32), (9, 9))[cv2.erode(on.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0]
         v = v if len(v) > 200 else x[on]                             # the grain is not colour, and no light from beside the sky
         s = np.maximum(v.mean(1), 1e-4)
-        return (r - b) / max(float(np.median(s)), 1e-4), float(np.percentile((v[:, 1] - (v[:, 0] + v[:, 2]) / 2) / s, GREENEST))
+        g = (v[:, 1] - (v[:, 0] + v[:, 2]) / 2) / s
+        green = min(float(np.percentile(g, GREENEST)), float(np.median(g)) + PINK)
+        lit = self._lit()
+        if lit is not None:
+            v = x[lit]
+            green = min(green, float(np.median((v[:, 1] - (v[:, 0] + v[:, 2]) / 2) / np.maximum(v.mean(1), 1e-4))) + PINK)
+        return (r - b) / max(float(np.median(s)), 1e-4), green
+
+    def _lit(self):
+        """land brighter than the sky: only lamps do that at night. None when there is hardly any"""
+        if not hasattr(self, '_lamps'):
+            self._lamps, land = None, getattr(self.probe, 'land', None)
+            if land is not None and land.any() and self.probe.sky.any():
+                L = self.shot(temp=0.0, tint_gm=0.0) @ LUM
+                on = land & (L > 1.3 * float(np.median(L[self.probe.sky])))
+                self._lamps = on if on.mean() > .02 else None
+        return self._lamps
 
     def agreed(self, find):
         """find(real) -> where a slider belongs, in the picture as it is and with the regions at rest. The smaller move when both

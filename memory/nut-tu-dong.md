@@ -17,6 +17,7 @@ Chủ dự án (2026-12-23) hỏi làm nút auto cho thanh trượt, rồi chọ
 - Bẫy đã gặp: nhóm Cả ảnh cân màu chồng lên nhóm Bầu trời (trời thành xanh); nâng đất làm núi xa chìm vào trời; nâng sáng DSO làm lộ nhiễu nền;
   lõi tinh vân cháy kéo Phơi sáng xuống làm mất phần mờ. Mỗi bẫy có một mục trong `gate/autotune_synthetic.py`.
 - Cân trắng là một phần của nút, cả ở ảnh Ngân Hà, pano, vệt sao: "Tự động thì nó đc cân cả wb chứ" (2026-12-24). Cân theo giữa trời thì chân trời ngả lục: đo phần trời lục nhất.
+- Phần trời lục nhất có khi chỉ là một góc ống kính mất đỏ, hoặc sương sáng đèn: cân theo nó thì cả ảnh hồng ("Bấm auto như này cũng fail", 2026-12-24). Nay chặn bằng `autotune.PINK` so với giữa trời.
 - Pano 20 mm: nút ra −40 / −62, chủ dự án tự chỉnh −47 / −60. Dùng làm mốc khi sửa thước.
 - Đo trong luồng của ảnh xem trước (`PreviewThread.measure`), không gọi `prev.render` từ luồng giao diện.
 - Thêm thanh mới vào một nhóm: muốn tự động thì thêm vào `autotune.GROUPS` và viết luật, không thì thôi.

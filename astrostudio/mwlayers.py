@@ -26,6 +26,7 @@ REGIONS = ('mw', 'ha', 'sky', 'stars', 'land')
 # colour by range of hue, after Siril's Color Saturation (its ranges, measured on a colour chart: 346-20, 20-60, 60-200,
 # 170-200, 200-280, 280-346 degrees; here 60-170, so that no hue lies in two). Siril cuts hard at a range's edge and at the
 # background threshold, which speckles a noisy sky: here both fade.
+BAND_COLOUR = 9.                       # times its own colour, the saturation slider of the Milky Way at the far right
 HUES = {'red': (346, 20), 'orange': (20, 60), 'green': (60, 170), 'cyan': (170, 200), 'blue': (200, 280), 'purple': (280, 346)}
 HUE_SLIDERS = ('mw_sat', 'bg_sat', 'ground_sat')                                 # each also as <name>_<hue>
 DEFAULTS |= {f'{k}_{h}': 0.0 for k in HUE_SLIDERS for h in HUES}
@@ -106,6 +107,22 @@ def _above(r, on, g):
     md = float(np.median(v))
     s = max(1.4826 * float(np.median(np.abs(v - md))), .01 * md)
     return 1 - min(1., 4 * g) * (1 - _sm(r, md + (3 * g - 1) * s, md + (3 * g + 1) * s))
+
+
+def _band_saturation(p, C, L, keep=None):
+    """_saturation() of the Milky Way. Its own light is a thin layer over the light of the sky, so its colour stays weak at the
+    2.5 times of the other regions (the owner, 2026-12-24: "Tăng thêm sức mạnh cho slider saturation của phần ngân hà"):
+    up to BAND_COLOUR times here. The first half of the slider stays gentle, close to what it was. One colour works on top
+    of all colours, so its slider at the far left is grey whatever the other says."""
+    up = lambda v: 1.5 * v + (BAND_COLOUR - 2.5) * v ** 3 if v > 0 else v  # noqa: E731
+    if not any(p[k] for k in ('mw_sat', *(f'mw_sat_{h}' for h in HUES))):
+        return None
+    k = np.float32(1 + up(p['mw_sat']))
+    if any(p[f'mw_sat_{h}'] for h in HUES):
+        H = _hue(C, L)
+        k = k * np.maximum(1 + sum(up(p[f'mw_sat_{h}']) * hue_weight(H, h) for h in HUES if p[f'mw_sat_{h}']), 0)
+    k = np.clip(k, 0, 1.5 * BAND_COLOUR) - 1
+    return k if keep is None else np.where(k > 0, k * keep, k)
 
 
 def _saturation(p, key, C, L, keep=None):
@@ -322,7 +339,7 @@ def _maps(c, p):
     if c['model']:                                 # the band's own light: more colour must not tint the sky in front of it too
         front = c['model'][0]
         Cb = c['C'] - (front - front.mean(2, keepdims=True))
-    kb = _saturation(p, 'mw_sat', Cb, D * s0, _above(D, off, p['mw_guard']) if p['mw_guard'] else None)
+    kb = _band_saturation(p, Cb, D * s0, _above(D, off, p['mw_guard']) if p['mw_guard'] else None)
     kg = _saturation(p, 'bg_sat', c['C'], D * s0)
     if kb is not None or kg is not None:
         add = c['C'] * ((0. if kb is None else kb if Cb is c['C'] else np.minimum(kb, 0)) * c['band'] + (0. if kg is None else kg) * bg)[..., None].astype(np.float32)

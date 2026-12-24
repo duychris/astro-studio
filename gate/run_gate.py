@@ -479,8 +479,13 @@ def regions(rgb, sl, mask):
     check('regions: every hue belongs to one colour range', np.abs(sum(R.hue_weight(H, h) for h in R.HUES) - 1).max() < 1e-6)
     chart, L = np.zeros((40, 60, 3), np.float32), np.full((40, 60), .2, np.float32)
     chart[:, :30], chart[:, 30:] = (.05, -.02, -.03), (-.03, -.02, .05)                               # red beside blue
-    k = R._saturation({**R.DEFAULTS, 'mw_sat_red': 1.}, 'mw_sat', chart, L)
-    check('regions: a colour range leaves the other colours alone', k[:, :30].min() > 1 and np.abs(k[:, 30:]).max() == 0)
+    k = R._saturation({**R.DEFAULTS, 'bg_sat_red': 1.}, 'bg_sat', chart, L)
+    q = R._band_saturation({**R.DEFAULTS, 'mw_sat_red': 1.}, chart, L)
+    check('regions: a colour range leaves the other colours alone', all(x[:, :30].min() > 1 and np.abs(x[:, 30:]).max() < 1e-6 for x in (k, q)))
+    band = lambda **q: R._band_saturation({**R.DEFAULTS, **q}, chart, L)  # noqa: E731
+    check('regions: the colour of the Milky Way goes far, and starts gently', abs(band(mw_sat=1.) + 1 - R.BAND_COLOUR) < 1e-4 and band(mw_sat=.2) < .4 and band(mw_sat=-1.) == -1)
+    q = band(mw_sat=1., mw_sat_red=-1.)
+    check('regions: one colour of the Milky Way turned off is off, however strong the rest', np.abs(q[:, :30] + 1).max() < 1e-4 and np.abs(q[:, 30:] + 1 - R.BAND_COLOUR).max() < 1e-3)
     rng = np.random.default_rng(5)
     r = 1 + rng.normal(0, .02, (100, 100))
     r[:20] = 2

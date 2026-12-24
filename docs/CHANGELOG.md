@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 (Claude, thanh Độ bão hoà Ngân Hà mạnh hơn, nút Tự động hết hồng, chưa phát hành)
+
+- **Độ bão hoà của vùng Ngân Hà** (cả thanh chung và thanh từng màu): kéo hết cỡ giờ là 9 lần màu gốc, trước là 2,5 lần. Nửa đầu thanh vẫn nhẹ gần như cũ. Trời và đất không đổi.
+  Dự án đã kéo thanh này sẽ báo "cần chạy lại" ở trang Hoàn thiện và ra đậm màu hơn.
+- **Nút Tự động** không còn làm cả ảnh ngả hồng khi một góc trời ngả lục, hoặc khi có sương sáng đèn.
+
 ## 2026-12-24 (Claude, trang studio.skyradar.vn làm lại bằng 0.3.8)
 
 - Ảnh Ngân Hà, star trails, Vùng Orion làm lại từ đầu trong app 0.3.8. Thêm mục Star trails với bảy kiểu vệt, mục Timelapse có video, và các tính năng mới của 0.3.8.

@@ -2,6 +2,22 @@
 
 Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Màu ảnh Ngân Hà và video promo: ĐANG DỞ, chờ chủ dự án chọn màu (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
+
+Chủ dự án: "Ảnh đang bị nhiều vàng + lục, ngân hà bị chìm - contrast gắt nhưng màu chưa đúng", "Tăng thêm sức mạnh cho slider saturation của phần ngân hà", "Bấm auto như này cũng fail",
+"Bộ ảnh này của tao - khi làm tay thì có nhiều vùng phát xạ Oxy đấy", "dựng video promo đa kênh", "Dọc ngang thôi, ko cần vuông".
+
+- **Thanh bão hoà Ngân Hà**: `mwlayers._band_saturation`, `BAND_COLOUR` = 9; `mw_layers` lên `version=3`. **Nút Tự động**: `autotune.PINK`, `_lit`. Cả hai CHƯA có trong 0.3.8.
+- VERIFIED: `run_parallel.py`, M31 và Orion lệch 0; ba phần `stack_files`, `round3_synthetic`, `timelapse_synthetic` lần đầu hỏng vì tiến trình con in tiếng Việt ra cp1252, đã thêm `-X utf8` và chạy lại đạt.
+  `autotune_synthetic` 38, `gui_auto` trên Ngan_Ha_D4 đạt.
+- **Chờ chọn**: `dist/promo-0.3.8/bang-mau-ngan-ha.jpg`, thông số ở `dist/promo-0.3.8/mau-ngan-ha/ban-<số>.json`. Chọn xong mới xuất ảnh, thay ảnh trên trang (đổi tên file), quay cảnh `chinh`, làm hook.
+- Hai file `CHI_6427…copy3.tif`, `CHI_6428…copy.tif` cạnh ảnh gốc D4 (Photoshop, 2025-03) là bản chủ dự án làm tay từ cùng bộ, dùng để so màu; chụp lúc gần sáng nên trời khác giờ với 30 tấm đem stack.
+- Vùng lam ngọc trong stack: ngay dưới dải và phía trên phải. Máy ảnh màu không tách được vạch Oxy nên chỉ là ASSUMPTION; đừng kéo tắt sắc lam ngọc của dải (`mw_sat_cyan`) để khử ám lục.
+- Mask đất của Ngan_Ha_D4 do AI tô có bậc đứng ở x≈2310, làm hiện vệt cắt ở chân trời khi kéo màu mạnh. Đã vá tay (`land_f4f01dfbb8.png`) và chạy lại tới bước tách sao.
+- **Đổi màu ở bước nào**: chỉ bước Tách trời và đất đổi màu (cân trắng máy và ma trận màu của hãng), ra đúng màu JPG của máy; R/G, B/G giữa trời .49/.55 thành .77/.88, JPG .79/.89.
+  Từ đó tới bước tách sao không đổi. Ảnh XEM TRƯỚC thì sai màu vì `imageio.autostretch` trừ một mức đen cho cả ba kênh; chưa sửa phần đó.
+- **Video promo**: kịch bản, giọng đọc xong; `setup/promo/quay_app.py` tự quay cửa sổ app. Đã quay `nhap` (chưa soi). Còn: `chinh`, `vetsao`, quay web nét hơn, dựng 1080×1920 và 1920×1080, caption. Cấm rung, cấm zoom.
+
 ## Trang studio.skyradar.vn làm lại bằng 0.3.8 (Claude, 2026-12-24, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
 Chủ dự án: "làm lại ảnh mà đưa lên đi", "Cập nhật luôn cả các tính năng lên portal", "Xem còn sót tính năng nào ko? Ví dụ timelapse - startrail nhiều style", "Tìm ảnh thì tìm ở Downloads, làm lại từ đầu".
