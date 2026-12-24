@@ -1398,6 +1398,14 @@ ENGINE = {
         'the painted land covers almost the whole picture: erase some of it on the Check frames page',
     'lấy vùng đất đã tô': 'taking the painted land',
     'cân màu theo sao': 'white balance on the stars',
+    '   máy tự trừ mức đen: nhiễu {p0:.1f} bị máy cắt ở 0, tính lại ánh sáng vùng tối theo đó':
+        '   the camera takes its black level off itself: noise {p0:.1f} was cut off at 0, the light of the dark parts is worked out again',
+    '   mặt đất: app tự lấy trung bình {p0} ảnh, không qua Siril': '   land: {p0} frames averaged by the app itself, not by Siril',
+    'ghép ảnh': 'stacking',
+    '   ! bộ stack của app không chạy được trên máy này, dùng Siril: {p0}': "   ! the app's own stacker cannot run on this computer, using Siril: {p0}",
+    '   ! bộ stack của app gặp lỗi, dùng Siril: {p0}': "   ! the app's own stacker failed, using Siril: {p0}",
+    '   trời: app tự ghép {p0} ảnh, không qua Siril; bỏ {p1:.1f} % số đo lạc; ': '   sky: {p0} frames stacked by the app itself, not by Siril; {p1:.1f} % stray readings dropped; ',
+    'ảnh mờ nhất có sao to gấp {p0:.2f} lần ảnh nét nhất': 'stars in the softest frame are {p0:.2f} times as wide as in the sharpest',
     '   cân màu trời theo {p0} sao: R x{p1}, B x{p2}': '   sky white balance on {p0} stars: R x{p1}, B x{p2}',
     '   ! chỉ đo được {p0} sao trong file RAW: trời giữ cân trắng máy ghi lúc chụp':
         '   ! only {p0} stars could be measured in the RAW files: the sky keeps the white balance as shot',

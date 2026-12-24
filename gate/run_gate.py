@@ -952,6 +952,66 @@ def dark_land(tmp):
         camera.raw_black, camera.white_level, colour.maker, camera.read_exif = keep
 
 
+def own_stack(tmp):
+    """The app's own stack of the sky (new Milky Way projects): colour and brightness of the frames as they were, nothing that crossed
+    a single frame, no coloured specks, clean edges; Siril takes over where it cannot run"""
+    from types import SimpleNamespace
+    from astropy.io import fits
+    from astrostudio import ownstack, presets, stages_camera as SC
+    ask = {s['stage']: s['params'] for s in presets.template('camera', preset='milkyway', lights=['a.nef'])}['stack_camera']
+    others = [s['params'] for k in ('nebula', 'galaxy', 'clean') for s in presets.template('camera', preset=k, lights=['a.nef'])]
+    check('own stack: new Milky Way projects ask for it, no others', ask.get('own_stack') is True and not any('own_stack' in o for o in others))
+    rng, n, H, W, BAR = np.random.default_rng(5), 12, 330, 460, np.float32([2400, 3000, 2700])
+    yy, xx = np.mgrid[:H, :W].astype(np.float32)
+    stars = np.zeros((H, W), np.float32)
+    for x, y, f in zip(rng.uniform(25, W - 25, 160), rng.uniform(25, H - 25, 160), rng.uniform(1500, 12000, 160)):
+        stars += f * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / 4)
+    d, files = tmp / 'b', []
+    d.mkdir()
+    sky = np.linspace(.8, 1.2, n)                                                      # the sky gets brighter through the night
+    for i in range(n):
+        a = stars[None] + BAR[:, None, None] * sky[i] + rng.normal(0, 60, (3, H, W))
+        if i == 4:
+            a[:, :, 200:206] += 6000                                                   # an aircraft
+        if i == 7:
+            a[0, 60:64, 60:64] += 900                                                  # seen in red only
+        a[:, yy > H - 20 - i] = 0                                                      # the frame ends here
+        files.append(d / f'r_x_{i + 1:05d}.fits')
+        fits.writeto(files[-1], np.clip(a, 0, 65535).round().astype(np.uint16), fits.Header({'ROWORDER': 'BOTTOM-UP'}))
+    out, log = tmp / 'own.fits', []
+    ctx = SimpleNamespace(log=log.append)
+    check('own stack: it runs on this computer', SC._own_stack(ctx, d, 'x', out), ' | '.join(log[-1:]))
+    a, hdr = fits.getdata(out) * 65535, fits.getheader(out)
+    plain = np.median((stars < 1) & (yy < H - 60))
+    bare = (stars < 1) & (yy < H - 60)
+    got = np.array([c[bare].mean() for c in a])
+    check('own stack: sky colour and light are the average of all frames', plain == 1 and np.abs(got / BAR - 1).max() < .002, np.round(got / BAR, 4).tolist())
+    peak = stars > 2000
+    check('own stack: stars keep their light', abs(float(((a.mean(0) - BAR.mean())[peak] / stars[peak]).mean()) - 1) < .01)
+    streak = bare & (xx >= 200) & (xx < 206)
+    check('own stack: nothing left of an aircraft', abs(a[:, streak].mean() - got.mean()) < 12, f'{a[:, streak].mean() - got.mean():.1f} of 6000')
+    check('own stack: a reading in one colour leaves no coloured speck', abs((a[0] - a[1])[60:64, 60:64].mean() - (BAR[0] - BAR[1])) < 30)
+    check('own stack: less noise than a frame, nearly as little as can be', a[1][bare].std() < 60 / n ** .5 * 1.25, f'{a[1][bare].std():.1f}, at best {60 / n ** .5:.1f}')
+    rim = (stars < 1) & (yy > H - 30) & (yy <= H - 21)
+    check('own stack: no step where some frames end', np.abs(a[:, rim].mean(1) / BAR - 1).max() < .01 and not a[:, H - 1].any(), np.round(a[:, rim].mean(1) / BAR, 4).tolist())
+    check('own stack: the file says how many frames', hdr['STACKCNT'] == n and hdr['ROWORDER'] == 'BOTTOM-UP' and hdr['BITPIX'] == -32)
+    shutil.rmtree(d)
+    check('own stack: no frame is held open', not d.exists())
+    d.mkdir()
+    keep = sys.modules['astrostudio.ownstack']
+    import astrostudio
+    sys.modules['astrostudio.ownstack'] = None
+    del astrostudio.ownstack
+    try:
+        check('own stack: without numba Siril does it, and the log says so', not SC._own_stack(ctx, d, 'x', out) and 'Siril' in log[-1], log[-1])
+    finally:
+        sys.modules['astrostudio.ownstack'] = astrostudio.ownstack = keep
+    for i in range(9):
+        (d / f'r_x_{i:05d}.fits').write_bytes(b'broken')
+    check('own stack: a fault leaves nothing behind, Siril does it', not SC._own_stack(ctx, d, 'x', tmp / 'new.fits') and not list(tmp.glob('new*')), log[-1])
+    del ownstack
+
+
 def light_of_the_frames(tmp):
     """A landscape stack keeps the light of its RAW frames: black level off (a Nikon Z6 without darks came out purple in the dark,
     2026-12-24), a lamp that is burnt in some frames only stays white, dark corners go although land lies opposite"""
@@ -1458,6 +1518,7 @@ if __name__ == '__main__':
         as_shot_more(Path(d))
         light_of_the_frames(Path(d))
         dark_land(Path(d))
+        own_stack(Path(d))
         sky_and_land_balance()
     if not (DATA / 'approved').exists():
         print('SKIP  image checks: gate/data/ is not on this computer')
