@@ -198,14 +198,15 @@ def _band(sl, S, near, lat, model, u):
 
 
 def _feather(band, S, up, u):
-    """The mask melting into the sky around it: a blur as wide as the band itself asks for, so no slider shows where it ends.
+    """The mask melting into the sky around it, over more than half the width of the band, so no slider shows where it ends (the owner
+    asked for it twice as soft as the first try, 2026-12-24; much wider and it is the whole sky, no longer the Milky Way).
     It sees sky only, and the edge towards the land stays where it is."""
     on = (band > .5).astype(np.uint8)
     half = float(cv2.distanceTransform(on, cv2.DIST_L2, 5).max()) if on.any() and not on.all() else 0.
-    b = _gm(band, S, float(np.clip(.55 * half, 50 * u, 160 * u))) * S
+    b = _gm(band, S, float(np.clip(1.2 * half, 90 * u, 320 * u))) * S
     if (S < .5).any():
         b = b * _sm(up / len(S), 0, .04)
-    return np.clip(b * min(1 / max(float(b.max()), 1e-3), 1.25), 0, 1).astype(np.float32)       # the middle stays as strong as it was
+    return np.clip(b * min(1 / max(float(b.max()), 1e-3), 2.), 0, 1).astype(np.float32)       # the middle stays as strong as it was
 
 
 def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work=WORK, own=False):
@@ -261,9 +262,10 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
         band = near * _sm(_gm(raw, S, 45 * u) / around, .97, 1.14)                # one piece, with the lanes inside it
         if sol is not None and ('lat' in sol or own):
             band = np.maximum(band, .75 * near)      # a panorama shows the whole arch: its faint stretches belong to it too
+    where = band                                                                  # what is measured off the band goes by this, the sliders by 'band'
     if own:
         band = _feather(band, S, up, u)
-    alone = _gm(raw, S * (1 - band) + .02 * S, 60 * u)
+    alone = _gm(raw, S * (1 - where) + .02 * S, 60 * u)
 
     # hydrogen: red beyond the colour of the light around it. The land is filled with sky, or its lamps would count
     pick = sl[sky & (raw <= np.percentile(raw[sky], 40))]
@@ -286,7 +288,7 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     log(f'   mức trời {s0:.4f}; {"dải Ngân Hà theo định vị sao" if sol is not None else "dải Ngân Hà theo độ sáng"}; '
         f'khí hydro (Ha) phủ {100 * found:.3f} % bầu trời')
     lum = np.maximum(a.mean(2), 0).astype(np.float32)
-    return {'W': W, 'H': H, 'u': u, 'a': a, 'sl': sl, 'S': S, 's0': s0, 'model': model, 'near': near, 'band': band, 'around': around, 'D': D,
+    return {'W': W, 'H': H, 'u': u, 'a': a, 'sl': sl, 'S': S, 's0': s0, 'model': model, 'near': near, 'band': band, 'where': where, 'around': around, 'D': D,
             'alone': alone, 'ha': ha, 'has_ha': found > 1e-5, 'C': _chroma(sl, raw, 5 * u), 'Ca': _chroma(a, lum, 3 * u),
             'Lg': np.maximum(_g(lum, 2 * u), .02 * s0),
             'white': float(np.clip(np.percentile(_g(lum, 2 * u), 99.9) / s0, 12, WHITE))}
@@ -314,7 +316,7 @@ def _maps(c, p):
     if p['cool']:
         v = p['cool'] * bg[..., None]
         G = mul(G, 1 + v * np.array([-.10, 0, .14], np.float32))
-    D, off = c['D'] / c['around'], (S > .99) & (c['band'] < .02)
+    D, off = c['D'] / c['around'], (S > .99) & (c['where'] < .02)
     Cb = c['C']
     if c['model']:                                 # the band's own light: more colour must not tint the sky in front of it too
         front = c['model'][0]

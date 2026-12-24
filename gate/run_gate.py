@@ -533,9 +533,9 @@ def milkyway_region():
     for name, m in (('land painted', (~hill).astype(np.float32)), ('land not painted', np.ones((h, w), np.float32))):
         c = R.prepare(rgb, sl, m, sol, work=w, own=True)
         b = c['band']
-        check(f'milky way region, {name}: the glow and the land are not in it', b[core].mean() > .8 and b[plain].mean() < .03 and b[fog].mean() < .05,
+        check(f'milky way region, {name}: the glow and the land are not in it', b[core].mean() > .8 and b[plain].mean() < .07 and b[fog].mean() < .05,
               f'band {b[core].mean():.2f}, sky {b[plain].mean():.3f}, fog {b[fog].mean():.3f}')
-        check(f'milky way region, {name}: it fades out, no edge', slope(b) < 14, f'from 1 to 0 over {100 / slope(b):.1f} % of the width')
+        check(f'milky way region, {name}: it fades out, no edge', slope(b) < 7, f'from 1 to 0 over {100 / slope(b):.1f} % of the width')
         ya, yb = (R.develop(c, {**how, **q}) for q in ({}, {'mw_sat': 1., 'mw': .5}))
         off = np.abs(cv2.GaussianBlur(yb - ya, (0, 0), 6))
         check(f'milky way region, {name}: its sliders leave the empty sky alone', off[plain].max() < .012 < .03 < off[core].mean(1).max(),
