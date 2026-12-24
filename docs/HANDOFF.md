@@ -12,6 +12,10 @@ Cập nhật: 2026-12-24, Claude. Ghi đè file này khi trạng thái đổi; l
 - **Mask Ngân Hà.** `mwlayers._feather`; `where` là mask cứng để đo, `band` là mask mềm cho thanh trượt. `mw_layers` lên `version=2`. Khi gộp `fix/mau-stack` thì `mwlayers.py` và `run_gate.py` sẽ đụng: giữ `_feather` và `where`.
 - VERIFIED: `run_parallel.py` 393/393, M31 và Orion lệch 0 (chạy ở 6b51028; sau đó không đụng bước xử lý nào). `gui_models` (vi, en) 28, `gui_land` (vi, en) 24, `autotune_synthetic` 34, `gui_auto` trên hai pano thật, `i18n_check` đạt.
   Cửa sổ thật: 6 NEF D600, tải model bằng nút trong app 15 giây, tô xong sau 5,7 giây. Pano 20 mm: Tự động ra Nhiệt độ màu −40, Cân lục – hồng −62; chủ dự án tự chỉnh trước đó là −47 và −60.
+- PENDING, gộp `feat/ban-0.3.7` (9cc0f75, "kéo thanh là ảnh đổi theo") vào nhánh này: CHƯA làm, chờ chủ dự án nói trong phiên này. Đã thử `git merge-tree`: xung đột ở `gui/common.py`, CHANGELOG, HANDOFF.
+  `PreviewThread._job` là hai thứ khác nhau: bên kia là hình cần vẽ (params, view, live), bên này là nhóm thanh cần đo cho nút Tự động. Đổi tên một bên, giữ `live`, `_want` và `_params` (`gate/gui_timelapse.py` đọc).
+  Bên kia bỏ `preview.quick`, thay bằng lớp `Live`; `common.py` bên này còn gọi `prev.quick`. `_measure_ref` chạy luồng riêng nên có thể trùng lúc với `measure`.
+  Gộp xong chạy: `run_parallel.py`, `gui_timelapse`, `gui_round3`, `gui_layers`, `gui_regions`, `gui_drag`, `gui_auto`, `autotune_synthetic`, `gui_models`, `gui_land`.
 - Chưa thử: máy yếu (lúc tìm trời cần khoảng 2,4 GB RAM trong vài giây, xong thì trả lại), stack trọn một bộ với vùng đất do AI tô, ảnh có trời chỉ lọt qua vòm đá hay tán lá.
 
 ## Bản 0.3.7: Pano và Mosaic chung một mục (Claude, 2026-12-24, nhánh `feat/ban-0.3.7`, worktree `stack-tif`)
