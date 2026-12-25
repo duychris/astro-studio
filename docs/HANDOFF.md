@@ -11,6 +11,7 @@ Chủ dự án: "Làm hoàn thiện 2 phiên bản mac intel và linux - sau đ�
 - VERIFIED Linux (lần chạy 51846467991, commit ce18546): mở cửa sổ vi và en, chạy trọn một dự án FITS, nút Dừng trên Ubuntu 22.04, 24.04, 26.04, Debian 13, Fedora 45, Arch, openSUSE Tumbleweed; phần xử lý ảnh đạt trên Ubuntu. File đang phát: SHA-256 `eb2e3e85f00cb6b91a7bf1e6137037bfd991703222abe69050dc7bcd75b827c5`, 229.640.696 byte.
 - VERIFIED Mac Intel (lần chạy 51845692256, commit 40c3b5b): đã ký, Apple công chứng, Gatekeeper nhận; mở cửa sổ vi và en, chạy trọn một dự án FITS, nút Dừng. Phần xử lý ảnh đạt 681, hỏng 1: `speed_synthetic` đòi định vị pano hai lần giống từng bit. Nguyên nhân: thư viện Accelerate của Apple làm tròn khác nhau giữa hai lần chạy trên chip Intel, tâm ống kính lệch tới khoảng 0,00001 điểm ảnh. Không sửa app; sửa bài kiểm, riêng Mac Intel cho lệch dưới khoảng một phần nghìn điểm ảnh (commit 2329990), chạy lại trên đúng file đã ký 6/6 lượt đạt (lần chạy 51852935670). File đang phát: SHA-256 `506b0d2eb44174caa009f25795f8546dcea54cf1ba37fc040719b79dcf804b8c`, 199.996.487 byte.
 - VERIFIED Windows sau khi sửa mã chung: `run_parallel.py` 689 đạt, M31 và Orion lệch 0; `i18n_check`, `update_synthetic` đạt.
+- VERIFIED đã đăng (Version `85ecead4-3de3-4f8f-baa3-4ea85e692591`): trang tải có bốn nút, bốn link `/tai/` trả 200, 18 trang thật khớp với repo; hai file mới đọc ngược từ kho về đúng SHA-256.
 - PENDING: chưa ai bấm thử trên máy Linux hay Mac Intel thật; RAW thật, model AI, M31, Orion chưa kiểm trên hai hệ này. Linux chưa có đổi màu theo hồ sơ màn hình, chưa có bản cho máy ARM.
 - Bản Mac Intel sẽ hết dựng được trên GitHub khoảng mùa thu 2027, khi họ bỏ máy Mac Intel.
 - `update.json` đang phát chưa có khoá `mac`, `linux`. Lần `release.py prepare` kế tiếp tự ghi, theo tên file có trên trang.
@@ -21,7 +22,7 @@ Chủ dự án: "SEO thật mạnh cho trang này... cả tiếng Anh lẫn ti�
 
 - VERIFIED: `site_counts.mjs`, `update_synthetic.py`, `site_pages.py check` đạt; xem bằng mắt 1280 và 375 px, 10 trang tiếng Việt và trang chủ tiếng Anh không tràn ngang.
 - VERIFIED trên trang thật (lần đưa lên đầu: Version `22219116-4b2b-4658-8b06-df63dfb9472a`): 18 trang trả 200, trang lạ trả 404. Sitemap đã gửi trong Search Console, Google đọc được đủ 18 trang; đã xin lập chỉ mục cho các trang chính. Google hiện hay chưa thì phải chờ vài ngày tới vài tuần. Máy kiểm tra của Google từng bị đếm là người xem (2 lượt mỗi lần xin lập chỉ mục); đã lọc và trừ lại 21 lượt trong D1.
-- Hệ máy chạy được (Windows, Mac chip Apple) chỉ ghi ở hai trang chủ; bài hướng dẫn dẫn về đó. Có bản Linux hay Mac Intel thì sửa hai trang chủ, dòng `free` trong `setup/site_pages.py`, và bài Sequator cho Mac.
+- Hệ máy chạy được (Windows, Mac chip Apple và Intel, Linux) chỉ ghi ở hai trang chủ, dòng `free` trong `setup/site_pages.py`, bài Sequator cho Mac và bài chụp bằng điện thoại. Thêm bớt hệ máy thì sửa đủ các chỗ đó.
 - Link từ skyradar.vn: thêm 2026-12-26 ở repo skyradar-web, PR 140 (bảng chào trang chính, `/about`, `/en/about`, `/download`, 54 trang `/diem-chup/`). Đổi địa chỉ bài `/huong-dan/stack-anh-milky-way/`, `ghep-star-trail`, `chup-dai-ngan-ha-bang-dien-thoai` thì phải sửa cả bên đó.
 - Topic GitHub: 18 topic, chủ dự án duyệt, đưa lên 2026-12-26.
 
