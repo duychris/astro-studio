@@ -313,9 +313,10 @@ def _seen(l, q, f0):
     return m, _softness(l, q[ok]) if ok.sum() >= 20 else np.nan
 
 
-def _facts(fr, sharp=SHARP):
+def _facts(fr, sharp=SHARP, tell=None):
     """offsets n x c, gains, softness, weights, how the sky of each frame differs from place to place. Gains (another ISO, thin cloud) are
     read off the stars, one for all colours; a spread within 5 % is left alone"""
+    from .frames import told
     c, h, w = fr.shape
     ref = np.empty(fr.shape, np.float32)
     fr.read(fr.n // 2, 0, h, ref)
@@ -334,7 +335,7 @@ def _facts(fr, sharp=SHARP):
         d = (e[:, :, 2:] - 2 * e[:, :, 1:-1] + e[:, :, :-2])[:, ::2, ::2]
         return m, 1.4826 * np.median(np.abs(d), (1, 2)) / 6 ** .5, *_seen(a.mean(0), q0, f0)
     with ThreadPoolExecutor(min(6, max(1, int(3e8 // (c * h * w))), os.cpu_count() or 1)) as pool:      # whole frames: about 4 GB at most
-        got = list(pool.map(one, range(fr.n)))
+        got = list(pool.map(told(one, fr.n, tell), range(fr.n)))
     bg, noise = (np.stack([g[i] for g in got]) for i in (0, 1))
     gain, soft = (np.array([g[i] for g in got], float) for i in (2, 3))
     gain /= gain.mean()
@@ -360,13 +361,16 @@ def _facts(fr, sharp=SHARP):
     return off, gain, soft, wt / wt.mean(), dev
 
 
+LOOK = 40.                      # per cent of the time that goes into looking at the frames before the first row is stacked
+
+
 def stack(files, say=None, sharp=SHARP):
     """files: aligned 16-bit colour frames, 0 in every colour = outside the frame -> picture c x h x w in the numbers of the frames,
     share of the readings left out h x w, facts of the frames. say(per cent): how far it is"""
     fr = Frames(files)
     c, h, w = fr.shape
     n = fr.n
-    off, gain, soft, wt, dev = _facts(fr, sharp)
+    off, gain, soft, wt, dev = _facts(fr, sharp, say and (lambda v: say(LOOK * v)))
     ig, off, wt = (1 / gain).astype(np.float32), off.astype(np.float32), wt.astype(np.float32)
     net = network(n, {(n - 1) // 2, n // 2})
     out, lost = np.zeros((c, h, w), np.float32), np.zeros((h, w), np.float32)
@@ -382,7 +386,7 @@ def stack(files, say=None, sharp=SHARP):
         rows(np.ascontiguousarray(b), y, off, ig, dev, wt, net, True, KAPPA, TURNS, 1., out, lost)
         done.append(y)
         if say and len(done) % 24 == 0:
-            say(100 * len(done) * ROWS / h)
+            say(LOOK + (100 - LOOK) * min(1., len(done) * ROWS / h))
     from .frames import free_memory
     each = 4. * n * c * ROWS * w * 1.5                                      # one thread's rows of all frames, and what it works with
     with ThreadPoolExecutor(int(np.clip(free_memory() / 3 / each, 1, max(1, (os.cpu_count() or 4) - 4)))) as pool:

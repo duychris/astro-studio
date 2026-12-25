@@ -140,15 +140,16 @@ class RunPageMixin:
         self.b_old.clicked.connect(self._own_steps)
         v.addWidget(self.b_old, 0, Qt.AlignmentFlag.AlignLeft)
         row = QHBoxLayout()
-        b = QPushButton(tr('Chạy tất cả'))
-        b.clicked.connect(lambda: self.start_run())
-        row.addWidget(b)
         b = self.b_from = QPushButton(tr('Chạy lại từ bước đã chọn'))
         b.setToolTip(tr('Chọn một dòng trong bảng trên trước'))
         b.setEnabled(False)
         b.clicked.connect(self._run_from_selected)
         self.r_list.itemSelectionChanged.connect(lambda: self.b_from.setEnabled(bool(self.r_list.selectedItems()) and self.proc is None))
         row.addWidget(b)
+        self.b_colour = QPushButton(tr('Màu & nền…').replace('&', '&&'))
+        self.b_colour.setToolTip(tr('Đổi cách gỡ nền, tắt San nền hoặc cân màu lại'))
+        self.b_colour.clicked.connect(lambda: self.rail.select(4))
+        row.addWidget(self.b_colour)
         row.addStretch()
         v.addLayout(row)
         v.addStretch()
@@ -156,6 +157,7 @@ class RunPageMixin:
 
     def _fill_run(self):
         rows = self.proj.status()
+        self.b_colour.setVisible(self._has('bge') and not self._land())       # that page has nothing for a landscape
         self.r_list.setRowCount(0)
         self._run_row = None
         err, solve = '', False

@@ -36,6 +36,7 @@ HUES = {'red': (346, 20), 'orange': (20, 60), 'green': (60, 170), 'cyan': (170, 
 HUE_SLIDERS = ('mw_sat', 'bg_sat', 'ground_sat')                                 # each also as <name>_<hue>
 DEFAULTS |= {f'{k}_{h}': 0.0 for k in HUE_SLIDERS for h in HUES}
 DEFAULTS |= {'mw_guard': 0.0, 'ground_guard': 0.0}                               # colour is added only above the background
+DEFAULTS |= {'bge': 0.0, 'bge_amount': 1.0}                                      # background extraction: a switch (0 or 1), and how much of it
 
 
 def _snug(m, L, r):
@@ -337,11 +338,44 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     log(f'   mức trời {s0:.4f}; {"dải Ngân Hà theo định vị sao" if sol is not None else "dải Ngân Hà theo độ sáng"}; '
         f'khí hydro (Ha) phủ {100 * found:.3f} % bầu trời')
     lum = np.maximum(a.mean(2), 0).astype(np.float32)
-    return {'W': W, 'H': H, 'u': u, 'a': a, 'sl': sl, 'S': S, 's0': s0, 'model': model, 'near': near, 'band': band, 'where': where, 'around': around, 'D': D,
+    return {'W': W, 'H': H, 'u': u, 'a': a, 'sl': sl, 'S': S, 's0': s0, 'sky0': s0, 'away': away, 'model': model, 'near': near, 'band': band, 'where': where, 'around': around, 'D': D,
             'layers': _layers(D, around, S, u) if own else (),
             'alone': alone, 'ha': ha, 'has_ha': found > 1e-5, 'C': _chroma(sl, raw, 5 * u), 'Ca': _chroma(a, lum, 3 * u),
             'Lg': np.maximum(_g(lum, 2 * u), .02 * s0),
             'white': float(np.clip(np.percentile(_g(lum, 2 * u), 99.9) / s0, 12, WHITE))}
+
+
+def levelled(c, k):
+    """Background extraction: the same maps for a sky whose own light is brought down to that of its cleanest part, and in 'off'
+    what was added to the starless picture for it (mostly less than 0). k: 0-1, how much of it. The Milky Way, the stars and the
+    land keep their light. What is darker than the sky behind it (land nobody painted) is scaled instead, so it never goes black.
+    'glow': the surface of an older project, looked for only when it is asked for; False = too little sky, nothing is done"""
+    if not k:
+        return c
+    if c.get('lev', (None,))[0] == k:
+        return c['lev'][1]
+    if not c['model'] and 'glow' not in c:
+        c['glow'] = sky_surface(c['sl'], c['S'], c['near'], np.maximum(c['a'] - c['sl'], 0).mean(2)) or False
+    model = c['model'] or c['glow']
+    if not model:
+        return c
+    (B, level, *_), S, u, sl = model, c['S'], c['u'], c['sl']
+    seen = np.stack([_gm(sl[..., i], S, 2.5 * u) for i in range(3)], 2)
+    off = (k * (level - B) * np.clip(seen / B, 0, 1)).astype(np.float32)
+    new, back = sl + off, (B + k * (level - B)).astype(np.float32)
+    raw = np.maximum(new.mean(2), 1e-6).astype(np.float32)
+    free = raw[(c['away'] > .9) & (S > .99)]
+    s0 = float(np.median(free)) if free.size > 2000 else float(back.mean())
+    around, D = np.maximum(back.mean(2), .2 * s0), np.maximum(_gm(raw, S, 2.5 * u), .05 * s0)
+    q = {**c, 'off': off, 'sky0': s0, 'D': D, 'C': _chroma(new, raw, 5 * u), 'around': around,
+         'alone': _gm(raw, S * (1 - c['where']) + .02 * S, 60 * u)}
+    if c['model']:
+        q['model'] = (back, *model[1:])
+    if c['layers']:
+        q['layers'] = _layers(D, around, S, u)
+    q.pop('lev', None)
+    c['lev'] = (k, q)
+    return q
 
 
 def _layers(D, around, S, u):
@@ -392,7 +426,7 @@ def _raised_colour(D, lift):
 
 def _maps(c, p):
     """-> sky gain, light added to the sky before it, land gain, light added to the land; None where nothing changes"""
-    S, u, s0 = c['S'], c['u'], c['s0']
+    S, u, s0, sky0 = c['S'], c['u'], c['s0'], c.get('sky0', c['s0'])             # sky0: the level of the sky once its background is taken off
     G = add = GL = addL = None
     mul = lambda g, x: x if g is None else g * x  # noqa: E731
     if c['layers'] and (p['mw'] > 0 or p['mw_detail']):
@@ -406,14 +440,14 @@ def _maps(c, p):
         e = 2. * p['mw'] if p['mw'] > 0 else p['mw']
         G = mul(G, np.clip(c['D'] / c['around'], .3, 12) ** (e * c['near']))
     if p['mw_detail'] and not c['layers']:
-        G = mul(G, np.clip(c['D'] / np.maximum(_gm(c['D'], S, 24 * u), .05 * s0), .4, 2.5) ** (1.6 * p['mw_detail'] * c['near']))
+        G = mul(G, np.clip(c['D'] / np.maximum(_gm(c['D'], S, 24 * u), .05 * sky0), .4, 2.5) ** (1.6 * p['mw_detail'] * c['near']))
     bg = S * (1 - c['band'])
     if p['sky_ev']:
         # light of the sky taken off or put on, under the band too: no mask to see, and the band keeps its own light
         r, k = np.clip(c['D'] / c['around'], .3, 12), 2. ** p['sky_ev']
         G = mul(G, np.maximum((r - 1 + k) / r, .6 * k) ** S)
     if p['haze']:
-        G = mul(G, np.clip(c['alone'] / s0, 1, 50) ** (-p['haze'] * S))
+        G = mul(G, np.clip(c['alone'] / sky0, 1, 50) ** (-p['haze'] * S))
     if G is not None:
         G = G[..., None]
     if p['cool']:
@@ -424,8 +458,8 @@ def _maps(c, p):
     if c['model']:                                 # the band's own light: more colour must not tint the sky in front of it too
         front = c['model'][0]                      # a lane darker than that sky lacks light, it has no colour of its own: taking all
         Cb = c['C'] - (front - front.mean(2, keepdims=True)) * np.minimum(D, 1)[..., None]   # of the sky off it left the opposite one, blue
-    kb = _band_saturation(p, Cb, D * s0, _above(D, off, p['mw_guard']) if p['mw_guard'] else None)
-    kg = _saturation(p, 'bg_sat', c['C'], D * s0)
+    kb = _band_saturation(p, Cb, D * sky0, _above(D, off, p['mw_guard']) if p['mw_guard'] else None)
+    kg = _saturation(p, 'bg_sat', c['C'], D * sky0)
     lift = 0.
     if p.get('own_band') and c['model'] and p['mw'] > 0:
         # what the slider adds is light of the band alone. The gain also raises the grey sky in front of it, two thirds of the light in
@@ -435,7 +469,7 @@ def _maps(c, p):
         add = c['C'] * ((0. if kb is None else kb if Cb is c['C'] else np.minimum(kb, 0)) * c['band'] + (0. if kg is None else kg) * bg)[..., None].astype(np.float32)
         if kb is not None and Cb is not c['C'] or np.any(lift):
             more = np.maximum(0. if kb is None else kb, 0) + _raised_colour(D, lift)
-            add = add + _band_colour(Cb * more[..., None], D, D * s0, p) * c['band'][..., None]
+            add = add + _band_colour(Cb * more[..., None], D, D * sky0, p) * c['band'][..., None]
         if np.any(lift):
             add = add - ((front - front.mean(2, keepdims=True)) * (np.minimum(D, 1) * lift * c['band'])[..., None]).astype(np.float32)
     if kg is not None and c['model'] and np.min(kg) < 0:    # the light in front of the band is the same sky: grey beside it and
@@ -501,7 +535,9 @@ def develop(c, params, full=None, view='final'):
 
         def fit(x):
             return x if x is None or x.shape[:2] == (1, 1) else cv2.resize(x.astype(np.float32), (fw, fh), interpolation=cv2.INTER_LINEAR)
-    G, add, GL, addL, bg = _maps(c, p)
+    q = levelled(c, float(np.clip(p['bge_amount'], 0, 1))) if p['bge'] else c
+    G, add, GL, addL, bg = _maps(q, p)
+    off = fit(q.get('off'))
     three = lambda x: x if x is None or x.ndim == 3 else x[..., None]  # noqa: E731
     G, add, GL, addL = (three(fit(x)) for x in (G, add, GL, addL))
     S = fit(c['S'])[..., None]
@@ -509,6 +545,7 @@ def develop(c, params, full=None, view='final'):
     sky = sl
     if p['bg_smooth']:
         sky = sky + (_g(sl, 5 * u) - sl) * (p['bg_smooth'] * fit(bg))[..., None]
+    sky = sky if off is None else sky + off
     sky = sky if add is None else sky + add
     sky = sky if G is None else sky * G
     if p['small_stars'] != 1 or p['star_sat'] or p['stars'] != 1:

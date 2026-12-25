@@ -21,6 +21,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Nhập hai chế độ](nhap-hai-che-do.md) — sáu mục tiêu, Pano và Mosaic chung một mục, Ngân Hà tách riêng; bên dưới là Mở ảnh (FITS đã stack) và Stack (ảnh thô)
 - [Bỏ Cosmic Clarity, StarNet2](bo-cosmic-clarity-starnet.md) — khử nhiễu, làm nét, tách sao tự viết; dự án cũ đổi lúc chạy lại
 - [Gỡ nền tự viết](go-nen-tu-viet.md) — cách astro thay GraXpert; ngưỡng đo một lần, không lặp với mặt nền mềm
+- [Gỡ nền Ngân Hà](go-nen-ngan-ha.md) — ô bật tắt, mặc định tắt; thêm khoá vào `prepare()` thì sửa cả ba chỗ thu nhỏ; kiểm màu stack với trung bình mọi khung
 - [Định vị sao](dinh-vi-sao.md) — hỏng bước này app vẫn phải ra ảnh; đo bằng gate/bench_solve.py
 - [Giao diện PyQt](giao-dien-pyqt.md) — thanh trượt theo lớp; bẫy lăn chuột, lỗi làm tắt app
 - [Nút Tự động](nut-tu-dong.md) — một nút cho mỗi nhóm thanh, chỉ chạy khi bấm, không đụng phần thuộc về gu

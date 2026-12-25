@@ -2,6 +2,20 @@
 
 Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Sửa các lỗi Gemini soi ở 0.3.9, thêm Gỡ nền (Claude, 2026-12-25, nhánh `fix/loi-0.3.9`, worktree `loi-039`)
+
+Chủ dự án: "Xem gemini đánh giá", rồi "Làm tất cả". Bản đánh giá 9 mục của Gemini nằm ở `docs/HANDOFF.md` trong thư mục repo chính (chưa commit). Chủ dự án duyệt gộp vào `main` (PR 4); việc build và thử bản đóng gói giao cho phiên khác. Chưa phát hành.
+
+- **Mục 1**: `autotune.Bands` quên thu nhỏ `layers`, nên lỗi khi `mw` > 0 hoặc `mw_detail` khác 0. Dòng `c['where']` mà Gemini nêu không phải chỗ hỏng.
+- **Mục 2**: bản stack Xiaomi **không** theo khung số 1. Đo tuyến tính R/G, B/G: khung 1 là 0,765 / 0,821; trung bình 30 khung 0,861 / 0,914; bản stack 0,852 / 0,908. Màu lục có sẵn trong file máy. Phần `mean_light` ở `mau-stack` không cần nữa, không chép sang.
+- **Gỡ nền** (`bge`, `bge_amount`, `mwlayers.levelled`) chép từ phần chưa commit của `mau-stack`, sửa cho hợp `layers`, `own_band`. Worktree đó giữ nguyên.
+- **Mục 3, 6, 7** đã sửa. **Mục 8**: `stages_camera._Share` chia phần trăm theo thời gian đo trên 11 NEF D600; chỗ im lâu nhất khoảng 40 giây, đầu bước hiệu chỉnh.
+- **Mục 4 sai**: Cắt, Xoá bụi vốn đã khoá khi đang chạy. **Mục 5 sai một nửa**: các thanh vệt sao vốn đã khoá ở Timelapse thường. Khung 16:9 trên trang Hoàn thiện thiếu thật, để cho phần đang sửa dở ở worktree `stack-tif`.
+- **Mục 9**: đã làm trang Nhập ảnh, Chạy, Dự án. Giữ nguyên hàng nút đáy trang Hoàn thiện (chỉ thêm chú thích cho nút Tiếp) và chỗ của Cắt / Xoá bụi, vì đúng bố cục đã chốt ở `design-v0.2.md`.
+- VERIFIED: `run_parallel.py` các phần đều đạt, M31 và Orion lệch 0; `milkyway_scene` chạy lại riêng sau khi sửa bài thử `sky_glow` (bỏ các mục đo vùng Ngân Hà kiểu cũ, trên code `main` cũng hỏng, `milkyway_region` đã đo). Ghép lại 11 NEF D600: bản stack và ảnh đất giống hệt 0.3.9 từng điểm ảnh.
+  Tắt Gỡ nền: ảnh xem trước trùng khít `main` ở 7 bộ thông số, hai cỡ. `gui_regions`, `gui_auto`, `gui_next`, `gui_land`, `gui_timelapse`, `gui_dot4_import`, `i18n_check` đạt; đã xem ảnh chụp ở 1440 và 1050 điểm.
+- PENDING, thử cùng lúc với bản build: (1) ảnh Ngân Hà thật, bật Gỡ nền rồi Lưu và xuất cỡ đầy đủ, so với bản xem trước; (2) kéo Làm nổi Dải Ngân Hà rồi bấm Tự động; (3) phần trăm khi stack bộ RAW nhiều mẻ và mosaic; (4) `gate/portable.py`. Các mục 1 và 3 mới kiểm bằng ảnh dựng.
+
 ## Bản 0.3.9 đã phát hành (Claude, 2026-12-25, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
 Chủ dự án giao ở phiên "Thoát ly siril" trước khi ngủ: "nhắn cho task handoff phát hành bản 0.3.9 … Push web / update". Chủ dự án duyệt lệnh `release.py publish`, đã chạy ngày 2026-12-25.

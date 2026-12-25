@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QConicalGradient, QFont, QImage, QLinearGradient, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+from PyQt6.QtWidgets import (QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
                              QSlider, QVBoxLayout, QWidget)
 
 from .i18n import LANG, tr
@@ -1115,6 +1115,33 @@ WARMTH, TINT = ('#3D7BFF', '#8FA6C8', '#C9C4B8', '#E3C35C', '#FFB300'), ('#2FB45
 RAMPS = {**dict.fromkeys(('temp', 'sky_temp', 'ground_temp', 'cool'), WARMTH), **dict.fromkeys(('tint_gm', 'sky_tint', 'ground_tint'), TINT)}
 
 
+class SwitchRow(QCheckBox):
+    """A tick box that sits among the sliders of a page and answers to the same calls: 0 = off, 1 = on."""
+    valueChanged = pyqtSignal(str, float)
+
+    def __init__(self, key, label, value=0.0, hint=''):
+        super().__init__(label)
+        self.key, self.default = key, float(value)
+        self.setToolTip(hint)
+        self.setAccessibleDescription(hint)
+        self.set_value(value)
+        self.toggled.connect(lambda on: self.valueChanged.emit(self.key, float(on)))
+
+    def value(self):
+        return float(self.isChecked())
+
+    def set_value(self, x, emit=False):
+        same = self.isChecked() == bool(x)
+        self.blockSignals(not emit)
+        self.setChecked(bool(x))
+        self.blockSignals(False)
+        if emit and same:
+            self.valueChanged.emit(self.key, self.value())
+
+    def is_default(self):
+        return self.value() == self.default
+
+
 class _Slider(QSlider):
     """Press anywhere on the line and the handle goes there and follows; near the default it catches."""
     reset = pyqtSignal()
@@ -1329,9 +1356,13 @@ class StepRail(QWidget):
             icon, col, word = STATE_STYLE[self.states[i]]
             p.setFont(font(15))
             p.setPen(QColor(C[col]))
-            p.drawText(r if compact else QRectF(r.x() + 6, r.y(), 24, r.height()), Qt.AlignmentFlag.AlignCenter, icon)
-            if compact:
+            if compact:                                 # the number tells the steps apart, the sign under it how far they are
+                p.drawText(QRectF(r.x(), r.y() + 22, r.width(), 20), Qt.AlignmentFlag.AlignCenter, icon)
+                p.setFont(font(13, 600 if i == lit else 400))
+                p.setPen(QColor(C['label']))
+                p.drawText(QRectF(r.x(), r.y() + 4, r.width(), 20), Qt.AlignmentFlag.AlignCenter, str(k + 1))
                 continue
+            p.drawText(QRectF(r.x() + 6, r.y(), 24, r.height()), Qt.AlignmentFlag.AlignCenter, icon)
             p.setFont(font(13, 600 if i == lit else 400))
             p.setPen(QColor(C['label']))
             note = self.notes[i] or word
