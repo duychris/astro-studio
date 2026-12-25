@@ -10,7 +10,7 @@ const add = (db, what) => db.prepare('INSERT INTO counts (day, what, n) VALUES (
 export function download(req, env, ctx, name) {
   const range = req.headers.get('Range');
   if (range && range !== 'bytes=0-') return;
-  const what = req.headers.get('User-Agent') === 'AstroStudio' ? 'update' : !person(req) ? null : name.endsWith('.exe') ? 'win' : name.endsWith('.dmg') ? 'mac' : null;
+  const what = req.headers.get('User-Agent') === 'AstroStudio' ? 'update' : !person(req) ? null : name.endsWith('.exe') ? 'win' : name.endsWith('.dmg') ? 'mac' : name.endsWith('.AppImage') ? 'linux' : null;
   if (what) ctx.waitUntil((async () => add(env.DB, what).run())().catch((e) => console.error('count', e)));
 }
 
@@ -24,7 +24,7 @@ function words(rows) {
   const n = (what) => rows.find((r) => r.what === what)?.n ?? 0;
   const vi = (x) => x.toLocaleString('vi-VN');
   const from = rows.map((r) => r.day).sort()[0].split('-').reverse().join('/');
-  return `${vi(n('view'))} lượt xem trang, ${vi(n('win') + n('mac'))} lượt tải (Windows\u00a0${vi(n('win'))}, macOS\u00a0${vi(n('mac'))}), đếm từ ${from}.`;
+  return `${vi(n('view'))} lượt xem trang, ${vi(n('win') + n('mac') + n('linux'))} lượt tải (Windows\u00a0${vi(n('win'))}, macOS\u00a0${vi(n('mac'))}, Linux\u00a0${vi(n('linux'))}), đếm từ ${from}.`;
 }
 
 // The page with the numbers written in. Without them (database slow or down) it is the page as it is, the line stays hidden.
