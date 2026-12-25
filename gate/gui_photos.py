@@ -96,6 +96,8 @@ if part == 'soft':                                       # one photo a little ou
     a = np.load(f)
     f.unlink()
     np.save(f, cv2.GaussianBlur(a.astype(np.float32), (0, 0), 3).astype(a.dtype))
+import fake_points  # noqa: E402
+fake_points.install()                                    # the same answers on every computer
 w = A.MainWindow(); w.resize(*((1100, 680) if 'small' in sys.argv else (1440, 900))); w.show()
 before = {f: f.stat().st_mtime_ns for f in src.rglob('*') if f.is_file()}
 w.open_project(str(root)); w.rail.select(2)
@@ -157,6 +159,24 @@ if part == 'paint':
     m = w._painted_marks()
     check('blue for keep', (m[..., 0] > 127).any())
     shot('3-painted')
+    w.viewer.setFocus()
+    point = w.k_point
+    seen = lambda a: np.rot90(a, w._turned_by)            # the marks lie as the sensor did, the photo is shown upright
+    keep0 = seen(w._painted_marks())
+    point.tap.click()
+    for i, ch, other, name in ((0, 2, 0, 'drop'), (1, 0, 2, 'keep')):
+        w.k_mode.button(i).click()
+        click(.7, .8); pump(20, lambda: not point.busy)
+        a = seen(w._painted_marks())
+        y, x = int(.8 * a.shape[0]), int(.7 * a.shape[1])
+        check(f'one press marks the whole thing: {name}', a[y, x, ch] > 127 and a[y, x, other] < 127 and point.more.isEnabled(), a[y, x])
+        shot(f'3-pointed-{name}')
+        w.undo() if name == 'drop' else w.k_mode.button(2).click()
+    click(.7, .8); pump(20, lambda: not point.busy)
+    a = seen(w._painted_marks())
+    check('and the eraser wipes it', a[y, x].max() < 127 and (abs(a.astype(int) - keep0) > 30).mean() < .002, a[y, x])
+    point.tap.click()
+    m = w._painted_marks()
     QTest.keyClick(w.viewer, Qt.Key.Key_Return); pump(.5)
     p = w._framing()
     check('kept with the framing', list(p.get('masks', {})) == [n0] and (root / p['masks'][n0]).is_file(), p.get('masks'))

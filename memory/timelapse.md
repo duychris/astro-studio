@@ -30,4 +30,10 @@ Bám lõi và nối đêm (2026-12-25, chủ dự án: "đưa bám lõi Ngân H�
   Nhận bằng độ sáng trời: vọt lên (hoặc tối đi) hơn 0,5 EV so với cả các khung trước lẫn sau. Đếm sao không tách rõ hơn mà phải đọc lại mọi khung (gần một phút). Tắt đi thì số khung và chỉ số khung không đổi; bật thì chỉ số vẫn là của cả bộ, `kept()` cho biết khung nào vào video.
 - Ảnh chụp thử ở đầu mỗi đêm (góc máy, thông số khác) phải nhặt bỏ trước khi tạo dự án; app chưa tự bỏ.
 
-Xem thêm [[vet-sao]], [[nhap-hai-che-do]], [[mau-that-cua-may-anh]], [[ngung-dai-la-set-khac]].
+Mask Ngân Hà cho cả timelapse (2026-12-25, chủ dự án: "apply mask cả timelapse", "mask ngân hà ấy"):
+- `skyband.py`: đo ánh sáng riêng của dải trên bản đồ trời từ 14 khung tối nhất (lấy trung vị nên mây, máy bay rơi ra), rồi mỗi khung chỉ **cộng** ánh sáng đó. Đo từng khung rồi áp thì nháy; đo một lần thì không.
+- `seen`: chỗ mây che thì ánh sáng cộng vào nhẹ đi, làm mượt qua các khung. Lưới thô nên mép mây nhỏ vẫn còn được cộng một ít.
+- Hai đêm D4 đo riêng ra cùng một hình dải: cách kiểm nhanh xem thứ đo được là dải thật hay mây.
+- "Mask" mà chủ dự án nói ở timelapse là vùng Ngân Hà, không phải vùng đất.
+
+Xem thêm [[mask-ngan-ha]], [[vet-sao]], [[nhap-hai-che-do]], [[mau-that-cua-may-anh]], [[ngung-dai-la-set-khac]].

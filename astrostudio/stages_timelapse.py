@@ -10,7 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import badframes, camera, colour, icc, milkyway, nightscape, pano, skytrack, timelapse, trails, video
+from . import badframes, camera, colour, icc, milkyway, nightscape, pano, skyband, skymask, skytrack, timelapse, trails, video
 from .imageio import imread, load_fits_rgb, read_tiff_any, write_fits_rgb, write_jpg
 from .stages import _need, stage
 from .stages_camera import _files
@@ -147,6 +147,7 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
     turn = {3: 2, 6: -1, 8: 1}.get(orient)
     steps = [i for i in (0, 1, 2, 4, 8) if i < n]
     half, shape, top, mean, ref_idx = {}, None, 0.0, None, min(n // 2, n - 1)
+    passing = skymask.Passing() if p.get('by_stars') else None
     ref_frame = None
     first_frame = None
 
@@ -169,15 +170,19 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
             first_frame = f.copy()
         if i == ref_idx:
             ref_frame = f.copy()
+        if passing:
+            passing.add(_resize_to_width(f, skymask.WIDTH))
         small = _resize_to_width(f, timelapse.PROXY_WIDTH)
         np.save(tmp_dir / f'{i:05d}.npy', small.astype(np.float32))
         pct(68 * (i + 1) / n, f'đọc ảnh RAW {i + 1}/{n}')
 
     mean /= max(n, 1)
     pct(72, 'tìm đường chân trời')
-    stars, _ = _stars(half, ctx.log)
-    del half
-    sky = _skyline(mean / 65535.0, stars, ctx.log)
+    sky = skymask.sky(passing, mean, ctx.log, turn or 0) if passing else None
+    if sky is None:
+        stars, _ = _stars(half, ctx.log)
+        sky = _skyline(mean / 65535.0, stars, ctx.log)
+    del half, passing
 
     fringe_path = None
     if p.get('fringe') and ref_frame is not None:
@@ -315,6 +320,7 @@ def _prep_images(ctx, p, files, ex, pct):
     orient = ex[0].get('orientation')
     steps = [i for i in (0, 1, 2, 4, 8) if i < n]
     half, shape, mean = {}, None, None
+    passing = skymask.Passing() if p.get('by_stars') else None
     frames_meta = []
     # First pass: decode, save proxy, accumulate mean & detect moving stars
     for i, fpath in enumerate(files):
@@ -328,6 +334,8 @@ def _prep_images(ctx, p, files, ex, pct):
         mean += h2
         if i in steps:
             half[i] = h2.mean(2).astype(np.float32)
+        if passing:
+            passing.add(_resize_to_width(h2, skymask.WIDTH))
         small = _resize_to_width(rgb, timelapse.PROXY_WIDTH)
         pname = f'f_{i:05d}.png'
         timelapse.write_proxy(proxy_dir / pname, small)
@@ -345,9 +353,11 @@ def _prep_images(ctx, p, files, ex, pct):
 
     mean /= max(n, 1)
     pct(85, 'tìm đường chân trời')
-    stars, _ = _stars(half, ctx.log)
-    del half
-    sky_h = _skyline(mean, stars / 2, ctx.log)         # the stars are in full-size pixels, `mean` is half that size
+    sky_h = skymask.sky(passing, mean, ctx.log) if passing else None
+    if sky_h is None:
+        stars, _ = _stars(half, ctx.log)
+        sky_h = _skyline(mean, stars / 2, ctx.log)     # the stars are in full-size pixels, `mean` is half that size
+    del half, passing
     sky = cv2.resize(sky_h, (shape[1], shape[0]), interpolation=cv2.INTER_LINEAR)
     sky_proxy = _resize_to_width(sky, timelapse.PROXY_WIDTH)
 
@@ -428,6 +438,16 @@ def st_timelapse_prep(ctx, p, art):
             'meta': {**art.get('meta', {}), 'camera': cam, 'focal': focal}}
 
 
+def _band(meta_path, mask_path, info, p, log):
+    """the Milky Way of these frames for its sliders, or None: no slider was moved, or it is not to be found"""
+    if not any(skyband.moved(q) for q in (p, *(k['vals'] for k in timelapse.clean_keyframes(p.get('keyframes'))))):
+        return None
+    b = skyband.Band(meta_path, mask_path, info, log)
+    if not b.ok:
+        log(f'   ! không chỉnh riêng được Dải Ngân Hà: {skyband.say(b)}')
+    return b if b.ok else None
+
+
 @stage('timelapse_finish', version=1)
 def st_timelapse_finish(ctx, p, art):
     meta_path = Path(_need(art, 'timelapse_meta', 'timelapse_finish'))
@@ -444,7 +464,7 @@ def st_timelapse_finish(ctx, p, art):
     if p.get('drop_fog'):
         ctx.log(f'   bỏ khung sương trùm: {n - len(keep)}/{n} khung')
     proxy_dir = meta_path.parent / 'proxies'
-    sky = nightscape.load_mask(mask_path)
+    sky = skymask.corrected(mask_path, p.get('land'))
     sky_p = _resize_to_width(sky, info['proxy_width'])
     fp = timelapse.resolve_frame_params(p, mid, n)
     mode = p.get('trail_mode', 'none')
@@ -460,7 +480,8 @@ def st_timelapse_finish(ctx, p, art):
     else:
         st = None
     mid_lin = timelapse.read_proxy(proxy_dir / info['frames'][mid]['proxy'])
-    y = timelapse.develop_frame(mid_lin, sky_p, info, fp, df_ev=df['ev'][mid], df_wb=df['wb'][mid], trail_state=st)
+    y = timelapse.develop_frame(mid_lin, sky_p, info, fp, df_ev=df['ev'][mid], df_wb=df['wb'][mid], trail_state=st,
+                                band=_band(meta_path, mask_path, info, p, ctx.log), frame=mid)
     core = skytrack.core_path(meta_path, mask_path, info, ctx.log) if p.get('track_core') else None
     if core and core['ok']:
         ctx.log(f"   bám lõi Ngân Hà: định vị {core['solved']} khung theo sao, lõi nằm trong ảnh ở {core['inside']}/{n} khung")
@@ -653,7 +674,7 @@ def _developed(ctx, g, out_w, out_h, use_proxy):
     """The finished frames of one night at the size of the video"""
     p = g.params
     size = (g.w, g.h) if use_proxy else _work_size(g.w, g.h, out_w, out_h, g.motion, g.crop, g.boxes)
-    sky = nightscape.load_mask(g.mask_path)
+    sky = skymask.corrected(g.mask_path, p.get('land'))
     if use_proxy:
         sky = _resize_to_width(sky, g.info['proxy_width'])
     elif size != (g.w, g.h):
@@ -661,10 +682,11 @@ def _developed(ctx, g, out_w, out_h, use_proxy):
     mode = p.get('trail_mode', 'none')
     st = timelapse.TrailState(mode, p.get('trail_len', 20), p.get('trail_fade', 0.0), g.info.get('own')) if mode != 'none' else None
     motion = timelapse.has_motion(g.motion)
+    band = _band(g.meta_path, g.mask_path, g.info, p, ctx.log)
     for i, lin in enumerate(_iter_linear(ctx, g, size, use_proxy)):
         k = g.keep[i]
         y = timelapse.develop_frame(lin, sky, g.info, timelapse.resolve_frame_params(p, k, g.n),
-                                    df_ev=g.df['ev'][k], df_wb=g.df['wb'][k], trail_state=st)
+                                    df_ev=g.df['ev'][k], df_wb=g.df['wb'][k], trail_state=st, band=band, frame=k)
         h, w = y.shape[:2]
         if g.boxes is not None:
             y = timelapse.warp_box(y, g.boxes[i] * (w / g.w, h / g.h, w / g.w, h / g.h), out_w, out_h)

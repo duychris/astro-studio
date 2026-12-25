@@ -21,6 +21,7 @@ GRADE_KEYS = (
     'exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'saturation',
     'sky_ev', 'sky_sat', 'sky_temp', 'sky_tint',
     'ground_ev', 'ground_sat', 'ground_temp', 'ground_tint',
+    'mw', 'mw_detail', 'mw_sat',
 )
 
 DEFAULTS = {
@@ -30,6 +31,8 @@ DEFAULTS = {
     # sky & land separate grading
     'sky_ev': 0.0, 'sky_sat': 0.0, 'sky_temp': 0.0, 'sky_tint': 0.0,
     'ground_ev': 0.0, 'ground_sat': 0.0, 'ground_temp': 0.0, 'ground_tint': 0.0,
+    # the Milky Way alone; its mask drifts with the sky from frame to frame (skyband.py)
+    'mw': 0.0, 'mw_detail': 0.0, 'mw_sat': 0.0,
     # deflicker & Holy Grail
     'deflicker': 0.0, 'deflicker_smooth': 0.35, 'holy_grail': 0.0, 'deflicker_wb': 0.0,
     # animated star trails
@@ -40,6 +43,8 @@ DEFAULTS = {
     'track_core': 0, 'track_zoom': 0.25,
     # leave out the frames where fog closed in on the camera and was gone again
     'drop_fog': 0,
+    # the land as the user corrected it: file in the project folder (skymask.corrected)
+    'land': '',
 }
 CORE_AT = 0.38                            # where the core stands in the picture, from the top: the land keeps its place below
 FOG_EV, FOG_WINDOW = 0.5, 40              # how far the sky jumps in brightness, against the frames on both sides
@@ -589,8 +594,9 @@ def _tuned(a, ev, sat):
     return a * np.float32(2.0 ** ev) if ev else a
 
 
-def develop_frame(lin, sky, info, frame_params, df_ev=0.0, df_wb=None, trail_state=None):
-    """Linear frame -> sRGB [0, 1] using separate sky/land grading and curve matching star trails."""
+def develop_frame(lin, sky, info, frame_params, df_ev=0.0, df_wb=None, trail_state=None, band=None, frame=0):
+    """Linear frame -> sRGB [0, 1] using separate sky/land grading and curve matching star trails.
+    band: skyband.Band for the sliders of the Milky Way, frame: which frame this is; without it they do nothing"""
     p = {**DEFAULTS, **{k: v for k, v in (frame_params or {}).items() if v is not None}}
     x = lin.astype(np.float32, copy=False)
     if df_ev:
@@ -601,6 +607,8 @@ def develop_frame(lin, sky, info, frame_params, df_ev=0.0, df_wb=None, trail_sta
             x = x * g
     if trail_state is not None and trail_state.active():
         x = trail_state.update(x, sky, p.get('trail_ev', 0.0))
+    if band is not None:
+        x = band.add(x, frame, sky, p, 2.0 ** float(df_ev or 0) * (1.0 if df_wb is None else np.asarray(df_wb, np.float32)))
 
     sky_m = sky[..., None].astype(np.float32) if sky.ndim == 2 else sky.astype(np.float32)
     over = trails.gains(p['sky_temp'], p['sky_tint'])

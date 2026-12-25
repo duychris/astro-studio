@@ -18,7 +18,8 @@ from .i18n import tr
 from .theme import C
 
 DOES = {'sam2.1-tiny': tr('Tô sẵn vùng đất khi bạn tích "Giữ tiền cảnh": nó tìm bầu trời, phần còn lại là đất. Bạn sửa lại bằng Cọ hoặc Tẩy. '
-                          'Cây trơ cành thì nó lấy cả tán, gồm cả trời giữa các cành.')}
+                          'Cây trơ cành thì nó lấy cả tán, gồm cả trời giữa các cành. '
+                          'Nút "Khoanh cả vật": bấm một cái là nó tô cả cây, cái lều hay tinh vân. Timelapse và vệt sao cũng nhờ nó tìm mép đất.')}
 
 
 class ModelData(Download):
@@ -40,6 +41,7 @@ class ModelData(Download):
 class Models(QObject):
     changed = pyqtSignal()                           # a download moved, ended, or a model was removed
     found = pyqtSignal(object, object, str)          # key of the question, mask of the sky or None, what went wrong
+    pieces = pyqtSignal(object, object, str)         # key, [(score, mask), ...] of what stands at the point, what went wrong
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -62,16 +64,31 @@ class Models(QObject):
             self._window = ModelWindow(self, self.parent())
         self._window.open_up()
 
-    # ---------- the thread. One at a time, in the order asked; nothing of the model stays in memory between two pictures
+    # ---------- the thread. One at a time, in the order asked; of the picture last pressed on what the model saw is kept (17 MB)
     def find_sky(self, key, image, size):
         """image: QImage as the user sees it, not brightened; size: (w, h) of the mask wanted. The answer comes as found()"""
+        self._put('sky', key, self._small(image), size)
+
+    def look(self, image):
+        """the user is about to press on things in this picture: have the slow half done already"""
+        self._put('look', image.cacheKey(), self._small(image))
+
+    def point(self, key, image, x, y, size):
+        """what stands at x, y (0..1) of this picture? The answer comes as pieces()"""
+        self._put('point', key, image.cacheKey(), self._small(image), x, y, size)
+
+    @staticmethod
+    def _small(image):
         q = image.scaled(landai.SIDE, landai.SIDE, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
         q = q.convertToFormat(QImage.Format.Format_RGB888)
         a = np.frombuffer(q.constBits().asarray(q.sizeInBytes()), np.uint8).reshape(q.height(), -1)[:, :3 * q.width()]
+        return a.reshape(q.height(), q.width(), 3).copy()
+
+    def _put(self, *job):
         if not self._thread:
             self._thread = threading.Thread(target=self._work, daemon=True)
             self._thread.start()
-        self._jobs.put((key, str(self.here.item.path), a.reshape(q.height(), q.width(), 3).copy(), size))
+        self._jobs.put((job[0], str(self.here.item.path), *job[1:]))
 
     def close(self):
         for d in self.all:
@@ -87,16 +104,28 @@ class Models(QObject):
             self._thread.join(20)
 
     def _work(self):
+        sam, seen = None, None                       # what was seen: of which picture, by which model
         while (job := self._jobs.get()) is not None:
-            why, mask = '', None
+            why, got, (kind, file, key, *rest) = '', None, job
             try:
-                mask = landai.find_sky(*job[1:])
+                if kind == 'sky':
+                    got = landai.find_sky(file, *rest)
+                else:
+                    pic, rgb = (key, rest[0]) if kind == 'look' else rest[:2]
+                    if seen != (file, pic):
+                        sam, seen = sam if sam and sam.file == file else landai.Sam(file), None
+                        sam.look(rgb)
+                        seen = file, pic
+                    got = sam.pieces_at(*rest[2:]) if kind == 'point' else None
             except cv2.error as e:
                 why = tr('Model AI chạy bị lỗi: {e}').format(e=e.err or e)
             except Exception as e:  # noqa: BLE001 - shown to the user
                 why = tr('Model AI chạy bị lỗi: {e}').format(e=e or type(e).__name__)
             try:
-                self.found.emit(job[0], mask, why)
+                if kind == 'sky':
+                    self.found.emit(key, got, why)
+                elif kind == 'point':
+                    self.pieces.emit(key, got or [], why)
             except RuntimeError:                     # the window is gone
                 return
 

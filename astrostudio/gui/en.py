@@ -1307,6 +1307,12 @@ WINDOW = {
         'The closer it is, the more room the picture has to follow the core',
     'Đang tìm lõi Ngân Hà theo sao, mất vài giây…':
         'Finding the Milky Way core from the stars, a few seconds…',
+    'Độ bão hoà của dải': 'Saturation of the band',
+    'Phải: đậm màu riêng của dải · Trái hết: xám': 'Right: deepens its own colors · Far left: gray',
+    'Chỗ sáng là vùng các thanh Ngân Hà chỉnh tới. Vùng này trôi theo trời ở từng khung.':
+        'The bright part is what the Milky Way sliders reach. It drifts with the sky from frame to frame.',
+    'Chưa chỉnh riêng được: {p0}.': 'Cannot be adjusted on its own: {p0}.',
+    'Đang tìm Dải Ngân Hà theo sao, lần đầu mất khoảng nửa phút…': 'Finding the Milky Way by the stars. The first time takes about half a minute…',
     'Chưa bám được: {p0}.':
         'Not following: {p0}.',
     'Nối nhiều đêm':
@@ -1455,8 +1461,8 @@ WINDOW = {
     'Đang tải model. {p0}': 'Downloading the model. {p0}',
     'Model AI tải thêm': 'AI models',
     'Model AI tải thêm…': 'AI models…',
-    'Tô sẵn vùng đất khi bạn tích "Giữ tiền cảnh": nó tìm bầu trời, phần còn lại là đất. Bạn sửa lại bằng Cọ hoặc Tẩy. Cây trơ cành thì nó lấy cả tán, gồm cả trời giữa các cành.':
-        'Paints the land when you tick "Keep the foreground": it finds the sky, the rest is land. Correct it with Brush or Eraser. Of a bare tree it takes the whole crown, with the sky between the branches.',
+    'Tô sẵn vùng đất khi bạn tích "Giữ tiền cảnh": nó tìm bầu trời, phần còn lại là đất. Bạn sửa lại bằng Cọ hoặc Tẩy. Cây trơ cành thì nó lấy cả tán, gồm cả trời giữa các cành. Nút "Khoanh cả vật": bấm một cái là nó tô cả cây, cái lều hay tinh vân. Timelapse và vệt sao cũng nhờ nó tìm mép đất.':
+        'Paints the land when you tick "Keep the foreground": it finds the sky, the rest is land. Correct it with Brush or Eraser. Of a bare tree it takes the whole crown, with the sky between the branches. "Whole object": click a tree, a tent or a nebula once and it paints all of it. Timelapse and star trails use it for the edge of the land too.',
     'Model chạy ngay trên máy bạn, ảnh không gửi đi đâu. Không tải thì app vẫn đủ dùng.':
         'A model runs on your computer; your pictures are sent nowhere. The app is complete without one.',
     'Không dùng được cho ảnh bán hay chụp thuê.': 'Not for pictures you sell or are paid for.',
@@ -1646,6 +1652,90 @@ WINDOW = {
     'mềm': 'soft',
     'Tấm bị mềm hoặc rung, sao to hơn hẳn: {p0}. Bấm vào dòng đó để mở xem hoặc bỏ.':
         'Soft or shaken photos, with much larger stars: {p0}. Click that row to open it or leave it out.',
+    'Độ sáng vật':
+        'Object brightness',
+    'Chỉ vật đang chọn. Đơn vị EV: +1 là sáng gấp đôi. Nền trời quanh vật và sao giữ nguyên':
+        'Only the chosen object. In EV: +1 is twice as bright. The sky around it and the stars stay as they are',
+    'Độ bão hoà vật':
+        'Object saturation',
+    'Trái hết: vật đen trắng':
+        'All the way left: the object in black and white',
+    'Nhiệt độ màu vật':
+        'Object temperature',
+    'Chi tiết vật':
+        'Object detail',
+    'Phải: rõ vân khí, dải bụi, nhánh xoắn · Trái: mềm hơn':
+        'Right: clearer gas, dust lanes and spiral arms · Left: softer',
+    'Mép mềm':
+        'Soft edge',
+    'Phải: chỗ chỉnh tan dần ra xung quanh · Trái: sát mép vùng đã tô':
+        'Right: the change fades into the surroundings · Left: close to the edge of what you painted',
+    'Bỏ mọi chỗ bạn đã sửa. Hoàn tác được.':
+        'Drop everything you changed. Can be undone.',
+    'Sửa vùng đất…':
+        'Correct the land…',
+    'App lấy nhầm trời thành đất, hay sót mái nhà, cành cây? Tô lại ngay trên ảnh, không phải chạy lại.':
+        'Did the app take sky for land, or miss a roof or a branch? Paint it right on the picture, no need to run again.',
+    'Vùng đất đang theo chỗ bạn đã tô.':
+        'The land follows what you painted.',
+    'Các vật chỉnh riêng':
+        'Objects adjusted on their own',
+    'Chọn theo tên':
+        'Choose by name',
+    'Tên các tinh vân, thiên hà có trong ảnh, tra theo toạ độ. App khoanh sẵn, bạn sửa lại rồi bấm Áp dụng.':
+        'Names of the nebulae and galaxies in the picture, found by its coordinates. The app outlines the one you pick, you correct it and press Apply.',
+    'Tô trên ảnh…':
+        'Paint on the picture…',
+    'Tô vật bằng cọ, hoặc bấm một cái cho AI khoanh':
+        'Paint the object with the brush, or click it once and let the AI outline it',
+    'Về vùng app tìm':
+        'Back to what the app found',
+    'Sửa vùng…':
+        'Edit area…',
+    'Tô thêm hoặc tẩy bớt vùng của vật này':
+        'Paint more of this object, or erase some',
+    'Không chỉnh riêng vật này nữa. Hoàn tác được.':
+        'Stop adjusting this object on its own. Can be undone.',
+    'Vòng tròn theo cỡ của {name} trong danh mục. Sửa bằng Cọ, Tẩy cho sát vật.':
+        'A circle the size the catalog gives for {name}. Shape it with Brush and Eraser.',
+    'Phần tô màu là đất. Cọ: thêm đất · Tẩy: trả lại cho trời · Giữ chuột phải để dời ảnh':
+        'The colored part is land. Brush: more land · Eraser: back to sky · Hold the right button to move the picture',
+    'Tô lên vật muốn chỉnh riêng · Giữ chuột phải để dời ảnh':
+        'Paint over the object you want to adjust · Hold the right button to move the picture',
+    'Ảnh xem trước chưa mở xong':
+        'The preview is not open yet',
+    'Ảnh chưa định vị theo sao nên chưa tra được tên':
+        'The picture was not plate solved, so names cannot be looked up',
+    'Không có vật nào đủ lớn trong danh mục':
+        'Nothing large enough in the catalog',
+    'Vật {n}':
+        'Object {n}',
+    'Vật':
+        'Object',
+    'Chỉnh riêng từng tinh vân, thiên hà. Phần còn lại của ảnh giữ nguyên.':
+        'Adjust a single nebula or galaxy. The rest of the picture stays as it is.',
+    'Khoanh cả vật':
+        'Whole object',
+    'Bấm một cái lên cây, lều, tinh vân… là AI tô cả vật đó. Đang cầm Tẩy thì xoá cả vật.':
+        'Click a tree, a tent, a nebula… once and the AI paints all of it. With the eraser it wipes all of it.',
+    'AI khoanh rộng quá: lấy vật nhỏ hơn ở chỗ vừa bấm':
+        'The AI took too much: take the smaller object at that point',
+    'AI khoanh hẹp quá: lấy vật lớn hơn ở chỗ vừa bấm':
+        'The AI took too little: take the larger object at that point',
+    'AI đang khoanh vật, vài giây…':
+        'The AI is outlining the object, a few seconds…',
+    'Nhỏ hơn':
+        'Smaller',
+    'Lớn hơn':
+        'Larger',
+    'Bấm lên vật cần khoanh. Kéo để dời ảnh.':
+        'Click the object to outline. Drag to move the picture.',
+    'Chưa đúng cỡ thì bấm Nhỏ hơn hoặc Lớn hơn. Chỗ lem thì sửa bằng Cọ, Tẩy.':
+        'Wrong size? Press Smaller or Larger. Fix the edges with Brush and Eraser.',
+    'Chỗ nào lem thì sửa bằng Cọ, Tẩy.':
+        'Fix the edges with Brush and Eraser.',
+    'AI không khoanh được vật ở đây. Tô bằng Cọ.':
+        'The AI could not outline anything here. Paint it with the brush.',
 }
 
 
@@ -2106,6 +2196,10 @@ ENGINE = {
         '   fogged-in frames left out: {p0}/{n}',
     '   bám lõi Ngân Hà: định vị {p0} khung theo sao, lõi nằm trong ảnh ở {p1}/{n} khung':
         '   following the Milky Way core: {p0} frames plate-solved, the core is in the picture in {p1}/{n} frames',
+    '   ! không chỉnh riêng được Dải Ngân Hà: {p0}': '   ! the Milky Way cannot be adjusted on its own: {p0}',
+    '   Dải Ngân Hà: đo trên {p0} khung tối nhất': '   Milky Way: measured on the {p0} darkest frames',
+    'Dải Ngân Hà không nằm trong khung hình của bộ ảnh này': 'the Milky Way is not in the picture in this set',
+    'không tách được Dải Ngân Hà khỏi nền trời trong bộ ảnh này': 'the Milky Way cannot be told from the sky background in this set',
     '   ! không bám được lõi Ngân Hà: {p0}':
         '   ! cannot follow the Milky Way core: {p0}',
     '   bám lõi Ngân Hà{who}: định vị {p1} khung theo sao':
@@ -2144,4 +2238,18 @@ ENGINE = {
         '   exporting video {out_w}×{out_h}, {fps} fps, {n} frames ({p3:.1f}s) -> {p4}',
     'xuất video {p0}/{n}':
         'exporting video {p0}/{n}',
+    '   ! mất tệp vùng chọn {p0}, vật này không được chỉnh riêng':
+        '   ! the painted area {p0} is missing, this object is not adjusted',
+    'không đọc được vùng chọn {p0}':
+        'cannot read the painted area {p0}',
+    '   {p0:.0f} % ảnh có sao đi qua':
+        '   stars passed over {p0:.0f} % of the picture',
+    '   đường chân trời: {p0}; đất chiếm {p1:.0f} % ảnh':
+        '   horizon: {p0}; land covers {p1:.0f} % of the picture',
+    '   ! AI không chạy được ({p0}), chỉ dựa vào vệt sao':
+        '   ! the AI could not run ({p0}), going by the star trails alone',
+    'AI tìm mép đất, vệt sao tìm vật che':
+        'the AI finds the edge of the land, the star trails what stands in front of the sky',
+    'theo vệt sao':
+        'by the star trails',
 }

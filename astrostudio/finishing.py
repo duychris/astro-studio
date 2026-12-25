@@ -3,7 +3,7 @@ Port of the script that produced the approved M31 and Orion finals; defaults rep
 import numpy as np
 import cv2
 
-from . import cleanlook, components, curves
+from . import areas, cleanlook, components, curves
 
 DEFAULTS = {
     'neb_k': 60.0,          # starless stretch: k (>= 1) or target median (< 1)
@@ -57,6 +57,7 @@ DEFAULTS = {
     'ha_local': False,      # galaxies: compare with the colour of the light around, not the stars
     'ha_ref': None,         # preview: components.reference() measured on the full-size pair
     'look': '',             # 'clean' = dark smooth sky, deep colour (cleanlook.py)
+    'areas': None,          # single objects with sliders of their own, their masks loaded (areas.load())
     'curve': None,          # drawn by the user, after everything else (curves.py); None = straight
     'tap': None,            # preview: a dict that learns what the picture was before white balance, tone and curve
 }
@@ -93,7 +94,7 @@ def _curve(x, toe=0.06, gamma=1.15):
 # parameters that only post() reads: moving them never needs the expensive first half
 POST_KEYS = {'exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'vibrance',
              'saturation', 'obj_lift', 'bg_dark', 'bg_smooth', 'star_reduce', 'star_color', 'hsl', 'small_keep',
-             'star_scale', 'sky_target', 'soft', 'soft_edge', 'curve', 'tap'}
+             'star_scale', 'sky_target', 'soft', 'soft_edge', 'curve', 'areas', 'tap'}
 
 
 def finish(full, sl, params=None, log=print):
@@ -263,6 +264,8 @@ def post(core, params=None, log=print, layers=None):
         neb = np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2RGB), 0, 1)
     if p.get('hsl'):
         neb = _hsl(neb, p['hsl'])
+    if p.get('areas'):
+        neb = areas.apply(neb, p['areas'], m < 0.1)
     small_keep = float(p['small_keep'])
     if small_keep < 1.0:
         big = core.get('big_stars')                    # preview: found on the full-size image, see big_stars()

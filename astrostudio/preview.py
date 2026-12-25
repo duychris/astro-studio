@@ -8,7 +8,7 @@ import time
 import cv2
 import numpy as np
 
-from . import cleanlook, components, finishing, milkyway, mwlayers, nightscape, post, skytrack, timelapse, trails, video
+from . import areas, cleanlook, components, finishing, milkyway, mwlayers, nightscape, post, skyband, skymask, skytrack, timelapse, trails, video
 from .imageio import load_fits_rgb
 
 
@@ -78,6 +78,8 @@ class Live:
 
 
 class FinishPreview(Live):
+    root = None                                          # project folder: where the masks of 'areas' lie
+
     def __init__(self, linear_path, starless_path, width=1200, crops=()):
         self.crops = crops
         full = load_fits_rgb(linear_path)
@@ -177,6 +179,8 @@ class FinishPreview(Live):
             elif self.scale < 1:
                 self._core['big_stars'] = self._big_stars(self._core)
         lay = {}
+        if p.get('areas'):
+            p['areas'] = self._masks(p['areas'])
         final, neb = finishing.post(self._core, p, log=lambda *_: None, layers=lay)
         if view == 'sky':
             final = finishing.sky_view(final, self._core)
@@ -185,6 +189,19 @@ class FinishPreview(Live):
         self._tapped(tap)
         self.last_ms = int((time.time() - t0) * 1000)
         return self._crop(final), self._crop(neb)
+
+    def _masks(self, wanted):
+        """the objects with sliders of their own, their masks at the size of this preview and kept"""
+        kept, size = self.__dict__.setdefault('_area_masks', {}), self.full.shape[1::-1]
+        out = []
+        for a in areas.clean(wanted) if self.root else ():
+            if areas.moved(a) and (a['file'], size) not in kept:
+                got = areas.load(self.root, [a])
+                kept[a['file'], size] = cv2.resize(got[0]['m'], size, interpolation=cv2.INTER_AREA) if got else None
+            m = kept.get((a['file'], size))
+            if m is not None:
+                out.append({**a, 'm': m})
+        return out
 
     @staticmethod
     def _key(p):
@@ -377,7 +394,7 @@ class TrailsPreview(Live):
 
     def __init__(self, *paths, crops=(), width=1600):
         from .stages_trails import open_layers
-        self.crops = crops
+        self.crops, self._paths, self._width, self._land_file = crops, paths, width, ''
         self._c = open_layers(*paths, width=width)
         h, w = nightscape.load_mask(paths[-1]).shape
         self.full_shape = (h, w, 3)
@@ -396,7 +413,20 @@ class TrailsPreview(Live):
         q._c = self._c.smaller(f)
         return q
 
+    def _fit(self, params):
+        """the land was corrected by hand: the layers are taken apart anew, a few seconds"""
+        name = params.get('land') or ''
+        if name != self._land_file:
+            from .stages_trails import open_layers
+            self._c, self._land_file = open_layers(*self._paths, width=self._width, land=name), name
+            self.__dict__.pop('_copies', None)
+
+    def draft(self, params, view='final'):
+        self._fit(params)
+        return super().draft(params, view)
+
     def render(self, params, view='final'):
+        self._fit(params)
         t0, tap = time.time(), {}
         y = trails.develop(self._c, {**params, 'tap': tap})
         self._tapped(tap)
@@ -408,8 +438,9 @@ class TrailsPreview(Live):
 
 
 class TimelapsePreview(Live):
-    """Fast timeline preview for timelapse ('timelapse_finish') backed by 16-bit linear proxies."""
-    VIEWS = ('final', 'line')
+    """Fast timeline preview for timelapse ('timelapse_finish') backed by 16-bit linear proxies.
+    view 'mw': the picture dimmed where the sliders of the Milky Way do not reach"""
+    VIEWS = ('final', 'line', 'mw')
     CACHE = 768e6                                # bytes of proxies kept in memory, about 115 frames of 3:2
 
     def __init__(self, meta_path, mask_path, crops=()):
@@ -423,8 +454,8 @@ class TimelapsePreview(Live):
         self.frame_count = len(self.frames)
         self.full_shape = (self.info['height'], self.info['width'], 3)
         self.scale = min(1.0, self.info['proxy_width'] / max(self.info['width'], 1))
-        sky = nightscape.load_mask(mask_path)
-        self.sky = cv2.resize(sky, (self.info['proxy_width'], self.info['proxy_height']), interpolation=cv2.INTER_AREA)
+        self.mask_path, self._land_file = Path(mask_path), None
+        self._fit({})
         self.full = timelapse.read_proxy(self.proxy_dir / self.frames[0]['proxy']) if self.frames else np.zeros((16, 16, 3), np.float32)
         self._cache = OrderedDict()
         self._df_key = None
@@ -434,8 +465,7 @@ class TimelapsePreview(Live):
         self._trail = None
         self._max_cache = max(8, int(self.CACHE / max(self.info['proxy_width'] * self.info['proxy_height'] * 6, 1)))
         self._of, self._f = None, 1                      # a smaller copy: of which preview, and how much smaller
-        self.mask_path = Path(mask_path)
-        self._core = self._boxes = self._boxes_key = None
+        self._core = self._boxes = self._boxes_key = self._band = None
         self.window = None                               # part of the photo last drawn (x, y, w, h of 1) when it is not all of it
         self.last_ms = 0
 
@@ -444,6 +474,23 @@ class TimelapsePreview(Live):
     _crop = FinishPreview._crop
     linear_view = FinishPreview.linear_view
     _tapped = FinishPreview._tapped
+
+    def _fit(self, params):
+        """the sky of the run, with what the user painted over it"""
+        name = params.get('land') or ''
+        if name != self._land_file:
+            sky = skymask.corrected(self.mask_path, name)
+            self.sky = cv2.resize(sky, (self.info['proxy_width'], self.info['proxy_height']), interpolation=cv2.INTER_AREA)
+            self._land_file = name
+            self.__dict__.pop('_copies', None)
+
+    def draft(self, params, view='final'):
+        self._fit(params)
+        return super().draft(params, view)
+
+    @staticmethod
+    def wants_band(params):
+        return any(skyband.moved(q) for q in (params, *(k['vals'] for k in timelapse.clean_keyframes(params.get('keyframes')))))
 
     def frame_info(self, idx):
         i = max(0, min(self.frame_count - 1, int(idx)))
@@ -499,6 +546,13 @@ class TimelapsePreview(Live):
             top._core = skytrack.core_path(top.meta_path, top.mask_path, top.info)
         return top._core
 
+    def band(self, load=True):
+        """the Milky Way of these frames (skyband.Band); the first time takes half a minute. load=False: only if it is known already"""
+        top = self._of or self
+        if top._band is None and load:
+            top._band = skyband.Band(top.meta_path, top.mask_path, top.info)
+        return top._band
+
     def _shown(self, params, idx, w, h):
         """-> (width, height, box) of what the video shows of this w x h frame, None: the frame as it is.
         _aspect, _crop: the shape of the video and the crop, both parameters of the export"""
@@ -521,8 +575,14 @@ class TimelapsePreview(Live):
         return ow, oh, top._boxes[idx] * (fx, fy, fx, fy)
 
     def render(self, params, view='final'):
+        """'_whole': the photo as it is, without the movement of the video: the land is painted on it"""
+        self._fit(params)
+        if params.get('_whole'):
+            params = {**params, 'track_core': 0, '_aspect': 'fill', 'kb_zoom': 0.0, 'kb_pan_x': 0.0, 'kb_pan_y': 0.0}
         if params.get('track_core'):
             self.core()                                  # not counted as drawing time: it is found once
+        band = self.band() if view == 'mw' or self.wants_band(params) else None
+        band = band if band is not None and band.ok else None
         t0 = time.time()
         idx = max(0, min(self.frame_count - 1, int(params.get('_frame', 0) or 0)))
         df = self._deflicker(params)
@@ -550,7 +610,10 @@ class TimelapsePreview(Live):
             st = t.copy()
         lin, tap = self._get_proxy(idx), {}
         fp['tap'] = tap
-        y = timelapse.develop_frame(lin, self.sky, self.info, fp, df_ev=df['ev'][idx], df_wb=df['wb'][idx], trail_state=st)
+        y = timelapse.develop_frame(lin, self.sky, self.info, fp, df_ev=df['ev'][idx], df_wb=df['wb'][idx], trail_state=st,
+                                    band=band, frame=idx)
+        if view == 'mw':
+            y = y * (.25 + .75 * (band.mask(idx, self.sky) if band else np.zeros_like(self.sky)))[..., None]
         part = self._shown(params, idx, y.shape[1], y.shape[0])
         (self._of or self).window = None if part is None else tuple(v / s for v, s in zip(part[2], (y.shape[1], y.shape[0]) * 2))
         if part:

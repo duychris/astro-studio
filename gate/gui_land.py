@@ -3,6 +3,7 @@ A made-up set of camera TIFs: tick, paint with the mouse, erase, undo, create, c
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -98,6 +99,40 @@ with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as 
     drag([(.5, .5), (.6, .5)], Qt.MouseButton.RightButton)
     check('right button moves the picture and paints nothing', v._geom()[0].x() > x0 and abs(b.share() - s) < .02)
     v.fit()
+    point = b.pointer
+    before, was = b.mask.copy(), len(v.land_steps)
+    import fake_points
+    fake_points.install(w.models)
+    check('a model is there: nothing is painted over by itself', (b.mask == before).all())
+
+    def press(x, y):
+        r, _ = v._geom()
+        QTest.mouseClick(v, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(r.x() + x * r.width()), int(r.y() + y * r.height())))
+        t = time.time()
+        while time.time() - t < 10 and (point.busy or time.time() - t < .1):
+            app.processEvents()
+            time.sleep(.005)
+
+    gain = lambda: ((b.mask > 127) & (before <= 127)).mean()
+    point.tap.click()
+    press(.5, .3)
+    g = gain()
+    check('one press paints the whole thing there', b.mask[int(.3 * b.mask.shape[0]), b.mask.shape[1] // 2] > 200 and .03 < g < .06, f'{g:.3f}')
+    check('smaller and larger can be asked for', point.less.isEnabled() and point.more.isEnabled())
+    shot('pointed')
+    point.more.click()
+    check('larger', gain() > 2 * g and not point.more.isEnabled())
+    point.less.click(); point.less.click()
+    check('smaller', gain() < g / 3 and not point.less.isEnabled())
+    w.undo()
+    check('one undo takes it back', (b.mask == before).all() and len(v.land_steps) == was and not point.more.isEnabled())
+    b.mode.button(1).click()
+    press(.5, .9)
+    check('with the eraser the thing is wiped', b.mask[int(.9 * b.mask.shape[0]), b.mask.shape[1] // 2] < 50 and gain() == 0)
+    w.undo()
+    b.mode.button(0).click()
+    if point.tap.isChecked():
+        point.tap.click()
     b.b_bright.click()
     shot('painted')
     w.rail.select(0)

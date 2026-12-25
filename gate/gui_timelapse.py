@@ -29,6 +29,8 @@ os.environ['ASTRO_LANG'] = lang
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 os.environ.setdefault('QT_QPA_FONTDIR', 'C:/Windows/Fonts')
 
+import numpy as np  # noqa: E402
+from PyQt6.QtGui import QFont, QFontMetrics  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QFileDialog, QPushButton  # noqa: E402
 from astrostudio import presets  # noqa: E402
 from astrostudio.gui import app as A, theme  # noqa: E402
@@ -290,6 +292,66 @@ with tempfile.TemporaryDirectory(prefix='gui_tl_', ignore_cleanup_errors=True) a
     drawn(w)
     check('fog: undo keeps every frame', not w.ui_vals['drop_fog'] and not q.fog.isChecked())
     prev._fog = real
+
+    # the Milky Way on its own: no stars in these pictures, so it says why; then a band that is known
+    q.group.button(5).click()
+    drawn(w)
+    plain = w._last_final.copy()
+    q.rows['mw'].set_value(0.6, emit=True)
+    pump(lambda: prev.band(False) is not None, sec=20)
+    drawn(w)
+    check('Milky Way that cannot be found says why, and the picture stays', q.band_note.isVisible() and len(q.band_note.text()) > 20
+          and (w._last_final == plain).all() and not q.rows['mw_sat'].isEnabled() and q.rows['mw'].isEnabled(), q.band_note.text())
+    w.resize(1100, 680)
+    pump(sec=0.2)
+    check('Milky Way group: nothing cut off', not cut_buttons(w), str(cut_buttons(w)))
+    names = [b.text() for b in q.group.buttons()]
+    for b in q.group.buttons():
+        b.setText(b.text().removesuffix(' •') + ' •')
+    f = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))                  # as the chosen one is written, inside its border
+    tight = [(b.text(), f.horizontalAdvance(b.text()), b.width()) for g in (q.group, q.view) for b in g.buttons() if f.horizontalAdvance(b.text()) > b.width() - 4]
+    check('Milky Way group: all six names fit with their dots', not tight, str(tight))
+    for b, t in zip(q.group.buttons(), names):
+        b.setText(t)
+    snap(w, '08_band_1100')
+    w.resize(1440, 900)
+    found = prev._band
+
+    class Known:
+        """a band that lies further right in every frame"""
+        ok, why = True, ''
+
+        def mask(self, i, sky):
+            x = np.arange(sky.shape[1], dtype=np.float32) / sky.shape[1]
+            return np.exp(-((x - .2 - .06 * i) / .1) ** 2)[None] * sky
+
+        def add(self, x, i, sky, p, gain=1.0):
+            return x + .2 * float(p.get('mw') or 0) * self.mask(i, sky)[..., None]
+    prev._band = Known()
+    w._request_preview()
+    drawn(w)
+    at = lambda: float((np.abs(w._last_final - base).mean((0, 2)) * np.arange(w._last_final.shape[1])).sum() / np.abs(w._last_final - base).mean((0, 2)).sum() / w._last_final.shape[1])  # noqa: E731
+    went = []
+    for i in (2, 7):
+        w.tl_slider.setValue(i)
+        q.rows['mw'].set_value(0.0, emit=True)
+        drawn(w)
+        base = w._last_final.copy()
+        q.rows['mw'].set_value(0.6, emit=True)
+        drawn(w)
+        went.append(at())
+    check('Milky Way: the slider works where the band is in that frame', went[1] > went[0] + .15 and not q.band_note.isVisible()
+          and q.rows['mw_sat'].isEnabled() and '•' in q.group.button(5).text(), str(went))
+    q.view.button(2).click()
+    drawn(w)
+    seen = w._last_final.mean((0, 2))
+    check('Milky Way: its reach can be looked at', seen.argmax() / len(seen) > .4 and w.v_caption.text().startswith(q.view.button(2).text()), w.v_caption.text())
+    snap(w, '08_band_1440')
+    q.view.button(0).click()
+    while w.ui_vals.get('mw') and w._undo:
+        w.undo()
+        pump(sec=0.1)
+    prev._band = found
     q.group.button(0).click()
 
     # a second night, finished in its own project

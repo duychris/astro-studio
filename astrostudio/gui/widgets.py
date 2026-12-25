@@ -71,6 +71,7 @@ class ImageViewer(QWidget):
     dust_radius_changed = pyqtSignal(float)
     dust_done = pyqtSignal(bool)          # Enter: True, Esc: False
     clip_toggled = pyqtSignal()
+    tapped = pyqtSignal(float, float)     # set_tap(): a press on the picture, 0..1 of its width and height
     land_changed = pyqtSignal()           # a stroke of the land brush ended, or was taken back
     brush_changed = pyqtSignal(int)
     turned = pyqtSignal(str, object)      # 'look', 'roll': (where the drag began, where it is, went sideways) as fractions; 'end'
@@ -101,6 +102,7 @@ class ImageViewer(QWidget):
         self.dust_r = 0.025       # brush radius as fraction of min(W, H)
         self.land = None          # QImage the size of the painted mask while the land brush is on: opaque = land
         self.land_steps = []      # what it was before each stroke
+        self.tap = False          # a press asks for the whole thing there, see set_tap()
         self.brush, self.erase = 90, False            # brush width on screen, so zooming in makes it finer
         self.turn = False         # a drag turns the panorama instead of moving its picture
         self.pick = False         # the next click names a point of the picture
@@ -521,10 +523,38 @@ class ImageViewer(QWidget):
     # ---------- land brush: left button paints, right or middle button moves the picture
     LAND_MAX, LAND_UNDO = 1600, 12
 
+    def set_tap(self, on):
+        """a press on the picture asks for the whole thing at that place (tapped) instead of painting a dab"""
+        self.tap = bool(on)
+        if self.land is not None:
+            self.setCursor(self._land_cursor())
+            self.update()
+
+    def _land_cursor(self):
+        return Qt.CursorShape.CrossCursor if self.tap else Qt.CursorShape.BlankCursor
+
+    def land_fill(self, mask):
+        """mask: uint8 the size of the land: painted with the brush in hand, or wiped with the eraser, as one step"""
+        self._land_step()
+        a = np.ascontiguousarray(mask)
+        paint = QImage(self.land.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        paint.fill(QColor(self.ink or C['accent']))
+        paint.setAlphaChannel(QImage(a.data, a.shape[1], a.shape[0], a.shape[1], QImage.Format.Format_Grayscale8))
+        p = QPainter(self.land)
+        if self.erase:
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationOut)
+        p.drawImage(0, 0, paint)
+        p.end()
+        self.land_changed.emit()
+        self.update()
+
+    def land_size(self):
+        k = min(1., self.LAND_MAX / max(self.after.width(), self.after.height()))
+        return max(1, round(self.after.width() * k)), max(1, round(self.after.height() * k))
+
     def begin_land(self, mask=None, ink=None):
         """mask: what is painted already, uint8; or a QImage of what this gave, in several colours. ink: colour of the brush"""
-        k = min(1., self.LAND_MAX / max(self.after.width(), self.after.height()))
-        w, h = max(1, round(self.after.width() * k)), max(1, round(self.after.height() * k))
+        w, h = self.land_size()
         self.land, self.land_steps = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied), []
         self.land.fill(Qt.GlobalColor.transparent)
         self.ink = ink
@@ -536,12 +566,12 @@ class ImageViewer(QWidget):
             paint.fill(QColor(C['accent']))
             paint.setAlphaChannel(QImage(a.data, a.shape[1], a.shape[0], a.shape[1], QImage.Format.Format_Grayscale8).scaled(w, h))
             self.land = paint.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
-        self.setCursor(Qt.CursorShape.BlankCursor)
+        self.setCursor(self._land_cursor())
         self.update()
 
     def end_land(self):
         self.land = self._drag = self.ink = None
-        self.land_steps = []
+        self.land_steps, self.tap = [], False
         self.setCursor(Qt.CursorShape.ArrowCursor)
         self.update()
 
@@ -595,10 +625,10 @@ class ImageViewer(QWidget):
         self.update()
 
     def _paint_land(self, p, r):
-        p.setOpacity(.35 if self.ink else .5)             # red and blue hide more of a dark photo than the accent colour does
+        p.setOpacity(.35 if self.ink and self.ink != QColor(C['accent']) else .5)             # red and blue hide more of a dark photo than the accent colour does
         p.drawImage(r, self.land)
         p.setOpacity(1)
-        if self._last_pos is not None and self.underMouse() and not (self._drag and self._drag[0] == 'pan'):
+        if self._last_pos is not None and self.underMouse() and not self.tap and not (self._drag and self._drag[0] == 'pan'):
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             p.setBrush(Qt.BrushStyle.NoBrush)
             for colour, width in ((QColor(0, 0, 0, 200), 3), (QColor(C['label']), 1)):       # seen on dark and on bright parts
@@ -647,7 +677,9 @@ class ImageViewer(QWidget):
             self._drag = ('line' if e.button() == Qt.MouseButton.LeftButton else 'pan', e.position())
             return
         if self.land is not None:
-            if e.button() == Qt.MouseButton.LeftButton:
+            if e.button() == Qt.MouseButton.LeftButton and self.tap:
+                self._drag = ('tap', e.position())
+            elif e.button() == Qt.MouseButton.LeftButton:
                 self._land_step()
                 self._drag = ('land', e.position())
                 self._stroke(e.position(), e.position())
@@ -681,6 +713,10 @@ class ImageViewer(QWidget):
                 self._stroke(self._drag[1], pos)
                 self._drag = ('land', pos)
                 return
+            if self._drag and self._drag[0] == 'tap':
+                if (pos - self._drag[1]).manhattanLength() <= 5:
+                    return
+                self._drag = ('pan', self._drag[1])          # moving the picture to find the thing
             self.update()
         elif self.line is not None:
             if self._drag and self._drag[0] == 'line':
@@ -778,9 +814,13 @@ class ImageViewer(QWidget):
                 self.picked.emit(((was[1].x() - r.left()) / r.width(), (was[1].y() - r.top()) / r.height()))
             return
         if self.land is not None:
-            self.setCursor(Qt.CursorShape.BlankCursor)
+            self.setCursor(self._land_cursor())
             if was and was[0] == 'land':
                 self.land_changed.emit()
+            elif was and was[0] == 'tap':
+                r, _ = self._geom()
+                if r.contains(was[1]):
+                    self.tapped.emit((was[1].x() - r.x()) / r.width(), (was[1].y() - r.y()) / r.height())
 
     def mouseDoubleClickEvent(self, _):
         if self.crop is None and self.dust is None and self.land is None and self.line is None and not self.pick:        # two quick dabs of the brush are not a wish to zoom out

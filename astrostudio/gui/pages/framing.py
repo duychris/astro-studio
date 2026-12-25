@@ -231,6 +231,7 @@ class FramingPageMixin:
             self._photo = None
             self.viewer.end_line()
             if self.viewer.ink is not None:
+                self.k_point.leave()
                 self.viewer.end_land()
             self._bar_shows()
             self._close_photos()

@@ -1280,7 +1280,7 @@ def star_trails(tmp):
     trails_synthetic.run(check, tmp)
     pl = presets.template('trails', lights=['a'], darks=['d'], clean=False)
     check('trails template', [s['stage'] for s in pl] == ['star_trails', 'trails_finish', 'export'] and not pl[1]['params']
-          and pl[0]['params'] == {'lights': ['a'], 'darks': ['d'], 'fringe': True, 'as_shot': True, 'upright': True, 'clean': False})
+          and pl[0]['params'] == {'lights': ['a'], 'darks': ['d'], 'fringe': True, 'as_shot': True, 'upright': True, 'by_stars': True, 'clean': False})
     check('trail styles: each one found again from its sliders', all(trails.style_of(trails.style_values(n)) == n for n in trails.STYLES)
           and trails.style_of({}) == 'full' and trails.style_of({'comet': .33}) is None)
 
@@ -1516,6 +1516,10 @@ if __name__ == '__main__':
     rules()
     for m in ('engine_synthetic', 'robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'timelapse_nights', 'autotune_synthetic', 'curves_synthetic', 'seethrough_synthetic'):
         __import__(m).run(check)
+    with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
+        __import__('skymask_synthetic').run(check, d)
+        __import__('areas_synthetic').run(check, d)
+        __import__('skyband_synthetic').run(check, d)
     flatten()
     milkyway_scene()
     cloud_over_hill()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 (Claude, khoanh vùng bằng AI và sửa vùng đất, chưa phát hành)
+
+- **Sửa lỗi**: timelapse và vệt sao vẽ sai đường chân trời khi có mái, thanh gỗ hay cành cây chìa từ trên xuống. App nay nhìn chỗ sao đi qua để biết đâu là trời. Có model AI thì AI lo phần mép đất. Chỉ áp cho dự án mới.
+- **Sửa vùng đất…** ở trang Hoàn thiện của timelapse và vệt sao: tô thêm hoặc tẩy bớt ngay trên ảnh, không phải chạy lại. Dùng được cả cho dự án cũ.
+- **Khoanh cả vật**: bấm một cái lên cây, lều, tinh vân là AI tô cả vật, có Nhỏ hơn, Lớn hơn để đổi cỡ. Có ở Giữ tiền cảnh, tô Bỏ/Giữ của pano và hai chỗ mới. Cần model AI đã tải; không có thì tô bằng cọ như trước.
+- **Nhóm Ngân Hà** ở trang Hoàn thiện của timelapse: Làm nổi, Độ nổi chi tiết, Độ bão hoà chỉ tác động lên dải, trên mọi khung của video. Vùng này trôi theo trời, không chạm đất, tự nhẹ đi chỗ mây che. Bấm Xem › Ngân Hà để thấy vùng. Dùng được cho dự án cũ. Ảnh phải có giờ chụp và tiêu cự; không tìm được dải thì app nói lý do.
+- **Lớp "Vật"** cho ảnh deep-sky: chọn tinh vân, thiên hà theo tên (ảnh đã định vị) hoặc tô tay, rồi chỉnh riêng độ sáng, màu, chi tiết. Sao và phần còn lại không đổi. Mọi thanh ở 0 thì ảnh y như cũ.
+
 ## 2026-12-25 (Claude, tách cây khỏi trời, chưa phát hành)
 
 - **Hết mảng xám quanh tán cây** ở ảnh Dải Ngân Hà chụp từ RAW: kẽ lá là trời thật có sao tròn, cành vẫn nét. App tự biết máy đứng trên chân hay đặt trên tracker rồi chọn cách lấy đất.

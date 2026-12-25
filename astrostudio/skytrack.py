@@ -138,27 +138,34 @@ def find(info, folder, sky, log=lambda *_: None):
     good = sorted(j for j, x in s.sol.items() if x)
 
     core = _unit(*CORE)
-    cam = np.zeros((n, 3))
+    cam, turn = np.zeros((n, 3)), np.zeros((n, 3, 3))
     lens = [None] * n
     cuts = []
 
     def seen(i, a, how='fixed'):
         """the core as the camera sees it in frame i, from the solution of frame a"""
         return (Rz(-SID * (t[i] - t[a]) if how == 'fixed' else 0.0) @ core) @ np.array(s.sol[a]['R'])
+
+    def aimed(i, a, how='fixed'):
+        """where the camera pointed in frame i, from the solution of frame a: core @ aimed() is seen()"""
+        return Rz(SID * (t[i] - t[a]) if how == 'fixed' else 0.0) @ np.array(s.sol[a]['R'])
     tracker = bool(spans) and sum(how == 'sky' for *_, how in spans) > len(spans) / 2
     for i in range(n):
         if i <= good[0] or i >= good[-1]:
             a = good[0] if i <= good[0] else good[-1]
             cam[i], lens[i] = seen(i, a, 'sky' if tracker else 'fixed'), s.sol[a]
+            turn[i] = aimed(i, a, 'sky' if tracker else 'fixed')
     for a, b, how in spans:
         k = (a + b) // 2 + 1
         for i in range(a, b + 1):
             u = (i - a) / (b - a)
             if how is None and b - a <= 3:                                     # touched between these two
-                cam[i] = seen(i, a if i < k else b)
+                cam[i], turn[i] = seen(i, a if i < k else b), aimed(i, a if i < k else b)
             else:                                                              # agreed, or a head that turns slowly
                 v = (1 - u) * seen(i, a, how or 'fixed') + u * seen(i, b, how or 'fixed')
                 cam[i] = v / np.linalg.norm(v)
+                u1, _, u2 = np.linalg.svd((1 - u) * aimed(i, a, how or 'fixed') + u * aimed(i, b, how or 'fixed'))
+                turn[i] = u1 @ u2                                              # the rotation between the two
             lens[i] = s.sol[a if i < k else b]
         if how is None and b - a <= 3:
             cuts.append(k if b - a > 1 else b)
@@ -166,8 +173,10 @@ def find(info, folder, sky, log=lambda *_: None):
     xy = (xy + 0.5) / (s.w, s.h)
     usable = (cam[:, 2] > 0.25) & (np.abs(xy - 0.5) < 1.5).all(1)
     inside = usable & (xy > 0).all(1) & (xy < 1).all(1)
+    # every frame's place under the sky, for skyband.py: also when the core itself is out of sight
+    sky_of = {'R': [[round(float(v), 7) for v in m.ravel()] for m in turn], 'lens': [{k: float(v) for k, v in lens_of(q).items()} for q in lens]}
     if not inside.any():
-        return {'ok': False, 'why': 'outside', 'solved': len(good)}
+        return {'ok': False, 'why': 'outside', 'solved': len(good), **sky_of}
     k = np.arange(n)
     xy = np.stack([np.interp(k, k[usable], xy[usable, c]) for c in (0, 1)], 1)     # far outside: wait at the side it left by
     if cuts:
@@ -175,7 +184,7 @@ def find(info, folder, sky, log=lambda *_: None):
         log(f'   máy ảnh bị dịch ở khung {where}: khung hình bám theo vị trí mới')
     return {'ok': True, 'why': '', 'x': [round(float(v), 6) for v in xy[:, 0]], 'y': [round(float(v), 6) for v in xy[:, 1]],
             'f': float(np.median([s.sol[j]['f'] for j in good])) / s.w, 'cuts': sorted(set(cuts)),
-            'solved': len(good), 'inside': int(inside.sum())}
+            'solved': len(good), 'inside': int(inside.sum()), **sky_of}
 
 
 def _key(info):
@@ -184,14 +193,14 @@ def _key(info):
     return hashlib.sha1(json.dumps(what).encode()).hexdigest()[:16]
 
 
-def core_path(meta_path, mask_path, info=None, log=lambda *_: None):
-    """find(), or what it found last time for the same frames"""
+def core_path(meta_path, mask_path, info=None, log=lambda *_: None, turns=False):
+    """find(), or what it found last time for the same frames. turns: 'R' and 'lens' of every frame are needed too (older answers lack them)"""
     meta_path = Path(meta_path)
     info = info or json.loads(meta_path.read_text(encoding='utf-8'))
     kept, key = meta_path.parent / 'core_path.json', _key(info)
     try:
         out = json.loads(kept.read_text(encoding='utf-8'))
-        if out.get('key') == key:
+        if out.get('key') == key and not (turns and 'R' not in out and out.get('why') in ('', 'outside')):
             return out
     except (OSError, ValueError, AttributeError):
         pass

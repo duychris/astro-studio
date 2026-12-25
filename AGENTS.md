@@ -36,6 +36,7 @@ Người dùng cuối không cần biết các công cụ đó.
 5. **Vùng đất: AI tô sẵn khi người dùng tích ô, người dùng sửa bằng cọ.** Chủ dự án, 2026-12-24: "Khi user tick chọn: Giữ mặt đất - AI tự bôi phần trời và đảo ngược mặt nạ để trên nguyên tắc
    vẫn là giữ mặt đất, user có thể modify bằng cọ". Máy chưa có model thì người dùng tô tay. Không tích thì cả ảnh ghép theo sao, không tách, không dán gì vào. Các bước xử lý không bao giờ tự đoán đất:
    chúng chỉ dùng vùng đã hiện trên màn hình cho người dùng thấy và sửa.
+   Mở rộng 2026-12-25 (chủ dự án: "Làm cả 3"): ở timelapse và vệt sao app tự tìm vùng đất lúc chạy (AI nếu có, cộng vệt sao), người dùng xem và sửa bằng nút "Sửa vùng đất…"; và "Khoanh cả vật" chỉ chạy khi người dùng bấm vào một chỗ hay chọn một tên.
 6. **Đơn giản trước.** Đừng thêm thuật toán hay AI để đoán thay người dùng. (Chỗ chủ dự án đã cho phép: tô đất ở luật 5, nút Tự động khi bấm.) Thiếu thứ gì để ra ảnh đẹp thì thêm thanh trượt, giá trị 0 = không đổi.
 7. **Đo rồi mới nói.** Đụng vào màu, sáng, tối thì đo với bản stack trước và sau từng bước. Ba bài kiểm `as_shot`, `as_shot_more`, `light_of_the_frames` trong `gate/run_gate.py` canh các luật này:
    nó đỏ thì sửa code, không sửa bài kiểm.
@@ -139,6 +140,9 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là FFmpeg dừng theo |
 | `gui/screen.py` | Đổi ảnh sang hồ sơ màu của màn hình lúc vẽ, để app hiện giống Photos, Lightroom. Chỉ phần vẽ: ảnh, histogram, số dưới con trỏ và file giữ nguyên |
 | `gui/landbrush.py` | Ô "Giữ tiền cảnh" ở trang Nhập ảnh và Kiểm tra khung: tích thì AI tô sẵn đất (có model), cọ và tẩy để sửa; vùng tô lưu thành `land_*.png` trong dự án |
+| `skymask.py` | Trời và đất của timelapse, vệt sao (dự án mới, `by_stars`): chỗ có sao đi qua là trời, AI lo mép đất. `corrected()` = kết quả của lượt chạy + chỗ người dùng tô (`land`, file `sky_*.png` ở gốc dự án) |
+| `skyband.py` | Vùng Dải Ngân Hà của timelapse: đo một lần trên bản đồ trời (kinh vĩ độ Ngân Hà) từ các khung tối nhất, rồi đặt vào từng khung theo hướng máy (`skytrack.py`, `R`, `lens`). Dùng cho nhóm Ngân Hà ở trang Hoàn thiện (`mw`, `mw_detail`, `mw_sat`); lưu `sky_band.npz` cạnh `timelapse.json`. Thanh ở 0 thì không đọc, không đổi gì |
+| `areas.py`, `gui/pages/areas.py`, `gui/pointing.py` | Vật deep-sky chỉnh riêng (lớp "Vật"; mask `area_*.png` ở gốc dự án), tên vật theo toạ độ; thanh tô ở trang Hoàn thiện; nút "Khoanh cả vật" dùng chung cho mọi cọ |
 | `landai.py`, `gui/models.py` | Model AI người dùng tự tải: danh sách, tải, xoá, luồng chạy. `find_sky` hỏi SAM 2.1 từ 5 điểm ở nửa trên ảnh, phần còn lại là đất. Model nằm ở `%LOCALAPPDATA%\AstroStudio\models` |
 | `gui/` | `app.py` (cửa sổ, menu, thanh bước, `main`), `common.py` (tiện ích, luồng nền, `BadFrames`), `pages/` (7 mixin theo trang: `project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`), `widgets.py`, `theme.py` (màu, chữ), `i18n.py` và `en.py` (tiếng Anh) |
 

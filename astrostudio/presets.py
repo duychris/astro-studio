@@ -175,14 +175,15 @@ def template(kind, **kw):
         return [{'stage': 'pano_align', 'params': {**sp, 'as_shot': True}}, {'stage': 'pano_view', 'params': {'as_shot': True}}, *copy.deepcopy(MW_TAIL[1:])]
     if kind == 'trails':                         # star trails: one direction, many frames in a row
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
-        # fringe: red and cyan sides of the trails closed; as_shot: colours and light as the camera shot them; upright: portrait frames turned first
-        sp.update(fringe=True, as_shot=True, upright=True)
+        # fringe: red and cyan sides of the trails closed; as_shot: colours and light as the camera shot them; upright: portrait frames turned first;
+        # by_stars: the sky is where stars went by, so a beam or a branch above the horizon is land too (skymask.py)
+        sp.update(fringe=True, as_shot=True, upright=True, by_stars=True)
         if kw.get('clean') is False:             # keep aircraft and satellites
             sp['clean'] = False
         return [{'stage': 'star_trails', 'params': sp}, {'stage': 'trails_finish', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
     if kind == 'timelapse':                      # timelapse video (RAW or JPG/TIF sequence -> MP4)
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
-        sp.update(fringe=True, as_shot=True)
+        sp.update(fringe=True, as_shot=True, by_stars=True)
         return [{'stage': 'timelapse_prep', 'params': sp}, {'stage': 'timelapse_finish', 'params': {}},
                 {'stage': 'timelapse_export', 'params': {'name': 'timelapse'}}]
     if kind in ('milkyway', 'linear'):

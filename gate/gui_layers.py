@@ -50,7 +50,7 @@ assert w.preview and w.preview.prev, 'no preview: is the project finished?'
 w.preview.ready.connect(lambda final, shown, ms: got.append((np.array(final), shown)))
 whole, _ = act(w._request_preview)
 KEY = {'ha': ('ha_gain', 0.6), 'rgb': ('rgb_gain', 0.6), 'sky': ('bg_dark', -0.6), 'stars': ('star_scale', 0.6)}
-for i, (name, view, _) in enumerate(LAYERS[1:], 1):
+for i, (name, view, _) in enumerate(LAYERS[1:5], 1):                # the sixth, 'Vật': gui_areas.py
     a, shown = act(w.f_view.button(i).click)
     check(f'{name}: whole picture kept', shown == 'final' and np.array_equal(a, whole))
     check(f'{name}: choice of view in sight', w.f_show_box.isVisible() and w.f_show.checkedId() == 0)

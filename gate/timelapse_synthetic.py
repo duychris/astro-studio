@@ -249,7 +249,9 @@ def _sky(check, art, files, tmp):
         return real(mean, stars, log)
     S._skyline = spy
     try:
-        p = Project.create(tmp / 'proj_sky', 'sky', presets.template('timelapse', lights=[str(f) for f in files]))
+        pl = presets.template('timelapse', lights=[str(f) for f in files])
+        pl[0]['params'].pop('by_stars')                  # as projects before it was there; the new way: skymask_synthetic.py
+        p = Project.create(tmp / 'proj_sky', 'sky', pl)
         p.run(until='timelapse_prep')
     finally:
         S._skyline = real

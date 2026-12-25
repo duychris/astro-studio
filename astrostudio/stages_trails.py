@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from scipy.spatial import cKDTree
 
-from . import badframes, camera, colour, frames, milkyway, nightscape, pano, sensor, trails
+from . import badframes, camera, colour, frames, milkyway, nightscape, pano, sensor, skymask, trails
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .stages import _need, stage
 from .stages_camera import _files
@@ -159,6 +159,7 @@ def st_star_trails(ctx, p, art):
         flat = np.maximum(flat / np.percentile(flat[::9, ::9], 99, (0, 1)), .05).astype(np.float32)
 
     top, seen, ahead, half, st = 0.0, 0, None, {}, None
+    passing = skymask.Passing() if p.get('by_stars') else None
     steps = [i for i in (0, 1, 2, 4, 8) if i < n]
 
     def small(f):
@@ -195,6 +196,8 @@ def st_star_trails(ctx, p, art):
             st = trails.Stacker(n, move, p.get('clean', True))
         if seen in steps:
             half[seen] = small(f)
+        if passing:
+            passing.add(cv2.resize(f, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if (k := skymask.WIDTH / max(f.shape)) < 1 else f)
         if seen == 0:                                   # the first frame is compared with the second
             ahead = one = f
         else:
@@ -213,7 +216,10 @@ def st_star_trails(ctx, p, art):
     del st
 
     pct(93, 'tìm đường chân trời')
-    sky = _skyline(mean / 65535, stars, ctx.log)
+    sky = skymask.sky(passing, mean, ctx.log, 0 if early else turn or 0) if passing else None
+    if sky is None:
+        sky = _skyline(mean / 65535, stars, ctx.log)
+    del passing
     removed = [[files[i].name, x, y] for i, x, y in removed if sky[min(y, shape[0] - 1), min(x, shape[1] - 1)] > .5]
     if removed:
         ctx.log(f'   xoá {len(removed)} vệt máy bay, vệ tinh ở {len({r[0] for r in removed})} tấm')
@@ -315,12 +321,12 @@ def _as_shot(ctx, files, mean, trail, light, when, sky, sat, shade, turn, info, 
     return {**{k: str(v) for k, v in out.items()}, 'trails_info': info, 'meta': meta}
 
 
-def open_layers(linear, trail, light, when, sky_mask, width=None):
+def open_layers(linear, trail, light, when, sky_mask, width=None, land=''):
     a = [load_fits_rgb(f) for f in (linear, trail, light)]
     info = json.loads((Path(when).parent / 'trails.json').read_text(encoding='utf-8'))
     if info.get('unit', 1) != 1:
         a = [x * np.float32(info['unit']) for x in a]
-    return trails.Layers(*a, nightscape.load_mask(when), nightscape.load_mask(sky_mask), width, info['frames'], info['degrees'],
+    return trails.Layers(*a, nightscape.load_mask(when), skymask.corrected(sky_mask, land), width, info['frames'], info['degrees'],
                          info.get('ground_wb', (1, 1, 1)), bool(info.get('own')))
 
 
@@ -329,7 +335,7 @@ LAYERS = ('linear', 'trail', 'light', 'when', 'sky_mask')
 
 @stage('trails_finish', version=1)
 def st_trails_finish(ctx, p, art):
-    c = open_layers(*(_need(art, k, 'trails_finish') for k in LAYERS))
+    c = open_layers(*(_need(art, k, 'trails_finish') for k in LAYERS), land=p.get('land') or '')
     final = trails.finish(c, p)
     out = ctx.work / 'finish.tif'
     write_tif16(out, final)

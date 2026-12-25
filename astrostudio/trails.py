@@ -22,6 +22,7 @@ DEFAULTS = {
     'sky_ev': 0.0, 'sky_sat': 0.0,                                                                    # the sky behind them
     'ground_ev': 0.0, 'ground_sat': 0.0, 'paint': 0.0,                                                # land
     'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0, 'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
+    'land': '',                                   # the land as the user corrected it: file in the project folder (skymask.corrected)
 }
 
 # ready-made looks: the sliders that shape a trail; every other slider stays as it is

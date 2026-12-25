@@ -111,6 +111,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.tl_bar.hide()
         cv.addWidget(self.tl_bar)
         cv.addWidget(self._photo_bar())
+        cv.addWidget(self._area_tools())
         self.view_bar = self._view_bar()
         cv.addWidget(self.view_bar)
         self.hist_bar = self._hist_bar()
@@ -531,7 +532,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
 
     def _sync_view_bars(self):
         has_img = self.viewer.after is not None
-        self.view_bar.setVisible(has_img)
+        self.view_bar.setVisible(has_img and not (self._area and self._area.open))
         self.hist_bar.setVisible(has_img and self.hist.h is not None)
 
     def _log_panel(self):
@@ -685,6 +686,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
     def _on_step(self, i):
         # the import table needs more room; minimum widths keep the splitter from squeezing the step rail
         if self.stack.currentIndex() == 5 and i != 5:
+            self.end_area(True)                          # strokes are work: they stay, and Ctrl+Z takes them back
             self._commit_finish()
         self.stack.setMinimumWidth(440 if i == 1 else 300)
         self.stack.setCurrentIndex(i)

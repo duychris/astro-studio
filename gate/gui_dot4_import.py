@@ -162,7 +162,7 @@ for name, _r, _m, _o, _n, goal in CASES:
     first = (x['pipeline'] or [{'stage': ''}])[0]
     if first['stage'] in ('star_trails', 'timelapse_prep'):     # 2026-12-24: the maker's colours, nothing evened out
         first['params'].pop('even', None)
-        first['params']['as_shot'] = True
+        first['params']['as_shot'] = first['params']['by_stars'] = True     # 2026-12-25: a beam above the horizon is land too
         if first['stage'] == 'star_trails':                     # portrait frames are turned first
             first['params']['upright'] = True
     elif first['stage'] == 'pano_align':                        # the same, and noise reduction and sharpening are always there

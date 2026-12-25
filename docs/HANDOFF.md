@@ -2,6 +2,19 @@
 
 Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## AI chọn vùng dùng chung; đường chân trời timelapse (Claude, 2026-12-25, nhánh `fix/chan-troi-timelapse`, worktree `chan-troi-tl`, đã commit, chưa gộp, chưa đẩy)
+
+- Người dùng báo timelapse (Fuji X-T5, có thanh gỗ chìa từ góc trên) vẽ sai đường chân trời. Nguyên nhân: `milkyway.skyline` chỉ cho mỗi cột một điểm ranh; vệt sao dùng chung `stages_trails._skyline` nên cùng lỗi.
+- Chủ dự án chọn "Làm cả 3", cả ba đã viết: `skymask.py` nối vào `star_trails`, `timelapse_prep` (tham số `by_stars`, chỉ dự án mới); nút "Sửa vùng đất…"; "Khoanh cả vật" ở mọi cọ; lớp "Vật" cho deep-sky (`areas.py`). Lý do và số đo: [nghien-cuu/ai-chon-vung.md](nghien-cuu/ai-chon-vung.md).
+- **PENDING**: bộ ảnh X-T5 là của người dùng, không có trên máy này. Mới thử bằng cảnh giả và vật che dán lên khung D4 thật. Cần nhờ người đó chạy lại bằng dự án mới (dự án cũ thì dùng "Sửa vùng đất…").
+- Tên theo danh mục chỉ là gợi ý: M42, NGC 2024 khoanh đúng; cụm sao thưa (NGC 1981) và tinh vân rất mờ (IC 424, IC 434) khoanh lệch, người dùng phải sửa bằng cọ.
+- Hạn chế đã biết: thanh, cành bị đèn rọi sáng ngang trời thì vẫn sót một phần (đo 16-19 %), phải sửa bằng cọ.
+- Việc thêm sau "Làm cả 3": **mask Ngân Hà cho cả timelapse** ("mask ngân hà ấy"). `skyband.py` mới; `skytrack.core_path(turns=True)` trả hướng máy của mọi khung; ba thanh `mw`, `mw_detail`, `mw_sat` và Xem › Ngân Hà ở trang Hoàn thiện, đặt mốc được. Đã thử trên hai đêm D4 thật (bản sao), xuất video 720p cả 221 khung đêm 2-3. Lần đầu tìm dải mất 25–45 giây, sau đó đọc lại. Chưa thử bộ có bình minh và Trăng, chưa thử ống tele.
+- VERIFIED trên mã cuối (2026-12-25): `run_parallel.py` 646 PASS, M31 và Orion lệch 0; `gui_timelapse` vi/en, `gui_areas`, `gui_land`, `gui_trails project`, `gui_dot3`, `gui_regions` (dự án to, cần khoảng 15 phút), `i18n_check` đạt. Khung xuất 2470 px từ RAW lệch xem trước trung bình 0,3/255.
+- `gate/skyband_synthetic.py` (trong bộ gate) và mục "Milky Way" của `gate/gui_timelapse.py`.
+- Bài kiểm mới: `gate/skymask_synthetic.py`, `gate/areas_synthetic.py` (trong bộ gate), `gate/gui_areas.py` (chạy riêng; `PART=deep` hoặc `land` để chạy song song). `gate/fake_points.py` là model AI giả cho các bài bấm giao diện.
+- `gate/gui_auto.py` báo hỏng mục "opening the project moves nothing" với dự án Orion_A7; mã trước khi sửa cũng hỏng y vậy, chưa tìm nguyên nhân.
+
 ## Tách cây khỏi trời (Claude, 2026-12-25, nhánh `feat/timelapse-bam-loi`, worktree `stack-tif`)
 
 Chủ dự án: "Đưa vào app / Làm cho cả tripod và tracker, app tự nhận kiểu chụp, dự án cũ giữ nguyên ảnh". Đã gộp vào `main` trên máy (2026-12-25), chưa đẩy GitHub, chưa phát hành, nằm chung nhánh với phần timelapse bên dưới.
