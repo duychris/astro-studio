@@ -249,7 +249,14 @@ def main():
     with tempfile.TemporaryDirectory(dir=out) as d:
         run('ditto', app, Path(d) / app.name)
         os.symlink('/Applications', Path(d) / 'Applications')
-        run('hdiutil', 'create', '-ov', '-volname', NAME, '-srcfolder', d, '-fs', 'APFS', '-format', 'ULMO', dmg)
+        for left in (4, 3, 2, 1, 0):                  # "Resource busy" when the system is still looking through the new files
+            try:
+                run('hdiutil', 'create', '-ov', '-volname', NAME, '-srcfolder', d, '-fs', 'APFS', '-format', 'ULMO', dmg)
+                break
+            except SystemExit as e:
+                if not left or 'busy' not in str(e):
+                    raise
+                time.sleep(15)
     if a.sign != '-':
         run('codesign', '--force', '--timestamp', '-s', a.sign, dmg)
     if a.notary:
