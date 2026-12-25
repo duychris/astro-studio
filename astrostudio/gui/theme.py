@@ -1,4 +1,5 @@
 """Design tokens (docs/design-v0.2.md) and the Qt style sheet built from them."""
+import sys
 from pathlib import Path
 
 from PyQt6.QtGui import QColor, QFont, QPalette
@@ -9,8 +10,8 @@ C = {
     'accent': '#9AA8FF', 'accent.fill': '#4A58C8', 'accent.fill.hover': '#5563D2', 'ok': '#6CD49A',
     'warn': '#E8B84A', 'err': '#FF8A80', 'track': '#555555',
 }
-FONT = 'Segoe UI Variable Text'
-MONO = 'Cascadia Mono'
+FONT, MONO = {'win32': ('Segoe UI Variable Text', 'Cascadia Mono'), 'darwin': ('.AppleSystemUIFont', 'Menlo')}.get(
+    sys.platform, ('Sans Serif', 'Monospace'))
 ART = Path(__file__).parent.as_posix()        # small arrow and check pictures
 
 

@@ -20,7 +20,28 @@ Chủ dự án: "Xử lý bộ ảnh XT5 trong download đi", rồi "fix đi". C
 - VERIFIED: ảnh thật `XT5-ngan-ha-v2` (45 tấm, chạy trọn bằng code này): 44/45 tấm khớp thêm sao ở rìa, soi 100 % góc dưới trái sao hết kéo vệt. Timelapse `XT5-timelapse` 272 khung: hết sụt sáng ở khung 260, bước nhảy lớn nhất khoảng 2 mức.
 - VERIFIED: trước khi có `one_lens`: gate đủ 682 + 9 PASS, M31 và Orion lệch 0. Sau `one_lens`: 684 PASS (không gồm M31, Orion, tốc độ). Sau `_fuji_held`: chỉ `_test_fuji` và `timelapse_synthetic` 44 PASS; `i18n_check` đạt.
 - VERIFIED: `see_through: 3`: `seethrough_synthetic` 52 PASS, `as_shot` và `milkyway_split` 26 PASS. Dựng lại `XT5-ngan-ha-v2`, soi 100 %: hết vệt sáng, gỗ về màu nâu, cây sạch. Mặt nạ của code cuối trùng từng điểm với bản đã dựng ảnh. Còn quầng nhạt sát mép phải, giữa các thanh gỗ.
-- PENDING: gate đủ (cả M31, Orion, tốc độ) một lần trên code cuối, trước khi gộp. Nhánh chậm 12 commit so với `origin/main`, phải gộp `main` vào trước. Chủ dự án chưa xem ảnh, video.
+- PENDING: gate đủ (cả M31, Orion, tốc độ) một lần trên code cuối, trước khi gộp. Đã lấy `origin/main` (fdae866) về nhánh. Chủ dự án chưa xem ảnh, video.
+
+## SEO cho studio.skyradar.vn (Claude, 2026-12-26, nhánh `feat/dem-luot`)
+
+Chủ dự án: "SEO thật mạnh cho trang này... cả tiếng Anh lẫn tiếng Việt". Bing: bỏ. Cách sửa trang: [setup/README.md](../setup/README.md), từ khoá và số đo ban đầu: [nghien-cuu/seo-studio.md](nghien-cuu/seo-studio.md).
+
+- VERIFIED: `site_counts.mjs`, `update_synthetic.py`, `site_pages.py check` đạt; xem bằng mắt 1280 và 375 px, 10 trang tiếng Việt và trang chủ tiếng Anh không tràn ngang.
+- VERIFIED trên trang thật (lần đưa lên đầu: Version `22219116-4b2b-4658-8b06-df63dfb9472a`): 18 trang trả 200, trang lạ trả 404. Sitemap đã gửi trong Search Console, Google đọc được đủ 18 trang; đã xin lập chỉ mục cho các trang chính. Google hiện hay chưa thì phải chờ vài ngày tới vài tuần. Máy kiểm tra của Google từng bị đếm là người xem (2 lượt mỗi lần xin lập chỉ mục); đã lọc và trừ lại 21 lượt trong D1.
+- Hệ máy chạy được (Windows, Mac chip Apple) chỉ ghi ở hai trang chủ; bài hướng dẫn dẫn về đó. Có bản Linux hay Mac Intel thì sửa hai trang chủ, dòng `free` trong `setup/site_pages.py`, và bài Sequator cho Mac.
+- Link từ skyradar.vn: thêm 2026-12-26 ở repo skyradar-web, PR 140 (bảng chào trang chính, `/about`, `/en/about`, `/download`, 54 trang `/diem-chup/`). Đổi địa chỉ bài `/huong-dan/stack-anh-milky-way/`, `ghep-star-trail`, `chup-dai-ngan-ha-bang-dien-thoai` thì phải sửa cả bên đó.
+- PENDING: topic GitHub đã soạn, chờ chủ dự án duyệt.
+
+## Trang studio.skyradar.vn đếm lượt xem, lượt tải (Claude, 2026-12-26, nhánh `feat/dem-luot`, worktree `dem-luot`)
+
+Chủ dự án: "Thêm đo lượt truy cập / lượt tải của astro studio trên trang portal", "Không cần riêng tư, mở thẳng cho mọi người xem". "Đưa lên luôn". ĐÃ đưa lên 2026-12-26.
+
+- `site/src/counts.js` đếm trên máy chủ và viết số thẳng vào `#dem` của trang, không thêm JavaScript cho người xem. Kho D1 `astro-studio-counts`, bảng `counts` (ngày giờ VN, loại, số): `view`, `win`, `mac`, `update`.
+- Lượt xem là số lần mở trang, không phải số người. Lượt tải tính lúc bắt đầu tải, chưa chắc tải xong. Không có số của những ngày trước khi đưa lên.
+- VERIFIED trên máy: `gate/site_counts.mjs` đạt hết; mất bảng đếm thì trang và file tải vẫn chạy, dòng số tự ẩn; đã xem ở khổ 1280 và 375.
+- VERIFIED trên trang thật: mở trang và tải file thì số tăng đúng, `update.json` khớp repo; đã trừ lại lượt tải thử.
+- Bản đưa lên lấy cả phần bản Mac đã ký của `feat/mac` (61509b2, riêng `site/public/index.html`), vì trang thật lúc đó mới hơn `main`.
+- Đưa trang lên từ nhánh nào thì nhánh đó phải có `site/src/counts.js`, nếu không dòng số biến mất (số trong D1 vẫn còn). Trước khi `wrangler deploy`, so trang thật với nhánh của mình.
 
 ## Bản 0.4.0 đã phát hành (Claude, 2026-12-26, nhánh `feat/vet-sao-x9`, worktree `vet-sao-x9`)
 
@@ -88,6 +109,22 @@ Chủ dự án: "đưa bám lõi Ngân Hà và nối nhiều đêm vào app đi"
   VERIFIED: đo trên ảnh chụp của chủ dự án, Photos = file qua hồ sơ (lệch 0,44/255), app cũ = số thô; app mới lệch cách Photos vẽ 0,65 (trước 3,23). `gui_screen.py` (mới) đạt. ASSUMPTION: nhánh HDR và nhiều màn hình chưa có máy để thử.
 - PENDING: chủ dự án chưa xem trong app. App chưa tự bỏ ảnh chụp thử đầu đêm (góc máy, thông số khác).
 - Hai video D4 gửi chủ dự án (4K ngang, 1440×2560 dọc) dựng bằng script riêng, ngoài app: `C:\Users\admin\Pictures\AstroStudio\timelapse-D4-video`.
+
+## Bản Mac (Claude, 2026-12-26, nhánh `feat/mac`, worktree `mac`, đã gộp vào `main` 2026-12-26)
+
+Chủ dự án: "Tao muốn build cho Mac nhưng làm bằng máy tính windows này", "Tao có acc apple developer nhé". Nghiên cứu trước đó: [nghien-cuu/port-da-nen-tang.md](nghien-cuu/port-da-nen-tang.md).
+
+- Dựng và kiểm trên máy Mac của GitHub: `.github/workflows/mac.yml`. Cách dùng, cách ký: `setup/README.md`, mục "Dựng bản Mac".
+- Chỗ riêng từng hệ: `tools._folders`, `winjob.stop_tree`, `frames._mac_memory`, `i18n.native`, `theme.FONT`, `updates.read` (khoá `mac`). Không tăng `version` bước nào.
+- Đã trả lời chủ dự án: không nhúng Siril vào bản Mac vì app không còn gọi tới.
+- Đã gộp 0.4.0 (`main` 4710f2e) ngày 2026-12-26. Thêm cho Mac: thanh tiêu đề tối, cửa sổ khai màu sRGB để macOS tự đổi theo màn hình (`gui/screen.tell_mac`), chiều vuốt hai ngón.
+- **Sửa `starless.Psf.learn` (chung mọi hệ; đã vào `main`, bộ cài Windows 0.4.0 đang phát chưa có)**: sao mẫu tối ở giữa thì bỏ, không chia cho 0. Trước đó cả ảnh thành NaN (đen) trên Mac, cùng dữ liệu trên Windows thì dừng vì lỗi. Mới gặp với ảnh giả vẽ sai (chấm đen thay cho sao mờ), chưa gặp ở ảnh thật.
+- VERIFIED trên Windows (có bản sửa trên): `run_parallel.py` 689 PASS, M31 và Orion lệch 0; `i18n_check`, `gui_screen`, `update_synthetic` đạt.
+- VERIFIED trên máy Mac của GitHub (lần chạy 51832946950): dựng `.dmg` 0.4.0, cài, mở cửa sổ vi và en, chạy trọn một dự án FITS, màu cửa sổ, nút Dừng, engine 682 PASS.
+- Trang studio.skyradar.vn có nút Windows và macOS từ 2026-12-26, cả hai ghi Unsigned. File Mac đang phát: `SkyRadar-Astro-Studio-0.4.0-mac-arm64-unsigned.dmg`, SHA-256 `4b0a2e34f78aecd3771f9f0fd48d2c854504030336d277e479fd63f68547a334`. `release.py page` chỉ sửa phần Windows của trang, phần Mac sửa tay.
+- Ký: đủ 5 Secrets, chứng chỉ hết hạn 2028-01-25 (xem `setup/README.md`). COMPLETED_UNVERIFIED: chưa có lượt nào ký xong, lượt 51836562575 bị huỷ vì GitHub hết máy Mac, lượt 51838484256 đang chờ. Đạt thì tải lên R2 với tên không có `-unsigned`, sửa link, mã SHA, bỏ chữ Unsigned ở phía Mac và câu hỏi đáp về máy chặn.
+- Báo bản mới trên Mac: app đọc khoá `mac` trong `update.json`, bản đang phát chưa có khoá này nên app Mac không báo gì. Bản Mac kế tiếp phải ghi `mac` lúc phát hành (`release.manifest(..., mac=...)`). App chỉ báo và mở trang; tự tải rồi cài chưa làm.
+- PENDING: chưa ai bấm thử trên Mac thật; M31, Orion, file RAW thật và model AI chưa kiểm trên Mac.
 
 ## Sửa các lỗi Gemini soi ở 0.3.9, thêm Gỡ nền (Claude, 2026-12-25, nhánh `fix/loi-0.3.9`, worktree `loi-039`)
 

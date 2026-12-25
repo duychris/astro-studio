@@ -1,0 +1,38 @@
+pair: chup-dai-ngan-ha-bang-dien-thoai
+title: Stack Milky Way photos from a phone on your computer · Astro Studio
+desc: Shoot the Milky Way with a phone in RAW (DNG), then stack the frames on Windows or Mac to cut the noise. Settings, steps, and which phones I have tested.
+name: Milky Way with a phone
+h1: Milky Way photos from a phone, stacked on a computer
+lead: Recent phones really can record the Milky Way. The sensor is small and noisy, which makes stacking worth more here than on any other camera.
+og: og-milky-way.jpg
+date: 2026-12-26
+
+<h2>What you need</h2>
+<ul>
+<li>A phone with a Pro or Expert mode that exposes for 10 seconds or longer and saves RAW as <code>.dng</code>.</li>
+<li>A tripod and a phone clamp. Handheld won't work.</li>
+<li>A dark place and no Moon. In the northern hemisphere the core is best placed from about March to September.</li>
+</ul>
+
+<h2>Settings to start from</h2>
+<ul>
+<li>The main 1x camera. The ultra-wide lens is usually much darker.</li>
+<li>RAW, 15 to 30 seconds, ISO 1600 to 3200.</li>
+<li>Manual focus: go to infinity, come back a little, take a test shot and zoom in. The stars should be round.</li>
+<li>A 3-second timer, so your finger doesn't shake it.</li>
+<li>Same framing, 20 frames or more.</li>
+</ul>
+<p>My test set is from an OPPO Find X9 Ultra: main camera, 23 mm f/1.5, 101 frames of 30 seconds at ISO 3200, on a tripod. 18 of them have stray light in them, mostly from a torch. The app finds it and leaves out just the lit part.</p>
+
+<h2>Stacking</h2>
+<p>Astro Studio runs on Windows and Mac. There is no phone version. Copy the <code>.dng</code> files over by cable or cloud storage, not through a chat app, which will convert them.</p>
+<ol>
+<li>New project, <b>Milky Way</b>, choose the DNG folder.</li>
+<li>Trees, hills or a tent in the frame? Tick <b>Keep the foreground</b>.</li>
+<li>When it's done, bring the brightness up on the Finish page.</li>
+</ol>
+<p>The same frames also work as <a href="/en/star-trail-software/">star trails</a> or a <a href="/en/astrophotography-timelapse/">timelapse</a>.</p>
+
+<h2>Will it work with my phone?</h2>
+<p>So far I have only tested DNG files from the OPPO Find X9 Ultra. iPhone ProRAW and Samsung Expert RAW store the picture differently (partly merged, with color already worked out) and I have no files to try, so I can't promise anything. If yours fails, open an issue on <a href="https://github.com/duychris/astro-studio/issues">GitHub</a>.</p>
+<p>JPGs are good for a timelapse only. Stacking needs RAW or TIFF.</p>

@@ -1,0 +1,42 @@
+pair: milky-way-stacking
+title: Cách stack ảnh Milky Way, giữ tiền cảnh nét · Astro Studio
+desc: Cách chụp và stack ảnh Dải Ngân Hà (Milky Way) cho bớt nhiễu mà cây, núi vẫn nét: chụp mấy tấm, có cần dark không, ghép trời và đất riêng thế nào.
+name: Stack ảnh Milky Way
+h1: Stack ảnh Milky Way mà tiền cảnh vẫn nét
+lead: Một tấm Dải Ngân Hà ISO cao lúc nào cũng nhiễu. Chụp nhiều tấm giống nhau rồi stack thì nhiễu giảm hẳn, nhưng sao thì chạy còn mặt đất đứng yên, nên trời và đất phải ghép riêng.
+img: ngan-ha-d600 1200 2400 1600 | Lõi Dải Ngân Hà với các dải bụi tối và chuỗi tinh vân đỏ
+cap: Nikon D600 đã đổi kính lọc, 20 mm, 11 ảnh × 3 phút trên đế bám sao, cắt lấy phần trời. Ghép và chỉnh trong Astro Studio.
+og: og-milky-way.jpg
+date: 2026-12-26
+
+<h2>Stack ảnh là gì</h2>
+<p>Nhiễu ở mỗi tấm một khác, còn ngôi sao thì tấm nào cũng có. Căn các tấm cho sao trùng nhau rồi lấy trung bình, nhiễu bớt đi theo căn bậc hai số tấm: 4 tấm còn một nửa, 16 tấm còn một phần tư. Từ 16 lên 30 tấm thì vẫn sạch hơn, chỉ là khó thấy bằng mắt hơn.</p>
+
+<h2>Chụp thế nào để stack được</h2>
+<ul>
+<li>Máy trên chân, một khung hình, 10 tới 30 tấm liền nhau. Đừng đụng vào máy giữa chừng.</li>
+<li>Chụp RAW. Lấy nét tay vào một ngôi sao sáng, phóng to live view mà chỉnh.</li>
+<li>Khẩu mở lớn (f/2.8 hoặc hơn), ISO 1600 tới 6400 tuỳ máy và trời.</li>
+<li>Thời gian phơi: lấy 500 chia cho tiêu cự quy đổi full frame. Ống 20 mm thì khoảng 25 giây. Máy nhiều chấm thì phơi ngắn hơn cho sao khỏi kéo vệt.</li>
+<li>Tắt khử nhiễu phơi lâu (long exposure NR). Bật lên thì máy nghỉ sau mỗi tấm để tự chụp dark, mất gấp đôi thời gian.</li>
+<li>Chụp xong đậy nắp ống kính, chụp thêm khoảng 20 tấm cùng ISO và thời gian phơi làm dark. Không có cũng stack được.</li>
+</ul>
+
+<h2>Stack bằng Astro Studio</h2>
+<ol>
+<li>Bấm "Dự án mới", chọn <b>Ngân Hà</b>, rồi chọn thư mục ảnh. Dark để trong thư mục con <code>darks</code> thì app tự nhận.</li>
+<li>Khung hình có đất thì tích <b>Giữ tiền cảnh</b>. Có model AI (tải một lần 117 MB) thì app tô sẵn phần đất, chỗ nào lem bạn sửa bằng cọ. Không tải model thì tự tô.</li>
+<li>Bấm chạy. Trời căn theo sao, có bù độ méo của ống góc rộng. Đất ghép từ chính các tấm đó nhưng không xoay theo sao.</li>
+<li>Sang trang Hoàn thiện, kéo riêng dải Ngân Hà, nền trời, sao và đất. Xuất TIF 16-bit nếu còn muốn làm tiếp trong Photoshop.</li>
+</ol>
+<p>Bộ mình hay dùng để thử là 30 tấm Nikon D4, 20 giây, ISO 2500, kèm 32 dark. App báo trước là cần khoảng 8 GB trống và ước tính 22 phút.</p>
+
+<h2>Mấy chỗ hay hỏng</h2>
+<h3>Cây trơ cành trên nền trời</h3>
+<p>Mặt nạ vẽ theo từng cành thì gần như không ai làm nổi. App lấy cả tán cây vào phần trời rồi gỡ cành ra riêng, nên giữa các cành vẫn có sao.</p>
+<h3>Bốn góc tối, giữa sáng</h3>
+<p>Đó là tối góc của ống kính. Có flat thì trừ bằng flat, không có thì app tự san nền.</p>
+<h3>Màu trời ngả lục hoặc cam</h3>
+<p>Từ RAW thì app cân màu trời theo màu thật của các ngôi sao trong ảnh. Còn ánh đèn thành phố thì có ô Gỡ nền, mặc định tắt, vì có người thích giữ.</p>
+<h3>Chụp bằng đế bám sao</h3>
+<p>Lúc này trời đứng yên còn đất trôi trong khung. App nhận ra và vẫn ghép hai phần riêng.</p>

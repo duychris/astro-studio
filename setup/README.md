@@ -23,18 +23,46 @@ Lệnh đầu dựng `dist/SkyRadar Astro Studio/` (726 MB, gồm FFmpeg 231 MB,
 Icon do `setup/make_icon.py` vẽ ra `astrostudio/gui/icon.ico`; chỉ chạy lại khi muốn đổi hình.
 Mỗi lần dựng thay hẳn bản cũ trong `dist/`; script không đụng thư mục nào không phải do nó tạo. Còn thiếu gì: [standalone.md](../docs/nghien-cuu/standalone.md).
 
+## Dựng bản Mac (chip Apple, macOS 15 trở lên)
+
+Máy chủ dự án là Windows nên bản Mac dựng trên máy Mac của GitHub: `.github/workflows/mac.yml`, tự chạy khi đẩy nhánh `feat/mac`. Lấy tệp về:
+
+```powershell
+gh run download --name mac-dmg --dir dist/mac
+```
+
+`setup/mac/native.sh` dựng LibRaw và FFmpeg, `setup/build_mac.py` ghép app và đóng `.dmg`, `gate/portable.py` và `gate/mac_window.py` kiểm. M31 và Orion không kiểm được ở đó vì `gate/data/` không lên git.
+
+Ký và công chứng: tự bật khi repo có đủ năm Secrets (Settings, Secrets and variables, Actions). Đã có từ 2026-12-26; chứng chỉ hết hạn 2028-01-25. Bản gốc của khoá nằm ở `~/.astro-studio/mac` trên máy chủ dự án, không bao giờ vào repo. Chủ dự án tự chạy `dua-len-github.cmd` ở đó để đưa lên:
+
+| Secret | Là gì |
+|---|---|
+| `MAC_CERT_P12` | Chứng chỉ "Developer ID Application" kèm khoá riêng, tệp `.p12` đổi sang base64 |
+| `MAC_CERT_PASSWORD` | Mật khẩu của tệp `.p12` |
+| `NOTARY_KEY_P8` | Nội dung tệp `.p8` của khoá App Store Connect API |
+| `NOTARY_KEY_ID`, `NOTARY_ISSUER` | Key ID và Issuer ID của khoá đó |
+
+Bản Mac không tự cài bản mới. Khi có bản Mac mới thì thêm `"mac": "<số bản>"` vào payload của `update.json`; không có mục này thì app trên Mac không báo gì.
+
 ## Gửi bản mới cho người dùng
 
 Phải được chủ dự án đồng ý trước: lệnh cuối đưa bản mới lên mạng, và mọi app đang dùng (từ 0.3.3) sẽ báo có bản mới ở lần mở sau.
 
 1. Tăng `__version__` trong `astrostudio/__init__.py`, viết vài dòng "có gì mới" (vi, en) trong `setup/release_notes.json`, commit.
 2. Dựng: `build_portable.py`, `gate/portable.py`, `build_installer.py` như trên.
-3. `python -s setup/release.py prepare`: ký, ghi `site/public/update.json`, sửa link, số bản, dung lượng, SHA-256 trong `site/public/index.html`. Xem lại rồi commit.
+3. `python -s setup/release.py prepare`: ký, ghi `site/public/update.json`, sửa link, số bản, dung lượng, SHA-256 trong `site/public/index.html` và `site/public/en/index.html`. Xem lại rồi commit.
 4. `python -s setup/release.py publish`: đẩy bộ cài lên R2, tải lại để so, rồi `wrangler deploy` cả trang lẫn `update.json`, cuối cùng hỏi trang đúng như app hỏi.
 
 **Khoá ký.** Lần đầu chạy `python -s setup/release.py key`. Khoá riêng nằm ở `%USERPROFILE%\.astro-studio\release.pem`, không bao giờ vào repo; khoá công khai được
 ghi vào `astrostudio/updates.py` (`KEY`). Phải chép khoá riêng ra chỗ an toàn: mất nó thì các bản đang dùng từ chối mọi bản sau, người dùng phải tự tải bộ cài ở trang web.
 
 **Đừng làm:** ghi đè file cũ trên R2, đổi `AppId`, hay bỏ các tham số `/WAITPID`, `/REOPEN`, `/PROJECT` trong `astro-studio.iss`. Bản đang dùng gọi trình cài bằng các tham số đó.
+
+Lượt xem trang và lượt tải hiện ở dưới nút tải (`site/src/counts.js`, kho D1 `astro-studio-counts`). Xem theo ngày, chạy trong `site/`:
+`npx wrangler d1 execute astro-studio-counts --remote --command "SELECT * FROM counts ORDER BY day DESC, what"`. Sửa phần này thì chạy `gate/site_counts.mjs` với bản thử trên máy.
+
+**Trang hướng dẫn và tiếng Anh.** Trang chủ hai thứ tiếng viết tay: `site/public/index.html` và `site/public/en/index.html`; sửa bên này thì sửa cả bên kia.
+Các bài hướng dẫn viết ở `site/pages/vi/` và `site/pages/en/`, mỗi bài có một bài cặp. `python setup/site_pages.py` dựng ra `site/public/huong-dan/`, `site/public/en/` và `sitemap.xml`; đừng sửa thẳng các tệp đó.
+Sửa nội dung bài thì thêm dòng `updated: <ngày>` ở đầu bài. `python setup/site_pages.py check` báo link chết, ảnh thiếu, tiêu đề quá dài.
 
 Muốn rút lại một bản lỗi: phát hành bản cao hơn. App không bao giờ tự lùi về số bản thấp hơn.

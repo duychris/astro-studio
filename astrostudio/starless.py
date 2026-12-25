@@ -375,6 +375,8 @@ class Psf:
                 s = np.convolve(np.pad(s, 1, mode='edge'), k, 'valid')
                 g[ch] = np.maximum(np.minimum.accumulate(s), 0)
             top = g[:, 0].mean()
+            if not top > .05:                  # it should be near 1: these were leftovers of brighter stars, dark in the middle
+                continue
             self.p[c] = g / top
             e = np.convolve(np.pad(np.interp(RHO, RHO[ok], e[ok], right=0), 1, mode='edge'), k, 'valid')
             e = np.sqrt(np.maximum(e ** 2 - np.median(noise[i]) ** 2, 0)) / top

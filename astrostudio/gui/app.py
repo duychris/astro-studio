@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWin
 
 from .. import APP_NAME, __version__, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile, timelapse, trails, updates
 from ..project import OWN, Project, running, to_remove
-from . import donate, i18n, theme
+from . import donate, i18n, screen, theme
 from .about import About
 from .common import (ICON, LOGO, PKG_ROOT, SLOGAN, STAGE_NAMES, STAGE_WEIGHT, STEPS, TOOL_NAMES, BadFrames,
                      PreviewThread, Worker, _dur, _fits_thumb, _log_summary, _plain_error, _qcolor, _qimage_rgb,
@@ -37,6 +37,7 @@ from .theme import C
 from .widgets import ElidedLabel, Histogram, ImageViewer, StepRail, WheelGuard
 
 
+MAC = sys.platform == 'darwin'
 
 __all__ = [
     'APP_NAME', 'BASE', 'BadFrames', 'COOL', 'EV', 'FLIP', 'GROUPS', 'GUARD', 'HUE_BANDS', 'ICON', 'LAND', 'LAYERS',
@@ -295,7 +296,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.b_dust.hide()
         h.addWidget(self.b_dust)
         b_fit = QPushButton(tr('Vừa khung'))
-        b_fit.setToolTip('Ctrl+0')
+        b_fit.setToolTip(i18n.native('Ctrl+0'))
         b_fit.clicked.connect(self.viewer.fit)
         h.addWidget(b_fit)
         b_100 = QPushButton('100%')
@@ -587,10 +588,10 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         m.addSeparator()
         act(m, tr('Xuất ảnh'), lambda: self.rail.select(6), 'Ctrl+E')
         m.addSeparator()
-        act(m, tr('Thoát'), self.close, 'Alt+F4')
+        act(m, tr('Thoát'), self.close, 'Ctrl+Q' if MAC else 'Alt+F4').setMenuRole(QAction.MenuRole.QuitRole)
         m = mb.addMenu(tr('&Sửa'))
         act(m, tr('Hoàn tác'), self.undo, 'Ctrl+Z')
-        act(m, tr('Làm lại'), self.redo, 'Ctrl+Y')
+        act(m, tr('Làm lại'), self.redo, 'Ctrl+Shift+Z' if MAC else 'Ctrl+Y')
         act(m, tr('Về mặc định'), self._defaults)
         m = mb.addMenu(tr('&Xem'))
         self._step_acts = {i: act(m, STEPS[i], lambda _=False, i=i: self.rail.select(i)) for i in (0, 1, 3, 2, 5, 6)}
@@ -631,7 +632,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         m.addSeparator()
         if donate.enabled():
             act(m, tr('Ủng hộ tác giả…'), lambda: self.donate_card.open(pin=True))
-        act(m, tr('Giới thiệu {APP_NAME}').format(APP_NAME=APP_NAME), self.about)
+        act(m, tr('Giới thiệu {APP_NAME}').format(APP_NAME=APP_NAME), self.about).setMenuRole(QAction.MenuRole.AboutRole)
 
     def set_language(self, lang):
         """Kept for the next start; the tables of sliders and steps are built once, so the change needs a restart."""
@@ -1155,7 +1156,10 @@ def _greet_version(w):
 def main(argv=None, run=False):
     argv = sys.argv if argv is None else argv
     os.environ.setdefault('QT_ENABLE_HIGHDPI_SCALING', '1')
+    screen.tell_mac()
     app = QApplication(argv)
+    if MAC:                             # the title bar and the system's own windows dark, like the app
+        app.styleHints().setColorScheme(Qt.ColorScheme.Dark)
     app.setApplicationName(APP_NAME)
     app.setWindowIcon(QIcon(ICON))
     if sys.platform == 'win32':         # its own taskbar button and icon instead of Python's
@@ -1187,7 +1191,11 @@ def main(argv=None, run=False):
             QMessageBox.critical(None, APP_NAME, tr('Windows không cho mở tệp cài ({e}). Mở lại app rồi thử lại, hoặc tải bộ cài ở {p0}').format(
                 e=e, p0=updates.PAGE))
     elif w.restart:
-        QProcess.startDetached(sys.executable, ['-s', '-m', 'astrostudio', 'gui', *([str(w.proj.root)] if w.proj else [])], str(PKG_ROOT))
+        again = [str(w.proj.root)] if w.proj else []
+        if MAC and updates.BUNDLE:                    # <name>.app/Contents/Resources: a bare Python would show itself in the Dock
+            QProcess.startDetached('/usr/bin/open', ['-n', str(updates.BUNDLE.parent.parent), '--args', *again])
+        else:
+            QProcess.startDetached(sys.executable, ['-s', '-m', 'astrostudio', 'gui', *again], str(PKG_ROOT))
     return code
 
 

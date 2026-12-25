@@ -1,13 +1,14 @@
 """The colours of the screen a picture is shown on. What the app holds and saves is sRGB; a wide screen shows the same numbers
 stronger, and with a gamma of its own. Photos, Lightroom and Photoshop translate by the profile Windows keeps for the screen, so
-the app does as well: only what is painted, never the picture, the histogram or a file."""
+the app does as well: only what is painted, never the picture, the histogram or a file. A Mac translates by itself once it is told
+that the window holds sRGB."""
 import ctypes
 import sys
 from ctypes import wintypes as wt
 from functools import lru_cache
 from pathlib import Path
 
-from PyQt6.QtGui import QColorSpace, QGuiApplication, QImage
+from PyQt6.QtGui import QColorSpace, QGuiApplication, QImage, QSurfaceFormat
 
 
 class _Monitor(ctypes.Structure):
@@ -38,6 +39,14 @@ def _windows_translates(device):
         q.adapter[:], q.id = (wt.BYTE * 8).from_buffer_copy(path, 20), int.from_bytes(path[28:32], 'little')
         return not u.DisplayConfigGetDeviceInfo(ctypes.byref(q)) and bool(q.body[0] & 2)
     return False
+
+
+def tell_mac():
+    """before the first window: what this app paints is sRGB"""
+    if sys.platform == 'darwin':
+        f = QSurfaceFormat.defaultFormat()
+        f.setColorSpace(QColorSpace(QColorSpace.NamedColorSpace.SRgb))
+        QSurfaceFormat.setDefaultFormat(f)
 
 
 def profile_of(widget):

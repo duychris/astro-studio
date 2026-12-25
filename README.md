@@ -4,15 +4,27 @@
 
 ![Trang Hoàn thiện](docs/screens/hoan-thien.jpg)
 
-Gói các bước xử lý ảnh thiên văn đã duyệt (Orion Nikon, M31 Dwarf 3) thành một module Python có CLI và giao diện.
-**Luồng chính là máy ảnh** (DSLR / mirrorless RAW, có hoặc không có dark / flat / bias / dark-flat);
-Dwarf 3 và Seestar là tuỳ chọn.
+App xử lý ảnh thiên văn cho **Windows và macOS**, giao diện tiếng Việt và tiếng Anh. Ghép ảnh RAW rồi hoàn thiện ảnh tinh vân,
+thiên hà, Dải Ngân Hà có tiền cảnh, pano, vệt sao và timelapse. Làm trước hết cho ảnh chụp bằng máy ảnh, có hay không có dark, flat, bias đều chạy;
+Dwarf 3 và Seestar cũng dùng được.
+
+## Tải về
+
+Bản thử nghiệm, miễn phí, ở **[studio.skyradar.vn](https://studio.skyradar.vn)**. Cách cài và mã SHA-256 cũng ở đó.
+
+| | Máy cần có | File cài |
+|---|---|---|
+| **Windows** | Windows 10 (1809) trở lên, 64-bit | `.exe`, Unsigned |
+| **macOS** | Mac chip Apple (M1 trở về sau), macOS 15 trở lên | `.dmg`, Unsigned |
+
+Bản Mac mới ra lần đầu, chưa thử nhiều trên máy thật. Chưa có bản cho Mac Intel, Linux và điện thoại.
 
 **Agent làm tiếp dự án:** đọc [AGENTS.md](AGENTS.md), rồi [docs/HANDOFF.md](docs/HANDOFF.md).
 
-## Chạy
+## Chạy từ mã nguồn
 
-Nhấp đúp `SkyRadar Astro Studio.cmd`, hoặc dùng lệnh bên dưới. Máy mới: [setup/README.md](setup/README.md).
+Trên Windows, nhấp đúp `SkyRadar Astro Studio.cmd`, hoặc dùng lệnh bên dưới. Máy mới: [setup/README.md](setup/README.md).
+Bản Mac được dựng và kiểm trên máy Mac của GitHub ([mac.yml](.github/workflows/mac.yml)), xem mục "Dựng bản Mac" trong [setup/README.md](setup/README.md).
 
 App không cần Siril. Môi trường Python để phát triển nằm ở `%LOCALAPPDATA%\siril\venv` vì lúc đầu mượn của Siril:
 
@@ -35,7 +47,7 @@ hoặc `--pipeline <file.json>` để tự viết chuỗi bước.
 
 | File | Vai trò |
 |---|---|
-| `tools.py` | Đường dẫn công cụ (danh mục Gaia, FFmpeg) trong `%APPDATA%\AstroStudio\tools.json`, tự dò mặc định. Không bước nào ghi cứng đường dẫn. |
+| `tools.py` | Đường dẫn công cụ (danh mục Gaia, FFmpeg) trong `tools.json` (Windows: `%APPDATA%\AstroStudio`, Mac: `~/Library/Application Support/AstroStudio`), tự dò mặc định. Không bước nào ghi cứng đường dẫn. |
 | `raw.py`, `debayer.py`, `frames.py`, `ownstack.py` | Đọc RAW bằng LibRaw, giải màu, dark / flat / điểm nóng, căn sao, ghép ảnh. |
 | `blindsolve.py`, `platesolve.py`, `healpix.py`, `spcc.py` | Dò vùng trời, định vị chính xác theo Gaia có đo méo ống kính, cân màu theo phổ hoặc nhiệt độ sao. |
 | `project.py` | `project.json` + `cache/<NN_bước>/` + `output/`. Khoá cache = bước trước + tên bước + tham số + phiên bản code, nên đổi một tham số chỉ chạy lại từ bước đó. |
@@ -69,10 +81,11 @@ Có sửa engine thì chạy `& $py -s gate/run_gate.py`: dựng lại M31 và O
 
 ## Dữ liệu và mạng
 
-App xử lý ảnh ngay trên máy, không tải ảnh của bạn lên đâu. App chỉ dùng mạng cho hai việc:
+App xử lý ảnh ngay trên máy, không tải ảnh của bạn lên đâu. App chỉ dùng mạng cho ba việc:
 
 - Tải danh mục sao Gaia từ Zenodo (1,2 GB), sau khi hỏi.
-- Lúc mở, bản cài đặt hỏi `studio.skyradar.vn` xem có bản mới không. Lời hỏi không kèm thông tin nào về bạn hay máy của bạn, và tắt được trong menu Trợ giúp. App chỉ tải bản mới khi bạn bấm nút.
+- Tải model AI tô vùng đất, nếu bạn muốn dùng.
+- Lúc mở, bản cài đặt hỏi `studio.skyradar.vn` xem có bản mới không. Lời hỏi không kèm thông tin nào về bạn hay máy của bạn, và tắt được trong menu Trợ giúp. Trên Windows, app chỉ tải bản mới khi bạn bấm nút; trên Mac thì tải ở trang web.
 
 ## Giấy phép
 
@@ -82,5 +95,6 @@ App xử lý ảnh ngay trên máy, không tải ảnh của bạn lên đâu. A
   Bản đã sửa mà phát hành lại thì đổi tên và logo, và thay thông tin nhận ủng hộ trong `astrostudio/gui/donate.py`.
 - App được cung cấp nguyên trạng, không kèm bảo hành (GPL-3.0, mục 15 và 16). Nên giữ bản sao ảnh gốc.
 
-*In English: the code is free software under GPL-3.0-or-later, without warranty. The licence does not grant rights to the "SkyRadar" and
+*In English: SkyRadar Astro Studio stacks and finishes astrophotos on Windows and macOS (Apple chip); get it at
+<https://studio.skyradar.vn>. The code is free software under GPL-3.0-or-later, without warranty. The licence does not grant rights to the "SkyRadar" and
 "SkyRadar Astro Studio" names or logo; please rename modified versions. Your photos stay on your computer.*

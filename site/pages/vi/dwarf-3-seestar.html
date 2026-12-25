@@ -1,0 +1,31 @@
+pair: dwarf-3-seestar-processing
+title: Stack lại ảnh Dwarf 3, Seestar S50 trên máy tính · Astro Studio
+desc: Lấy file FITS từ Dwarf 3 hoặc Seestar S50, S30 ra máy tính, stack lại và chỉnh cho ảnh sạch hơn ảnh JPG kính tự xuất. Phần mềm miễn phí, tiếng Việt.
+name: Ảnh Dwarf 3, Seestar
+h1: Stack lại ảnh Dwarf 3 và Seestar trên máy tính
+lead: Kính thông minh tự stack rồi đưa bạn một tấm JPG. Tiện, nhưng từng khung FITS vẫn còn trong máy, và stack lại trên máy tính thì chỉnh được nhiều hơn hẳn.
+img: m42-dwarf3 900 1800 958 | Tinh vân Orion M42 màu hồng tím chụp bằng Dwarf 3
+cap: Tinh vân Orion (M42), Dwarf 3, 113 ảnh × 30 giây. App tự bỏ khung kém, giữ 93.
+og: og-m42.jpg
+date: 2026-12-26
+
+<h2>Lấy file ra</h2>
+<p>Với Dwarf 3, mỗi lần chụp là một thư mục riêng, bên trong có từng khung <code>.fits</code>. Chép cả thư mục đó, và chép thêm thư mục <code>CALI_FRAME</code>, chỗ kính cất dark, flat, bias của nó. Thiếu CALI_FRAME vẫn stack được, chỉ là điểm nóng phải tìm bằng cách khác.</p>
+<p>Với Seestar thì nhớ bật lưu từng khung trong app của kính trước khi chụp. Không bật thì nó chỉ giữ ảnh đã stack.</p>
+<p>Nên chép vào ổ cứng trong máy rồi hãy chạy. Đọc thẳng qua Wi-Fi của kính thì rất chậm.</p>
+
+<h2>Chạy trong Astro Studio</h2>
+<ol>
+<li>Dự án mới, chọn <b>Deep-sky</b>, trỏ vào thư mục phiên chụp. App nhận ra Dwarf 3 hoặc Seestar, hiện số phiên và số khung.</li>
+<li>Nhiều đêm cùng một vật thể thì chọn hết các phiên, app căn tất cả về một khung mốc.</li>
+<li>Dark được chọn cho từng khung theo thời gian phơi, gain và nhiệt độ gần nhất. Flat chọn theo kính lọc Astro hay Duo-Band.</li>
+<li>Khung mà Dwarf đánh dấu "failed" vẫn dùng được nếu bạn tích ô đó. App đo lại rồi tự bỏ khung mờ.</li>
+</ol>
+
+<h2>Được gì so với ảnh kính tự xuất</h2>
+<p>Bạn có file 16-bit chưa kéo sáng, nên phần tinh vân mờ còn nguyên để kéo. Ha, nền trời và sao có thanh riêng. Màu cân theo sao Gaia: thử với M31 chụp bằng Dwarf 3, app khớp 1.805 ngôi sao, sai số 0,07 điểm ảnh.</p>
+<p>Đừng mong nó hiện thêm chi tiết mà kính không thu được. Chụp M42 hai chục phút thì chỉ có hai chục phút ánh sáng thôi.</p>
+
+<h2>Lỡ xoá khung lẻ rồi thì sao</h2>
+<p>File FITS đã stack của kính vẫn mở được: chọn <b>Ảnh đã stack</b>. App bỏ qua bước ghép, đi thẳng vào gỡ nền, cân màu và chỉnh.</p>
+<p>Chưa rõ dark, flat là gì thì đọc <a href="/huong-dan/stack-anh-thien-van/">bài về stack ảnh thiên văn</a>.</p>

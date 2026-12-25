@@ -63,7 +63,7 @@ class Site:
         f = self.folder / f'SkyRadar-Astro-Studio-{version}-setup.exe'
         f.write_bytes(self.setup)
         host, R.HOST = R.HOST, self.url
-        self.text = R.manifest(f, version, notes, key or self.key).encode('utf-8')
+        self.text = R.manifest(f, version, notes, key or self.key, mac=version).encode('utf-8')
         R.HOST = host
 
     @contextlib.contextmanager
@@ -148,11 +148,12 @@ def checks():
         left = sorted(f.name for f in U.FOLDER.iterdir())
         ok('setup files of other versions are cleaned up', left == sorted((rel.item.file, 'của người khác.txt')), left)
 
-        html = (ROOT / 'site' / 'public' / 'index.html').read_text(encoding='utf-8')
-        new = R.page(html, rel)
-        ok('the download page follows', new.count(rel.item.file) == 2 and new.count(rel.item.sha256) == 1 and f'Bản thử nghiệm {NEXT}, 3 MB' in new
-           and len(new.splitlines()) == len(html.splitlines()) and sum(a != b for a, b in zip(html.splitlines(), new.splitlines())) == 3)
-        ok('a changed download page is noticed', 'instead of' in error(R.page, html.replace('class="hash"', 'class="sum"'), rel))
+        for where in ('en/index.html', 'index.html'):
+            html = (ROOT / 'site' / 'public' / where).read_text(encoding='utf-8')
+            new = R.page(html, rel, where)
+            ok(f'the download page follows: {where}', new.count(rel.item.file) == 2 and new.count(rel.item.sha256) == 1 and f'<small id="win">{NEXT}, 3 MB' in new and new.count('mac-arm64') == html.count('mac-arm64')
+               and len(new.splitlines()) == len(html.splitlines()) and sum(a != b for a, b in zip(html.splitlines(), new.splitlines())) == 3)
+        ok('a changed download page is noticed', 'instead of' in error(R.page, html.replace('id="sha-win"', 'id="sum"'), rel))
         own = ROOT / 'site' / 'public' / 'update.json'
         ok('update.json in the repo is signed with the key in the app', not own.exists() or U.signed(*map(json.loads(
             own.read_text(encoding='utf-8')).get, ('payload', 'sig')), key=key_in_app()))

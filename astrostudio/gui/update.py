@@ -1,5 +1,6 @@
 """A newer version of the app, in the window: a box on the project page that says what is new, fetches the setup file when
 asked, then closes the app and lets setup open it again. No pop-ups; the Help menu asks on demand and turns asking off."""
+import sys
 import threading
 
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
@@ -145,7 +146,8 @@ class UpdateBox(QWidget):
         if busy:
             self.note.setText(d.text)
         elif not own:
-            self.note.setText(tr('App này chạy từ thư mục chép hoặc mã nguồn nên không tự cài được. Tải bộ cài ở trang của app.'))
+            self.note.setText(tr('Tải bản mới ở trang của app rồi chép đè vào thư mục Ứng dụng.') if sys.platform == 'darwin' else
+                              tr('App này chạy từ thư mục chép hoặc mã nguồn nên không tự cài được. Tải bộ cài ở trang của app.'))
         elif d.ready:
             self.note.setText(tr('Đã tải xong. App sẽ đóng, cài trong một đến hai phút rồi tự mở lại dự án đang làm.'))
         elif got:

@@ -11,6 +11,26 @@ Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans 
 - **Sao ở góc tối không còn bị kéo vệt** khi ghép Ngân Hà bằng ống góc rộng, máy hãng nào cũng vậy: app đo một độ méo ống kính chung cho mọi tấm thay vì đoán riêng từng tấm. Góc dưới trái của bộ X-T5 từng lệch tới 28 điểm ảnh, nay dưới 0,6. Chỉ áp cho dự án mới.
 - **Hết vệt sáng giữa các vật che ở góc tối của ảnh, thanh gỗ và tường được rọi sáng không còn ngả xám, lẫn sao** ở ảnh Ngân Hà có tô đất: app bù tối góc trước khi đo chỗ nào là trời. Chỉ áp cho dự án mới.
 
+## 2026-12-26 (Claude, trang studio.skyradar.vn: tiếng Anh, bài hướng dẫn, SEO)
+
+- **Trang tiếng Anh** ở `/en/`, có ảnh giao diện tiếng Anh chụp từ 0.4.0, nút đổi ngôn ngữ ở đầu trang.
+- **Tám bài hướng dẫn, mỗi bài hai thứ tiếng** (`/huong-dan/`, `/en/`): stack Milky Way, star trail, deep-sky, timelapse, pano, Dwarf 3 và Seestar, chụp bằng điện thoại, Sequator cho Mac.
+- Tiêu đề, mô tả, H1 theo cụm từ người ta tìm thật; hreflang, dữ liệu cấu trúc (app, bài viết, video), ảnh chia sẻ riêng, sitemap 18 trang.
+- Lượt xem tính cả trang tiếng Anh và các bài hướng dẫn. `release.py` sửa số bản ở cả hai trang chủ.
+
+## 2026-12-26 (Claude, trang studio.skyradar.vn đếm lượt xem và lượt tải, đã đưa lên)
+
+- Dưới nút tải có một dòng cho mọi người xem: tổng lượt xem trang, tổng lượt tải, chia Windows và macOS, đếm từ ngày nào.
+- Chỉ lưu tổng theo ngày: không cookie, không địa chỉ IP, không thông tin người xem. Bỏ qua robot; app tự tải bản mới được ghi riêng (`update`), không tính vào lượt tải.
+
+## Sau 0.4.0: bản Mac (Claude, 2026-12-26)
+
+- App chạy được trên Mac chip Apple (macOS 15 trở lên), dựng thành `.dmg` trên máy Mac của GitHub. Bản Windows không đổi.
+- Trang tải có hai nút Windows và macOS, phần cài đặt viết riêng cho từng hệ. Bản Mac 0.4.0 đang phát là bản Unsigned.
+- Nút Dừng, thư mục cấu hình, phông chữ, phím tắt (⌘), lời nhắc bản mới theo từng hệ điều hành.
+
+- **Sửa lỗi có ở cả bản Windows** (bộ cài Windows 0.4.0 chưa có, bản sau mới có): bước tách sao thỉnh thoảng làm cả ảnh đen, hoặc dừng vì lỗi, khi trong một ô ảnh chỉ còn vụn của sao sáng. App lấy nhầm các vụn đó làm hình dạng ngôi sao. Ảnh trước đây chạy được thì không đổi.
+
 ## 0.4.0, 2026-12-26
 
 Gồm mọi mục bên dưới cho tới 0.3.9. Bộ cài cho Windows, tải ở [studio.skyradar.vn](https://studio.skyradar.vn); ghi chú phát hành ở `setup/release_notes.json`.

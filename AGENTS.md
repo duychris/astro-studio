@@ -5,7 +5,7 @@
 
 ## 0. Đây là gì
 
-App Windows (Python + PyQt6) xử lý ảnh thiên văn từ RAW đến ảnh hoàn thiện. Mọi bước là code của app
+App Windows và macOS (Python + PyQt6) xử lý ảnh thiên văn từ RAW đến ảnh hoàn thiện. Mọi bước là code của app
 (từ 0.3.9 không còn gọi Siril, GraXpert); đồ ngoài chỉ có LibRaw để đọc RAW và FFmpeg để xuất video. **Đừng đưa Siril trở lại lõi app.**
 Người dùng cuối không cần biết các công cụ đó.
 
@@ -138,7 +138,8 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `cleanup.py` | Dọn tệp trung gian: bước đã dọn (`cleaned` trong `project.json`) chỉ tính là xong khi bước ngay sau còn xong, xem `Project.valid` |
 | `platesolve.py`, `healpix.py` | Định vị chính xác theo danh mục Gaia trên máy, đo méo ống kính, ghi WCS có SIP |
 | `spcc.py`, `data/` | Cân màu theo phổ sao (đường cong cảm biến ở `data/spcc`) hoặc theo nhiệt độ sao; danh mục thiên thể ở `data/catalogue` |
-| `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là FFmpeg dừng theo |
+| `winjob.py` | Dừng engine cùng FFmpeg: Job của Windows, nhóm tiến trình trên Mac (`stop_tree`) |
+| `setup/build_mac.py`, `setup/mac/`, `.github/workflows/mac.yml` | Bản Mac, dựng và kiểm trên máy Mac của GitHub |
 | `gui/screen.py` | Đổi ảnh sang hồ sơ màu của màn hình lúc vẽ, để app hiện giống Photos, Lightroom. Chỉ phần vẽ: ảnh, histogram, số dưới con trỏ và file giữ nguyên |
 | `gui/landbrush.py` | Ô "Giữ tiền cảnh" ở trang Nhập ảnh và Kiểm tra khung: tích thì AI tô sẵn đất (có model), cọ và tẩy để sửa; vùng tô lưu thành `land_*.png` trong dự án |
 | `skymask.py` | Trời và đất của timelapse, vệt sao (dự án mới, `by_stars`): chỗ có sao đi qua là trời, AI lo mép đất. `corrected()` = kết quả của lượt chạy + chỗ người dùng tô (`land`, file `sky_*.png` ở gốc dự án) |

@@ -1,4 +1,5 @@
 """Reusable widgets: before/after image viewer, RGB histogram strip, labelled slider, step rail."""
+import sys
 import time
 
 import cv2
@@ -1048,7 +1049,7 @@ class Swipe:
             self.sideways = abs(self.dx) > abs(self.dy)
             if self.sideways:
                 tilt = self.dx % 120 == 0                # a mouse wheel pushed sideways: right is negative
-                self.sign = -1 if tilt else _swipe_sign()
+                self.sign = -1 if tilt else (1 if e.inverted() else -1) if sys.platform == 'darwin' else _swipe_sign()
                 self.x, dx = row.sl._x(row.sl.value()), self.dx
         if not self.sideways:
             return False

@@ -28,6 +28,10 @@ Mỗi bản dựng ghi commit của nó trong `bundle.json` và phiên bản t�
 | certifi 2026.11.20 | Chứng chỉ khi tải dữ liệu | MPL-2.0 | <https://pypi.org/project/certifi/2026.11.20/> |
 | PyYAML 6.0.5, packaging 26.4 | Astropy cần | MIT; Apache-2.0 hoặc BSD-2-Clause | <https://pypi.org/project/PyYAML/6.0.5/>, <https://pypi.org/project/packaging/26.4/> |
 
+Bản cho Mac dùng cùng phiên bản, trừ: Python 3.12.16 của [python-build-standalone](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215);
+LibRaw 0.22.1 (kèm libjpeg-turbo 3.2.2, không có Little CMS và các thư viện GCC) và FFmpeg 9.1 với x264 dựng từ mã nguồn gốc bằng `setup/mac/native.sh`,
+commit từng phần ghi trong tệp đó.
+
 Các phần trên không bị sửa mã. Bản dựng chỉ bỏ bớt tệp không dùng (xem `setup/build_portable.py`). Văn bản giấy phép nằm trong
 `python/Lib/site-packages/*.dist-info`, `python/LICENSE.txt`, `ffmpeg/LICENSE`, `astrostudio/libraw/LICENSE.LGPL` và `astrostudio/data/spcc/LICENSE.md`.
 

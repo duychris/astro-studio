@@ -1,7 +1,6 @@
 """Run page: stage status table, stack export box, step switches, subprocess run & progress."""
 import json
 import re
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -11,7 +10,7 @@ from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QHeaderView, QLineEdit, QPushButton,
                              QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from ... import presets, stackfile
+from ... import presets, stackfile, winjob
 from ...project import Project
 from ..common import (PKG_ROOT, STAGE_NAMES, STAGE_WEIGHT, Worker, _dur, _plain_error, _qcolor, _set_prop,
                       _short, app_attr, label, page, settings)
@@ -403,6 +402,7 @@ class RunPageMixin:
         self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         env = QProcessEnvironment.systemEnvironment()      # processEnvironment() is empty until set
         env.insert('PYTHONIOENCODING', 'utf-8')
+        env.insert(winjob.OWN_GROUP, '1')
         self.proc.setProcessEnvironment(env)
         self.proc.readyReadStandardOutput.connect(self._on_output)
         self.proc.finished.connect(self._on_finished)
@@ -423,8 +423,7 @@ class RunPageMixin:
         if self.proc and self.proc.state() != QProcess.ProcessState.NotRunning:
             pid = self.proc.processId()
             # kill the whole tree: the engine may have started helpers (FFmpeg)
-            subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], capture_output=True,
-                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            winjob.stop_tree(pid)
             self.h_status.setText(tr('Đã dừng. Bước đang chạy dở sẽ chạy lại từ đầu lần sau.'))
 
     def _on_output(self):

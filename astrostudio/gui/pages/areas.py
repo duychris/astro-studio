@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QListWidget, QMenu, QPushButton
 from ... import areas, skymask
 from ...imageio import autostretch
 from ..common import label, seg
-from ..i18n import tr
+from ..i18n import native, tr
 from ..landbrush import brighter
 from ..pointing import Pointer
 from ..theme import C
@@ -76,7 +76,7 @@ class AreaMixin:
         for b in self.a_point.buttons:
             rows[1].addWidget(b)
         rows[1].addStretch()
-        self.a_undo = button(rows[1], tr('Hoàn tác'), 'Ctrl+Z', self.viewer.land_undo)
+        self.a_undo = button(rows[1], tr('Hoàn tác'), native('Ctrl+Z'), self.viewer.land_undo)
         self.a_clear = button(rows[1], tr('Xoá hết'), '', self._area_clear)
         self.a_point.said.connect(self._area_says)
         self.viewer.line_done.connect(self.end_area)
