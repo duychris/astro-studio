@@ -65,8 +65,11 @@ Chủ dự án: "Tao muốn build cho Mac nhưng làm bằng máy tính windows 
 - Dựng và kiểm trên máy Mac của GitHub: `.github/workflows/mac.yml`. Cách dùng, cách ký: `setup/README.md`, mục "Dựng bản Mac".
 - Chỗ riêng từng hệ: `tools._folders`, `winjob.stop_tree`, `frames._mac_memory`, `i18n.native`, `theme.FONT`, `updates.read` (khoá `mac`). Không tăng `version` bước nào.
 - Đã trả lời chủ dự án: không nhúng Siril vào bản Mac vì app không còn gọi tới.
-- VERIFIED trên Windows: `run_parallel.py` 552 PASS, M31 và Orion lệch 0; `gui_update` (vi, en), `update_synthetic`, `i18n_check` đạt.
-- PENDING: xem trạng thái dựng ở tab Actions của repo; M31, Orion chưa kiểm được trên Mac; chưa ký, chưa công chứng; chưa thử file RAW thật trên Mac.
+- Đã gộp 0.4.0 (`main` 4710f2e) ngày 2026-12-26. Thêm cho Mac: thanh tiêu đề tối, cửa sổ khai màu sRGB để macOS tự đổi theo màn hình (`gui/screen.tell_mac`), chiều vuốt hai ngón.
+- **Sửa `starless.Psf.learn` (chung mọi hệ, chưa vào `main`)**: sao mẫu tối ở giữa thì bỏ, không chia cho 0. Trước đó cả ảnh thành NaN (đen) trên Mac, cùng dữ liệu trên Windows thì dừng vì lỗi. Mới gặp với ảnh giả vẽ sai (chấm đen thay cho sao mờ), chưa gặp ở ảnh thật.
+- VERIFIED trên Windows (có bản sửa trên): `run_parallel.py` 689 PASS, M31 và Orion lệch 0; `i18n_check`, `gui_screen`, `update_synthetic` đạt.
+- VERIFIED trên máy Mac của GitHub (lần chạy 51832946950): dựng `.dmg` 0.4.0, cài, mở cửa sổ vi và en, chạy trọn một dự án FITS, màu cửa sổ, nút Dừng, engine 682 PASS.
+- PENDING: ký và công chứng (cần 5 GitHub Secrets của chủ dự án); chưa ai bấm thử trên Mac thật; M31, Orion, file RAW thật và model AI chưa kiểm trên Mac; chưa đưa bản sửa tách sao vào `main`; trang studio.skyradar.vn chưa có nút tải cho Mac.
 
 ## Sửa các lỗi Gemini soi ở 0.3.9, thêm Gỡ nền (Claude, 2026-12-25, nhánh `fix/loi-0.3.9`, worktree `loi-039`)
 

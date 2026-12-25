@@ -31,10 +31,11 @@ def ok(name, good, note=''):
 def sky(f, w=2400, h=1600):
     rng = np.random.default_rng(3)
     a = rng.normal(1500, 60, (h, w, 3)).astype(np.float32)
+    stars = np.zeros_like(a)                 # added to the sky: painted over it, the faint ones would be dark dots
     for x, y, s in zip(rng.uniform(20, w - 20, 1500), rng.uniform(20, h - 20, 1500), rng.pareto(1.3, 1500) * 1500):
-        cv2.circle(a, (int(x * 16), int(y * 16)), 20, tuple(float(min(s, 50000) * k) for k in rng.uniform(.8, 1.2, 3)), -1, cv2.LINE_AA, 4)
+        cv2.circle(stars, (int(x * 16), int(y * 16)), 20, tuple(float(min(s, 50000) * k) for k in rng.uniform(.8, 1.2, 3)), -1, cv2.LINE_AA, 4)
     y, x = np.mgrid[0:h, 0:w]
-    a = cv2.GaussianBlur(a, (0, 0), 1.2) + (np.exp(-((x - w / 2) ** 2 + (y - h / 2) ** 2) / 2 / 180 ** 2) * 2500)[..., None] * np.float32([.6, .7, 1.3])
+    a += cv2.GaussianBlur(stars, (0, 0), 1.2) + (np.exp(-((x - w / 2) ** 2 + (y - h / 2) ** 2) / 2 / 180 ** 2) * 2500)[..., None] * np.float32([.6, .7, 1.3])
     cv2.imwrite(str(f), np.clip(a, 0, 65535).astype(np.uint16))
 
 
