@@ -2,6 +2,17 @@
 
 Cập nhật: 2026-12-26, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Bản 0.4.0 đã phát hành (Claude, 2026-12-26, nhánh `feat/vet-sao-x9`, worktree `vet-sao-x9`)
+
+Chủ dự án: "Gộp vào main, check xem có những thay đổi gì rồi xuất app release 0.4.0 - đẩy update, cập nhật trang portal". Đã gộp vào `main`, đẩy GitHub, chạy `release.py publish`.
+
+- Gồm mọi mục trong CHANGELOG từ sau 0.3.9. Bản Mac (`feat/mac`) và phần sửa dở ở các worktree khác KHÔNG có trong bản này.
+- Bộ cài: 196.709.127 byte, SHA-256 `91c52fa19d70067e88becda21c4fae3409f8fcc6849ccf70a5ad2d94ec8354de`, dựng từ e1d2548.
+- VERIFIED: `gate/portable.py`, `gate/update_installer.py` đạt. Trang, `update.json`, file tải về giống hệt bản trong repo; code 0.3.9 hỏi trang thật thì thấy 0.4.0, bản 0.4.0 không báo gì.
+- Trang: bỏ kiểu Xoáy, còn sáu kiểu; ảnh vệt sao làm lại bằng 0.4.0 từ dự án `Vet_sao_D4_040b`; thêm bám lõi, nối nhiều đêm, chỉnh riêng dải, khoanh cả vật, gỡ nền.
+- PENDING: chưa bấm nút cập nhật trong app 0.3.9 đã cài từ đầu tới cuối; chưa thử trên máy Windows sạch.
+- Có lỗi thì phát hành số cao hơn, không ghi đè file 0.4.0 trên R2.
+
 ## Vệt sao kiểu mới, bỏ đèn rọi, sửa xuất timelapse (Claude, 2026-12-26, nhánh `feat/vet-sao-x9`, worktree `vet-sao-x9`, tách từ 861dd74)
 
 Chủ dự án: "Sửa code trên nhánh mới từ main, chạy gate, chưa merge", rồi "Gộp vào main … xuất app release 0.4.0". Bộ thử: RAW OPPO Find X9 Ultra (đồi chè, cây khô, tripod).
