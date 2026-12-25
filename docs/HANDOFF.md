@@ -2,6 +2,17 @@
 
 Cập nhật: 2026-12-26, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Trang studio.skyradar.vn đếm lượt xem, lượt tải (Claude, 2026-12-26, nhánh `feat/dem-luot`, worktree `dem-luot`)
+
+Chủ dự án: "Thêm đo lượt truy cập / lượt tải của astro studio trên trang portal", "Không cần riêng tư, mở thẳng cho mọi người xem". "Đưa lên luôn". ĐÃ đưa lên 2026-12-26.
+
+- `site/src/counts.js` đếm trên máy chủ và viết số thẳng vào `#dem` của trang, không thêm JavaScript cho người xem. Kho D1 `astro-studio-counts`, bảng `counts` (ngày giờ VN, loại, số): `view`, `win`, `mac`, `update`.
+- Lượt xem là số lần mở trang, không phải số người. Lượt tải tính lúc bắt đầu tải, chưa chắc tải xong. Không có số của những ngày trước khi đưa lên.
+- VERIFIED trên máy: `gate/site_counts.mjs` đạt hết; mất bảng đếm thì trang và file tải vẫn chạy, dòng số tự ẩn; đã xem ở khổ 1280 và 375.
+- VERIFIED trên trang thật: mở trang và tải file thì số tăng đúng, `update.json` khớp repo; đã trừ lại lượt tải thử.
+- Bản đưa lên lấy cả phần bản Mac đã ký của `feat/mac` (61509b2, riêng `site/public/index.html`), vì trang thật lúc đó mới hơn `main`.
+- Đưa trang lên từ nhánh nào thì nhánh đó phải có `site/src/counts.js`, nếu không dòng số biến mất (số trong D1 vẫn còn). Trước khi `wrangler deploy`, so trang thật với nhánh của mình.
+
 ## Bản 0.4.0 đã phát hành (Claude, 2026-12-26, nhánh `feat/vet-sao-x9`, worktree `vet-sao-x9`)
 
 Chủ dự án: "Gộp vào main, check xem có những thay đổi gì rồi xuất app release 0.4.0 - đẩy update, cập nhật trang portal". Đã gộp vào `main`, đẩy GitHub, chạy `release.py publish`.

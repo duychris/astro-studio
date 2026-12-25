@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-26 (Claude, trang studio.skyradar.vn đếm lượt xem và lượt tải, đã đưa lên)
+
+- Dưới nút tải có một dòng cho mọi người xem: tổng lượt xem trang, tổng lượt tải, chia Windows và macOS, đếm từ ngày nào.
+- Chỉ lưu tổng theo ngày: không cookie, không địa chỉ IP, không thông tin người xem. Bỏ qua robot; app tự tải bản mới được ghi riêng (`update`), không tính vào lượt tải.
+
 ## Sau 0.4.0: bản Mac (Claude, 2026-12-26)
 
 - App chạy được trên Mac chip Apple (macOS 15 trở lên), dựng thành `.dmg` trên máy Mac của GitHub. Bản Windows không đổi.

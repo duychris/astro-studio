@@ -73,4 +73,7 @@ ghi vào `astrostudio/updates.py` (`KEY`). Phải chép khoá riêng ra chỗ an
 
 **Đừng làm:** ghi đè file cũ trên R2, đổi `AppId`, hay bỏ các tham số `/WAITPID`, `/REOPEN`, `/PROJECT` trong `astro-studio.iss`. Bản đang dùng gọi trình cài bằng các tham số đó.
 
+Lượt xem trang và lượt tải hiện ở dưới nút tải (`site/src/counts.js`, kho D1 `astro-studio-counts`). Xem theo ngày, chạy trong `site/`:
+`npx wrangler d1 execute astro-studio-counts --remote --command "SELECT * FROM counts ORDER BY day DESC, what"`. Sửa phần này thì chạy `gate/site_counts.mjs` với bản thử trên máy.
+
 Muốn rút lại một bản lỗi: phát hành bản cao hơn. App không bao giờ tự lùi về số bản thấp hơn.
