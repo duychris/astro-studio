@@ -27,11 +27,6 @@ jobs:
           key: native-${{ matrix.chip }}-${{ hashFiles('setup/native.sh') }}
       - name: LibRaw and FFmpeg
         run: bash setup/native.sh native
-      - uses: actions/cache/save@v6           # now, not at the end: a later step may fail
-        if: steps.had.outputs.cache-hit != 'true'
-        with:
-          path: native
-          key: native-${{ matrix.chip }}-${{ hashFiles('setup/native.sh') }}
       - uses: actions/cache/save@v6               # at once: a later step that fails would throw them away
         if: steps.native.outputs.cache-hit != 'true'
         with:
