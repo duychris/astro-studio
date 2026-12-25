@@ -4,7 +4,7 @@ Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; l
 
 ## Tách cây khỏi trời (Claude, 2026-12-25, nhánh `feat/timelapse-bam-loi`, worktree `stack-tif`)
 
-Chủ dự án: "Đưa vào app / Làm cho cả tripod và tracker, app tự nhận kiểu chụp, dự án cũ giữ nguyên ảnh". Đã commit trên nhánh này, chưa gộp vào `main`, chưa phát hành, nằm chung nhánh với phần timelapse bên dưới.
+Chủ dự án: "Đưa vào app / Làm cho cả tripod và tracker, app tự nhận kiểu chụp, dự án cũ giữ nguyên ảnh". Đã gộp vào `main` trên máy (2026-12-25), chưa đẩy GitHub, chưa phát hành, nằm chung nhánh với phần timelapse bên dưới.
 
 - `seethrough.py` (mới) chạy trong `mw_split` khi có `see_through` (chỉ dự án tạo mới). `stack_camera` ghi `frames.json` và các phép căn; `mwlayers.py` chia ánh sáng ở mép theo lượng sáng. Cách làm, số đo, chỗ khác lúc nghiên cứu: [nghien-cuu/tach-cay.md](nghien-cuu/tach-cay.md).
 - Thiếu ảnh gốc, giờ chụp hay định vị sao thì về cách ghép cũ và ghi lý do vào nhật ký.
@@ -12,11 +12,11 @@ Chủ dự án: "Đưa vào app / Làm cho cả tripod và tracker, app tự nh�
   Bước hoàn thiện của ba dự án cũ (Ngan_Ha_D600_thu, Ngan_Ha_D4_v2, d600alc) giống từng bit giữa mã đã commit và mã này. Dự án D4, d600alc, D600 chạy trọn: nhận đúng tripod, tracker, tracker. Mở d600alc trong cửa sổ app thật: xem trước lệch file xuất dưới 1,2 mức (qua cùng hồ sơ màu màn hình).
 - PENDING: chủ dự án chưa xem trong app. Chưa có bộ tripod thật nào có cây (mới thử cây thật cắm vào 15 tấm D4), tán lá dày, gió mạnh.
 - Còn sót: gợn nhẹ trong mây sáng sát thân cây; vài sao sát mép đồi hơi méo; cột tối mảnh ở mép trái ảnh d600alc có sẵn trong bản ghép. Bước tách lâu hơn khoảng 1 đến 5 phút.
-- Phiên làm bản Mac (`feat/mac`) đang chờ phần này: lấy từ nhánh `feat/timelapse-bam-loi`.
+- Phiên làm bản Mac (`feat/mac`) đang chờ phần này: lấy từ `main`.
 
 ## Timelapse bám lõi Ngân Hà và nối nhiều đêm (Claude, 2026-12-25, nhánh `feat/timelapse-bam-loi`, worktree `stack-tif`, tách từ e1b4968)
 
-Chủ dự án: "đưa bám lõi Ngân Hà và nối nhiều đêm vào app đi". Đã commit trên nhánh này, chưa gộp vào `main`, chưa phát hành.
+Chủ dự án: "đưa bám lõi Ngân Hà và nối nhiều đêm vào app đi". Đã gộp vào `main` trên máy (2026-12-25), chưa đẩy GitHub, chưa phát hành.
 
 - `skytrack.py` (mới) tìm lõi trong từng khung; `timelapse.track_boxes`, `meet` tính khung hình; `stages_timelapse.py` xuất nhiều đêm (`nights`, `join`); khung `tall` 9:16 trong `video.py`. Trang Hoàn thiện nhóm Động và trang Xuất có phần điều khiển.
   Tham số mới mặc định là không đổi gì, không tăng `version`. Lý do và bẫy: [memory/timelapse.md](../memory/timelapse.md).
