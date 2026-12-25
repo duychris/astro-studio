@@ -3,15 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Astro Studio · Xử lý ảnh thiên văn trên Windows và macOS</title>
-<meta name="description" content="Astro Studio của SkyRadar ghép và hoàn thiện ảnh tinh vân, Dải Ngân Hà, pano, star trails và timelapse từ RAW máy ảnh, trong một ứng dụng tiếng Việt cho Windows và macOS.">
+<title>Astro Studio: phần mềm stack, xử lý ảnh thiên văn miễn phí</title>
+<meta name="description" content="Phần mềm miễn phí để stack và xử lý ảnh thiên văn trên Windows và macOS: Dải Ngân Hà có tiền cảnh, tinh vân, star trail, panorama, timelapse. Có tiếng Việt.">
+<meta name="robots" content="max-image-preview:large">
 <link rel="canonical" href="https://studio.skyradar.vn/">
+<link rel="alternate" hreflang="vi" href="https://studio.skyradar.vn/">
+<link rel="alternate" hreflang="en" href="https://studio.skyradar.vn/en/">
+<link rel="alternate" hreflang="x-default" href="https://studio.skyradar.vn/en/">
 <meta name="theme-color" content="#181818">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="vi_VN">
 <meta property="og:url" content="https://studio.skyradar.vn/">
-<meta property="og:title" content="Astro Studio · Xử lý ảnh thiên văn trên Windows và macOS">
-<meta property="og:description" content="Ghép và hoàn thiện ảnh tinh vân, Dải Ngân Hà, pano, star trails và timelapse từ RAW máy ảnh.">
+<meta property="og:site_name" content="SkyRadar Astro Studio">
+<meta property="og:title" content="Astro Studio: phần mềm stack, xử lý ảnh thiên văn miễn phí">
+<meta property="og:description" content="Phần mềm miễn phí để stack và xử lý ảnh thiên văn trên Windows và macOS: Dải Ngân Hà có tiền cảnh, tinh vân, star trail, panorama, timelapse. Có tiếng Việt.">
 <meta property="og:image" content="https://studio.skyradar.vn/img/og-orion-a7-038.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -22,19 +27,21 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&display=swap">
 <link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://studio.skyradar.vn/#site", "name": "SkyRadar Astro Studio", "alternateName": "Astro Studio", "url": "https://studio.skyradar.vn/", "inLanguage": ["vi", "en"], "publisher": {"@id": "https://skyradar.vn/#org"}}, {"@type": "Organization", "@id": "https://skyradar.vn/#org", "name": "SkyRadar", "url": "https://skyradar.vn", "logo": "https://studio.skyradar.vn/img/icon-180.png", "sameAs": ["https://www.facebook.com/skyradarvn"]}, {"@type": "SoftwareApplication", "@id": "https://studio.skyradar.vn/#app", "name": "SkyRadar Astro Studio", "alternateName": "Astro Studio", "url": "https://studio.skyradar.vn/", "description": "Phần mềm miễn phí để stack và xử lý ảnh thiên văn trên Windows và macOS: Dải Ngân Hà có tiền cảnh, tinh vân, star trail, panorama, timelapse. Có tiếng Việt.", "inLanguage": ["vi", "en"], "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Astrophotography", "operatingSystem": "Windows, macOS", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "license": "https://www.gnu.org/licenses/gpl-3.0.html", "image": "https://studio.skyradar.vn/img/og-orion-a7-038.jpg", "screenshot": "https://studio.skyradar.vn/img/app-ngan-ha-d600-1840.webp", "sameAs": ["https://github.com/duychris/astro-studio"], "publisher": {"@id": "https://skyradar.vn/#org"}}]}</script>
 </head>
 <body>
 <a class="skip" href="#noi-dung">Tới nội dung</a>
 <header>
   <a class="brand" href="/"><img src="/img/icon-180.png" width="36" height="36" alt="">SkyRadar Astro Studio</a>
   <nav aria-label="Trong trang"><a href="#anh">Ảnh</a><a href="#cach-dung">Cách dùng</a><a href="#ben-trong">Bên trong</a><a href="#cai-dat">Cài đặt</a><a href="#hoi-dap">Hỏi đáp</a></nav>
+  <a class="lang" href="/en/" hreflang="en" lang="en">English</a>
 </header>
 
 <main id="noi-dung">
 <section class="hero">
   <img src="/img/ngan-ha-d600-2400.webp" srcset="/img/ngan-ha-d600-1200.webp 1200w, /img/ngan-ha-d600-2400.webp 2400w" sizes="(max-width:700px) 200vw, 100vw" width="2400" height="1600" fetchpriority="high" alt="Lõi Dải Ngân Hà màu kem cam, các dải bụi tối và chuỗi tinh vân đỏ ở giữa">
   <div class="band"><div class="intro">
-    <h1>Từ ảnh RAW tới ảnh bầu trời đêm hoàn thiện</h1>
+    <h1>Stack và xử lý ảnh bầu trời đêm từ file RAW</h1>
     <div>
       <p class="lead">Astro Studio ghép ảnh, gỡ nền sáng, khử nhiễu và tách sao trong một ứng dụng cho Windows và macOS. Bạn chọn thư mục ảnh, app chạy các bước, bạn chỉnh ảnh cuối bằng thanh trượt. Có sẵn một file đã stack thì mở thẳng ra chỉnh.</p>
       <div class="act">
@@ -110,10 +117,10 @@
 <section class="band"><div class="split">
   <h2>Xử lý được những loại ảnh nào</h2>
   <dl class="rows">
-    <div><dt>Stack tinh vân, thiên hà</dt><dd>Căn các tấm theo sao rồi lấy trung bình cho bớt nhiễu, gỡ nền sáng, cân màu theo sao. Không có flat thì app tự san nền.</dd></div>
+    <div><dt><a href="/huong-dan/stack-anh-thien-van/">Stack tinh vân, thiên hà</a></dt><dd>Căn các tấm theo sao rồi lấy trung bình cho bớt nhiễu, gỡ nền sáng, cân màu theo sao. Không có flat thì app tự san nền.</dd></div>
     <div><dt>Mosaic</dt><dd>Chụp nhiều ô trời cạnh nhau, app stack từng ô, dò vị trí theo sao rồi nối thành một ảnh. Ảnh chụp nhiều đêm hoặc bằng nhiều máy cũng ghép được.</dd></div>
-    <div><dt>Dải Ngân Hà có tiền cảnh</dt><dd>Chụp nhiều tấm cùng một khung cảnh. AI tìm bầu trời và tô sẵn phần đất, chỗ nào lem thì sửa bằng cọ. Trời căn theo sao, đất ghép riêng nên cây và núi không nhoè, kẽ lá vẫn là trời có sao. Đặt máy trên tracker cũng được. Từ RAW thì màu trời cân theo sao, màu đất cân riêng, máy đã đổi kính lọc cũng dùng được. Model AI tải một lần 117 MB, chạy trên máy bạn, không tải thì tự tô.</dd></div>
-    <div><dt>Panorama Dải Ngân Hà</dt><dd>Mỗi hướng một hay nhiều tấm đều được, một hàng hay nhiều hàng cũng được. Ghép xong vẫn đổi được kiểu chiếu, hướng nhìn và khung cắt.</dd></div>
+    <div><dt><a href="/huong-dan/stack-anh-milky-way/">Dải Ngân Hà có tiền cảnh</a></dt><dd>Chụp nhiều tấm cùng một khung cảnh. AI tìm bầu trời và tô sẵn phần đất, chỗ nào lem thì sửa bằng cọ. Trời căn theo sao, đất ghép riêng nên cây và núi không nhoè, kẽ lá vẫn là trời có sao. Đặt máy trên tracker cũng được. Từ RAW thì màu trời cân theo sao, màu đất cân riêng, máy đã đổi kính lọc cũng dùng được. Model AI tải một lần 117 MB, chạy trên máy bạn, không tải thì tự tô.</dd></div>
+    <div><dt><a href="/huong-dan/panorama-milky-way/">Panorama Dải Ngân Hà</a></dt><dd>Mỗi hướng một hay nhiều tấm đều được, một hàng hay nhiều hàng cũng được. Ghép xong vẫn đổi được kiểu chiếu, hướng nhìn và khung cắt.</dd></div>
     <div><dt>Star trails và timelapse</dt><dd>Chụp liên tục một chỗ, một bộ ảnh làm được cả hai. <a href="#anh">Xem sáu kiểu vệt</a> hoặc <a href="#timelapse">xem video</a>.</dd></div>
     <div><dt>Ảnh đơn</dt><dd>Mở FITS, TIFF đã stack ở phần mềm khác, hoặc một tấm RAW, rồi chỉnh luôn.</dd></div>
   </dl>
@@ -186,7 +193,22 @@
   </dl>
 </div></section>
 
-<section class="band" id="hoi-dap"><div class="split">
+<section class="band" id="huong-dan">
+  <h2>Hướng dẫn chụp và xử lý</h2>
+  <p class="lead after">Viết cho người mới, từ lúc bấm máy tới lúc ra ảnh.</p>
+  <ul class="guides">
+    <li><a href="/huong-dan/stack-anh-milky-way/">Stack ảnh Milky Way</a>Chụp mấy tấm, có cần dark không, giữ cây và núi cho nét.</li>
+    <li><a href="/huong-dan/ghep-star-trail/">Chụp và ghép star trail</a>Vì sao vệt bị đứt, xoá máy bay, chọn kiểu vệt.</li>
+    <li><a href="/huong-dan/stack-anh-thien-van/">Stack tinh vân, thiên hà</a>Light, dark, flat, bias là gì và thiếu thì sao.</li>
+    <li><a href="/huong-dan/timelapse-bau-troi-dem/">Timelapse bầu trời đêm</a>Khử nhấp nháy, Holy Grail, tính số ảnh cần chụp.</li>
+    <li><a href="/huong-dan/panorama-milky-way/">Panorama vòm Ngân Hà</a>Xoay máy thế nào, ghép xong đổi được gì.</li>
+    <li><a href="/huong-dan/dwarf-3-seestar/">Dwarf 3 và Seestar</a>Lấy file FITS trong kính ra, stack lại trên máy tính.</li>
+    <li><a href="/huong-dan/chup-dai-ngan-ha-bang-dien-thoai/">Chụp Ngân Hà bằng điện thoại</a>Chụp DNG bằng chế độ Pro rồi stack trên máy tính.</li>
+    <li><a href="/huong-dan/sequator-mac/">Sequator cho Mac</a>Sequator chỉ có bản Windows, trên Mac thì dùng gì.</li>
+  </ul>
+</section>
+
+<section class="band app" id="hoi-dap"><div class="split">
   <h2>Hỏi đáp</h2>
   <div>
     <details open><summary>Bản thử nghiệm nghĩa là sao?</summary><p>App vẫn đang được sửa hằng ngày, có thể còn lỗi. Bản Mac mới ra lần đầu, chưa chạy thử nhiều trên máy thật nên dễ gặp lỗi hơn bản Windows. Gặp lỗi thì nhắn <a href="https://www.facebook.com/skyradarvn">Facebook SkyRadar</a>, kèm máy Windows hay Mac, loại máy ảnh và bước app đang chạy.</p></details>

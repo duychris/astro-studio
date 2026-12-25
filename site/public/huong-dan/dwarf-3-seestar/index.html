@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stack lại ảnh Dwarf 3, Seestar S50 trên máy tính · Astro Studio</title>
+<meta name="description" content="Lấy file FITS từ Dwarf 3 hoặc Seestar S50, S30 ra máy tính, stack lại và chỉnh cho ảnh sạch hơn ảnh JPG kính tự xuất. Phần mềm miễn phí, tiếng Việt.">
+<meta name="robots" content="max-image-preview:large">
+<link rel="canonical" href="https://studio.skyradar.vn/huong-dan/dwarf-3-seestar/">
+<link rel="alternate" hreflang="vi" href="https://studio.skyradar.vn/huong-dan/dwarf-3-seestar/">
+<link rel="alternate" hreflang="en" href="https://studio.skyradar.vn/en/dwarf-3-seestar-processing/">
+<link rel="alternate" hreflang="x-default" href="https://studio.skyradar.vn/en/dwarf-3-seestar-processing/">
+<meta name="theme-color" content="#181818">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SkyRadar Astro Studio">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:url" content="https://studio.skyradar.vn/huong-dan/dwarf-3-seestar/">
+<meta property="og:title" content="Stack lại ảnh Dwarf 3, Seestar S50 trên máy tính · Astro Studio">
+<meta property="og:description" content="Lấy file FITS từ Dwarf 3 hoặc Seestar S50, S30 ra máy tính, stack lại và chỉnh cho ảnh sạch hơn ảnh JPG kính tự xuất. Phần mềm miễn phí, tiếng Việt.">
+<meta property="og:image" content="https://studio.skyradar.vn/img/og-m42.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&amp;display=swap">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Stack lại ảnh Dwarf 3 và Seestar trên máy tính", "description": "Lấy file FITS từ Dwarf 3 hoặc Seestar S50, S30 ra máy tính, stack lại và chỉnh cho ảnh sạch hơn ảnh JPG kính tự xuất. Phần mềm miễn phí, tiếng Việt.", "image": "https://studio.skyradar.vn/img/og-m42.jpg", "inLanguage": "vi", "datePublished": "2026-12-26", "dateModified": "2026-12-26", "mainEntityOfPage": "https://studio.skyradar.vn/huong-dan/dwarf-3-seestar/", "author": {"@type": "Organization", "name": "SkyRadar", "url": "https://skyradar.vn"}, "publisher": {"@type": "Organization", "name": "SkyRadar", "url": "https://skyradar.vn"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Astro Studio", "item": "https://studio.skyradar.vn/"}, {"@type": "ListItem", "position": 2, "name": "Ảnh Dwarf 3, Seestar", "item": "https://studio.skyradar.vn/huong-dan/dwarf-3-seestar/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#noi-dung">Tới nội dung</a>
+<header>
+  <a class="brand" href="/"><img src="/img/icon-180.png" width="36" height="36" alt="">SkyRadar Astro Studio</a>
+  <nav aria-label="Trang"><a href="/#cai-dat">Tải app</a><a href="/#huong-dan">Hướng dẫn</a></nav>
+  <a class="lang" href="/en/dwarf-3-seestar-processing/" hreflang="en" lang="en">English</a>
+</header>
+
+<main id="noi-dung" class="band"><article class="doc">
+<nav class="crumbs" aria-label="Vị trí trang"><a href="/">Astro Studio</a><span aria-hidden="true">/</span><span aria-current="page">Ảnh Dwarf 3, Seestar</span></nav>
+<h1>Stack lại ảnh Dwarf 3 và Seestar trên máy tính</h1>
+<p class="lead">Kính thông minh tự stack rồi đưa bạn một tấm JPG. Tiện, nhưng từng khung FITS vẫn còn trong máy, và stack lại trên máy tính thì chỉnh được nhiều hơn hẳn.</p>
+<figure class="big"><img src="/img/m42-dwarf3-1800.webp" srcset="/img/m42-dwarf3-900.webp 900w, /img/m42-dwarf3-1800.webp 1800w" sizes="(max-width:860px) 90vw, 780px" width="1800" height="958" fetchpriority="high" alt="Tinh vân Orion M42 màu hồng tím chụp bằng Dwarf 3"><figcaption>Tinh vân Orion (M42), Dwarf 3, 113 ảnh × 30 giây. App tự bỏ khung kém, giữ 93.</figcaption></figure>
+<h2>Lấy file ra</h2>
+<p>Với Dwarf 3, mỗi lần chụp là một thư mục riêng, bên trong có từng khung <code>.fits</code>. Chép cả thư mục đó, và chép thêm thư mục <code>CALI_FRAME</code>, chỗ kính cất dark, flat, bias của nó. Thiếu CALI_FRAME vẫn stack được, chỉ là điểm nóng phải tìm bằng cách khác.</p>
+<p>Với Seestar thì nhớ bật lưu từng khung trong app của kính trước khi chụp. Không bật thì nó chỉ giữ ảnh đã stack.</p>
+<p>Nên chép vào ổ cứng trong máy rồi hãy chạy. Đọc thẳng qua Wi-Fi của kính thì rất chậm.</p>
+
+<h2>Chạy trong Astro Studio</h2>
+<ol>
+<li>Dự án mới, chọn <b>Deep-sky</b>, trỏ vào thư mục phiên chụp. App nhận ra Dwarf 3 hoặc Seestar, hiện số phiên và số khung.</li>
+<li>Nhiều đêm cùng một vật thể thì chọn hết các phiên, app căn tất cả về một khung mốc.</li>
+<li>Dark được chọn cho từng khung theo thời gian phơi, gain và nhiệt độ gần nhất. Flat chọn theo kính lọc Astro hay Duo-Band.</li>
+<li>Khung mà Dwarf đánh dấu "failed" vẫn dùng được nếu bạn tích ô đó. App đo lại rồi tự bỏ khung mờ.</li>
+</ol>
+
+<h2>Được gì so với ảnh kính tự xuất</h2>
+<p>Bạn có file 16-bit chưa kéo sáng, nên phần tinh vân mờ còn nguyên để kéo. Ha, nền trời và sao có thanh riêng. Màu cân theo sao Gaia: thử với M31 chụp bằng Dwarf 3, app khớp 1.805 ngôi sao, sai số 0,07 điểm ảnh.</p>
+<p>Đừng mong nó hiện thêm chi tiết mà kính không thu được. Chụp M42 hai chục phút thì chỉ có hai chục phút ánh sáng thôi.</p>
+
+<h2>Lỡ xoá khung lẻ rồi thì sao</h2>
+<p>File FITS đã stack của kính vẫn mở được: chọn <b>Ảnh đã stack</b>. App bỏ qua bước ghép, đi thẳng vào gỡ nền, cân màu và chỉnh.</p>
+<p>Chưa rõ dark, flat là gì thì đọc <a href="/huong-dan/stack-anh-thien-van/">bài về stack ảnh thiên văn</a>.</p>
+<div class="act"><a class="btn" href="/#cai-dat">Tải Astro Studio</a></div>
+<p class="note">Miễn phí cho Windows và macOS, đang là bản thử nghiệm. Ảnh xử lý ngay trên máy bạn.</p>
+</article>
+<aside class="doc more"><h2>Bài khác</h2><ul><li><a href="/huong-dan/stack-anh-milky-way/">Stack ảnh Milky Way</a></li><li><a href="/huong-dan/ghep-star-trail/">Ghép star trail</a></li><li><a href="/huong-dan/stack-anh-thien-van/">Stack ảnh thiên văn deep-sky</a></li><li><a href="/huong-dan/timelapse-bau-troi-dem/">Timelapse bầu trời đêm</a></li><li><a href="/huong-dan/panorama-milky-way/">Panorama Milky Way</a></li><li><a href="/huong-dan/chup-dai-ngan-ha-bang-dien-thoai/">Chụp Ngân Hà bằng điện thoại</a></li><li><a href="/huong-dan/sequator-mac/">Sequator cho Mac</a></li></ul></aside>
+</main>
+
+<footer class="band"><div>
+  <span>Astro Studio là một phần của SkyRadar.</span>
+  <span><a href="https://skyradar.vn">Dự báo săn ảnh SkyRadar</a><a href="https://skyradar.vn/support">Hỗ trợ</a></span>
+</div></footer>
+</body>
+</html>

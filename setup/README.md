@@ -65,7 +65,7 @@ Phải được chủ dự án đồng ý trước: lệnh cuối đưa bản m�
 
 1. Tăng `__version__` trong `astrostudio/__init__.py`, viết vài dòng "có gì mới" (vi, en) trong `setup/release_notes.json`, commit.
 2. Dựng: `build_portable.py`, `gate/portable.py`, `build_installer.py` như trên.
-3. `python -s setup/release.py prepare`: ký, ghi `site/public/update.json`, sửa link, số bản, dung lượng, SHA-256 trong `site/public/index.html`. Xem lại rồi commit.
+3. `python -s setup/release.py prepare`: ký, ghi `site/public/update.json`, sửa link, số bản, dung lượng, SHA-256 trong `site/public/index.html` và `site/public/en/index.html`. Xem lại rồi commit.
 4. `python -s setup/release.py publish`: đẩy bộ cài lên R2, tải lại để so, rồi `wrangler deploy` cả trang lẫn `update.json`, cuối cùng hỏi trang đúng như app hỏi.
 
 **Khoá ký.** Lần đầu chạy `python -s setup/release.py key`. Khoá riêng nằm ở `%USERPROFILE%\.astro-studio\release.pem`, không bao giờ vào repo; khoá công khai được
@@ -75,5 +75,9 @@ ghi vào `astrostudio/updates.py` (`KEY`). Phải chép khoá riêng ra chỗ an
 
 Lượt xem trang và lượt tải hiện ở dưới nút tải (`site/src/counts.js`, kho D1 `astro-studio-counts`). Xem theo ngày, chạy trong `site/`:
 `npx wrangler d1 execute astro-studio-counts --remote --command "SELECT * FROM counts ORDER BY day DESC, what"`. Sửa phần này thì chạy `gate/site_counts.mjs` với bản thử trên máy.
+
+**Trang hướng dẫn và tiếng Anh.** Trang chủ hai thứ tiếng viết tay: `site/public/index.html` và `site/public/en/index.html`; sửa bên này thì sửa cả bên kia.
+Các bài hướng dẫn viết ở `site/pages/vi/` và `site/pages/en/`, mỗi bài có một bài cặp. `python setup/site_pages.py` dựng ra `site/public/huong-dan/`, `site/public/en/` và `sitemap.xml`; đừng sửa thẳng các tệp đó.
+Sửa nội dung bài thì thêm dòng `updated: <ngày>` ở đầu bài. `python setup/site_pages.py check` báo link chết, ảnh thiếu, tiêu đề quá dài.
 
 Muốn rút lại một bản lỗi: phát hành bản cao hơn. App không bao giờ tự lùi về số bản thấp hơn.

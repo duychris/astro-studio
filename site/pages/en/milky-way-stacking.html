@@ -1,0 +1,43 @@
+pair: stack-anh-milky-way
+title: Milky Way stacking software that keeps the foreground sharp
+desc: Free Milky Way stacking for Windows and Mac. How many frames to shoot, whether you need darks, and how to stack the sky while trees and mountains stay sharp.
+name: Milky Way stacking
+h1: Stack Milky Way photos and keep the foreground sharp
+lead: One high-ISO frame of the Milky Way is always noisy. Stack a set of them and the noise drops, but the stars move while the ground stands still, so sky and land have to be stacked separately.
+img: ngan-ha-d600 1200 2400 1600 | The Milky Way core with dark dust lanes and a chain of red nebulae
+cap: Nikon D600 with a modified filter, 20 mm, 11 × 3 min on a star tracker, cropped to the sky. Stacked and finished in Astro Studio.
+og: og-milky-way.jpg
+date: 2026-12-26
+
+<h2>What stacking does</h2>
+<p>Noise is different in every frame. The stars are not. Line the frames up on the stars, average them, and noise falls with the square root of the number of frames: 4 frames halve it, 16 bring it to a quarter. Going from 16 to 30 still helps, you just have to look closer to see it.</p>
+
+<h2>How to shoot for it</h2>
+<ul>
+<li>Tripod, one framing, 10 to 30 frames in a row. Don't touch the camera in between.</li>
+<li>Shoot RAW. Focus by hand on a bright star in magnified live view.</li>
+<li>Wide aperture (f/2.8 or faster), ISO 1600 to 6400 depending on the camera and the sky.</li>
+<li>For shutter speed, start with 500 divided by the full-frame focal length: about 25 seconds at 20 mm. Go shorter on a high-resolution sensor.</li>
+<li>Turn long exposure noise reduction off. With it on, the camera takes its own dark after every frame and you get half as many.</li>
+<li>Afterwards put the lens cap on and take about 20 darks at the same ISO and shutter speed. You can stack without them.</li>
+</ul>
+
+<h2>Stacking in Astro Studio</h2>
+<ol>
+<li>Create a project, choose <b>Milky Way</b> and pick the folder. Darks in a subfolder called <code>darks</code> are recognized on their own.</li>
+<li>If there is land in the frame, tick <b>Keep the foreground</b>. With the optional AI model (one 117 MB download) the app paints the land for you and you correct it with a brush. Without it, paint the land yourself.</li>
+<li>Run. The sky is aligned on the stars, wide-angle distortion included. The land is stacked from the same frames without following the stars.</li>
+<li>On the Finish page the Milky Way, sky, stars and land each have their own sliders. Export a 16-bit TIF if you want to carry on in Photoshop.</li>
+</ol>
+<figure class="big"><a href="/img/app-import-en-040-1840.webp"><img src="/img/app-import-en-040-1840.webp" srcset="/img/app-import-en-040-920.webp 920w, /img/app-import-en-040-1840.webp 1840w" sizes="(max-width:860px) 90vw, 780px" width="1840" height="951" loading="lazy" alt="Astro Studio Import page with Milky Way selected: 30 light and 32 dark frames from a Nikon D4 and the Keep the foreground box"></a><figcaption>My usual test set: 30 frames from a Nikon D4, 20 s at ISO 2500, with 32 darks. The app says how much room and time it needs before you start.</figcaption></figure>
+
+<h2>Where it usually goes wrong</h2>
+<h3>A bare tree against the sky</h3>
+<p>Nobody wants to mask every twig. The app counts the whole crown as sky and then lifts the branches out, so there are still stars between them.</p>
+<h3>Dark corners</h3>
+<p>That is lens vignetting. Flats remove it. If you have none, the app measures the background and evens it out.</p>
+<h3>Green or orange sky</h3>
+<p>From RAW, the sky is balanced on the real colors of the stars in your picture. City glow is a separate tick box, off by default, because some people like to keep it.</p>
+<h3>Frames from a star tracker</h3>
+<p>Now the sky stands still and the land drifts. The app notices and still stacks the two apart.</p>
+<p>On a Mac and looking for Sequator? See <a href="/en/sequator-for-mac/">Sequator for Mac</a>.</p>

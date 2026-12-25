@@ -1,0 +1,31 @@
+pair: dwarf-3-seestar
+title: Dwarf 3 and Seestar S50 processing software, free · Astro Studio
+desc: Restack Dwarf 3 or Seestar S50 / S30 FITS frames on your computer for a cleaner image than the telescope's own JPG. Free, Windows and Mac.
+name: Dwarf 3 and Seestar
+h1: Process Dwarf 3 and Seestar frames on your computer
+lead: A smart telescope stacks on its own and hands you a JPG. The single FITS frames are still in there, and stacking them again on a computer leaves you much more to work with.
+img: m42-dwarf3 900 1800 958 | The Orion Nebula in pink and purple, shot with a Dwarf 3
+cap: Orion Nebula (M42), Dwarf 3, 113 × 30 s. The app dropped the weak frames and kept 93.
+og: og-m42.jpg
+date: 2026-12-26
+
+<h2>Getting the files out</h2>
+<p>On a Dwarf 3 every session is a folder of its own with the single <code>.fits</code> frames inside. Copy that folder, and also <code>CALI_FRAME</code>, where the telescope keeps its darks, flats and bias. Stacking works without CALI_FRAME, but hot pixels then have to be found another way.</p>
+<p>On a Seestar, turn on saving of individual frames in the telescope's app before you shoot. Otherwise only the stacked image is kept.</p>
+<p>Copy to an internal drive first. Reading straight from the telescope over Wi-Fi is very slow.</p>
+
+<h2>Running it in Astro Studio</h2>
+<ol>
+<li>New project, <b>Deep-sky</b>, point it at the session folder. It recognizes Dwarf 3 or Seestar and lists sessions and frames.</li>
+<li>Several nights on one target? Select all of them. Everything is aligned to one reference frame.</li>
+<li>A dark is chosen for each frame by exposure time, gain and nearest temperature. The flat follows the filter, Astro or Duo-Band.</li>
+<li>Frames that the Dwarf marked "failed" can be included with a tick box. The app measures them again and drops the blurred ones.</li>
+</ol>
+
+<h2>What you gain over the telescope's own picture</h2>
+<p>You get an unstretched 16-bit file, so faint nebulosity is still there to bring up. Ha, sky background and stars have their own sliders. Color is calibrated on Gaia stars: on my Dwarf 3 picture of M31 it matched 1,805 of them, with an error of 0.07 pixels.</p>
+<p>It won't show detail the telescope never collected. Twenty minutes on M42 is still twenty minutes of light.</p>
+
+<h2>Already deleted the single frames?</h2>
+<p>The telescope's stacked FITS opens under <b>Stacked image</b>. The app goes straight to gradient removal, color and finishing.</p>
+<p>If darks and flats are new to you, read <a href="/en/deep-sky-stacking/">deep-sky stacking</a>.</p>

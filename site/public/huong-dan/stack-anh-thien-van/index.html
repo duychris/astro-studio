@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stack ảnh thiên văn, dark flat bias là gì · Astro Studio</title>
+<meta name="description" content="Cách stack ảnh thiên văn deep-sky (tinh vân, thiên hà) cho người mới: light, dark, flat, bias là gì, thiếu thì sao, rồi cân màu và gỡ nền sau khi stack.">
+<meta name="robots" content="max-image-preview:large">
+<link rel="canonical" href="https://studio.skyradar.vn/huong-dan/stack-anh-thien-van/">
+<link rel="alternate" hreflang="vi" href="https://studio.skyradar.vn/huong-dan/stack-anh-thien-van/">
+<link rel="alternate" hreflang="en" href="https://studio.skyradar.vn/en/deep-sky-stacking/">
+<link rel="alternate" hreflang="x-default" href="https://studio.skyradar.vn/en/deep-sky-stacking/">
+<meta name="theme-color" content="#181818">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SkyRadar Astro Studio">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:url" content="https://studio.skyradar.vn/huong-dan/stack-anh-thien-van/">
+<meta property="og:title" content="Stack ảnh thiên văn, dark flat bias là gì · Astro Studio">
+<meta property="og:description" content="Cách stack ảnh thiên văn deep-sky (tinh vân, thiên hà) cho người mới: light, dark, flat, bias là gì, thiếu thì sao, rồi cân màu và gỡ nền sau khi stack.">
+<meta property="og:image" content="https://studio.skyradar.vn/img/og-orion-a7-038.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&amp;display=swap">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Stack ảnh thiên văn: tinh vân, thiên hà", "description": "Cách stack ảnh thiên văn deep-sky (tinh vân, thiên hà) cho người mới: light, dark, flat, bias là gì, thiếu thì sao, rồi cân màu và gỡ nền sau khi stack.", "image": "https://studio.skyradar.vn/img/og-orion-a7-038.jpg", "inLanguage": "vi", "datePublished": "2026-12-26", "dateModified": "2026-12-26", "mainEntityOfPage": "https://studio.skyradar.vn/huong-dan/stack-anh-thien-van/", "author": {"@type": "Organization", "name": "SkyRadar", "url": "https://skyradar.vn"}, "publisher": {"@type": "Organization", "name": "SkyRadar", "url": "https://skyradar.vn"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Astro Studio", "item": "https://studio.skyradar.vn/"}, {"@type": "ListItem", "position": 2, "name": "Stack ảnh thiên văn deep-sky", "item": "https://studio.skyradar.vn/huong-dan/stack-anh-thien-van/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#noi-dung">Tới nội dung</a>
+<header>
+  <a class="brand" href="/"><img src="/img/icon-180.png" width="36" height="36" alt="">SkyRadar Astro Studio</a>
+  <nav aria-label="Trang"><a href="/#cai-dat">Tải app</a><a href="/#huong-dan">Hướng dẫn</a></nav>
+  <a class="lang" href="/en/deep-sky-stacking/" hreflang="en" lang="en">English</a>
+</header>
+
+<main id="noi-dung" class="band"><article class="doc">
+<nav class="crumbs" aria-label="Vị trí trang"><a href="/">Astro Studio</a><span aria-hidden="true">/</span><span aria-current="page">Stack ảnh thiên văn deep-sky</span></nav>
+<h1>Stack ảnh thiên văn: tinh vân, thiên hà</h1>
+<p class="lead">Tinh vân và thiên hà mờ tới mức một tấm 30 giây gần như chẳng thấy gì. Phải gom vài chục, vài trăm tấm rồi stack, lúc đó mới có cái để kéo sáng.</p>
+<figure class="big"><img src="/img/orion-a7-038-1800.webp" srcset="/img/orion-a7-038-900.webp 900w, /img/orion-a7-038-1800.webp 1800w" sizes="(max-width:860px) 90vw, 780px" width="1800" height="1190" fetchpriority="high" alt="Vùng Orion với tinh vân Đầu Ngựa, tinh vân Ngọn Lửa và M42"><figcaption>Vùng Orion, Sony A7, 200 mm, 43 ảnh × 30 giây. File FITS đã stack sẵn, mở thẳng trong Astro Studio rồi chỉnh.</figcaption></figure>
+<h2>Light, dark, flat, bias</h2>
+<dl class="rows">
+<div><dt>Light</dt><dd>Ảnh chụp bầu trời. Càng nhiều càng sạch.</dd></div>
+<div><dt>Dark</dt><dd>Đậy nắp ống kính, cùng ISO, cùng thời gian phơi, chụp ngay tại chỗ cho cùng nhiệt độ. Để trừ điểm nóng và dòng tối của cảm biến.</dd></div>
+<div><dt>Flat</dt><dd>Chụp một mặt sáng đều, giữ nguyên nét và khẩu. Để chia bỏ tối góc với vết bụi.</dd></div>
+<div><dt>Bias</dt><dd>Đậy nắp, tốc độ nhanh nhất máy có. Để biết mức nền của cảm biến.</dd></div>
+</dl>
+<p>Mới chơi mà chỉ có light thì cứ stack. Astro Studio tìm điểm nóng ngay trên dữ liệu cảm biến trước khi tính màu, và san nền khi không có flat. Cái duy nhất nó không đoán được là vết bụi, muốn sạch bụi thì phải có flat, hoặc bấm xoá từng đốm sau.</p>
+
+<h2>Các bước app chạy</h2>
+<ol>
+<li>Bỏ thư mục ảnh vào, chọn <b>Deep-sky</b>. Thư mục con tên lights, darks, flats, bias thì app nhận ngay, nhận sai thì đổi trong bảng.</li>
+<li>Đo sao trong từng tấm. Tấm mờ, tấm rung bị bỏ, tấm nét được tính nặng hơn.</li>
+<li>Căn và ghép, loại vệt máy bay với vệ tinh.</li>
+<li>Dò xem ảnh đang chụp vùng trời nào rồi so với danh mục sao Gaia. File không ghi toạ độ hay tiêu cự vẫn dò được. Danh mục này tải một lần, 1,2 GB.</li>
+<li>Cân màu theo sao, gỡ ánh sáng đô thị, khử nhiễu, làm nét, tách sao.</li>
+<li>Bạn kéo tinh vân, Ha, nền trời, sao riêng từng thanh.</li>
+</ol>
+
+<h2>Bao nhiêu tấm thì đủ</h2>
+<p>Tính theo tổng thời gian phơi thì dễ hơn. Tinh vân Orion M42 sáng, chục phút đã ra hình. Thiên Hà Tiên Nữ (M31) tầm một tiếng. Mấy đám mờ như Vòng Barnard thì vài tiếng, trời càng tối càng đỡ.</p>
+<p>Ảnh dưới đây lại chỉ có 7 tấm × 30 giây bằng Nikon D600, 70 mm, không dark không flat. Vòng Barnard ra được là nhờ trời tối, đổi lại nhiễu còn khá nhiều.</p>
+<figure class="big"><a href="/img/orion-d600-1800.webp"><img src="/img/orion-d600-1800.webp" srcset="/img/orion-d600-900.webp 900w, /img/orion-d600-1800.webp 1800w" sizes="(max-width:860px) 90vw, 780px" width="1800" height="1200" loading="lazy" alt="Chòm Orion với Vòng Barnard, tinh vân Đầu Ngựa và M42"></a><figcaption>Chòm Orion, Nikon D600, 7 ảnh × 30 giây.</figcaption></figure>
+
+<h2>Đã stack bằng phần mềm khác rồi</h2>
+<p>File FITS hoặc TIFF ra từ Siril, DeepSkyStacker hay PixInsight thì chọn <b>Ảnh đã stack</b>, app bỏ qua bước ghép. Nhiều file stack của nhiều đêm hoặc nhiều máy cũng gộp được, app xếp chúng theo vị trí sao.</p>
+<p>Chụp nhiều ô trời cạnh nhau thì chọn Pano / Mosaic. App stack từng ô rồi nối thành một ảnh lớn.</p>
+<div class="act"><a class="btn" href="/#cai-dat">Tải Astro Studio</a></div>
+<p class="note">Miễn phí cho Windows và macOS, đang là bản thử nghiệm. Ảnh xử lý ngay trên máy bạn.</p>
+</article>
+<aside class="doc more"><h2>Bài khác</h2><ul><li><a href="/huong-dan/stack-anh-milky-way/">Stack ảnh Milky Way</a></li><li><a href="/huong-dan/ghep-star-trail/">Ghép star trail</a></li><li><a href="/huong-dan/timelapse-bau-troi-dem/">Timelapse bầu trời đêm</a></li><li><a href="/huong-dan/panorama-milky-way/">Panorama Milky Way</a></li><li><a href="/huong-dan/dwarf-3-seestar/">Ảnh Dwarf 3, Seestar</a></li><li><a href="/huong-dan/chup-dai-ngan-ha-bang-dien-thoai/">Chụp Ngân Hà bằng điện thoại</a></li><li><a href="/huong-dan/sequator-mac/">Sequator cho Mac</a></li></ul></aside>
+</main>
+
+<footer class="band"><div>
+  <span>Astro Studio là một phần của SkyRadar.</span>
+  <span><a href="https://skyradar.vn">Dự báo săn ảnh SkyRadar</a><a href="https://skyradar.vn/support">Hỗ trợ</a></span>
+</div></footer>
+</body>
+</html>

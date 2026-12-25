@@ -14,7 +14,7 @@ custom_domain = true
 directory = "./public"
 not_found_handling = "404-page"
 binding = "ASSETS"
-run_worker_first = ["/", "/tai/*", "/video/*"]
+run_worker_first = ["/", "/en/*", "/huong-dan/*", "/tai/*", "/video/*"]
 
 # Bộ cài: wrangler r2 object put "astro-studio-releases/<tên file>" --remote --file <đường dẫn>
 [[r2_buckets]]
