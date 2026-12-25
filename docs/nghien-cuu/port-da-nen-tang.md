@@ -69,6 +69,8 @@ Cập nhật 2026-12-26: Mac chip Apple, Mac chip Intel và Linux x86_64 đã l�
 3. macOS chip Apple: cần một máy Mac để xem giao diện thật; có người dùng rồi hãy trả phí ký.
 4. Điện thoại: không port. Nếu cần thì làm app kèm nhỏ (xem kết quả, theo dõi tiến độ), là dự án riêng.
 
+Chủ dự án chốt 2026-12-26: iPad trước, iPhone sau, app viết mới ở dự án riêng, không dùng mã GPL của người khác. Không làm Android.
+
 ## Nguồn
 
 - <https://numba.readthedocs.io/en/stable/reference/support_tiers.html>
