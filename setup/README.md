@@ -31,7 +31,7 @@ Máy chủ dự án là Windows nên bản Mac dựng trên máy Mac của GitHu
 gh run download --name mac-dmg --dir dist/mac
 ```
 
-`setup/mac/native.sh` dựng LibRaw và FFmpeg, `setup/build_mac.py` ghép app và đóng `.dmg`, `gate/portable.py` và `gate/mac_window.py` kiểm. M31 và Orion không kiểm được ở đó vì `gate/data/` không lên git.
+`setup/native.sh` dựng LibRaw và FFmpeg, `setup/build_mac.py` ghép app và đóng `.dmg`, `gate/portable.py` và `gate/mac_window.py` kiểm. M31 và Orion không kiểm được ở đó vì `gate/data/` không lên git.
 
 Ký và công chứng: tự bật khi repo có đủ năm Secrets (Settings, Secrets and variables, Actions). Đã có từ 2026-12-26; chứng chỉ hết hạn 2028-01-25. Bản gốc của khoá nằm ở `~/.astro-studio/mac` trên máy chủ dự án, không bao giờ vào repo. Chủ dự án tự chạy `dua-len-github.cmd` ở đó để đưa lên:
 

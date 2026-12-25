@@ -66,12 +66,18 @@ def make_key(private=PRIVATE, module=REPO / 'astrostudio' / 'updates.py'):
     print(f'private key: {private}\n  copy it somewhere safe, and never into the repo\npublic key:  written to {module.name}; build again')
 
 
-def manifest(setup, version, notes, private, date=None, mac=None):
-    """mac: the version whose .dmg is on the site; copies on a Mac are told of that one only"""
+def manifest(setup, version, notes, private, date=None, mac=None, linux=None):
+    """mac, linux: the versions whose files are on the site; copies on those systems are told of these only"""
     sha = downloads.file_sha256(setup)
     payload = json.dumps({'version': version, 'date': date or time.strftime('%Y-%m-%d'), 'url': f'{HOST}/tai/{setup.name}',
-                          'size': setup.stat().st_size, 'sha256': sha, 'notes': notes, **({'mac': mac} if mac else {})}, ensure_ascii=False)
+                          'size': setup.stat().st_size, 'sha256': sha, 'notes': notes, **{k: v for k, v in (('mac', mac), ('linux', linux)) if v}}, ensure_ascii=False)
     return json.dumps({'payload': payload, 'sig': sign(payload, private)}, ensure_ascii=False, indent=1) + '\n'
+
+
+def on_page(html, end):
+    """the version of the file for another system that the page offers, None when it has none"""
+    m = re.search(rf'/tai/SkyRadar-Astro-Studio-([\d.]+)-{re.escape(end)}"', html)
+    return m and m[1]
 
 
 def page(html, rel):
@@ -117,10 +123,11 @@ def prepare():
     out = SITE / 'public' / 'update.json'
     if out.is_file() and updates.number(updates.read(out.read_text(encoding='utf-8')).version) > updates.number(__version__):
         sys.exit('the site already has a newer version')
-    text = manifest(built(), __version__, notes, PRIVATE)
-    rel = updates.read(text)                         # as the app will
     index = SITE / 'public' / 'index.html'
-    html = page(index.read_text(encoding='utf-8'), rel)
+    html = index.read_text(encoding='utf-8')
+    text = manifest(built(), __version__, notes, PRIVATE, mac=on_page(html, 'mac-arm64.dmg'), linux=on_page(html, 'linux-x86_64.AppImage'))
+    rel = updates.read(text)                         # as the app will
+    html = page(html, rel)
     out.write_text(text, encoding='utf-8', newline='\n')
     index.write_text(html, encoding='utf-8', newline='\n')
     print(f'{rel.version}: {rel.item.size / 1e6:.0f} MB, SHA-256 {rel.item.sha256}\nlook at site/public/index.html, then: setup/release.py publish')

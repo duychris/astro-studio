@@ -901,6 +901,8 @@ WINDOW = {
     'Đã cập nhật lên bản {v}': 'Updated to version {v}',
     'Tiến độ tải bản mới': 'Update download progress',
     'Ẩn tới lần mở app sau. Vẫn tìm lại được trong menu Trợ giúp.': 'Hide until the app is opened again. The Help menu still finds it.',
+    'Tải tệp mới ở trang của app rồi dùng thay tệp cũ.':
+        'Download the new file from the app\'s page and use it instead of the old one.',
     'Tải bản mới ở trang của app rồi chép đè vào thư mục Ứng dụng.':
         'Get the new version from the app\'s page and put it in the Applications folder in place of this one.',
     'App này chạy từ thư mục chép hoặc mã nguồn nên không tự cài được. Tải bộ cài ở trang của app.':

@@ -1,4 +1,4 @@
-# The Mac app, built and checked on GitHub's Mac (Apple chip), because the owner works on Windows. Nothing is published:
+# The Mac app, one for Macs with an Apple chip and one for Intel, built and checked on GitHub's Macs, because the owner works on Windows. Nothing is published:
 # the .dmg waits under "Artifacts" of the run for 14 days.
 name: Mac
 on:
@@ -12,7 +12,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ matrix.chip == 'intel' && 'macos-15-intel' || 'macos-15' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        chip: [arm64, intel]
     timeout-minutes: 180                      # Apple's check is minutes as a rule, hours for an account's first ones
     steps:
       - uses: actions/checkout@v7
@@ -20,14 +24,14 @@ jobs:
         id: native
         with:
           path: native
-          key: native-${{ hashFiles('setup/mac/native.sh') }}
+          key: native-${{ matrix.chip }}-${{ hashFiles('setup/native.sh') }}
       - name: LibRaw and FFmpeg
-        run: bash setup/mac/native.sh native
+        run: bash setup/native.sh native
       - uses: actions/cache/save@v6               # at once: a later step that fails would throw them away
         if: steps.native.outputs.cache-hit != 'true'
         with:
           path: native
-          key: native-${{ hashFiles('setup/mac/native.sh') }}
+          key: native-${{ matrix.chip }}-${{ hashFiles('setup/native.sh') }}
       - name: App and .dmg
         env:                                  # without these secrets the app is built unsigned (setup/README.md)
           CERT: ${{ secrets.MAC_CERT_P12 }}
@@ -60,23 +64,25 @@ jobs:
         run: security delete-keychain "$RUNNER_TEMP/sign.keychain-db" 2>/dev/null || true; rm -f "$RUNNER_TEMP/notary.p8"
       - uses: actions/upload-artifact@v7
         with:
-          name: mac-dmg
+          name: mac-${{ matrix.chip }}
           path: dist/*.dmg
           retention-days: 14
           compression-level: 0
   check:
     needs: build
-    runs-on: macos-15
-    timeout-minutes: 45
+    if: ${{ !cancelled() }}                    # one chip may be fine when the other is not
+    runs-on: ${{ matrix.chip == 'intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
+        chip: [arm64, intel]
         part: [window, engine]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: mac-dmg
+          name: mac-${{ matrix.chip }}
       - name: Install as a user would
         run: |
           hdiutil attach -nobrowse -mountpoint /tmp/dmg *.dmg
@@ -104,5 +110,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always() && matrix.part == 'window'
         with:
-          name: pictures
+          name: pictures-${{ matrix.chip }}
           path: pictures

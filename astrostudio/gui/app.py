@@ -1165,6 +1165,8 @@ def main(argv=None, run=False):
     if sys.platform == 'win32':         # its own taskbar button and icon instead of Python's
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('SkyRadar.AstroStudio')
+    elif not MAC:                       # Linux finds the icon and the name of the window by this
+        app.setDesktopFileName('vn.skyradar.astrostudio')
     theme.apply(app)
     w = MainWindow()
     catch_errors(w)
@@ -1194,6 +1196,8 @@ def main(argv=None, run=False):
         again = [str(w.proj.root)] if w.proj else []
         if MAC and updates.BUNDLE:                    # <name>.app/Contents/Resources: a bare Python would show itself in the Dock
             QProcess.startDetached('/usr/bin/open', ['-n', str(updates.BUNDLE.parent.parent), '--args', *again])
+        elif os.environ.get('APPIMAGE'):              # one file, unpacked only while it runs: this process takes that away with it
+            QProcess.startDetached(os.environ['APPIMAGE'], again)
         else:
             QProcess.startDetached(sys.executable, ['-s', '-m', 'astrostudio', 'gui', *again], str(PKG_ROOT))
     return code

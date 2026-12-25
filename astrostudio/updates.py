@@ -1,7 +1,7 @@
 """Newer versions of the app: ask the site, check the signature, start the setup file. Nothing about the user is sent.
 
   studio.skyradar.vn/update.json   {"payload": "<JSON text>", "sig": "<hex>"}, written by setup/release.py
-  payload                          version, date, url, size, sha256, notes {vi: [...], en: [...]}; mac: the version for the Mac, if any
+  payload                          version, date, url, size, sha256, notes {vi: [...], en: [...]}; mac, linux: the versions there, if any
 
 The app runs a program it fetched, so the file must come from the owner and not merely from the site: the payload is
 signed (RSA, PKCS#1 v1.5, SHA-256) with a key that stays on the owner's computer, and the payload names the SHA-256 of the
@@ -69,8 +69,8 @@ def read(raw):
         if not isinstance(payload, str) or not signed(payload, sig):
             raise UpdateError('Thông tin bản mới không đúng chữ ký của tác giả nên app bỏ qua.')
         d = json.loads(payload)
-        if sys.platform == 'darwin':                 # made separately, so it may come later or not at all
-            d['version'] = d.get('mac') or '0.0'
+        if sys.platform != 'win32':                  # made separately, so it may come later or not at all
+            d['version'] = d.get('mac' if sys.platform == 'darwin' else 'linux') or '0.0'
         number(d['version'])
         name = d['url'].rsplit('/', 1)[-1]
         if not re.fullmatch(r'[\w.-]+\.exe', name) or not re.fullmatch(r'[0-9a-f]{64}', d['sha256']):
