@@ -36,7 +36,14 @@ DEFAULTS = {
     'trail_mode': 'none', 'trail_len': 20, 'trail_ev': 0.0, 'trail_fade': 0.0,
     # Ken Burns pan & zoom
     'kb_zoom': 0.0, 'kb_pan_x': 0.0, 'kb_pan_y': 0.0, 'kb_ease': 0.5,
+    # the picture follows the core of the Milky Way (skytrack.py); track_zoom: how much closer, the room it has to move in
+    'track_core': 0, 'track_zoom': 0.25,
+    # leave out the frames where fog closed in on the camera and was gone again
+    'drop_fog': 0,
 }
+CORE_AT = 0.38                            # where the core stands in the picture, from the top: the land keeps its place below
+FOG_EV, FOG_WINDOW = 0.5, 40              # how far the sky jumps in brightness, against the frames on both sides
+TRACK_SOFT = 10.0                         # frames over which it comes to rest at the edge of the photo
 
 
 # ---------------------------------------------------------------- EXIF helpers
@@ -171,6 +178,52 @@ def _robust_smooth(y, sigma):
     return line + s
 
 
+def fogged(frames_meta):
+    """The frames where fog closed over the sky and was gone again: lit by the lamps below it (or, without any, dark) the sky
+    jumps against both the frames before and those after. Clouds coming and going below, fog that only reaches into the
+    picture, dawn, and fog that stays for long are left alone. So is what changed with the exposure. -> [frame]"""
+    n = len(frames_meta)
+    ev = [m.get('ev') for m in frames_meta]
+    L = np.array([np.log2(max(float(m.get('lum_sky') or m.get('lum_all') or 1e-6), 1e-6)) for m in frames_meta], np.float64)
+    if all(e is not None for e in ev):
+        L -= np.asarray(ev, np.float64)
+    out = []
+
+    def usual(w):                                             # lower than the middle: up to a good half of it may be fog
+        k = int(0.4 * (len(w) - 1))
+        return np.partition(w, k)[k]
+    for up in (1.0, -1.0):
+        x = L * up
+        ref = np.full(n, np.inf)
+        for i in range(3, n - 3):                             # at the very ends there is nothing to compare with
+            ref[i] = max(usual(x[max(0, i - FOG_WINDOW):i]), usual(x[i + 1:i + 1 + FOG_WINDOW]))
+        hit = x - ref > FOG_EV
+        i = 0
+        while i < n:
+            if not hit[i]:
+                i += 1
+                continue
+            j = i
+            while j + 1 < n and hit[j + 1]:
+                j += 1
+            if x[i - 1] - ref[i] < FOG_EV and x[j + 1] - ref[j] < FOG_EV:      # else a part of something longer
+                out += range(i, j + 1)
+            i = j + 1
+    return sorted(out)
+
+
+def kept(frames_meta, params):
+    """the frames that go into the video"""
+    gone = set(fogged(frames_meta)) if (params or {}).get('drop_fog') else ()
+    return [i for i in range(len(frames_meta)) if i not in gone]
+
+
+def along(n, keep, ts=None):
+    """How far along the video (0..1) each of n frames is; ts: the same for the kept ones, evenly spread if not given"""
+    ts = np.linspace(0.0, 1.0, len(keep)) if ts is None else ts
+    return np.interp(np.arange(n), keep, ts)
+
+
 def has_hg_steps(frames_meta):
     """True when consecutive frames change exposure/ISO/aperture by more than ~0.12 EV."""
     for a, b in zip(frames_meta, frames_meta[1:]):
@@ -200,7 +253,10 @@ def compute_deflicker(frames_meta, params):
         return {'ev': [], 'wb': [], 'raw_curve': [], 'final_curve': [], 'has_hg': False, 'steps': []}
     p = {**DEFAULTS, **{k: v for k, v in (params or {}).items() if v is not None}}
     lum = np.array([max(float(m.get('lum_sky') or m.get('lum_all') or 1e-6), 1e-6) for m in frames_meta], np.float64)
-    L = np.log2(lum)
+    L = raw = np.log2(lum)
+    keep = kept(frames_meta, p)
+    if len(keep) < n:                                         # frames left out must not pull at the ones beside them
+        L = np.interp(np.arange(n), keep, L[keep])
     diffs = np.diff(L) if n > 1 else np.zeros(0, np.float64)
     steps = [i for i in range(1, n) if _is_hg_step(frames_meta[i - 1], frames_meta[i])]
     step_set = set(steps)
@@ -243,6 +299,8 @@ def compute_deflicker(frames_meta, params):
         rgb = np.maximum(rgb, 1e-6)
         lr = np.log(rgb[:, 0] / rgb[:, 1])
         lb = np.log(rgb[:, 2] / rgb[:, 1])
+        if len(keep) < n:
+            lr, lb = (np.interp(np.arange(n), keep, c[keep]) for c in (lr, lb))
         sr = _robust_smooth(lr, sigma)
         sb = _robust_smooth(lb, sigma)
         gr = np.exp(wb_strength * np.clip(sr - lr, -0.5, 0.5))
@@ -254,7 +312,7 @@ def compute_deflicker(frames_meta, params):
     return {
         'ev': [round(float(x), 5) for x in total_ev],
         'wb': [[round(float(c), 5) for c in row] for row in wb_gains],
-        'raw_curve': [round(float(x), 5) for x in L],
+        'raw_curve': [round(float(x), 5) for x in raw],
         'final_curve': [round(float(x), 5) for x in final_curve],
         'has_hg': bool(steps),
         'steps': steps,
@@ -436,7 +494,12 @@ def ken_burns_warp(img, t, dst_w, dst_h, params=None, base_crop=None):
     """Sub-pixel affine warp from source image to (dst_w, dst_h) with anti-moiré pre-filter for stars."""
     src_h, src_w = img.shape[:2]
     dst_w, dst_h = max(2, int(dst_w)), max(2, int(dst_h))
-    x, y, cw, ch = ken_burns_box(src_w, src_h, dst_w / dst_h, t, params, base_crop)
+    return warp_box(img, ken_burns_box(src_w, src_h, dst_w / dst_h, t, params, base_crop), dst_w, dst_h)
+
+
+def warp_box(img, box, dst_w, dst_h):
+    """The part box = (x, y, w, h) of the picture, in its pixels, at dst_w x dst_h"""
+    x, y, cw, ch = (float(v) for v in box)
     scale = cw / dst_w
     src = img
     if scale > 1.8:
@@ -448,6 +511,69 @@ def ken_burns_warp(img, t, dst_w, dst_h, params=None, base_crop=None):
     interp = cv2.INTER_CUBIC if scale < 1.05 else cv2.INTER_LINEAR
     out = cv2.warpAffine(src, M, (dst_w, dst_h), flags=interp, borderMode=cv2.BORDER_REPLICATE)
     return out
+
+
+def track_boxes(core, src_w, src_h, dst_aspect, params=None, base_crop=None, ts=None, match=1.0):
+    """The part of the photo shown in every frame when the picture follows the core: n x (x, y, w, h).
+    core: skytrack.core_path(). ts: how far along the video each frame is (0..1). match: closer by this much, so that two
+    nights with different lenses show the core at one size."""
+    p = {**DEFAULTS, **{k: v for k, v in (params or {}).items() if v is not None}}
+    l, t, r, b = [float(x) for x in base_crop] if base_crop else (0.0,) * 4
+    x0, y0, x1, y1 = l * src_w, t * src_h, (1.0 - r) * src_w, (1.0 - b) * src_h
+    _, _, bw, bh = _base_box(src_w, src_h, dst_aspect, base_crop)
+    n = len(core['x'])
+    ts = np.linspace(0.0, 1.0, n) if ts is None else np.clip(np.asarray(ts, float), 0.0, 1.0)
+    ease, zoom = float(np.clip(p['kb_ease'], 0.0, 1.0)), float(p['kb_zoom'])
+    te = ts * (1.0 - ease) + ts * ts * (3.0 - 2.0 * ts) * ease
+    z = (1.0 + zoom * te) if zoom >= 0 else (1.0 - zoom * (1.0 - te))
+    z = np.maximum(z * (1.0 + max(float(p['track_zoom']), 0.0)) * max(float(match), 1.0), 1.0)
+    cw, ch = bw / z, bh / z
+    want = np.asarray(core['x'], float) * src_w, np.asarray(core['y'], float) * src_h + ch * (0.5 - CORE_AT)
+    out = []
+    edges = [0, *(c for c in core.get('cuts') or [] if 0 < c < n), n]
+    for c, size, lo, hi in ((want[0], cw, x0, x1), (want[1], ch, y0, y1)):
+        lo, hi = lo + size / 2.0, np.maximum(hi - size / 2.0, lo + size / 2.0)
+        c = np.clip(c, lo, hi)
+        soft = np.empty_like(c)
+        for a, e in zip(edges, edges[1:]):                    # a camera that was moved: each part on its own
+            k = min(int(TRACK_SOFT * 4), e - a - 1)
+            q = c[a:e]
+            if k > 0:                                         # carried on past both ends, so that they do not slow down
+                q = np.r_[2 * q[0] - q[k:0:-1], q, 2 * q[-1] - q[-2:-k - 2:-1]]
+                q = gaussian_filter1d(q, TRACK_SOFT, mode='nearest')[k:k + e - a]
+            soft[a:e] = q
+        out.append(np.clip(soft, lo, hi) - size / 2.0)
+    return np.stack([out[0], out[1], cw, ch], 1)
+
+
+def meet(a, b, join, ease=48):
+    """Two nights that both follow the core: around the dissolve it stands at one place in the picture, as far as both photos
+    reach. a, b: (boxes, core, photo width, photo height, crop); the boxes are changed in place."""
+    j = max(int(join), 1)
+
+    def inside(night, i, axis):
+        """where the core stands in the shown part, and between which places the photo lets it stand"""
+        box, core, w, h, crop = night
+        c = (core['x'][i] * w, core['y'][i] * h)[axis]
+        lo, hi = ((crop[0] * w, (1 - crop[2]) * w), (crop[1] * h, (1 - crop[3]) * h))[axis] if crop else (0.0, (w, h)[axis])
+        size = box[i, 2 + axis]
+        return (c - box[i, axis]) / size, (c - (hi - size)) / size, (c - lo) / size
+    na, nb = len(a[0]), len(b[0])
+    for axis in (0, 1):
+        (pa, la, ha), (pb, lb, hb) = inside(a, na - j + j // 2, axis), inside(b, j // 2, axis)
+        lo, hi, want = max(la, lb), min(ha, hb), (0.5, CORE_AT)[axis]
+        p = float(np.clip(want, lo, hi)) if lo <= hi else (lo + hi) / 2.0
+        for night, n, at in ((a, na, na - j), (b, nb, j - 1)):
+            box, core, w, h, crop = night
+            i = np.arange(n)
+            u = np.clip(1.0 - (np.maximum(at - i, 0) if night is a else np.maximum(i - at, 0)) / float(ease), 0.0, 1.0)
+            u = u * u * (3.0 - 2.0 * u)
+            c = np.asarray(core['xy'[axis]], float) * (w, h)[axis]
+            size = box[:, 2 + axis]
+            now = (c - box[:, axis]) / size
+            lo_px = (crop[axis] if crop else 0.0) * (w, h)[axis]
+            hi_px = (1.0 - (crop[2 + axis] if crop else 0.0)) * (w, h)[axis]
+            box[:, axis] = np.clip(c - (now + (p - now) * u) * size, lo_px, np.maximum(hi_px - size, lo_px))
 
 
 def has_motion(params):

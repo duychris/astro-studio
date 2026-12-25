@@ -8,6 +8,7 @@ from PyQt6.QtGui import QColor, QConicalGradient, QFont, QImage, QLinearGradient
 from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
                              QSlider, QVBoxLayout, QWidget)
 
+from . import screen
 from .i18n import LANG, tr
 from .theme import C, font
 
@@ -109,6 +110,8 @@ class ImageViewer(QWidget):
         self.detail = None        # (QImage, QRectF as fractions): a sharper piece laid over the picture
         self.busy = ''            # said in the corner of the picture
         self._press = self._was = None
+        self._screen = self._to_screen = None       # the screen the window is on, and sRGB -> its colours
+        self._shown = {}          # pictures translated for it, by cacheKey: only for painting
         self.brand = None         # (QPixmap, name, slogan): start screen, until a project is open
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -124,6 +127,8 @@ class ImageViewer(QWidget):
         self.detail = None
         self.after = after
         self.before = before
+        if after is None:
+            self._shown = {}
         self._clip_img = self._blotch_img = None
         self.show_split = before is not None and self.show_split
         if not keep_view:
@@ -190,7 +195,31 @@ class ImageViewer(QWidget):
         w, h = img.width() * s, img.height() * s
         return QRectF((W - w) / 2 + self.offset.x(), (H - h) / 2 + self.offset.y(), w, h), s
 
+    def changeEvent(self, e):
+        if e.type() == QEvent.Type.ActivationChange:         # another profile may have been chosen in Windows meanwhile
+            self._screen = None
+        super().changeEvent(e)
+
+    def _look_up_screen(self):
+        if self._screen is not self.screen():
+            self._screen = self.screen()
+            t = screen.transform(screen.profile_of(self))
+            if t is not self._to_screen:
+                self._to_screen, self._shown = t, {}
+
+    def on_screen(self, img):
+        """the picture as this screen has to be given it, so that it looks as in Photos or Lightroom"""
+        if self._to_screen is None:
+            return img
+        k = img.cacheKey()
+        out = self._shown.pop(k, None)
+        self._shown[k] = out if out is not None else screen.translated(img, self._to_screen)       # last used goes last
+        while len(self._shown) > 3:                          # after, before and the detail
+            del self._shown[next(iter(self._shown))]
+        return self._shown[k]
+
     def paintEvent(self, _):
+        self._look_up_screen()
         p = QPainter(self)
         p.fillRect(self.rect(), QColor(C['bg.viewer']))
         if self.after is None and self.brand:
@@ -218,16 +247,16 @@ class ImageViewer(QWidget):
             src = self._blotch_img
         else:
             src = self.after
-        p.drawImage(r, src)
+        p.drawImage(r, self.on_screen(src))
         if self.detail and src is self.after:
             img, q = self.detail
-            p.drawImage(QRectF(r.x() + q.x() * r.width(), r.y() + q.y() * r.height(), q.width() * r.width(), q.height() * r.height()), img)
+            p.drawImage(QRectF(r.x() + q.x() * r.width(), r.y() + q.y() * r.height(), q.width() * r.width(), q.height() * r.height()), self.on_screen(img))
         if self.show_split and not self._hold_before and self.before is not None:
             x = self.width() * self.split
             clip = QRectF(0, 0, x, self.height())
             p.save()
             p.setClipRect(clip)
-            p.drawImage(r, self.before)
+            p.drawImage(r, self.on_screen(self.before))
             p.restore()
             p.setPen(QPen(QColor(C['label']), 1))
             p.drawLine(QPointF(x, 0), QPointF(x, self.height()))

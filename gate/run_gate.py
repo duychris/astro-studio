@@ -724,7 +724,7 @@ def as_shot(tmp):
         return 255 * float(np.percentile(np.abs(mwlayers.srgb(a) - mwlayers.srgb(b))[part], 99))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     p = {s['stage']: s['params'] for s in pl}
-    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'flatten': True, 'balance': ['a.NEF']}
+    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'see_through': True, 'flatten': True, 'balance': ['a.NEF']}
           and p['stack_camera'].get('guess_land') is False and p['mw_layers'] == {}, p['mw_split'])
     check('as shot: corners, noise and sharpness are looked after without being asked', p['mw_split'].get('flatten') and not p['denoise'].get('off') and not p['sharpen'].get('off'))
     every, solve, SM.solve_frame = np.ones((h, w), bool), SM.solve_frame, lambda *_: None
@@ -1461,7 +1461,7 @@ def chain(tmp, name, ref, limit):
 
 if __name__ == '__main__':
     rules()
-    for m in ('engine_synthetic', 'robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'autotune_synthetic', 'curves_synthetic'):
+    for m in ('engine_synthetic', 'robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'timelapse_nights', 'autotune_synthetic', 'curves_synthetic', 'seethrough_synthetic'):
         __import__(m).run(check)
     flatten()
     milkyway_scene()

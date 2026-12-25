@@ -258,9 +258,10 @@ def _feather(band, S, up, u):
     return np.clip(b, 0, 1).astype(np.float32)
 
 
-def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work=WORK, own=False):
+def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work=WORK, own=False, through=False):
     """Linear picture, the same without stars, sky mask, plate solution or None -> the maps no slider changes.
-    own: the mask is what the user painted, taken as it is; no trees or skyline are looked for."""
+    own: the mask is what the user painted, taken as it is; no trees or skyline are looked for.
+    through: the mask is measured point by point (seethrough.py): branches are in it, nothing is drawn onto edges any more"""
     fh, fw = mask.shape
     W = min(work, fw)
     H = int(round(W * fh / fw))
@@ -273,10 +274,16 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     m = m * (1 - tree)
     if (m > .99).sum() < 2000:
         raise RuntimeError('không thấy phần trời nào đủ rộng trong ảnh')
+    shown, stars = sl, np.maximum(a - sl, 0)
     raw = np.maximum(sl.mean(2), 1e-6).astype(np.float32)
     s0 = float(np.median(raw[m > .99]))
     if own and m.min() > .99:
         S = np.ones_like(m)                                                       # no land kept: all of it is sky
+    elif through:
+        S = m.astype(np.float32)
+        # the sky is measured as it is behind the branches, not dimmed by them, or a slider would treat it differently beside each one
+        sl = np.where(S[..., None] < 1, sl / np.maximum(S, .2)[..., None], sl).astype(np.float32)
+        raw = np.maximum(sl.mean(2), 1e-6).astype(np.float32)
     else:
         S = _snug(m, np.log(np.maximum(_g(raw, u) / s0, .02)), max(3, int(36 * u)))
         S = _share(raw, line, S, tree, u)
@@ -291,8 +298,11 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
         wide = _gm(raw, S, 45 * u) / np.maximum(_gm(raw, S, 260 * u), 1e-6)        # against the glow it stands in
         near = _sm(wide, *np.percentile(wide[sky], [55, 85]))
     # town light over the horizon is not the band
-    up = cv2.distanceTransform((S > .5).astype(np.uint8), cv2.DIST_L2, 5)
-    if (S < .5).any():
+    ground = S < .5
+    if through:                                  # a tree before the band is no horizon: the band goes on behind it
+        ground = cv2.morphologyEx(ground.astype(np.uint8), cv2.MORPH_OPEN, np.ones((max(3, int(40 * u)),) * 2, np.uint8)) > 0
+    up = cv2.distanceTransform((~ground).astype(np.uint8), cv2.DIST_L2, 5)
+    if ground.any():
         near = near * _sm(up / H, .01, .12 if sol is not None else .25)
     near = (near * S).astype(np.float32)
     pure = S * _sm(S, .9, .99) + 1e-3 * S                                         # no land mixed in: it would pull the sky's level down
@@ -301,7 +311,7 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
         s0 = min(s0, float(np.median(raw[(away > .9) & sky])))
     around = np.maximum(_gm(raw, away, 170 * u), .2 * s0)                         # the sky the band lies on
     D = np.maximum(_gm(raw, S, 2.5 * u), .05 * s0)
-    model = sky_surface(sl, S, near, np.maximum(a - sl, 0).mean(2)) if own else None                             # older projects keep the mask they were edited with
+    model = sky_surface(sl, S, near, stars.mean(2)) if own else None                             # older projects keep the mask they were edited with
     if model is not None:                        # a glow over half the frame is neither the band nor the sky around it: see _band
         around = np.maximum(model[0].mean(2), .2 * s0)
         r = _gm(raw, S, 8 * u) / around
@@ -321,23 +331,23 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     fill = pick[np.random.default_rng(2).integers(0, len(pick), (H, W))]
     k = S[..., None]
     x = (sl * k + fill * (1 - k)).astype(np.float32)
-    ref = components.reference(x + np.maximum(a - sl, 0) * k, x, lambda *_: None)
+    ref = components.reference(x + stars * k, x, lambda *_: None)
     ha, _ = components.split(x, ref, local=True, scale=u)
-    ha = _g(ha, 1.2 * u) * cv2.erode((S > .99).astype(np.float32), np.ones((max(3, int(40 * u)),) * 2, np.uint8))
+    ha = _g(ha, 1.2 * u) * cv2.erode((~ground if through else S > .99).astype(np.float32), np.ones((max(3, int(40 * u)),) * 2, np.uint8)) * (S if through else 1)
     # a cloud of hydrogen adds light; the rim of a dark cloud only changes colour
     ha = ha * _sm(_gm(raw, S, 4 * u) / np.maximum(_gm(raw, S, 45 * u), .2 * s0), 1.02, 1.10)
     # hydrogen shines in blue-green too, so its light is pink; starlight reddened by dust lacks blue most of all
     dr, dg, db = (_gm(sl[..., i], S, 4 * u) - _gm(sl[..., i], S, 45 * u) for i in range(3))
     ha = ha * _sm((db - dg) / np.maximum(dr - dg, .005 * s0), -.42, -.15)
     ha = ha * (1 - _sm(_gm(raw, S, 12 * u) / s0, 3, 6))                          # no: cloud lit by a town
-    if (S < .5).any():
+    if ground.any():
         ha = ha * _sm(up / H, .02, .10)
     ha = np.maximum(ha - .01 * s0, 0).astype(np.float32)
     found = float((ha > .06 * s0).sum()) / max(int(sky.sum()), 1)
     log(f'   mức trời {s0:.4f}; {"dải Ngân Hà theo định vị sao" if sol is not None else "dải Ngân Hà theo độ sáng"}; '
         f'khí hydro (Ha) phủ {100 * found:.3f} % bầu trời')
     lum = np.maximum(a.mean(2), 0).astype(np.float32)
-    return {'W': W, 'H': H, 'u': u, 'a': a, 'sl': sl, 'S': S, 's0': s0, 'model': model, 'near': near, 'band': band, 'where': where, 'around': around, 'D': D,
+    return {'W': W, 'H': H, 'u': u, 'a': a, 'sl': shown, 'S': S, 'through': through, 's0': s0, 'model': model, 'near': near, 'band': band, 'where': where, 'around': around, 'D': D,
             'layers': _layers(D, around, S, u) if own else (),
             'alone': alone, 'ha': ha, 'has_ha': found > 1e-5, 'C': _chroma(sl, raw, 5 * u), 'Ca': _chroma(a, lum, 3 * u),
             'Lg': np.maximum(_g(lum, 2 * u), .02 * s0),
@@ -407,13 +417,16 @@ def _maps(c, p):
         G = mul(G, np.clip(c['D'] / c['around'], .3, 12) ** (e * c['near']))
     if p['mw_detail'] and not c['layers']:
         G = mul(G, np.clip(c['D'] / np.maximum(_gm(c['D'], S, 24 * u), .05 * s0), .4, 2.5) ** (1.6 * p['mw_detail'] * c['near']))
-    bg = S * (1 - c['band'])
+    # where the mask is measured point by point develop() shares the light out itself: the sky behind a branch gets the whole
+    # change. Weakened there once more, every edge kept a line of the old brightness
+    full = np.ones_like(S) if c.get('through') else S
+    bg = full * (1 - c['band'])
     if p['sky_ev']:
         # light of the sky taken off or put on, under the band too: no mask to see, and the band keeps its own light
         r, k = np.clip(c['D'] / c['around'], .3, 12), 2. ** p['sky_ev']
-        G = mul(G, np.maximum((r - 1 + k) / r, .6 * k) ** S)
+        G = mul(G, np.maximum((r - 1 + k) / r, .6 * k) ** full)
     if p['haze']:
-        G = mul(G, np.clip(c['alone'] / s0, 1, 50) ** (-p['haze'] * S))
+        G = mul(G, np.clip(c['alone'] / s0, 1, 50) ** (-p['haze'] * full))
     if G is not None:
         G = G[..., None]
     if p['cool']:
@@ -458,7 +471,7 @@ def _maps(c, p):
     kl = _saturation(p, 'ground_sat', c['Ca'], c['Lg'], _above(c['Lg'], S < .01, p['ground_guard']) if p['ground_guard'] else None)
     if kl is not None:
         addL = c['Ca'] * np.asarray(kl, np.float32)[..., None] if np.ndim(kl) else c['Ca'] * kl
-    return G, add, GL, addL, bg
+    return G, add, GL, addL, S * (1 - c['band'])
 
 
 def curve(x, s0, white=WHITE):
@@ -504,7 +517,16 @@ def develop(c, params, full=None, view='final'):
     G, add, GL, addL, bg = _maps(c, p)
     three = lambda x: x if x is None or x.ndim == 3 else x[..., None]  # noqa: E731
     G, add, GL, addL = (three(fit(x)) for x in (G, add, GL, addL))
-    S = fit(c['S'])[..., None]
+    S = (fit(c['S']) if full is None or len(full) < 3 else full[2])[..., None]          # branches are thinner than the working size shows
+    share = S
+    if c.get('through') and any(x is not None for x in (G, add, GL, addL)):
+        # half a point of dark branch, half of sky: nearly all of its light is the sky's. Shared out by area, a slider that lifts
+        # the shadows of the land lifted that light as well and drew a bright line around every branch and ridge
+        lum = _g(np.maximum(sl.mean(2), 0).astype(np.float32), .7 * u)
+        share = np.clip(S[..., 0] * fit(c['D']) / np.maximum(lum, 1e-3 * c['s0']), 0, 1)[..., None]
+        share = np.where(S > .995, S, np.where(S < .005, S, share)).astype(np.float32)
+        add = add if add is None else add * (S / np.maximum(share, 1e-3))              # these are light, not a share of it
+        addL = addL if addL is None else addL * ((1 - S) / np.maximum(1 - share, 1e-3))
     st = a - sl
     sky = sl
     if p['bg_smooth']:
@@ -526,7 +548,7 @@ def develop(c, params, full=None, view='final'):
     sky = sky + st
     land = a if addL is None else a + addL
     land = land if GL is None else land * GL
-    x = (sky * S + land * (1 - S)) * 2. ** p['exposure']
+    x = (sky * share + land * (1 - share)) * 2. ** p['exposure']
     draw = curve_colour if p.get('keep_colour') else curve
     y = srgb(x, p['unit']) if p.get('unit') else draw(x, c['s0'], c['white']).astype(np.float32)
     y = curves.apply(nightscape.grade(np.minimum(y, 1), p), p, S)
@@ -538,7 +560,9 @@ def develop(c, params, full=None, view='final'):
 
 
 def finish(rgb, starless, mask, sol, params, log=lambda *_: None, flat=False):
-    y = develop(prepare(rgb, starless, mask, sol, flat, log, own=bool(params.get('unit'))), params, (rgb, starless))
+    through = bool(params.get('see_through'))
+    y = develop(prepare(rgb, starless, mask, sol, flat, log, own=bool(params.get('unit')), through=through), params,
+                (rgb, starless, mask) if through else (rgb, starless))
     if params.get('unit'):                       # this file is for editing: no grain added to its shadows
         return y
     # a smooth sky shows steps in an 8-bit JPEG: half a level of noise hides them

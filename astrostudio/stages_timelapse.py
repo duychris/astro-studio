@@ -10,7 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import badframes, camera, colour, icc, milkyway, nightscape, pano, timelapse, trails, video
+from . import badframes, camera, colour, icc, milkyway, nightscape, pano, skytrack, timelapse, trails, video
 from .imageio import imread, load_fits_rgb, read_tiff_any, write_fits_rgb, write_jpg
 from .stages import _need, stage
 from .stages_camera import _files
@@ -439,7 +439,10 @@ def st_timelapse_finish(ctx, p, art):
     sched_path.write_text(json.dumps(sched, ensure_ascii=False), encoding='utf-8')
 
     n = len(info['frames'])
-    mid = n // 2
+    keep = timelapse.kept(info['frames'], p)
+    mid = keep[len(keep) // 2]
+    if p.get('drop_fog'):
+        ctx.log(f'   bỏ khung sương trùm: {n - len(keep)}/{n} khung')
     proxy_dir = meta_path.parent / 'proxies'
     sky = nightscape.load_mask(mask_path)
     sky_p = _resize_to_width(sky, info['proxy_width'])
@@ -449,6 +452,8 @@ def st_timelapse_finish(ctx, p, art):
         st = timelapse.TrailState(mode, p.get('trail_len', 20), p.get('trail_fade', 0.0), info.get('own'))
         start = max(0, mid - int(p.get('trail_len', 20))) if mode == 'comet' else 0
         for i in range(start, mid):
+            if i not in keep:
+                continue
             lin_i = timelapse.read_proxy(proxy_dir / info['frames'][i]['proxy'])
             lin_i = lin_i * np.float32(2.0 ** df['ev'][i]) * np.asarray(df['wb'][i], np.float32)
             st.add(lin_i)
@@ -456,8 +461,15 @@ def st_timelapse_finish(ctx, p, art):
         st = None
     mid_lin = timelapse.read_proxy(proxy_dir / info['frames'][mid]['proxy'])
     y = timelapse.develop_frame(mid_lin, sky_p, info, fp, df_ev=df['ev'][mid], df_wb=df['wb'][mid], trail_state=st)
-    if timelapse.has_motion(p):
+    core = skytrack.core_path(meta_path, mask_path, info, ctx.log) if p.get('track_core') else None
+    if core and core['ok']:
+        ctx.log(f"   bám lõi Ngân Hà: định vị {core['solved']} khung theo sao, lõi nằm trong ảnh ở {core['inside']}/{n} khung")
+        h, w = y.shape[:2]
+        y = timelapse.warp_box(y, timelapse.track_boxes(core, w, h, w / h, p)[mid], w, h)
+    elif timelapse.has_motion(p):
         y = timelapse.ken_burns_warp(y, 0.5, y.shape[1], y.shape[0], p)
+    if core and not core['ok']:
+        ctx.log(f'   ! không bám được lõi Ngân Hà: {skytrack.say(core)}')
     write_jpg(ctx.work / 'preview.jpg', y, 90, 1280)
     return {'timelapse_schedule': str(sched_path)}
 
@@ -501,125 +513,221 @@ def _unique_mp4(ctx, outdir, name, owned, keep_frames=False):
     return base, outdir / f'{base}.mp4'
 
 
-def _work_size(w, h, out_w, out_h, params, base_crop=None):
+class _Night:
+    """One night of the film: its photos, how they were finished, and the part of them the video shows."""
+
+    def __init__(self, name, art, crop=None):
+        self.name = name
+        self.meta_path = Path(_need(art, 'timelapse_meta', 'timelapse_export'))
+        self.mask_path = Path(_need(art, 'sky_mask', 'timelapse_export'))
+        self.info = json.loads(self.meta_path.read_text(encoding='utf-8'))
+        sched = json.loads(Path(_need(art, 'timelapse_schedule', 'timelapse_export')).read_text(encoding='utf-8'))
+        self.params = sched.get('params') or {}
+        self.df = sched.get('deflicker') or timelapse.compute_deflicker(self.info['frames'], self.params)
+        self.keep = timelapse.kept(self.info['frames'], self.params)              # which photos go into the film
+        self.n, self.w, self.h, self.crop = len(self.keep), self.info['width'], self.info['height'], crop
+        self.motion, self.ts = {}, []            # the movement of the film, and how far along it each photo is
+        self.boxes = None                        # following the core: n x (x, y, w, h) in pixels of the photo
+
+
+def open_night(root):
+    """The timelapse project in this folder as a night to be joined. Says what is missing when it is not ready."""
+    from .project import Project
+    root = Path(root)
+    try:
+        q = Project(root)
+        i, e = q.index_of('timelapse_finish'), q.index_of('timelapse_export')
+    except (OSError, ValueError, KeyError):
+        raise RuntimeError(f'không mở được dự án timelapse để nối: {root}') from None
+    if not q.valid()[i]:
+        raise RuntimeError(f'dự án "{q.data["name"]}" chưa chạy xong bước Hoàn thiện: mở dự án đó, chạy xong rồi nối lại')
+    return _Night(q.data['name'], q.data['state'][q.stage_id(i)]['art'], q.data['pipeline'][e].get('params', {}).get('crop'))
+
+
+def night_stamp(root):
+    """Changes when a joined project was finished again: the film has to be made anew then"""
+    from .project import Project
+    q = Project(root)
+    return q.keys()[q.index_of('timelapse_finish')] + json.dumps(q.data['pipeline'][q.index_of('timelapse_export')].get('params', {}).get('crop'))
+
+
+def join_length(counts, join):
+    """-> (frames two nights share in the dissolve, frames of the whole film)"""
+    j = 0 if len(counts) < 2 else int(np.clip(int(join or 0), 0, min(counts) // 3))
+    return j, sum(counts) - j * (len(counts) - 1)
+
+
+def _frame_the_film(ctx, nights, join, total, aspect, params):
+    """Which part of the photo every frame shows. The movement belongs to the film: the values of this project, over all of it"""
+    cores = [None] * len(nights)
+    if params.get('track_core'):
+        for k, g in enumerate(nights):
+            c = skytrack.core_path(g.meta_path, g.mask_path, g.info, ctx.log)
+            who = f' ({g.name})' if len(nights) > 1 else ''
+            if c['ok']:
+                cores[k] = c
+                ctx.log(f"   bám lõi Ngân Hà{who}: định vị {c['solved']} khung theo sao")
+            else:
+                ctx.log(f'   ! không bám được lõi Ngân Hà{who}: {skytrack.say(c)}')
+    # two lenses show the core at two sizes: the wider one comes closer, so that it does not jump in the dissolve
+    wide = [timelapse._base_box(g.w, g.h, aspect, g.crop)[2] / (c['f'] * g.w) if c else None for g, c in zip(nights, cores)]
+    least = min((x for x in wide if x), default=1.0)
+    start = 0
+    for g, c, a in zip(nights, cores, wide):
+        g.motion, g.ts = params, [(start + i) / max(total - 1, 1) for i in range(g.n)]
+        start += g.n - join
+        if c:
+            ts = timelapse.along(len(c['x']), g.keep, g.ts)
+            g.boxes = timelapse.track_boxes(c, g.w, g.h, aspect, params, g.crop, ts, a / least)[g.keep]
+    cores = [c and {'x': [c['x'][i] for i in g.keep], 'y': [c['y'][i] for i in g.keep]} for g, c in zip(nights, cores)]
+    for (g, c), (q, d) in zip(zip(nights, cores), zip(nights[1:], cores[1:])):
+        if c and d:
+            timelapse.meet((g.boxes, c, g.w, g.h, g.crop), (q.boxes, d, q.w, q.h, q.crop), join)
+
+
+def _work_size(w, h, out_w, out_h, params, base_crop=None, boxes=None):
     """The size frames are developed at: the pixels the video shows where it is closest, not all the camera took.
     As the preview does it, and a 1080p frame of a 16 MP camera takes 4 s instead of 19"""
-    near = min(timelapse.ken_burns_box(w, h, out_w / out_h, t, params, base_crop)[2] for t in np.linspace(0, 1, 11))
+    near = float(boxes[:, 2].min()) if boxes is not None else \
+        min(timelapse.ken_burns_box(w, h, out_w / out_h, t, params, base_crop)[2] for t in np.linspace(0, 1, 11))
     f = min(1.0, out_w / max(near, 1.0))
     return (w, h) if f > 0.95 else (int(np.ceil(w * f)), int(np.ceil(h * f)))
 
 
+def _iter_linear(ctx, g, size, use_proxy):
+    """The photos of a night one by one, linear, at this size"""
+    info, frames, (ww, wh) = g.info, [g.info['frames'][i] for i in g.keep], size
+    full_size = size == (g.w, g.h)
+    if use_proxy:
+        for fm in frames:
+            yield timelapse.read_proxy(g.meta_path.parent / 'proxies' / fm['proxy'])
+        return
+    if not info.get('is_raw'):
+        orient = info.get('calib', {}).get('orient')
+        for fm in frames:
+            a = _read_image_linear(fm['file'], orient)
+            yield a if full_size else cv2.resize(a, (ww, wh), interpolation=cv2.INTER_AREA)
+        return
+    cal = info['calib']
+    black = float(cal['black'])
+    wb = np.asarray(cal['wb'], np.float32)
+    full = float(cal['full'])
+    green = float(cal['green'])
+    m = np.asarray(cal['matrix'], np.float32) if cal.get('matrix') is not None else None
+    dark = load_fits_rgb(cal['dark']) * 65535.0 if cal.get('dark') and Path(cal['dark']).is_file() else None
+    flat = load_fits_rgb(cal['flat']) if cal.get('flat') and Path(cal['flat']).is_file() else None
+    even = np.load(cal['even']) if cal.get('even') and Path(cal['even']).is_file() else None
+    orient = cal.get('orient')
+    lying = (wh, ww) if orient in (6, 8) else (ww, wh)          # as the sensor lies
+    shifts_arr = _load_shifts(cal.get('fringe'), *lying)
+    turn = {3: 2, 6: -1, 8: 1}.get(orient)
+    files = [Path(fm['file']) for fm in frames]
+    mem = max(files[0].stat().st_size * 6, 1)
+    batch = int(np.clip(shutil.disk_usage(ctx.work).free * 0.2 / mem, 2, 8))
+    for a in _decode(ctx, files, black, batch):
+        if dark is not None:
+            a = a - dark
+        if flat is not None:
+            a = a / flat
+        a = np.maximum(a, 0.0).astype(np.float32)
+        if (a.shape[1], a.shape[0]) != lying and not full_size:
+            a = cv2.resize(a, lying, interpolation=cv2.INTER_AREA)
+        if shifts_arr:
+            from . import lens
+            a = lens.apply_colours(a, shifts_arr)
+        if cal.get('own'):
+            a = camera.maker_colour(a, wb, m, full)
+        else:
+            a = np.minimum(a * wb, full)
+            if m is not None:
+                a = camera.true_colour(a, m, full)
+            a[..., 1] *= green
+        if turn:
+            a = np.ascontiguousarray(np.rot90(a, turn))
+        if even is not None:
+            a = _apply_even(a, even)
+        yield np.clip(a / full, 0.0, 1.99).astype(np.float32)
+
+
+def _developed(ctx, g, out_w, out_h, use_proxy):
+    """The finished frames of one night at the size of the video"""
+    p = g.params
+    size = (g.w, g.h) if use_proxy else _work_size(g.w, g.h, out_w, out_h, g.motion, g.crop, g.boxes)
+    sky = nightscape.load_mask(g.mask_path)
+    if use_proxy:
+        sky = _resize_to_width(sky, g.info['proxy_width'])
+    elif size != (g.w, g.h):
+        sky = cv2.resize(sky, size, interpolation=cv2.INTER_AREA)
+    mode = p.get('trail_mode', 'none')
+    st = timelapse.TrailState(mode, p.get('trail_len', 20), p.get('trail_fade', 0.0), g.info.get('own')) if mode != 'none' else None
+    motion = timelapse.has_motion(g.motion)
+    for i, lin in enumerate(_iter_linear(ctx, g, size, use_proxy)):
+        k = g.keep[i]
+        y = timelapse.develop_frame(lin, sky, g.info, timelapse.resolve_frame_params(p, k, g.n),
+                                    df_ev=g.df['ev'][k], df_wb=g.df['wb'][k], trail_state=st)
+        h, w = y.shape[:2]
+        if g.boxes is not None:
+            y = timelapse.warp_box(y, g.boxes[i] * (w / g.w, h / g.h, w / g.w, h / g.h), out_w, out_h)
+        elif motion or g.crop or (w, h) != (out_w, out_h):
+            y = timelapse.ken_burns_warp(y, g.ts[i], out_w, out_h, g.motion, base_crop=g.crop)
+        yield y
+
+
+def _joined(ctx, nights, join, out_w, out_h, use_proxy):
+    """All frames of the film. In a dissolve the end of one night and the start of the next are made side by side"""
+    lead = None
+    for k, g in enumerate(nights):
+        now = _developed(ctx, g, out_w, out_h, use_proxy)
+        if lead is not None:
+            for j in range(join):
+                u = (j + 1) / (join + 1)
+                u = np.float32(u * u * (3 - 2 * u))
+                yield next(lead) * (1 - u) + next(now) * u
+            lead.close()
+        for _ in range(g.n - (join if k else 0) - (join if k < len(nights) - 1 else 0)):
+            yield next(now)
+        lead = now
+
+
 @stage('timelapse_export', version=2)
 def st_timelapse_export(ctx, p, art):
-    meta_path = Path(_need(art, 'timelapse_meta', 'timelapse_export'))
-    mask_path = Path(_need(art, 'sky_mask', 'timelapse_export'))
-    sched_path = Path(_need(art, 'timelapse_schedule', 'timelapse_export'))
-    info = json.loads(meta_path.read_text(encoding='utf-8'))
-    sched = json.loads(sched_path.read_text(encoding='utf-8'))
-    fp_all = sched.get('params') or {}
-    df = sched.get('deflicker') or timelapse.compute_deflicker(info['frames'], fp_all)
-
     outdir = Path(p.get('dir') or 'output')
     if not outdir.is_absolute():
         outdir = ctx.root / outdir
-    outdir.mkdir(parents=True, exist_ok=True)
     name = p.get('name', 'timelapse')
     res = p.get('res', '1080p')
     aspect = p.get('aspect', 'fill')
     fps = int(p.get('fps', 30))
     quality = p.get('quality', 'normal')
     keep_frames = bool(p.get('keep_frames', False))
-    base_crop = p.get('crop')
 
+    mine = _Night('', art, p.get('crop'))
+    # nights: folders of timelapse projects in the order they play, '' is this one
+    folders = [x.get('project') or '' for x in p.get('nights') or []]
+    nights = [open_night(f) if f else mine for f in folders] if len(folders) > 1 and '' in folders else [mine]
+    if len(nights) > 1:
+        mine.name = json.loads((Path(ctx.root) / 'project.json').read_text(encoding='utf-8')).get('name', '')
+    join, n = join_length([g.n for g in nights], p.get('join', 24))
+
+    outdir.mkdir(parents=True, exist_ok=True)
     rec_file = ctx.work / 'exported.json'
     owned = _owned(ctx)
     base, mp4_path = _unique_mp4(ctx, outdir, name, owned, keep_frames)
-
     frames_dir = outdir / f'{base}_frames'
     if keep_frames:
         frames_dir.mkdir(parents=True, exist_ok=True)
 
-    frames = info['frames']
-    n = len(frames)
-    src_w, src_h = info['width'], info['height']
-    if base_crop:
-        l, t, r, b = [float(x) for x in base_crop]
-        cw, ch = src_w * (1.0 - l - r), src_h * (1.0 - t - b)
-    else:
-        cw, ch = src_w, src_h
-    out_w, out_h = video.target_size(cw, ch, res=res, aspect=aspect)
+    l, t, r, b = [float(x) for x in mine.crop] if mine.crop else (0.0,) * 4
+    out_w, out_h = video.target_size(mine.w * (1.0 - l - r), mine.h * (1.0 - t - b), res=res, aspect=aspect)
+    if len(nights) > 1:
+        names = ', '.join(f'{g.name} ({g.n})' for g in nights)
+        ctx.log(f'   nối {len(nights)} đêm: {names}; chuyển cảnh {join} khung')
     ctx.log(f'   xuất video {out_w}×{out_h}, {fps} fps, {n} khung ({n / max(fps, 1):.1f}s) -> {mp4_path.name}')
-
-    use_proxy = (res == '720p')
-    proxy_dir = meta_path.parent / 'proxies'
-    sky_full = nightscape.load_mask(mask_path)
-    ww, wh = (src_w, src_h) if use_proxy else _work_size(src_w, src_h, out_w, out_h, fp_all, base_crop)
-    sky_use = _resize_to_width(sky_full, info['proxy_width']) if use_proxy else \
-        sky_full if (ww, wh) == (src_w, src_h) else cv2.resize(sky_full, (ww, wh), interpolation=cv2.INTER_AREA)
-
-    trail_mode = fp_all.get('trail_mode', 'none')
-    st = timelapse.TrailState(trail_mode, fp_all.get('trail_len', 20), fp_all.get('trail_fade', 0.0), info.get('own')) if trail_mode != 'none' else None
-    motion = timelapse.has_motion(fp_all)
-
-    def _iter_linear():
-        if use_proxy:
-            for fm in frames:
-                yield timelapse.read_proxy(proxy_dir / fm['proxy'])
-            return
-        if info.get('is_raw'):
-            cal = info['calib']
-            black = float(cal['black'])
-            wb = np.asarray(cal['wb'], np.float32)
-            full = float(cal['full'])
-            green = float(cal['green'])
-            m = np.asarray(cal['matrix'], np.float32) if cal.get('matrix') is not None else None
-            dark = load_fits_rgb(cal['dark']) * 65535.0 if cal.get('dark') and Path(cal['dark']).is_file() else None
-            flat = load_fits_rgb(cal['flat']) if cal.get('flat') and Path(cal['flat']).is_file() else None
-            even = np.load(cal['even']) if cal.get('even') and Path(cal['even']).is_file() else None
-            orient = cal.get('orient')
-            size = (wh, ww) if orient in (6, 8) else (ww, wh)          # as the sensor lies
-            shifts_arr = _load_shifts(cal.get('fringe'), *size)
-            turn = {3: 2, 6: -1, 8: 1}.get(orient)
-            files = [Path(fm['file']) for fm in frames]
-            mem = max(files[0].stat().st_size * 6, 1)
-            batch = int(np.clip(shutil.disk_usage(ctx.work).free * 0.2 / mem, 2, 8))
-            for a in _decode(ctx, files, black, batch):
-                if dark is not None:
-                    a = a - dark
-                if flat is not None:
-                    a = a / flat
-                a = np.maximum(a, 0.0).astype(np.float32)
-                if (a.shape[1], a.shape[0]) != size and (ww, wh) != (src_w, src_h):
-                    a = cv2.resize(a, size, interpolation=cv2.INTER_AREA)
-                if shifts_arr:
-                    from . import lens
-                    a = lens.apply_colours(a, shifts_arr)
-                if cal.get('own'):
-                    a = camera.maker_colour(a, wb, m, full)
-                else:
-                    a = np.minimum(a * wb, full)
-                    if m is not None:
-                        a = camera.true_colour(a, m, full)
-                    a[..., 1] *= green
-                if turn:
-                    a = np.ascontiguousarray(np.rot90(a, turn))
-                if even is not None:
-                    a = _apply_even(a, even)
-                yield np.clip(a / full, 0.0, 1.99).astype(np.float32)
-        else:
-            orient = info.get('calib', {}).get('orient')
-            for fm in frames:
-                a = _read_image_linear(fm['file'], orient)
-                yield a if (ww, wh) == (src_w, src_h) else cv2.resize(a, (ww, wh), interpolation=cv2.INTER_AREA)
+    _frame_the_film(ctx, nights, join, n, out_w / out_h, mine.params)
 
     outputs = []
     with video.VideoWriter(mp4_path, out_w, out_h, fps=fps, quality=quality, cfg=ctx.tools) as vw:
-        for i, lin in enumerate(_iter_linear()):
-            t = i / max(n - 1, 1)
-            fp = timelapse.resolve_frame_params(fp_all, i, n)
-            y = timelapse.develop_frame(lin, sky_use, info, fp, df_ev=df['ev'][i], df_wb=df['wb'][i], trail_state=st)
-            if motion or base_crop or y.shape[1] != out_w or y.shape[0] != out_h:
-                y = timelapse.ken_burns_warp(y, t, out_w, out_h, fp_all, base_crop=base_crop)
+        for i, y in enumerate(_joined(ctx, nights, join, out_w, out_h, res == '720p')):
             vw.write(y)
             if keep_frames:
                 ok, buf = cv2.imencode('.jpg', (np.clip(y[..., ::-1], 0, 1) * 255.0 + 0.5).astype(np.uint8),

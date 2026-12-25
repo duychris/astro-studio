@@ -11,12 +11,12 @@ from PyQt6.QtGui import QFont, QFontMetrics
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QPushButton,
                              QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
-from ... import autotune, cleanlook, curves, milkyway, mwlayers, nightscape, presets, timelapse, trails
+from ... import autotune, cleanlook, curves, milkyway, mwlayers, nightscape, presets, skytrack, timelapse, trails
 from ...post import crop_box, crop_frac, remove_dust
 from ...project import Project
 from .. import i18n, theme
 from ..common import PreviewThread, _file_stamps, _plain_error, label, load_qimage, page, seg, steady, with_banner
-from ..i18n import tr
+from ..i18n import engine_text, tr
 from ..theme import C
 from .retouch import RetouchMixin
 from ..curve import CurveBox
@@ -195,8 +195,10 @@ LAND = {'pano_finish': (PANO_SLIDERS, nightscape.DEFAULTS, ('linear', 'sky_mask'
 TL_TRAIL_MODES = [('none', tr('Timelapse thường'), tr('Mỗi khung giữ nguyên sao thành điểm tròn, trôi mượt theo thời gian.')),
                   ('grow', tr('Vệt sao mọc dần'), tr('Các ngôi sao vẽ thành vệt dài dần từ khung đầu tới khung cuối. Mặt đất giữ nguyên.')),
                   ('comet', tr('Đuôi sao chổi'), tr('Mỗi ngôi sao kéo theo một vệt ngắn mờ dần phía sau. Mặt đất giữ nguyên.'))]
+VID_ASPECT = [('fill', tr('16:9 (lấp đầy)')), ('tall', tr('9:16 (dọc)')), ('orig', tr('Giữ tỉ lệ ảnh gốc'))]
 TIMELAPSE_SLIDERS = [
-    (tr('Chuyển động'), [('trail_len', tr('Độ dài đuôi sao'), 3.0, 120.0, 0, tr('Số khung hình của đuôi sao chổi'), (1, 0), ''),
+    (tr('Chuyển động'), [('track_zoom', tr('Phóng gần khi bám'), 0.0, 1.5, 0, tr('Càng gần thì khung hình càng có chỗ để đi theo lõi'), PCT, ''),
+                         ('trail_len', tr('Độ dài đuôi sao'), 3.0, 120.0, 0, tr('Số khung hình của đuôi sao chổi'), (1, 0), ''),
                          ('trail_ev', tr('Độ sáng vệt sao'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
                          ('trail_fade', tr('Mờ dần vệt cũ'), 0.0, 1.0, 0, tr('Chỉ cho kiểu mọc dần: kéo phải để vệt cũ phai bớt'), PCT, ''),
                          ('kb_zoom', tr('Phóng to / thu nhỏ'), -0.5, 0.8, 0, tr('Phải: phóng dần vào · Trái: thu dần ra'), PCT, ''),
@@ -302,7 +304,7 @@ class FinishPageMixin(RetouchMixin):
 
     def _p_finish_land(self, stage):
         """-> the page and the parts of it that change"""
-        q = SimpleNamespace(rows={}, curve=None, pick=None, style=None, look=None, tl_mode=None, df_plot=None, hg_note=None)
+        q = SimpleNamespace(rows={}, curve=None, pick=None, style=None, look=None, tl_mode=None, df_plot=None, hg_note=None, fog=None, fog_note=None, track=None, track_note=None, aspect=None)
         sc, v = page(tr('Hoàn thiện'))
         if stage == 'trails_finish':
             v.addWidget(label(tr('Kiểu vệt'), 'headline'))
@@ -391,7 +393,34 @@ class FinishPageMixin(RetouchMixin):
                                   'caption', wrap=True)
                 q.hg_note.hide()
                 v.addWidget(q.hg_note)
-                extra_w = [q.df_plot, q.hg_note]
+                q.fog = QCheckBox(tr('Bỏ khung sương trùm'))
+                q.fog.setToolTip(tr('Bỏ những khung sương ập vào che kín trời rồi tan ngay, làm video nháy một cái. '
+                                    'Mây ra vào dưới thung lũng và đoạn sương dài vẫn giữ. Khung sáng vọt lên vì chớp hay đèn pha cũng bị bỏ.'))
+                q.fog.clicked.connect(self._set_fog)
+                v.addWidget(q.fog)
+                q.fog_note = label('', 'caption', wrap=True)
+                v.addWidget(q.fog_note)
+                extra_w = [q.df_plot, q.hg_note, q.fog, q.fog_note]
+            if tl_tabs and gname == tr('Chuyển động'):
+                row = QWidget()
+                rh = QHBoxLayout(row)
+                rh.setContentsMargins(0, 0, 0, 0)
+                rh.addWidget(label(tr('Khung video:')))
+                q.aspect = QComboBox()
+                q.aspect.setAccessibleName(tr('Tỉ lệ khung video'))
+                for val, text in VID_ASPECT:
+                    q.aspect.addItem(text, val)
+                q.aspect.activated.connect(lambda _: self._set_vid_aspect(q.aspect.currentData()))
+                rh.addWidget(q.aspect, 1)
+                v.addWidget(row)
+                q.track = QCheckBox(tr('Bám lõi Ngân Hà'))
+                q.track.setToolTip(tr('App định vị vài khung theo sao rồi tính đường đi của lõi Ngân Hà, khung hình đi theo để lõi luôn ở giữa.'))
+                q.track.clicked.connect(self._set_track)
+                v.addWidget(q.track)
+                q.track_note = label('', 'caption', wrap=True)
+                q.track_note.hide()
+                v.addWidget(q.track_note)
+                extra_w = [row, q.track, q.track_note]
             q.groups.append((head, [x[0] for x in rows], extra_w))
             for key, lab, lo, hi, dec, hint, show, en in rows:
                 if regions and key in mwlayers.HUE_SLIDERS:
@@ -433,6 +462,8 @@ class FinishPageMixin(RetouchMixin):
             for ew in extra_w:
                 if ew is q.hg_note:
                     ew.setVisible(k == i and bool(getattr(self, '_tl_has_hg', False)))
+                elif ew in (q.track_note, q.fog_note):
+                    ew.setVisible(k == i and bool(ew.text()))
                 else:
                     ew.setVisible(k == i)
         mode = self.ui_vals.get('trail_mode', 'none') if self._land() == 'timelapse_finish' else 'none'
@@ -440,9 +471,17 @@ class FinishPageMixin(RetouchMixin):
             q.rows['trail_len'].setEnabled(mode == 'comet')
             q.rows['trail_ev'].setEnabled(mode != 'none')
             q.rows['trail_fade'].setEnabled(mode == 'grow')
+        track = self._land() == 'timelapse_finish' and bool(self.ui_vals.get('track_core'))
+        q.track.setChecked(track)
+        q.fog.setChecked(self._land() == 'timelapse_finish' and bool(self.ui_vals.get('drop_fog')))
+        q.rows['track_zoom'].setEnabled(track)
+        for key in ('kb_pan_x', 'kb_pan_y'):     # the core says where the picture goes
+            q.rows[key].setEnabled(not track)
         for b, name, (_, keys, _) in zip(q.group.buttons(), TIMELAPSE_GROUPS, q.groups):
             on = self._group_moved(q, keys)
-            if name == TIMELAPSE_GROUPS[0] and mode != 'none':
+            if name == TIMELAPSE_GROUPS[0] and (mode != 'none' or track):
+                on = True
+            if name == TIMELAPSE_GROUPS[1] and q.fog.isChecked():
                 on = True
             b.setText(f'{name} •' if on else name)
 
@@ -513,6 +552,7 @@ class FinishPageMixin(RetouchMixin):
             idx = q.tl_mode.findData(mode)
             q.tl_mode.setCurrentIndex(idx if idx >= 0 else 0)
             q.look_hint.setText(TL_TRAIL_MODES[idx][2] if idx >= 0 else '')
+            q.aspect.setCurrentIndex(max(0, q.aspect.findData(self.vid_aspect)))
         if q.look:
             self._show_look(q)
         if q.style:
@@ -531,6 +571,74 @@ class FinishPageMixin(RetouchMixin):
             self._show_tl_group(q)
             self._finish_busy()
             self._debounce.start()
+
+    def _set_track(self, on):
+        if not self._mine():
+            return
+        self._before_edit('track_core')
+        self.ui_vals['track_core'] = int(on)
+        self._show_tl_group(self.land['timelapse_finish'])
+        if on and self.preview and self.preview.prev is not None and self.preview.prev.core(False) is None:
+            self._finish_note(tr('Đang tìm lõi Ngân Hà theo sao, mất vài giây…'))
+        else:
+            self._finish_busy()
+        self._debounce.start()
+
+    def _set_fog(self, on):
+        if not self._mine():
+            return
+        self._settle.stop()                              # a step of its own for undo
+        self._before_edit('drop_fog')
+        self._settle.stop()
+        self.ui_vals['drop_fog'] = int(on)
+        self._show_tl_group(self.land['timelapse_finish'])
+        self._refresh_tl_ui()
+        self._finish_busy()
+        self._debounce.start()
+
+    def _tl_fog_note(self, prev):
+        """which frames it is about, before and after it is ticked"""
+        q, gone = self.land['timelapse_finish'], prev.fogged()
+        runs = []
+        for i in gone:
+            if runs and i == runs[-1][1] + 1:
+                runs[-1][1] = i
+            else:
+                runs.append([i, i])
+        where = ', '.join(str(a + 1) if a == b else f'{a + 1}–{b + 1}' for a, b in runs[:6]) + ('…' if len(runs) > 6 else '')
+        q.fog_note.setText(tr('Bộ ảnh này không có khung nào bị sương trùm kín.') if not gone else
+                           tr('Đã bỏ {n} khung: {p0}.').format(n=len(gone), p0=where) if self.ui_vals.get('drop_fog') else
+                           tr('Có {n} khung bị sương trùm kín: {p0}.').format(n=len(gone), p0=where))
+        q.fog_note.setVisible(q.group.checkedId() == 1)
+
+    def _tl_track_note(self):
+        """why the picture does not follow the core although it was asked to"""
+        q, prev = self.land['timelapse_finish'], self.preview.prev if self.preview else None
+        core = prev.core(False) if self.ui_vals.get('track_core') and prev is not None and hasattr(prev, 'core') else None
+        q.track_note.setText(tr('Chưa bám được: {p0}.').format(p0=engine_text(skytrack.say(core))) if core and not core['ok'] else '')
+        q.track_note.setVisible(q.group.checkedId() <= 0 and bool(q.track_note.text()))
+
+    def _saved_aspect(self):
+        try:
+            return self.proj.data['pipeline'][self.proj.index_of('timelapse_export')].get('params', {}).get('aspect', 'fill')
+        except (AttributeError, KeyError):
+            return 'fill'
+
+    def _set_vid_aspect(self, val):
+        """the shape of the video: a parameter of the export that this page shows too"""
+        if not self._mine() or val == self.vid_aspect:
+            return
+        self._settle.stop()                              # a step of its own for undo
+        self._before_edit('aspect')
+        self._settle.stop()
+        self.vid_aspect = val
+        self._finish_busy()
+        self._debounce.start()
+
+    def _windowed(self):
+        """the picture shown is the part of the frame the video shows, crop already taken"""
+        prev = self.preview.prev if self.preview else None
+        return getattr(prev, 'window', None) if self._land() == 'timelapse_finish' else None
 
     def _show_look(self, q):
         name = trails.style_of(self.ui_vals)
@@ -766,6 +874,7 @@ class FinishPageMixin(RetouchMixin):
         self.end_pick()
         self.crop_cut = self._saved_crop() if root else None
         self.dust_spots = self._saved_dust() if root else []
+        self.vid_aspect = self._saved_aspect() if root else 'fill'
         self.end_crop(False)
         self.end_dust(False)
         self._undo, self._redo = [], []
@@ -828,7 +937,8 @@ class FinishPageMixin(RetouchMixin):
         est = self._export_stage()
         out = self.proj.data['pipeline'][self.proj.index_of(est)].setdefault('params', {}) if self._has(est) else {}
         saved_dust = out.get('dust') or []
-        if step.get('params', {}) != new or out.get('crop') != self.crop_cut or saved_dust != self.dust_spots:
+        if step.get('params', {}) != new or out.get('crop') != self.crop_cut or saved_dust != self.dust_spots \
+                or est == 'timelapse_export' and out.get('aspect', 'fill') != self.vid_aspect:
             step['params'] = new
             if self.crop_cut:
                 out['crop'] = self.crop_cut
@@ -838,6 +948,8 @@ class FinishPageMixin(RetouchMixin):
                 out['dust'] = [list(s) for s in self.dust_spots]
             else:
                 out.pop('dust', None)
+            if est == 'timelapse_export' and (self.vid_aspect != 'fill' or 'aspect' in out):
+                out['aspect'] = self.vid_aspect
             self.proj.save()
             self.update_rail()
 
@@ -872,7 +984,7 @@ class FinishPageMixin(RetouchMixin):
 
     # ---------- undo
     def _snap(self):
-        return self._preset, copy.deepcopy(self.ui_vals), self.f_view.checkedId(), self.crop_cut, copy.deepcopy(self.dust_spots)
+        return self._preset, copy.deepcopy(self.ui_vals), self.f_view.checkedId(), self.crop_cut, copy.deepcopy(self.dust_spots), self.vid_aspect
 
     def _before_edit(self, key):
         """called before a value changes; one drag is one step"""
@@ -896,7 +1008,7 @@ class FinishPageMixin(RetouchMixin):
         dst.append(self._snap())
         self.end_crop(False)
         self.end_dust(False)
-        preset, vals, view, self.crop_cut, self.dust_spots = src.pop()
+        preset, vals, view, self.crop_cut, self.dust_spots, self.vid_aspect = src.pop()
         self._settle.stop()
         if (self.crop_cut != dst[-1][3] or self.dust_spots != dst[-1][4]) and getattr(self, '_last_final', None) is not None:
             self._show_final(keep_view=self.crop_cut == dst[-1][3])
@@ -1176,7 +1288,7 @@ class FinishPageMixin(RetouchMixin):
         raw = (getattr(prev, 'tap', None) or {}).get('raw')
         if at is None or raw is None or not self._mine():
             return self._finish_note('')
-        l, t, r, b = self.crop_cut or (0, 0, 0, 0)
+        l, t, r, b = (0, 0, 0, 0) if self._windowed() else self.crop_cut or (0, 0, 0, 0)
         h, w = raw.shape[:2]
         x, y = int((l + at[0] * (1 - l - r)) * w), int((t + at[1] * (1 - t - b)) * h)
         k = max(1, round(5 * w / prev._crop(prev.full).shape[1])) if hasattr(prev, 'full') else 5
@@ -1214,7 +1326,7 @@ class FinishPageMixin(RetouchMixin):
         if self.preview and self.preview.prev is not None and self.preview.stage in LAND:
             req = dict(self.ui_vals)
             if self.preview.stage == 'timelapse_finish':
-                req['_frame'] = self._tl_frame()
+                req.update(_frame=self._tl_frame(), _aspect=self.vid_aspect, _crop=self.crop_cut)
             self.preview.request(req, self._land_view(), live)
         elif self.preview and self.preview.prev is not None:
             self.preview.request(params_from_ui(self.ui_vals), self._view(), live)
@@ -1246,20 +1358,26 @@ class FinishPageMixin(RetouchMixin):
         if spots:
             final = remove_dust(final, spots)
         editing = self.viewer.crop is not None or self.viewer.dust is not None
-        cut = None if editing else self.crop_cut
+        part = self._windowed()
+        cut = None if editing or part else self.crop_cut
         prev = self.preview.prev if self.preview else None
-        draft = prev is not None and final.shape[1] < prev._crop(prev.full).shape[1]
-        self.viewer.set_images(self._cut(to_qimage(final), cut), self._cut(getattr(self, '_before', None), cut), keep_view,
+        draft = prev is not None and part is None and final.shape[1] < prev._crop(prev.full).shape[1]
+        before = getattr(self, '_before', None)
+        if part and before is not None:
+            x, y, w, h = part
+            before = self._cut(before, [x, y, 1 - x - w, 1 - y - h])
+        self.viewer.set_images(self._cut(to_qimage(final), cut), self._cut(before, cut), keep_view,
                                unit=self._preview_unit(final), draft=draft)
         self.viewer.set_split(self.b_split.isChecked() and not editing)
         if cut:
             x0, y0, x1, y1 = crop_box(final.shape[1], final.shape[0], cut)
             final = final[y0:y1, x0:x1]
         self.hist.set_image(final)
-        self.b_crop.setEnabled(self._has(self._export_stage()))
+        self.b_crop.setEnabled(self._has(self._export_stage()) and not part)
         self.b_dust.setEnabled(self._has('export'))
         self._sync_view_bars()
         if self._land() == 'timelapse_finish':
+            self._tl_track_note()
             self._refresh_tl_ui()
 
     # ---------- crop: parts cut from each side [left, top, right, bottom], kept as a parameter of 'export'
@@ -1322,7 +1440,7 @@ class FinishPageMixin(RetouchMixin):
                 self._crop_mode(True)
             return
         if (self.rail.current != 5 or getattr(self, '_last_final', None) is None
-                or self.viewer.crop is not None or self.viewer.dust is not None or not self._mine()):
+                or self.viewer.crop is not None or self.viewer.dust is not None or not self._mine() or self._windowed()):
             return
         self.end_pick()
         l, t, r, b = self.crop_cut or (0, 0, 0, 0)
@@ -1384,6 +1502,9 @@ class FinishPageMixin(RetouchMixin):
     def _preview_unit(self, a):
         """size of this preview against the full picture, for the % under the picture"""
         prev = self.preview.prev if self.preview else None
+        part = self._windowed()
+        if part:
+            return a.shape[1] / (part[2] * prev.full_shape[1])
         return prev.scale * a.shape[1] / prev._crop(prev.full).shape[1] if prev is not None else None
 
     def _stop_preview(self):

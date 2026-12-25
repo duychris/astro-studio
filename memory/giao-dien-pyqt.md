@@ -24,3 +24,4 @@ metadata:
 - Thanh Nhiệt độ màu và Lục – hồng phải có vạch chuyển màu "như mọi app edit khác" (chủ dự án, 2026-12-24). Khai trong `widgets.RAMPS` theo tên thanh; thanh màu mới cùng kiểu thì thêm vào đó.
 - Cửa sổ chính ghép từ nhiều mixin nên thuộc tính của trang này đè được lên hàm của trang kia mà không báo: `self._view` đặt ở trang pano từng làm hỏng trang Deep-sky (`_view()`). Đặt tên mới thì tìm trong cả `gui/` trước.
 - Lỗi trong slot khi chạy gate offscreen: tiến trình tắt với mã 127, không in gì. Đặt `sys.excepthook` ghi ra file là thấy.
+- App hiện sai màu so với Photos (chủ dự án báo 2026-12-25): Qt vẽ thẳng số của ảnh, không theo hồ sơ màu màn hình. Vẽ ảnh ở chỗ mới thì đi qua `ImageViewer.on_screen` hoặc `screen.translated`, và chỉ đổi bản để vẽ. So màu bằng mắt trên app trước ngày này là so trên màu đậm hơn file.

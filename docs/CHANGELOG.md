@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-25 (Claude, tách cây khỏi trời, chưa phát hành)
+
+- **Hết mảng xám quanh tán cây** ở ảnh Dải Ngân Hà chụp từ RAW: kẽ lá là trời thật có sao tròn, cành vẫn nét. App tự biết máy đứng trên chân hay đặt trên tracker rồi chọn cách lấy đất.
+- Chụp bằng tracker: đất và cây lấy từ tấm nét nhất, không còn bị nhoè do cộng nhiều tấm lệch nhau.
+- Vùng đất vẫn do người dùng tô. App chỉ tính lại mép ở gần cây và sườn tối; núi mờ, biển mây giữ đúng vùng đã tô.
+- Chỉ áp cho dự án tạo mới. **Dự án cũ giữ nguyên ảnh.** Thiếu ảnh gốc, giờ chụp, hoặc không định vị được sao thì app ghép như trước và ghi rõ lý do.
+
+## 2026-12-25 (Claude, timelapse bám lõi Ngân Hà và nối nhiều đêm, chưa phát hành)
+
+- **Bám lõi Ngân Hà** (trang Hoàn thiện của timelapse, nhóm Động): khung hình trôi theo lõi suốt video, xem trước được ngay. App tự tìm lõi bằng sao và giờ chụp, nên ảnh phải có giờ chụp và tiêu cự. Tìm không được thì ghi rõ lý do.
+- **Khung dọc 9:16** cho video, chọn được ở trang Hoàn thiện và trang Xuất.
+- **Nối nhiều đêm** (trang Xuất): thêm dự án timelapse khác, đổi thứ tự, chuyển cảnh mềm. Mỗi đêm giữ màu đã chỉnh ở dự án của nó; chuyển động và khung hình lấy theo dự án đang mở.
+- **Bỏ khung sương trùm** (trang Hoàn thiện, nhóm Nhấp, mặc định tắt): bỏ những khung sương ập vào che kín trời rồi tan ngay, làm video nháy. App ghi rõ là khung nào trước khi bỏ. Mây ra vào dưới thung lũng, sương mới lấn một góc và đoạn sương dài vẫn giữ.
+- Không bật các phần này thì video xuất ra như cũ.
+- **Màu trong app khớp với Photos, Lightroom**: trên màn hình có hồ sơ màu riêng, app vẽ thẳng số sRGB nên ảnh trong app đậm và gắt hơn file xuất. Nay app đổi theo hồ sơ của màn hình lúc vẽ. File xuất không đổi. Dự án cũ không phải chạy lại.
+
 ## 0.3.9, 2026-12-25
 
 App tự làm mọi bước, không cần Siril nữa (mục ngay bên dưới), cùng các mục ghi "chưa phát hành" phía dưới.

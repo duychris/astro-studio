@@ -9,7 +9,7 @@ import numpy as np
 from . import tools
 
 RESOLUTIONS = ('720p', '1080p', '4k', 'orig')
-ASPECTS = ('fill', 'orig')
+ASPECTS = ('fill', 'tall', 'orig')
 FPS_CHOICES = (24, 25, 30, 60)
 QUALITIES = {'high': (16, 'medium'), 'normal': (19, 'medium'), 'web': (23, 'medium')}
 _RES_BOX = {'720p': (1280, 720), '1080p': (1920, 1080), '4k': (3840, 2160)}
@@ -38,6 +38,11 @@ def _even(n):
 def target_size(src_w, src_h, res='1080p', aspect='fill'):
     """-> (width, height) both even (required by H.264 yuv420p)."""
     src_w, src_h = max(2, int(src_w)), max(2, int(src_h))
+    if aspect == 'tall':                         # upright 9:16 for phones, cut out of a picture of any shape
+        if res in _RES_BOX:
+            return _RES_BOX[res][::-1]
+        h = min(src_h, src_w * 16 / 9)
+        return _even(h * 9 / 16), _even(h)
     if res == 'orig' or res not in _RES_BOX:
         return _even(src_w), _even(src_h)
     bw, bh = _RES_BOX[res]

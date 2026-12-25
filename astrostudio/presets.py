@@ -98,11 +98,11 @@ def _mw_tail(source, flatten, lights=()):
     """source: the RAW file that tells the maker's colours, or True: the picture keeps the colours it has. ground: '' = the whole
     picture follows the stars; else the file with the land the user painted. flatten: no flats, so take off the lens's dark corners.
     lights: RAW frames whose stars set the white balance of the sky; the land gets its own. Other files
-    (TIF, JPG) keep the colours they have. own_band: see stages_milkyway.how_shown"""
+    (TIF, JPG) keep the colours they have. own_band: see stages_milkyway.how_shown; see_through: see seethrough.py"""
     from .camera import RAW_EXT
     lights = [str(f) for f in lights if str(f).lower().endswith(RAW_EXT) or Path(f).is_dir()]
     tail = copy.deepcopy(MW_TAIL)
-    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, 'own_band': True, **({'flatten': True} if flatten else {}),
+    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, 'own_band': True, 'see_through': True, **({'flatten': True} if flatten else {}),
                          **({'balance': lights} if lights else {})}
     return tail
 

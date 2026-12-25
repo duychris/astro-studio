@@ -143,7 +143,7 @@ with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as 
     check('older project: told so, and can be changed', w.q_land_old.isVisible() and w.q_land_go.isEnabled())
     shot('older')
     w._apply_land()
-    check('older project changed: no guess left', set(q) == {'ground', 'fringe', 'colour', 'own_band', 'flatten'}, q)
+    check('older project changed: no guess left', set(q) == {'ground', 'fringe', 'colour', 'own_band', 'see_through', 'flatten'}, q)
     w.close()
 print(f'\n{len(fails)} failed' if fails else '\nall passed')
 sys.exit(1 if fails else 0)

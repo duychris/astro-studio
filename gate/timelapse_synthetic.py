@@ -330,6 +330,29 @@ def run(check):
           df_hg['has_hg'] and jump_raw > 0.9 and jump_fin < 0.05,
           f'jump {jump_raw:.3f} -> {jump_fin:.3f} EV')
 
+    # fog that closes in and is gone again; not the exposure, dawn, the ends, a long stretch or a little more light
+    rng = np.random.default_rng(5)
+
+    def night(more, n=160, step=False):
+        ev = np.where(np.arange(n) >= 90, -1.0, 0.0) if step else np.zeros(n)
+        g = np.log2(0.02) + ev + rng.normal(0, 0.03, n) + np.array([more(i) for i in range(n)], float)
+        return [{'lum_sky': float(2 ** v), 'lum_all': 0.02, 'rgb_sky': [1.0, 1.0, 1.0], 'ev': float(e)} for v, e in zip(g, ev)]
+    lit, dark = {40: 1.3, 41: 2.4, 42: 0.8, 100: 1.0}, {70: -0.9, 71: -1.4}
+    mixed = night(lambda i: {**lit, **dark}.get(i, 0), step=True)
+    got = timelapse.fogged(mixed)
+    calm = [timelapse.fogged(night(f)) for f in (lambda i: 0.0, lambda i: max(0, i - 120) * 0.12, lambda i: max(0, 40 - i) * 0.12,
+                                                 lambda i: 1.5 if 50 <= i < 110 else 0, lambda i: 1.5 if i > 156 or i < 2 else 0,
+                                                 lambda i: 0.35 * (i in (60, 61)))]
+    check('timelapse fog: found where it closes in, whatever the exposure', got == sorted([*lit, *dark]), str(got))
+    check('timelapse fog: dawn, dusk, a long stretch, the ends and passing light stay', not any(calm), str(calm))
+    keep = timelapse.kept(mixed, {'drop_fog': 1})
+    a, b = (timelapse.compute_deflicker(mixed, {'deflicker': 1.0, 'holy_grail': 1.0, 'drop_fog': k}) for k in (0, 1))
+    clean = timelapse.compute_deflicker([mixed[i] for i in keep], {'deflicker': 1.0, 'holy_grail': 1.0})
+    check('timelapse fog: off, every frame stays; on, the others are evened out as if it had not been there',
+          len(timelapse.kept(mixed, {})) == 160 and len(keep) == 154 and a['raw_curve'] == b['raw_curve']
+          and np.abs(np.ptp(np.array(b['final_curve'])[keep]) - np.ptp(clean['final_curve'])) < 0.05)
+    check('timelapse fog: the movement goes on without a pause', np.allclose(np.diff(timelapse.along(160, keep)[keep]), 1 / 153))
+
     # 3. PCHIP keyframes: exact values at keys, monotonic between them
     p_kf = {'keyframes': [{'frame': 0, 'vals': {'exposure': -1.0}},
                           {'frame': 10, 'vals': {'exposure': 0.0}},

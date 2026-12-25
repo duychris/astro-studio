@@ -6,7 +6,7 @@ metadata:
   type: project
   status: active
   agent: Gemini
-  last_verified: 2026-12-23
+  last_verified: 2026-12-25
 ---
 
 Timelapse (2026-12-23, nhánh `feat/timelapse`) dùng kiến trúc 3 bước `timelapse_prep` → `timelapse_finish` → `timelapse_export`:
@@ -21,5 +21,13 @@ Timelapse (2026-12-23, nhánh `feat/timelapse`) dùng kiến trúc 3 bước `ti
 - `_prep_images` trả toạ độ sao theo ảnh cỡ gốc nhưng dò chân trời trên ảnh nửa cỡ: toạ độ sao phải chia 2. Cảnh giả một màu không lộ lỗi này, nên gate kiểm thẳng toạ độ.
 - Vệt sao trong video: đừng lấy max từng kênh màu, nhiễu đỏ và lam cộng dồn làm trời ngả tím. Lấy nguyên màu của ngôi sao sáng hơn, bỏ hạt nhiễu (`TrailState._stars`).
 - Kiểm xem trước trong gate: chờ đúng ảnh của lần yêu cầu cuối (`drawn()` trong `gate/gui_timelapse.py`), đừng chờ theo giây vì máy bận là hỏng.
+
+Bám lõi và nối đêm (2026-12-25, chủ dự án: "đưa bám lõi Ngân Hà và nối nhiều đêm vào app đi"):
+- `skytrack.py` định vị 9 khung trên proxy (che đất), giữa hai khung thì quay lõi theo trái đất; lưu `core_path.json` cạnh `timelapse.json`. Chân máy bị đụng thì chia đôi tìm đúng khung đó (`cuts`).
+- Cần tiêu cự đúng khoảng 3 %, không quét mò được: thiếu thì báo, đừng thử hết các tiêu cự. Khung không định vị được tốn 7–11 giây nên `solve_frame` có trần số lần thử (`most`), 3000 là quá thấp, đang để 8000.
+- Nối đêm: `meet()` cho lõi hai đêm đứng cùng một chỗ lúc chuyển cảnh, không thì thấy hai dải Ngân Hà. Ống rộng hơn được phóng lên cho lõi bằng cỡ.
+- Bỏ khung sương trùm (`drop_fog`, `timelapse.fogged`) là ô tuỳ chọn, mặc định tắt. Chủ dự án: "vì nhiều khi biển mây ra - vào lại rất đẹp".
+  Nhận bằng độ sáng trời: vọt lên (hoặc tối đi) hơn 0,5 EV so với cả các khung trước lẫn sau. Đếm sao không tách rõ hơn mà phải đọc lại mọi khung (gần một phút). Tắt đi thì số khung và chỉ số khung không đổi; bật thì chỉ số vẫn là của cả bộ, `kept()` cho biết khung nào vào video.
+- Ảnh chụp thử ở đầu mỗi đêm (góc máy, thông số khác) phải nhặt bỏ trước khi tạo dự án; app chưa tự bỏ.
 
 Xem thêm [[vet-sao]], [[nhap-hai-che-do]], [[mau-that-cua-may-anh]], [[ngung-dai-la-set-khac]].

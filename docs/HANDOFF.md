@@ -2,6 +2,33 @@
 
 Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Tách cây khỏi trời (Claude, 2026-12-25, nhánh `feat/timelapse-bam-loi`, worktree `stack-tif`)
+
+Chủ dự án: "Đưa vào app / Làm cho cả tripod và tracker, app tự nhận kiểu chụp, dự án cũ giữ nguyên ảnh". Đã commit trên nhánh này, chưa gộp vào `main`, chưa phát hành, nằm chung nhánh với phần timelapse bên dưới.
+
+- `seethrough.py` (mới) chạy trong `mw_split` khi có `see_through` (chỉ dự án tạo mới). `stack_camera` ghi `frames.json` và các phép căn; `mwlayers.py` chia ánh sáng ở mép theo lượng sáng. Cách làm, số đo, chỗ khác lúc nghiên cứu: [nghien-cuu/tach-cay.md](nghien-cuu/tach-cay.md).
+- Thiếu ảnh gốc, giờ chụp hay định vị sao thì về cách ghép cũ và ghi lý do vào nhật ký.
+- VERIFIED: `run_parallel.py` 581 PASS, M31 và Orion lệch 0. `seethrough_synthetic.py` (mới) có đáp án cho cả hai kiểu chụp và mục kiểm viền sáng. `gui_land.py vi`, `gui_regions.py` (dự án D4 mới), `i18n_check.py` đạt.
+  Bước hoàn thiện của ba dự án cũ (Ngan_Ha_D600_thu, Ngan_Ha_D4_v2, d600alc) giống từng bit giữa mã đã commit và mã này. Dự án D4, d600alc, D600 chạy trọn: nhận đúng tripod, tracker, tracker. Mở d600alc trong cửa sổ app thật: xem trước lệch file xuất dưới 1,2 mức (qua cùng hồ sơ màu màn hình).
+- PENDING: chủ dự án chưa xem trong app. Chưa có bộ tripod thật nào có cây (mới thử cây thật cắm vào 15 tấm D4), tán lá dày, gió mạnh.
+- Còn sót: gợn nhẹ trong mây sáng sát thân cây; vài sao sát mép đồi hơi méo; cột tối mảnh ở mép trái ảnh d600alc có sẵn trong bản ghép. Bước tách lâu hơn khoảng 1 đến 5 phút.
+- Phiên làm bản Mac (`feat/mac`) đang chờ phần này: lấy từ nhánh `feat/timelapse-bam-loi`.
+
+## Timelapse bám lõi Ngân Hà và nối nhiều đêm (Claude, 2026-12-25, nhánh `feat/timelapse-bam-loi`, worktree `stack-tif`, tách từ e1b4968)
+
+Chủ dự án: "đưa bám lõi Ngân Hà và nối nhiều đêm vào app đi". Đã commit trên nhánh này, chưa gộp vào `main`, chưa phát hành.
+
+- `skytrack.py` (mới) tìm lõi trong từng khung; `timelapse.track_boxes`, `meet` tính khung hình; `stages_timelapse.py` xuất nhiều đêm (`nights`, `join`); khung `tall` 9:16 trong `video.py`. Trang Hoàn thiện nhóm Động và trang Xuất có phần điều khiển.
+  Tham số mới mặc định là không đổi gì, không tăng `version`. Lý do và bẫy: [memory/timelapse.md](../memory/timelapse.md).
+- VERIFIED: tắt phần mới thì từng khung video giống hệt bản cũ (RAW và JPG, 720p, 1080p, cỡ gốc, có zoom, cắt, sao chổi). `timelapse_nights.py` (mới), `gui_timelapse.py` vi và en, `i18n_check.py` đạt. Bộ kiểm đủ: `run_parallel.py` 554 PASS, M31 và Orion lệch 0.
+  Chạy trong app thật với hai đêm D4 (325 và 221 tấm): tìm lõi khoảng 3 giây, lõi đứng yên một chỗ, xuất 720p dọc 522 khung mất 270 giây, chuyển cảnh lõi hai đêm trùng nhau.
+- **Bỏ khung sương trùm** (chủ dự án: "Đưa lọc sương mù thành 1 tuỳ chọn - vì nhiều khi biển mây ra - vào lại rất đẹp"): `drop_fog`, ô ở trang Hoàn thiện nhóm Nhấp, mặc định tắt. `timelapse.fogged` nhận khung, `kept` và `along` dùng chung cho xem trước, hoàn thiện, xuất.
+  Bộ D4 nhận 7/325 và 4/221 khung, đúng những khung sương che kín trời. Phim nối xuất từ app (511 khung): bước nhảy sáng của trời từ 47,7 còn 7,9 mức, mây ra vào còn nguyên. Tắt ô thì video giống hệt bản cũ.
+- **Màu xem trước lệch file xuất** (chủ dự án báo, dự án d600alc): file đúng, app hiện sai vì không theo hồ sơ màu màn hình (LEN8C94). `gui/screen.py` đổi màu lúc vẽ trong `ImageViewer`; HDR hay quản lý màu tự động của Windows đang bật thì không đổi, vì Windows tự làm.
+  VERIFIED: đo trên ảnh chụp của chủ dự án, Photos = file qua hồ sơ (lệch 0,44/255), app cũ = số thô; app mới lệch cách Photos vẽ 0,65 (trước 3,23). `gui_screen.py` (mới) đạt. ASSUMPTION: nhánh HDR và nhiều màn hình chưa có máy để thử.
+- PENDING: chủ dự án chưa xem trong app. App chưa tự bỏ ảnh chụp thử đầu đêm (góc máy, thông số khác).
+- Hai video D4 gửi chủ dự án (4K ngang, 1440×2560 dọc) dựng bằng script riêng, ngoài app: `C:\Users\admin\Pictures\AstroStudio\timelapse-D4-video`.
+
 ## Bản 0.3.9 đã phát hành (Claude, 2026-12-25, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
 Chủ dự án giao ở phiên "Thoát ly siril" trước khi ngủ: "nhắn cho task handoff phát hành bản 0.3.9 … Push web / update". Chủ dự án duyệt lệnh `release.py publish`, đã chạy ngày 2026-12-25.

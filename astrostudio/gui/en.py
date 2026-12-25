@@ -1263,6 +1263,72 @@ WINDOW = {
         'Motion',
     'Nhấp':
         'Flicker',
+    'Khung video:':
+        'Video frame:',
+    '9:16 (dọc)':
+        '9:16 (vertical)',
+    'Bỏ khung sương trùm':
+        'Leave out fogged-in frames',
+    'Bỏ những khung sương ập vào che kín trời rồi tan ngay, làm video nháy một cái. Mây ra vào dưới thung lũng và đoạn sương dài vẫn giữ. Khung sáng vọt lên vì chớp hay đèn pha cũng bị bỏ.':
+        'Leaves out frames where fog closes over the whole sky and is gone again, which makes the video flash. Clouds coming and going in the valley and long foggy stretches stay. Frames lit up by lightning or headlights are left out too.',
+    'Bộ ảnh này không có khung nào bị sương trùm kín.':
+        'No frame of this set is fogged in.',
+    'Đã bỏ {n} khung: {p0}.':
+        'Left out {n} frames: {p0}.',
+    'Có {n} khung bị sương trùm kín: {p0}.':
+        '{n} frames are fogged in: {p0}.',
+    'sương, không vào video':
+        'fog, not in the video',
+    'Bám lõi Ngân Hà':
+        'Follow the Milky Way core',
+    'App định vị vài khung theo sao rồi tính đường đi của lõi Ngân Hà, khung hình đi theo để lõi luôn ở giữa.':
+        'The app plate-solves a few frames, works out where the Milky Way core goes, and moves the picture with it so the core stays in the middle.',
+    'Phóng gần khi bám':
+        'Zoom while following',
+    'Càng gần thì khung hình càng có chỗ để đi theo lõi':
+        'The closer it is, the more room the picture has to follow the core',
+    'Đang tìm lõi Ngân Hà theo sao, mất vài giây…':
+        'Finding the Milky Way core from the stars, a few seconds…',
+    'Chưa bám được: {p0}.':
+        'Not following: {p0}.',
+    'Nối nhiều đêm':
+        'Join several nights',
+    'Mỗi đêm là một dự án timelapse đã chạy xong bước Hoàn thiện, giữ màu đã chỉnh ở dự án đó. Chuyển động và khung hình lấy theo dự án này.':
+        'Each night is a timelapse project that has finished its Finish step and keeps the colors set there. Motion and framing come from this project.',
+    'Các đêm theo thứ tự phát':
+        'Nights in playing order',
+    'Thêm đêm…':
+        'Add night…',
+    'Lên':
+        'Up',
+    'Xuống':
+        'Down',
+    'Bỏ đêm':
+        'Remove',
+    'Phát đêm này sớm hơn':
+        'Play this night earlier',
+    'Phát đêm này muộn hơn':
+        'Play this night later',
+    'Bỏ đêm này khỏi video. Dự án của nó giữ nguyên.':
+        'Takes this night out of the video. Its project stays as it is.',
+    'Chuyển cảnh (khung):':
+        'Dissolve (frames):',
+    'Số khung chuyển cảnh giữa hai đêm':
+        'Frames of the dissolve between two nights',
+    'Hai đêm hoà vào nhau trong chừng này khung. 0: cắt thẳng. Nhiều nhất một phần ba đêm ngắn nhất.':
+        'Two nights blend into each other over this many frames. 0: a straight cut. At most a third of the shortest night.',
+    'chưa sẵn sàng':
+        'not ready',
+    '{n} khung':
+        '{n} frames',
+    'dự án này':
+        'this project',
+    'Chọn thư mục dự án…':
+        'Choose project folder…',
+    'Chọn dự án timelapse để nối':
+        'Choose a timelapse project to join',
+    'Đêm này đã có trong video.':
+        'This night is already in the video.',
     'Kiểu timelapse':
         'Timelapse mode',
     'Tạo Timelapse từ bộ ảnh này…':
@@ -1822,6 +1888,17 @@ ENGINE = {
     '   ! không định vị được ({p0} sao): app tìm dải Ngân Hà theo độ sáng':
         '   ! could not be located ({p0} stars): the app finds the Milky Way by brightness',
     'tìm đường chân trời': 'finding the horizon',
+    'dựng trời sau cây': 'building the sky behind the trees',
+    '   máy đứng yên trên chân: đất trôi {drift} điểm ảnh trong khung từ tấm đầu tới tấm cuối, sao trên trời đi {way}':
+        '   the camera stood on a tripod: the land moved {drift} pixels in the frame from the first photo to the last, the stars {way}',
+    '   máy đặt trên tracker: đất trôi {drift} điểm ảnh trong khung từ tấm đầu tới tấm cuối, sao trên trời đi {way}':
+        '   the camera was on a star tracker: the land moved {drift} pixels in the frame from the first photo to the last, the stars {way}',
+    '   đất và cây lấy từ {file}, tấm nét nhất': '   land and trees come from {file}, the sharpest photo',
+    '   trời sau cây dựng từ {n} ảnh; đất và cành che {p} % ảnh': '   sky behind the trees built from {n} photos; land and branches cover {p} % of the picture',
+    '   ! không đủ ảnh để dựng trời sau cây: ghép đất như trước': '   ! not enough photos to build the sky behind the trees: land put in the older way',
+    '   ! không còn đủ ảnh gốc để dựng trời sau cây: ghép đất như trước': '   ! some of the photos are gone, so the sky behind the trees cannot be built: land put in the older way',
+    '   ! không dựng được trời sau cây ({kind}: {e}): ghép đất như trước': '   ! the sky behind the trees could not be built ({kind}: {e}): land put in the older way',
+    '   ! không định vị được sao nên không dựng được trời sau cây: ghép đất như trước': '   ! the stars were not recognised, so the sky behind the trees cannot be built: land put in the older way',
     '   đất lấy từ stack không căn sao (máy đứng yên): núi và cây giữ nét':
         '   land taken from the stack without star alignment (camera standing still): mountains and trees stay sharp',
     '   đất chiếm {p0:.0f} % ảnh; mép rõ ở {p1:.0f} % bề ngang':
@@ -1992,6 +2069,32 @@ ENGINE = {
         'could not read image {p0}',
     'không ghi được {path}':
         'could not write {path}',
+    'ảnh không ghi giờ chụp nên không tính được đường đi của sao':
+        'the pictures have no capture time, so the path of the stars cannot be worked out',
+    'ảnh không ghi tiêu cự ống kính nên không định vị được sao':
+        'the pictures do not say the focal length, so the stars cannot be plate-solved',
+    'không nhận ra sao trong bộ ảnh này':
+        'no star pattern was recognized in this set',
+    'lõi Ngân Hà không nằm trong khung hình của bộ ảnh này':
+        'the Milky Way core is outside the frame of this set',
+    '   máy ảnh bị dịch ở khung {where}: khung hình bám theo vị trí mới':
+        '   the camera was moved at frame {where}: the picture follows from its new position',
+    '   bỏ khung sương trùm: {p0}/{n} khung':
+        '   fogged-in frames left out: {p0}/{n}',
+    '   bám lõi Ngân Hà: định vị {p0} khung theo sao, lõi nằm trong ảnh ở {p1}/{n} khung':
+        '   following the Milky Way core: {p0} frames plate-solved, the core is in the picture in {p1}/{n} frames',
+    '   ! không bám được lõi Ngân Hà: {p0}':
+        '   ! cannot follow the Milky Way core: {p0}',
+    '   bám lõi Ngân Hà{who}: định vị {p1} khung theo sao':
+        '   following the Milky Way core{who}: {p1} frames plate-solved',
+    '   ! không bám được lõi Ngân Hà{who}: {p1}':
+        '   ! cannot follow the Milky Way core{who}: {p1}',
+    'không mở được dự án timelapse để nối: {root}':
+        'could not open the timelapse project to join: {root}',
+    'dự án "{p0}" chưa chạy xong bước Hoàn thiện: mở dự án đó, chạy xong rồi nối lại':
+        'project "{p0}" has not finished its Finish step: open it, run it, then join it again',
+    '   nối {p0} đêm: {names}; chuyển cảnh {join} khung':
+        '   joining {p0} nights: {names}; dissolve {join} frames',
     'timelapse cần ít nhất 5 ảnh chụp liên tục':
         'timelapse needs at least 5 continuous frames',
     '   ! bộ ảnh lẫn RAW và ảnh thường: chỉ dùng {p0} file RAW':

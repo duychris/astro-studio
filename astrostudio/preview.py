@@ -8,7 +8,7 @@ import time
 import cv2
 import numpy as np
 
-from . import cleanlook, components, finishing, milkyway, mwlayers, nightscape, post, timelapse, trails
+from . import cleanlook, components, finishing, milkyway, mwlayers, nightscape, post, skytrack, timelapse, trails, video
 from .imageio import load_fits_rgb
 
 
@@ -344,7 +344,7 @@ class LayersPreview(Live):
         self.full_shape = rgb.shape
         self.scale = min(1.0, width / w)
         self.full = cv2.resize(rgb, (min(width, w), int(round(min(width, w) * h / w))), interpolation=cv2.INTER_AREA)
-        self._core = mwlayers.prepare(rgb, sl, m, sol, flat, work=width, own=bool(self.how['unit']))
+        self._core = mwlayers.prepare(rgb, sl, m, sol, flat, work=width, own=bool(self.how['unit']), through=bool(self.how.get('see_through')))
         self.has_ha = self._core['has_ha']
         self.has_land = bool(m.min() < .5)
         self.last_ms = 0
@@ -428,10 +428,14 @@ class TimelapsePreview(Live):
         self._cache = OrderedDict()
         self._df_key = None
         self._df = None
+        self._fog = None
         self._trail_key = None
         self._trail = None
         self._max_cache = max(8, int(self.CACHE / max(self.info['proxy_width'] * self.info['proxy_height'] * 6, 1)))
         self._of, self._f = None, 1                      # a smaller copy: of which preview, and how much smaller
+        self.mask_path = Path(mask_path)
+        self._core = self._boxes = self._boxes_key = None
+        self.window = None                               # part of the photo last drawn (x, y, w, h of 1) when it is not all of it
         self.last_ms = 0
 
     ensure_ref = staticmethod(lambda: None)
@@ -466,16 +470,58 @@ class TimelapsePreview(Live):
             df, self._df_key = self._of._deflicker(params), self._of._df_key
             return df
         key = tuple(round(float(params.get(k, timelapse.DEFAULTS[k]) or 0.0), 4)
-                    for k in ('deflicker', 'deflicker_smooth', 'holy_grail', 'deflicker_wb'))
+                    for k in ('deflicker', 'deflicker_smooth', 'holy_grail', 'deflicker_wb', 'drop_fog'))
         if key != self._df_key:
             self._df = timelapse.compute_deflicker(self.frames, params)
             self._df_key = key
         return self._df
 
+    def fogged(self):
+        """the frames 'drop_fog' leaves out"""
+        top = self._of or self
+        if top._fog is None:
+            top._fog = timelapse.fogged(self.frames)
+        return top._fog
+
+    def _at(self, params):
+        """how far along the video each frame is"""
+        gone = self.fogged() if params.get('drop_fog') else ()
+        return timelapse.along(self.frame_count, [i for i in range(self.frame_count) if i not in gone])
+
     def curves(self, params):
         return self._deflicker(params)
 
+    def core(self, load=True):
+        """where the core of the Milky Way is; the first time takes a few seconds. load=False: only if it is known already"""
+        top = self._of or self
+        if top._core is None and load:
+            top._core = skytrack.core_path(top.meta_path, top.mask_path, top.info)
+        return top._core
+
+    def _shown(self, params, idx, w, h):
+        """-> (width, height, box) of what the video shows of this w x h frame, None: the frame as it is.
+        _aspect, _crop: the shape of the video and the crop, both parameters of the export"""
+        aspect, crop = params.get('_aspect') or 'fill', params.get('_crop')
+        core = self.core() if params.get('track_core') else None
+        core = core if core and core['ok'] else None
+        if core is None and aspect != 'tall':
+            return None
+        l, t, r, b = crop or (0.0,) * 4
+        W, H = video.target_size(self.full_shape[1] * (1 - l - r), self.full_shape[0] * (1 - t - b), '1080p', aspect)
+        ow, oh = (max(2, round(h * W / H)), h) if W * h < H * w else (w, max(2, round(w * H / W)))
+        if core is None:
+            return ow, oh, timelapse.ken_burns_box(w, h, W / H, self._at(params)[idx], params, crop)
+        top = self._of or self
+        key = (W / H, tuple(crop or ()), *(params.get(k, timelapse.DEFAULTS[k]) for k in ('track_zoom', 'kb_zoom', 'kb_ease', 'drop_fog')))
+        if top._boxes_key != key:
+            top._boxes = timelapse.track_boxes(core, *self.full_shape[1::-1], W / H, params, crop, self._at(params))
+            top._boxes_key = key
+        fx, fy = w / self.full_shape[1], h / self.full_shape[0]
+        return ow, oh, top._boxes[idx] * (fx, fy, fx, fy)
+
     def render(self, params, view='final'):
+        if params.get('track_core'):
+            self.core()                                  # not counted as drawing time: it is found once
         t0 = time.time()
         idx = max(0, min(self.frame_count - 1, int(params.get('_frame', 0) or 0)))
         df = self._deflicker(params)
@@ -495,21 +541,28 @@ class TimelapsePreview(Live):
                 if of is not None and of._trail_key == tkey and t.frame_idx < of._trail.frame_idx < idx:
                     t.acc, t.frame_idx = _smaller(of._trail.acc, self._f, of.sky.shape), of._trail.frame_idx      # not every frame again
                 self._trail, self._trail_key = t, tkey
+            gone = self.fogged() if params.get('drop_fog') else ()
             for j in range(t.frame_idx + 1, idx):
-                t.add(self._get_proxy(j) * np.float32(2.0 ** df['ev'][j]) * np.asarray(df['wb'][j], np.float32))
+                if j not in gone:
+                    t.add(self._get_proxy(j) * np.float32(2.0 ** df['ev'][j]) * np.asarray(df['wb'][j], np.float32))
                 t.frame_idx = j
             st = t.copy()
         lin, tap = self._get_proxy(idx), {}
         fp['tap'] = tap
         y = timelapse.develop_frame(lin, self.sky, self.info, fp, df_ev=df['ev'][idx], df_wb=df['wb'][idx], trail_state=st)
-        if timelapse.has_motion(params):
-            t = idx / max(self.frame_count - 1, 1)
+        part = self._shown(params, idx, y.shape[1], y.shape[0])
+        (self._of or self).window = None if part is None else tuple(v / s for v, s in zip(part[2], (y.shape[1], y.shape[0]) * 2))
+        if part:
+            y, tap['raw'] = (timelapse.warp_box(a, part[2], *part[:2]) for a in (y, tap['raw']))
+        elif timelapse.has_motion(params):
+            t = self._at(params)[idx]
             y = timelapse.ken_burns_warp(y, t, y.shape[1], y.shape[0], params)
             tap['raw'] = timelapse.ken_burns_warp(tap['raw'], t, y.shape[1], y.shape[0], params)
         self._tapped(tap)
         if view == 'line':
-            sky_draw = self.sky if not timelapse.has_motion(params) else timelapse.ken_burns_warp(
-                self.sky, idx / max(self.frame_count - 1, 1), y.shape[1], y.shape[0], params)
+            sky_draw = timelapse.warp_box(self.sky, part[2], *part[:2]) if part else \
+                self.sky if not timelapse.has_motion(params) else timelapse.ken_burns_warp(
+                self.sky, self._at(params)[idx], y.shape[1], y.shape[0], params)
             y = nightscape.draw_line(y, sky_draw)
         y = self._crop(y)
         self.last_ms = int((time.time() - t0) * 1000)

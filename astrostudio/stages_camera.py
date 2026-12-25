@@ -228,6 +228,29 @@ def own_land(some, out, dark, flat=None, cuts=None, noise=0., add=0.):
     return True
 
 
+def one_light(note, home, file, d):
+    """One light frame calibrated as the stack had it -> 3 x h x w as it lies in the files, light: 0 = none, 1 = a burnt pixel.
+    note: what st_stack_camera wrote into frames.json, in folder home; d: a folder for its files, removed again"""
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    try:
+        some = _put([Path(file)], d)
+        if note['lift']:
+            _lift(some, note['lift'])
+        m = {k: home / 'masters' / f'{k}_stacked.fits' if note[k] else None for k in ('dark', 'bias', 'flat')}
+        if not note['tif'] or any(m.values()):
+            some = frames.calibrate(some, lambda f: d / f'pp_{f.name}', dark=m['dark'], bias=None if m['dark'] else m['bias'], flat=m['flat'],
+                                    search=not m['dark'] and not note['tif'], keep=False)
+        if note['cuts']:
+            _cut_burnt(some, np.array(note['cuts']))
+        a = fits.getdata(some[0], memmap=False).astype(np.float32) - np.float32(note['black'])
+        if note['noise']:
+            a = _unfold(a, note['noise'])
+        return a / np.float32(note['level'])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def _rebuild_land(some, good, out, land_mean=False, full=True):
     """The land stack of a batch again, from only the aligned frames `good`, before the frames are deleted. True when rebuilt"""
     if len(good) >= len(some) or len(good) < 2:
@@ -250,7 +273,7 @@ def _same_batches(ctx, lights, size, land):
         old = {}
     if {k: old.get(k) for k in key} == key and old.get('size', 0) <= size:
         return old['size']
-    _clean(ctx.work, 'stk_cam_*.fits', 'land_cam*.fits', 'ref.fits')
+    _clean(ctx.work, 'stk_cam_*.fits', 'land_cam*.fits', 'ref.fits', 'maps_*.json')
     note.write_text(json.dumps({**key, 'size': size}), encoding='utf-8')
     return size
 
@@ -586,6 +609,10 @@ def st_stack_camera(ctx, p, art):
                 hdr, x3 = hl[0].header.copy(), np.array(hl[0].data)
             fits.writeto(d / f'r_{seq}_{n_:05d}.fits', lens.warp(lens.without(x3, hot), maps[i]), hdr, overwrite=True)
             some[i].unlink()
+        if real_times:                           # where each frame lay: seethrough.py lays them again near trees
+            (ctx.work / f'maps_{j:02d}.json').write_text(json.dumps({
+                'files': [str(files[i]) for i in good], 't': [t[i] for i in good], 'w': w, 'h': h,
+                'maps': [{'H': maps[i].H.tolist(), 'c': maps[i].c.tolist(), 'deg': maps[i].deg} for i in good]}), encoding='utf-8')
         return True
 
     def follow(d, seq, saved, ref=None):
@@ -600,10 +627,10 @@ def st_stack_camera(ctx, p, art):
     def laid(some, al, only, d):
         return [o for _, o in frames.apply(some, al, lambda f: d / f'r_{f.name}', only, keep=False)]
 
-    times = {}
+    times, real_times = {}, False
     if p.get('land') and p.get('lens_align'):
         t = None if lights[0].suffix.lower() in camera.FITS_EXT else when(lights)
-        times = dict(zip(lights, t or [float(i) for i in range(n)]))
+        times, real_times = dict(zip(lights, t or [float(i) for i in range(n)])), t is not None
     stacks, info = [], []
     if len(batches) == 1:
         out = ctx.work / 'stk_cam_01.fits'
@@ -722,4 +749,13 @@ def st_stack_camera(ctx, p, art):
     out = {'stacks': stacks, 'stacks_aligned': True, 'stacks_info': info, 'meta': {**art.get('meta', {}), **meta}, **found}
     if land is not None:
         out['land_stack'] = str(land)
+    parts = [ctx.work / f'maps_{j:02d}.json' for j in range(1, len(batches) + 1)]
+    if shot and p.get('land') and all(f.exists() for f in parts):
+        got = [json.loads(f.read_text(encoding='utf-8')) for f in parts]
+        note = ctx.work / 'frames.json'
+        note.write_text(json.dumps({
+            **{k: sum((g[k] for g in got), []) for k in ('files', 't', 'maps')}, 'w': got[0]['w'], 'h': got[0]['h'], 'first': str(_files(p['lights'])[0]), 'orient': p.get('orient'),
+            'tif': tif, 'lift': lift, 'black': dark0, 'level': shot[1], 'noise': noise, 'dark': bool(m_dark), 'bias': bool(m_bias),
+            'flat': bool(m_flat), 'cuts': None if shot[2] is None else [float(v) for v in shot[2] + dark0]}), encoding='utf-8')
+        out['frames_note'] = str(note)
     return out

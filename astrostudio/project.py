@@ -66,7 +66,7 @@ def clear_stack_cache(work, stage, params):
     if stage == 'stack_camera':
         dirs = [work] + [d for d in sorted(work.iterdir()) if d.is_dir() and re.fullmatch(r'o\d+', d.name)]
         for d in dirs:
-            for pat in ('stk_*.fits', 'land_cam*.fits', 'ref.fits', 'batches.json'):
+            for pat in ('stk_*.fits', 'land_cam*.fits', 'ref.fits', 'batches.json', 'maps_*.json', 'frames.json'):
                 for f in d.glob(pat):
                     if f.is_file():
                         f.unlink(missing_ok=True)
