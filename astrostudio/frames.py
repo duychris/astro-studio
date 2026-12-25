@@ -71,9 +71,9 @@ def free_memory():
             return _mac_memory()
         except (OSError, subprocess.SubprocessError, KeyError, TypeError):
             return 4e9
-    try:
-        return float(os.sysconf('SC_AVPHYS_PAGES') * os.sysconf('SC_PAGE_SIZE'))
-    except (AttributeError, ValueError, OSError):
+    try:                                             # Linux too gives back what it fills with files
+        return float(re.search(r'MemAvailable:\s+(\d+) kB', Path('/proc/meminfo').read_text())[1]) * 1024
+    except (OSError, TypeError):
         return 4e9
 
 

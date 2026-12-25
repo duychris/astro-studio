@@ -20,8 +20,22 @@ Chủ dự án: "Xử lý bộ ảnh XT5 trong download đi", rồi "fix đi", "
 - VERIFIED: ảnh thật `XT5-ngan-ha-v2` (45 tấm, chạy trọn bằng code này): 44/45 tấm khớp thêm sao ở rìa, soi 100 % góc dưới trái sao hết kéo vệt. Timelapse `XT5-timelapse` 272 khung: hết sụt sáng ở khung 260, bước nhảy lớn nhất khoảng 2 mức.
 - VERIFIED: trước khi có `one_lens`: gate đủ 682 + 9 PASS, M31 và Orion lệch 0. Sau `one_lens`: 684 PASS (không gồm M31, Orion, tốc độ). Sau `_fuji_held`: chỉ `_test_fuji` và `timelapse_synthetic` 44 PASS; `i18n_check` đạt.
 - VERIFIED: `see_through: 3`: `seethrough_synthetic` 52 PASS, `as_shot` và `milkyway_split` 26 PASS. Dựng lại `XT5-ngan-ha-v2`, soi 100 %: hết vệt sáng, gỗ về màu nâu, cây sạch. Mặt nạ của code cuối trùng từng điểm với bản đã dựng ảnh. Còn quầng nhạt sát mép phải, giữa các thanh gỗ.
-- VERIFIED (code cuối, đã lấy `origin/main` fdae866 về nhánh): gate đủ `run_parallel.py` 700 PASS, M31 và Orion lệch 0; `gui_land.py`, `i18n_check.py` đạt.
+- VERIFIED (code cuối, đã lấy `origin/main` fdae866 về nhánh): gate đủ `run_parallel.py` 700 PASS, M31 và Orion lệch 0; `gui_land.py`, `i18n_check.py` đạt. Sau đó lấy thêm 9d638fa (Linux, Mac Intel, không đụng xử lý ảnh): chỉ chạy lại `speed_synthetic`, `update_synthetic`, `gui_update.py`, `i18n_check`, đạt.
 - PENDING: chủ dự án chưa duyệt ảnh, video và chưa cho gộp vào `main`. Bản đang phát (Windows, Mac 0.4.0) chưa có phần này. Bản Mac chưa thử với phần này.
+
+## Bản Linux và bản Mac chip Intel 0.4.0 (Claude, 2026-12-26, nhánh `feat/mac`, worktree `mac`)
+
+Chủ dự án: "Làm hoàn thiện 2 phiên bản mac intel và linux - sau đó upload lên portal kèm chú thích thông tin."
+
+- Dựng và kiểm trên máy của GitHub: `.github/workflows/linux.yml` và `mac.yml` (chạy cho cả hai chip). Cách dùng: `setup/README.md`. Lý do chọn cách làm: [nghien-cuu/port-da-nen-tang.md](nghien-cuu/port-da-nen-tang.md).
+- Linux: `setup/build_linux.py` làm một file AppImage. Thư viện cửa sổ (xcb, xkbcommon, gthread) tự dò bằng `ldd` rồi gói kèm, vì Ubuntu, Debian, openSUSE không cài sẵn đủ. X11, OpenGL, phông chữ, GLib lấy của máy.
+- VERIFIED Linux (lần chạy 51846467991, commit ce18546): mở cửa sổ vi và en, chạy trọn một dự án FITS, nút Dừng trên Ubuntu 22.04, 24.04, 26.04, Debian 13, Fedora 45, Arch, openSUSE Tumbleweed; phần xử lý ảnh đạt trên Ubuntu. File đang phát: SHA-256 `eb2e3e85f00cb6b91a7bf1e6137037bfd991703222abe69050dc7bcd75b827c5`, 229.640.696 byte.
+- VERIFIED Mac Intel (lần chạy 51845692256, commit 40c3b5b): đã ký, Apple công chứng, Gatekeeper nhận; mở cửa sổ vi và en, chạy trọn một dự án FITS, nút Dừng. Phần xử lý ảnh đạt 681, hỏng 1: `speed_synthetic` đòi định vị pano hai lần giống từng bit. Nguyên nhân: thư viện Accelerate của Apple làm tròn khác nhau giữa hai lần chạy trên chip Intel, tâm ống kính lệch tới khoảng 0,00001 điểm ảnh. Không sửa app; sửa bài kiểm, riêng Mac Intel cho lệch dưới khoảng một phần nghìn điểm ảnh (commit 2329990), chạy lại trên đúng file đã ký 6/6 lượt đạt (lần chạy 51852935670). File đang phát: SHA-256 `506b0d2eb44174caa009f25795f8546dcea54cf1ba37fc040719b79dcf804b8c`, 199.996.487 byte.
+- VERIFIED Windows sau khi sửa mã chung: `run_parallel.py` 689 đạt, M31 và Orion lệch 0; `i18n_check`, `update_synthetic` đạt.
+- VERIFIED đã đăng (Version `85ecead4-3de3-4f8f-baa3-4ea85e692591`): trang tải có bốn nút, bốn link `/tai/` trả 200, 18 trang thật khớp với repo; hai file mới đọc ngược từ kho về đúng SHA-256.
+- PENDING: chưa ai bấm thử trên máy Linux hay Mac Intel thật; RAW thật, model AI, M31, Orion chưa kiểm trên hai hệ này. Linux chưa có đổi màu theo hồ sơ màn hình, chưa có bản cho máy ARM.
+- Bản Mac Intel sẽ hết dựng được trên GitHub khoảng mùa thu 2027, khi họ bỏ máy Mac Intel.
+- `update.json` đang phát chưa có khoá `mac`, `linux`. Lần `release.py prepare` kế tiếp tự ghi, theo tên file có trên trang.
 
 ## SEO cho studio.skyradar.vn (Claude, 2026-12-26, nhánh `feat/dem-luot`)
 
@@ -29,9 +43,9 @@ Chủ dự án: "SEO thật mạnh cho trang này... cả tiếng Anh lẫn ti�
 
 - VERIFIED: `site_counts.mjs`, `update_synthetic.py`, `site_pages.py check` đạt; xem bằng mắt 1280 và 375 px, 10 trang tiếng Việt và trang chủ tiếng Anh không tràn ngang.
 - VERIFIED trên trang thật (lần đưa lên đầu: Version `22219116-4b2b-4658-8b06-df63dfb9472a`): 18 trang trả 200, trang lạ trả 404. Sitemap đã gửi trong Search Console, Google đọc được đủ 18 trang; đã xin lập chỉ mục cho các trang chính. Google hiện hay chưa thì phải chờ vài ngày tới vài tuần. Máy kiểm tra của Google từng bị đếm là người xem (2 lượt mỗi lần xin lập chỉ mục); đã lọc và trừ lại 21 lượt trong D1.
-- Hệ máy chạy được (Windows, Mac chip Apple) chỉ ghi ở hai trang chủ; bài hướng dẫn dẫn về đó. Có bản Linux hay Mac Intel thì sửa hai trang chủ, dòng `free` trong `setup/site_pages.py`, và bài Sequator cho Mac.
+- Hệ máy chạy được (Windows, Mac chip Apple và Intel, Linux) chỉ ghi ở hai trang chủ, dòng `free` trong `setup/site_pages.py`, bài Sequator cho Mac và bài chụp bằng điện thoại. Thêm bớt hệ máy thì sửa đủ các chỗ đó.
 - Link từ skyradar.vn: thêm 2026-12-26 ở repo skyradar-web, PR 140 (bảng chào trang chính, `/about`, `/en/about`, `/download`, 54 trang `/diem-chup/`). Đổi địa chỉ bài `/huong-dan/stack-anh-milky-way/`, `ghep-star-trail`, `chup-dai-ngan-ha-bang-dien-thoai` thì phải sửa cả bên đó.
-- PENDING: topic GitHub đã soạn, chờ chủ dự án duyệt.
+- Topic GitHub: 18 topic, chủ dự án duyệt, đưa lên 2026-12-26.
 
 ## Trang studio.skyradar.vn đếm lượt xem, lượt tải (Claude, 2026-12-26, nhánh `feat/dem-luot`, worktree `dem-luot`)
 
@@ -122,8 +136,9 @@ Chủ dự án: "Tao muốn build cho Mac nhưng làm bằng máy tính windows 
 - **Sửa `starless.Psf.learn` (chung mọi hệ; đã vào `main`, bộ cài Windows 0.4.0 đang phát chưa có)**: sao mẫu tối ở giữa thì bỏ, không chia cho 0. Trước đó cả ảnh thành NaN (đen) trên Mac, cùng dữ liệu trên Windows thì dừng vì lỗi. Mới gặp với ảnh giả vẽ sai (chấm đen thay cho sao mờ), chưa gặp ở ảnh thật.
 - VERIFIED trên Windows (có bản sửa trên): `run_parallel.py` 689 PASS, M31 và Orion lệch 0; `i18n_check`, `gui_screen`, `update_synthetic` đạt.
 - VERIFIED trên máy Mac của GitHub (lần chạy 51832946950): dựng `.dmg` 0.4.0, cài, mở cửa sổ vi và en, chạy trọn một dự án FITS, màu cửa sổ, nút Dừng, engine 682 PASS.
-- Trang studio.skyradar.vn có nút Windows và macOS từ 2026-12-26, cả hai ghi Unsigned. File Mac đang phát: `SkyRadar-Astro-Studio-0.4.0-mac-arm64-unsigned.dmg`, SHA-256 `4b0a2e34f78aecd3771f9f0fd48d2c854504030336d277e479fd63f68547a334`. `release.py page` chỉ sửa phần Windows của trang, phần Mac sửa tay.
-- Ký: đủ 5 Secrets, chứng chỉ hết hạn 2028-01-25 (xem `setup/README.md`). COMPLETED_UNVERIFIED: chưa có lượt nào ký xong, lượt 51836562575 bị huỷ vì GitHub hết máy Mac, lượt 51838484256 đang chờ. Đạt thì tải lên R2 với tên không có `-unsigned`, sửa link, mã SHA, bỏ chữ Unsigned ở phía Mac và câu hỏi đáp về máy chặn.
+- Trang studio.skyradar.vn có nút Windows và macOS từ 2026-12-26. File Mac đang phát là bản đã ký `SkyRadar-Astro-Studio-0.4.0-mac-arm64.dmg`, SHA-256 `347aeff84124c08163148a8c9154171085d65942615d86ffaa8b3395daa1d21c` (bản `-unsigned` phát trước đó vẫn nằm trên R2). `release.py page` chỉ sửa phần Windows của trang, phần Mac sửa tay.
+- VERIFIED, lần chạy 51838484256: ký, Apple công chứng, gắn vé; máy Mac của GitHub cài rồi hỏi Gatekeeper: `accepted, source=Notarized Developer ID`; app đã ký mở được, chạy trọn dự án FITS, nút Dừng chạy. Chứng chỉ hết hạn 2028-01-25 (xem `setup/README.md`).
+- GitHub hết máy Mac thì job bị huỷ sau 15 phút khi chưa chạy bước nào: chạy lại bằng `gh run rerun <id> --failed`, không phải lỗi app.
 - Báo bản mới trên Mac: app đọc khoá `mac` trong `update.json`, bản đang phát chưa có khoá này nên app Mac không báo gì. Bản Mac kế tiếp phải ghi `mac` lúc phát hành (`release.manifest(..., mac=...)`). App chỉ báo và mở trang; tự tải rồi cài chưa làm.
 - PENDING: chưa ai bấm thử trên Mac thật; M31, Orion, file RAW thật và model AI chưa kiểm trên Mac.
 

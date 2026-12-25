@@ -23,10 +23,17 @@ Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans 
 - Dưới nút tải có một dòng cho mọi người xem: tổng lượt xem trang, tổng lượt tải, chia Windows và macOS, đếm từ ngày nào.
 - Chỉ lưu tổng theo ngày: không cookie, không địa chỉ IP, không thông tin người xem. Bỏ qua robot; app tự tải bản mới được ghi riêng (`update`), không tính vào lượt tải.
 
+## Sau 0.4.0: bản Linux và bản Mac chip Intel (Claude, 2026-12-26)
+
+- **Bản Linux**: một file AppImage, tải về, cho phép chạy, bấm đúp là mở, không phải cài gì. Dành cho máy Intel hoặc AMD 64-bit.
+- **Bản Mac chip Intel**: macOS 15 trở lên, tức là Mac đời khoảng 2018 đến 2020. Đã ký và Apple công chứng như bản chip Apple.
+- Trang tải có bốn nút, phần cài đặt có ba cột. Bộ đếm lượt tải tính thêm Linux.
+- Ảnh ra không đổi, bản Windows không đổi.
+
 ## Sau 0.4.0: bản Mac (Claude, 2026-12-26)
 
 - App chạy được trên Mac chip Apple (macOS 15 trở lên), dựng thành `.dmg` trên máy Mac của GitHub. Bản Windows không đổi.
-- Trang tải có hai nút Windows và macOS, phần cài đặt viết riêng cho từng hệ. Bản Mac 0.4.0 đang phát là bản Unsigned.
+- Trang tải có hai nút Windows và macOS, phần cài đặt viết riêng cho từng hệ. Bản Mac 0.4.0 đã ký và được Apple công chứng; bản Windows chưa ký.
 - Nút Dừng, thư mục cấu hình, phông chữ, phím tắt (⌘), lời nhắc bản mới theo từng hệ điều hành.
 
 - **Sửa lỗi có ở cả bản Windows** (bộ cài Windows 0.4.0 chưa có, bản sau mới có): bước tách sao thỉnh thoảng làm cả ảnh đen, hoặc dừng vì lỗi, khi trong một ô ảnh chỉ còn vụn của sao sáng. App lấy nhầm các vụn đó làm hình dạng ngôi sao. Ảnh trước đây chạy được thì không đổi.

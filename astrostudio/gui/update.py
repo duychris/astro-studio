@@ -147,6 +147,7 @@ class UpdateBox(QWidget):
             self.note.setText(d.text)
         elif not own:
             self.note.setText(tr('Tải bản mới ở trang của app rồi chép đè vào thư mục Ứng dụng.') if sys.platform == 'darwin' else
+                              tr('Tải tệp mới ở trang của app rồi dùng thay tệp cũ.') if sys.platform == 'linux' else
                               tr('App này chạy từ thư mục chép hoặc mã nguồn nên không tự cài được. Tải bộ cài ở trang của app.'))
         elif d.ready:
             self.note.setText(tr('Đã tải xong. App sẽ đóng, cài trong một đến hai phút rồi tự mở lại dự án đang làm.'))

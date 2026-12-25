@@ -10,7 +10,7 @@ const add = (db, what) => db.prepare('INSERT INTO counts (day, what, n) VALUES (
 export function download(req, env, ctx, name) {
   const range = req.headers.get('Range');
   if (range && range !== 'bytes=0-') return;
-  const what = req.headers.get('User-Agent') === 'AstroStudio' ? 'update' : !person(req) ? null : name.endsWith('.exe') ? 'win' : name.endsWith('.dmg') ? 'mac' : null;
+  const what = req.headers.get('User-Agent') === 'AstroStudio' ? 'update' : !person(req) ? null : name.endsWith('.exe') ? 'win' : name.endsWith('.dmg') ? 'mac' : name.endsWith('.AppImage') ? 'linux' : null;
   if (what) ctx.waitUntil((async () => add(env.DB, what).run())().catch((e) => console.error('count', e)));
 }
 
@@ -24,9 +24,9 @@ function words(rows, lang) {
   const n = (what) => rows.find((r) => r.what === what)?.n ?? 0;
   const day = rows.map((r) => r.day).sort()[0];
   const s = (x) => x.toLocaleString(lang === 'en' ? 'en-US' : 'vi-VN');
-  const both = `(Windows\u00a0${s(n('win'))}, macOS\u00a0${s(n('mac'))})`;
-  if (lang === 'en') return `Page views: ${s(n('view'))}. Downloads: ${s(n('win') + n('mac'))} ${both}. Counted since ${new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}.`;
-  return `${s(n('view'))} lượt xem trang, ${s(n('win') + n('mac'))} lượt tải ${both}, đếm từ ${day.split('-').reverse().join('/')}.`;
+  const both = `(Windows\u00a0${s(n('win'))}, macOS\u00a0${s(n('mac'))}, Linux\u00a0${s(n('linux'))})`;
+  if (lang === 'en') return `Page views: ${s(n('view'))}. Downloads: ${s(n('win') + n('mac') + n('linux'))} ${both}. Counted since ${new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}.`;
+  return `${s(n('view'))} lượt xem trang, ${s(n('win') + n('mac') + n('linux'))} lượt tải ${both}, đếm từ ${day.split('-').reverse().join('/')}.`;
 }
 
 // A guide page: sent as it is, and one more view when it is really there.

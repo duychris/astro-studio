@@ -139,7 +139,8 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `platesolve.py`, `healpix.py` | Định vị chính xác theo danh mục Gaia trên máy, đo méo ống kính, ghi WCS có SIP |
 | `spcc.py`, `data/` | Cân màu theo phổ sao (đường cong cảm biến ở `data/spcc`) hoặc theo nhiệt độ sao; danh mục thiên thể ở `data/catalogue` |
 | `winjob.py` | Dừng engine cùng FFmpeg: Job của Windows, nhóm tiến trình trên Mac (`stop_tree`) |
-| `setup/build_mac.py`, `setup/mac/`, `.github/workflows/mac.yml` | Bản Mac, dựng và kiểm trên máy Mac của GitHub |
+| `setup/build_mac.py`, `setup/mac/`, `.github/workflows/mac.yml` | Bản Mac (chip Apple, Intel), dựng và kiểm trên máy Mac của GitHub |
+| `setup/build_linux.py`, `gate/linux_window.py`, `.github/workflows/linux.yml` | Bản Linux (AppImage), dựng trên Ubuntu 22.04, mở thử trên bảy bản Linux |
 | `gui/screen.py` | Đổi ảnh sang hồ sơ màu của màn hình lúc vẽ, để app hiện giống Photos, Lightroom. Chỉ phần vẽ: ảnh, histogram, số dưới con trỏ và file giữ nguyên |
 | `gui/landbrush.py` | Ô "Giữ tiền cảnh" ở trang Nhập ảnh và Kiểm tra khung: tích thì AI tô sẵn đất (có model), cọ và tẩy để sửa; vùng tô lưu thành `land_*.png` trong dự án |
 | `skymask.py` | Trời và đất của timelapse, vệt sao (dự án mới, `by_stars`): chỗ có sao đi qua là trời, AI lo mép đất. `corrected()` = kết quả của lượt chạy + chỗ người dùng tô (`land`, file `sky_*.png` ở gốc dự án) |
