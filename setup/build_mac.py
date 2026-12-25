@@ -79,8 +79,9 @@ def numba_for_intel(site):
                 shutil.copytree(to / 'lib' / 'python3.12' / 'site-packages', site, dirs_exist_ok=True)
             else:
                 shutil.copy2(to / 'lib' / 'libzstd.1.dylib', site / 'llvmlite' / 'binding' / 'libzstd.1.dylib')
-    for f in (site / 'numba').rglob('omppool*.so'):       # wants LLVM's OpenMP; the app uses numba's own threads
-        f.unlink()
+    for name in ('omppool*.so', 'tbbpool*.so'):           # want LLVM's OpenMP, Intel's TBB; the app starts its threads itself
+        for f in (site / 'numba').rglob(name):
+            f.unlink()
     for f in [*macho(site / 'numba'), *macho(site / 'llvmlite')]:
         for lib in needs(f):
             if lib.startswith('@rpath/') and Path(lib).name in ('libc++.1.dylib', 'libz.1.dylib'):       # macOS has these

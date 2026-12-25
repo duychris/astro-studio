@@ -4,7 +4,7 @@ name: Mac
 on:
   workflow_dispatch:
   push:
-    branches: [feat/mac]
+    branches: [feat/mac, thu/mac-intel]
 permissions:
   contents: read
 concurrency:
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        chip: [arm64, intel]
+        chip: ${{ fromJSON(github.ref_name == 'thu/mac-intel' && '["intel"]' || '["arm64", "intel"]') }}
     timeout-minutes: 180                      # Apple's check is minutes as a rule, hours for an account's first ones
     steps:
       - uses: actions/checkout@v7
@@ -27,6 +27,11 @@ jobs:
           key: native-${{ matrix.chip }}-${{ hashFiles('setup/native.sh') }}
       - name: LibRaw and FFmpeg
         run: bash setup/native.sh native
+      - uses: actions/cache/save@v6           # now, not at the end: a later step may fail
+        if: steps.had.outputs.cache-hit != 'true'
+        with:
+          path: native
+          key: native-${{ matrix.chip }}-${{ hashFiles('setup/native.sh') }}
       - uses: actions/cache/save@v6               # at once: a later step that fails would throw them away
         if: steps.native.outputs.cache-hit != 'true'
         with:
@@ -76,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        chip: [arm64, intel]
+        chip: ${{ fromJSON(github.ref_name == 'thu/mac-intel' && '["intel"]' || '["arm64", "intel"]') }}
         part: [window, engine]
     steps:
       - uses: actions/checkout@v7
