@@ -4,7 +4,7 @@ Cập nhật: 2026-12-26, Claude. Ghi đè file này khi trạng thái đổi; l
 
 ## Máy ảnh Fujifilm, thử bằng RAF X-T5 thật (Claude, 2026-12-26, nhánh `fix/fuji-raf`, worktree `fuji-raf`, tách từ d8ac584)
 
-Chủ dự án: "Xử lý bộ ảnh XT5 trong download đi", rồi "fix đi". Chưa gộp, chưa đẩy GitHub. Bộ ảnh: thẻ `memory/bo-anh-xt5.md`.
+Chủ dự án: "Xử lý bộ ảnh XT5 trong download đi", rồi "fix đi", "Chuẩn bị gộp". Đã commit, chưa gộp, chưa đẩy GitHub. Bộ ảnh: thẻ `memory/bo-anh-xt5.md`.
 
 - `camera._raf_jpeg`, `raw.picture`: ảnh xem trước của RAF; ảnh để tô đất dựng từ RAW vì JPEG trong RAF đã bị máy nắn méo (lệch tới khoảng 60 điểm ảnh).
 - `lamps_out: 2` (dự án mới): nhiễu trên đất tối không bị tính là đèn rọi. Đo trên X-T5 41/45 tấm báo nhầm, nay 0; hai bộ X9 có đèn thật vẫn bắt như trước.
@@ -20,7 +20,8 @@ Chủ dự án: "Xử lý bộ ảnh XT5 trong download đi", rồi "fix đi". C
 - VERIFIED: ảnh thật `XT5-ngan-ha-v2` (45 tấm, chạy trọn bằng code này): 44/45 tấm khớp thêm sao ở rìa, soi 100 % góc dưới trái sao hết kéo vệt. Timelapse `XT5-timelapse` 272 khung: hết sụt sáng ở khung 260, bước nhảy lớn nhất khoảng 2 mức.
 - VERIFIED: trước khi có `one_lens`: gate đủ 682 + 9 PASS, M31 và Orion lệch 0. Sau `one_lens`: 684 PASS (không gồm M31, Orion, tốc độ). Sau `_fuji_held`: chỉ `_test_fuji` và `timelapse_synthetic` 44 PASS; `i18n_check` đạt.
 - VERIFIED: `see_through: 3`: `seethrough_synthetic` 52 PASS, `as_shot` và `milkyway_split` 26 PASS. Dựng lại `XT5-ngan-ha-v2`, soi 100 %: hết vệt sáng, gỗ về màu nâu, cây sạch. Mặt nạ của code cuối trùng từng điểm với bản đã dựng ảnh. Còn quầng nhạt sát mép phải, giữa các thanh gỗ.
-- PENDING: gate đủ (cả M31, Orion, tốc độ) một lần trên code cuối, trước khi gộp. Đã lấy `origin/main` (fdae866) về nhánh. Chủ dự án chưa xem ảnh, video.
+- VERIFIED (code cuối, đã lấy `origin/main` fdae866 về nhánh): gate đủ `run_parallel.py` 700 PASS, M31 và Orion lệch 0; `gui_land.py`, `i18n_check.py` đạt.
+- PENDING: chủ dự án chưa duyệt ảnh, video và chưa cho gộp vào `main`. Bản đang phát (Windows, Mac 0.4.0) chưa có phần này. Bản Mac chưa thử với phần này.
 
 ## SEO cho studio.skyradar.vn (Claude, 2026-12-26, nhánh `feat/dem-luot`)
 
