@@ -92,7 +92,7 @@ def trim_qt(pyqt):
         n = todo.pop()
         if n not in keep:
             keep.add(n)
-            todo |= used((qt / 'lib' / f'{n}.framework' / n).resolve())
+            todo |= used(qt / 'lib' / f'{n}.framework' / 'Versions' / 'A' / n)
     for f in sorted((qt / 'plugins').rglob('*.dylib')):       # a plugin that wants yet another library (Qt Pdf, Qt Virtual Keyboard) goes
         if used(f) - keep - {'QtSvg', 'QtNetwork', 'QtDBus'}:
             f.unlink()
@@ -101,6 +101,10 @@ def trim_qt(pyqt):
     for f in (qt / 'lib').iterdir():
         if f.name.endswith('.framework') and f.name.split('.')[0] not in keep:
             shutil.rmtree(f)
+        elif f.name.endswith('.framework'):           # a wheel cannot hold links, and without these codesign takes it for a broken framework
+            for at, to in (('Versions/Current', 'A'), (f.stem, f'Versions/Current/{f.stem}'), ('Resources', 'Versions/Current/Resources')):
+                if not (f / at).exists() and (f / 'Versions' / 'A' / Path(to).name).exists() | (to == 'A'):
+                    (f / at).symlink_to(to)
     print('   Qt:', ' '.join(sorted(keep)), flush=True)
 
 

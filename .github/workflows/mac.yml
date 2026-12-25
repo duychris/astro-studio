@@ -16,12 +16,18 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: native
         with:
           path: native
           key: native-${{ hashFiles('setup/mac/native.sh') }}
       - name: LibRaw and FFmpeg
         run: bash setup/mac/native.sh native
+      - uses: actions/cache/save@v6               # at once: a later step that fails would throw them away
+        if: steps.native.outputs.cache-hit != 'true'
+        with:
+          path: native
+          key: native-${{ hashFiles('setup/mac/native.sh') }}
       - name: App and .dmg
         env:                                  # without these secrets the app is built unsigned (setup/README.md)
           CERT: ${{ secrets.MAC_CERT_P12 }}
