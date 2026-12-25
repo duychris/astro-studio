@@ -69,7 +69,7 @@ Chủ dự án: "đưa bám lõi Ngân Hà và nối nhiều đêm vào app đi"
 - PENDING: chủ dự án chưa xem trong app. App chưa tự bỏ ảnh chụp thử đầu đêm (góc máy, thông số khác).
 - Hai video D4 gửi chủ dự án (4K ngang, 1440×2560 dọc) dựng bằng script riêng, ngoài app: `C:\Users\admin\Pictures\AstroStudio\timelapse-D4-video`.
 
-## Bản Mac (Claude, 2026-12-25, nhánh `feat/mac`, worktree `mac`, tách từ origin/main 20ee449)
+## Bản Mac (Claude, 2026-12-26, nhánh `feat/mac`, worktree `mac`, đã gộp vào `main` 2026-12-26)
 
 Chủ dự án: "Tao muốn build cho Mac nhưng làm bằng máy tính windows này", "Tao có acc apple developer nhé". Nghiên cứu trước đó: [nghien-cuu/port-da-nen-tang.md](nghien-cuu/port-da-nen-tang.md).
 
@@ -77,10 +77,13 @@ Chủ dự án: "Tao muốn build cho Mac nhưng làm bằng máy tính windows 
 - Chỗ riêng từng hệ: `tools._folders`, `winjob.stop_tree`, `frames._mac_memory`, `i18n.native`, `theme.FONT`, `updates.read` (khoá `mac`). Không tăng `version` bước nào.
 - Đã trả lời chủ dự án: không nhúng Siril vào bản Mac vì app không còn gọi tới.
 - Đã gộp 0.4.0 (`main` 4710f2e) ngày 2026-12-26. Thêm cho Mac: thanh tiêu đề tối, cửa sổ khai màu sRGB để macOS tự đổi theo màn hình (`gui/screen.tell_mac`), chiều vuốt hai ngón.
-- **Sửa `starless.Psf.learn` (chung mọi hệ, chưa vào `main`)**: sao mẫu tối ở giữa thì bỏ, không chia cho 0. Trước đó cả ảnh thành NaN (đen) trên Mac, cùng dữ liệu trên Windows thì dừng vì lỗi. Mới gặp với ảnh giả vẽ sai (chấm đen thay cho sao mờ), chưa gặp ở ảnh thật.
+- **Sửa `starless.Psf.learn` (chung mọi hệ; đã vào `main`, bộ cài Windows 0.4.0 đang phát chưa có)**: sao mẫu tối ở giữa thì bỏ, không chia cho 0. Trước đó cả ảnh thành NaN (đen) trên Mac, cùng dữ liệu trên Windows thì dừng vì lỗi. Mới gặp với ảnh giả vẽ sai (chấm đen thay cho sao mờ), chưa gặp ở ảnh thật.
 - VERIFIED trên Windows (có bản sửa trên): `run_parallel.py` 689 PASS, M31 và Orion lệch 0; `i18n_check`, `gui_screen`, `update_synthetic` đạt.
 - VERIFIED trên máy Mac của GitHub (lần chạy 51832946950): dựng `.dmg` 0.4.0, cài, mở cửa sổ vi và en, chạy trọn một dự án FITS, màu cửa sổ, nút Dừng, engine 682 PASS.
-- PENDING: ký và công chứng (cần 5 GitHub Secrets của chủ dự án); chưa ai bấm thử trên Mac thật; M31, Orion, file RAW thật và model AI chưa kiểm trên Mac; chưa đưa bản sửa tách sao vào `main`; trang studio.skyradar.vn chưa có nút tải cho Mac.
+- Trang studio.skyradar.vn có nút Windows và macOS từ 2026-12-26, cả hai ghi Unsigned. File Mac đang phát: `SkyRadar-Astro-Studio-0.4.0-mac-arm64-unsigned.dmg`, SHA-256 `4b0a2e34f78aecd3771f9f0fd48d2c854504030336d277e479fd63f68547a334`. `release.py page` chỉ sửa phần Windows của trang, phần Mac sửa tay.
+- Ký: đủ 5 Secrets, chứng chỉ hết hạn 2028-01-25 (xem `setup/README.md`). COMPLETED_UNVERIFIED: chưa có lượt nào ký xong, lượt 51836562575 bị huỷ vì GitHub hết máy Mac, lượt 51838484256 đang chờ. Đạt thì tải lên R2 với tên không có `-unsigned`, sửa link, mã SHA, bỏ chữ Unsigned ở phía Mac và câu hỏi đáp về máy chặn.
+- Báo bản mới trên Mac: app đọc khoá `mac` trong `update.json`, bản đang phát chưa có khoá này nên app Mac không báo gì. Bản Mac kế tiếp phải ghi `mac` lúc phát hành (`release.manifest(..., mac=...)`). App chỉ báo và mở trang; tự tải rồi cài chưa làm.
+- PENDING: chưa ai bấm thử trên Mac thật; M31, Orion, file RAW thật và model AI chưa kiểm trên Mac.
 
 ## Sửa các lỗi Gemini soi ở 0.3.9, thêm Gỡ nền (Claude, 2026-12-25, nhánh `fix/loi-0.3.9`, worktree `loi-039`)
 

@@ -1,11 +1,12 @@
 # Changelog
 
-## Chưa phát hành: bản Mac (nhánh `feat/mac`)
+## Sau 0.4.0: bản Mac (Claude, 2026-12-26)
 
 - App chạy được trên Mac chip Apple (macOS 15 trở lên), dựng thành `.dmg` trên máy Mac của GitHub. Bản Windows không đổi.
+- Trang tải có hai nút Windows và macOS, phần cài đặt viết riêng cho từng hệ. Bản Mac 0.4.0 đang phát là bản Unsigned.
 - Nút Dừng, thư mục cấu hình, phông chữ, phím tắt (⌘), lời nhắc bản mới theo từng hệ điều hành.
 
-- **Sửa lỗi có ở cả bản Windows**: bước tách sao thỉnh thoảng làm cả ảnh đen, hoặc dừng vì lỗi, khi trong một ô ảnh chỉ còn vụn của sao sáng. App lấy nhầm các vụn đó làm hình dạng ngôi sao. Ảnh trước đây chạy được thì không đổi.
+- **Sửa lỗi có ở cả bản Windows** (bộ cài Windows 0.4.0 chưa có, bản sau mới có): bước tách sao thỉnh thoảng làm cả ảnh đen, hoặc dừng vì lỗi, khi trong một ô ảnh chỉ còn vụn của sao sáng. App lấy nhầm các vụn đó làm hình dạng ngôi sao. Ảnh trước đây chạy được thì không đổi.
 
 ## 0.4.0, 2026-12-26
 
