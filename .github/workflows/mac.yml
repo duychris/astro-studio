@@ -1,0 +1,93 @@
+# The Mac app, built and checked on GitHub's Mac (Apple chip), because the owner works on Windows. Nothing is published:
+# the .dmg waits under "Artifacts" of the run for 14 days.
+name: Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/mac]
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: native
+          key: native-${{ hashFiles('setup/mac/native.sh') }}
+      - name: LibRaw and FFmpeg
+        run: bash setup/mac/native.sh native
+      - name: App and .dmg
+        env:                                  # without these secrets the app is built unsigned (setup/README.md)
+          CERT: ${{ secrets.MAC_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: |
+          set -euo pipefail
+          if [ -n "$CERT" ]; then
+            chain="$RUNNER_TEMP/sign.keychain-db"; pass=$(uuidgen)
+            security create-keychain -p "$pass" "$chain"
+            security set-keychain-settings -lut 7200 "$chain"
+            security unlock-keychain -p "$pass" "$chain"
+            echo "$CERT" | base64 -d > "$RUNNER_TEMP/cert.p12"
+            security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PASSWORD" -k "$chain" -T /usr/bin/codesign
+            rm "$RUNNER_TEMP/cert.p12"
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$chain" >/dev/null
+            security list-keychains -d user -s "$chain" login.keychain-db
+            who=$(security find-identity -v -p codesigning "$chain" | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')
+            printf '%s' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+            NOTARY_KEY_FILE="$RUNNER_TEMP/notary.p8" python3 -u setup/build_mac.py --native native --out dist --sign "$who" --notary
+          else
+            python3 -u setup/build_mac.py --native native --out dist
+          fi
+      - name: Check the app
+        run: '"dist/SkyRadar Astro Studio.app/Contents/Resources/python/bin/python3.12" -B gate/portable.py "dist/SkyRadar Astro Studio.app"'
+      - name: Put the keys away
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/sign.keychain-db" 2>/dev/null || true; rm -f "$RUNNER_TEMP/notary.p8"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac-dmg
+          path: dist/*.dmg
+          retention-days: 14
+          compression-level: 0
+  check:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [window, engine]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac-dmg
+      - name: Install as a user would
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg *.dmg
+          ditto "/tmp/dmg/SkyRadar Astro Studio.app" "/Applications/SkyRadar Astro Studio.app"
+          echo "APP=/Applications/SkyRadar Astro Studio.app" >> "$GITHUB_ENV"
+      - name: The window
+        if: matrix.part == 'window'
+        run: '"$APP/Contents/Resources/python/bin/python3.12" -B gate/mac_window.py "$APP" pictures'
+      - name: The engine
+        if: matrix.part == 'engine'
+        env:
+          PYTHONDONTWRITEBYTECODE: 1
+          QT_QPA_FONTDIR: /System/Library/Fonts
+          ASTRO_GATE_JOBS: 3
+        run: ASTRO_LIBRAW="$APP/Contents/Resources/app/astrostudio/libraw" "$APP/Contents/Resources/python/bin/python3.12" -s gate/run_parallel.py
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.part == 'window'
+        with:
+          name: pictures
+          path: pictures

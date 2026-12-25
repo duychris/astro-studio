@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QPushButton, QSlider
 from .. import camera
 from .common import label, load_qimage, seg
 from .data import _size
-from .i18n import tr
+from .i18n import native, tr
 from .theme import C
 
 
@@ -86,7 +86,7 @@ class LandBrush(QWidget):
         t.addLayout(row)
         row = QHBoxLayout()
         self.b_undo = QPushButton(tr('Hoàn tác'))
-        self.b_undo.setToolTip('Ctrl+Z')
+        self.b_undo.setToolTip(native('Ctrl+Z'))
         self.b_undo.clicked.connect(viewer.land_undo)
         self.b_clear = QPushButton(tr('Xoá hết'))
         self.b_clear.setToolTip(tr('Xoá mọi nét đã tô. Hoàn tác được.'))

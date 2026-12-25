@@ -135,7 +135,8 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `cleanup.py` | Dọn tệp trung gian: bước đã dọn (`cleaned` trong `project.json`) chỉ tính là xong khi bước ngay sau còn xong, xem `Project.valid` |
 | `platesolve.py`, `healpix.py` | Định vị chính xác theo danh mục Gaia trên máy, đo méo ống kính, ghi WCS có SIP |
 | `spcc.py`, `data/` | Cân màu theo phổ sao (đường cong cảm biến ở `data/spcc`) hoặc theo nhiệt độ sao; danh mục thiên thể ở `data/catalogue` |
-| `winjob.py` | Gắn tiến trình con vào Job của Windows: dừng app là FFmpeg dừng theo |
+| `winjob.py` | Dừng engine cùng FFmpeg: Job của Windows, nhóm tiến trình trên Mac (`stop_tree`) |
+| `setup/build_mac.py`, `setup/mac/`, `.github/workflows/mac.yml` | Bản Mac, dựng và kiểm trên máy Mac của GitHub |
 | `gui/landbrush.py` | Ô "Giữ tiền cảnh" ở trang Nhập ảnh và Kiểm tra khung: tích thì AI tô sẵn đất (có model), cọ và tẩy để sửa; vùng tô lưu thành `land_*.png` trong dự án |
 | `landai.py`, `gui/models.py` | Model AI người dùng tự tải: danh sách, tải, xoá, luồng chạy. `find_sky` hỏi SAM 2.1 từ 5 điểm ở nửa trên ảnh, phần còn lại là đất. Model nằm ở `%LOCALAPPDATA%\AstroStudio\models` |
 | `gui/` | `app.py` (cửa sổ, menu, thanh bước, `main`), `common.py` (tiện ích, luồng nền, `BadFrames`), `pages/` (7 mixin theo trang: `project.py`, `importing.py`, `framing.py`, `run.py`, `colour.py`, `finish.py`, `export.py`), `widgets.py`, `theme.py` (màu, chữ), `i18n.py` và `en.py` (tiếng Anh) |

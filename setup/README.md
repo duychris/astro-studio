@@ -23,6 +23,27 @@ Lệnh đầu dựng `dist/SkyRadar Astro Studio/` (726 MB, gồm FFmpeg 231 MB,
 Icon do `setup/make_icon.py` vẽ ra `astrostudio/gui/icon.ico`; chỉ chạy lại khi muốn đổi hình.
 Mỗi lần dựng thay hẳn bản cũ trong `dist/`; script không đụng thư mục nào không phải do nó tạo. Còn thiếu gì: [standalone.md](../docs/nghien-cuu/standalone.md).
 
+## Dựng bản Mac (chip Apple, macOS 15 trở lên)
+
+Máy chủ dự án là Windows nên bản Mac dựng trên máy Mac của GitHub: `.github/workflows/mac.yml`, tự chạy khi đẩy nhánh `feat/mac`. Lấy tệp về:
+
+```powershell
+gh run download --name mac-dmg --dir dist/mac
+```
+
+`setup/mac/native.sh` dựng LibRaw và FFmpeg, `setup/build_mac.py` ghép app và đóng `.dmg`, `gate/portable.py` và `gate/mac_window.py` kiểm. M31 và Orion không kiểm được ở đó vì `gate/data/` không lên git.
+
+Ký và công chứng: tự bật khi repo có đủ năm Secrets (Settings, Secrets and variables, Actions). Chủ dự án tự tạo và tự dán, agent không cầm khoá:
+
+| Secret | Là gì |
+|---|---|
+| `MAC_CERT_P12` | Chứng chỉ "Developer ID Application" kèm khoá riêng, tệp `.p12` đổi sang base64 |
+| `MAC_CERT_PASSWORD` | Mật khẩu của tệp `.p12` |
+| `NOTARY_KEY_P8` | Nội dung tệp `.p8` của khoá App Store Connect API |
+| `NOTARY_KEY_ID`, `NOTARY_ISSUER` | Key ID và Issuer ID của khoá đó |
+
+Bản Mac không tự cài bản mới. Khi có bản Mac mới thì thêm `"mac": "<số bản>"` vào payload của `update.json`; không có mục này thì app trên Mac không báo gì.
+
 ## Gửi bản mới cho người dùng
 
 Phải được chủ dự án đồng ý trước: lệnh cuối đưa bản mới lên mạng, và mọi app đang dùng (từ 0.3.3) sẽ báo có bản mới ở lần mở sau.

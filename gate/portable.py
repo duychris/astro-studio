@@ -1,4 +1,4 @@
-"""Check the standalone folder made by setup/build_portable.py, about a minute:
+"""Check the standalone folder made by setup/build_portable.py, or the Mac app made by setup/build_mac.py, about a minute:
 
   python -s gate/portable.py [folder] [--image picture.tif]
 
@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+WIN = os.name == 'nt'
 PROBE = r'''
 import json, sys, os
 import cv2, scipy.ndimage, scipy.optimize, astropy.io.fits, astropy.wcs
@@ -49,6 +50,9 @@ print('@@' + json.dumps({
 def clean_env(home):
     """This computer's environment with an empty user profile and without the Python installed here."""
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(('PYTHON', 'MSYS', 'XDG_', 'VIRTUAL_ENV'))}
+    if not WIN:
+        home.mkdir(parents=True, exist_ok=True)
+        return {**env, 'PATH': '/usr/bin:/bin', 'HOME': str(home), 'PYTHONIOENCODING': 'utf-8', 'PYTHONDONTWRITEBYTECODE': '1'}
     win = os.environ['SystemRoot']
     for d in ('Local', 'Roaming'):
         (home / d).mkdir(parents=True, exist_ok=True)
@@ -64,7 +68,9 @@ def main():
     ap.add_argument('--image')
     a = ap.parse_args()
     root, bad = Path(a.folder).resolve(), []
-    py = str(root / 'python' / 'python.exe')
+    if root.suffix == '.app':
+        root = root / 'Contents' / 'Resources'
+    py = str(root / 'python' / ('python.exe' if WIN else 'bin/python3.12'))
 
     def ok(name, good, note=''):
         print(f"{'ok  ' if good else 'FAIL'} {name}  {note}")
@@ -73,7 +79,8 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix='portable_', ignore_cleanup_errors=True) as tmp:
         env = clean_env(Path(tmp) / 'Hồ sơ trống')
-        env['PYTHONPATH'] = str(REPO)                 # must be ignored
+        if WIN:
+            env['PYTHONPATH'] = str(REPO)             # must be ignored; on the Mac the launcher takes it away
         r = subprocess.run([py, '-c', PROBE], env=env, cwd=tmp, capture_output=True, text=True, encoding='utf-8', timeout=180)
         line = next((s for s in r.stdout.splitlines() if s.startswith('@@')), None)
         if not line:
@@ -81,7 +88,7 @@ def main():
             sys.exit('FAIL the folder\'s Python does not run')
         d = json.loads(line[2:])
         ok('only its own files are loaded', not d['outside'], str(d['outside'][:3] or ''))
-        ok('no Siril in it', not any(root.rglob('siril*.exe')) and not (root / 'siril').exists())
+        ok('no Siril in it', not any(root.rglob('siril*.exe' if WIN else 'siril*cli*')) and not (root / 'siril').exists())
         ok('its own LibRaw', d['raw'].startswith('0.22'), d['raw'])
         ok('the app stacks by itself, compiled into the user\'s folder', abs(d['stack'][0] - 3000) < 3 and d['stack'][1] < 25 and d['stack'][2] < 3120
            and Path(d['compiled']).is_relative_to(Path(tmp)) and any(Path(d['compiled']).rglob('*.nbc')), str([round(v, 1) for v in d['stack']]))

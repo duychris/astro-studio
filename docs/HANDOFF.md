@@ -2,6 +2,16 @@
 
 Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Bản Mac (Claude, 2026-12-25, nhánh `feat/mac`, worktree `mac`, tách từ origin/main 20ee449)
+
+Chủ dự án: "Tao muốn build cho Mac nhưng làm bằng máy tính windows này", "Tao có acc apple developer nhé". Nghiên cứu trước đó: [nghien-cuu/port-da-nen-tang.md](nghien-cuu/port-da-nen-tang.md).
+
+- Dựng và kiểm trên máy Mac của GitHub: `.github/workflows/mac.yml`. Cách dùng, cách ký: `setup/README.md`, mục "Dựng bản Mac".
+- Chỗ riêng từng hệ: `tools._folders`, `winjob.stop_tree`, `frames._mac_memory`, `i18n.native`, `theme.FONT`, `updates.read` (khoá `mac`). Không tăng `version` bước nào.
+- Đã trả lời chủ dự án: không nhúng Siril vào bản Mac vì app không còn gọi tới.
+- VERIFIED trên Windows: `run_parallel.py` 552 PASS, M31 và Orion lệch 0; `gui_update` (vi, en), `update_synthetic`, `i18n_check` đạt.
+- PENDING: xem trạng thái dựng ở tab Actions của repo; M31, Orion chưa kiểm được trên Mac; chưa ký, chưa công chứng; chưa thử file RAW thật trên Mac.
+
 ## Sửa các lỗi Gemini soi ở 0.3.9, thêm Gỡ nền (Claude, 2026-12-25, nhánh `fix/loi-0.3.9`, worktree `loi-039`)
 
 Chủ dự án: "Xem gemini đánh giá", rồi "Làm tất cả". Bản đánh giá 9 mục của Gemini nằm ở `docs/HANDOFF.md` trong thư mục repo chính (chưa commit). Chủ dự án duyệt gộp vào `main` (PR 4); việc build và thử bản đóng gói giao cho phiên khác. Chưa phát hành.

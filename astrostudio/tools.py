@@ -3,14 +3,27 @@ installer can point them at portable copies without touching the pipeline."""
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 
 PKG_DIR = Path(__file__).resolve().parent
-CONFIG_DIR = Path(os.environ.get('APPDATA', Path.home())) / 'AstroStudio'
+
+
+def _folders():
+    """-> where this system keeps a user's settings, and the larger data that belong to this computer"""
+    home, env = Path.home(), os.environ.get
+    if os.name == 'nt':
+        return Path(env('APPDATA', home)), Path(env('LOCALAPPDATA', home))
+    if sys.platform == 'darwin':
+        return (home / 'Library' / 'Application Support',) * 2
+    return Path(env('XDG_CONFIG_HOME') or home / '.config'), Path(env('XDG_DATA_HOME') or home / '.local' / 'share')
+
+
+_ROAMING, _LOCAL = _folders()
+CONFIG_DIR = _ROAMING / 'AstroStudio'
 CONFIG_FILE = CONFIG_DIR / 'tools.json'
 SEEN_FILE = CONFIG_DIR / 'tools_seen.json'          # star catalogues last found in the user's own Siril, in case it forgets them
 
-_LOCAL = Path(os.environ.get('LOCALAPPDATA', Path.home()))
 # The standalone folder (setup/build_portable.py): <root>/bundle.json, app/astrostudio, python. None = run from the repo
 DATA = PKG_DIR / 'data'                             # catalogues of bright stars and objects, sensor and filter curves
 BUNDLE = PKG_DIR.parent.parent if (PKG_DIR.parent.parent / 'bundle.json').is_file() else None
@@ -26,7 +39,7 @@ USER_SIRIL = {'gaia_astro_catalog': 'catalogue_gaia_astro', 'gaia_photo_catalog'
 
 
 if BUNDLE:
-    DEFAULTS['ffmpeg'] = [str(BUNDLE / 'ffmpeg' / 'ffmpeg.exe'), 'ffmpeg']
+    DEFAULTS['ffmpeg'] = [str(BUNDLE / 'ffmpeg' / ('ffmpeg.exe' if os.name == 'nt' else 'ffmpeg')), 'ffmpeg']
 
 
 def _first_existing(cands):

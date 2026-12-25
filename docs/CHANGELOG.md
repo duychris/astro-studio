@@ -1,5 +1,10 @@
 # Changelog
 
+## Chưa phát hành: bản Mac (nhánh `feat/mac`)
+
+- App chạy được trên Mac chip Apple (macOS 15 trở lên), dựng thành `.dmg` trên máy Mac của GitHub. Bản Windows không đổi.
+- Nút Dừng, thư mục cấu hình, phông chữ, phím tắt (⌘), lời nhắc bản mới theo từng hệ điều hành.
+
 ## 2026-12-25 (Claude, sửa lỗi bản 0.3.9 và thêm Gỡ nền, chưa phát hành)
 
 - **Sửa lỗi**: ảnh Ngân Hà đã kéo "Làm nổi Dải Ngân Hà" hay "Độ nổi chi tiết" thì nút **Tự động** của Cả ảnh và Nền trời báo "Không đo được ảnh". Nay chạy được.

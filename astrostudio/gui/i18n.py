@@ -10,6 +10,7 @@ gate/i18n_check.py finds text that has no English yet."""
 import os
 import re
 import string
+import sys
 from functools import lru_cache
 
 from PyQt6.QtCore import QSettings
@@ -34,11 +35,21 @@ if LANG not in LANGS:
     LANG = 'vi'
 
 
+_MAC = (('Ctrl+Alt+', '⌥⌘'), ('Ctrl+Y', '⇧⌘Z'), ('Ctrl+', '⌘'), ('Alt+', '⌥'), ('Thùng rác của Windows', 'Thùng rác'), ('the Windows Recycle Bin', 'the Trash'))
+
+
+def native(text, mac=sys.platform == 'darwin'):
+    """Keys and places by the names they have on this system"""
+    for a, b in _MAC if mac else ():
+        text = text.replace(a, b)
+    return text
+
+
 def tr(text, lang=None):
     if (lang or LANG) == 'vi':
-        return text
+        return native(text)
     from .en import WINDOW
-    return WINDOW.get(text, text)
+    return native(WINDOW.get(text, text))
 
 
 def number(text):

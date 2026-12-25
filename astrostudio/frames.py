@@ -4,6 +4,9 @@ their stars, averaging. The app's own work from end to end, on 16-bit FITS files
 Files are written bottom row first (ROWORDER BOTTOM-UP), 65535 = full scale; stacks are 32-bit, 1 = 65535. A pixel that is 0 in every
 colour lies outside its frame."""
 import os
+import re
+import subprocess
+import sys
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -43,6 +46,13 @@ def told(fn, n, tell):
     return one
 
 
+def _mac_memory():
+    """macOS fills idle memory with files it has read, so what it calls free is always little: count what it gives back on demand"""
+    said = subprocess.run(['/usr/bin/vm_stat'], capture_output=True, text=True, timeout=5).stdout
+    pages = dict(re.findall(r'Pages ([a-z -]+):\s+(\d+)', said))
+    return float(re.search(r'page size of (\d+)', said)[1]) * sum(int(pages[k]) for k in ('free', 'inactive', 'speculative'))
+
+
 def free_memory():
     """bytes free now; 4 GB where the system does not tell"""
     try:
@@ -56,6 +66,11 @@ def free_memory():
             return float(s.free)
     except (AttributeError, OSError):
         pass
+    if sys.platform == 'darwin':
+        try:
+            return _mac_memory()
+        except (OSError, subprocess.SubprocessError, KeyError, TypeError):
+            return 4e9
     try:
         return float(os.sysconf('SC_AVPHYS_PAGES') * os.sysconf('SC_PAGE_SIZE'))
     except (AttributeError, ValueError, OSError):

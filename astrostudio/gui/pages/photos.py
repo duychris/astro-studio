@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QSlider, QTableWid
 
 from ... import panophotos, panoview
 from ..common import engine_text, label, seg
-from ..i18n import tr
+from ..i18n import native, tr
 from ..theme import C
 from ..widgets import ElidedLabel, to_qimage
 
@@ -148,7 +148,7 @@ class PhotoPageMixin:
         self.k_size.valueChanged.connect(self.viewer.set_brush)
         q.addWidget(self.k_size, 1)
         q.addStretch()
-        self.k_undo = button(q, tr('Hoàn tác'), 'Ctrl+Z', self.viewer.land_undo)
+        self.k_undo = button(q, tr('Hoàn tác'), native('Ctrl+Z'), self.viewer.land_undo)
         self.k_clear = button(q, tr('Xoá hết'), tr('Xoá mọi nét đã tô. Hoàn tác được.'), self.viewer.land_clear)
         button(q, tr('Huỷ'), 'Esc', lambda: self._end_paint(False))
         self.k_done = button(q, tr('Xong'), 'Enter', lambda: self._end_paint(True))

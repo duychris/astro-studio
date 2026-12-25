@@ -4,9 +4,14 @@ On Windows a killed parent does not take its children with it, and
 `taskkill /T` can miss one whose middle process has gone. A Job Object with KILL_ON_JOB_CLOSE fixes that: the
 engine puts itself in the job, children inherit it, and when the engine dies for any reason (Stop button, crash,
 closed window) Windows closes the job handle and ends every process still in it.
+
+Elsewhere the engine leads a process group of its own, which the Stop button ends as a whole. FFmpeg reads from the engine, so
+it also ends by itself when the engine is gone.
 """
 import ctypes
 import os
+import signal
+import subprocess
 import sys
 from ctypes import wintypes
 
@@ -32,13 +37,31 @@ class _ExtLimit(ctypes.Structure):
                 ('PeakProcessMemoryUsed', ctypes.c_size_t), ('PeakJobMemoryUsed', ctypes.c_size_t)]
 
 
+OWN_GROUP = 'ASTRO_OWN_GROUP'
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 JobObjectExtendedLimitInformation = 9
+
+
+def stop_tree(pid):
+    """Stop button: end the engine and the helpers it started (FFmpeg)"""
+    if os.name == 'nt':
+        subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+        return
+    for kill in (os.killpg, os.kill):                # no group of that number: it has just started, and has no helpers yet
+        try:
+            return kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
 
 
 def kill_children_with_me():
     """Best effort: returns True when the job is in place. Never raises."""
     global _job
+    if os.name != 'nt' and os.environ.get(OWN_GROUP):        # started by the window: a group of its own, for stop_tree
+        try:
+            os.setsid()
+        except OSError:                              # it leads one already
+            pass
     if os.name != 'nt' or _job is not None:
         return _job is not None
     try:
