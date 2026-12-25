@@ -1,23 +1,29 @@
 {
- "version": "0.3.9",
+ "version": "0.4.0",
  "vi": [
-  "App tự làm mọi bước, từ đọc RAW, ghép ảnh tới định vị và cân màu. Không cần Siril nữa và bộ cài không kèm Siril.",
-  "Kéo thanh Làm nổi Dải Ngân Hà thì dải sáng lên mà vẫn đậm màu, trước đây bị bạc.",
-  "Ảnh Ngân Hà từ RAW: bầu trời cân màu theo sao trong ảnh, đất cân riêng, nên trời bớt ngả lục mà cây vẫn xanh. Máy đã đổi kính lọc (máy mod) được tự nhận ra, ảnh không còn tím hồng.",
-  "Rừng và núi tối giữ đúng màu, không thành hồng tím khi kéo sáng.",
-  "Kéo mạnh các thanh Ngân Hà vẫn mượt, khe bụi không ám xanh. Độ bão hoà kéo được xa hơn trước.",
-  "Pano: xoay và cắt khung ngay trên ảnh, bấm vài điểm để cân chân trời, tô bỏ máy bay hay đèn xe trên từng tấm, xuất lớp cho Photoshop.",
-  "Thêm Đường cong và nút chấm điểm trung tính ở trang Hoàn thiện.",
-  "Màu mới chỉ có ở dự án tạo mới, muốn làm lại ảnh cũ thì tạo dự án mới. Dự án Ngân Hà cũ sẽ mời chạy lại bước cuối; đã kéo thanh nào của vùng Ngân Hà thì ảnh có thể đổi."
+  "Ảnh Ngân Hà chụp có cây: kẽ lá là trời thật, hết mảng xám quanh tán. App tự biết máy đứng trên chân hay đặt trên tracker.",
+  "Timelapse bám theo lõi Ngân Hà, có khung dọc 9:16, nối được nhiều đêm thành một video. Dải Ngân Hà trong video có thanh chỉnh riêng.",
+  "Xuất timelapse kiểu sao chổi nhanh hơn khoảng 3 lần. File đang xuất dở không còn nằm ở thư mục kết quả, và dung lượng báo trước đã sát hơn.",
+  "Vệt sao: thêm thanh Màu sao, Đầu to, Thon vệt. Vệt chạy tiếp sau cành cây khô. Bỏ kiểu Xoáy vì nó làm vỡ sao.",
+  "Đèn pin, đèn xe rọi vào vài tấm không còn làm sáng đất ở ảnh vệt sao và ảnh Ngân Hà chụp RAW. Timelapse thì tích ô Bỏ đèn rọi vào đất.",
+  "Đường chân trời của vệt sao và timelapse hết vẽ sai khi có mái nhà, cành cây chìa từ trên xuống. Chỗ nào còn sai thì sửa bằng cọ, không phải chạy lại.",
+  "Khoanh cả vật: bấm lên cái cây, cái lều hay tinh vân là AI tô giúp (cần tải model AI). Ảnh deep-sky có lớp Vật để chỉnh riêng từng tinh vân, thiên hà.",
+  "Ảnh Ngân Hà có ô Gỡ nền để trừ ánh đèn đô thị, mặc định tắt.",
+  "Màu trong app khớp với Photos và Lightroom trên màn hình có hồ sơ màu riêng. File xuất không đổi.",
+  "Sửa lỗi nút Tự động báo Không đo được ảnh khi đã làm nổi Dải Ngân Hà.",
+  "Tách cây, đường chân trời mới, bỏ đèn rọi ở vệt sao và ảnh Ngân Hà chỉ có ở dự án tạo mới. Dự án cũ giữ nguyên ảnh, trừ dự án từng kéo thanh Xoáy: vệt sẽ thẳng lại."
  ],
  "en": [
-  "The app does every step itself, from reading RAW and stacking to plate solving and color. Siril is no longer needed and no longer comes with the installer.",
-  "Raising the Milky Way slider now brightens the band and keeps its color; before, it turned pale.",
-  "Milky Way pictures from RAW: the sky is balanced on the stars in the picture and the land on its own, so the sky loses its green cast while trees stay green. A modified camera (filter replaced) is recognized, and its pictures no longer come out purple.",
-  "Dark woods and hills keep their color instead of turning pink or purple when brightened.",
-  "The Milky Way sliders stay smooth when pushed hard, and dust lanes no longer turn blue. Saturation reaches further than before.",
-  "Panoramas: rotate and crop right on the picture, click a few points to level the horizon, paint out aircraft or car lights in a single photo, export layers for Photoshop.",
-  "Curves and a neutral-point picker on the Finish page.",
-  "The new colors apply to new projects only; to redo an older picture, make a new project. Older Milky Way projects ask to run the last step again, and pictures where you moved the Milky Way sliders may change."
+  "Milky Way pictures with trees: real sky between the leaves, no more grey patches around the crown. The app can tell a tripod from a tracker by itself.",
+  "Timelapse can follow the core of the Milky Way, has a vertical 9:16 frame and joins several nights into one video. The Milky Way in the video has its own sliders.",
+  "Timelapse with comet trails exports about 3 times faster. A file still being written no longer sits in the output folder, and the size shown beforehand is closer to the real one.",
+  "Star trails: new sliders for star color, a rounder head and thinner ends. Trails carry on behind bare branches. The Swirl style is gone because it broke the stars apart.",
+  "A torch or a car that lit a few photos no longer brightens the land in star trails and in Milky Way pictures from RAW. For timelapse, tick the box that removes lamps on the land.",
+  "The horizon of star trails and timelapse is no longer drawn wrong when a roof or a branch reaches in from above. What is still wrong can be fixed with a brush, without running again.",
+  "Click a tree, a tent or a nebula and the AI outlines it (needs the AI model). Deep-sky pictures have an Objects layer to adjust one nebula or galaxy by itself.",
+  "Milky Way pictures have a background removal box for city glow, off by default.",
+  "Colors in the app match Photos and Lightroom on screens with their own color profile. Exported files are the same as before.",
+  "Fixed: the Auto button said it could not measure the picture once the Milky Way had been brightened.",
+  "Trees, the new horizon and lamp removal in star trails and Milky Way pictures apply to new projects only. Older projects keep their picture, except those that used the Swirl slider: their trails are straight again."
  ]
 }

@@ -1,6 +1,10 @@
 # Changelog
 
-## 2026-12-25 (Claude, vệt sao kiểu mới và bỏ đèn rọi, chưa phát hành)
+## 0.4.0, 2026-12-26
+
+Gồm mọi mục bên dưới cho tới 0.3.9. Bộ cài cho Windows, tải ở [studio.skyradar.vn](https://studio.skyradar.vn); ghi chú phát hành ở `setup/release_notes.json`.
+
+## 2026-12-25 (Claude, vệt sao kiểu mới và bỏ đèn rọi, có trong 0.4.0)
 
 - **Vệt sao**: ba thanh mới. **Màu sao** trả màu thật cho vệt đã cháy trắng, **Đầu to** cho cuối vệt nở tròn (sao càng sáng càng to), **Thon vệt** làm chỗ mờ cũng nhỏ dần. Kiểu Sao chổi và Thon hai đầu dùng sẵn hai thanh sau.
 - **Bỏ kiểu Xoáy**: vệt thật bị bẻ cong thì sao vỡ nát. Dự án cũ từng dùng thanh này thì mở lại sẽ thấy vệt thẳng như lúc chụp.
@@ -13,7 +17,7 @@
 - **Thư mục output không còn file video dở**: đang xuất thì file nằm trong cache, xong mới xuất hiện. Video cũ đang mở ở chương trình khác thì bản mới lưu cạnh nó, tên có `_v2`.
 - **Ước tính dung lượng video** đúng hơn: trước đây báo khoảng 7 MB cho file 41 MB. Lần đầu app báo một khoảng, từ lần sau tính theo video đã xuất của chính dự án.
 
-## 2026-12-25 (Claude, khoanh vùng bằng AI và sửa vùng đất, chưa phát hành)
+## 2026-12-25 (Claude, khoanh vùng bằng AI và sửa vùng đất, có trong 0.4.0)
 
 - **Sửa lỗi**: timelapse và vệt sao vẽ sai đường chân trời khi có mái, thanh gỗ hay cành cây chìa từ trên xuống. App nay nhìn chỗ sao đi qua để biết đâu là trời. Có model AI thì AI lo phần mép đất. Chỉ áp cho dự án mới.
 - **Sửa vùng đất…** ở trang Hoàn thiện của timelapse và vệt sao: tô thêm hoặc tẩy bớt ngay trên ảnh, không phải chạy lại. Dùng được cả cho dự án cũ.
@@ -21,14 +25,14 @@
 - **Nhóm Ngân Hà** ở trang Hoàn thiện của timelapse: Làm nổi, Độ nổi chi tiết, Độ bão hoà chỉ tác động lên dải, trên mọi khung của video. Vùng này trôi theo trời, không chạm đất, tự nhẹ đi chỗ mây che. Bấm Xem › Ngân Hà để thấy vùng. Dùng được cho dự án cũ. Ảnh phải có giờ chụp và tiêu cự; không tìm được dải thì app nói lý do.
 - **Lớp "Vật"** cho ảnh deep-sky: chọn tinh vân, thiên hà theo tên (ảnh đã định vị) hoặc tô tay, rồi chỉnh riêng độ sáng, màu, chi tiết. Sao và phần còn lại không đổi. Mọi thanh ở 0 thì ảnh y như cũ.
 
-## 2026-12-25 (Claude, tách cây khỏi trời, chưa phát hành)
+## 2026-12-25 (Claude, tách cây khỏi trời, có trong 0.4.0)
 
 - **Hết mảng xám quanh tán cây** ở ảnh Dải Ngân Hà chụp từ RAW: kẽ lá là trời thật có sao tròn, cành vẫn nét. App tự biết máy đứng trên chân hay đặt trên tracker rồi chọn cách lấy đất.
 - Chụp bằng tracker: đất và cây lấy từ tấm nét nhất, không còn bị nhoè do cộng nhiều tấm lệch nhau.
 - Vùng đất vẫn do người dùng tô. App chỉ tính lại mép ở gần cây và sườn tối; núi mờ, biển mây giữ đúng vùng đã tô.
 - Chỉ áp cho dự án tạo mới. **Dự án cũ giữ nguyên ảnh.** Thiếu ảnh gốc, giờ chụp, hoặc không định vị được sao thì app ghép như trước và ghi rõ lý do.
 
-## 2026-12-25 (Claude, timelapse bám lõi Ngân Hà và nối nhiều đêm, chưa phát hành)
+## 2026-12-25 (Claude, timelapse bám lõi Ngân Hà và nối nhiều đêm, có trong 0.4.0)
 
 - **Bám lõi Ngân Hà** (trang Hoàn thiện của timelapse, nhóm Động): khung hình trôi theo lõi suốt video, xem trước được ngay. App tự tìm lõi bằng sao và giờ chụp, nên ảnh phải có giờ chụp và tiêu cự. Tìm không được thì ghi rõ lý do.
 - **Khung dọc 9:16** cho video, chọn được ở trang Hoàn thiện và trang Xuất.
@@ -37,7 +41,7 @@
 - Không bật các phần này thì video xuất ra như cũ.
 - **Màu trong app khớp với Photos, Lightroom**: trên màn hình có hồ sơ màu riêng, app vẽ thẳng số sRGB nên ảnh trong app đậm và gắt hơn file xuất. Nay app đổi theo hồ sơ của màn hình lúc vẽ. File xuất không đổi. Dự án cũ không phải chạy lại.
 
-## 2026-12-25 (Claude, sửa lỗi bản 0.3.9 và thêm Gỡ nền, chưa phát hành)
+## 2026-12-25 (Claude, sửa lỗi bản 0.3.9 và thêm Gỡ nền, có trong 0.4.0)
 
 - **Sửa lỗi**: ảnh Ngân Hà đã kéo "Làm nổi Dải Ngân Hà" hay "Độ nổi chi tiết" thì nút **Tự động** của Cả ảnh và Nền trời báo "Không đo được ảnh". Nay chạy được.
 - **Gỡ nền** cho ảnh Ngân Hà: ô tích ở vùng Nền, kèm thanh Mức gỡ nền. Trừ ánh đèn đô thị và mảng màu loang, giữ dải Ngân Hà, sao và đất đã tô. Mặc định tắt, ảnh cũ không đổi.
