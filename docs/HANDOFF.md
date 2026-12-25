@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## AI chọn vùng dùng chung; đường chân trời timelapse (Claude, 2026-12-25, nhánh `fix/chan-troi-timelapse`, worktree `chan-troi-tl`, đã commit, chưa gộp, chưa đẩy)
+## AI chọn vùng dùng chung; đường chân trời timelapse (Claude, 2026-12-25, nhánh `fix/chan-troi-timelapse`, worktree `chan-troi-tl`, đã gộp vào `main` trên máy, chưa đẩy GitHub)
 
 - Người dùng báo timelapse (Fuji X-T5, có thanh gỗ chìa từ góc trên) vẽ sai đường chân trời. Nguyên nhân: `milkyway.skyline` chỉ cho mỗi cột một điểm ranh; vệt sao dùng chung `stages_trails._skyline` nên cùng lỗi.
 - Chủ dự án chọn "Làm cả 3", cả ba đã viết: `skymask.py` nối vào `star_trails`, `timelapse_prep` (tham số `by_stars`, chỉ dự án mới); nút "Sửa vùng đất…"; "Khoanh cả vật" ở mọi cọ; lớp "Vật" cho deep-sky (`areas.py`). Lý do và số đo: [nghien-cuu/ai-chon-vung.md](nghien-cuu/ai-chon-vung.md).
