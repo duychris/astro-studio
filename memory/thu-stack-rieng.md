@@ -33,7 +33,7 @@ So trên cùng các khung đã căn bằng `lens.py`, với đúng lệnh stack 
   D4, D600 qua `mw_split` lệch dưới 0,1 % độ sáng, sao 5,714 / 5,743 và 2,680 / 2,675 px; Dwarf M42 48 khung, vệt sao, timelapse, pano 35 tấm Z6 II khớp bản cũ.
 - **Cân theo độ nét:** mũ 6 hợp trời Ngân Hà, nhưng deep-sky thì nhiễu hơn Siril 18 % vì bỏ phí khung. Mũ 4 bằng Siril, chọn mũ 3 (`DEEP`): ít nhiễu hơn 5-8 %, sao to hơn 2 %.
 - **Bẫy:** `np.moveaxis` trả về mảng không liền khối, OpenCV không ghi vào được (`dst=`). Bài giả lập đạt mà pano thật hỏng; dùng `np.ascontiguousarray`.
-- CHƯA thử bằng ảnh thật: Fuji X-Trans, mosaic deep-sky nhiều ô. Danh mục Gaia vẫn nằm ở `%LOCALAPPDATA%\siril`, app chỉ đọc file; Python để phát triển cũng ở đó, nên đừng gỡ Siril trên máy này.
+- Fuji X-Trans đã thử bằng ảnh thật (2026-12-26, [[bo-anh-xt5]]). CHƯA thử: mosaic deep-sky nhiều ô. Danh mục Gaia vẫn nằm ở `%LOCALAPPDATA%\siril`, app chỉ đọc file; Python để phát triển cũng ở đó, nên đừng gỡ Siril trên máy này.
 
 - **Trong app (2026-12-25):** `astrostudio/ownstack.py`, bật bằng `own_stack` của `stack_camera`, chỉ template Ngân Hà mới, từ 8 khung, chỉ khi căn sao bằng `lens.py` được. Kết quả trùng từng điểm với bản thử trên D600.
   Chạy thật dự án D4: 30 khung ghép khoảng 15 giây, đỏ/lục trời 0,490 thành 0,506 (trung bình các khung 0,505), nhiễu màu giảm 17 %.

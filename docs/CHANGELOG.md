@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-26 (Claude, máy ảnh Fujifilm, nhánh `fix/fuji-raf`, chưa gộp)
+
+Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans đúng ngay, sáu chỗ sau thì sai và đã sửa:
+
+- **Ảnh xem trước của file RAF**: trước đây app không lấy được, nên trang Nhập ảnh trống và không tô được đất.
+- **Tô đất trên ảnh Fuji khớp với ảnh ghép**: JPEG trong RAF đã bị máy nắn méo ống kính, lệch RAW tới khoảng 60 điểm ảnh. App nay dựng ảnh để tô từ chính RAW.
+- **Đất rất tối không còn bị báo nhầm là có đèn rọi** ở ảnh Ngân Hà (bộ X-T5: 41/45 tấm báo nhầm, nay 0). Đèn thật của bộ X9 vẫn bắt đủ như trước. Chỉ áp cho dự án mới.
+- **Timelapse Fuji lúc bình minh không còn tối sập một bậc**: máy để DR tự động đổi sang DR200 thì RAW tối đi một nửa mà ISO, tốc độ vẫn ghi như cũ. App nay đọc được mục đó, thanh **Khử bước nhảy sáng** san được chỗ này. Dự án timelapse cũ phải tạo lại mới có.
+- **Sao ở góc tối không còn bị kéo vệt** khi ghép Ngân Hà bằng ống góc rộng, máy hãng nào cũng vậy: app đo một độ méo ống kính chung cho mọi tấm thay vì đoán riêng từng tấm. Góc dưới trái của bộ X-T5 từng lệch tới 28 điểm ảnh, nay dưới 0,6. Chỉ áp cho dự án mới.
+- **Hết vệt sáng giữa các vật che ở góc tối của ảnh, thanh gỗ và tường được rọi sáng không còn ngả xám, lẫn sao** ở ảnh Ngân Hà có tô đất: app bù tối góc trước khi đo chỗ nào là trời. Chỉ áp cho dự án mới.
+
 ## 0.4.0, 2026-12-26
 
 Gồm mọi mục bên dưới cho tới 0.3.9. Bộ cài cho Windows, tải ở [studio.skyradar.vn](https://studio.skyradar.vn); ghi chú phát hành ở `setup/release_notes.json`.

@@ -77,6 +77,47 @@ def follow():
         cv2.connectedComponents(found.astype(np.uint8))[0] - 1
 
 
+def corners(dark=.12, n=9, step=1.2, seed=8):
+    """The same sky behind a lens that leaves the corners in the dark: only star lists, no pictures.
+    -> worst corner error (px) with a bend for each frame, with one for all, the middle with one for all, still mount left alone"""
+    rng = np.random.default_rng(seed)
+    v = rng.normal(size=(26000, 3))
+    v = v[v[:, 2] > .3 * np.linalg.norm(v, axis=1)]
+    v /= np.linalg.norm(v, axis=1, keepdims=True)
+    flux = .02 + .3 * rng.pareto(2.2, len(v)).clip(0, 3)
+    axis = np.array([.5, .7, .5]) / np.linalg.norm([.5, .7, .5])
+    where, few, every = [], [], []
+    for k in range(n):
+        q = v @ Rotation.from_rotvec(np.radians(step) * (k - n // 2) * axis).as_matrix().T
+        p = np.full((len(v), 2), np.nan)
+        ok = q[:, 2] > .25
+        p[ok] = vec2pix(q[ok], W, H, F, k1=-.09, k2=.02)
+        where.append(p)
+        i = np.flatnonzero((np.nan_to_num(p, nan=-1) > 5).all(1) & (np.nan_to_num(p, nan=1e6) < [W - 5, H - 5]).all(1))
+        r = np.hypot(*(p[i] - [W / 2, H / 2]).T) / (np.hypot(W, H) / 2)
+        light = flux[i] * np.where(r > .7, dark, 1)
+        o = i[np.argsort(-light)]
+        few.append(p[o[:900]] + rng.normal(0, .15, (min(900, len(o)), 2)))
+        every.append(p[o] + rng.normal(0, .2, (len(o), 2)))
+    mid = n // 2
+    maps, _ = lens.follow_stars(few[mid], few, list(range(n)), mid, W, H)
+    one = lens.one_lens(every[mid], every, maps, W, H, lambda *_: None)
+
+    def off(ms, lo, hi):
+        bad = []
+        for k in (0, n - 1):
+            a, b = where[mid], where[k]
+            ok = (np.nan_to_num(a, nan=-1) > 5).all(1) & (np.nan_to_num(a, nan=1e6) < [W - 5, H - 5]).all(1)
+            ok &= (np.nan_to_num(b, nan=-1) > 5).all(1) & (np.nan_to_num(b, nan=1e6) < [W - 5, H - 5]).all(1)
+            r = np.hypot(*(a - [W / 2, H / 2]).T) / (np.hypot(W, H) / 2)
+            ok &= (np.nan_to_num(r) >= lo) & (np.nan_to_num(r) < hi)
+            bad.append(np.percentile(np.hypot(*(ms[k](a[ok]) - b[ok]).T), 95) if ms[k] else 99)
+        return float(max(bad))
+    still = [lens.Map(np.eye(3), np.zeros((15, 2)), W, H, 4)] * n
+    same = lens.one_lens(every[mid], [every[mid]] * n, still, W, H, lambda *_: None)
+    return off(maps, .85, 1.1), off(one, .85, 1.1), off(one, 0, .5), all(a is b for a, b in zip(same, still))
+
+
 def fringes():
     """Red drawn 0.1 % larger, blue 0.05 % smaller -> error of the red centres before and after (px, towards the edges)"""
     rng = np.random.default_rng(5)
@@ -191,5 +232,6 @@ if __name__ == '__main__':
     print('circled: %d stars taken for galaxies, the galaxy found %s' % circled())
     print('cast: spread %.3f -> %.3f, band colour kept %.2f, brightness %.3f, land %.6f' % cast())
     print('follow: fit %d/%d, bent %.2f px, flat %.2f px, hot found %.2f, marked %d' % follow())
+    print('dark corners: a bend for each frame %.2f px, one lens %.2f px, middle %.2f px, still mount left alone %s' % corners())
     print('fringes: %.2f -> %.2f px, grey picture untouched %s' % fringes())
     print('halo: grain x%.2f, heart/rim %.2f, width %.2f -> %.2f' % halo())

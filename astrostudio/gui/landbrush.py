@@ -9,7 +9,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QImage, QTransform
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget
 
-from .. import camera
+from .. import camera, raw
 from .common import label, load_qimage, seg
 from .data import _size
 from .i18n import tr
@@ -18,11 +18,20 @@ from .theme import C
 
 
 def first_look(file):
-    """the picture a camera file brings along, turned as the camera was held -> QImage or None"""
+    """the picture a camera file brings along, turned as the camera was held -> QImage or None. Fujifilm: made from the readings,
+    the JPEG inside is straightened by the camera and the land painted on it would lie up to 60 pixels beside the land (X-T5)"""
     if not str(file).lower().endswith(camera.RAW_EXT):
         return load_qimage(file)
-    jpg = camera.embedded_jpeg(file)
-    img = QImage.fromData(jpg) if jpg else QImage()
+    img = QImage()
+    if str(file).lower().endswith('.raf'):
+        try:
+            a = raw.picture(file)
+            img = QImage(a.tobytes(), a.shape[1], a.shape[0], 3 * a.shape[1], QImage.Format.Format_RGB888).copy()
+        except (OSError, ValueError):
+            pass
+    if img.isNull():
+        jpg = camera.embedded_jpeg(file)
+        img = QImage.fromData(jpg) if jpg else QImage()
     turn = {3: 180, 6: 90, 8: 270}.get(camera.read_exif(file).get('orientation'))
     return None if img.isNull() else img.transformed(QTransform().rotate(turn)) if turn else img
 

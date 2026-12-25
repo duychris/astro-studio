@@ -2,6 +2,26 @@
 
 Cập nhật: 2026-12-26, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Máy ảnh Fujifilm, thử bằng RAF X-T5 thật (Claude, 2026-12-26, nhánh `fix/fuji-raf`, worktree `fuji-raf`, tách từ d8ac584)
+
+Chủ dự án: "Xử lý bộ ảnh XT5 trong download đi", rồi "fix đi". Chưa gộp, chưa đẩy GitHub. Bộ ảnh: thẻ `memory/bo-anh-xt5.md`.
+
+- `camera._raf_jpeg`, `raw.picture`: ảnh xem trước của RAF; ảnh để tô đất dựng từ RAW vì JPEG trong RAF đã bị máy nắn méo (lệch tới khoảng 60 điểm ảnh).
+- `lamps_out: 2` (dự án mới): nhiễu trên đất tối không bị tính là đèn rọi. Đo trên X-T5 41/45 tấm báo nhầm, nay 0; hai bộ X9 có đèn thật vẫn bắt như trước.
+- `one_lens` (dự án Ngân Hà mới, `lens.one_lens`): một độ méo ống kính chung cho mọi tấm, mỗi tấm chỉ còn phép xoay. `follow_stars` khớp mặt cong bậc 4 riêng từng tấm theo 900 sao sáng nhất; góc tối gần như không có sao nào trong đó nên lệch tới 28 điểm ảnh, mà nhật ký vẫn báo 0,29 vì là trung vị cả khung. Lưu dạng đa thức bậc 12 trong `maps_*.json`, `seethrough` đọc như cũ. Máy bám sao thì bỏ qua.
+- `camera._fuji_held`: DR200, DR400 của Fuji (mục 0x1403, 0x140b) làm RAW tối đi 1, 2 bậc mà ISO, tốc độ ghi như cũ. Tính vào `timelapse.frame_ev`; thanh Khử bước nhảy sáng san được. Dự án timelapse đã chuẩn bị xong từ trước thì phải tạo lại.
+- `see_through: 3` (dự án mới): vệt sáng giữa các thanh gỗ và mặt gỗ ngả xám. `seethrough.through` nhận `shade` (từ `milkyway.lens_shade`): đo phần trời lọt qua sau khi bù tối góc, trước đó trời ở góc tối bị coi là bị che một phần. `_boards`: vật đặc được rọi sáng đều không phải tán cây. `_glow`: dải mây sáng sát chân trời không phải đèn. Tìm sao vẫn đo trên ảnh chưa bù, bù rồi thì hạt nhiễu ở góc bị tính là sao và cả mảng trời trên ngọn cây X9 thành đất.
+  Đo lại mặt nạ trên `d600alc-tach-cay`, hai bộ X9: đổi dưới 0,1 % khung, cành cây giữ nguyên. Dự án cũ (1, 2) giữ kết quả cũ.
+- **Còn sót, chưa sửa**:
+  - Vệt sao vẫn dò đèn rọi kiểu cũ (không `grain`): đo trên X-T5 bỏ nhầm 6,7 % số khối trời. Chưa thử trên ảnh vệt sao thật.
+  - Máy lưới X-Trans không đo được sao trong RAW, trời giữ cân trắng máy ghi (đã biết từ trước).
+  - RAF chụp dọc mới thử bằng file giả. JPEG của hãng khác có bị nắn méo hay không thì chưa kiểm.
+  - Mép trái và góc dưới trái bộ X-T5 có quầng xám khi kéo sáng, ảnh đã chỉnh cắt bỏ mép (trái 4 %, dưới 2,7 %).
+- VERIFIED: ảnh thật `XT5-ngan-ha-v2` (45 tấm, chạy trọn bằng code này): 44/45 tấm khớp thêm sao ở rìa, soi 100 % góc dưới trái sao hết kéo vệt. Timelapse `XT5-timelapse` 272 khung: hết sụt sáng ở khung 260, bước nhảy lớn nhất khoảng 2 mức.
+- VERIFIED: trước khi có `one_lens`: gate đủ 682 + 9 PASS, M31 và Orion lệch 0. Sau `one_lens`: 684 PASS (không gồm M31, Orion, tốc độ). Sau `_fuji_held`: chỉ `_test_fuji` và `timelapse_synthetic` 44 PASS; `i18n_check` đạt.
+- VERIFIED: `see_through: 3`: `seethrough_synthetic` 52 PASS, `as_shot` và `milkyway_split` 26 PASS. Dựng lại `XT5-ngan-ha-v2`, soi 100 %: hết vệt sáng, gỗ về màu nâu, cây sạch. Mặt nạ của code cuối trùng từng điểm với bản đã dựng ảnh. Còn quầng nhạt sát mép phải, giữa các thanh gỗ.
+- PENDING: gate đủ (cả M31, Orion, tốc độ) một lần trên code cuối, trước khi gộp. Nhánh chậm 12 commit so với `origin/main`, phải gộp `main` vào trước. Chủ dự án chưa xem ảnh, video.
+
 ## Bản 0.4.0 đã phát hành (Claude, 2026-12-26, nhánh `feat/vet-sao-x9`, worktree `vet-sao-x9`)
 
 Chủ dự án: "Gộp vào main, check xem có những thay đổi gì rồi xuất app release 0.4.0 - đẩy update, cập nhật trang portal". Đã gộp vào `main`, đẩy GitHub, chạy `release.py publish`.
@@ -31,7 +51,7 @@ Chủ dự án: "Sửa code trên nhánh mới từ main, chạy gate, chưa mer
 
 - Người dùng báo timelapse (Fuji X-T5, có thanh gỗ chìa từ góc trên) vẽ sai đường chân trời. Nguyên nhân: `milkyway.skyline` chỉ cho mỗi cột một điểm ranh; vệt sao dùng chung `stages_trails._skyline` nên cùng lỗi.
 - Chủ dự án chọn "Làm cả 3", cả ba đã viết: `skymask.py` nối vào `star_trails`, `timelapse_prep` (tham số `by_stars`, chỉ dự án mới); nút "Sửa vùng đất…"; "Khoanh cả vật" ở mọi cọ; lớp "Vật" cho deep-sky (`areas.py`). Lý do và số đo: [nghien-cuu/ai-chon-vung.md](nghien-cuu/ai-chon-vung.md).
-- **PENDING**: bộ ảnh X-T5 là của người dùng, không có trên máy này. Mới thử bằng cảnh giả và vật che dán lên khung D4 thật. Cần nhờ người đó chạy lại bằng dự án mới (dự án cũ thì dùng "Sửa vùng đất…").
+- Bộ ảnh X-T5 đó nay có trên máy và đã chạy (xem mục đầu file). Lúc viết phần này thì chưa có. Mới thử bằng cảnh giả và vật che dán lên khung D4 thật. Cần nhờ người đó chạy lại bằng dự án mới (dự án cũ thì dùng "Sửa vùng đất…").
 - Tên theo danh mục chỉ là gợi ý: M42, NGC 2024 khoanh đúng; cụm sao thưa (NGC 1981) và tinh vân rất mờ (IC 424, IC 434) khoanh lệch, người dùng phải sửa bằng cọ.
 - Hạn chế đã biết: thanh, cành bị đèn rọi sáng ngang trời thì vẫn sót một phần (đo 16-19 %), phải sửa bằng cọ.
 - Việc thêm sau "Làm cả 3": **mask Ngân Hà cho cả timelapse** ("mask ngân hà ấy"). `skyband.py` mới; `skytrack.core_path(turns=True)` trả hướng máy của mọi khung; ba thanh `mw`, `mw_detail`, `mw_sat` và Xem › Ngân Hà ở trang Hoàn thiện, đặt mốc được. Đã thử trên hai đêm D4 thật (bản sao), xuất video 720p cả 221 khung đêm 2-3. Lần đầu tìm dải mất 25–45 giây, sau đó đọc lại. Chưa thử bộ có bình minh và Trăng, chưa thử ống tele.

@@ -9,9 +9,10 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Máy ảnh trước](camera-first.md) — Dwarf/Seestar chỉ là tuỳ chọn
 - [File trên máy trước](local-files-first.md) — ảnh để thử nằm ở `C:\Users\admin\Downloads`, quét ở đó; không tối ưu cho NAS, không dùng ổ Z:
 - [Bộ ảnh X9 Ultra](bo-anh-x9-ultra.md) — RAW điện thoại để thử app; hai loạt tripod có cây thật; danh sách tấm bị đèn rọi
+- [Bộ ảnh X-T5](bo-anh-xt5.md) — RAF X-Trans để thử app; tấm nào dùng cho việc gì; JPEG trong RAF lệch RAW
 - [Bộ cài kèm công cụ, gửi bản mới](phat-hanh-bo-cai.md) — đích phát hành; app tự cập nhật, phát hành chỉ bằng `setup/release.py`, giữ khoá ký
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
-- [Gate và cache](gate-va-cache.md) — ảnh đã duyệt không đổi, khi nào tăng version
+- [Gate và cache](gate-va-cache.md) — chỉ gate khi cần, đúng phần vừa sửa; gate đủ một lần trước khi gộp; khi nào tăng version
 - [Bẫy Siril](bay-siril-va-ai.md) — chỉ còn dùng khi so kết quả với Siril hoặc đọc dự án cũ
 - [Pano không dùng GPS](pano-khong-dung-gps.md) — ghép bằng plate solve và hiệu giờ chụp; khung hình phải chỉnh được; bẫy mức đen, chân trời, trục xoay nhiều hàng
 - [Ghép stack khác máy](ghep-stack-khac-may.md) — gain theo sao, nền theo trời trống

@@ -67,8 +67,26 @@ def _tiff(buf, base):
     return out
 
 
+def _fuji_held(buf, start):
+    """Fujifilm DR200 and DR400: the RAW is taken one or two stops darker to save the highlights, the JPEG is lifted again, and
+    shutter, aperture and ISO say nothing. On DR-Auto the camera changes to it by itself in the middle of a night, at dawn. -> stops"""
+    i = buf.find(b'FUJIFILM', start)
+    while i > 0:                                               # the name of the maker stands before its notes too
+        if buf[i + 8:i + 12] == b'\x0c\0\0\0' and i + 14 <= len(buf):
+            n = struct.unpack('<H', buf[i + 12:i + 14])[0]
+            for k in range(min(n, 200)):
+                e = buf[i + 14 + 12 * k:i + 26 + 12 * k]
+                if len(e) == 12:
+                    tag, kind, _, v = struct.unpack('<HHIH2x', e)
+                    if tag in (0x1403, 0x140b) and kind == 3 and v in (200, 400):         # set by hand, chosen by the camera
+                        return v // 200
+            return 0
+        i = buf.find(b'FUJIFILM', i + 8)
+    return 0
+
+
 def read_exif(path):
-    """-> dict(make, model, exposure s, iso, focal mm, date) for TIFF-based raws, CR3, RAF and DNG."""
+    """-> dict(make, model, exposure s, iso, focal mm, date, held: stops the RAW is darker than those say) for TIFF-based raws, CR3, RAF and DNG."""
     p = Path(path)
     with open(p, 'rb') as fh:
         buf = fh.read(1 << 20)
@@ -92,6 +110,9 @@ def read_exif(path):
         j = buf.find(b'Exif\0\0')
         if j > 0:
             out = _tiff(buf, j + 6)
+            held = _fuji_held(buf, j + 6)
+            if held:
+                out['held'] = held
     else:
         out = _tiff(buf, 0)
         # Lightroom writes this block at the very end of a DNG, many programs that of a TIFF
@@ -515,12 +536,42 @@ def lookup(name):
     return hits[0] if hits else None
 
 
+def _raf_jpeg(path):
+    """Fujifilm: the header of the file says where the camera's JPEG lies. That JPEG carries the camera's whole EXIF, a thumbnail and
+    pieces that look like the start of another one, so a search through the bytes finds the wrong thing or nothing (X-T5).
+    It comes back without its turn mark: like the preview of other cameras it lies as the sensor does, the caller turns it"""
+    with open(path, 'rb') as fh:
+        head = fh.read(92)
+        if head[:15] != b'FUJIFILMCCD-RAW' or len(head) < 92:
+            return None
+        at, n = struct.unpack('>2I', head[84:92])
+        fh.seek(at)
+        jpg = bytearray(fh.read(n))
+    if len(jpg) < n or jpg[:3] != b'\xff\xd8\xff':
+        return None
+    t = jpg.find(b'Exif\0\0', 0, 64) + 6
+    if t > 5 and jpg[t:t + 2] in (b'II', b'MM'):
+        e = '<' if jpg[t:t + 2] == b'II' else '>'
+        try:
+            d = t + struct.unpack_from(e + 'I', jpg, t + 4)[0]
+            for i in range(struct.unpack_from(e + 'H', jpg, d)[0]):
+                if struct.unpack_from(e + 'H', jpg, d + 2 + 12 * i)[0] == 0x112:
+                    struct.pack_into(e + 'H', jpg, d + 10 + 12 * i, 1)
+        except struct.error:
+            pass
+    return bytes(jpg)
+
+
 def embedded_jpeg(path, max_bytes=60 << 20):
     """Largest JPEG preview embedded in a RAW file (bytes) or None. Cameras store a full-size or
     near-full-size preview, which is enough for a first look without demosaicing."""
     p = Path(path)
     if p.suffix.lower() not in RAW_EXT:
         return None
+    if p.suffix.lower() == '.raf':
+        jpg = _raf_jpeg(p)
+        if jpg:
+            return jpg
     data = p.read_bytes()[:max_bytes]
     best, i = None, data.find(b'\xff\xd8\xff')
     while i >= 0:

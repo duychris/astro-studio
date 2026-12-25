@@ -5,6 +5,7 @@ align_colours   the lens draws red, green and blue at slightly different sizes: 
 follow_stars    frames of a wide lens follow the stars with one flat transform (a homography) only in the middle: the lens bends
                 the picture, so stars towards the edges end up as short trails. Here each frame gets a bent map onto the
                 reference, from its own stars. Lamps on the land are left out by a mask.
+one_lens        the same bend for all frames, measured from all of them: right in dark corners too.
 Positions are (x, y) in pixels; rows run the way the array does."""
 from concurrent.futures import ThreadPoolExecutor
 
@@ -291,6 +292,157 @@ def follow_stars(ref, lists, times, t_ref, w, h, known=(), log=print):
         else:
             note[i] = 'không khớp'
     return maps, note
+
+
+def all_stars(planes, hide=None):
+    """Every star, the ones in a dark corner too: each is held against the grain around it, where find_stars takes the brightest of
+    the whole frame and a corner the lens dims to a fifth is left with hardly any. -> n x 2, best first"""
+    lum = planes.astype(np.float32).mean(0) if planes.ndim == 3 else planes.astype(np.float32)
+    h, w = lum.shape
+    half = cv2.resize(lum, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
+    f = cv2.GaussianBlur(half, (0, 0), 1.1) - cv2.GaussianBlur(half, (0, 0), 5)
+    a = np.abs(f)
+    z = f / (1.25 * cv2.blur(np.minimum(a, 3 * float(np.median(a[::3, ::3]))), (81, 81)) + 1e-9)
+    y, x = np.nonzero((f == cv2.dilate(f, np.ones((7, 7), np.uint8))) & (z > 6))
+    ok = (x > 1) & (y > 1) & (x < f.shape[1] - 2) & (y < f.shape[0] - 2)
+    y, x = y[ok], x[ok]
+    o = np.argsort(-z[y, x])
+    y, x = y[o], x[o]
+
+    def top(l, m, r):
+        return np.clip((l - r) / np.minimum(2 * (l - 2 * m + r), -1e-12), -.5, .5)
+    xy = np.stack([x + top(f[y, x - 1], f[y, x], f[y, x + 1]), y + top(f[y - 1, x], f[y, x], f[y + 1, x])], 1) * 2. + .5
+    if hide is not None and len(xy):
+        q = np.clip(xy.astype(int), 0, [w - 1, h - 1])
+        xy = xy[~hide[q[:, 1], q[:, 0]]]
+    return xy
+
+
+def _evenly(xy, w, h, per=20, nx=12, ny=8):
+    """The best few of every part of the frame"""
+    k = np.minimum((xy[:, 0] * nx / w).astype(int), nx - 1) + nx * np.minimum((xy[:, 1] * ny / h).astype(int), ny - 1)
+    return xy[np.sort(np.concatenate([np.flatnonzero(k == c)[:per] for c in range(nx * ny)]))]
+
+
+def _flat(H, p):
+    q = np.c_[p, np.ones(len(p))] @ H.T
+    return q[:, :2] / q[:, 2:]
+
+
+def _homography(a, b, unit, rounds):
+    """Flat transform a -> b by least squares, far pairs counting less and less -> (H, distances in pixels)"""
+    n, z = len(a), np.zeros((len(a), 3))
+    A = np.c_[a, np.ones(n)]
+    X = np.vstack([np.c_[A, z, -a * b[:, :1]], np.c_[z, A, -a * b[:, 1:]]])
+    y, wt = np.r_[b[:, 0], b[:, 1]], np.ones(n)
+    for _ in range(rounds):
+        ww = np.r_[wt, wt]
+        H = np.append(np.linalg.lstsq(X * ww[:, None], y * ww, rcond=None)[0], 1).reshape(3, 3)
+        e = np.hypot(*(_flat(H, a) - b).T) * unit
+        wt = 1 / (1 + (e / .7) ** 2)
+    return H, e
+
+
+class _Glass:
+    """How one lens bends the picture: k = three numbers along the distance from its middle, and where that middle lies"""
+
+    def __init__(self, w, h, k=None):
+        self.half, self.mid, self.k = np.hypot(w, h) / 2, np.array([(w - 1) / 2, (h - 1) / 2]), np.zeros(5) if k is None else np.array(k, float)
+
+    def _grow(self, r):
+        return 1 + r * (self.k[0] + r * (self.k[1] + r * self.k[2]))
+
+    def straight(self, p):
+        q = (p - self.mid) / self.half - self.k[3:]
+        return q * self._grow((q * q).sum(1, keepdims=True))
+
+    def bent(self, u):
+        q = u.copy()
+        for _ in range(30):
+            q = u / self._grow((q * q).sum(1, keepdims=True))
+        return (q + self.k[3:]) * self.half + self.mid
+
+
+def one_lens(ref, lists, maps, w, h, log=print):
+    """follow_stars gives every frame a bend of its own, from the brightest stars. A dark corner has next to none of those, and there
+    the bend was a guess: 28 pixels off after 22 minutes (Fujifilm X-T5, 18 mm) while the middle fitted to .3. But all frames came
+    through the same lens: its bend is measured once, from all of them, and a frame only adds how the sky had turned.
+    ref, lists: all_stars of the reference and of each frame; maps: from follow_stars. A frame keeps its old map unless the new one
+    meets more stars. -> maps"""
+    from scipy.optimize import least_squares
+    some = [i for i, m in enumerate(maps) if m]
+    ref = _evenly(ref, w, h) if len(ref) else ref
+    if len(some) < 3 or len(ref) < 300:
+        return maps
+    edge = np.stack([v.ravel() for v in np.meshgrid(np.linspace(0, w - 1, 9), np.linspace(0, h - 1, 7))], 1)
+    moved = {i: float(np.median(np.hypot(*(maps[i](edge) - edge).T))) for i in some}
+    far = [i for i in some if moved[i] > .01 * w]
+    if len(far) < 2:                                       # a mount that follows: the same star at the same place tells nothing
+        return maps
+    far.sort(key=lambda i: moved[i])
+    tell = sorted({far[int(k)] for k in np.linspace(0, len(far) - 1, min(10, len(far)))})
+    trees = {i: cKDTree(lists[i]) for i in some if len(lists[i]) >= 100}
+    if any(i not in trees for i in tell):
+        return maps
+    now, glass = dict(enumerate(maps)), _Glass(w, h)
+
+    def pairs(i, r):
+        d, j = trees[i].query(now[i](ref))
+        return ref[d < r], lists[i][j[d < r]]
+
+    def turned(i, r, g):
+        a, b = pairs(i, r)
+        if len(a) < 100:
+            return None
+        H, _ = _homography(g.straight(a), g.straight(b), g.half, 8)
+        return lambda p: g.bent(_flat(H, g.straight(p)))
+
+    for r in (3., 3., 3., 2.5, 2.):                        # the corners join in as the bend gets better
+        P = [pairs(i, r) for i in tell]
+        if min(len(a) for a, _ in P) < 100:
+            return maps
+
+        def off(k):
+            g = _Glass(w, h, k)
+            return np.concatenate([np.arctan(np.minimum(_homography(g.straight(a), g.straight(b), g.half, 3)[1], 50) / 1.5) for a, b in P])
+        glass = _Glass(w, h, least_squares(off, glass.k, x_scale=[.1, .1, .1, .01, .01], diff_step=1e-4, max_nfev=20).x)
+        if np.abs(glass.k[:3]).max() > 1 or np.abs(glass.k[3:]).max() > .1:              # no lens
+            return maps
+        for i in tell:
+            now[i] = turned(i, r, glass) or now[i]
+
+    gx, gy = np.meshgrid(np.linspace(0, w - 1, 49), np.linspace(0, h - 1, 33))
+    grid, deg = np.stack([gx.ravel(), gy.ravel()], 1), 12
+    T = _terms(grid, w, h, deg)
+    out, was, new = list(maps), [], []
+    for i in trees:
+        m = None
+        for r in (3., 2.5, 2.):
+            m = turned(i, r, glass)
+            if m is None:
+                break
+            now[i] = m
+        if m is None:
+            continue
+        to = m(grid)
+        inside = ((to > -.1 * w) & (to < [1.1 * w, h + .1 * w])).all(1)
+        if inside.sum() < 4 * T.shape[1] or not np.isfinite(to[inside]).all():
+            continue
+        H, _ = cv2.findHomography(grid[inside], to[inside])
+        c = np.linalg.lstsq(np.vstack([T[inside], 1e-4 * np.eye(T.shape[1])]),
+                            np.vstack([to[inside] - _flat(H, grid[inside]), np.zeros((T.shape[1], 2))]), rcond=None)[0]
+        m = Map(H, c, w, h, deg)                           # kept the way follow_stars keeps its own
+        at = m(grid)
+        if ((at > 2) & (at < [w - 3, h - 3])).all(1)[~((to > -2) & (to < [w + 1, h + 1])).all(1)].any():
+            continue                                       # where the frame has nothing, the surface must not lead back into it
+        before, after = (trees[i].query(q(ref))[0] for q in (maps[i], m))
+        if (after < 1.5).sum() > (before < 1.5).sum():
+            out[i] = m
+            was.append((before < 1.5).sum())
+            new.append((after < 1.5).sum())
+    if new:
+        log(f'   một độ méo ống kính chung cho mọi ảnh: {len(new)}/{len(some)} ảnh khớp thêm sao ở rìa, ảnh lệch nhất từ {min(was)} lên {new[int(np.argmin(was))]} sao')
+    return out
 
 
 def warp(planes, m):

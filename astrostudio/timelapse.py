@@ -126,7 +126,7 @@ def frame_ev(ex):
     fn = float(ex.get('fnumber') or 2.8)
     if fn <= 0:
         fn = 2.8
-    return float(np.log2(max(exp * iso / (fn * fn), 1e-12)))
+    return float(np.log2(max(exp * iso / (fn * fn), 1e-12))) - float(ex.get('held') or 0)
 
 
 # ---------------------------------------------------------------- 16-bit linear proxy IO (sqrt-encoded PNG)
@@ -256,7 +256,8 @@ def _is_hg_step(a, b):
         return False
     changed = (abs((b.get('exp') or 0) - (a.get('exp') or 0)) > 1e-4
                or int(b.get('iso') or 0) != int(a.get('iso') or 0)
-               or abs((b.get('fnumber') or 0) - (a.get('fnumber') or 0)) > 0.05)
+               or abs((b.get('fnumber') or 0) - (a.get('fnumber') or 0)) > 0.05
+               or (b.get('held') or 0) != (a.get('held') or 0))
     return changed and abs(eb - ea) > 0.12
 
 

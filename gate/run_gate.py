@@ -217,6 +217,9 @@ def rules():
     check('lens: stars followed to the edges of a very wide frame', fit == n and bent < .35 and bent < .5 * flat,
           f'{fit}/{n} frames, {bent:.2f} px at the edges, {flat:.2f} with one flat transform')
     check('lens: still hot pixels found, star lines left alone', hit == 1 and marked < 100, f'{hit:.0%} found, {marked} marked for 12 real ones')
+    old, new, middle, still = lens_synthetic.corners()
+    check('lens: one bend for all frames holds in dark corners, a mount that follows is left alone',
+          new < .35 and new < .3 * old and middle < .2 and still, f'{old:.2f} -> {new:.2f} px in the corners, {middle:.2f} in the middle')
     before, after, same = lens_synthetic.fringes()
     check('lens: red and cyan sides of stars closed, a grey picture untouched', before > .5 and after < .1 and same, f'{before:.2f} -> {after:.2f} px')
     c0, c1, kept, lum, land = lens_synthetic.cast()
@@ -777,7 +780,7 @@ def as_shot(tmp):
         return 255 * float(np.percentile(np.abs(mwlayers.srgb(a) - mwlayers.srgb(b))[part], 99))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     p = {s['stage']: s['params'] for s in pl}
-    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'see_through': 2, 'flatten': True, 'balance': ['a.NEF']}
+    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'see_through': 3, 'flatten': True, 'balance': ['a.NEF']}
           and p['stack_camera'].get('guess_land') is False and p['mw_layers'] == {}, p['mw_split'])
     check('as shot: corners, noise and sharpness are looked after without being asked', p['mw_split'].get('flatten') and not p['denoise'].get('off') and not p['sharpen'].get('off'))
     every, solve, SM.solve_frame = np.ones((h, w), bool), SM.solve_frame, lambda *_: None

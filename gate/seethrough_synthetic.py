@@ -140,6 +140,8 @@ def run(check, only=''):
         finally:
             stages_camera.one_light = keep
         edge(check)
+        if not only or only == 'tripod':
+            beams(check, seethrough)
         patched(check, seethrough)
         # points of the upright picture against a file turned upright by the camera step
         rng = np.random.default_rng(1)
@@ -172,8 +174,43 @@ def eased(check, name, seethrough, ctx, sh, a, still, m, out, truth, off):
     wide = [cv2.GaussianBlur(v, (0, 0), 12)[(y < r0 - 60) & open_] for v in (got, a, truth)]
     e = [float(np.percentile(np.abs(v / wide[2] - 1), 99)) for v in wide[:2]]
     check(f'trees, {name}, eased: the open sky is not led astray', e[0] < e[1] + .01, f'{100 * e[1]:.1f} % off, now {100 * e[0]:.1f} %')
+    level = seethrough.rebuild(ctx, sh, a, still, m, ease=True, even=True)
+    check(f'trees, {name}, corners evened out: as good as before', level is not None and off(level[0]) < 1.1 * off(out) + .005, f'{100 * off(level[0]):.1f} % off, {100 * off(out):.1f} %')
     left = float(np.median((got - a)[r0 - 5:r0 + 6, :10])) / float(np.median(scrap[r0 - 5:r0 + 6, :10]))
     check(f'trees, {name}, eased: a scrap of cloud of a few frames goes', left < .25, f'{100 * left:.0f} % left')
+
+
+def beams(check, seethrough):
+    """beams with light on them in a corner the lens makes dark (Fujifilm X-T5, 18 mm): the sky between them is all sky, they are none"""
+    from astrostudio import milkyway
+    w, h = 2000, 1336
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    r = np.hypot(x - w / 2, y - h / 2) / np.hypot(w / 2, h / 2)
+    lens_ = 1 - .74 * r ** 2.5
+    t, light = np.ones((h, w), np.float32), np.zeros((h, w), np.float32)
+    for k in range(5):                                                          # two faces each, one lit
+        q = y - (90 + 125 * k) + .45 * (x - 1560 - 60 * k)
+        on = x > 1560 + 60 * k
+        for a, b, v in ((-24, 0, .3), (0, 24, .17)):
+            s = (q >= a) & (q < b) & on
+            t[s], light[s] = 0, v
+    t[h - 90:], light[h - 90:] = 0, .08
+    t, light = (cv2.GaussianBlur(v, (0, 0), 1.2) for v in (t, light))
+    lum = (.03 * (t * (1 + .3 * y / h) + light) * lens_ + np.random.default_rng(2).normal(0, 1.5e-4, (h, w))).astype(np.float32)
+    m = 1 - cv2.dilate((t < .5).astype(np.uint8), np.ones((15, 15), np.uint8)).astype(np.float32)
+    g = milkyway.lens_shade(lum, m)
+    n = np.ones((7, 7), np.uint8)
+    gap, wood = (cv2.erode((v & (y < h - 200) & (x > 1500)).astype(np.uint8), n) > 0 for v in (t > .99, (t < .01) & (light > .28)))
+    was, now = seethrough.through(lum, m)[1], seethrough.through(lum, m, g)[1]
+    low = lambda v: float(np.percentile(v[gap], 1))  # noqa: E731
+    check('trees: open sky between beams in a dark corner is sky', low(now) > .95 and low(was) < .9, f'{low(now):.2f}, before {low(was):.2f}')
+    b = np.ones((300, 400), np.float32)                                         # a bright strip of cloud, a lamp on dark land
+    b[150:] = .1
+    b += .8 * np.exp(-((np.mgrid[0:300, 0:400][0] - 80) / 12.) ** 2)
+    b[200:206, 100:108] = 3
+    q = seethrough._glow(b, b > 1.35)
+    check('trees: a bright cloud is no lamp', bool(q[80, 200]) and not q[202, 103])
+    check('trees: a lit beam lets no sky through', float(now[wood].mean()) < .03 and float(was[wood].mean()) > .06, f'{float(now[wood].mean()):.3f}, before {float(was[wood].mean()):.3f}')
 
 
 def patched(check, seethrough):

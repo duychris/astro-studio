@@ -465,7 +465,7 @@ def st_stack_camera(ctx, p, art):
     lamps = {}
     if p.get('lamps_out') and p.get('land') and p.get('land_mean') and lights[0].suffix.lower() in camera.RAW_EXT and \
             not (ctx.work / 'land_cam.fits').exists():
-        lamps = flashes.for_land(lights, ctx.log)            # a torch, a car: only where they lit the land, only in those frames
+        lamps = flashes.for_land(lights, ctx.log, int(p['lamps_out']) > 1)            # a torch, a car: only where they lit the land, only in those frames
 
     def left_out(files):
         return [lamps.get(f) for f in files] if any(lamps.get(f) is not None for f in files) else None
@@ -612,24 +612,32 @@ def st_stack_camera(ctx, p, art):
         land_file = ctx.work / f'land_cam_{j:02d}.fits'
         land = sky['land'] if sky else land_outline(d, seq, land_file) if land_file.exists() else None
         share('stars')
+
+        def stars(f):
+            a = fits.getdata(f)
+            return lens.find_stars(a, land), lens.all_stars(a, land) if p.get('one_lens') else None
         with ThreadPoolExecutor(3) as pool:
-            lists = list(pool.map(frames.told(lambda f: lens.find_stars(fits.getdata(f), land), len(some), lambda v: share('stars', v)), some))
+            lists = list(pool.map(frames.told(stars, len(some), lambda v: share('stars', v)), some))
+        lists, every = [a for a, _ in lists], [b for _, b in lists]
         t = [times[f] for f in files]
         if p.get('guess_land') is False:
             lists = lens.moving_only(lists, t, ctx.log)
+            every = lens.moving_only(every, t, lambda *_: None) if p.get('one_lens') else every
         h, w = fits.getheader(some[0])['NAXIS2'], fits.getheader(some[0])['NAXIS1']
         if sky:
-            ref_stars, t_ref, known = sky['stars'], sky['t'], sky['known']
+            ref_stars, ref_every, t_ref, known = sky['stars'], sky['every'], sky['t'], sky['known']
         else:
             mid = range(len(files) // 3, max(len(files) // 3 + 1, len(files) - len(files) // 3))
             i0 = max(mid, key=lambda i: (len(lists[i]) // 50, -abs(i - len(files) // 2)))
-            ref_stars, t_ref, known = lists[i0], t[i0], ()
+            ref_stars, ref_every, t_ref, known = lists[i0], every[i0], t[i0], ()
         if len(ref_stars) < 40:
             return False
         maps, note = lens.follow_stars(ref_stars, lists, t, t_ref, w, h, known, ctx.log)
+        if p.get('one_lens'):
+            maps = lens.one_lens(ref_every, every, maps, w, h, ctx.log)
         good = [i for i, m in enumerate(maps) if m]
         if j == 0:                                         # the reference pick: only its maps are wanted
-            return {'land': land, 'stars': ref_stars, 't': t_ref, 'known': [(t[i], maps[i]) for i in good]}
+            return {'land': land, 'stars': ref_stars, 'every': ref_every, 't': t_ref, 'known': [(t[i], maps[i]) for i in good]}
         # a later part has to land on the same reference: whatever fits is used, there is no other way of aligning it
         if len(good) < (3 if sky else max(3, .6 * len(files))):
             ctx.log(f'   ! chỉ {len(good)}/{len(files)} ảnh khớp sao theo cách bù méo ống kính: dùng cách căn thường')
