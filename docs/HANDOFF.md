@@ -2,6 +2,19 @@
 
 Cập nhật: 2026-12-26, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Bản Linux và bản Mac chip Intel 0.4.0 (Claude, 2026-12-26, nhánh `feat/mac`, worktree `mac`)
+
+Chủ dự án: "Làm hoàn thiện 2 phiên bản mac intel và linux - sau đó upload lên portal kèm chú thích thông tin."
+
+- Dựng và kiểm trên máy của GitHub: `.github/workflows/linux.yml` và `mac.yml` (chạy cho cả hai chip). Cách dùng: `setup/README.md`. Lý do chọn cách làm: [nghien-cuu/port-da-nen-tang.md](nghien-cuu/port-da-nen-tang.md).
+- Linux: `setup/build_linux.py` làm một file AppImage. Thư viện cửa sổ (xcb, xkbcommon, gthread) tự dò bằng `ldd` rồi gói kèm, vì Ubuntu, Debian, openSUSE không cài sẵn đủ. X11, OpenGL, phông chữ, GLib lấy của máy.
+- VERIFIED Linux (lần chạy 51846467991, commit ce18546): mở cửa sổ vi và en, chạy trọn một dự án FITS, nút Dừng trên Ubuntu 22.04, 24.04, 26.04, Debian 13, Fedora 45, Arch, openSUSE Tumbleweed; phần xử lý ảnh đạt trên Ubuntu. File đang phát: SHA-256 `eb2e3e85f00cb6b91a7bf1e6137037bfd991703222abe69050dc7bcd75b827c5`, 229.640.696 byte.
+- @INTEL@
+- VERIFIED Windows sau khi sửa mã chung: `run_parallel.py` 689 đạt, M31 và Orion lệch 0; `i18n_check`, `update_synthetic` đạt.
+- PENDING: chưa ai bấm thử trên máy Linux hay Mac Intel thật; RAW thật, model AI, M31, Orion chưa kiểm trên hai hệ này. Linux chưa có đổi màu theo hồ sơ màn hình, chưa có bản cho máy ARM.
+- Bản Mac Intel sẽ hết dựng được trên GitHub khoảng mùa thu 2027, khi họ bỏ máy Mac Intel.
+- `update.json` đang phát chưa có khoá `mac`, `linux`. Lần `release.py prepare` kế tiếp tự ghi, theo tên file có trên trang.
+
 ## Trang studio.skyradar.vn đếm lượt xem, lượt tải (Claude, 2026-12-26, nhánh `feat/dem-luot`, worktree `dem-luot`)
 
 Chủ dự án: "Thêm đo lượt truy cập / lượt tải của astro studio trên trang portal", "Không cần riêng tư, mở thẳng cho mọi người xem". "Đưa lên luôn". ĐÃ đưa lên 2026-12-26.
