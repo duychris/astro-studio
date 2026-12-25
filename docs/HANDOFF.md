@@ -4,7 +4,7 @@ Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; l
 
 ## Sửa các lỗi Gemini soi ở 0.3.9, thêm Gỡ nền (Claude, 2026-12-25, nhánh `fix/loi-0.3.9`, worktree `loi-039`)
 
-Chủ dự án: "Xem gemini đánh giá", rồi "Làm tất cả". Bản đánh giá 9 mục của Gemini nằm ở `docs/HANDOFF.md` trong thư mục repo chính (chưa commit). Chưa gộp vào `main`, chưa phát hành.
+Chủ dự án: "Xem gemini đánh giá", rồi "Làm tất cả". Bản đánh giá 9 mục của Gemini nằm ở `docs/HANDOFF.md` trong thư mục repo chính (chưa commit). Chủ dự án duyệt gộp vào `main` (PR 4); việc build và thử bản đóng gói giao cho phiên khác. Chưa phát hành.
 
 - **Mục 1**: `autotune.Bands` quên thu nhỏ `layers`, nên lỗi khi `mw` > 0 hoặc `mw_detail` khác 0. Dòng `c['where']` mà Gemini nêu không phải chỗ hỏng.
 - **Mục 2**: bản stack Xiaomi **không** theo khung số 1. Đo tuyến tính R/G, B/G: khung 1 là 0,765 / 0,821; trung bình 30 khung 0,861 / 0,914; bản stack 0,852 / 0,908. Màu lục có sẵn trong file máy. Phần `mean_light` ở `mau-stack` không cần nữa, không chép sang.
@@ -14,7 +14,7 @@ Chủ dự án: "Xem gemini đánh giá", rồi "Làm tất cả". Bản đánh 
 - **Mục 9**: đã làm trang Nhập ảnh, Chạy, Dự án. Giữ nguyên hàng nút đáy trang Hoàn thiện (chỉ thêm chú thích cho nút Tiếp) và chỗ của Cắt / Xoá bụi, vì đúng bố cục đã chốt ở `design-v0.2.md`.
 - VERIFIED: `run_parallel.py` các phần đều đạt, M31 và Orion lệch 0; `milkyway_scene` chạy lại riêng sau khi sửa bài thử `sky_glow` (bỏ các mục đo vùng Ngân Hà kiểu cũ, trên code `main` cũng hỏng, `milkyway_region` đã đo). Ghép lại 11 NEF D600: bản stack và ảnh đất giống hệt 0.3.9 từng điểm ảnh.
   Tắt Gỡ nền: ảnh xem trước trùng khít `main` ở 7 bộ thông số, hai cỡ. `gui_regions`, `gui_auto`, `gui_next`, `gui_land`, `gui_timelapse`, `gui_dot4_import`, `i18n_check` đạt; đã xem ảnh chụp ở 1440 và 1050 điểm.
-- PENDING: phần trăm với bộ nhiều mẻ và mosaic mới thử bằng ảnh dựng; bật Gỡ nền rồi xuất ảnh đầy đủ mới kiểm bằng ảnh dựng; chưa thử trong bản đóng gói.
+- PENDING, thử cùng lúc với bản build: (1) ảnh Ngân Hà thật, bật Gỡ nền rồi Lưu và xuất cỡ đầy đủ, so với bản xem trước; (2) kéo Làm nổi Dải Ngân Hà rồi bấm Tự động; (3) phần trăm khi stack bộ RAW nhiều mẻ và mosaic; (4) `gate/portable.py`. Các mục 1 và 3 mới kiểm bằng ảnh dựng.
 
 ## Bản 0.3.9 đã phát hành (Claude, 2026-12-25, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
