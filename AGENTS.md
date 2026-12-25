@@ -5,7 +5,7 @@
 
 ## 0. Đây là gì
 
-App Windows (Python + PyQt6) xử lý ảnh thiên văn từ RAW đến ảnh hoàn thiện. Mọi bước là code của app
+App Windows và macOS (Python + PyQt6) xử lý ảnh thiên văn từ RAW đến ảnh hoàn thiện. Mọi bước là code của app
 (từ 0.3.9 không còn gọi Siril, GraXpert); đồ ngoài chỉ có LibRaw để đọc RAW và FFmpeg để xuất video. **Đừng đưa Siril trở lại lõi app.**
 Người dùng cuối không cần biết các công cụ đó.
 
