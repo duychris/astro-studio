@@ -81,6 +81,11 @@ try:
     plain, _ = drawn(w._request_preview)
     shot('0_Ảnh')
     for i, (name, view) in enumerate(A.REGION_VIEWS):
+        if view == 'land' and q.view.button(i).isHidden() == w.preview.prev.has_land:
+            fails.append(f'{name}: button hidden {q.view.button(i).isHidden()}, project has ground {w.preview.prev.has_land}')
+        if q.view.button(i).isHidden():         # no ground painted: nobody can reach these sliders
+            print(f'{name:8s} hidden, project has ground: {w.preview.prev.has_land}')
+            continue
         q.view.button(i).click()
         pump(1.2)
         shown = [k for k, r in q.rows.items() if not r.isHidden()]
@@ -95,19 +100,22 @@ try:
                 pump(.1)
                 if [k for k in rows if k.startswith(base) and not q.rows[k].isHidden()] != [key]:
                     fails.append(f'{key}: not the only colour slider')
-            if key.endswith('guard'):                   # acts only on colour that is being added
-                b = key.replace('guard', 'sat')
+            first = {'bge_amount': 'bge'}.get(key) or (key.replace('guard', 'sat') if key.endswith('guard') else None)
+            if first:                                   # acts only on colour that is being added, or while its tick box is on
+                b = first
+                if key == 'bge_amount' and q.rows[key].isEnabled():
+                    fails.append('bge_amount: can be dragged while background extraction is off')
                 ref, _ = drawn(lambda: q.rows[b].set_value(1, emit=True))
             s = next(s for s in A.REGION_SLIDERS[i][1] if s[0] == key)
             y, _ = drawn(lambda: q.rows[key].set_value(s[2] if w.ui_vals[key] != s[2] else s[3], emit=True))
-            d = abs(y - (ref if key.endswith('guard') else plain)).max() * 255                # a nebula is a few points: not the mean
+            d = abs(y - (ref if first else plain)).max() * 255                # a nebula is a few points: not the mean
             print(f'{name:8s} {key:18s} {d:.2f}')
             if d < .5 and not (key.startswith('ha') and not w.preview.prev.has_ha) and not (base and key != base):   # a hue may be missing
                 fails.append(f'{key}: nothing changed')
             if '•' not in q.view.button(i).text():
                 fails.append(f'{key}: no dot on {name}')
             drawn(w.undo)                       # wait for it: a late picture must not be taken for the next one
-            if key.endswith('guard'):
+            if first:
                 drawn(w.undo)
             if base:
                 q.hues[base].select('')

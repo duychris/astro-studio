@@ -228,6 +228,12 @@ WINDOW = {
     'Mọi màu của nền. Kéo trái khi nền loang màu': 'All colors of the background. Drag left when the background is blotchy',
     'Bớt quầng sáng đô thị trên trời, nhất là sát chân trời': 'Reduces city glow in the sky, most of all near the horizon',
     'Khử nhiễu nền trời': 'Sky noise reduction',
+    'Gỡ nền': 'Background extraction',
+    'Trừ ánh đèn đô thị và mảng màu loang khỏi nền trời. Dải Ngân Hà, sao và vùng đất đã tô giữ nguyên':
+        'Takes city light and patches of color off the sky background. The Milky Way, the stars and the painted land stay as they are',
+    'Mức gỡ nền': 'Extraction amount',
+    '100: nền đều hẳn · Kéo trái: giữ lại một phần': '100: an even background · Left: keeps part of it',
+    'Ảnh có quá ít trời trống nên không gỡ nền được.': 'There is too little open sky in this picture to extract the background.',
     'Làm mịn nền trời. Dải Ngân Hà và sao giữ nguyên': 'Smooths the sky background. The Milky Way and the stars stay as they are',
     'Trái hết: sao trắng': 'Far left: white stars',
     'Kéo phải để thấy chi tiết ở núi và cây': 'Drag right to show detail in mountains and trees',
@@ -549,13 +555,16 @@ WINDOW = {
     'Bậc đa thức:': 'Polynomial degree:',
     'Độ mượt:': 'Smoothness:',
     'San nền (ảnh chụp không có flat)': 'Flatten sky (shot without flats)',
-    'Khử tối góc còn sót. App tự bật khi ảnh máy ảnh không có flat. Nên tắt nếu tinh vân phủ gần kín khung, vì phần mờ có thể bị trừ theo.':
-        'Removes leftover vignetting. Switched on automatically for camera images without flats. Better off when a nebula nearly fills the frame, because its faint parts could be subtracted too.',
+    'App tự bật khi ảnh máy ảnh không có flat': 'Switched on automatically for camera images without flats',
+    'Khử tối góc còn sót. Nên tắt nếu tinh vân phủ gần kín khung, vì phần mờ có thể bị trừ theo.':
+        'Removes leftover vignetting. Better off when a nebula nearly fills the frame, because its faint parts could be subtracted too.',
     'Gỡ nền lại và chạy tiếp': 'Redo gradient and continue',
     'Định vị & cân màu': 'Plate solve & color',
     'Màu thật của máy ảnh': 'True camera colors',
-    'Tách phần màu bị lẫn trong cảm biến, nên tinh vân và sao rực đúng màu. Tắt nếu ảnh đã được phần mềm khác chuyển màu. Bật cho dự án cũ sẽ đổi màu ảnh; các ảnh đã xuất vẫn giữ.':
-        'Separates the colors that mix in the sensor, so nebulae and stars show their proper, vivid color. Turn it off if other software has already converted the colors. Turning it on for an older project changes its colors; exported images are kept.',
+    'Tách phần màu bị lẫn trong cảm biến, nên tinh vân và sao rực đúng màu':
+        'Separates the colors that mix in the sensor, so nebulae and stars show their proper, vivid color',
+    'Tắt nếu ảnh đã được phần mềm khác chuyển màu. Bật cho dự án cũ sẽ đổi màu ảnh; các ảnh đã xuất vẫn giữ.':
+        'Turn it off if other software has already converted the colors. Turning it on for an older project changes its colors; exported images are kept.',
     'Cân màu lại và chạy tiếp': 'Redo color and continue',
     'Kiểu ảnh': 'Style',
     'Vùng chỉnh': 'Region',
@@ -598,7 +607,16 @@ WINDOW = {
     'Mở hoặc tạo dự án để xem ảnh': 'Open or create a project to see an image',
     'Ảnh mới nhất của dự án': 'Latest image of the project',
     'Chưa có ảnh': 'No image yet',
-    'Mở hoặc tạo dự án để bắt đầu': 'Open or create a project to start',
+    'Kéo thư mục ảnh hoặc file ảnh vào đây để bắt đầu,\nhoặc mở một dự án ở bảng bên phải':
+        'Drag an image folder or an image file here to start,\nor open a project in the panel on the right',
+    'Chỉ sang trang Xuất ảnh (Alt+→). Muốn ghi các chỉnh sửa vào ảnh thì bấm "Lưu và xuất".':
+        'Only opens the Export page (Alt+→). To write the adjustments into the picture, click "Save and export".',
+    'Chọn file ảnh ở trên trước.': 'Choose an image file above first.',
+    'Chọn thư mục ảnh ở trên trước.': 'Choose an image folder above first.',
+    ' Không có flat: app tự bù tối góc khi tách trời và đất, vết bụi vẫn còn.':
+        ' No flats: the app evens out vignetting when it separates sky and land, but dust spots remain.',
+    'Màu & nền…': 'Color & background…',
+    'Đổi cách gỡ nền, tắt San nền hoặc cân màu lại': 'Change how the gradient is removed, turn Flatten sky off, or redo the color',
     '{p0} · {done}/{p2} bước xong': '{p0} · {done}/{p2} steps done',
     'Đang mở dự án "{p0}". Phần dưới để tạo một dự án khác.':
         'The project "{p0}" is open. Use the form below to create another one.',
@@ -1637,6 +1655,11 @@ ENGINE = {
     '   máy tự trừ mức đen: nhiễu {p0:.1f} bị máy cắt ở 0, tính lại ánh sáng vùng tối theo đó':
         '   the camera takes its black level off itself: noise {p0:.1f} was cut off at 0, the light of the dark parts is worked out again',
     'ghép ảnh': 'stacking',
+    'mở ảnh gốc': 'opening the frames',
+    'hiệu chỉnh từng ảnh': 'calibrating each frame',
+    'ghép mặt đất': 'stacking the land',
+    'tìm sao': 'finding stars',
+    'xếp các ảnh chồng khít theo sao': 'laying the frames on each other by the stars',
     'ảnh mờ nhất có sao to gấp {p0:.2f} lần ảnh nét nhất': 'stars in the softest frame are {p0:.2f} times as wide as in the sharpest',
     '   cân màu trời theo {p0} sao: R x{p1}, B x{p2}': '   sky white balance on {p0} stars: R x{p1}, B x{p2}',
     '   ! chỉ đo được {p0} sao trong file RAW: trời giữ cân trắng máy ghi lúc chụp':
