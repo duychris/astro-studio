@@ -14,9 +14,16 @@ custom_domain = true
 directory = "./public"
 not_found_handling = "404-page"
 binding = "ASSETS"
-run_worker_first = ["/tai/*", "/video/*"]
+run_worker_first = ["/", "/tai/*", "/video/*"]
 
 # Bộ cài: wrangler r2 object put "astro-studio-releases/<tên file>" --remote --file <đường dẫn>
 [[r2_buckets]]
 binding = "FILES"
 bucket_name = "astro-studio-releases"
+
+# Tổng lượt xem trang và lượt tải theo ngày (src/counts.js). Đổi bảng: thêm tệp vào migrations/ rồi
+# wrangler d1 migrations apply astro-studio-counts --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "astro-studio-counts"
+database_id = "56f60683-8dbe-4730-a6dc-91c026edf7c8"
