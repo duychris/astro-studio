@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 from astropy.io import fits
 
-from . import badframes, camera, frames
+from . import badframes, camera, flashes, frames
 from .imageio import TIFF_EXT, has_profile, read_tiff_linear
 from .stages import _chunk, _link_or_copy, stage
 
@@ -89,10 +89,14 @@ def _one_frame(src, out):
     fits.writeto(out, a.astype(np.float32) / (65535 if whole else 1), hdr, overwrite=True)
 
 
-def _stack_land(some, out, land_mean, full):
+def _stack_land(some, out, land_mean, full, left=None):
     """The frames as they lie, not following the stars. land_mean: a plain mean, like Sequator's frozen ground; clouds drift from frame
-    to frame and a rejection cuts them into blotches with rainbow edges. full: see frames.finish"""
-    frames.average(some, out, clip=0. if land_mean else 3., norm=None if land_mean else 'add', zero=False)
+    to frame and a rejection cuts them into blotches with rainbow edges. full: see frames.finish. left: what stays out of each frame
+    (flashes.py), or None"""
+    if land_mean and left:
+        flashes.land_mean(some, left, out)
+    else:
+        frames.average(some, out, clip=0. if land_mean else 3., norm=None if land_mean else 'add', zero=False)
     if full:
         frames.finish(out, False, True)
 
@@ -197,11 +201,11 @@ def _colours(hdr):
     return at[[(int(hdr['NAXIS2']) - 1 - r) % 2 for r in (0, 1)]]
 
 
-def own_land(some, out, dark, flat=None, cuts=None, noise=0., add=0.):
+def own_land(some, out, dark, flat=None, cuts=None, noise=0., add=0., left=None):
     """The land of a fixed tripod: frames laid on each other and averaged, as with layers in an editor. All in floating point, so no
     reading is cut at 0 or left out, and a flat divides the light alone. The two missing colours are filled in once, on the average.
     some: bare 16-bit files; dark, flat: masters; cuts: the light at which each colour is cut, see _cut_burnt; noise: see _unfold;
-    add: written on top, as the other stacks have it. False: not a sensor for this"""
+    add: written on top, as the other stacks have it; left: what stays out of each frame (flashes.py). False: not a sensor for this"""
     from concurrent.futures import ThreadPoolExecutor
 
     from .debayer import debayer
@@ -214,17 +218,18 @@ def own_land(some, out, dark, flat=None, cuts=None, noise=0., add=0.):
     top = None if cuts is None else np.asarray(cuts, np.float32)[at] + level
 
     def total(part):
-        acc = np.zeros((h, w), np.float32)
-        for f in part:
+        acc = flashes.Mean(flip=True)
+        for f, q in part:
             a = fits.getdata(f, memmap=False).astype(np.float32)
             if top is not None:
                 for i in (0, 1):
                     for j in (0, 1):
                         np.minimum(a[i::2, j::2], top[i, j], out=a[i::2, j::2])
-            acc += a
+            acc.add(a, q)
         return acc
+    pairs = list(zip(some, left or [None] * len(some)))
     with ThreadPoolExecutor(3) as pool:
-        a = sum(pool.map(total, (some[k::3] for k in range(3)))) / len(some) - m
+        a = flashes.joined(list(pool.map(total, (pairs[k::3] for k in range(min(3, len(pairs))))))) - m
     base = level if noise else 0.                           # what is left of noise cut at 0 is in the dark too
     warm = m - level
     warm = warm > max(8 * 1.4826 * float(np.median(np.abs(warm[::4, ::4]))), float(np.percentile(warm[::4, ::4], 99)))
@@ -274,12 +279,12 @@ def one_light(note, home, file, d):
         shutil.rmtree(d, ignore_errors=True)
 
 
-def _rebuild_land(some, good, out, land_mean=False, full=True):
+def _rebuild_land(some, good, out, land_mean=False, full=True, left=None):
     """The land stack of a batch again, from only the aligned frames `good`, before the frames are deleted. True when rebuilt"""
     if len(good) >= len(some) or len(good) < 2:
         return False
     try:
-        _stack_land([some[i] for i in good], out, land_mean, full)
+        _stack_land([some[i] for i in good], out, land_mean, full, left and [left[i] for i in good])
         return True
     except (OSError, RuntimeError, ValueError):  # the land made from every frame is still there: better than no picture
         return False
@@ -457,12 +462,20 @@ def st_stack_camera(ctx, p, art):
             f'darks {len(cal["darks"])}, flats {len(cal["flats"])}, bias {len(cal["bias"])}, '
             f'dark-flats {len(cal["darkflats"])}')
 
-    def make_land(some, j):
+    lamps = {}
+    if p.get('lamps_out') and p.get('land') and p.get('land_mean') and lights[0].suffix.lower() in camera.RAW_EXT and \
+            not (ctx.work / 'land_cam.fits').exists():
+        lamps = flashes.for_land(lights, ctx.log)            # a torch, a car: only where they lit the land, only in those frames
+
+    def left_out(files):
+        return [lamps.get(f) for f in files] if any(lamps.get(f) is not None for f in files) else None
+
+    def make_land(some, j, files):
         """the app's own stack of the land -> True when it is there"""
         out = ctx.work / f'land_cam_{j:02d}.fits'
         if not (true and m_dark and p.get('land') and p.get('land_mean') and lights[0].suffix.lower() in camera.RAW_EXT):
             return False
-        return own_land(some, out, m_dark, m_flat, shot[2], noise, dark0)
+        return own_land(some, out, m_dark, m_flat, shot[2], noise, dark0, left_out(files))
 
     def prepare(d, files, start, j=0):
         shutil.rmtree(d, ignore_errors=True)
@@ -470,7 +483,7 @@ def st_stack_camera(ctx, p, art):
         some = _put(files, d, start, lambda v: share('open', v))
         if j:
             (ctx.work / f'land_cam_{j:02d}.fits').unlink(missing_ok=True)
-            if make_land(some, j):
+            if make_land(some, j, files):
                 ctx.log(f'   mặt đất: app lấy trung bình {len(files)} ảnh')
         if lift:
             _lift(some, lift)
@@ -484,7 +497,7 @@ def st_stack_camera(ctx, p, art):
             _cut_burnt(some, shot[2] + dark0)
         return 'pp_light'
 
-    def land_stack(d, seq, j, ref=None):
+    def land_stack(d, seq, j, files, ref=None):
         """a fixed tripod: the same frames stacked without following the stars keep the land sharp; then the land is
         hidden in every frame, so that lamps on the ground, which do not move, are not taken for stars when they are aligned"""
         if not p.get('land'):
@@ -492,7 +505,7 @@ def st_stack_camera(ctx, p, art):
         out = ctx.work / f'land_cam_{j:02d}.fits'
         if not out.exists():
             share('land')
-            _stack_land(sorted(d.glob(f'{seq}_*.fits')), out, p.get('land_mean'), full)
+            _stack_land(sorted(d.glob(f'{seq}_*.fits')), out, p.get('land_mean'), full, left_out(files))
         if p.get('lens_align'):                  # own alignment needs the land's outline only, or nothing when it is not found
             return []
         return hide_land(d, seq, out, ref) if out.exists() else []
@@ -539,12 +552,12 @@ def st_stack_camera(ctx, p, art):
         if not 2 <= len(good) < len(files):
             return False
         if not fits.getheader(land_file).get('OWNLAND'):
-            return _rebuild_land(some, good, land_file, p.get('land_mean'), full)
+            return _rebuild_land(some, good, land_file, p.get('land_mean'), full, left_out(files))
         sub = d / 'land_bare'
         shutil.rmtree(sub, ignore_errors=True)
         sub.mkdir()
         try:
-            return make_land(_put([files[i] for i in good], sub), j)
+            return make_land(_put([files[i] for i in good], sub), j, [files[i] for i in good])
         except (OSError, RuntimeError, ValueError):      # the land made from every frame is still there
             return False
         finally:
@@ -672,7 +685,7 @@ def st_stack_camera(ctx, p, art):
         if not out.exists():
             d = ctx.work / 'b_cam_01'
             seq = prepare(d, lights, 1, 1)
-            saved = land_stack(d, seq, 1)
+            saved = land_stack(d, seq, 1, lights)
             bent = bool(times) and lens_align(d, seq, lights, 1)
             if not bent:
                 if times and (ctx.work / 'land_cam_01.fits').exists():
@@ -712,7 +725,7 @@ def st_stack_camera(ctx, p, art):
                 ctx.log(f'   batch {j}/{len(batches)}: {len(files)} frames')
                 d = ctx.work / f'b_cam_{j:02d}'
                 seq = prepare(d, files, 2, j)                     # slot 1 = the shared reference
-                saved = land_stack(d, seq, j, ref)
+                saved = land_stack(d, seq, j, files, ref)
                 if times and sky is None and (ctx.work / f'land_cam_{j:02d}.fits').exists():
                     saved = hide_land(d, seq, ctx.work / f'land_cam_{j:02d}.fits', ref)
                 bent = sky is not None and lens_align(d, seq, files, j, sky)

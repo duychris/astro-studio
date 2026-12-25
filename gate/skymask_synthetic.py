@@ -65,6 +65,21 @@ def run(check, tmp):
         g = _err(skymask.find(mean, star, ground=(~t['land']).astype(np.float32)), land)
         check('sky by stars: model and stars together', g[0] < 1.5 and g[1] < 1.5, f'sky lost {g[0]:.1f} %, land missed {g[1]:.1f} %')
 
+        # a bare tree: the model takes its whole crown for land; star trails run on behind it, a beam still hides them
+        tree = np.zeros((T.H, T.W), np.uint8)
+        for x0, y0, x1, y1, wide in ((420, 480, 430, 300, 5), (430, 300, 380, 200, 3), (430, 300, 500, 180, 3), (400, 240, 330, 190, 2), (470, 230, 560, 200, 2)):
+            cv2.line(tree, (x0, y0), (x1, y1), 1, wide)
+        crown = cv2.morphologyEx(tree, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (121, 121))) > 0
+        P = skymask.Passing()
+        for f in shut:
+            P.add(np.where((tree > 0)[..., None] & ~t['land'][..., None], np.float32(60) + rng.normal(0, 25, f.shape).astype(np.float32), f))
+        mean, star = P.maps()
+        model = (~(t['land'] | crown)).astype(np.float32)
+        a, b = (skymask.find(mean, star, ground=model, through=k) for k in (False, True))
+        in_crown = crown & (np.arange(T.H)[:, None] < 330) & ~cv2.dilate(front.astype(np.uint8), np.ones((9, 9))).astype(bool)
+        check('sky by stars: trails go on behind a bare tree', a[in_crown].mean() < .1 and b[in_crown].mean() > .9, f'{a[in_crown].mean():.2f} -> {b[in_crown].mean():.2f} sky in the crown')
+        check('sky by stars: a beam and the ground stay land behind it', b[front & ~crown].mean() < .1 and b[t['land']].mean() < .02, f'{b[front & ~crown].mean():.2f}, {b[t["land"]].mean():.3f}')
+
         class There:
             sell, item = True, type('I', (), {'installed': True, 'path': 'x'})
         said, find = [], landai.find_sky

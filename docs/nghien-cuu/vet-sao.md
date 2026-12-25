@@ -18,8 +18,12 @@ Code: `astrostudio/trails.py`, `stages_trails.py`.
   lưu ở `ground_wb` (trails.json), áp lúc hoàn thiện. Đất dùng đường cong từng kênh để đèn, sương nhạt dần về trắng như máy ảnh.
 - **Soi màu ở 100 %**, đừng tin bản thu nhỏ: chủ dự án vẫn thấy ám xanh lơ và đỏ sau lần sửa đầu. Đèn cháy sáng mất kênh lục nên hoá hồng, sương dưới
   đèn LED ngả xanh lơ (`lamp_light`); vệt được kéo sáng nhiều nên màu đậm theo, chỉ giữ 45 % (`TINT`); nền trời ngả nâu được đưa về xám (`grey`).
-- Xoáy (`swirl`): trời ở mỗi thời điểm được vẽ ở cỡ riêng quanh tâm quay. Tâm quay và góc quay đo từ chính các vệt (ống 14 mm: 4,5° trên ảnh, không phải
-  8,9°). Mỗi khung dài vài điểm ảnh nên phải tính giờ riêng cho từng điểm, nếu không vệt thành bậc thang hoặc hạt cườm.
+- Xoáy (`swirl`) đã bỏ (2026-12-25): bẻ vệt thật thì sao vỡ nát, chủ dự án chê hỏng.
+- Dự án mới (`plain`): vệt = khoảnh khắc sáng nhất đúng như máy ghi, trừ trung bình. Trước đó vệt bị nhân với ngưỡng nhiễu nên cành cây trước trời nát vụn.
+- `branches()` nhận cành cây bằng chỗ tối trong trung bình. Ngưỡng cố định 2 % nhận nhầm hạt nhiễu của trời tối thành cành ở 64 % trời phía trên (X9 Ultra), vệt ở đó
+  không được nối và lấm tấm. Nay ngưỡng theo độ nhiễu của chính ảnh và cành phải dính với chỗ tối rõ: còn 0 %.
+- Model AI coi cả tán cây khô là đất, vệt sao mất một mảng. `skymask.find(through=True)`: phía trên mặt đất, chỗ nào thấy sao giữa cành là trời.
+- Cảnh vẽ trong gate không lộ ra hai lỗi trên; chỉ thấy khi chạy bộ ảnh thật có cây.
 - `load_fits_rgb` coi FITS số thực có giá trị trên 2 là ảnh 16-bit rồi chia 65535: lớp ghi ra phải chặn dưới 2.
 - Số đo: D4 16 MP, 105 tấm: 6 phút, khoảng 3 giây mỗi tấm. Máy nghỉ 1 giây ở 14 mm hở 0,2 px, 30 giây hở 7 px.
 
@@ -30,7 +34,7 @@ Code: `astrostudio/trails.py`, `stages_trails.py`.
 | Liền mạch | Kiểu gốc, "Lighten" | có, mặc định |
 | Sao chổi | [StarStaX](https://markus-enzweiler.de/software/starstax/) có chế độ này | có, hai chiều |
 | Thon hai đầu, sao kéo đuôi, nét đứt, tối giản | Không tìm được bài hướng dẫn riêng; tự dựng từ lớp `when` | có |
-| Xoáy (vortex) | [Zoom dần khi chụp](https://www.lightstalking.com/creative-astrophotography-effects/), hoặc [thu nhỏ dần từng khung khi ghép](https://fstoppers.com/entry/258119) | có, hai chiều; khoảng 4 giây ở bản xem trước, 30 giây lúc xuất 16 MP |
+| Xoáy (vortex), đã bỏ | [Zoom dần khi chụp](https://www.lightstalking.com/creative-astrophotography-effects/), hoặc [thu nhỏ dần từng khung khi ghép](https://fstoppers.com/entry/258119) | không: sao vỡ nát |
 | Mất nét cho vệt to và đậm màu | [PhotoPills](https://www.photopills.com/articles/definitive-guide-star-trails) có nhắc | phải làm lúc chụp; app có thanh bão hoà |
 
 Đọc qua kết quả tìm kiếm, chưa mở đọc trọn các trang.

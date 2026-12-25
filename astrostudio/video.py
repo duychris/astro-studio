@@ -63,23 +63,33 @@ def target_size(src_w, src_h, res='1080p', aspect='fill'):
     return _even(w), _even(h)
 
 
-def estimate_bytes(n_frames, width, height, fps=30, quality='normal'):
-    """Rough MP4 file size estimate in bytes for night timelapse content."""
-    dur = max(n_frames / max(fps, 1), 0.1)
-    # bits per pixel per frame at typical H.264 CRF for noisy night skies
-    bppf = {'high': 0.16, 'normal': 0.09, 'web': 0.045}.get(quality, 0.09)
-    bits = width * height * bppf * max(n_frames, 1)
-    return int(max(bits / 8.0, dur * 100e3))
+# bits per pixel and frame, measured on exports of a Nikon D4 and a phone (2026-12-26): grain and star trails take most of it
+RATE = {'high': 1.0, 'normal': .65, 'web': .3}
+
+
+def estimate_bytes(n_frames, width, height, quality='normal', known=None):
+    """-> (least, most) size of the MP4. Grain differs by the camera, so before the first export it is a wide range.
+    known: {'quality', 'bppf'} of an earlier export of the same project, see rate.json: then both are the same number"""
+    px = width * height * max(n_frames, 1) / 8
+    rate = RATE.get(quality, RATE['normal'])
+    try:
+        size = int(px * float(known['bppf']) * rate / RATE[known['quality']])
+        if size > 0:
+            return size, size
+    except (KeyError, TypeError, ValueError):
+        pass
+    return int(px * rate * .4), int(px * rate * 1.6)
 
 
 class VideoWriter:
     """Context manager piping RGB frames to FFmpeg libx264 (yuv420p, +faststart).
 
-    Written beside the target and renamed at the end: stopping half way leaves an earlier video as it was."""
+    Written in the folder `work` and moved to its place at the end: stopping half way leaves an earlier video as it was, and nobody
+    finds a file in the output folder that no player opens yet (without work: beside the target)."""
 
-    def __init__(self, path, width, height, fps=30, quality='normal', ffmpeg=None, cfg=None):
+    def __init__(self, path, width, height, fps=30, quality='normal', ffmpeg=None, cfg=None, work=None):
         self.path = Path(path)
-        self.part = self.path.with_name(f'{self.path.stem}.part.mp4')     # becomes `path` only once it is whole
+        self.part = Path(work or self.path.parent) / f'{self.path.stem}.part.mp4'     # becomes `path` only once it is whole
         self.width = _even(width)
         self.height = _even(height)
         self.fps = float(fps)
@@ -171,9 +181,27 @@ class VideoWriter:
         if code != 0:
             self._drop_part()
             raise RuntimeError(f'FFmpeg xuất video thất bại (mã {code}): {err[-400:]}')
-        try:
-            os.replace(self.part, self.path)
-        except PermissionError as e:             # a player has the old video open: the new one took long to make, keep it
-            raise RuntimeError(f'không thay được {self.path.name} vì tệp đang mở ở chương trình khác. '
-                               f'Video mới nằm ở {self.part.name}') from e
+        self._place()
         return False
+
+    def _place(self):
+        try:
+            try:
+                os.replace(self.part, self.path)
+            except PermissionError:
+                raise
+            except OSError:                      # the output folder is on another drive: copied first, then put in place at once
+                there = self.path.with_name(self.path.name + '.part')
+                try:
+                    shutil.copyfile(self.part, there)
+                    os.replace(there, self.path)
+                finally:
+                    there.unlink(missing_ok=True)
+                self._drop_part()
+        except PermissionError as e:             # a player has the old video open: the new one took long to make, keep it
+            k = 2
+            while (new := self.path.with_name(f'{self.path.stem}_v{k}.mp4')).exists():
+                k += 1
+            shutil.move(self.part, new)
+            raise RuntimeError(f'không thay được {self.path.name} vì tệp đang mở ở chương trình khác. '
+                               f'Video mới nằm ở {new.name}') from e

@@ -2,7 +2,9 @@
 animated star trails (growing / comet), and sub-pixel Ken Burns pan & zoom.
 
 Every slider defaults to neutral (no change). Pipeline stages live in stages_timelapse.py."""
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+import os
 import re
 from pathlib import Path
 import struct
@@ -15,6 +17,15 @@ from scipy.ndimage import gaussian_filter1d
 from . import camera, curves, mwlayers, nightscape, trails
 
 PROXY_WIDTH = 1280
+_HANDS = max(1, min(8, (os.cpu_count() or 2) // 2))
+_POOL = ThreadPoolExecutor(_HANDS, 'strips')
+
+
+def _strips(fn, h):
+    """fn(y0, y1) over the rows of a picture, side by side: numpy works on one core only"""
+    n = _HANDS if h >= 64 * _HANDS else 1
+    edge = [h * i // n for i in range(n + 1)]
+    list(_POOL.map(lambda i: fn(edge[i], edge[i + 1]), range(n)))
 TRAIL_MODES = ('none', 'grow', 'comet')
 
 GRADE_KEYS = (
@@ -43,6 +54,8 @@ DEFAULTS = {
     'track_core': 0, 'track_zoom': 0.25,
     # leave out the frames where fog closed in on the camera and was gone again
     'drop_fog': 0,
+    # land that a lamp lit in a few frames is shown as it was in a frame close by (flashes.Steady)
+    'drop_lamps': 0,
     # the land as the user corrected it: file in the project folder (skymask.corrected)
     'land': '',
 }
@@ -402,43 +415,61 @@ class TrailState:
         """-> (all light above the background, the stars alone in the colour of a star). Adding up the brightest value of each
         channel on its own also adds up the noise, which is stronger in red and blue: sky and trails turned purple with time.
         So the grain stays out, and a star is somewhere between blue, white and orange, never pink (as in trails.star_colour)"""
-        d = f - trails.background(f)
-        above = np.maximum(d, 0.0)
-        y = trails._lum(d)
-        grain = 1.4826 * float(np.median(np.abs(y[::4, ::4]))) + 1e-9
-        on = y > 1.5 * grain
-        w = np.clip((y[on] / grain - 1.5) / 2.5, 0.0, 1.0)
-        w *= w * (3.0 - 2.0 * w)
-        near = cv2.blur(above, (3, 3))[on] + np.float32(grain)
-        if own:
-            col = near
-        else:
-            warm = np.clip(0.5 * np.log(near[:, 0] / near[:, 2]), -0.45, 0.6)
-            col = np.stack([np.exp(warm), np.ones_like(warm), np.exp(-warm)], 1)
-        stars = np.zeros_like(above)
-        stars[on] = col * (trails._lum(above[on]) * w / trails._lum(col))[:, None]
+        bg, h = trails.background(f), len(f)
+        grain = 1.4826 * float(np.median(np.abs(trails._lum(f[::4, ::4] - bg[::4, ::4])))) + 1e-9
+        above, stars = np.empty_like(f), np.zeros_like(f)
+
+        def part(a, b):
+            a0, b0 = max(a - 1, 0), min(b + 1, h)                # one row more on both sides for the 3 x 3 mean
+            d = f[a0:b0] - bg[a0:b0]
+            y = trails._lum(d)[a - a0:b - a0]
+            up = np.maximum(d, 0.0)
+            mine = above[a:b] = up[a - a0:b - a0]
+            on = y > 1.5 * grain
+            w = np.clip((y[on] / grain - 1.5) / 2.5, 0.0, 1.0)
+            w *= w * (3.0 - 2.0 * w)
+            near = cv2.blur(up, (3, 3))[a - a0:b - a0][on] + np.float32(grain)
+            if own:
+                col = near
+            else:
+                warm = np.clip(0.5 * np.log(near[:, 0] / near[:, 2]), -0.45, 0.6)
+                col = np.stack([np.exp(warm), np.ones_like(warm), np.exp(-warm)], 1)
+            stars[a:b][on] = col * (trails._lum(mine[on]) * w / trails._lum(col))[:, None]
+        _strips(part, h)
         return above, stars
 
-    def add(self, frame_lin):
-        """the stars of one more frame; -> all its light above the background"""
+    def add(self, frame_lin, hide=None):
+        """the stars of one more frame; -> all its light above the background. hide: 0..1, h x w, lit by a lamp: no star there"""
         above, stars = self._stars(frame_lin, self.own)
+        if hide is not None:
+            stars = stars * (1 - hide)[..., None]
         decay = 0.05 ** (1.0 / self.length) if self.mode == 'comet' else 1.0 - 0.04 * self.fade
         if self.acc is None or self.acc.shape != frame_lin.shape:
             self.acc = stars
         else:
-            old = self.acc if decay == 1.0 else self.acc * np.float32(decay)
-            self.acc = np.where((trails._lum(stars) > trails._lum(old))[..., None], stars, old)     # one star, whole
+            acc = np.empty_like(stars)                              # a new one: copies of this state share the old
+
+            def part(a, b):
+                old = self.acc[a:b] if decay == 1.0 else self.acc[a:b] * np.float32(decay)
+                acc[a:b] = np.where((trails._lum(stars[a:b]) > trails._lum(old))[..., None], stars[a:b], old)     # one star, whole
+            _strips(part, len(acc))
+            self.acc = acc
         return above
 
-    def update(self, frame_lin, sky_mask, trail_ev=0.0):
+    def update(self, frame_lin, sky_mask, trail_ev=0.0, hide=None):
         """add the frame and draw the trails over it, in the sky only"""
         if not self.active():
             return frame_lin
-        above = self.add(frame_lin)
-        trail = self.acc * np.float32(2.0 ** float(trail_ev))
-        shown = (trails._lum(trail) > 0.98 * trails._lum(above))[..., None] & (trail.max(-1, keepdims=True) > 0)
-        sky = sky_mask[..., None].astype(np.float32) if sky_mask.ndim == 2 else sky_mask.astype(np.float32)
-        return (frame_lin + np.where(shown, trail - above, 0.0) * sky).astype(np.float32)
+        above = self.add(frame_lin, hide)
+        out = np.empty(frame_lin.shape, np.float32)
+
+        def part(a, b):
+            trail, up = self.acc[a:b] * np.float32(2.0 ** float(trail_ev)), above[a:b]
+            shown = (trails._lum(trail) > 0.98 * trails._lum(up))[..., None] & (trail.max(-1, keepdims=True) > 0)
+            sky = sky_mask[a:b, :, None] if sky_mask.ndim == 2 else sky_mask[a:b]
+            out[a:b] = frame_lin[a:b] + np.where(shown, trail - up, 0.0) * sky.astype(np.float32)
+        _strips(part, len(out))
+        return out
 
 
 # ---------------------------------------------------------------- Ken Burns pan & zoom
@@ -594,9 +625,15 @@ def _tuned(a, ev, sat):
     return a * np.float32(2.0 ** ev) if ev else a
 
 
-def develop_frame(lin, sky, info, frame_params, df_ev=0.0, df_wb=None, trail_state=None, band=None, frame=0):
+def develop_frame(lin, sky, info, frame_params, df_ev=0.0, df_wb=None, trail_state=None, band=None, frame=0, hide=None):
     """Linear frame -> sRGB [0, 1] using separate sky/land grading and curve matching star trails.
-    band: skyband.Band for the sliders of the Milky Way, frame: which frame this is; without it they do nothing"""
+    band: skyband.Band for the sliders of the Milky Way, frame: which frame this is; without it they do nothing.
+    hide: what a lamp lit in this frame, it does not go into the trails"""
+    return tone(gather(lin, sky, frame_params, df_ev, df_wb, trail_state, band, frame, hide), sky, info, frame_params)
+
+
+def gather(lin, sky, frame_params, df_ev=0.0, df_wb=None, trail_state=None, band=None, frame=0, hide=None):
+    """first half of develop_frame(), one frame after the other: flicker, the trails so far, the Milky Way"""
     p = {**DEFAULTS, **{k: v for k, v in (frame_params or {}).items() if v is not None}}
     x = lin.astype(np.float32, copy=False)
     if df_ev:
@@ -606,10 +643,15 @@ def develop_frame(lin, sky, info, frame_params, df_ev=0.0, df_wb=None, trail_sta
         if np.max(np.abs(g - 1.0)) > 1e-4:
             x = x * g
     if trail_state is not None and trail_state.active():
-        x = trail_state.update(x, sky, p.get('trail_ev', 0.0))
+        x = trail_state.update(x, sky, p.get('trail_ev', 0.0), hide)
     if band is not None:
         x = band.add(x, frame, sky, p, 2.0 ** float(df_ev or 0) * (1.0 if df_wb is None else np.asarray(df_wb, np.float32)))
+    return x
 
+
+def tone(x, sky, info, frame_params):
+    """second half: light and colour of one frame by itself, so several can be made side by side"""
+    p = {**DEFAULTS, **{k: v for k, v in (frame_params or {}).items() if v is not None}}
     sky_m = sky[..., None].astype(np.float32) if sky.ndim == 2 else sky.astype(np.float32)
     over = trails.gains(p['sky_temp'], p['sky_tint'])
     under = trails.gains(p['ground_temp'], p['ground_tint'])

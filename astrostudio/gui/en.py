@@ -1038,12 +1038,18 @@ WINDOW = {
         'Ground tint',
     'Mức 0 là màu máy ảnh đã ghi. Trái: ngả lục · Phải: ngả hồng':
         '0 is the colour the camera recorded. Left: greener · Right: pinker',
-    'Xoáy':
-        'Swirl',
-    'Bẻ vệt thành đường xoắn ốc. Phải: toả ra ngoài · Trái: cuộn vào trong':
-        'Bends the trails into spirals. Right: running outwards · Left: inwards',
-    'Vệt cuộn thành xoắn ốc quanh tâm quay của trời. Đây là hiệu ứng, không phải đường đi thật của sao.':
-        'Trails wind into spirals around the point the sky turns about. An effect, not the real path of the stars.',
+    'Màu sao':
+        'Star colour',
+    'Trả màu thật của từng ngôi sao cho những vệt đã cháy trắng':
+        'Gives trails that burnt out to white the real colour of their star back',
+    'Đầu to':
+        'Bigger heads',
+    'Cuối vệt nở tròn như giọt nước, sao càng sáng càng to':
+        'The end of a trail grows round like a drop, more so for brighter stars',
+    'Thon vệt':
+        'Thinner where faint',
+    'Chỗ vệt mờ đi thì cũng nhỏ dần. Dùng cùng Đuôi sao chổi hoặc Thon hai đầu':
+        'Where a trail fades it also gets thinner. Use it with Comet tail or Tapered ends',
     'Tối giản':
         'Minimal',
     'Chỉ giữ vệt của các sao sáng.':
@@ -1289,6 +1295,16 @@ WINDOW = {
         'Leave out fogged-in frames',
     'Bỏ những khung sương ập vào che kín trời rồi tan ngay, làm video nháy một cái. Mây ra vào dưới thung lũng và đoạn sương dài vẫn giữ. Khung sáng vọt lên vì chớp hay đèn pha cũng bị bỏ.':
         'Leaves out frames where fog closes over the whole sky and is gone again, which makes the video flash. Clouds coming and going in the valley and long foggy stretches stay. Frames lit up by lightning or headlights are left out too.',
+    'Bỏ đèn rọi vào đất':
+        'Remove lamps on the land',
+    'Đèn pin, đèn xe rọi vào cỏ cây vài khung làm video nháy. Chỗ đất bị sáng được thay bằng chính chỗ đó ở khung gần nhất; bầu trời giữ nguyên, vệt sao không dính đèn.':
+        'A torch or a car lighting grass and trees for a few frames makes the video flash. Lit land is replaced by the same spot in the nearest frame; the sky stays, and star trails do not pick up the lamp.',
+    'Đang tìm khung bị đèn rọi, mất vài giây…':
+        'Looking for frames with a lamp, a few seconds…',
+    'Đã sửa {n} khung bị đèn rọi.':
+        'Mended {n} frames with a lamp on the land.',
+    'Bộ ảnh này không có khung nào bị đèn rọi vào đất.':
+        'No frame of this set has a lamp on the land.',
     'Bộ ảnh này không có khung nào bị sương trùm kín.':
         'No frame of this set is fogged in.',
     'Đã bỏ {n} khung: {p0}.':
@@ -1423,6 +1439,8 @@ WINDOW = {
         'Open video',
     'Ước tính dung lượng sẽ hiện sau khi chuẩn bị timelapse.':
         'Estimated size appears after the timelapse is prepared.',
+    '{a} đến {b}':
+        '{a} to {b}',
     '{w}×{h} · {n} khung · khoảng {dur:.1f} giây · ước tính {sz}':
         '{w}×{h} · {n} frames · about {dur:.1f} s · est. {sz}',
     'Xuất video MP4 (H.264) sẵn sàng chia sẻ, có thể giữ thêm chuỗi ảnh đã chỉnh.':
@@ -2089,6 +2107,10 @@ ENGINE = {
         '   ! the camera stopped for longer in {p0} places (at most {p1:.0f} s): the trails have gaps there',
     '   ! các tấm có thời gian phơi khác nhau: vệt có thể sáng tối không đều':
         '   ! the frames have different exposure times: trails may vary in brightness',
+    'tìm tấm bị đèn rọi {i}/{m}':
+        'looking for frames with a lamp {i}/{m}',
+    '   {some} tấm có đèn rọi vào cảnh: chỉ bỏ phần bị sáng, phần còn lại vẫn dùng':
+        '   {some} frames have a lamp shining into the scene: only the lit part is left out, the rest is used',
     'ghép vệt sao {seen}/{n}':
         'joining star trails {seen}/{n}',
     'nối vệt sao':
@@ -2192,6 +2214,8 @@ ENGINE = {
         'the Milky Way core is outside the frame of this set',
     '   máy ảnh bị dịch ở khung {where}: khung hình bám theo vị trí mới':
         '   the camera was moved at frame {where}: the picture follows from its new position',
+    '   bỏ đèn rọi vào đất: {p0}/{p1} khung':
+        '   lamps on the land removed: {p0}/{p1} frames',
     '   bỏ khung sương trùm: {p0}/{n} khung':
         '   fogged-in frames left out: {p0}/{n}',
     '   bám lõi Ngân Hà: định vị {p0} khung theo sao, lõi nằm trong ảnh ở {p1}/{n} khung':
@@ -2236,6 +2260,8 @@ ENGINE = {
         'ready',
     '   xuất video {out_w}×{out_h}, {fps} fps, {n} khung ({p3:.1f}s) -> {p4}':
         '   exporting video {out_w}×{out_h}, {fps} fps, {n} frames ({p3:.1f}s) -> {p4}',
+    'xuất video {p0}/{n}, còn khoảng {p1} phút':
+        'exporting video {p0}/{n}, about {p1} min left',
     'xuất video {p0}/{n}':
         'exporting video {p0}/{n}',
     '   ! mất tệp vùng chọn {p0}, vật này không được chỉnh riêng':

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-25 (Claude, vệt sao kiểu mới và bỏ đèn rọi, chưa phát hành)
+
+- **Vệt sao**: ba thanh mới. **Màu sao** trả màu thật cho vệt đã cháy trắng, **Đầu to** cho cuối vệt nở tròn (sao càng sáng càng to), **Thon vệt** làm chỗ mờ cũng nhỏ dần. Kiểu Sao chổi và Thon hai đầu dùng sẵn hai thanh sau.
+- **Bỏ kiểu Xoáy**: vệt thật bị bẻ cong thì sao vỡ nát. Dự án cũ từng dùng thanh này thì mở lại sẽ thấy vệt thẳng như lúc chụp.
+- **Vệt sao chạy tiếp sau cây khô**, cành không bị cắt vụn, tán cây không thành mảng trống. Chỉ áp cho dự án mới.
+- **Đèn pin, đèn xe rọi vào cảnh** ở vài tấm không còn làm cỏ cây sáng bất thường: app tự tìm, chỉ bỏ đúng chỗ bị sáng ở đúng tấm đó, không bỏ cả tấm. Có ở vệt sao và phần đất của ảnh Ngân Hà chụp RAW, dự án mới.
+- **Timelapse**: ô **Bỏ đèn rọi vào đất** (nhóm Nhấp, mặc định tắt). Chỗ đất bị rọi lấy lại từ khung gần nhất, vệt sao không dính đèn.
+- **Ảnh Ngân Hà có cây**: hết đường gờ giữa trời dựng lại và trời ghép, hết mẩu mây sót ở mép ảnh. Chỉ áp cho dự án mới.
+- **Sửa lỗi**: timelapse RAW chụp dọc dừng giữa chừng vì mặt nạ trời lệch cỡ với khung hình.
+- **Xuất timelapse nhanh hơn khoảng 3 lần** khi có đuôi sao chổi (167 khung 1080p: 943 giây còn 290 giây), hình không đổi. Thanh tiến độ báo còn khoảng mấy phút.
+- **Thư mục output không còn file video dở**: đang xuất thì file nằm trong cache, xong mới xuất hiện. Video cũ đang mở ở chương trình khác thì bản mới lưu cạnh nó, tên có `_v2`.
+- **Ước tính dung lượng video** đúng hơn: trước đây báo khoảng 7 MB cho file 41 MB. Lần đầu app báo một khoảng, từ lần sau tính theo video đã xuất của chính dự án.
+
 ## 2026-12-25 (Claude, khoanh vùng bằng AI và sửa vùng đất, chưa phát hành)
 
 - **Sửa lỗi**: timelapse và vệt sao vẽ sai đường chân trời khi có mái, thanh gỗ hay cành cây chìa từ trên xuống. App nay nhìn chỗ sao đi qua để biết đâu là trời. Có model AI thì AI lo phần mép đất. Chỉ áp cho dự án mới.

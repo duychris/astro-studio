@@ -2,15 +2,19 @@
   timelapse_prep    RAW or JPG/TIF sequence -> 16-bit linear proxies, sky mask, per-frame metadata & EXIF
   timelapse_finish  sliders + keyframes + deflicker -> schedule.json + preview.jpg (< 1 s)
   timelapse_export  proxies (720p) or full-res frames (1080p/4K/orig) -> H.264 MP4 (+ optional JPG sequence)"""
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import shutil
+import time
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from . import badframes, camera, colour, icc, milkyway, nightscape, pano, skyband, skymask, skytrack, timelapse, trails, video
+from . import badframes, camera, colour, flashes, icc, milkyway, nightscape, pano, skyband, skymask, skytrack, timelapse, trails, video
+from .frames import free_memory
 from .imageio import imread, load_fits_rgb, read_tiff_any, write_fits_rgb, write_jpg
 from .stages import _need, stage
 from .stages_camera import _files
@@ -179,9 +183,11 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
     mean /= max(n, 1)
     pct(72, 'tìm đường chân trời')
     sky = skymask.sky(passing, mean, ctx.log, turn or 0) if passing else None
-    if sky is None:
-        stars, _ = _stars(half, ctx.log)
-        sky = _skyline(mean / 65535.0, stars, ctx.log)
+    def upright(a, k):
+        return np.ascontiguousarray(np.rot90(a, k)) if turn else a
+    if sky is None:                             # the land is looked for below the sky: portrait frames lie on their side
+        stars, _ = _stars({i: upright(a, turn) for i, a in half.items()}, ctx.log)
+        sky = upright(_skyline(upright(mean, turn) / 65535.0, stars, ctx.log), -(turn or 0))
     del half, passing
 
     fringe_path = None
@@ -249,6 +255,7 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
     else:
         ctx.log(f'   cân trắng mặt đất theo màu máy ảnh: R x{ground[0]:.2f}, G x{ground[1]:.2f}, B x{ground[2]:.2f}')
 
+    sky_proxy = upright(_resize_to_width(sky, timelapse.PROXY_WIDTH), turn)     # made small as it lies, like the frames, then turned
     if turn:
         sky = np.ascontiguousarray(np.rot90(sky, turn))
         if even_small is not None:
@@ -256,7 +263,6 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
             np.save(ctx.work / 'even.npy', even_small)
 
     out_h, out_w = sky.shape[:2]
-    sky_proxy = _resize_to_width(sky, timelapse.PROXY_WIDTH)
     scale = np.float32(1.0 / full)
     ph, pw = sky_proxy.shape[:2]
     # shifts are saved in unrotated coordinates
@@ -448,6 +454,15 @@ def _band(meta_path, mask_path, info, p, log):
     return b if b.ok else None
 
 
+def _steady(meta_path, mask_path, info, p, log=lambda *_: None):
+    """where lamps lit the land, or None: not asked for, or there were none"""
+    if not p.get('drop_lamps'):
+        return None
+    s = flashes.Steady(meta_path, info, nightscape.load_mask(mask_path), timelapse.fogged(info['frames']))
+    log(f"   bỏ đèn rọi vào đất: {len(s.lender)}/{len(info['frames'])} khung")
+    return s if s.on else None
+
+
 @stage('timelapse_finish', version=1)
 def st_timelapse_finish(ctx, p, art):
     meta_path = Path(_need(art, 'timelapse_meta', 'timelapse_finish'))
@@ -465,7 +480,8 @@ def st_timelapse_finish(ctx, p, art):
         ctx.log(f'   bỏ khung sương trùm: {n - len(keep)}/{n} khung')
     proxy_dir = meta_path.parent / 'proxies'
     sky = skymask.corrected(mask_path, p.get('land'))
-    sky_p = _resize_to_width(sky, info['proxy_width'])
+    sky_p = cv2.resize(sky, (info['proxy_width'], info['proxy_height']), interpolation=cv2.INTER_AREA)
+    steady = _steady(meta_path, mask_path, info, p, ctx.log)
     fp = timelapse.resolve_frame_params(p, mid, n)
     mode = p.get('trail_mode', 'none')
     if mode != 'none':
@@ -476,12 +492,15 @@ def st_timelapse_finish(ctx, p, art):
                 continue
             lin_i = timelapse.read_proxy(proxy_dir / info['frames'][i]['proxy'])
             lin_i = lin_i * np.float32(2.0 ** df['ev'][i]) * np.asarray(df['wb'][i], np.float32)
-            st.add(lin_i)
+            st.add(lin_i, steady.hide(i, lin_i.shape) if steady else None)
     else:
         st = None
     mid_lin = timelapse.read_proxy(proxy_dir / info['frames'][mid]['proxy'])
+    if steady and mid in steady.lender:
+        mid_lin = steady.mend(mid, mid_lin, timelapse.read_proxy(proxy_dir / info['frames'][steady.lender[mid]]['proxy']), sky_p)
     y = timelapse.develop_frame(mid_lin, sky_p, info, fp, df_ev=df['ev'][mid], df_wb=df['wb'][mid], trail_state=st,
-                                band=_band(meta_path, mask_path, info, p, ctx.log), frame=mid)
+                                band=_band(meta_path, mask_path, info, p, ctx.log), frame=mid,
+                                hide=steady.hide(mid, mid_lin.shape) if steady else None)
     core = skytrack.core_path(meta_path, mask_path, info, ctx.log) if p.get('track_core') else None
     if core and core['ok']:
         ctx.log(f"   bám lõi Ngân Hà: định vị {core['solved']} khung theo sao, lõi nằm trong ảnh ở {core['inside']}/{n} khung")
@@ -615,6 +634,28 @@ def _work_size(w, h, out_w, out_h, params, base_crop=None, boxes=None):
     return (w, h) if f > 0.95 else (int(np.ceil(w * f)), int(np.ceil(h * f)))
 
 
+def _ahead(fn, items, hands):
+    """fn(item) for one item after the other, the next few worked on meanwhile; the order stays"""
+    with ThreadPoolExecutor(hands) as pool:
+        waiting = deque()
+        try:
+            for x in items:
+                waiting.append(pool.submit(fn, x))
+                if len(waiting) >= hands:
+                    yield waiting.popleft().result()
+            while waiting:
+                yield waiting.popleft().result()
+        finally:
+            for q in waiting:
+                q.cancel()
+
+
+def _hands(size):
+    """frames worked on at a time: about 30 floats a pixel each, a fifth of the free memory at most"""
+    free = free_memory()
+    return int(np.clip(free * .2 / (size[0] * size[1] * 4 * 30), 1, max(1, min(4, (os.cpu_count() or 2) // 3))))
+
+
 def _iter_linear(ctx, g, size, use_proxy):
     """The photos of a night one by one, linear, at this size"""
     info, frames, (ww, wh) = g.info, [g.info['frames'][i] for i in g.keep], size
@@ -645,7 +686,8 @@ def _iter_linear(ctx, g, size, use_proxy):
     files = [Path(fm['file']) for fm in frames]
     mem = max(files[0].stat().st_size * 6, 1)
     batch = int(np.clip(shutil.disk_usage(ctx.work).free * 0.2 / mem, 2, 8))
-    for a in _decode(ctx, files, black, batch):
+
+    def colours(a):
         if dark is not None:
             a = a - dark
         if flat is not None:
@@ -667,7 +709,8 @@ def _iter_linear(ctx, g, size, use_proxy):
             a = np.ascontiguousarray(np.rot90(a, turn))
         if even is not None:
             a = _apply_even(a, even)
-        yield np.clip(a / full, 0.0, 1.99).astype(np.float32)
+        return np.clip(a / full, 0.0, 1.99).astype(np.float32)
+    yield from _ahead(colours, _decode(ctx, files, black, batch), min(3, _hands(size)))
 
 
 def _developed(ctx, g, out_w, out_h, use_proxy):
@@ -676,23 +719,32 @@ def _developed(ctx, g, out_w, out_h, use_proxy):
     size = (g.w, g.h) if use_proxy else _work_size(g.w, g.h, out_w, out_h, g.motion, g.crop, g.boxes)
     sky = skymask.corrected(g.mask_path, p.get('land'))
     if use_proxy:
-        sky = _resize_to_width(sky, g.info['proxy_width'])
+        sky = cv2.resize(sky, (g.info['proxy_width'], g.info['proxy_height']), interpolation=cv2.INTER_AREA)
     elif size != (g.w, g.h):
         sky = cv2.resize(sky, size, interpolation=cv2.INTER_AREA)
     mode = p.get('trail_mode', 'none')
     st = timelapse.TrailState(mode, p.get('trail_len', 20), p.get('trail_fade', 0.0), g.info.get('own')) if mode != 'none' else None
     motion = timelapse.has_motion(g.motion)
     band = _band(g.meta_path, g.mask_path, g.info, p, ctx.log)
-    for i, lin in enumerate(_iter_linear(ctx, g, size, use_proxy)):
-        k = g.keep[i]
-        y = timelapse.develop_frame(lin, sky, g.info, timelapse.resolve_frame_params(p, k, g.n),
-                                    df_ev=g.df['ev'][k], df_wb=g.df['wb'][k], trail_state=st, band=band, frame=k)
+    steady = _steady(g.meta_path, g.mask_path, g.info, p)
+    frames = _iter_linear(ctx, g, size, use_proxy)
+
+    def gathered():
+        for i, lin in enumerate(steady.mended(frames, g.keep, sky) if steady else frames):
+            k = g.keep[i]
+            q = timelapse.resolve_frame_params(p, k, g.n)
+            yield i, q, timelapse.gather(lin, sky, q, g.df['ev'][k], g.df['wb'][k], st, band, k, steady.hide(k, lin.shape) if steady else None)
+
+    def finished(what):
+        i, q, x = what
+        y = timelapse.tone(x, sky, g.info, q)
         h, w = y.shape[:2]
         if g.boxes is not None:
             y = timelapse.warp_box(y, g.boxes[i] * (w / g.w, h / g.h, w / g.w, h / g.h), out_w, out_h)
         elif motion or g.crop or (w, h) != (out_w, out_h):
             y = timelapse.ken_burns_warp(y, g.ts[i], out_w, out_h, g.motion, base_crop=g.crop)
-        yield y
+        return y
+    yield from _ahead(finished, gathered(), _hands(size))
 
 
 def _joined(ctx, nights, join, out_w, out_h, use_proxy):
@@ -748,7 +800,8 @@ def st_timelapse_export(ctx, p, art):
     _frame_the_film(ctx, nights, join, n, out_w / out_h, mine.params)
 
     outputs = []
-    with video.VideoWriter(mp4_path, out_w, out_h, fps=fps, quality=quality, cfg=ctx.tools) as vw:
+    with video.VideoWriter(mp4_path, out_w, out_h, fps=fps, quality=quality, cfg=ctx.tools, work=ctx.work) as vw:
+        t0 = time.time()
         for i, y in enumerate(_joined(ctx, nights, join, out_w, out_h, res == '720p')):
             vw.write(y)
             if keep_frames:
@@ -760,7 +813,12 @@ def st_timelapse_export(ctx, p, art):
                     icc.tag(jpg)
             if i == n // 2:
                 write_jpg(ctx.work / 'preview.jpg', y, 90, 1280)
-            ctx.log(f'   %% {int(100 * (i + 1) / n)} xuất video {i + 1}/{n}')
+            left = (time.time() - t0) / (i + 1) * (n - i - 1)
+            done = int(100 * (i + 1) / n)
+            if i > 5 and left > 60:
+                ctx.log(f'   %% {done} xuất video {i + 1}/{n}, còn khoảng {int(np.ceil(left / 60))} phút')
+            else:
+                ctx.log(f'   %% {done} xuất video {i + 1}/{n}')
 
     outputs.append(str(mp4_path))
     if keep_frames:
@@ -772,5 +830,10 @@ def st_timelapse_export(ctx, p, art):
         os.replace(tmp, rec_file)
     except OSError:
         pass
-    ctx.log(f'   -> {mp4_path}')
+    size = mp4_path.stat().st_size
+    try:                                             # what one pixel took: the estimate on the export page goes by it next time
+        (ctx.work / 'rate.json').write_text(json.dumps({'quality': quality, 'bppf': size * 8 / (out_w * out_h * n)}), encoding='utf-8')
+    except OSError:
+        pass
+    ctx.log(f'   -> {mp4_path} ({size / 1e6:.1f} MB)')
     return {'outputs': outputs, 'video': str(mp4_path)}

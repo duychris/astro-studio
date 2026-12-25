@@ -167,11 +167,13 @@ TRAIL_SLIDERS = [
     (tr('Vệt sao'), [('trail_ev', tr('Độ sáng vệt'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
                      ('faint', tr('Vệt mờ'), 0.0, 1.0, 0, tr('Kéo trái: chỉ còn vệt của các sao sáng, trời thoáng hơn'), PCT, ''),
                      ('trail_sat', tr('Độ bão hoà vệt'), -1.0, 1.0, 0, tr('Màu thật của từng ngôi sao: lam, trắng, vàng, cam'), PCT, 'Saturation'),
+                     ('star_tint', tr('Màu sao'), 0.0, 1.0, 0, tr('Trả màu thật của từng ngôi sao cho những vệt đã cháy trắng'), PCT, ''),
                      ('comet', tr('Đuôi sao chổi'), -1.0, 1.0, 0, tr('Phải: vệt mờ ở đầu, sáng dần về cuối · Trái: ngược lại'), PCT, ''),
+                     ('big', tr('Đầu to'), 0.0, 1.0, 0, tr('Cuối vệt nở tròn như giọt nước, sao càng sáng càng to'), PCT, ''),
                      ('ends', tr('Thon hai đầu'), 0.0, 1.0, 0, tr('Vệt mờ dần ở cả hai đầu'), PCT, ''),
+                     ('taper', tr('Thon vệt'), 0.0, 1.0, 0, tr('Chỗ vệt mờ đi thì cũng nhỏ dần. Dùng cùng Đuôi sao chổi hoặc Thon hai đầu'), PCT, ''),
                      ('dash', tr('Nét đứt'), 0.0, 1.0, 0, tr('Chia mỗi vệt thành nhiều nét ngắn'), PCT, ''),
-                     ('head', tr('Sao ở cuối vệt'), 0.0, 1.0, 0, tr('Ngôi sao sáng rõ ở cuối, vệt phía sau dịu đi'), PCT, ''),
-                     ('swirl', tr('Xoáy'), -1.0, 1.0, 0, tr('Bẻ vệt thành đường xoắn ốc. Phải: toả ra ngoài · Trái: cuộn vào trong'), PCT, '')]),
+                     ('head', tr('Sao ở cuối vệt'), 0.0, 1.0, 0, tr('Ngôi sao sáng rõ ở cuối, vệt phía sau dịu đi'), PCT, '')]),
     (tr('Cân trắng'), [('sky_temp', tr('Nhiệt độ màu trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
                        ('sky_tint', tr('Lục – hồng trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
                        ('ground_temp', tr('Nhiệt độ màu đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
@@ -189,8 +191,7 @@ TRAIL_STYLES = [('full', tr('Liền mạch'), tr('Vệt sáng đều từ đầu
                 ('ends', tr('Thon hai đầu'), tr('Sáng ở giữa, tan dần ở hai đầu.')),
                 ('star', tr('Sao kéo đuôi'), tr('Ngôi sao rõ ở cuối, kéo theo một vệt dịu.')),
                 ('dash', tr('Nét đứt'), tr('Mỗi vệt là một chuỗi nét ngắn.')),
-                ('few', tr('Tối giản'), tr('Chỉ giữ vệt của các sao sáng.')),
-                ('swirl', tr('Xoáy'), tr('Vệt cuộn thành xoắn ốc quanh tâm quay của trời. Đây là hiệu ứng, không phải đường đi thật của sao.'))]
+                ('few', tr('Tối giản'), tr('Chỉ giữ vệt của các sao sáng.'))]
 LAND = {'pano_finish': (PANO_SLIDERS, nightscape.DEFAULTS, ('linear', 'sky_mask')),
         'mw_finish': (MW_SLIDERS, {'style': milkyway.DEFAULT_STYLE, **milkyway.DEFAULTS},
                       ('linear', 'starless', 'sky_mask', 'sky_info')),
@@ -315,7 +316,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
 
     def _p_finish_land(self, stage):
         """-> the page and the parts of it that change"""
-        q = SimpleNamespace(rows={}, curve=None, pick=None, style=None, look=None, tl_mode=None, df_plot=None, hg_note=None, fog=None, fog_note=None, track=None, track_note=None, aspect=None)
+        q = SimpleNamespace(rows={}, curve=None, pick=None, style=None, look=None, tl_mode=None, df_plot=None, hg_note=None, fog=None, fog_note=None, lamps=None, lamps_note=None, track=None, track_note=None, aspect=None)
         sc, v = page(tr('Hoàn thiện'))
         if stage == 'trails_finish':
             v.addWidget(label(tr('Kiểu vệt'), 'headline'))
@@ -420,7 +421,15 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 v.addWidget(q.fog)
                 q.fog_note = label('', 'caption', wrap=True)
                 v.addWidget(q.fog_note)
-                extra_w = [q.df_plot, q.hg_note, q.fog, q.fog_note]
+                q.lamps = QCheckBox(tr('Bỏ đèn rọi vào đất'))
+                q.lamps.setToolTip(tr('Đèn pin, đèn xe rọi vào cỏ cây vài khung làm video nháy. Chỗ đất bị sáng được thay bằng chính chỗ đó '
+                                      'ở khung gần nhất; bầu trời giữ nguyên, vệt sao không dính đèn.'))
+                q.lamps.clicked.connect(self._set_lamps)
+                v.addWidget(q.lamps)
+                q.lamps_note = label('', 'caption', wrap=True)
+                q.lamps_note.hide()
+                v.addWidget(q.lamps_note)
+                extra_w = [q.df_plot, q.hg_note, q.fog, q.fog_note, q.lamps, q.lamps_note]
             if tl_tabs and gname == tr('Chuyển động'):
                 row = QWidget()
                 rh = QHBoxLayout(row)
@@ -492,7 +501,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             for ew in extra_w:
                 if ew is q.hg_note:
                     ew.setVisible(k == i and bool(getattr(self, '_tl_has_hg', False)))
-                elif ew in (q.track_note, q.fog_note, q.band_note):
+                elif ew in (q.track_note, q.fog_note, q.lamps_note, q.band_note):
                     ew.setVisible(k == i and bool(ew.text()))
                 else:
                     ew.setVisible(k == i)
@@ -504,6 +513,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         track = self._land() == 'timelapse_finish' and bool(self.ui_vals.get('track_core'))
         q.track.setChecked(track)
         q.fog.setChecked(self._land() == 'timelapse_finish' and bool(self.ui_vals.get('drop_fog')))
+        q.lamps.setChecked(self._land() == 'timelapse_finish' and bool(self.ui_vals.get('drop_lamps')))
         q.rows['track_zoom'].setEnabled(track)
         for key in ('kb_pan_x', 'kb_pan_y'):     # the core says where the picture goes
             q.rows[key].setEnabled(not track)
@@ -511,7 +521,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             on = self._group_moved(q, keys)
             if name == TIMELAPSE_GROUPS[0] and (mode != 'none' or track):
                 on = True
-            if name == TIMELAPSE_GROUPS[1] and q.fog.isChecked():
+            if name == TIMELAPSE_GROUPS[1] and (q.fog.isChecked() or q.lamps.isChecked()):
                 on = True
             b.setText(f'{name} •' if on else name)
 
@@ -630,6 +640,20 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         self._finish_busy()
         self._debounce.start()
 
+    def _set_lamps(self, on):
+        if not self._mine():
+            return
+        self._settle.stop()                              # a step of its own for undo
+        self._before_edit('drop_lamps')
+        self._settle.stop()
+        self.ui_vals['drop_lamps'] = int(on)
+        self._show_tl_group(self.land['timelapse_finish'])
+        if on and self.preview and self.preview.prev is not None and self.preview.prev.lamps(False) is None:
+            self._finish_note(tr('Đang tìm khung bị đèn rọi, mất vài giây…'))
+        else:
+            self._finish_busy()
+        self._debounce.start()
+
     def _tl_fog_note(self, prev):
         """which frames it is about, before and after it is ticked"""
         q, gone = self.land['timelapse_finish'], prev.fogged()
@@ -644,6 +668,10 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                            tr('Đã bỏ {n} khung: {p0}.').format(n=len(gone), p0=where) if self.ui_vals.get('drop_fog') else
                            tr('Có {n} khung bị sương trùm kín: {p0}.').format(n=len(gone), p0=where))
         q.fog_note.setVisible(q.group.checkedId() == 1)
+        lamps = prev.lamps(False) if self.ui_vals.get('drop_lamps') else None
+        q.lamps_note.setText('' if lamps is None else tr('Đã sửa {n} khung bị đèn rọi.').format(n=len(lamps.lender)) if lamps.lender else
+                             tr('Bộ ảnh này không có khung nào bị đèn rọi vào đất.'))
+        q.lamps_note.setVisible(q.group.checkedId() == 1 and bool(q.lamps_note.text()))
 
     def _tl_track_note(self):
         """why the picture does not follow the core although it was asked to"""

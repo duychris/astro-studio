@@ -235,15 +235,16 @@ def _scale(a, b, on):
     return float(np.median(a) / max(float(np.median(b)), 1e-9)) if len(a) > 50 else None
 
 
-def rebuild(ctx, shots, a, land, m, pct=lambda *_: None):
+def rebuild(ctx, shots, a, land, m, pct=lambda *_: None, ease=False):
     """a: the stack that follows the stars, land: the frames averaged as shot or None, m: what the user painted, on the first photo
-    (1 = sky) -> the picture, how much of each point is sky; None: these frames do not tell, the older way is taken"""
+    (1 = sky) -> the picture, how much of each point is sky; None: these frames do not tell, the older way is taken.
+    ease: projects made since 2026-12-25, see _ease() and _strays()"""
     h, w = m.shape
     if shots.sol is None or len(shots.files) < 3 or not shots.fits():
         return None
     first = shots.files.index(shots.first)
     drift, way = shots.land_drift(m)
-    tripod = drift < max(DRIFT, .1 * way)
+    tripod = drift < max(DRIFT, (.2 if ease else .1) * way)      # a phone lens is told less exactly: 13 % on the X9 Ultra
     if tripod:
         ctx.log(f'   máy đứng yên trên chân: đất trôi {drift:.0f} điểm ảnh trong khung từ tấm đầu tới tấm cuối, sao trên trời đi {way:.0f}')
     else:
@@ -321,6 +322,9 @@ def rebuild(ctx, shots, a, land, m, pct=lambda *_: None):
         clean, least = _clean(B, R, V, ks, r, pct)
         # the older stack stays wherever nothing ever stood in front of it
         touched = cv2.dilate(((least < .985) | (T < 1)).astype(np.uint8), _disc(max(2, w // 500)))
+        if ease:
+            odd = _strays(r, clean, touched) * (sum(np.asarray(V[k], np.uint8) for k in ks) >= 3)
+            r = _ease(_patch(r, clean, touched, odd), clean, touched)
         blend = _g(touched.astype(np.float32), max(1., w / 800))
         blend = np.clip(blend * 2, 0, 1)[..., None]
         seen = _sm(T, .12, .3)[..., None]
@@ -334,6 +338,56 @@ def rebuild(ctx, shots, a, land, m, pct=lambda *_: None):
     finally:
         B = R = V = None
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _strays(r, clean, touched):
+    """What the older stack kept from a few frames only, a scrap of cloud at the edge where hardly any frame reaches: the sky made
+    from many frames does not know it. Broad differences are left to _ease()"""
+    n, w = touched.shape
+    k = max(2, round(w / 768))
+    small = lambda x: cv2.resize(x, (w // k, n // k), interpolation=cv2.INTER_AREA)  # noqa: E731
+    a, b = (cv2.medianBlur(small(x.mean(2)).astype(np.float32), 5) for x in (r, clean))
+    free = small((touched == 0).astype(np.float32)) > .99
+    if free.sum() < 50:
+        return np.zeros_like(touched)
+    d = (a - b) / np.maximum(b, .1 * float(np.median(b[free])) + 1e-9)
+    s = w / 40 / k
+    d -= _g(d * free, s) / (_g(free.astype(np.float32), s) + 1e-3)
+    grain = 1.4826 * float(np.median(np.abs(d[free])))
+    odd = ((np.abs(d) > max(.12, 6 * grain)) & free).astype(np.uint8)
+    odd = cv2.dilate(cv2.morphologyEx(odd, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)), _disc(max(2, round(w / 40 / k))))
+    return (cv2.resize(odd, (w, n), interpolation=cv2.INTER_NEAREST) > 0).astype(touched.dtype)
+
+
+def _patch(r, clean, touched, odd):
+    """odd points of the older stack from the rebuilt sky, at the level the older stack has around them: the glow of a town differs by
+    a few percent between the two, a plain exchange leaves a dent with a rim"""
+    n, w = touched.shape
+    k = 8
+    small = lambda x: cv2.resize(x, (w // k, n // k), interpolation=cv2.INTER_AREA)  # noqa: E731
+    near = small(((touched == 0) & (cv2.dilate(odd, _disc(max(2, w // 100))) == 0)).astype(np.float32))
+    d = np.clip(small(r - clean), -.2, .2) * (near > .99)[..., None]
+    s = max(1., w / 50 / k)
+    q = _g(d, s) / (_g((near > .99).astype(np.float32), s)[..., None] + 1e-3)
+    soft = np.clip(_g(odd.astype(np.float32), max(1.5, w / 250)) * 2, 0, 1)
+    soft = (soft * soft * (3 - 2 * soft))[..., None]
+    return r * (1 - soft) + (clean + cv2.resize(q, (w, n), interpolation=cv2.INTER_CUBIC)) * soft
+
+
+def _ease(r, clean, touched):
+    """The older stack beside the rebuilt sky, led over to it: both see the same sky there, but the glow of a town went another way
+    through their frames, and the join showed as a step. Only the broad difference is taken over, fading out with the distance."""
+    n, w = touched.shape
+    dist = cv2.distanceTransform((touched == 0).astype(np.uint8), cv2.DIST_L2, 5)
+    fade = 1 - _sm(dist, 0, .12 * w)
+    fade *= _sm(np.arange(n, dtype=np.float32), 0, .1 * w)[:, None]          # nothing was rebuilt above the first row
+    k = 8
+    free = (touched == 0).astype(np.float32)
+    small = lambda x: cv2.resize(x, (w // k, n // k), interpolation=cv2.INTER_AREA)  # noqa: E731
+    d = np.clip(clean - r, -.2, .2) * free[..., None]
+    s = max(1., w / 90 / k)
+    q = _g(small(d), s) / (_g(small(free), s)[..., None] + 1e-3)
+    return r + cv2.resize(q, (w, n), interpolation=cv2.INTER_CUBIC) * fade[..., None]
 
 
 def _clean(B, R, V, ks, r, pct):

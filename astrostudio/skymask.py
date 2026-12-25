@@ -95,10 +95,11 @@ def _grounded(m, side):
     return np.where(alone[lab], 1, m).astype(np.float32)
 
 
-def find(mean, star, log=lambda *_: None, ground=None):
+def find(mean, star, log=lambda *_: None, ground=None, through=False):
     """mean, star: Passing.maps() -> 1 = sky, 0 = land (float32), or None when too few stars moved to tell.
     ground: the sky as an AI model sees it (1 = sky, same size). It follows the edge of the land closely, also where fog or lamps
-    make the land brighter than the sky, but looks past a beam or a tree in front of the stars: then only those are taken out here."""
+    make the land brighter than the sky, but looks past a beam or a tree in front of the stars: then only those are taken out here.
+    through: a bare tree above the ground is sky as far as stars were seen between its branches (star trails run on behind it)"""
     h, w = mean.shape
     calm = cv2.medianBlur(mean, 5)
     few = float(np.clip(np.sqrt(.2 / max(float(star.mean()), 1e-9)), 1, 4))      # a short series of a sparse sky: look around farther
@@ -152,6 +153,14 @@ def find(mean, star, log=lambda *_: None, ground=None):
     m = np.where(over, 1 - front, np.maximum(line * (1 - np.where(among, front, 0)), gaps))
     if ground is not None:
         m = np.where(over, np.minimum(ground, 1 - front), np.minimum(ground, 1 - np.where(among, front, dark)))
+    if through:                                                                  # a model takes the whole crown for land
+        disc = lambda d: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d | 1,) * 2)  # noqa: E731
+        between = cv2.morphologyEx(seen.astype(np.uint8), cv2.MORPH_CLOSE, disc(4 * side))
+        thick = cv2.morphologyEx(((dark > .5) & (line > .5)).astype(np.uint8), cv2.MORPH_OPEN, disc(max(5, side // 2)))
+        _, lab = cv2.connectedComponents(thick)                                  # a beam or a roof comes in from the edge, a tree does not
+        rim = np.unique(np.r_[lab[:3].ravel(), lab[:, :3].ravel(), lab[:, -3:].ravel()])
+        thick = cv2.dilate(np.isin(lab, rim[rim > 0]).astype(np.uint8), disc(5))
+        m = np.maximum(m, line * between * (1 - thick))
     m = _grounded(m.astype(np.float32), side)
     log(f'   {100 * float(seen.mean()):.0f} % ảnh có sao đi qua')
     return m
@@ -175,13 +184,13 @@ def by_model(rgb, size, log=lambda *_: None):
     return None if m is None else m.astype(np.float32) / 255
 
 
-def sky(passing, rgb, log, turn=0):
+def sky(passing, rgb, log, turn=0, through=False):
     """The whole job for one sequence. rgb: mean of the frames, linear, as the frames lay; turn: np.rot90 that stands them upright
-    -> sky mask of rgb's size, lying as rgb does, or None: the stars say too little and there is no model"""
+    -> sky mask of rgb's size, lying as rgb does, or None: the stars say too little and there is no model. through: see find()"""
     mean, star = passing.maps(turn)
     h, w = mean.shape
     ground = by_model(np.rot90(rgb, turn), (w, h), log)
-    m = find(mean, star, log, ground)
+    m = find(mean, star, log, ground, through)
     if m is None:
         m = ground
     if m is None:

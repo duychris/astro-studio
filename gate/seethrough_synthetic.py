@@ -90,7 +90,7 @@ def _shoot(tmp, tracker):
     return sh, a.astype(np.float32), still, m, sight, haze, ref
 
 
-def run(check):
+def run(check, only=''):
     from astrostudio import camera, lens, seethrough, stages_camera, stages_milkyway
     from astropy.io import fits
     keep = stages_camera.one_light
@@ -98,6 +98,8 @@ def run(check):
         d = Path(d)
         try:
             for name, tracker in (('tripod', False), ('tracker', True)):
+                if only and name != only:
+                    continue
                 tmp = d / name
                 tmp.mkdir()
                 sh, a, still, m, sight, haze, ref = _shoot(tmp, tracker)
@@ -132,11 +134,13 @@ def run(check):
                 far = cv2.dilate((m < .99).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=90) == 0
                 check(f'trees, {name}: nothing changes away from the land', far.any() and np.array_equal(out[far], a[far]) and share[far].min() == 1)
                 check(f'trees, {name}: nothing is left on the disk', not (tmp / 'see_through').exists())
+                eased(check, name, seethrough, ctx, sh, a, still, m, out, truth, off)
                 sh.sol = None
                 check(f'trees, {name}: stars not recognised, the older way is taken', seethrough.rebuild(ctx, sh, a, still, m) is None)
         finally:
             stages_camera.one_light = keep
         edge(check)
+        patched(check, seethrough)
         # points of the upright picture against a file turned upright by the camera step
         rng = np.random.default_rng(1)
         for o in (None, 3, 6, 8):
@@ -154,6 +158,39 @@ def run(check):
             i, j = q.astype(int), p.astype(int)
             check(f'trees: a camera held as {o} finds its points', sh.fits() and np.array_equal(v[:, i[:, 1], i[:, 0]], up[:, j[:, 1] + 3, j[:, 0] + 5])
                   and np.allclose(sh._from_file(q), p))
+
+
+def eased(check, name, seethrough, ctx, sh, a, still, m, out, truth, off):
+    """projects made since 2026-12-25: a scrap of cloud only the older stack has goes, the join is led over"""
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    open_ = cv2.erode((m > .99).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=int(.05 * W)) > 0
+    rows = np.flatnonzero(open_[:, :30].all(1) & (y[:, 0] > 380))
+    r0 = int(rows[len(rows) // 2])
+    scrap = np.exp(-((y - r0) / 6) ** 2 - (x / 14) ** 2)[..., None] * .03
+    got = seethrough.rebuild(ctx, sh, a + scrap, still, m, ease=True)[0]
+    check(f'trees, {name}, eased: as good as before', off(got) < 1.1 * off(out) + .005, f'{100 * off(got):.1f} % off, {100 * off(out):.1f} %')
+    wide = [cv2.GaussianBlur(v, (0, 0), 12)[(y < r0 - 60) & open_] for v in (got, a, truth)]
+    e = [float(np.percentile(np.abs(v / wide[2] - 1), 99)) for v in wide[:2]]
+    check(f'trees, {name}, eased: the open sky is not led astray', e[0] < e[1] + .01, f'{100 * e[1]:.1f} % off, now {100 * e[0]:.1f} %')
+    left = float(np.median((got - a)[r0 - 5:r0 + 6, :10])) / float(np.median(scrap[r0 - 5:r0 + 6, :10]))
+    check(f'trees, {name}, eased: a scrap of cloud of a few frames goes', left < .25, f'{100 * left:.0f} % left')
+
+
+def patched(check, seethrough):
+    """a scrap taken out where the older stack is brighter by the glow of a town: no dent, no rim"""
+    h, w = 700, 1000
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    g = np.random.default_rng(4)
+    clean = (.2 + .1 * y / h)[..., None] * np.ones(3, np.float32)
+    want = clean * (1.02 + .05 * (1 - x / w))[..., None]
+    scrap = (np.exp(-((y - 420) / 9) ** 2 - (x / 22) ** 2) * .06)[..., None]
+    r, c = (v + g.normal(0, .0015, v.shape).astype(np.float32) for v in (want + scrap, clean))
+    touched = (y > 640).astype(np.uint8)
+    odd = seethrough._strays(r, c, touched)
+    out = seethrough._patch(r, c, touched, odd)
+    e = np.abs(cv2.GaussianBlur((out - want) / want, (0, 0), 3)).max(2)[330:510, :120].max()
+    was = np.abs(cv2.GaussianBlur((r * (1 - odd[..., None]) + c * odd[..., None] - want) / want, (0, 0), 3)).max(2)[330:510, :120].max()
+    check('trees, eased: a scrap taken out leaves no dent in the glow of a town', odd.any() and e < .012 and was > .03, f'{100 * e:.1f} % off, a plain exchange {100 * was:.1f} %')
 
 
 def edge(check):

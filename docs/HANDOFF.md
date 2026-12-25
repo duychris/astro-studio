@@ -1,6 +1,19 @@
 # Bàn giao
 
-Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-26, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+
+## Vệt sao kiểu mới, bỏ đèn rọi, sửa xuất timelapse (Claude, 2026-12-26, nhánh `feat/vet-sao-x9`, worktree `vet-sao-x9`, tách từ 861dd74)
+
+Chủ dự án: "Sửa code trên nhánh mới từ main, chạy gate, chưa merge", rồi "Gộp vào main … xuất app release 0.4.0". Bộ thử: RAW OPPO Find X9 Ultra (đồi chè, cây khô, tripod).
+
+- `flashes.py` (mới): tìm đèn rọi theo khối, dùng ở vệt sao (`plain`), đất Ngân Hà (`lamps_out`), timelapse (`drop_lamps`, mặc định tắt). `plain`, `lamps_out`, `see_through: 2` chỉ đặt cho dự án mới; dự án cũ giữ nguyên.
+- `trails.branches`, `close`: nối vệt mà không nối ngang cành cây. `skymask.find(through=True)`: tán cây khô là trời, thanh chắn đi vào từ mép ảnh vẫn là đất.
+- `seethrough._strays`, `_patch`, `_ease`: gỡ mẩu mây của lớp ghép cũ, dẫn mép êm. Dán thẳng trời dựng lại sẽ để vết lõm vì quầng đèn thành phố lệch vài phần trăm.
+- Xuất timelapse: `timelapse.gather` (lần lượt) và `tone` (từng khung riêng) thay cho một hàm liền; `_ahead` làm vài khung cùng lúc. So với code trước: từng khung giống từng bit. File dở nằm trong `cache`, `rate.json` giữ số bit mỗi điểm ảnh cho lần ước tính sau.
+- **Mây trôi không phải đèn rọi** (`flashes._still`, `OFTEN`): bộ D4 trên biển mây từng bị báo 53/53 tấm có đèn và mây bị khoét ô vuông tối. Chỗ lúc nào cũng đổi thì để nguyên; 10 tấm bị rọi của X9 vẫn bắt y như trước.
+- VERIFIED: `run_parallel.py` đạt mọi phần, trừ `rules` và `speed_synthetic` bị cắt giữa chừng (chủ dự án: "Gate ít thôi"; hai phần này đạt ở lượt trước đó). M31 và Orion lệch 0. Sau khi sửa phần mây chỉ chạy lại `star_trails`, `camera_synthetic` và các mục đèn của timelapse. `gui_timelapse` vi/en, `gui_trails project`, `i18n_check` đạt. Vệt sao 167 tấm chạy từ RAW, dựng bằng thông số của chủ dự án thì gần trùng bản họ tự chỉnh; màu vệt tím hơn khoảng 5 % vì lấy theo số đo cảm biến. Tách cây chạy lại: hết vết ở mép trái. Đất 60 tấm có đèn rọi: sáng bằng bản đã bỏ tay các tấm hỏng. Timelapse: 65 khung được sửa đèn, xem ba khung nặng nhất đều sạch.
+- PENDING: chưa xuất trọn một video có bật "Bỏ đèn rọi vào đất". Chủ dự án chưa xem trong app.
+- `camera.embedded_jpeg` lấy nhầm bản đồ độ sáng (gain map) trong DNG của X9 thay vì ảnh xem trước: chưa sửa.
 
 ## AI chọn vùng dùng chung; đường chân trời timelapse (Claude, 2026-12-25, nhánh `fix/chan-troi-timelapse`, worktree `chan-troi-tl`, đã gộp vào `main` trên máy, chưa đẩy GitHub)
 
@@ -255,7 +268,7 @@ Nằm trong bộ cài 0.3.8, xem mục trên cùng. Tách từ `feat/ban-0.3.7`,
 - Sửa: `preview.Live` (bản nháp lúc kéo), `strips.py` (chia nhân cho `mwlayers.srgb`, `nightscape.grade`), `PreviewThread` nhận `live`, nhả tay thì xin bản nét ngay.
   `mwlayers._maps` và `develop` cố ý không đụng: `fix/mau-stack` đang sửa dở hai hàm đó. `_smaller` đã thu nhỏ được cả bộ map nằm trong tuple (`model` của nhánh ấy).
 - Đo bằng `gate/gui_drag.py` (cửa sổ thật, pano 20 mm): từ 1,3–2,3 lên khoảng 12–19 hình/giây, chờ lâu nhất từ 1.249 ms xuống dưới 320 ms. Timelapse 9–15 hình/giây (đo trước khi sửa mục Deep-sky).
-- Còn chậm, chủ dự án chấp nhận: Deep-sky thanh Độ sáng tinh vân và Ha 2–4 hình/giây; thả ra rồi nắm ngay thanh khác thì khựng 1–2 giây. Vệt sao thanh Xoáy khoảng 1 hình/giây.
+- Còn chậm, chủ dự án chấp nhận: Deep-sky thanh Độ sáng tinh vân và Ha 2–4 hình/giây; thả ra rồi nắm ngay thanh khác thì khựng 1–2 giây.
 - Một lần kéo Độ nổi chi tiết ở pano không ra hình nào suốt 3 giây; kéo lại 45 lần không gặp nữa, CHƯA rõ nguyên nhân. `gui_drag.py --debug` in ra chỗ các luồng đang đứng nếu gặp lại.
 - VERIFIED: `run_parallel.py` 350/350, M31 và Orion lệch 0; `gui_timelapse vi`, `gui_round3`, `gui_layers` (Deep-sky), `gui_regions` (pano 20 mm), `i18n_check` đạt; đã xem ảnh chụp trang Hoàn thiện (nền tối, app không có nền sáng). `srgb`, `grade` giống từng bit bản cũ.
 - Trang Kiểm tra khung kéo trong cửa sổ thật: 2,3–5,7 hình/giây, chờ lâu nhất 662 ms, đo lúc máy đang chạy việc khác hết nhân. Trước đây không hình nào. Dưới ngưỡng 8 hình/giây của `gui_drag.py` nên bài đó báo FAIL.

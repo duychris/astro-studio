@@ -37,3 +37,9 @@ Mask Ngân Hà cho cả timelapse (2026-12-25, chủ dự án: "apply mask cả 
 - "Mask" mà chủ dự án nói ở timelapse là vùng Ngân Hà, không phải vùng đất.
 
 Xem thêm [[mask-ngan-ha]], [[vet-sao]], [[nhap-hai-che-do]], [[mau-that-cua-may-anh]], [[ngung-dai-la-set-khac]].
+
+Xuất video và đèn rọi (2026-12-26):
+- Chủ dự án báo "sai dung lượng, ko mở được, render rất lâu". File xong thì lành; trong lúc xuất, file dở nằm ngay ở `output`. Không để file dở ở chỗ người dùng tìm kết quả.
+- Báo không mở được video thì thử trình phát với một mp4 khác trước: lần đó Windows Media Player treo ngầm, file nào cũng lỗi.
+- Đừng chạy việc nặng khi chủ dự án đang xuất trong app: hai bên cùng chậm.
+- Tìm đèn rọi trên proxy phải so với nhiễu của chính từng ô (`find(grain=True)`): đất tối của ảnh điện thoại làm khung nào cũng như bị rọi, cảnh vẽ không lộ ra.

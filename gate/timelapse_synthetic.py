@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -24,7 +25,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from astrostudio import nightscape, presets, scan, timelapse, video  # noqa: E402
+from astrostudio import nightscape, presets, scan, stages, stages_timelapse, timelapse, video  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 
@@ -104,6 +105,41 @@ def _writer(check, tmp):
         pass
     check('timelapse: stopping an export leaves the earlier video and no scraps',
           _frames(mp4) == 12 and mp4.read_bytes() == before and [f.name for f in tmp.glob('*.mp4')] == ['cũ.mp4'])
+    # nothing half made where the user looks for the video; one that is open elsewhere stays, the new one is whole beside it
+    work = tmp / 'work'
+    work.mkdir()
+    seen = lambda: sorted(f.name for f in tmp.glob('*.mp4*'))  # noqa: E731
+    with video.VideoWriter(tmp / 'mới.mp4', 320, 180, work=work) as vw:
+        for a in pics:
+            vw.write(a)
+        during = seen()
+    check('timelapse: while it is made the output folder shows no unfinished file', during == ['cũ.mp4'] and seen() == ['cũ.mp4', 'mới.mp4']
+          and _frames(tmp / 'mới.mp4') == 12 and not list(work.iterdir()), str(during))
+    keep, said = os.replace, ''
+
+    def held(a, b):
+        raise PermissionError(13, 'open elsewhere')
+    os.replace = held
+    try:
+        with video.VideoWriter(tmp / 'mới.mp4', 320, 180, work=work) as vw:
+            for a in pics[:7]:
+                vw.write(a)
+    except RuntimeError as e:
+        said = str(e)
+    os.replace = keep
+    check('timelapse: the old video is open in a player: both are there, and it says where', 'mới_v2.mp4' in said and _frames(tmp / 'mới_v2.mp4') == 7
+          and _frames(tmp / 'mới.mp4') == 12, said)
+    for f in ('mới.mp4', 'mới_v2.mp4'):
+        (tmp / f).unlink()
+    lo, hi = video.estimate_bytes(167, 1080, 1920, 'high')
+    one = video.estimate_bytes(167, 1080, 1920, 'web', {'quality': 'high', 'bppf': .942})
+    check('timelapse: the size told before an export holds for a real one (40.8 MB)', lo < 40.8e6 < hi and one[0] == one[1] and 9e6 < one[0] < 16e6, f'{lo / 1e6:.0f} to {hi / 1e6:.0f} MB')
+    got, broke = list(stages_timelapse._ahead(lambda x: (time.sleep(.02 * (x % 3)), x)[1], range(9), 3)), False
+    try:
+        list(stages_timelapse._ahead(lambda x: 1 // (x - 4), range(9), 3))
+    except ZeroDivisionError:
+        broke = True
+    check('timelapse: frames made side by side come out in order, an error is not lost', got == list(range(9)) and broke, str(got))
     said = ''
     try:
         with video.VideoWriter(mp4, 320, 180) as vw:
@@ -261,6 +297,78 @@ def _sky(check, art, files, tmp):
     # stars near the right edge and none below the ridge: they are where the picture has them, not at twice that
     ok = len(seen) == 1 and 0.8 < seen[0][0] <= 1 and 0.3 < seen[0][1] < 0.75
     check('timelapse: the skyline of a JPG sequence is where the land begins', off < 0.03 and ok, f'{100 * off:.1f} % of the height off, stars to {seen}')
+
+
+def _lamps(check, tmp):
+    """a torch on the grass in two frames: the land is mended, sky and trails stay; portrait files too; an export shows it like the preview"""
+    from astrostudio import flashes, stages_timelapse as S
+    # fog drifting over a town: every frame differs from the ones around it, and none has a lamp in it. A torch beside it is still found
+    rng = np.random.default_rng(3)
+    fog = np.full((40, 6, 60, 80), 1e4, np.float32)
+    wave = np.stack([cv2.GaussianBlur(x, (0, 0), 4) for x in rng.normal(0, 1, (46, 25, 80)).astype(np.float32)])
+    wave = np.stack([wave[i:i + 5].mean(0) for i in range(40)])
+    fog[:, :, 35:] *= np.exp(.45 * wave / wave.std())[:, None]
+    fog[20, :, 5:15, 10:30] *= 2
+    a, b = flashes.find(fog)
+    check('lamps: drifting fog is left as it is, a torch beside it is found', (a[:, 40:] > .3).mean() < .002 and (b[:, 40:] > .3).mean() < .002 and
+          a[20, 6:14, 12:28].min() > .9, f'{100 * (a[:, 40:] > .3).mean():.2f} and {100 * (b[:, 40:] > .3).mean():.2f} % of the fog left out')
+    # the dark land of a phone jumps about by itself: no lamp in that, but a real one still is (X9 Ultra: every frame looked lit)
+    rng = np.random.default_rng(8)
+    maps = np.full((40, 6, 60, 80), 1e4, np.float32)
+    maps[:, :, 40:] = 600 * np.maximum(rng.normal(1, .3, (40, 6, 20, 80)), .1)
+    maps[17, :, 44:54, 20:50] += 1500
+    plain_, sure = ((flashes.find(maps, grain=k)[0] > .5).mean((1, 2)) for k in (False, True))
+    rest = np.delete(np.arange(40), 17)
+    check('timelapse lamps: grain in the land is no lamp, a torch on it is', (plain_[rest] > .001).mean() > .8 and (sure[rest] > .001).mean() < .1 and sure[17] > .04,
+          f'{(plain_[rest] > .001).mean():.2f} of the frames taken for lit, now {(sure[rest] > .001).mean():.2f}; the torch {100 * sure[17]:.1f} % of the picture')
+    from astrostudio.preview import TimelapsePreview
+    d = tmp / 'cache' / 'lamps'
+    (d / 'proxies').mkdir(parents=True)
+    rng = np.random.default_rng(4)
+    h, w, n = 480, 320, 24
+    yy, xx = np.mgrid[:h, :w].astype(np.float32)
+    sky = (yy < 330).astype(np.float32)
+    grass = cv2.GaussianBlur(rng.random((h, w)).astype(np.float32), (0, 0), 2)[..., None] * np.float32([.03, .04, .02])
+    torch = np.exp(-(((xx - 120) / 45) ** 2 + ((yy - 380) / 60) ** 2))[..., None] * np.float32([.12, .1, .06])
+    ev = [0. if i < 16 else 1. for i in range(n)]                          # the camera opened up on the way: no lamp
+    frames, plain = [], []
+    for i in range(n):
+        f = np.where(sky[..., None] > 0, np.float32([.02, .022, .03]), grass) * (1 + .01 * i)
+        for k in range(12):
+            cv2.circle(f, (20 + 25 * k + 2 * i, 40 + 21 * k), 1, (.5, .5, .5), -1)
+        plain.append(f * 2 ** ev[i])
+        f = (f + (torch if i in (9, 10) else 0)) * 2 ** ev[i] * (1.35 if i == 5 else 1) + rng.normal(0, 6e-4, f.shape)
+        timelapse.write_proxy(d / 'proxies' / f'{i}.png', f)
+        frames.append({'name': f'{i}.dng', 'file': f'{i}.dng', 'proxy': f'{i}.png', 'ev': ev[i], 'lum_sky': .02 * 2 ** ev[i], 'lum_all': .02 * 2 ** ev[i],
+                       'rgb_sky': [.02, .022, .03], 'time': i, 'exp': 10., 'iso': 100, 'fnumber': 2.})
+    info = {'own': True, 'is_raw': True, 'width': w, 'height': h, 'proxy_width': w, 'proxy_height': h, 'frames': frames, 'anchor': {}, 'ground_wb': [1, 1, 1], 'calib': {}}
+    (d / 'timelapse.json').write_text(json.dumps(info), encoding='utf-8')
+    S._save_mask(d / 'sky_mask.png', sky)
+    s = flashes.Steady(d / 'timelapse.json', info, sky)
+    check('timelapse lamps: the frames with a torch are found, a change of exposure or a flicker is none', s.lender == {9: 8, 10: 11}, str(s.lender))
+    lin = [timelapse.read_proxy(d / 'proxies' / f['proxy']) for f in frames]
+    ways = []
+    for keep in (list(range(n)), [i for i in range(n) if i != 8]):
+        got = list(s.mended((lin[i] for i in keep), keep, sky))
+        ways.append(len(got) == len(keep) and all(np.array_equal(got[k], lin[i]) for k, i in enumerate(keep) if i not in (9, 10)))
+        if len(keep) == n:
+            err = [float(np.abs(cv2.blur(v[i], (9, 9)) - cv2.blur(plain[i], (9, 9)))[340:].max()) for v in (lin, got) for i in (9, 10)]
+            same = all(np.array_equal(got[i][:320], lin[i][:320]) for i in (9, 10))
+            film = got
+    check('timelapse lamps: only the lit land is changed, in order, nothing lost', all(ways) and same and max(err[2:]) < .1 * min(err[:2]), str(np.round(err, 4).tolist()))
+    pv = TimelapsePreview(d / 'timelapse.json', d / 'sky_mask.png')
+    a, b = (pv.render({**timelapse.DEFAULTS, 'drop_lamps': k, '_frame': 10})[0].copy() for k in (0, 1))
+    want = timelapse.develop_frame(film[10], sky, info, timelapse.DEFAULTS)
+    check('timelapse lamps: the preview shows what the video will', np.abs(b - want).max() < 1e-6 and np.abs(a - b).max() > .1)
+    bright = np.zeros((h, w, 3), np.float32)
+    st = [timelapse.TrailState('grow', own=True) for _ in range(2)]
+    bright[100:140, 100:101] = .5                                          # a lamp on a twig in front of the sky
+    hide = np.zeros((h, w), np.float32)
+    hide[90:150, 80:120] = 1
+    for i in range(4):
+        for t, q in zip(st, (None, hide)):
+            t.add(plain[i] + (bright if i == 2 else 0), q if i == 2 else None)
+    check('timelapse lamps: a trail does not take the lamp in', st[0].acc[110:130, 100].max() > .2 > .02 > st[1].acc[110:130, 100].max())
 
 
 def _pauses(check, tmp):
@@ -478,6 +586,7 @@ def run(check):
         _order(check, tmp)
         _sky(check, art, files, tmp)
         _pauses(check, tmp)
+        _lamps(check, tmp)
 
 
 if __name__ == '__main__':

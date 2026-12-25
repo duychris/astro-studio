@@ -1,4 +1,5 @@
 """Export page: destination folder, output formats, web long-edge size, size estimate and exported files."""
+import json
 import re
 from pathlib import Path
 
@@ -450,6 +451,14 @@ class ExportPageMixin:
         self._update_export_estimate()
         self._show_next()
 
+    def _vid_rate(self):
+        """what one pixel took in the last export of this project, or None"""
+        try:
+            f = Path(self.proj.root) / 'cache' / self.proj.stage_id(self.proj.index_of('timelapse_export')) / 'rate.json'
+            return json.loads(f.read_text(encoding='utf-8'))
+        except (OSError, ValueError, KeyError, AttributeError):
+            return None
+
     def _update_export_estimate(self):
         if self._is_video_export():
             if not self._vid_meta:
@@ -465,11 +474,12 @@ class ExportPageMixin:
             qual = self.e_vid_q.currentData() or 'normal'
             ow, oh = video.target_size(sw, sh, res=res, aspect=asp)
             dur = n / max(fps, 1)
-            total = float(video.estimate_bytes(n, ow, oh, fps=fps, quality=qual))
+            lo, hi = video.estimate_bytes(n, ow, oh, quality=qual, known=self._vid_rate())
             if self.e_keep_frames.isChecked():
-                total += n * ow * oh * 0.28
+                lo, hi = (x + n * ow * oh * 0.28 for x in (lo, hi))
+            size = _est_fmt_size(hi) if lo == hi else tr('{a} đến {b}').format(a=_est_fmt_size(lo), b=_est_fmt_size(hi))
             self.e_est.setText(tr('{w}×{h} · {n} khung · khoảng {dur:.1f} giây · ước tính {sz}').format(
-                w=ow, h=oh, n=n, dur=dur, sz=_est_fmt_size(total)))
+                w=ow, h=oh, n=n, dur=dur, sz=size))
             return
         fmts = self._export_formats()
         if not fmts:
@@ -572,7 +582,6 @@ class ExportPageMixin:
             prep_art = self._art('timelapse_prep') or {}
             mp = prep_art.get('timelapse_meta')
             if mp and Path(mp).is_file():
-                import json
                 try:
                     self._vid_meta = json.loads(Path(mp).read_text(encoding='utf-8'))
                 except (OSError, ValueError):

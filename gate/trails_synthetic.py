@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from astrostudio import camera, nightscape, stages, stages_trails, trails  # noqa: E402
+from astrostudio import camera, flashes, nightscape, stages, stages_trails, trails  # noqa: E402
 
 H, W, N, BLACK, TOP = 640, 960, 24, 600, 2 ** 14 - 600
 RIDGE = 470 + (40 * np.sin(np.arange(W) / 90)).astype(int)
@@ -64,15 +64,28 @@ def scene(pause=.02, seed=1):
     return frames, truth
 
 
+GRID = np.array([[0, 1], [1, 2]])
+
+
+def bare(f):
+    """what the sensor would have read of this frame"""
+    a = np.empty(f.shape[:2], np.float32)
+    for y in (0, 1):
+        for x in (0, 1):
+            a[y::2, x::2] = f[y::2, x::2, GRID[y, x]] + BLACK
+    return a
+
+
 def stack(tmp, frames, pause=0, clean=True, orient=1, step='star_trails', **more):
     """-> what the stage hands on, and its log"""
-    old = stages_trails._decode, camera.read_exif, camera.raw_black, stages_trails.colour.find, stages_trails.sensor.readings
+    old = stages_trails._decode, camera.read_exif, camera.raw_black, stages_trails.colour.find, stages_trails.sensor.readings, flashes.look
     files = [Path(tmp) / f'DSC_{i:04d}.nef' for i in range(len(frames))]
     for f in files:
         f.write_bytes(b'x' * 1000)
     lines = []
     stages_trails._decode = lambda ctx, fs, black, size: (frames[int(f.stem[4:])].copy() for f in fs)
     camera.raw_black = lambda f: BLACK
+    flashes.look = lambda fs, tell: np.stack([flashes.small(bare(frames[int(f.stem[4:])]), GRID) for f in fs])
     stages_trails.colour.find = lambda *_: None
     stages_trails.sensor.readings = lambda *_: None                               # these frames never lay on a sensor
 
@@ -86,7 +99,7 @@ def stack(tmp, frames, pause=0, clean=True, orient=1, step='star_trails', **more
         ctx = SimpleNamespace(work=work, log=lines.append)
         out = stages.REGISTRY[step](ctx, {'lights': [str(f) for f in reversed(files)], 'clean': clean, **more}, {})
     finally:
-        stages_trails._decode, camera.read_exif, camera.raw_black, stages_trails.colour.find, stages_trails.sensor.readings = old
+        stages_trails._decode, camera.read_exif, camera.raw_black, stages_trails.colour.find, stages_trails.sensor.readings, flashes.look = old
     return out, lines
 
 
@@ -104,6 +117,80 @@ def along(t, lay, k, m=600):
     v[ok] = img[np.round(y[ok]).astype(int), np.round(x[ok]).astype(int)]
     v[ok] = np.where(y[ok] < RIDGE[np.round(x[ok]).astype(int)] - 12, v[ok], np.nan)
     return v
+
+
+def plain(check, tmp):
+    """new projects: the brightest moments as they are, a tree before the trails, and somebody with a torch"""
+    frames, t = scene()
+    tree = np.zeros((H, W), np.uint8)
+    for x0, y0, x1, y1, wide in ((420, 480, 430, 300, 5), (430, 300, 380, 200, 3), (430, 300, 500, 180, 3), (400, 240, 330, 190, 2), (470, 230, 560, 200, 2)):
+        cv2.line(tree, (x0, y0), (x1, y1), 1, wide, cv2.LINE_8)
+    tree = tree > 0
+    rng = np.random.default_rng(5)
+    yy, xx = np.mgrid[:H, :W]
+    torch, tent = (np.hypot(xx - 480, yy - 560) < 60) & t['land'], np.zeros((H, W), bool)
+    tent[545:600, 650:720] = True
+    made = []
+    for i, f in enumerate(frames):
+        f = f.copy()
+        dark = tree & ~t['land']
+        f[dark] = 60 + rng.normal(0, 25, (int(dark.sum()), 3))
+        f[np.roll(tent, 80, 1) if i > 18 else tent] += 900                 # a lit tent, put up anew in the night
+        if i == 11:                                                       # a head lamp in front of the sky
+            f += (np.hypot(xx - 700, yy - 300) < 45)[..., None] * np.float32(4000)
+        made.append(f.astype(np.float32))
+    a, b = (stack(tmp, made, as_shot=True, upright=True, plain=v)[0] for v in (False, True))
+    a, b = layers(a), layers(b)
+    shown = trails.develop(b, {})[..., 1]
+    sky = (np.arange(H)[:, None] < RIDGE[None] - 12) & ~cv2.dilate(tree.astype(np.uint8), np.ones((9, 9))).astype(bool)
+    twig = tree & (yy < RIDGE[None] - 14)
+    beside = cv2.dilate(twig.astype(np.uint8), np.ones((25, 25))).astype(bool) & sky
+    gap = lambda c: float(np.median(trails._lum(c.mean + c.trail)[twig]) / np.median(trails._lum(c.mean + c.trail)[beside]))  # noqa: E731
+    check('plain trails: a tree before them stays dark and whole', gap(b) < .62 and np.mean(trails._lum(b.mean + b.trail)[twig] > np.median(trails._lum(b.mean + b.trail)[beside])) < .05,
+          f'{gap(b):.2f} of the sky beside it, {gap(a):.2f} the older way')
+    lum = trails._lum(b.trail)
+    dips = [np.nanmin(v) / np.nanmedian(v) for v in (along(t, lum, k) for k in range(12)) if np.isfinite(v).sum() > 200]
+    check('plain trails: they run on without a gap', len(dips) >= 6 and np.median(dips) > .5, f'{len(dips)} trails, weakest spots {np.round(np.sort(dips), 2).tolist()}')
+    lamp = (np.hypot(xx - 700, yy - 300) < 30) & (t['lit'] < 2)
+    around = (np.hypot(xx - 700, yy - 300) > 90) & (np.hypot(xx - 700, yy - 300) < 130) & (t['lit'] < 2) & sky
+    check('plain trails: a head lamp leaves no blob', np.median(shown[lamp]) < 1.08 * np.median(shown[around]), f'{np.median(shown[lamp]):.3f} beside {np.median(shown[around]):.3f}')
+    grass = lambda c, m: float(np.median(c.mean[..., 1][m]) / np.median(c.mean[..., 1][(yy > 600) & (np.abs(xx - 480) > 150) & (xx < 640)]))  # noqa: E731
+    lit = grass(a, torch & (np.hypot(xx - 480, yy - 560) < 40)), grass(b, torch & (np.hypot(xx - 480, yy - 560) < 40))
+    check('plain trails: the torch of one frame is not in the land', lit[1] < 1.12 < 1.3 < lit[0], f'{lit[1]:.2f} times the grass around, {lit[0]:.2f} the older way')
+    second = np.roll(tent, 80, 1) & ~tent & (yy > 555) & (yy < 590) & (xx > 742) & (xx < 780)
+    check('plain trails: a tent that was moved stands once', grass(b, second) < 1.5 < grass(a, second), f'{grass(b, second):.2f} where it stood later, {grass(a, second):.2f} the older way')
+    p1 = trails.develop(b, {'paint': 1})[..., 1]
+    check('plain trails: the torch is still there for its slider', np.median(p1[torch]) > 1.5 * np.median(shown[torch]))
+    sky_, twig_ = 200 + rng.normal(0, 14, (H, W)).astype(np.float32), np.zeros((H, W), np.uint8)
+    cv2.line(twig_, (200, 100), (600, 420), 1, 3)
+    sky_[twig_ > 0] = 90
+    front = trails.branches(cv2.GaussianBlur(sky_, (0, 0), .8) - 200, cv2.GaussianBlur(sky_, (0, 0), .8))
+    check('plain trails: a twig is told from the grain of a dark sky', front[twig_ > 0].mean() > .9 and (front[cv2.dilate(twig_, np.ones((25, 25))) == 0] > .1).mean() < .005,
+          f'{front[twig_ > 0].mean():.2f}, {100 * (front[cv2.dilate(twig_, np.ones((25, 25))) == 0] > .1).mean():.2f} % of the open sky')
+    k = max(range(12), key=lambda j: np.isfinite(along(t, lum, j)).sum())
+    wide = lambda p, u: _width(t, trails._lum(trails.develop(b, p)), k, u)  # noqa: E731
+    small, big = {'comet': 1., 'taper': .6, 'faint': .12}, {'comet': 1., 'taper': .6, 'faint': .12, 'big': 1.}
+    old = trails.HEAD
+    try:
+        trails.HEAD = .006                                                # made-up frames are small: heads a few pixels wide can be measured
+        w0, w1 = wide(small, .96), wide(big, .96)
+        s0, s1 = wide(small, .3), wide(big, .3)
+    finally:
+        trails.HEAD = old
+    check('trails: bigger heads widen the end of a trail and not its tail', w1 > 1.4 * w0 and s1 < 1.2 * s0 + .5, f'end {w0:.1f} -> {w1:.1f}, tail {s0:.1f} -> {s1:.1f} pixels')
+
+
+def _width(t, img, k, u):
+    """how wide the trail of bright star k is where it was at the time u (0..1): light across it by its height"""
+    out = []
+    for v in np.linspace(u - .03, u + .03, 9):
+        a = t['a0'][k] + t['step'] * (N - 1) * v
+        r = t['r'][k] + np.linspace(-14, 14, 57)
+        x, y = t['pole'][0] + r * np.cos(a), t['pole'][1] + r * np.sin(a)
+        s = cv2.remap(img.astype(np.float32), x.astype(np.float32)[None], y.astype(np.float32)[None], cv2.INTER_LINEAR)[0]
+        s = s - np.percentile(s, 20)
+        out.append(float((s > .5 * s[20:37].max()).sum() / 2))
+    return float(np.median(out))
 
 
 def run(check, tmp):
@@ -158,20 +245,6 @@ def run(check, tmp):
     lit = np.clip(np.random.default_rng(3).uniform(.02, .2, (64, 96, 1)) * np.ones(3), 0, 1).repeat(10, 0).repeat(10, 1)
     g = trails.ground_balance(lit * 1000 / cam, lit, np.zeros(lit.shape[:2]), 1000.)
     check('trails: land takes the colours of the camera', np.allclose(g / g[1], cam, rtol=.03) and trails.ground_balance(lit, lit, np.ones(lit.shape[:2]), 1.) is None, str(np.round(g / g[1], 2)))
-    zoomed, near, off = cv2.dilate(trails._lum(c.swirled(.7)[0]), np.ones((5, 5))), [], []
-    for j in range(12):                                             # where each bright star has to be: drawn in towards the pole
-        u = np.linspace(.03, .97, 200)
-        a, r = t['a0'][j] + t['step'] * N * u, t['r'][j] * (1 - .36 * .7 * (1 - u))
-        x, y = np.round(t['pole'][0] + r * np.cos(a)).astype(int), np.round(t['pole'][1] + r * np.sin(a)).astype(int)
-        x0, y0_ = t['pole'][0] + t['r'][j] * np.cos(a), t['pole'][1] + t['r'][j] * np.sin(a)       # where the camera saw it
-        ok = (x > 5) & (x < W - 6) & (y > 5) & (y < 400) & (x0 > 5) & (x0 < W - 6) & (y0_ > 5)
-        ok &= y0_ < RIDGE[np.clip(np.round(x0).astype(int), 0, W - 1)] - 12
-        if ok.sum() > 60:
-            v = zoomed[y[ok], x[ok]]
-            near.append(np.percentile(v, 5) / max(np.median(v), 1e-9))
-            off.append(np.median(v) / np.nanmedian(along(t, lum, j)))
-    check('trails: swirl puts every star on its spiral, without a gap', len(near) >= 5 and min(near) > .4 and .5 < min(off) and max(off) < 2
-          and c.swirled(0)[0] is c.trail, f'{len(near)} trails, weakest spot {min(near):.2f}, brightness x{min(off):.2f} to {max(off):.2f}')
     k = max(range(12), key=lambda j: np.isfinite(along(t, lum, j)).sum())
     ends = {}
     for v in (-1, 1):
@@ -180,11 +253,11 @@ def run(check, tmp):
         ends[v] = s[-60:].mean() / s[:60].mean()
     check('trails: comet slider fades the start, or the end', ends[1] > 1.6 and ends[-1] < .62, f'end/start {ends[1]:.2f} and {ends[-1]:.2f}')
     pv = layers(out, 480)
-    for name, p in (('neutral', {}), ('all moved', {'trail_ev': 1, 'faint': .3, 'comet': .6, 'trail_sat': .5, 'sky_ev': -.5, 'ground_ev': 1, 'paint': .5, 'temp': .3}), ('swirl', {'swirl': .7})):
+    for name, p in (('neutral', {}), ('all moved', {'trail_ev': 1, 'faint': .3, 'comet': .6, 'trail_sat': .5, 'sky_ev': -.5, 'ground_ev': 1, 'paint': .5, 'temp': .3}), ('comet', {**trails.STYLES['comet'], 'star_tint': .5})):
         a = cv2.resize(trails.develop(c, p), (480, 320), interpolation=cv2.INTER_AREA)
         d = np.abs(a - trails.develop(pv, p))
-        wide = 2 if name == 'swirl' else 1                          # a new trail is at least a preview pixel wide
-        check(f'trails: preview as the export, {name}', d.mean() < .008 * wide and np.percentile(d, 99) < .08 * wide, f"difference {255 * d.mean():.1f}, 1 % of the picture over {255 * np.percentile(d, 99):.0f} (of 255)")
+        check(f'trails: preview as the export, {name}', d.mean() < .008 and np.percentile(d, 99) < .08, f"difference {255 * d.mean():.1f}, 1 % of the picture over {255 * np.percentile(d, 99):.0f} (of 255)")
+    plain(check, tmp)
     turned = layers(stack(tmp, frames[:8], orient=8)[0])
     check('trails: a portrait picture stands upright', turned.sky.shape == (W, H))
     r = np.hypot(np.arange(W)[None] - W / 2 - 25, np.arange(H)[:, None] - H / 2 + 15) / W

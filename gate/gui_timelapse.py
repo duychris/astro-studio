@@ -293,6 +293,22 @@ with tempfile.TemporaryDirectory(prefix='gui_tl_', ignore_cleanup_errors=True) a
     check('fog: undo keeps every frame', not w.ui_vals['drop_fog'] and not q.fog.isChecked())
     prev._fog = real
 
+    # a lamp on the land: ticked, the note says how many frames were mended; undone in one step
+    from types import SimpleNamespace
+    q.lamps.click()
+    pump(lambda: prev.lamps(False) is not None, sec=20)
+    drawn(w)
+    w._refresh_tl_ui()
+    check('lamps: ticked, none in these pictures, and it says so', w.ui_vals['drop_lamps'] == 1 and q.lamps_note.isVisible() and q.lamps_note.text() == A.tr('Bộ ảnh này không có khung nào bị đèn rọi vào đất.'), q.lamps_note.text())
+    was, prev._lamps = prev._lamps, SimpleNamespace(lender={4: 3, 5: 6}, hide=lambda *_: None, mend=lambda i, a, b, sky: a)
+    w._refresh_tl_ui()
+    check('lamps: the note counts the mended frames', '2' in q.lamps_note.text() and not cut_buttons(w), q.lamps_note.text())
+    snap(w, '07_lamps_1440')
+    prev._lamps = was
+    w.undo()
+    drawn(w)
+    check('lamps: undo switches it off', not w.ui_vals['drop_lamps'] and not q.lamps.isChecked())
+
     # the Milky Way on its own: no stars in these pictures, so it says why; then a band that is known
     q.group.button(5).click()
     drawn(w)
@@ -369,6 +385,16 @@ with tempfile.TemporaryDirectory(prefix='gui_tl_', ignore_cleanup_errors=True) a
     pump(sec=0.4)
     check('export page shows video options', w.e_vid_box.isVisible() and not w.e_still_box.isVisible())
     check('export estimate populated', '×' in w.e_est.text(), w.e_est.text())
+    ranged, note = w.e_est.text(), Path(w.proj.root) / 'cache' / w.proj.stage_id(w.proj.index_of('timelapse_export')) / 'rate.json'
+    note.parent.mkdir(parents=True, exist_ok=True)
+    kept = note.read_bytes() if note.is_file() else None
+    note.write_text('{"quality": "high", "bppf": 0.9}', encoding='utf-8')
+    w._update_export_estimate()
+    measured = w.e_est.text()
+    note.unlink() if kept is None else note.write_bytes(kept)
+    w._update_export_estimate()
+    check('export estimate: a range at first, one number once an export was measured', (' đến ' in ranged or ' to ' in ranged) == (kept is None)
+          and ' đến ' not in measured and ' to ' not in measured, f'{ranged} | {measured}')
     snap(w, '04_export_1440')
     w.resize(1100, 680)
     pump(sec=0.2)

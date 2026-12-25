@@ -8,7 +8,7 @@ import time
 import cv2
 import numpy as np
 
-from . import areas, cleanlook, components, finishing, milkyway, mwlayers, nightscape, post, skyband, skymask, skytrack, timelapse, trails, video
+from . import areas, cleanlook, components, finishing, flashes, milkyway, mwlayers, nightscape, post, skyband, skymask, skytrack, timelapse, trails, video
 from .imageio import load_fits_rgb
 
 
@@ -465,7 +465,7 @@ class TimelapsePreview(Live):
         self._trail = None
         self._max_cache = max(8, int(self.CACHE / max(self.info['proxy_width'] * self.info['proxy_height'] * 6, 1)))
         self._of, self._f = None, 1                      # a smaller copy: of which preview, and how much smaller
-        self._core = self._boxes = self._boxes_key = self._band = None
+        self._core = self._boxes = self._boxes_key = self._band = self._lamps = None
         self.window = None                               # part of the photo last drawn (x, y, w, h of 1) when it is not all of it
         self.last_ms = 0
 
@@ -531,6 +531,18 @@ class TimelapsePreview(Live):
             top._fog = timelapse.fogged(self.frames)
         return top._fog
 
+    def lamps(self, load=True):
+        """what 'drop_lamps' mends (flashes.Steady); the first time takes a few seconds. load=False: only if it is known already"""
+        top = self._of or self
+        if top._lamps is None and load:
+            top._lamps = flashes.Steady(top.meta_path, top.info, nightscape.load_mask(top.mask_path), top.fogged())
+        return top._lamps
+
+    def _mended(self, idx, steady):
+        """a frame as shot, without what a lamp lit on the land when that was asked for"""
+        a = self._get_proxy(idx)
+        return a if steady is None or idx not in steady.lender else steady.mend(idx, a, self._get_proxy(steady.lender[idx]), self.sky)
+
     def _at(self, params):
         """how far along the video each frame is"""
         gone = self.fogged() if params.get('drop_fog') else ()
@@ -583,6 +595,7 @@ class TimelapsePreview(Live):
             self.core()                                  # not counted as drawing time: it is found once
         band = self.band() if view == 'mw' or self.wants_band(params) else None
         band = band if band is not None and band.ok else None
+        steady = self.lamps() if params.get('drop_lamps') else None
         t0 = time.time()
         idx = max(0, min(self.frame_count - 1, int(params.get('_frame', 0) or 0)))
         df = self._deflicker(params)
@@ -591,7 +604,7 @@ class TimelapsePreview(Live):
         st = None
         if mode != 'none':
             tkey = (mode, int(params.get('trail_len', 20) or 20), round(float(params.get('trail_fade', 0.0) or 0.0), 4),
-                    self._df_key)
+                    self._df_key, steady is not None)
             # kept: the trail of the frames before this one. develop_frame adds this one to a copy, so drawing the same
             # frame again (a slider moved) starts from the same trail, and the next frame goes on from it
             t = self._trail
@@ -605,13 +618,14 @@ class TimelapsePreview(Live):
             gone = self.fogged() if params.get('drop_fog') else ()
             for j in range(t.frame_idx + 1, idx):
                 if j not in gone:
-                    t.add(self._get_proxy(j) * np.float32(2.0 ** df['ev'][j]) * np.asarray(df['wb'][j], np.float32))
+                    t.add(self._get_proxy(j) * np.float32(2.0 ** df['ev'][j]) * np.asarray(df['wb'][j], np.float32),
+                          steady.hide(j, self.sky.shape) if steady else None)
                 t.frame_idx = j
             st = t.copy()
-        lin, tap = self._get_proxy(idx), {}
+        lin, tap = self._mended(idx, steady), {}
         fp['tap'] = tap
         y = timelapse.develop_frame(lin, self.sky, self.info, fp, df_ev=df['ev'][idx], df_wb=df['wb'][idx], trail_state=st,
-                                    band=band, frame=idx)
+                                    band=band, frame=idx, hide=steady.hide(idx, self.sky.shape) if steady else None)
         if view == 'mw':
             y = y * (.25 + .75 * (band.mask(idx, self.sky) if band else np.zeros_like(self.sky)))[..., None]
         part = self._shown(params, idx, y.shape[1], y.shape[0])

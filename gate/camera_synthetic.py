@@ -193,6 +193,62 @@ def _test_rebuild_land(check, tmp):
           kinds == {what for *_, what in stages_camera._Share.PARTS.values()}, {k: [n for n, _ in v] for k, v in shares.items()})
 
 
+def _test_lamps(check, tmp):
+    """a torch on the grass in one frame of a tripod run: it stays out of the land, with and without darks; nothing else changes"""
+    from astrostudio import flashes, frames
+    d = tmp / 'lamps'
+    d.mkdir()
+    rng = np.random.default_rng(8)
+    h, w, n, level = 256, 384, 12, 512.
+    at = np.array([[0, 1], [1, 2]])
+    y, x = np.mgrid[:h, :w].astype(np.float32)
+    scene = 400 + 200 * np.sin(x / 60) * np.cos(y / 45)                          # upright, first row on top
+    torch = np.where((np.abs(x - 96) < 32) & (np.abs(y - 200) < 28), 6000, 0)
+    maps, bare, coloured = [], [], []
+    hdr = fits.Header()
+    hdr['BAYERPAT'], hdr['XBAYROFF'], hdr['YBAYROFF'], hdr['ROWORDER'] = 'RGGB', 0, 0, 'BOTTOM-UP'
+    for i in range(n):
+        a = np.rint(level + scene + (torch if i == 4 else 0) + rng.normal(0, 20, (h, w)))
+        maps.append(flashes.small(a.astype(np.float32), at))
+        bare.append(d / f'light_{i:05d}.fits')
+        fits.writeto(bare[-1], a[::-1].astype(np.uint16), hdr)
+        coloured.append(d / f'pp_light_{i:05d}.fits')
+        fits.writeto(coloured[-1], np.repeat((a[::-1] / 65535).astype(np.float32)[None], 3, 0))
+    old = flashes.look, stages_camera.camera.read_exif, stages_camera.camera.raw_black
+    try:
+        flashes.look = lambda files, tell=None: np.stack([maps[int(Path(f).stem)] for f in files])
+        stages_camera.camera.read_exif = lambda f: {'date': f'2026:05:14 00:00:{int(Path(f).stem):02d}'}
+        stages_camera.camera.raw_black = lambda f: level
+        said, lights = [], [Path(f'{i}.dng') for i in rng.permutation(n)]          # whatever order they come in
+        found = flashes.for_land(lights, said.append)
+        none = flashes.for_land(lights[:5], said.append)
+    finally:
+        flashes.look, stages_camera.camera.read_exif, stages_camera.camera.raw_black = old
+    left = [found.get(Path(f'{i}.dng')) for i in range(n)]
+    check('land without lamps: the frame with a torch is found, few frames say nothing', [i for i, q in enumerate(left) if q is not None] == [4] and none == {} and len(said) == 1, str(said))
+    dark = d / 'dark.fits'
+    fits.writeto(dark, np.full((h, w), level / 65535, np.float32))
+    spot, away = (np.abs(x - 96) < 24) & (np.abs(y - 200) < 20), x > 300
+    for name in ('with darks', 'no darks'):
+        got = []
+        for q in (None, left):
+            out = d / f'{name}{q is not None}.fits'
+            if name == 'with darks':
+                ok = stages_camera.own_land(bare, out, dark, left=q)
+                assert ok is not False
+            else:
+                stages_camera._stack_land(coloured, out, True, False, q)
+            a = fits.getdata(out, memmap=False).astype(np.float32)
+            got.append((a.mean(0)[::-1] if a.ndim == 3 else a[::-1]) * 65535 - (0 if name == 'with darks' else level))
+        e = [float(np.median((g - scene)[spot])) for g in got]
+        check(f'land without lamps, {name}: the torch is gone and the rest is as it was', abs(e[1]) < 25 and e[0] > 300 and np.abs(got[0] - got[1])[away].max() < .1, f'{e[0]:.0f} -> {e[1]:.0f} of {float(scene[spot].mean()):.0f}')
+    again = d / 'again.fits'
+    fits.writeto(again, np.zeros((3, h, w), np.float32))
+    ok = stages_camera._rebuild_land(coloured, [0, 2, 3, 4, 5, 6, 7], again, True, False, left)
+    a = fits.getdata(again).astype(np.float32).mean(0)[::-1] * 65535 - level
+    check('land without lamps: also when frames that do not fit are left out', ok and abs(float(np.median((a - scene)[spot]))) < 25)
+
+
 def _test_open_align(check, tmp):
     folder = tmp / 'pano_align'
     folder.mkdir()
@@ -253,6 +309,7 @@ def run(check):
         tmp = Path(d)
         _test_scan_camera(check, tmp)
         _test_rebuild_land(check, tmp)
+        _test_lamps(check, tmp)
         _test_open_align(check, tmp)
         _test_no_stars(check)
 
