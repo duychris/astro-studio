@@ -7,7 +7,7 @@
   <out>/SkyRadar-Astro-Studio-<version>-linux-x86_64.AppImage
 
 An AppImage is a small program (`RUNTIME`) with a squashfs picture of that folder behind it: opened, it mounts the picture and starts AppRun.
-Needs: apt-get install squashfs-tools patchelf, and the xcb libraries of LIBS."""
+Needs: apt-get install squashfs-tools patchelf, and what Qt's window wants (linux.yml)."""
 import argparse
 import hashlib
 import os
@@ -25,9 +25,9 @@ RUNTIME = ('https://github.com/AppImage/type2-runtime/releases/download/20251108
 ID = 'vn.skyradar.astrostudio'
 PLUGINS = ('platforms', 'platforminputcontexts', 'platformthemes', 'styles', 'imageformats', 'iconengines', 'xcbglintegrations',
            'wayland-decoration-client', 'wayland-graphics-integration-client', 'wayland-shell-integration')
-# Qt's window needs these and not every Linux has them (libxcb-cursor above all). Graphics drivers, fonts, X11 itself: the system's own.
-LIBS = ('libxcb-cursor.so.0', 'libxcb-icccm.so.4', 'libxcb-image.so.0', 'libxcb-keysyms.so.1', 'libxcb-render-util.so.0', 'libxcb-util.so.1',
-        'libxcb-xkb.so.1', 'libxcb-xinerama.so.0', 'libxkbcommon.so.0', 'libxkbcommon-x11.so.0')
+# Qt needs these small libraries and many a Linux lacks some: Debian and its kin put each in a package of its own. They go into the app,
+# whichever Qt asks for; libxcb itself, X11, OpenGL, fonts, GLib are the system's own, made to fit its drivers.
+OURS = re.compile(r'lib(xcb-(?!dri|glx|present)[\w-]+|xkbcommon[\w-]*|X11-xcb|gthread-2\.0|SM|ICE|uuid|Xau|Xdmcp|bsd|md)\.so')
 RUN = '''#!/bin/sh
 # nothing of the user's own Python gets in, and nothing is written into the app
 here=$(dirname "$(readlink -f "$0")")
@@ -84,9 +84,21 @@ def trim_qt(pyqt):
         if f.name not in keep:
             shutil.rmtree(f) if f.is_dir() else f.unlink()
     print('   Qt:', ' '.join(sorted(keep)), flush=True)
-    for n in LIBS:                                    # beside Qt's own, where its plugins look first
-        shutil.copy2(f'/usr/lib/x86_64-linux-gnu/{n}', lib / n)
+    took, theirs = {}, set()
+    for f in [*pyqt.glob('*.so'), *(qt / 'plugins').rglob('*.so'), *[lib / n for n in keep]]:
+        for name, at in re.findall(r'(\S+) => (.+?)(?: \(0x|$)', run('ldd', f), flags=re.M):
+            if at == 'not found':
+                if OURS.match(name):
+                    sys.exit(f'{f.name} needs {name}: install it here')
+                theirs.add(f'{name} (only for {f.name})')         # GTK for the GNOME look, say: without it Qt leaves that plugin aside
+            elif OURS.match(name):
+                took[name] = at
+            elif not Path(at).is_relative_to(qt):
+                theirs.add(name)
+    for n, at in took.items():                        # beside Qt's own, where its plugins look first
+        shutil.copy2(at, lib / n)
         run('patchelf', '--set-rpath', '$ORIGIN', lib / n)
+    print('   taken along:', ' '.join(sorted(took)), '\n   from the system:', ' '.join(sorted(theirs)), flush=True)
     shutil.copytree('/usr/share/doc/libxcb-cursor0', lib / 'licences' / 'xcb')
     shutil.copytree('/usr/share/doc/libxkbcommon0', lib / 'licences' / 'xkbcommon')
 

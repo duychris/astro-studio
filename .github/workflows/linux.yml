@@ -21,7 +21,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq autoconf automake libtool pkg-config cmake nasm zlib1g-dev squashfs-tools patchelf libxcb-cursor0 libxcb-icccm4 \
             libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-xkb1 libxcb-xinerama0 libxkbcommon0 libxkbcommon-x11-0 \
-            libegl1 libgl1 libfontconfig1 libdbus-1-3 >/dev/null      # these four any desktop has
+            libegl1 libgl1 libfontconfig1 libdbus-1-3 libxcb-shape0 libxcb-randr0 libxcb-sync1 libxcb-xfixes0 libxcb-render0 libxcb-shm0 \
+            libx11-xcb1 libsm6 libice6 >/dev/null
       - uses: actions/cache/restore@v6
         id: had
         with:
@@ -63,7 +64,7 @@ jobs:
       - name: The engine
         env: {PYTHONDONTWRITEBYTECODE: 1, ASTRO_GATE_JOBS: 3, QT_QPA_PLATFORM: offscreen}
         run: |
-          python3 -m pip install -q --target /tmp/extra --python-version 3.12 --only-binary=:all: pillow==13.0.0      # one check opens a file with it
+          python3 -m pip install -q --target /tmp/extra --ignore-requires-python --no-deps --python-version 3.12 --only-binary=:all: pillow==13.0.0      # one check opens a file with it
           PYTHONPATH=/tmp/extra PATH="$APP/ffmpeg:$PATH" ASTRO_LIBRAW="$APP/app/astrostudio/libraw" "$APP/python/bin/python3.12" -s gate/run_parallel.py
   window:
     needs: build

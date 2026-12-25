@@ -40,6 +40,10 @@ def window(name, proj, seconds=25, **env):
         log.seek(0)
         said = log.read()
     ok(f'the window opens and stays ({name})', alive and 'Traceback' not in said, said[-900:])
+    if not alive:                                    # what the system lacks
+        qt = Path(sys.prefix) / 'lib/python3.12/site-packages/PyQt6'
+        out = subprocess.run(['ldd', *map(str, [*qt.glob('*.so'), *(qt / 'Qt6/plugins/platforms').glob('*.so')])], capture_output=True, text=True).stdout
+        print('missing:', sorted({x.split()[0] for x in out.splitlines() if 'not found' in x}))
     return said
 
 
@@ -58,6 +62,9 @@ def main():
     for lang in ('vi', 'en'):
         window(lang, proj, ASTRO_LANG=lang)
         shot = cv2.imread(str(OUT / f'{lang}.png'))
+        if shot is None:
+            ok(f'a picture of the screen ({lang})', False)
+            continue
         h, w = shot.shape[:2]
         ok(f'the picture is in the window ({lang})', shot[int(h * .3):int(h * .6), int(w * .2):int(w * .5)].max() > 100)
     if shutil.which('weston'):
