@@ -5,7 +5,48 @@
 - App chạy được trên Mac chip Apple (macOS 15 trở lên), dựng thành `.dmg` trên máy Mac của GitHub. Bản Windows không đổi.
 - Nút Dừng, thư mục cấu hình, phông chữ, phím tắt (⌘), lời nhắc bản mới theo từng hệ điều hành.
 
-## 2026-12-25 (Claude, sửa lỗi bản 0.3.9 và thêm Gỡ nền, chưa phát hành)
+## 0.4.0, 2026-12-26
+
+Gồm mọi mục bên dưới cho tới 0.3.9. Bộ cài cho Windows, tải ở [studio.skyradar.vn](https://studio.skyradar.vn); ghi chú phát hành ở `setup/release_notes.json`.
+
+## 2026-12-25 (Claude, vệt sao kiểu mới và bỏ đèn rọi, có trong 0.4.0)
+
+- **Vệt sao**: ba thanh mới. **Màu sao** trả màu thật cho vệt đã cháy trắng, **Đầu to** cho cuối vệt nở tròn (sao càng sáng càng to), **Thon vệt** làm chỗ mờ cũng nhỏ dần. Kiểu Sao chổi và Thon hai đầu dùng sẵn hai thanh sau.
+- **Bỏ kiểu Xoáy**: vệt thật bị bẻ cong thì sao vỡ nát. Dự án cũ từng dùng thanh này thì mở lại sẽ thấy vệt thẳng như lúc chụp.
+- **Vệt sao chạy tiếp sau cây khô**, cành không bị cắt vụn, tán cây không thành mảng trống. Chỉ áp cho dự án mới.
+- **Đèn pin, đèn xe rọi vào cảnh** ở vài tấm không còn làm cỏ cây sáng bất thường: app tự tìm, chỉ bỏ đúng chỗ bị sáng ở đúng tấm đó, không bỏ cả tấm. Đèn rọi vào sương làm sáng cả trời thì app trừ lớp sáng đó, vệt sao không bị đứt. Mây trôi trên đèn thị trấn được để nguyên. Có ở vệt sao và phần đất của ảnh Ngân Hà chụp RAW, dự án mới.
+- **Timelapse**: ô **Bỏ đèn rọi vào đất** (nhóm Nhấp, mặc định tắt). Chỗ đất bị rọi lấy lại từ khung gần nhất, vệt sao không dính đèn.
+- **Ảnh Ngân Hà có cây**: hết đường gờ giữa trời dựng lại và trời ghép, hết mẩu mây sót ở mép ảnh. Chỉ áp cho dự án mới.
+- **Sửa lỗi**: timelapse RAW chụp dọc dừng giữa chừng vì mặt nạ trời lệch cỡ với khung hình.
+- **Xuất timelapse nhanh hơn khoảng 3 lần** khi có đuôi sao chổi (167 khung 1080p: 943 giây còn 290 giây), hình không đổi. Thanh tiến độ báo còn khoảng mấy phút.
+- **Thư mục output không còn file video dở**: đang xuất thì file nằm trong cache, xong mới xuất hiện. Video cũ đang mở ở chương trình khác thì bản mới lưu cạnh nó, tên có `_v2`.
+- **Ước tính dung lượng video** đúng hơn: trước đây báo khoảng 7 MB cho file 41 MB. Lần đầu app báo một khoảng, từ lần sau tính theo video đã xuất của chính dự án.
+
+## 2026-12-25 (Claude, khoanh vùng bằng AI và sửa vùng đất, có trong 0.4.0)
+
+- **Sửa lỗi**: timelapse và vệt sao vẽ sai đường chân trời khi có mái, thanh gỗ hay cành cây chìa từ trên xuống. App nay nhìn chỗ sao đi qua để biết đâu là trời. Có model AI thì AI lo phần mép đất. Chỉ áp cho dự án mới.
+- **Sửa vùng đất…** ở trang Hoàn thiện của timelapse và vệt sao: tô thêm hoặc tẩy bớt ngay trên ảnh, không phải chạy lại. Dùng được cả cho dự án cũ.
+- **Khoanh cả vật**: bấm một cái lên cây, lều, tinh vân là AI tô cả vật, có Nhỏ hơn, Lớn hơn để đổi cỡ. Có ở Giữ tiền cảnh, tô Bỏ/Giữ của pano và hai chỗ mới. Cần model AI đã tải; không có thì tô bằng cọ như trước.
+- **Nhóm Ngân Hà** ở trang Hoàn thiện của timelapse: Làm nổi, Độ nổi chi tiết, Độ bão hoà chỉ tác động lên dải, trên mọi khung của video. Vùng này trôi theo trời, không chạm đất, tự nhẹ đi chỗ mây che. Bấm Xem › Ngân Hà để thấy vùng. Dùng được cho dự án cũ. Ảnh phải có giờ chụp và tiêu cự; không tìm được dải thì app nói lý do.
+- **Lớp "Vật"** cho ảnh deep-sky: chọn tinh vân, thiên hà theo tên (ảnh đã định vị) hoặc tô tay, rồi chỉnh riêng độ sáng, màu, chi tiết. Sao và phần còn lại không đổi. Mọi thanh ở 0 thì ảnh y như cũ.
+
+## 2026-12-25 (Claude, tách cây khỏi trời, có trong 0.4.0)
+
+- **Hết mảng xám quanh tán cây** ở ảnh Dải Ngân Hà chụp từ RAW: kẽ lá là trời thật có sao tròn, cành vẫn nét. App tự biết máy đứng trên chân hay đặt trên tracker rồi chọn cách lấy đất.
+- Chụp bằng tracker: đất và cây lấy từ tấm nét nhất, không còn bị nhoè do cộng nhiều tấm lệch nhau.
+- Vùng đất vẫn do người dùng tô. App chỉ tính lại mép ở gần cây và sườn tối; núi mờ, biển mây giữ đúng vùng đã tô.
+- Chỉ áp cho dự án tạo mới. **Dự án cũ giữ nguyên ảnh.** Thiếu ảnh gốc, giờ chụp, hoặc không định vị được sao thì app ghép như trước và ghi rõ lý do.
+
+## 2026-12-25 (Claude, timelapse bám lõi Ngân Hà và nối nhiều đêm, có trong 0.4.0)
+
+- **Bám lõi Ngân Hà** (trang Hoàn thiện của timelapse, nhóm Động): khung hình trôi theo lõi suốt video, xem trước được ngay. App tự tìm lõi bằng sao và giờ chụp, nên ảnh phải có giờ chụp và tiêu cự. Tìm không được thì ghi rõ lý do.
+- **Khung dọc 9:16** cho video, chọn được ở trang Hoàn thiện và trang Xuất.
+- **Nối nhiều đêm** (trang Xuất): thêm dự án timelapse khác, đổi thứ tự, chuyển cảnh mềm. Mỗi đêm giữ màu đã chỉnh ở dự án của nó; chuyển động và khung hình lấy theo dự án đang mở.
+- **Bỏ khung sương trùm** (trang Hoàn thiện, nhóm Nhấp, mặc định tắt): bỏ những khung sương ập vào che kín trời rồi tan ngay, làm video nháy. App ghi rõ là khung nào trước khi bỏ. Mây ra vào dưới thung lũng, sương mới lấn một góc và đoạn sương dài vẫn giữ.
+- Không bật các phần này thì video xuất ra như cũ.
+- **Màu trong app khớp với Photos, Lightroom**: trên màn hình có hồ sơ màu riêng, app vẽ thẳng số sRGB nên ảnh trong app đậm và gắt hơn file xuất. Nay app đổi theo hồ sơ của màn hình lúc vẽ. File xuất không đổi. Dự án cũ không phải chạy lại.
+
+## 2026-12-25 (Claude, sửa lỗi bản 0.3.9 và thêm Gỡ nền, có trong 0.4.0)
 
 - **Sửa lỗi**: ảnh Ngân Hà đã kéo "Làm nổi Dải Ngân Hà" hay "Độ nổi chi tiết" thì nút **Tự động** của Cả ảnh và Nền trời báo "Không đo được ảnh". Nay chạy được.
 - **Gỡ nền** cho ảnh Ngân Hà: ô tích ở vùng Nền, kèm thanh Mức gỡ nền. Trừ ánh đèn đô thị và mảng màu loang, giữ dải Ngân Hà, sao và đất đã tô. Mặc định tắt, ảnh cũ không đổi.

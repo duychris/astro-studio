@@ -47,6 +47,7 @@ def models():
 
 class Sam:
     """SAM 2.1 in its two halves: look() once per picture (seconds), sky_at() per point (a tenth of a second).
+    pieces_at(): whatever stands at a point the user pressed.
     Runs in OpenCV, which the app has anyway; the masks are the same, pixel for pixel, as from ONNX Runtime."""
     FEATURES = ['high_res_feats_0', 'high_res_feats_1', 'image_embed']
 
@@ -70,18 +71,30 @@ class Sam:
         """x, y: 0..1 of the width and height; size: (w, h) wanted -> uint8 mask, 255 = the sky as seen from that point, or None.
         Only an answer that reaches the top of the picture will do (on the Milky Way the model may offer just its core), and one that
         also runs along the bottom counts for less: now and then it likes the whole picture best, land and all."""
+        found = []
+        for a, score in self._ask(x, y):              # three answers, and its own opinion of each
+            m = piece(to_the_rim(cv2.resize(a, size, interpolation=cv2.INTER_CUBIC) > EDGE), x, y)
+            if m is not None and m[0].mean() > 127:
+                found.append((score - BOTTOM * m[-1].mean() / 255, m))
+        return max(found, key=lambda f: f[0])[1] if found else None
+
+    def pieces_at(self, x, y, size):
+        """-> [(score, uint8 mask), ...], at most three, from small to large: a window, the house, the whole street"""
+        found = []
+        for a, score in self._ask(x, y):
+            m = piece(to_the_rim(cv2.resize(a, size, interpolation=cv2.INTER_CUBIC) > 0), x, y)
+            if m is not None and all(((m > 127) ^ (q > 127)).mean() > .1 * min((m > 127).mean(), (q > 127).mean()) for _, q in found):
+                found.append((float(score), m))
+        return sorted(found, key=lambda f: int((f[1] > 127).sum()))
+
+    def _ask(self, x, y):
         for name, a in zip(self.FEATURES, self.seen):
             self.decoder.setInput(a, name)
         for name, a in (('point_coords', [[[x * SIDE, y * SIDE]]]), ('point_labels', [[1]]), ('has_mask_input', [0])):
             self.decoder.setInput(np.float32(a), name)
         self.decoder.setInput(np.zeros((1, 1, 256, 256), np.float32), 'mask_input')
         masks, scores = self.decoder.forward(['masks', 'iou_predictions'])
-        found = []
-        for a, score in zip(masks[0], scores[0]):     # three answers, and its own opinion of each
-            m = piece(to_the_rim(cv2.resize(a, size, interpolation=cv2.INTER_CUBIC) > EDGE), x, y)
-            if m is not None and m[0].mean() > 127:
-                found.append((score - BOTTOM * m[-1].mean() / 255, m))
-        return max(found, key=lambda f: f[0])[1] if found else None
+        return [(a.copy(), float(s)) for a, s in zip(masks[0], scores[0])]
 
 
 def find_sky(file, rgb, size):

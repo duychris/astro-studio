@@ -7,6 +7,10 @@ T="import tempfile;from pathlib import Path\nwith tempfile.TemporaryDirectory(pr
 parts={n:f'G.{n}()' for n in ('rules','flatten','milkyway_scene','cloud_over_hill','sharpen_land','camera_colours','sky_and_land_balance')}
 parts|={n:T+f'G.{n}(Path(d))' for n in ('wide_files','stack_files','star_trails','own_stars','noise_and_detail','sliders','camera_landscape','milkyway_split','as_shot','as_shot_more','light_of_the_frames','dark_land','own_stack')}
 parts|={m:f'__import__("{m}").run(G.check)' for m in ('engine_synthetic','robust_synthetic','camera_synthetic','round3_synthetic','speed_synthetic','timelapse_synthetic','autotune_synthetic','curves_synthetic')}
+parts|={'trees_'+k:f'__import__("seethrough_synthetic").run(G.check,{k!r})' for k in ('tripod','tracker')}
+parts['skymask']=T+"__import__('skymask_synthetic').run(G.check,d)"
+parts['areas']=T+"__import__('areas_synthetic').run(G.check,d);__import__('skyband_synthetic').run(G.check,d)"
+parts|={'nights_'+k:f'__import__("timelapse_nights").run(G.check,{k!r})' for k in ('core','join','fog')}
 parts|={'m31':T+"G.chain(Path(d),'m31_fast','M31_16bit.tif',0)",'orion':T+"G.chain(Path(d),'orion','Orion_16bit.tif',2)"}
 if not (Path(os.environ.get('ASTRO_GATE_DATA') or Path(repo)/'gate'/'data')/'approved').exists():
     print('SKIP m31, orion: gate/data/ is not on this computer'); del parts['m31'],parts['orion']

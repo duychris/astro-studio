@@ -63,7 +63,7 @@ class Site:
         f = self.folder / f'SkyRadar-Astro-Studio-{version}-setup.exe'
         f.write_bytes(self.setup)
         host, R.HOST = R.HOST, self.url
-        self.text = R.manifest(f, version, notes, key or self.key).encode('utf-8')
+        self.text = R.manifest(f, version, notes, key or self.key, mac=version).encode('utf-8')
         R.HOST = host
 
     @contextlib.contextmanager

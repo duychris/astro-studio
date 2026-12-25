@@ -129,7 +129,8 @@ def tri_index(cv_, max_side, min_side):
     return cKDTree(np.stack([S[:, 0] / S[:, 2], S[:, 1] / S[:, 2]], 1)), S, V
 
 
-def solve_frame(xy, w, h, f0, cat, index, parities=(-1, 1), n_img=16):
+def solve_frame(xy, w, h, f0, cat, index, parities=(-1, 1), n_img=16, most=None):
+    """most: give up on a side after this many tries. A frame that can be solved needs few, one that cannot takes 10 s without"""
     cv_, cmag, _ = cat
     tidx, TS, TV = index
     full = cKDTree(cv_[cmag < 6.0])
@@ -137,6 +138,7 @@ def solve_frame(xy, w, h, f0, cat, index, parities=(-1, 1), n_img=16):
     best = None
     t = time.time()
     for parity in parities:
+        tries = 0
         iv = pix2vec(xy, w, h, f0, parity=parity)
         top = iv[:n_img]
         a, b, c = np.array([(a, b, c) for a in range(n_img) for b in range(a + 1, n_img) for c in range(b + 1, n_img)]).T
@@ -147,12 +149,13 @@ def solve_frame(xy, w, h, f0, cat, index, parities=(-1, 1), n_img=16):
             for q in tidx.query_ball_point(key, 0.008):
                 if abs(TS[q, 2] / si[2] - 1) > 0.12:          # focal length within 12 % of EXIF
                     continue
+                tries += 1
                 R = kabsch(top[oi] * 1.0, cv_[TV[q]])
                 dd, _ = full.query(iv[:60] @ R.T, distance_upper_bound=np.radians(0.6))
                 n = int(np.isfinite(dd).sum())
                 if best is None or n > best[0]:
                     best = (n, parity, R)
-            if best and best[0] >= 30:
+            if best and best[0] >= 30 or most and tries >= most:
                 break
         if best and best[0] >= 30:
             break

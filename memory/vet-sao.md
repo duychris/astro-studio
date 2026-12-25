@@ -18,7 +18,13 @@ Chủ dự án nói "làm vệt sao" là ghép nhiều tấm chụp liên tục 
   Soi ở 100 %: bản thu nhỏ giấu mất đèn hồng, sương xanh lơ. Luôn đặt ảnh cạnh JPEG của máy để so màu trước khi đưa xem.
 - Gu màu đã duyệt (2026-12-22): trời xanh đêm dịu, sương xám ấm, đèn trắng vàng, sao có chấm sáng ở cuối. Mặc định thì **giữ trung tính, sạch ám**,
   làm nền để chủ dự án tự kéo ra; đừng nướng gu này vào mặc định. Bộ thanh mẫu nằm trong dự án `vetsao-D4-105tam-mau-moi`.
+- Dáng vệt (2026-12-25): thích sao chổi, giọt nước, nhọn hai đầu. Đầu chỉ nhỉnh hơn vệt một chút, sao sáng mới to hơn; bản đầu to rõ bị chê "nhìn nó giả quá".
+  Bỏ hẳn kiểu Xoáy: xoay vệt thật thì sao vỡ nát. Cần có thanh Màu sao. Ảnh vệt sao không cần tách tiền cảnh, cây không được nát.
+- Sửa phần ghép vệt thì phải chạy lại bộ X9 Ultra dọc có cây khô rồi đặt cạnh bản đã duyệt: cảnh vẽ trong gate không lộ lỗi mặt nạ tán cây và nhiễu bị nhận là cành.
 - Kiểu vệt mới thì tính từ lớp `when` trong `trails.py`, không ghép lại.
 - Bộ thử: `Downloads/Downloads/D4/129NC_D4`, dài nhất 105 tấm CHI_6177 đến 6281.
 
 Xem thêm [[mau-that-cua-may-anh]], [[pano-khong-dung-gps]], [[gu-anh-cua-chu-du-an]].
+
+Tìm đèn rọi phải thử cả trên cảnh có mây trôi (D4, biển mây trên thị trấn), không chỉ cảnh đứng yên: so với tấm bên cạnh thì mây tấm nào cũng "lạ" (2026-12-26).
+Thử vệt sao phải dựng đủ cả bộ D4 105 tấm (`CHI_6177` tới `6281`): tấm 6252, 6253 có đèn rọi vào sương, thử 53 tấm đầu thì không thấy lỗi.

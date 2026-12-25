@@ -13,6 +13,7 @@ from .. import camera
 from .common import label, load_qimage, seg
 from .data import _size
 from .i18n import native, tr
+from .pointing import Pointer
 from .theme import C
 
 
@@ -84,6 +85,13 @@ class LandBrush(QWidget):
         lab.setBuddy(self.size)
         row.addWidget(self.size, 1)
         t.addLayout(row)
+        self.pointer = Pointer(viewer, models, lambda: self.picture)
+        self.pointer.said.connect(self._pointed)
+        row = QHBoxLayout()
+        for b in self.pointer.buttons:
+            row.addWidget(b)
+        row.addStretch()
+        t.addLayout(row)
         row = QHBoxLayout()
         self.b_undo = QPushButton(tr('Hoàn tác'))
         self.b_undo.setToolTip(native('Ctrl+Z'))
@@ -146,12 +154,14 @@ class LandBrush(QWidget):
             self.viewer.begin_land(self.mask)
             self.viewer.erase = self.mode.checkedId() == 1
             self.viewer.set_brush(self.size.value())
+            self.pointer.enter()
         self._look()
         return self._open
 
     def leave(self):
         if self._open:
             self._open = False
+            self.pointer.leave()
             self.viewer.end_land()
             if self._key:                               # the answer will come too late; back on the page it is asked again
                 self._key, self._auto = None, not self.share()
@@ -185,6 +195,10 @@ class LandBrush(QWidget):
         self._say()
 
     # ---------- inside
+    def _pointed(self, text):
+        self._why = text
+        self._say()
+
     def _ticked(self, on):
         if not on:
             self.leave()
@@ -219,7 +233,7 @@ class LandBrush(QWidget):
         self.b_ai.setText(tr('AI tô lại') if here and s else tr('AI tô đất') if here else tr('Xem và tải…'))
         self.b_ai.setAccessibleName(tr('AI tìm bầu trời rồi tô phần còn lại') if here else tr('Mở danh sách model AI'))
         self.b_ai.setToolTip(tr('Thay mọi nét đã tô. Hoàn tác được.') if here and s else '')
-        self.b_ai.setEnabled(self._open and not self._key)
+        self.b_ai.setEnabled(self._open and not self._key and not self.pointer.busy)
         hint = self._why if here or self._why else tr('Đang tải model. {p0}').format(p0=coming.text) if coming else \
             tr('Có model AI thì app tô sẵn phần đất. Tải một lần, {p0}.').format(p0=_size(self.models.all[0].item.size))
         self.hint.setText(hint)

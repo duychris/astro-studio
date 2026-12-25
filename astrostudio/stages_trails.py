@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from scipy.spatial import cKDTree
 
-from . import badframes, camera, colour, frames, milkyway, nightscape, pano, sensor, trails
+from . import badframes, camera, colour, flashes, frames, milkyway, nightscape, pano, sensor, skymask, trails
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .stages import _need, stage
 from .stages_camera import _files
@@ -158,7 +158,17 @@ def st_star_trails(ctx, p, art):
         flat = cv2.GaussianBlur(np.maximum(flat, 1), (0, 0), 1)      # short exposures: their own dark signal does not matter
         flat = np.maximum(flat / np.percentile(flat[::9, ::9], 99, (0, 1)), .05).astype(np.float32)
 
+    lit = other = keep = off = [None] * n            # keep: lit without the even light, which is taken off instead
+    if p.get('plain'):
+        maps = flashes.look(files, lambda i, m: pct(8 * i / m, f'tìm tấm bị đèn rọi {i}/{m}'))
+        found = None if maps is None else flashes.find(maps, black)
+        if found:
+            lit, other = found
+            flashes.note(lit, ctx.log)
+            off, keep = flashes.veil(maps, lit, black)
+        del maps
     top, seen, ahead, half, st = 0.0, 0, None, {}, None
+    passing = skymask.Passing() if p.get('by_stars') else None
     steps = [i for i in (0, 1, 2, 4, 8) if i < n]
 
     def small(f):
@@ -187,33 +197,48 @@ def st_star_trails(ctx, p, art):
         f = f.astype(np.float32)
         if burnt is not None:
             f = np.minimum(f, burnt)
+        shot = None
+        if off[seen] is not None:
+            shot, light = f, np.dstack([flashes.full(x, f.shape) for x in off[seen]])
+            f = f - (light if flat is None else light / flat)
         if early:
             f = np.ascontiguousarray(np.rot90(f, early))
+            shot = None if shot is None else np.ascontiguousarray(np.rot90(shot, early))
         if shape is None:
             shape = f.shape                             # a camera not in the table: taken for a full-frame one
             move = trails.drift(float(np.median(expo)), focal, pix or 36000 / max(shape))
-            st = trails.Stacker(n, move, p.get('clean', True))
+            st = trails.Stacker(n, move, p.get('clean', True), bool(p.get('plain')), early or 0)
         if seen in steps:
             half[seen] = small(f)
+        if passing:
+            passing.add(cv2.resize(f, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if (k := skymask.WIDTH / max(f.shape)) < 1 else f)
         if seen == 0:                                   # the first frame is compared with the second
             ahead = one = f
+            first = shot
         else:
             if ahead is not None:
-                st.add(ahead, trails._lum(f - trails.background(f)))
-                ahead = None
-            st.add(f)
+                st.add(ahead, trails._lum(f - trails.background(f)), keep[0], other[0], first, lit[0])
+                ahead = first = None
+            st.add(f, None, keep[seen], other[seen], shot, lit[seen])
         seen += 1
-        pct(88 * seen / n, f'ghép vệt sao {seen}/{n}')
+        pct(88 * seen / n if lit[0] is None else 8 + 80 * seen / n, f'ghép vệt sao {seen}/{n}')
     pct(89, 'nối vệt sao')
     stars, speed = _stars(half, ctx.log)
     del half
     speed = speed or move
     mean, trail, light, when = st.result(speed * pause / max(pause + float(np.median(expo)), 1e-3), ctx.log)
-    removed = st.removed
+    removed, ground = st.removed, st.ground if p.get('plain') else None
     del st
 
     pct(93, 'tìm đường chân trời')
-    sky = _skyline(mean / 65535, stars, ctx.log)
+    sky = skymask.sky(passing, mean, ctx.log, 0 if early else turn or 0, bool(p.get('plain'))) if passing else None
+    if sky is None:
+        sky = _skyline(mean / 65535, stars, ctx.log)
+    del passing
+    if ground is not None:                              # below the skyline: without lamps, and without what was moved in between
+        k = cv2.GaussianBlur(sky, (0, 0), 1)[..., None]
+        mean = mean * k + ground * (1 - k)
+        del ground
     removed = [[files[i].name, x, y] for i, x, y in removed if sky[min(y, shape[0] - 1), min(x, shape[1] - 1)] > .5]
     if removed:
         ctx.log(f'   xoá {len(removed)} vệt máy bay, vệ tinh ở {len({r[0] for r in removed})} tấm')
@@ -222,7 +247,7 @@ def st_star_trails(ctx, p, art):
     if p.get('as_shot'):                                # before the colours are shifted: the bare readings must be in their places
         got = sensor.readings(files[0])
         if got:
-            trail = trails.sensor_colour(trail, mean, sensor.turned(got[1], raw_shape, early), sky > .99, sat)
+            trail = trails.sensor_colour(trail, mean, sensor.turned(got[1], raw_shape, early), sky > .99, sat, bool(p.get('plain')))
             ctx.log('   màu vệt sao: lấy đúng số đo của cảm biến, bỏ phần đỏ và lam mà bước giải màu thêm vào sao nhỏ')
     if p.get('fringe'):                                 # measured where stars are still points; the lens did the same to every frame
         from . import lens
@@ -315,12 +340,12 @@ def _as_shot(ctx, files, mean, trail, light, when, sky, sat, shade, turn, info, 
     return {**{k: str(v) for k, v in out.items()}, 'trails_info': info, 'meta': meta}
 
 
-def open_layers(linear, trail, light, when, sky_mask, width=None):
+def open_layers(linear, trail, light, when, sky_mask, width=None, land=''):
     a = [load_fits_rgb(f) for f in (linear, trail, light)]
     info = json.loads((Path(when).parent / 'trails.json').read_text(encoding='utf-8'))
     if info.get('unit', 1) != 1:
         a = [x * np.float32(info['unit']) for x in a]
-    return trails.Layers(*a, nightscape.load_mask(when), nightscape.load_mask(sky_mask), width, info['frames'], info['degrees'],
+    return trails.Layers(*a, nightscape.load_mask(when), skymask.corrected(sky_mask, land), width, info['frames'], info['degrees'],
                          info.get('ground_wb', (1, 1, 1)), bool(info.get('own')))
 
 
@@ -329,7 +354,7 @@ LAYERS = ('linear', 'trail', 'light', 'when', 'sky_mask')
 
 @stage('trails_finish', version=1)
 def st_trails_finish(ctx, p, art):
-    c = open_layers(*(_need(art, k, 'trails_finish') for k in LAYERS))
+    c = open_layers(*(_need(art, k, 'trails_finish') for k in LAYERS), land=p.get('land') or '')
     final = trails.finish(c, p)
     out = ctx.work / 'finish.tif'
     write_tif16(out, final)

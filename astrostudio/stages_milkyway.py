@@ -9,7 +9,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import camera, colour, lens, milkyway, mwlayers, nightscape, sensor, starwhite
+from . import camera, colour, lens, milkyway, mwlayers, nightscape, seethrough, sensor, starwhite
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .pano import star_white_balance
 from .stages import _need, stage
@@ -122,7 +122,7 @@ def solve_wide(half, meta, log, pct=lambda *_: None, frame=None):
         if any(abs(t / d - 1) < .05 for d in done):
             continue
         done.append(t)
-        pct(10 + 60 * k / len(tries), 'định vị dải Ngân Hà')
+        pct(10 + 30 * k / len(tries), 'định vị dải Ngân Hà')
         s = solve_frame(pts, w, h, t * w, cat, idx)
         if s and s['stars'] >= ENOUGH:
             s.update(w=w, h=h, **({'cut': cut} if cut else {}))
@@ -227,6 +227,26 @@ def true_dark(a):
     return (a + (own - a) * w).astype(np.float32)
 
 
+def behind_trees(ctx, art, a, land, m, sol, box, pct, ease=False):
+    """seethrough.rebuild(), or None when the frames are not there any more or do not tell: the picture is made all the same"""
+    note = Path(art['frames_note'])
+    if not note.exists():
+        return None
+    try:
+        first = json.loads(note.read_text(encoding='utf-8')).get('first')
+        shots = seethrough.Shots(note, box, a.shape[1], a.shape[0], sol, first and Path(first))
+        if not all(f.exists() for f in shots.files):
+            ctx.log('   ! không còn đủ ảnh gốc để dựng trời sau cây: ghép đất như trước')
+            return None
+        got = seethrough.rebuild(ctx, shots, a, land, m, pct, ease)
+    except (OSError, RuntimeError, ValueError, MemoryError, IndexError, ArithmeticError, cv2.error) as e:
+        ctx.log(f'   ! không dựng được trời sau cây ({type(e).__name__}: {e}): ghép đất như trước')
+        return None
+    if got is None and sol is None:
+        ctx.log('   ! không định vị được sao nên không dựng được trời sau cây: ghép đất như trước')
+    return got
+
+
 @stage('mw_split', version=1)
 def st_mw_split(ctx, p, art):
     a = load_fits_rgb(_need(art, 'linear', 'mw_split'))
@@ -253,7 +273,7 @@ def st_mw_split(ctx, p, art):
     if sol is None:
         ctx.log(f'   ! không định vị được ({len(xy)} sao): app tìm dải Ngân Hà theo độ sáng')
     own = 'ground' in p                          # the user paints the land ('' = no land); without the key: an older project, the app looks for it
-    pct(75, 'lấy vùng đất đã tô' if own else 'tìm đường chân trời')
+    pct(42, 'lấy vùng đất đã tô' if own else 'tìm đường chân trời')
     if own and not p['ground']:
         land = None                              # one stack, aligned on the stars, nothing pasted into it
     if land is not None:                         # fixed tripod: the land from the frames stacked as shot, the sky from the star-aligned stack
@@ -275,7 +295,13 @@ def st_mw_split(ctx, p, art):
         row, clear = land_line(half / 65535, land, h, w, cloud=bool(p.get('cloud')))
     if not own:
         m = milkyway.line_mask(row, clear, w, h)
-    if land is not None:
+    built = None
+    if own and p['ground'] and p.get('see_through') and art.get('frames_note'):
+        built = behind_trees(ctx, art, a, land, m, sol, [fr[0], fr[1], fr[2] + l, fr[3] + t] if fr else [full_width, full_height, l, t], pct, int(p['see_through']) > 1)
+    if built is not None:
+        a, m = built
+        row = cv2.resize((m > .5).mean(0).astype(np.float32)[None], (milkyway.COLS, 1), interpolation=cv2.INTER_AREA)[0]
+    elif land is not None:
         a = with_land(a, land, m)
         ctx.log('   đất lấy từ stack không căn sao (máy đứng yên): núi và cây giữ nét')
     if not own:
@@ -349,7 +375,8 @@ def st_mw_split(ctx, p, art):
     cv2.imencode('.png', (m * 65535).astype(np.uint16))[1].tofile(str(mask))
     info.write_text(json.dumps({'sol': sol, 'line': [round(float(v), 4) for v in row], 'clear': [round(float(v), 2) for v in clear],
                                 **({'flat': True} if p.get('flatten') and not own else {}), **({'colour': True} if p.get('colour') else {}), **({'own': True, 'unit': unit} if own else {}),
-                                **({'own_band': True} if p.get('own_band') and own else {})}),
+                                **({'own_band': True} if p.get('own_band') and own else {}),
+                                **({'see_through': True} if built is not None else {})}),
                     encoding='utf-8')
     pct(100, '')
     return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info), 'meta': {**meta, 'solved': sol is not None}}
@@ -373,11 +400,12 @@ def shown_as_shot(info):
 def how_shown(info):
     """What mw_split noted for mwlayers.develop. keep_colour: older projects, was this picture made for the curve that keeps
     colours? unit: see shown_as_shot. own_band, projects made since 2026-12-25: the Milky Way slider raises the light of the band
-    alone, not the sky in front of it"""
+    alone, not the sky in front of it. see_through: the mask is measured, see seethrough.py, and used as it is"""
     with open(info, encoding='utf-8') as fh:
         d = json.load(fh)
     own = bool(d.get('own'))
-    return {'keep_colour': bool(d.get('colour')), 'unit': float(d['unit']) if own else None, **({'own_band': True} if d.get('own_band') else {})}
+    return {'keep_colour': bool(d.get('colour')), 'unit': float(d['unit']) if own else None, **({'own_band': True} if d.get('own_band') else {}),
+            **({'see_through': True} if d.get('see_through') else {})}
 
 
 @stage('mw_finish', version=1)

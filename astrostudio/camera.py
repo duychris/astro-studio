@@ -450,6 +450,9 @@ def _no_green(d):
 _CAT = None
 
 
+_SIZED = None
+
+
 def _catalog():
     global _CAT
     if _CAT is not None:
@@ -476,6 +479,25 @@ def _catalog():
 
 def _key(s):
     return re.sub(r'[^a-z0-9]', '', (s or '').lower())
+
+
+def catalogue_objects():
+    """[(name, ra, dec, diameter in arc minutes, alias)] of everything in the catalogue that has a size: Messier, NGC, IC"""
+    global _SIZED
+    if _SIZED is None:
+        from . import tools
+        _SIZED = []
+        for name in ('messier', 'ngc', 'ic'):
+            f = tools.DATA / 'catalogue' / f'{name}.csv'
+            if not f.exists():
+                continue
+            with open(f, encoding='utf-8', errors='replace') as fh:
+                for r in csv.DictReader(fh):
+                    try:
+                        _SIZED.append((r['name'], float(r['ra']), float(r['dec']), float(r['diameter']), r.get('alias') or ''))
+                    except (KeyError, TypeError, ValueError):
+                        continue
+    return _SIZED
 
 
 def lookup(name):

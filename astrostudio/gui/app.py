@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWin
 
 from .. import APP_NAME, __version__, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile, timelapse, trails, updates
 from ..project import OWN, Project, running, to_remove
-from . import donate, i18n, theme
+from . import donate, i18n, screen, theme
 from .about import About
 from .common import (ICON, LOGO, PKG_ROOT, SLOGAN, STAGE_NAMES, STAGE_WEIGHT, STEPS, TOOL_NAMES, BadFrames,
                      PreviewThread, Worker, _dur, _fits_thumb, _log_summary, _plain_error, _qcolor, _qimage_rgb,
@@ -112,6 +112,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.tl_bar.hide()
         cv.addWidget(self.tl_bar)
         cv.addWidget(self._photo_bar())
+        cv.addWidget(self._area_tools())
         self.view_bar = self._view_bar()
         cv.addWidget(self.view_bar)
         self.hist_bar = self._hist_bar()
@@ -395,7 +396,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         if mx <= 0:
             self._tl_stop_play()
             return
+        prev = self.preview.prev if self.preview and self.preview.stage == 'timelapse_finish' else None
+        gone = prev.fogged() if prev is not None and self.ui_vals.get('drop_fog') else ()
         nxt = (self.tl_slider.value() + 1) % (mx + 1)
+        while nxt in gone:                              # as the video will show it
+            nxt = (nxt + 1) % (mx + 1)
         self.tl_slider.setValue(nxt)
 
     def _tl_scrub(self, idx):
@@ -463,13 +468,16 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
             exp = fm.get('exp') or 0
             e_str = f'{exp:g}s' if exp >= 1 else (f'1/{round(1 / exp)}s' if exp > 0 else '')
             i_str = f"ISO {fm['iso']}" if fm.get('iso') else ''
-            parts = [tr('Khung {i}/{n}').format(i=cur + 1, n=n), t_str, e_str, i_str]
+            out = tr('sương, không vào video') if self.ui_vals.get('drop_fog') and cur in prev.fogged() else ''
+            parts = [tr('Khung {i}/{n}').format(i=cur + 1, n=n), out or t_str, *(() if out else (e_str, i_str))]
             self.tl_info.setText(' · '.join(x for x in parts if x))
             df = prev.curves(self.ui_vals)
             self._tl_has_hg = bool(df.get('has_hg'))
             q = self.land.get('timelapse_finish')
             if q and q.df_plot is not None:
                 q.df_plot.set_data(df['raw_curve'], df['final_curve'], df['steps'], kf_frames, cur)
+            if q and q.fog_note is not None:
+                self._tl_fog_note(prev)
             if q and q.hg_note is not None:
                 q.hg_note.setVisible(q.group.checkedId() == 1 and self._tl_has_hg)
         else:
@@ -525,7 +533,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
 
     def _sync_view_bars(self):
         has_img = self.viewer.after is not None
-        self.view_bar.setVisible(has_img)
+        self.view_bar.setVisible(has_img and not (self._area and self._area.open))
         self.hist_bar.setVisible(has_img and self.hist.h is not None)
 
     def _log_panel(self):
@@ -679,6 +687,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
     def _on_step(self, i):
         # the import table needs more room; minimum widths keep the splitter from squeezing the step rail
         if self.stack.currentIndex() == 5 and i != 5:
+            self.end_area(True)                          # strokes are work: they stay, and Ctrl+Z takes them back
             self._commit_finish()
         self.stack.setMinimumWidth(440 if i == 1 else 300)
         self.stack.setCurrentIndex(i)
@@ -1147,7 +1156,10 @@ def _greet_version(w):
 def main(argv=None, run=False):
     argv = sys.argv if argv is None else argv
     os.environ.setdefault('QT_ENABLE_HIGHDPI_SCALING', '1')
+    screen.tell_mac()
     app = QApplication(argv)
+    if MAC:                             # the title bar and the system's own windows dark, like the app
+        app.styleHints().setColorScheme(Qt.ColorScheme.Dark)
     app.setApplicationName(APP_NAME)
     app.setWindowIcon(QIcon(ICON))
     if sys.platform == 'win32':         # its own taskbar button and icon instead of Python's

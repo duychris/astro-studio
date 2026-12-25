@@ -1,16 +1,19 @@
 """Export page: destination folder, output formats, web long-edge size, size estimate and exported files."""
+import json
 import re
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices, QImageReader
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QPushButton,
+from PyQt6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QListWidget, QMenu, QPushButton,
                              QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
 
-from ... import video
+from ... import timelapse, video
 from ...post import crop_box
-from ..common import _short, label, load_qimage, page
-from ..i18n import tr
+from ...project import Project
+from ..common import _short, app_attr, label, load_qimage, page, recent_projects
+from ..i18n import engine_text, tr
+from .finish import VID_ASPECT
 
 WEB_SIZES = [
     (None, tr('Mặc định (1600 px)')),
@@ -23,10 +26,6 @@ VID_RES = [
     ('1080p', '1080p Full HD'),
     ('4k', '4K UHD'),
     ('orig', tr('Cỡ gốc')),
-]
-VID_ASPECT = [
-    ('fill', tr('16:9 (lấp đầy)')),
-    ('orig', tr('Giữ tỉ lệ ảnh gốc')),
 ]
 VID_FPS = [(24, '24 fps'), (25, '25 fps'), (30, '30 fps'), (60, '60 fps')]
 VID_QUALITY = [
@@ -152,7 +151,7 @@ class ExportPageMixin:
         self.e_vid_aspect.setAccessibleName(tr('Tỉ lệ khung video'))
         for val, text in VID_ASPECT:
             self.e_vid_aspect.addItem(text, val)
-        self.e_vid_aspect.currentIndexChanged.connect(lambda _: self._update_export_estimate())
+        self.e_vid_aspect.currentIndexChanged.connect(lambda _: self._export_aspect_changed())
         vg.addWidget(self.e_vid_aspect, 1, 1)
         vg.addWidget(label(tr('Tốc độ khung:')), 2, 0)
         self.e_vid_fps = QComboBox()
@@ -175,6 +174,7 @@ class ExportPageMixin:
         self.e_keep_frames.setToolTip(tr('Lưu thêm từng khung hình JPG đã chỉnh trong thư mục con để dựng lại bằng phần mềm khác.'))
         self.e_keep_frames.toggled.connect(lambda _: self._update_export_estimate())
         vv.addWidget(self.e_keep_frames)
+        self._nights_box(vv)
         self.e_vid_warn = label(tr('Chưa tìm thấy FFmpeg trên máy: cần cài FFmpeg để xuất file MP4.'), 'caption', wrap=True)
         self.e_vid_warn.hide()
         vv.addWidget(self.e_vid_warn)
@@ -227,6 +227,179 @@ class ExportPageMixin:
         v.addStretch()
         return sc
 
+    # ---------- several nights in one film. _nights: folders of timelapse projects in the order they play, '' is this one
+    def _nights_box(self, v):
+        self._nights, self._night_info = [''], {}
+        v.addWidget(label(tr('Nối nhiều đêm'), 'headline'))
+        v.addWidget(label(tr('Mỗi đêm là một dự án timelapse đã chạy xong bước Hoàn thiện, giữ màu đã chỉnh ở dự án đó. '
+                             'Chuyển động và khung hình lấy theo dự án này.'), 'caption', wrap=True))
+        self.e_nights = QListWidget()
+        self.e_nights.setAccessibleName(tr('Các đêm theo thứ tự phát'))
+        self.e_nights.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.e_nights.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.e_nights.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self.e_nights.currentRowChanged.connect(lambda _: self._night_buttons())
+        v.addWidget(self.e_nights)
+        row = QHBoxLayout()
+        self.b_night_add = QPushButton(tr('Thêm đêm…'))
+        self.b_night_add.clicked.connect(self._night_menu)
+        row.addWidget(self.b_night_add)
+        self.b_night_up, self.b_night_down, self.b_night_out = (QPushButton(x) for x in (tr('Lên'), tr('Xuống'), tr('Bỏ đêm')))
+        for b, tip, act in ((self.b_night_up, tr('Phát đêm này sớm hơn'), lambda: self._move_night(-1)),
+                            (self.b_night_down, tr('Phát đêm này muộn hơn'), lambda: self._move_night(1)),
+                            (self.b_night_out, tr('Bỏ đêm này khỏi video. Dự án của nó giữ nguyên.'), self._drop_night)):
+            b.setToolTip(tip)
+            b.clicked.connect(act)
+            row.addWidget(b)
+        row.addStretch()
+        v.addLayout(row)
+        self.e_join_box = QWidget()
+        row = QHBoxLayout(self.e_join_box)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(label(tr('Chuyển cảnh (khung):')))
+        self.e_join = QSpinBox()
+        self.e_join.setRange(0, 240)
+        self.e_join.setValue(24)
+        self.e_join.setAccessibleName(tr('Số khung chuyển cảnh giữa hai đêm'))
+        self.e_join.setToolTip(tr('Hai đêm hoà vào nhau trong chừng này khung. 0: cắt thẳng. Nhiều nhất một phần ba đêm ngắn nhất.'))
+        self.e_join.valueChanged.connect(lambda _: self._update_export_estimate())
+        self.e_join.editingFinished.connect(self._save_nights)
+        row.addWidget(self.e_join)
+        row.addStretch()
+        v.addWidget(self.e_join_box)
+        self.e_night_note = label('', 'caption', wrap=True)
+        self.e_night_note.hide()
+        v.addWidget(self.e_night_note)
+
+    def _own_frames(self):
+        """frames of this project that go into the video"""
+        fin = self.proj.data['pipeline'][self.proj.index_of('timelapse_finish')].get('params', {}) if self.proj else {}
+        return len(timelapse.kept((self._vid_meta or {}).get('frames') or [], fin))
+
+    def _look_at_night(self, folder):
+        """-> (name, frames, what is wrong with it or '')"""
+        from ... import stages_timelapse
+        if not folder:
+            return self.proj.data.get('name', '') if self.proj else '', self._own_frames(), ''
+        try:
+            g = stages_timelapse.open_night(folder)
+            return g.name, g.n, ''
+        except (RuntimeError, OSError, ValueError, KeyError) as e:
+            return Path(folder).name, 0, engine_text(str(e))
+
+    def _show_nights(self, current=None):
+        self._night_info = {f: self._look_at_night(f) for f in self._nights}
+        many = len(self._nights) > 1
+        self.e_nights.blockSignals(True)
+        self.e_nights.clear()
+        for i, f in enumerate(self._nights):
+            name, n, wrong = self._night_info[f]
+            self.e_nights.addItem(f'{i + 1}. {name} · ' + (tr('chưa sẵn sàng') if wrong else tr('{n} khung').format(n=n)) + ('' if f else ' · ' + tr('dự án này')))
+            self.e_nights.item(i).setToolTip(wrong or f or str(self.proj.root if self.proj else ''))
+        if current is not None:
+            self.e_nights.setCurrentRow(current)
+        self.e_nights.blockSignals(False)
+        rows = min(len(self._nights), 5)
+        self.e_nights.setFixedHeight(rows * max(self.e_nights.sizeHintForRow(0), 24) + 4)
+        for w in (self.e_nights, self.e_join_box, self.b_night_up, self.b_night_down, self.b_night_out):
+            w.setVisible(many)
+        self._night_note([w for _, _, w in self._night_info.values() if w])
+        self._night_buttons()
+        self._update_export_estimate()
+
+    def _night_note(self, wrong):
+        self.e_night_note.setText('\n'.join(wrong))
+        self.e_night_note.setVisible(bool(wrong))
+
+    def _night_buttons(self):
+        i = self.e_nights.currentRow()
+        self.b_night_up.setEnabled(i > 0)
+        self.b_night_down.setEnabled(0 <= i < len(self._nights) - 1)
+        self.b_night_out.setEnabled(i >= 0 and bool(self._nights[i]))
+
+    def _night_menu(self):
+        m = QMenu(self)
+        for f in self._more_nights():
+            m.addAction(Path(f).name, lambda f=f: self.add_night(f)).setToolTip(f)
+        if m.actions():
+            m.addSeparator()
+        m.addAction(tr('Chọn thư mục dự án…'), self._pick_night)
+        m.setToolTipsVisible(True)
+        m.exec(self.b_night_add.mapToGlobal(self.b_night_add.rect().bottomLeft()))
+
+    def _more_nights(self):
+        """timelapse projects opened lately that are not in the film yet"""
+        here = {str(Path(f or self.proj.root).resolve()).lower() for f in self._nights}
+        out = []
+        for f in app_attr('recent_projects', recent_projects)():
+            try:
+                if str(Path(f).resolve()).lower() not in here and any(s['stage'] == 'timelapse_finish' for s in Project(f).data['pipeline']):
+                    out.append(str(f))
+            except (OSError, ValueError, KeyError):
+                continue
+        return out
+
+    def _pick_night(self):
+        d = QFileDialog.getExistingDirectory(self, tr('Chọn dự án timelapse để nối'), str(self.proj.root.parent))
+        if d:
+            self.add_night(d)
+
+    def add_night(self, folder):
+        """a project not ready is not taken in: it says what is missing"""
+        folder = str(Path(folder).resolve())
+        if folder.lower() in {str(Path(f or self.proj.root).resolve()).lower() for f in self._nights}:
+            return self._night_note([tr('Đêm này đã có trong video.')])
+        wrong = self._look_at_night(folder)[2]
+        if wrong:
+            return self._night_note([wrong])
+        self._nights.append(folder)
+        self._nights_changed(len(self._nights) - 1)
+
+    def _move_night(self, d):
+        i = self.e_nights.currentRow()
+        if 0 <= i < len(self._nights) and 0 <= i + d < len(self._nights):
+            self._nights[i], self._nights[i + d] = self._nights[i + d], self._nights[i]
+            self._nights_changed(i + d)
+
+    def _drop_night(self):
+        i = self.e_nights.currentRow()
+        if 0 <= i < len(self._nights) and self._nights[i]:
+            del self._nights[i]
+            self._nights_changed(min(i, len(self._nights) - 1))
+
+    def _nights_changed(self, current):
+        self._show_nights(current)
+        self._save_nights()
+
+    def _put_nights(self, p):
+        """into the parameters of the export. The stamp changes when a joined night was finished again"""
+        from ... import stages_timelapse
+        if len(self._nights) < 2:
+            p.pop('nights', None)
+            p.pop('join', None)
+            return
+        p['nights'] = [{'project': f, 'stamp': stages_timelapse.night_stamp(f)} if f else {'project': ''} for f in self._nights]
+        p['join'] = self.e_join.value()
+
+    def _save_nights(self):
+        """kept at once, a list takes work to make. While a run has the project open it waits for the export button"""
+        if not self.proj or self.proc or not self._is_video_export() or any(w for _, _, w in self._night_info.values()):
+            return
+        self.proj = Project(self.proj.root)
+        p = self.proj.data['pipeline'][self.proj.index_of('timelapse_export')].setdefault('params', {})
+        was = dict(p)
+        self._put_nights(p)
+        if p != was:
+            self.proj.save()
+            self.update_rail()
+
+    def _export_aspect_changed(self):
+        if self._mine():                                 # the finish page draws the same shape
+            self.vid_aspect = self.e_vid_aspect.currentData() or 'fill'
+            self._dirty = True
+            self._commit_finish()
+        self._update_export_estimate()
+
     def _is_video_export(self):
         return bool(self.proj) and self._has('timelapse_export')
 
@@ -278,12 +451,22 @@ class ExportPageMixin:
         self._update_export_estimate()
         self._show_next()
 
+    def _vid_rate(self):
+        """what one pixel took in the last export of this project, or None"""
+        try:
+            f = Path(self.proj.root) / 'cache' / self.proj.stage_id(self.proj.index_of('timelapse_export')) / 'rate.json'
+            return json.loads(f.read_text(encoding='utf-8'))
+        except (OSError, ValueError, KeyError, AttributeError):
+            return None
+
     def _update_export_estimate(self):
         if self._is_video_export():
             if not self._vid_meta:
                 self.e_est.setText(tr('Ước tính dung lượng sẽ hiện sau khi chuẩn bị timelapse.'))
                 return
-            n = len(self._vid_meta.get('frames') or [])
+            from ...stages_timelapse import join_length
+            counts = [n for _, n, _ in self._night_info.values() if n] or [self._own_frames()]
+            n = join_length(counts, self.e_join.value())[1]
             sw, sh = self._vid_meta.get('width', 1920), self._vid_meta.get('height', 1080)
             res = self.e_vid_res.currentData() or '1080p'
             asp = self.e_vid_aspect.currentData() or 'fill'
@@ -291,11 +474,12 @@ class ExportPageMixin:
             qual = self.e_vid_q.currentData() or 'normal'
             ow, oh = video.target_size(sw, sh, res=res, aspect=asp)
             dur = n / max(fps, 1)
-            total = float(video.estimate_bytes(n, ow, oh, fps=fps, quality=qual))
+            lo, hi = video.estimate_bytes(n, ow, oh, quality=qual, known=self._vid_rate())
             if self.e_keep_frames.isChecked():
-                total += n * ow * oh * 0.28
+                lo, hi = (x + n * ow * oh * 0.28 for x in (lo, hi))
+            size = _est_fmt_size(hi) if lo == hi else tr('{a} đến {b}').format(a=_est_fmt_size(lo), b=_est_fmt_size(hi))
             self.e_est.setText(tr('{w}×{h} · {n} khung · khoảng {dur:.1f} giây · ước tính {sz}').format(
-                w=ow, h=oh, n=n, dur=dur, sz=_est_fmt_size(total)))
+                w=ow, h=oh, n=n, dur=dur, sz=size))
             return
         fmts = self._export_formats()
         if not fmts:
@@ -398,11 +582,16 @@ class ExportPageMixin:
             prep_art = self._art('timelapse_prep') or {}
             mp = prep_art.get('timelapse_meta')
             if mp and Path(mp).is_file():
-                import json
                 try:
                     self._vid_meta = json.loads(Path(mp).read_text(encoding='utf-8'))
                 except (OSError, ValueError):
                     pass
+            self.e_join.blockSignals(True)
+            self.e_join.setValue(int(p.get('join', 24)))
+            self.e_join.blockSignals(False)
+            folders = [str(x.get('project') or '') for x in p.get('nights') or []]
+            self._nights = folders if len(folders) > 1 and '' in folders else ['']
+            self._show_nights()
             img = self._latest_preview()
             self._show(img, tr('Xem trước video') if img else tr('Chưa xuất video'))
             self._update_export_estimate()
@@ -449,6 +638,9 @@ class ExportPageMixin:
         if not self.proj or self.proc:
             return
         if self._is_video_export():
+            self._show_nights(self.e_nights.currentRow())        # another project may have changed since
+            if any(w for _, _, w in self._night_info.values()):
+                return
             ei = self.proj.index_of('timelapse_export')
             p = self.proj.data['pipeline'][ei].setdefault('params', {})
             p['name'] = re.sub(r'[\\/:*?"<>|]', '_', self.e_name.text().strip() or 'timelapse')
@@ -456,6 +648,7 @@ class ExportPageMixin:
             p['aspect'] = self.e_vid_aspect.currentData() or 'fill'
             p['fps'] = int(self.e_vid_fps.currentData() or 30)
             p['quality'] = self.e_vid_q.currentData() or 'normal'
+            self._put_nights(p)
             if self.e_keep_frames.isChecked():
                 p['keep_frames'] = True
             else:

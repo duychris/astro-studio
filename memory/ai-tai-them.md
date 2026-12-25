@@ -5,7 +5,7 @@ metadata:
   type: project
   status: active
   agent: Claude
-  last_verified: 2026-12-24
+  last_verified: 2026-12-25
 ---
 
 Chủ dự án (2026-12-24): "App miễn phí, open source. AI sẽ là tính năng tải thêm - người dùng tự tải model". Việc đầu tiên được chọn: tô sẵn vùng đất.
@@ -19,5 +19,6 @@ Chủ dự án (2026-12-24): "App miễn phí, open source. AI sẽ là tính n�
 - Vẫn phải đọc giấy phép của **trọng số**, không phải của code: loại cấm thương mại thì người bán ảnh không dùng được, loại "chỉ nghiên cứu" thì bỏ.
 - **Tô đất: AI tự làm khi tích ô** (chủ dự án, 2026-12-24): "AI tự bôi phần trời và đảo ngược mặt nạ để trên nguyên tắc vẫn là giữ mặt đất, user có thể modify bằng cọ". Hỏi model tìm TRỜI, đừng hỏi từng ngọn núi.
 - SAM không khoanh được dải Ngân Hà, đừng thử lại: xem [[mask-ngan-ha]].
+- **Dùng chung cho mọi việc chọn vùng** (chủ dự án yêu cầu nghiên cứu, 2026-12-25): chạm một điểm là khoanh được cây, lều, núi, M31, tinh vân; tìm trời thì bỏ sót vật chìa từ trên xuống nên timelapse phải ghép thêm vệt sao. Chưa cần train. Chủ dự án duyệt "Làm cả 3" (2026-12-25): AI được tự tìm đất ở timelapse, vệt sao; vùng luôn sửa được bằng cọ. Số đo: `docs/nghien-cuu/ai-chon-vung.md`.
 - AI đặt thanh trượt: chủ dự án có hỏi, chưa chốt. Nút Tự động hiện là phép đo, không phải AI ([[nut-tu-dong]]).
 - Ứng viên và giấy phép: `docs/nghien-cuu/tach-dat-ai.md`. Xem thêm [[mien-phi-ma-nguon-mo]], [[bo-cosmic-clarity-starnet]].

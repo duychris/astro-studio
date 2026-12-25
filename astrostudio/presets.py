@@ -98,11 +98,11 @@ def _mw_tail(source, flatten, lights=()):
     """source: the RAW file that tells the maker's colours, or True: the picture keeps the colours it has. ground: '' = the whole
     picture follows the stars; else the file with the land the user painted. flatten: no flats, so take off the lens's dark corners.
     lights: RAW frames whose stars set the white balance of the sky; the land gets its own. Other files
-    (TIF, JPG) keep the colours they have. own_band: see stages_milkyway.how_shown"""
+    (TIF, JPG) keep the colours they have. own_band: see stages_milkyway.how_shown; see_through: see seethrough.py, 2 = with the join eased"""
     from .camera import RAW_EXT
     lights = [str(f) for f in lights if str(f).lower().endswith(RAW_EXT) or Path(f).is_dir()]
     tail = copy.deepcopy(MW_TAIL)
-    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, 'own_band': True, **({'flatten': True} if flatten else {}),
+    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, 'own_band': True, 'see_through': 2, **({'flatten': True} if flatten else {}),
                          **({'balance': lights} if lights else {})}
     return tail
 
@@ -152,6 +152,7 @@ def template(kind, **kw):
             sp['land'] = True                    # and the same frames stacked as shot, for a sharp land
             sp['lens_align'] = True              # stars followed with the bend of the lens (lens.py)
             sp['land_mean'] = True               # a plain mean of them: drifting cloud stays smooth
+            sp['lamps_out'] = True               # but a torch or a car stays out of it, where and when it shone (flashes.py)
             sp['guess_land'] = False             # the user paints the land, the app does not look for it
             sp['as_shot'] = True                 # the light of the frames kept: black level off, 1 = a burnt pixel
             sp['below_black'] = True             # and its darkest land: noise below 0 is not cut off when the dark is taken off
@@ -175,14 +176,16 @@ def template(kind, **kw):
         return [{'stage': 'pano_align', 'params': {**sp, 'as_shot': True}}, {'stage': 'pano_view', 'params': {'as_shot': True}}, *copy.deepcopy(MW_TAIL[1:])]
     if kind == 'trails':                         # star trails: one direction, many frames in a row
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
-        # fringe: red and cyan sides of the trails closed; as_shot: colours and light as the camera shot them; upright: portrait frames turned first
-        sp.update(fringe=True, as_shot=True, upright=True)
+        # fringe: red and cyan sides of the trails closed; as_shot: colours and light as the camera shot them; upright: portrait frames turned first;
+        # by_stars: the sky is where stars went by, so a beam or a branch above the horizon is land too (skymask.py);
+        # plain: the trails are the brightest moments as shot, lamps left out block by block (flashes.py)
+        sp.update(fringe=True, as_shot=True, upright=True, by_stars=True, plain=True)
         if kw.get('clean') is False:             # keep aircraft and satellites
             sp['clean'] = False
         return [{'stage': 'star_trails', 'params': sp}, {'stage': 'trails_finish', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
     if kind == 'timelapse':                      # timelapse video (RAW or JPG/TIF sequence -> MP4)
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
-        sp.update(fringe=True, as_shot=True)
+        sp.update(fringe=True, as_shot=True, by_stars=True)
         return [{'stage': 'timelapse_prep', 'params': sp}, {'stage': 'timelapse_finish', 'params': {}},
                 {'stage': 'timelapse_export', 'params': {'name': 'timelapse'}}]
     if kind in ('milkyway', 'linear'):

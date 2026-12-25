@@ -95,7 +95,7 @@ try:
         pump(2)
         pump(90, lambda: w.proc is None)
         done = [f.name for f in (out / 'project' / 'output').iterdir() if f.stat().st_mtime > before.get(f, 0)]
-        check('style saved and exported', w.proj.data['pipeline'][1]['params'].get('comet') == .7 and any(f.endswith('16bit.tif') for f in done), str(done))
+        check('style saved and exported', w.proj.data['pipeline'][1]['params'].get('big') == .5 and any(f.endswith('16bit.tif') for f in done), str(done))
         shot('make_done')
     else:
         w.open_project(src)
@@ -114,7 +114,6 @@ try:
             q.look.activated.emit(i)
             pump(1.5)
             check(f'style {name}', trails.style_of(w.ui_vals) == key and q.look.currentIndex() == i and w.ui_vals['trail_ev'] == ev.value())
-            pump(9 if key == 'swirl' else 0)                   # it takes a few seconds the first time
             shot(f'finish_{key}')
         w._slider_changed('comet', .33)
         check('a slider moved: own setting', q.look.currentIndex() == -1, q.look_hint.text())

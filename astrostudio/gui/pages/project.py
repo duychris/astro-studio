@@ -13,6 +13,7 @@ from ..common import (LOGO, SLOGAN, STEPS, _short, _size, app_attr, label, page,
                       settings)
 from ..data import DataBox
 from ..i18n import engine_text, tr
+from ..screen import profile_of, transform, translated
 from ..theme import C
 from ..update import UpdateBox
 
@@ -267,7 +268,7 @@ class ProjectPageMixin:
             if it and it.data(Qt.ItemDataRole.UserRole) == path:
                 it.setText(self._recent_text(name, kind, size_bytes))
                 if isinstance(thumb, QImage) and not thumb.isNull():
-                    it.setIcon(QIcon(QPixmap.fromImage(thumb)))
+                    it.setIcon(QIcon(QPixmap.fromImage(translated(thumb, transform(profile_of(self))))))
                 break
 
     def open_dialog(self):
@@ -400,12 +401,13 @@ class ProjectPageMixin:
 
     @staticmethod
     def _uses(other, root):
-        """the other project reads files that lie in this one"""
+        """the other project reads files that lie in this one, or joins it into its film"""
         try:
             text = json.dumps(json.loads(Path(other, 'project.json').read_text(encoding='utf-8'))['pipeline'], ensure_ascii=False)
         except (OSError, ValueError, KeyError):
             return False
-        return (root.as_posix() + '/').lower() in text.replace('\\\\', '/').lower()
+        text = text.replace('\\\\', '/').lower()
+        return any(root.as_posix().lower() + end in text for end in ('/', '"'))
 
     def delete_project(self, root=None):
         """To the recycle bin, and only what the app made: a project may lie in the folder of the raw frames."""

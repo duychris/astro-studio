@@ -42,7 +42,9 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `trails_synthetic.py [ảnh ra]` | Vệt sao trên khung giả có đáp án (gate gọi sẵn): vệt liền, vệ tinh, điểm nóng, chân trời, kiểu vệt |
 | `gui_land.py [thư mục ảnh ra] [vi\|en]` | Ô "Giữ tiền cảnh" và cọ tô ở trang Nhập ảnh, Kiểm tra khung: chưa tô thì không cho chạy, tô, tẩy, hoàn tác, lưu, mở lại |
 | `gui_models.py <thư mục ảnh ra> [vi\|en] [model.zip ảnh]` | Danh sách model AI (tải, dừng, tải tiếp, xoá; máy chủ giả) và "Giữ tiền cảnh" tự tô: tích là chạy, sửa bằng cọ không bị ghi đè, rời trang, lỗi. Thêm zip và ảnh thì chạy model thật |
+| `seethrough_synthetic.py` | Tách cây khỏi trời trên cảnh vẽ có đáp án, chụp kiểu tripod và tracker: nhận đúng kiểu chụp, kẽ lá là trời, cành và núi mờ là đất, trời xa cây không đổi một bit, thiếu định vị thì về cách cũ. Gate gọi sẵn |
 | `curves_synthetic.py` | Đường cong, điểm trung tính, Vùng tối, Vùng trắng, hồ sơ màu của file xuất, Soi loang trên ảnh giả: để thẳng thì giống từng bit. Gate gọi sẵn |
+| `gui_screen.py` | Màu ảnh trên màn hình theo hồ sơ của màn hình (hồ sơ giả Display P3, đáp án tự tính); ảnh và file không bị đụng. Mở cửa sổ vài giây |
 | `gui_curve.py <vi\|en> <dự án> <thư mục mới>` | Đường cong, histogram, chấm điểm trung tính bằng chuột và phím thật (Deep-sky, Ngân Hà, vệt sao, timelapse); chỉ đọc file lớn của dự án |
 | `gui_turn.py <vi\|en> <dự án pano đã căn> <thư mục mới>` | Kéo xoay pano: cảnh phải bám tay, chân trời giữ thẳng, góc nhìn, viền từng tấm, hoàn tác; không đụng dự án |
 | `gui_trails.py import\|project\|make …` | Trang của chế độ vệt sao; `make` mở cửa sổ thật, chạy trọn từ RAW tới ảnh xuất |

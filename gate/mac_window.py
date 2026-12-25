@@ -4,7 +4,7 @@
 
 1. a project from a made-up picture runs to the end;  2. the app opens on it from the Dock's side ("open"), under its own name, and stays open;
 3. pictures of the whole screen, Vietnamese and English;  4. nothing was written into the app: its signature still holds;
-5. Stop ends the engine and what it started."""
+5. Stop ends the engine and what it started;  6. the colours of a window are translated for the screen."""
 import os
 import signal
 import subprocess
@@ -38,6 +38,54 @@ def sky(f, w=2400, h=1600):
     cv2.imwrite(str(f), np.clip(a, 0, 65535).astype(np.uint16))
 
 
+def measure(proj):
+    """every picture the project made, in the order it was made: where a wrong one starts"""
+    from astropy.io import fits
+    for f in sorted((f for f in proj.rglob('*') if f.suffix.lower() in ('.fit', '.fits', '.tif', '.jpg', '.npy')), key=lambda f: f.stat().st_mtime):
+        try:
+            a = np.load(f) if f.suffix == '.npy' else fits.getdata(f) if f.suffix.startswith('.fit') else cv2.imdecode(np.fromfile(f, np.uint8), -1)
+            a = np.asarray(a, np.float64)[..., ::3, ::3] if f.suffix.startswith('.fit') else np.asarray(a, np.float64)[::3, ::3]
+            print(f'     {f.relative_to(proj).as_posix()} {a.shape} not finite {np.count_nonzero(~np.isfinite(a))}',
+                  np.array2string(np.nanpercentile(a, [0, 1, 50, 99, 100]), precision=5), flush=True)
+        except Exception as e:
+            print(f'     {f.name}: {type(e).__name__} {e}', flush=True)
+
+
+WINDOW = '''
+import subprocess, sys
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QColor, QColorSpace, QImage, QPainter, QSurfaceFormat
+from PyQt6.QtWidgets import QApplication, QWidget
+from astrostudio.gui import screen
+screen.tell_mac()
+if sys.argv[1] == 'p3':
+    f = QSurfaceFormat.defaultFormat(); f.setColorSpace(QColorSpace(QColorSpace.NamedColorSpace.DisplayP3)); QSurfaceFormat.setDefaultFormat(f)
+class W(QWidget):
+    def paintEvent(self, _):
+        QPainter(self).fillRect(self.rect(), QColor(200, 90, 40))
+app = QApplication([])
+w = W(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
+w.setGeometry(200, 200, 200, 200); w.show()
+def look():
+    subprocess.run(['screencapture', '-x', '-R', '250,250,100,100', sys.argv[2]])
+    q = QImage(sys.argv[2])
+    print(q.colorSpace().description() or 'no profile', '|', *q.convertedToColorSpace(QColorSpace(QColorSpace.NamedColorSpace.SRgb)).pixelColor(50, 50).getRgb()[:3])
+    app.quit()
+QTimer.singleShot(2500, look); app.exec()
+'''
+
+
+def colours(tmp):
+    got = {}
+    for name in ('srgb', 'p3'):
+        r = subprocess.run([PY, '-s', '-c', WINDOW, name, str(tmp / f'{name}.png')], env=ENV, capture_output=True, text=True)
+        profile, _, rgb = r.stdout.rpartition('|')
+        got[name] = np.array([int(x) for x in rgb.split()] or [0, 0, 0])
+        print('    ', name, profile, got[name], r.stderr[-600:])
+    ok('a colour on the screen is the colour of the picture', np.abs(got['srgb'] - (200, 90, 40)).max() <= 4, str(got['srgb']))
+    ok('and it is the system that translates it', np.abs(got['p3'] - got['srgb']).max() >= 6, str(got['p3']))
+
+
 def pids():
     return subprocess.run(['pgrep', '-x', 'AstroStudio'], capture_output=True, text=True).stdout.split()
 
@@ -56,11 +104,19 @@ def main():
     for args in (['new', proj, '--linear', tmp / 'sky.tif'], ['run', proj]):
         r = subprocess.run([PY, '-s', '-m', 'astrostudio', *args], env=ENV, cwd=tmp, capture_output=True, text=True)
     ok('a project runs to the end', r.returncode == 0 and any((proj / 'output').glob('*.tif')), r.stdout[-1500:] + r.stderr[-1500:] if r.returncode else '')
+    measure(proj)
+    made = cv2.imdecode(np.fromfile(next((proj / 'output').glob('*.jpg')), np.uint8), 1)
+    cv2.imwrite(str(OUT / 'result.jpg'), made)
+    ok('the picture has light in it', 5 < np.median(made) < 120 and np.percentile(made, 99) > 100, str(np.percentile(made, [1, 50, 99])))
+    colours(tmp)
     for lang in ('vi', 'en'):
         subprocess.run(['open', '-n', '--env', f'ASTRO_LANG={lang}', str(APP), '--args', str(proj)], check=True)
         time.sleep(25)
         ok(f'open, under its own name ({lang})', len(pids()) == 1, str(pids()))
         subprocess.run(['screencapture', '-x', str(OUT / f'window-{lang}.png')])
+        shot = cv2.imread(str(OUT / f'window-{lang}.png'))
+        h, w = shot.shape[:2]
+        ok(f'the picture is in the window ({lang})', shot[int(h * .3):int(h * .6), int(w * .2):int(w * .5)].max() > 100)
         close()
     ok('nothing was written into the app', subprocess.run(['codesign', '--verify', '--strict', str(APP)], capture_output=True).returncode == 0)
 

@@ -1,6 +1,62 @@
 # Bàn giao
 
-Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-26, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+
+## Vệt sao kiểu mới, bỏ đèn rọi, sửa xuất timelapse (Claude, 2026-12-26, nhánh `feat/vet-sao-x9`, worktree `vet-sao-x9`, tách từ 861dd74)
+
+Chủ dự án: "Sửa code trên nhánh mới từ main, chạy gate, chưa merge", rồi "Gộp vào main … xuất app release 0.4.0". Bộ thử: RAW OPPO Find X9 Ultra (đồi chè, cây khô, tripod).
+
+- `flashes.py` (mới): tìm đèn rọi theo khối, dùng ở vệt sao (`plain`), đất Ngân Hà (`lamps_out`), timelapse (`drop_lamps`, mặc định tắt). `plain`, `lamps_out`, `see_through: 2` chỉ đặt cho dự án mới; dự án cũ giữ nguyên.
+- `trails.branches`, `close`: nối vệt mà không nối ngang cành cây. `skymask.find(through=True)`: tán cây khô là trời, thanh chắn đi vào từ mép ảnh vẫn là đất.
+- `seethrough._strays`, `_patch`, `_ease`: gỡ mẩu mây của lớp ghép cũ, dẫn mép êm. Dán thẳng trời dựng lại sẽ để vết lõm vì quầng đèn thành phố lệch vài phần trăm.
+- Xuất timelapse: `timelapse.gather` (lần lượt) và `tone` (từng khung riêng) thay cho một hàm liền; `_ahead` làm vài khung cùng lúc. So với code trước: từng khung giống từng bit. File dở nằm trong `cache`, `rate.json` giữ số bit mỗi điểm ảnh cho lần ước tính sau.
+- **Mây trôi không phải đèn rọi** (`flashes._still`, `OFTEN`): bộ D4 trên biển mây từng bị báo 53/53 tấm có đèn và mây bị khoét ô vuông tối. Chỗ lúc nào cũng đổi thì để nguyên; 10 tấm bị rọi của X9 vẫn bắt y như trước.
+- **Đèn rọi vào sương trước máy** (`flashes.veil`): phủ một lớp sáng mịn lên cả trời. Trừ lớp đó ra và giữ sao của tấm ấy; bỏ cả tấm thì vệt đứt khúc, chừa lỗ thì lòi mảng cam. Đất vẫn tính theo khung gốc (`shot`, `lamp` trong `Stacker.add`).
+- VERIFIED: `run_parallel.py` đạt mọi phần, trừ `rules` và `speed_synthetic` bị cắt giữa chừng (chủ dự án: "Gate ít thôi"; hai phần này đạt ở lượt trước đó). M31 và Orion lệch 0. Sau khi sửa phần mây chỉ chạy lại `star_trails`, `camera_synthetic` và các mục đèn của timelapse. `gui_timelapse` vi/en, `gui_trails project`, `i18n_check` đạt. Vệt sao 167 tấm chạy từ RAW, dựng bằng thông số của chủ dự án thì gần trùng bản họ tự chỉnh; màu vệt tím hơn khoảng 5 % vì lấy theo số đo cảm biến. Tách cây chạy lại: hết vết ở mép trái. Đất 60 tấm có đèn rọi: sáng bằng bản đã bỏ tay các tấm hỏng. Timelapse: 65 khung được sửa đèn, xem ba khung nặng nhất đều sạch.
+- PENDING: chưa xuất trọn một video có bật "Bỏ đèn rọi vào đất". Chủ dự án chưa xem trong app.
+- `camera.embedded_jpeg` lấy nhầm bản đồ độ sáng (gain map) trong DNG của X9 thay vì ảnh xem trước: chưa sửa.
+
+## AI chọn vùng dùng chung; đường chân trời timelapse (Claude, 2026-12-25, nhánh `fix/chan-troi-timelapse`, worktree `chan-troi-tl`, đã gộp vào `main` trên máy, chưa đẩy GitHub)
+
+- Người dùng báo timelapse (Fuji X-T5, có thanh gỗ chìa từ góc trên) vẽ sai đường chân trời. Nguyên nhân: `milkyway.skyline` chỉ cho mỗi cột một điểm ranh; vệt sao dùng chung `stages_trails._skyline` nên cùng lỗi.
+- Chủ dự án chọn "Làm cả 3", cả ba đã viết: `skymask.py` nối vào `star_trails`, `timelapse_prep` (tham số `by_stars`, chỉ dự án mới); nút "Sửa vùng đất…"; "Khoanh cả vật" ở mọi cọ; lớp "Vật" cho deep-sky (`areas.py`). Lý do và số đo: [nghien-cuu/ai-chon-vung.md](nghien-cuu/ai-chon-vung.md).
+- **PENDING**: bộ ảnh X-T5 là của người dùng, không có trên máy này. Mới thử bằng cảnh giả và vật che dán lên khung D4 thật. Cần nhờ người đó chạy lại bằng dự án mới (dự án cũ thì dùng "Sửa vùng đất…").
+- Tên theo danh mục chỉ là gợi ý: M42, NGC 2024 khoanh đúng; cụm sao thưa (NGC 1981) và tinh vân rất mờ (IC 424, IC 434) khoanh lệch, người dùng phải sửa bằng cọ.
+- Hạn chế đã biết: thanh, cành bị đèn rọi sáng ngang trời thì vẫn sót một phần (đo 16-19 %), phải sửa bằng cọ.
+- Việc thêm sau "Làm cả 3": **mask Ngân Hà cho cả timelapse** ("mask ngân hà ấy"). `skyband.py` mới; `skytrack.core_path(turns=True)` trả hướng máy của mọi khung; ba thanh `mw`, `mw_detail`, `mw_sat` và Xem › Ngân Hà ở trang Hoàn thiện, đặt mốc được. Đã thử trên hai đêm D4 thật (bản sao), xuất video 720p cả 221 khung đêm 2-3. Lần đầu tìm dải mất 25–45 giây, sau đó đọc lại. Chưa thử bộ có bình minh và Trăng, chưa thử ống tele.
+- VERIFIED trên mã cuối (2026-12-25): `run_parallel.py` 646 PASS, M31 và Orion lệch 0; `gui_timelapse` vi/en, `gui_areas`, `gui_land`, `gui_trails project`, `gui_dot3`, `gui_regions` (dự án to, cần khoảng 15 phút), `i18n_check` đạt. Khung xuất 2470 px từ RAW lệch xem trước trung bình 0,3/255.
+- `gate/skyband_synthetic.py` (trong bộ gate) và mục "Milky Way" của `gate/gui_timelapse.py`.
+- Bài kiểm mới: `gate/skymask_synthetic.py`, `gate/areas_synthetic.py` (trong bộ gate), `gate/gui_areas.py` (chạy riêng; `PART=deep` hoặc `land` để chạy song song). `gate/fake_points.py` là model AI giả cho các bài bấm giao diện.
+- `gate/gui_auto.py` báo hỏng mục "opening the project moves nothing" với dự án Orion_A7; mã trước khi sửa cũng hỏng y vậy, chưa tìm nguyên nhân.
+
+## Tách cây khỏi trời (Claude, 2026-12-25, nhánh `feat/timelapse-bam-loi`, worktree `stack-tif`)
+
+Chủ dự án: "Đưa vào app / Làm cho cả tripod và tracker, app tự nhận kiểu chụp, dự án cũ giữ nguyên ảnh". Đã gộp vào `main` trên máy (2026-12-25), chưa đẩy GitHub, chưa phát hành, nằm chung nhánh với phần timelapse bên dưới.
+
+- `seethrough.py` (mới) chạy trong `mw_split` khi có `see_through` (chỉ dự án tạo mới). `stack_camera` ghi `frames.json` và các phép căn; `mwlayers.py` chia ánh sáng ở mép theo lượng sáng. Cách làm, số đo, chỗ khác lúc nghiên cứu: [nghien-cuu/tach-cay.md](nghien-cuu/tach-cay.md).
+- Thiếu ảnh gốc, giờ chụp hay định vị sao thì về cách ghép cũ và ghi lý do vào nhật ký.
+- VERIFIED: `run_parallel.py` 581 PASS, M31 và Orion lệch 0. `seethrough_synthetic.py` (mới) có đáp án cho cả hai kiểu chụp và mục kiểm viền sáng. `gui_land.py vi`, `gui_regions.py` (dự án D4 mới), `i18n_check.py` đạt.
+  Bước hoàn thiện của ba dự án cũ (Ngan_Ha_D600_thu, Ngan_Ha_D4_v2, d600alc) giống từng bit giữa mã đã commit và mã này. Dự án D4, d600alc, D600 chạy trọn: nhận đúng tripod, tracker, tracker. Mở d600alc trong cửa sổ app thật: xem trước lệch file xuất dưới 1,2 mức (qua cùng hồ sơ màu màn hình).
+- PENDING: chủ dự án chưa xem trong app. Chưa có bộ tripod thật nào có cây (mới thử cây thật cắm vào 15 tấm D4), tán lá dày, gió mạnh.
+- Còn sót: gợn nhẹ trong mây sáng sát thân cây; vài sao sát mép đồi hơi méo; cột tối mảnh ở mép trái ảnh d600alc có sẵn trong bản ghép. Bước tách lâu hơn khoảng 1 đến 5 phút.
+- **Gộp với `fix/loi-0.3.9`** (đã có trên `main` ở GitHub, 20ee449): Gỡ nền và tách cây cùng sửa `mwlayers.py`. Gỡ nền nay đo trời như trời sau cây (`bare`), không thì viền sáng quay lại khi bật kèm Bớt sương (cảnh vẽ: 1,077, nay 0,998; `seethrough_synthetic.py` có mục kiểm).
+  VERIFIED trên bản gộp: `run_parallel.py` 604 PASS, M31 và Orion lệch 0; ba dự án cũ giống từng bit so với 20ee449; d600alc tạo lại từ RAW giống từng bit trước khi gộp; bật Gỡ nền trên d600alc cỡ đầy đủ không có viền; `gui_land`, `gui_dot4_import`, `gui_regions`, `gui_auto`, `gui_next`, `gui_timelapse`, `gui_progress`, `gui_screen`, `i18n_check` đạt.
+- Phiên làm bản Mac (`feat/mac`) đang chờ phần này: lấy từ `main` trên máy (chưa đẩy). Thử gộp sẽ vướng ở `mwlayers.py`, `stages_camera.py`, AGENTS, CHANGELOG, HANDOFF; hai tệp mã đã gỡ sẵn ở bản gộp này.
+
+## Timelapse bám lõi Ngân Hà và nối nhiều đêm (Claude, 2026-12-25, nhánh `feat/timelapse-bam-loi`, worktree `stack-tif`, tách từ e1b4968)
+
+Chủ dự án: "đưa bám lõi Ngân Hà và nối nhiều đêm vào app đi". Đã gộp vào `main` trên máy (2026-12-25), chưa đẩy GitHub, chưa phát hành.
+
+- `skytrack.py` (mới) tìm lõi trong từng khung; `timelapse.track_boxes`, `meet` tính khung hình; `stages_timelapse.py` xuất nhiều đêm (`nights`, `join`); khung `tall` 9:16 trong `video.py`. Trang Hoàn thiện nhóm Động và trang Xuất có phần điều khiển.
+  Tham số mới mặc định là không đổi gì, không tăng `version`. Lý do và bẫy: [memory/timelapse.md](../memory/timelapse.md).
+- VERIFIED: tắt phần mới thì từng khung video giống hệt bản cũ (RAW và JPG, 720p, 1080p, cỡ gốc, có zoom, cắt, sao chổi). `timelapse_nights.py` (mới), `gui_timelapse.py` vi và en, `i18n_check.py` đạt. Bộ kiểm đủ: `run_parallel.py` 554 PASS, M31 và Orion lệch 0.
+  Chạy trong app thật với hai đêm D4 (325 và 221 tấm): tìm lõi khoảng 3 giây, lõi đứng yên một chỗ, xuất 720p dọc 522 khung mất 270 giây, chuyển cảnh lõi hai đêm trùng nhau.
+- **Bỏ khung sương trùm** (chủ dự án: "Đưa lọc sương mù thành 1 tuỳ chọn - vì nhiều khi biển mây ra - vào lại rất đẹp"): `drop_fog`, ô ở trang Hoàn thiện nhóm Nhấp, mặc định tắt. `timelapse.fogged` nhận khung, `kept` và `along` dùng chung cho xem trước, hoàn thiện, xuất.
+  Bộ D4 nhận 7/325 và 4/221 khung, đúng những khung sương che kín trời. Phim nối xuất từ app (511 khung): bước nhảy sáng của trời từ 47,7 còn 7,9 mức, mây ra vào còn nguyên. Tắt ô thì video giống hệt bản cũ.
+- **Màu xem trước lệch file xuất** (chủ dự án báo, dự án d600alc): file đúng, app hiện sai vì không theo hồ sơ màu màn hình (LEN8C94). `gui/screen.py` đổi màu lúc vẽ trong `ImageViewer`; HDR hay quản lý màu tự động của Windows đang bật thì không đổi, vì Windows tự làm.
+  VERIFIED: đo trên ảnh chụp của chủ dự án, Photos = file qua hồ sơ (lệch 0,44/255), app cũ = số thô; app mới lệch cách Photos vẽ 0,65 (trước 3,23). `gui_screen.py` (mới) đạt. ASSUMPTION: nhánh HDR và nhiều màn hình chưa có máy để thử.
+- PENDING: chủ dự án chưa xem trong app. App chưa tự bỏ ảnh chụp thử đầu đêm (góc máy, thông số khác).
+- Hai video D4 gửi chủ dự án (4K ngang, 1440×2560 dọc) dựng bằng script riêng, ngoài app: `C:\Users\admin\Pictures\AstroStudio\timelapse-D4-video`.
 
 ## Bản Mac (Claude, 2026-12-25, nhánh `feat/mac`, worktree `mac`, tách từ origin/main 20ee449)
 
@@ -223,7 +279,7 @@ Nằm trong bộ cài 0.3.8, xem mục trên cùng. Tách từ `feat/ban-0.3.7`,
 - Sửa: `preview.Live` (bản nháp lúc kéo), `strips.py` (chia nhân cho `mwlayers.srgb`, `nightscape.grade`), `PreviewThread` nhận `live`, nhả tay thì xin bản nét ngay.
   `mwlayers._maps` và `develop` cố ý không đụng: `fix/mau-stack` đang sửa dở hai hàm đó. `_smaller` đã thu nhỏ được cả bộ map nằm trong tuple (`model` của nhánh ấy).
 - Đo bằng `gate/gui_drag.py` (cửa sổ thật, pano 20 mm): từ 1,3–2,3 lên khoảng 12–19 hình/giây, chờ lâu nhất từ 1.249 ms xuống dưới 320 ms. Timelapse 9–15 hình/giây (đo trước khi sửa mục Deep-sky).
-- Còn chậm, chủ dự án chấp nhận: Deep-sky thanh Độ sáng tinh vân và Ha 2–4 hình/giây; thả ra rồi nắm ngay thanh khác thì khựng 1–2 giây. Vệt sao thanh Xoáy khoảng 1 hình/giây.
+- Còn chậm, chủ dự án chấp nhận: Deep-sky thanh Độ sáng tinh vân và Ha 2–4 hình/giây; thả ra rồi nắm ngay thanh khác thì khựng 1–2 giây.
 - Một lần kéo Độ nổi chi tiết ở pano không ra hình nào suốt 3 giây; kéo lại 45 lần không gặp nữa, CHƯA rõ nguyên nhân. `gui_drag.py --debug` in ra chỗ các luồng đang đứng nếu gặp lại.
 - VERIFIED: `run_parallel.py` 350/350, M31 và Orion lệch 0; `gui_timelapse vi`, `gui_round3`, `gui_layers` (Deep-sky), `gui_regions` (pano 20 mm), `i18n_check` đạt; đã xem ảnh chụp trang Hoàn thiện (nền tối, app không có nền sáng). `srgb`, `grade` giống từng bit bản cũ.
 - Trang Kiểm tra khung kéo trong cửa sổ thật: 2,3–5,7 hình/giây, chờ lâu nhất 662 ms, đo lúc máy đang chạy việc khác hết nhân. Trước đây không hình nào. Dưới ngưỡng 8 hình/giây của `gui_drag.py` nên bài đó báo FAIL.

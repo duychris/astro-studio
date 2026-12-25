@@ -163,7 +163,7 @@ class Paths:
         lum = trails._lum(c.trail) + 1e-7
         c.when = _small(c.when * lum, size) / _small(lum, size)
         c.mean, c.trail, c.light, c.sky = (_small(a, size) for a in (c.mean, c.trail, c.light, c.sky))
-        c._swirled = (0.0, None)
+        c._way = c._tint = None
         self.cut = lambda a: _cut(a, prev, cut)
         S = self.cut(c.sky)
         self.sky, self.obj, self.land = S > .99, S > .99, S < .01

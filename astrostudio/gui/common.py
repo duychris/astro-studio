@@ -197,8 +197,9 @@ class PreviewThread(QThread):
     failed = pyqtSignal(str)
     tuned = pyqtSignal(object, object, str)      # what was asked, {slider: value} or None, why not
 
-    def __init__(self, paths, crops=(), stage='finish', stamp=None):
+    def __init__(self, paths, crops=(), stage='finish', stamp=None, root=None):
         super().__init__()
+        self.root, self.drawn = root, {}         # project folder; values of the last fine picture
         self.paths = tuple(paths)                # what they are depends on the stage: see _enter_finish and LAND
         self.stamp = _file_stamps(self.paths) if stamp is None else stamp
         self.stage = stage
@@ -245,7 +246,10 @@ class PreviewThread(QThread):
         try:
             kind = {'pano_finish': PanoPreview, 'mw_finish': MilkyWayPreview, 'mw_layers': LayersPreview,
                     'trails_finish': TrailsPreview, 'timelapse_finish': TimelapsePreview}.get(self.stage, FinishPreview)
-            self.prev = kind(*self.paths, crops=self.crops)
+            prev = kind(*self.paths, crops=self.crops)
+            if self.stage == 'finish':
+                prev.root = self.root
+            self.prev = prev
             before = self.prev.linear_view()
             self.loaded.emit(before)
         except Exception as e:  # noqa: BLE001
@@ -270,6 +274,7 @@ class PreviewThread(QThread):
             try:
                 if live or self.prev.slow(p, view):
                     final, fine = self.prev.draft(p, view)
+                    self.drawn = p if fine else self.drawn
                     self.ready.emit(final, view, self.prev.last_ms)
                     if fine:
                         continue
@@ -277,6 +282,7 @@ class PreviewThread(QThread):
                         self._want = True
                         continue
                 final = self.prev.fine(p, view)
+                self.drawn = p
                 self.ready.emit(final, view, self.prev.last_ms)
             except Exception as e:  # noqa: BLE001
                 self.failed.emit(engine_text(f'{type(e).__name__}: {e}'))

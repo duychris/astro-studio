@@ -29,6 +29,8 @@ os.environ['ASTRO_LANG'] = lang
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 os.environ.setdefault('QT_QPA_FONTDIR', 'C:/Windows/Fonts')
 
+import numpy as np  # noqa: E402
+from PyQt6.QtGui import QFont, QFontMetrics  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QFileDialog, QPushButton  # noqa: E402
 from astrostudio import presets  # noqa: E402
 from astrostudio.gui import app as A, theme  # noqa: E402
@@ -228,16 +230,210 @@ with tempfile.TemporaryDirectory(prefix='gui_tl_', ignore_cleanup_errors=True) a
     pump(sec=0.2)
     check('undo takes the recipe back', w._finish_params() == before)
 
+    # the picture follows the core: no stars and no capture times in these pictures, so it says why; then a known path
+    w.tl_slider.setValue(5)
+    q.track.click()
+    drawn(w)
+    check('following the core that cannot be found says why', w.ui_vals['track_core'] == 1 and q.track_note.isVisible()
+          and len(q.track_note.text()) > 20, q.track_note.text())
+    check('its zoom is on, the pan sliders are off', q.rows['track_zoom'].isEnabled() and not q.rows['kb_pan_x'].isEnabled())
+    w.resize(1100, 680)
+    pump(sec=0.2)
+    check('motion group: nothing cut off', not cut_buttons(w), str(cut_buttons(w)))
+    snap(w, '05_track_1100')
+    w.resize(1440, 900)
+    core = w.preview.prev.core()
+    w.preview.prev._core = {'ok': True, 'why': '', 'x': [0.3 + 0.04 * i for i in range(10)], 'y': [0.4] * 10, 'f': 0.6, 'cuts': []}
+    q.aspect.setCurrentIndex(q.aspect.findData('tall'))
+    w._set_vid_aspect('tall')
+    drawn(w)
+    a = w._last_final
+    check('upright: the preview shows what the video shows', abs(a.shape[1] / a.shape[0] - 9 / 16) < 0.01 and not q.track_note.isVisible()
+          and not w.b_crop.isEnabled(), str(a.shape))
+    x5 = w.preview.prev.window[0]
+    w.tl_slider.setValue(8)
+    drawn(w)
+    check('it moves along with the core', w.preview.prev.window[0] > x5 + 0.05, f'{x5:.3f} {w.preview.prev.window[0]:.3f}')
+    snap(w, '05_track_1440')
+    w.undo()
+    drawn(w)
+    check('undo takes the shape of the video back', w.vid_aspect == 'fill' and q.aspect.currentData() == 'fill' and w.ui_vals['track_core'] == 1)
+    w.redo()
+    drawn(w)
+    w.preview.prev._core = core
+    w.undo()
+    w.undo()
+    drawn(w)
+    check('undo switches following off', not w.ui_vals['track_core'] and not q.track.isChecked() and q.rows['kb_pan_x'].isEnabled())
+
+    # frames lost in fog: said, left out only when ticked, skipped while playing, undone in one step
+    prev = w.preview.prev
+    real, prev._fog = prev._fog, [4, 5]
+    q.group.button(1).click()
+    w._refresh_tl_ui()
+    check('fog: the note says which frames, nothing is left out yet', q.fog.isVisible() and not q.fog.isChecked() and '5–6' in q.fog_note.text()
+          and q.fog_note.isVisible(), q.fog_note.text())
+    q.fog.click()
+    w.tl_slider.setValue(4)
+    drawn(w)
+    said = w.tl_info.text()
+    w.tl_slider.setValue(3)
+    w._tl_step_play()
+    check('fog: ticked, the frame is marked and playing goes past it', w.ui_vals['drop_fog'] == 1 and w.tl_slider.value() == 6
+          and w.tl_info.text() != said and said.count('·') == 1, said)
+    w.resize(1100, 680)
+    pump(sec=0.2)
+    check('fog: nothing cut off', not cut_buttons(w), str(cut_buttons(w)))
+    snap(w, '07_fog_1100')
+    w.resize(1440, 900)
+    drawn(w)
+    snap(w, '07_fog_1440')
+    w.undo()
+    drawn(w)
+    check('fog: undo keeps every frame', not w.ui_vals['drop_fog'] and not q.fog.isChecked())
+    prev._fog = real
+
+    # a lamp on the land: ticked, the note says how many frames were mended; undone in one step
+    from types import SimpleNamespace
+    q.lamps.click()
+    pump(lambda: prev.lamps(False) is not None, sec=20)
+    drawn(w)
+    w._refresh_tl_ui()
+    check('lamps: ticked, none in these pictures, and it says so', w.ui_vals['drop_lamps'] == 1 and q.lamps_note.isVisible() and q.lamps_note.text() == A.tr('Bộ ảnh này không có khung nào bị đèn rọi vào đất.'), q.lamps_note.text())
+    was, prev._lamps = prev._lamps, SimpleNamespace(lender={4: 3, 5: 6}, hide=lambda *_: None, mend=lambda i, a, b, sky: a)
+    w._refresh_tl_ui()
+    check('lamps: the note counts the mended frames', '2' in q.lamps_note.text() and not cut_buttons(w), q.lamps_note.text())
+    snap(w, '07_lamps_1440')
+    prev._lamps = was
+    w.undo()
+    drawn(w)
+    check('lamps: undo switches it off', not w.ui_vals['drop_lamps'] and not q.lamps.isChecked())
+
+    # the Milky Way on its own: no stars in these pictures, so it says why; then a band that is known
+    q.group.button(5).click()
+    drawn(w)
+    plain = w._last_final.copy()
+    q.rows['mw'].set_value(0.6, emit=True)
+    pump(lambda: prev.band(False) is not None, sec=20)
+    drawn(w)
+    check('Milky Way that cannot be found says why, and the picture stays', q.band_note.isVisible() and len(q.band_note.text()) > 20
+          and (w._last_final == plain).all() and not q.rows['mw_sat'].isEnabled() and q.rows['mw'].isEnabled(), q.band_note.text())
+    w.resize(1100, 680)
+    pump(sec=0.2)
+    check('Milky Way group: nothing cut off', not cut_buttons(w), str(cut_buttons(w)))
+    names = [b.text() for b in q.group.buttons()]
+    for b in q.group.buttons():
+        b.setText(b.text().removesuffix(' •') + ' •')
+    f = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))                  # as the chosen one is written, inside its border
+    tight = [(b.text(), f.horizontalAdvance(b.text()), b.width()) for g in (q.group, q.view) for b in g.buttons() if f.horizontalAdvance(b.text()) > b.width() - 4]
+    check('Milky Way group: all six names fit with their dots', not tight, str(tight))
+    for b, t in zip(q.group.buttons(), names):
+        b.setText(t)
+    snap(w, '08_band_1100')
+    w.resize(1440, 900)
+    found = prev._band
+
+    class Known:
+        """a band that lies further right in every frame"""
+        ok, why = True, ''
+
+        def mask(self, i, sky):
+            x = np.arange(sky.shape[1], dtype=np.float32) / sky.shape[1]
+            return np.exp(-((x - .2 - .06 * i) / .1) ** 2)[None] * sky
+
+        def add(self, x, i, sky, p, gain=1.0):
+            return x + .2 * float(p.get('mw') or 0) * self.mask(i, sky)[..., None]
+    prev._band = Known()
+    w._request_preview()
+    drawn(w)
+    at = lambda: float((np.abs(w._last_final - base).mean((0, 2)) * np.arange(w._last_final.shape[1])).sum() / np.abs(w._last_final - base).mean((0, 2)).sum() / w._last_final.shape[1])  # noqa: E731
+    went = []
+    for i in (2, 7):
+        w.tl_slider.setValue(i)
+        q.rows['mw'].set_value(0.0, emit=True)
+        drawn(w)
+        base = w._last_final.copy()
+        q.rows['mw'].set_value(0.6, emit=True)
+        drawn(w)
+        went.append(at())
+    check('Milky Way: the slider works where the band is in that frame', went[1] > went[0] + .15 and not q.band_note.isVisible()
+          and q.rows['mw_sat'].isEnabled() and '•' in q.group.button(5).text(), str(went))
+    q.view.button(2).click()
+    drawn(w)
+    seen = w._last_final.mean((0, 2))
+    check('Milky Way: its reach can be looked at', seen.argmax() / len(seen) > .4 and w.v_caption.text().startswith(q.view.button(2).text()), w.v_caption.text())
+    snap(w, '08_band_1440')
+    q.view.button(0).click()
+    while w.ui_vals.get('mw') and w._undo:
+        w.undo()
+        pump(sec=0.1)
+    prev._band = found
+    q.group.button(0).click()
+
+    # a second night, finished in its own project
+    p2 = Project.create(tmp / 'TL_GUI_2', 'TL_GUI_2', presets.template('timelapse', lights=[str(f) for f in files[:8]]))
+    ok = p2.run(until='timelapse_finish')
+    p3 = Project.create(tmp / 'TL_GUI_3', 'TL_GUI_3', presets.template('timelapse', lights=[str(f) for f in files[:8]]))
+    for x in (p2, p3):
+        if x._logf:
+            x._logf.close()
+            x._logf = None
+
     # commit finish and open Export page
     w._commit_finish()
     w.rail.select(6)
     pump(sec=0.4)
     check('export page shows video options', w.e_vid_box.isVisible() and not w.e_still_box.isVisible())
     check('export estimate populated', '×' in w.e_est.text(), w.e_est.text())
+    ranged, note = w.e_est.text(), Path(w.proj.root) / 'cache' / w.proj.stage_id(w.proj.index_of('timelapse_export')) / 'rate.json'
+    note.parent.mkdir(parents=True, exist_ok=True)
+    kept = note.read_bytes() if note.is_file() else None
+    note.write_text('{"quality": "high", "bppf": 0.9}', encoding='utf-8')
+    w._update_export_estimate()
+    measured = w.e_est.text()
+    note.unlink() if kept is None else note.write_bytes(kept)
+    w._update_export_estimate()
+    check('export estimate: a range at first, one number once an export was measured', (' đến ' in ranged or ' to ' in ranged) == (kept is None)
+          and ' đến ' not in measured and ' to ' not in measured, f'{ranged} | {measured}')
     snap(w, '04_export_1440')
     w.resize(1100, 680)
     pump(sec=0.2)
     snap(w, '04_export_1100')
+
+    # nights: added, put first, refused when not ready, kept in the project
+    saved = lambda: Project(proj_dir).data['pipeline'][2]['params']      # noqa: E731
+    w.resize(1440, 900)
+    alone = w.e_est.text()
+    check('one night: no list', not w.e_nights.isVisible() and w.b_night_add.isVisible())
+    w.add_night(str(p3.root))
+    check('a night that is not ready is refused with the reason', w.e_night_note.isVisible() and 'TL_GUI_3' in w.e_night_note.text()
+          and w._nights == [''] and 'nights' not in saved(), w.e_night_note.text())
+    w.add_night(str(p2.root))
+    pump(sec=0.2)
+    check('a night is added and kept', ok and [x['project'] for x in saved()['nights']] == ['', str(p2.root)] and w.e_nights.isVisible()
+          and w.e_nights.count() == 2 and w.e_est.text() != alone and '16' in w.e_est.text(), w.e_est.text())
+    w.b_night_up.click()
+    pump(sec=0.2)
+    check('and put first', [x['project'] for x in saved()['nights']] == [str(p2.root), ''] and w.e_nights.currentRow() == 0
+          and not w.b_night_up.isEnabled() and w.b_night_down.isEnabled())
+    w.add_night(str(proj_dir))
+    check('no night twice', len(w._nights) == 2 and w.e_night_note.isVisible())
+    w.e_vid_aspect.setCurrentIndex(w.e_vid_aspect.findData('tall'))
+    check('the shape chosen here is kept for the finish page', w.vid_aspect == 'tall' and saved()['aspect'] == 'tall' and '1080×1920' in w.e_est.text())
+    snap(w, '06_nights_1440')
+    w.resize(1100, 680)
+    pump(sec=0.2)
+    check('export page: nothing cut off', not cut_buttons(w), str(cut_buttons(w)))
+    snap(w, '06_nights_1100')
+    w.rail.select(5)
+    pump(sec=0.3)
+    w.rail.select(6)
+    pump(sec=0.3)
+    check('the list comes back', w._nights == [str(p2.root), ''] and w.e_vid_aspect.currentData() == 'tall')
+    check('deleting a joined project warns', w._uses(proj_dir, p2.root.resolve()) and not w._uses(proj_dir, p3.root.resolve()))
+    w.e_nights.setCurrentRow(0)
+    w.b_night_out.click()
+    check('a night taken out', w._nights == [''] and 'nights' not in saved() and not w.e_nights.isVisible())
 
     # a folder with a stacked FITS and pictures of it opens the stack, as before there was a timelapse
     import numpy as np

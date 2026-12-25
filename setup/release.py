@@ -66,10 +66,11 @@ def make_key(private=PRIVATE, module=REPO / 'astrostudio' / 'updates.py'):
     print(f'private key: {private}\n  copy it somewhere safe, and never into the repo\npublic key:  written to {module.name}; build again')
 
 
-def manifest(setup, version, notes, private, date=None):
+def manifest(setup, version, notes, private, date=None, mac=None):
+    """mac: the version whose .dmg is on the site; copies on a Mac are told of that one only"""
     sha = downloads.file_sha256(setup)
     payload = json.dumps({'version': version, 'date': date or time.strftime('%Y-%m-%d'), 'url': f'{HOST}/tai/{setup.name}',
-                          'size': setup.stat().st_size, 'sha256': sha, 'notes': notes}, ensure_ascii=False)
+                          'size': setup.stat().st_size, 'sha256': sha, 'notes': notes, **({'mac': mac} if mac else {})}, ensure_ascii=False)
     return json.dumps({'payload': payload, 'sig': sign(payload, private)}, ensure_ascii=False, indent=1) + '\n'
 
 

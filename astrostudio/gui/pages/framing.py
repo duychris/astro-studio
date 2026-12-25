@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, 
 
 from ... import nightscape, panoview, presets
 from ..common import BadFrames, label, load_qimage, page, seg
-from ..i18n import tr
+from ..i18n import native, tr
 from ..landbrush import LandBrush, first_look
 from ..widgets import SliderRow, to_qimage
 from .finish import PCT
@@ -136,7 +136,7 @@ class FramingPageMixin:
         h.setSpacing(6)
         self.w_level, self.w_mid, self.w_undo = (QPushButton(x) for x in (tr('Cân thẳng'), tr('Về giữa'), tr('Hoàn tác')))
         for b, tip, do in ((self.w_level, tr('Bỏ mọi mức nghiêng và cong đã chỉnh tay'), self._level),
-                           (self.w_mid, tr('Nhìn lại vào giữa phần đã chụp'), self._middle), (self.w_undo, 'Ctrl+Z', self.undo)):
+                           (self.w_mid, tr('Nhìn lại vào giữa phần đã chụp'), self._middle), (self.w_undo, native('Ctrl+Z'), self.undo)):
             b.setToolTip(tip)
             b.setStyleSheet('padding: 0 10px;')
             b.clicked.connect(do)
@@ -231,6 +231,7 @@ class FramingPageMixin:
             self._photo = None
             self.viewer.end_line()
             if self.viewer.ink is not None:
+                self.k_point.leave()
                 self.viewer.end_land()
             self._bar_shows()
             self._close_photos()

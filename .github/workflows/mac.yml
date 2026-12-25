@@ -91,7 +91,7 @@ jobs:
           PYTHONDONTWRITEBYTECODE: 1
           QT_QPA_FONTDIR: /System/Library/Fonts
           ASTRO_GATE_JOBS: 3
-        run: ASTRO_LIBRAW="$APP/Contents/Resources/app/astrostudio/libraw" "$APP/Contents/Resources/python/bin/python3.12" -s gate/run_parallel.py
+        run: PATH="$APP/Contents/Resources/ffmpeg:$PATH" ASTRO_LIBRAW="$APP/Contents/Resources/app/astrostudio/libraw" "$APP/Contents/Resources/python/bin/python3.12" -s gate/run_parallel.py
       - uses: actions/upload-artifact@v7
         if: always() && matrix.part == 'window'
         with:

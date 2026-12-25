@@ -98,7 +98,7 @@ class RetouchMixin:
 
     def start_dust(self):
         if (self.rail.current != 5 or getattr(self, '_last_final', None) is None
-                or self.viewer.dust is not None or self.viewer.crop is not None or not self._mine()):
+                or self.viewer.dust is not None or self.viewer.crop is not None or self._area or not self._mine()):
             return
         self.end_pick()
         self.viewer.begin_dust(self.dust_spots, self.d_radius.value() / 1000.0)
@@ -259,7 +259,7 @@ class RetouchMixin:
         self._before_edit('recipe')
         self._settle.stop()
         if stage in LAND:
-            new_vals = {**LAND[stage][1], **{k: self.ui_vals[k] for k in ('style', 'trail_mode') if k in self.ui_vals}}
+            new_vals = {**LAND[stage][1], **{k: self.ui_vals[k] for k in ('style', 'trail_mode', 'track_core', 'drop_fog', 'drop_lamps', 'land') if k in self.ui_vals}}
             for k, v in values.items():
                 if k in bounds and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
                     lo, hi = bounds[k]
@@ -276,7 +276,7 @@ class RetouchMixin:
             base = self._default_ui(self._preset)
             base['_rest'] = dict(self.ui_vals.get('_rest') or {})
             base['ha_local'] = self.ui_vals.get('ha_local', False)
-            base['look'] = self.ui_vals.get('look', '')
+            base['look'], base['areas'] = self.ui_vals.get('look', ''), self._areas()
             base['hsl'], base['curve'] = {}, curves.clean(values.get('curve'))
             valid_bands = {b[0] for b in HueBands.BANDS}
             if base['look'] == 'clean':         # sliders this look has no row for: nobody could see or undo them

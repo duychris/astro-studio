@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QSlider, QTableWid
 from ... import panophotos, panoview
 from ..common import engine_text, label, seg
 from ..i18n import native, tr
+from ..pointing import Pointer
 from ..theme import C
 from ..widgets import ElidedLabel, to_qimage
 
@@ -130,6 +131,19 @@ class PhotoPageMixin:
         button(q, '×', tr('Đóng'), lambda: self._close_card(), tr('Đóng')).setFixedWidth(32)
 
         self.k_paint, q = row()
+        q.setDirection(QHBoxLayout.Direction.TopToBottom)        # two rows: the brush, and the AI model that outlines whole things
+        q.setSpacing(6)
+        rows = QHBoxLayout(), QHBoxLayout()
+        for x in rows:
+            x.setSpacing(8)
+            q.addLayout(x)
+        self.k_point = Pointer(self.viewer, self.models, lambda: self.viewer.after)
+        for b in self.k_point.buttons:
+            rows[1].addWidget(b)
+        self.k_said = ElidedLabel('', 'caption')
+        self.k_point.said.connect(self.k_said.setText)
+        rows[1].addWidget(self.k_said, 1)
+        q = rows[0]
         box, self.k_mode = seg([tr('Bỏ'), tr('Giữ'), tr('Tẩy')])
         for b, tip in zip(self.k_mode.buttons(), (tr('Tô đỏ: chỗ này lấy từ tấm khác. Dùng cho máy bay, đèn xe, người đi qua'),
                                                   tr('Tô xanh: chỗ này chỉ lấy từ tấm này'), tr('Xoá nét đã tô'))):
@@ -392,6 +406,8 @@ class PhotoPageMixin:
         self.viewer.spot = self._spun(*at, self._turned_by) if at else None
         self.viewer.begin_land(self._stored_marks(name), DROP)
         self.viewer.set_brush(self.k_size.value())
+        self.k_said.setText('')
+        self.k_point.enter()
         self.k_mode.button(0).setChecked(True)
         self._ink()
         self._bar_shows(self.k_paint)
@@ -442,6 +458,7 @@ class PhotoPageMixin:
             return
         m = self._painted_marks() if keep else None
         self._photo = None
+        self.k_point.leave()
         self.viewer.end_land()
         self.viewer.erase = False
         if keep:

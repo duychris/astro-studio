@@ -17,7 +17,7 @@ import numpy as np
 import cv2
 from astropy.io import fits
 
-from . import finishing, post, tools
+from . import areas, finishing, post, tools
 from .imageio import imwrite, load_fits_rgb, read_tif16, to_u16, write_tif16, write_jpg
 
 REGISTRY = {}
@@ -1083,6 +1083,8 @@ def st_finish(ctx, p, art):
     sl = load_fits_rgb(_need(art, 'starless', 'finish'))
     params = dict(FINISH.get(p.get('preset', ''), {}))
     params.update({k: v for k, v in p.items() if k != 'preset'})
+    if params.get('areas'):
+        params['areas'] = areas.load(ctx.root, params['areas'], ctx.log)
     final, neb = finishing.finish(full, sl, params, log=ctx.log)
     out = ctx.work / 'finish.tif'
     write_tif16(out, final)

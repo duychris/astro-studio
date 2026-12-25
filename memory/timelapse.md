@@ -6,7 +6,7 @@ metadata:
   type: project
   status: active
   agent: Gemini
-  last_verified: 2026-12-23
+  last_verified: 2026-12-25
 ---
 
 Timelapse (2026-12-23, nhánh `feat/timelapse`) dùng kiến trúc 3 bước `timelapse_prep` → `timelapse_finish` → `timelapse_export`:
@@ -22,4 +22,24 @@ Timelapse (2026-12-23, nhánh `feat/timelapse`) dùng kiến trúc 3 bước `ti
 - Vệt sao trong video: đừng lấy max từng kênh màu, nhiễu đỏ và lam cộng dồn làm trời ngả tím. Lấy nguyên màu của ngôi sao sáng hơn, bỏ hạt nhiễu (`TrailState._stars`).
 - Kiểm xem trước trong gate: chờ đúng ảnh của lần yêu cầu cuối (`drawn()` trong `gate/gui_timelapse.py`), đừng chờ theo giây vì máy bận là hỏng.
 
-Xem thêm [[vet-sao]], [[nhap-hai-che-do]], [[mau-that-cua-may-anh]], [[ngung-dai-la-set-khac]].
+Bám lõi và nối đêm (2026-12-25, chủ dự án: "đưa bám lõi Ngân Hà và nối nhiều đêm vào app đi"):
+- `skytrack.py` định vị 9 khung trên proxy (che đất), giữa hai khung thì quay lõi theo trái đất; lưu `core_path.json` cạnh `timelapse.json`. Chân máy bị đụng thì chia đôi tìm đúng khung đó (`cuts`).
+- Cần tiêu cự đúng khoảng 3 %, không quét mò được: thiếu thì báo, đừng thử hết các tiêu cự. Khung không định vị được tốn 7–11 giây nên `solve_frame` có trần số lần thử (`most`), 3000 là quá thấp, đang để 8000.
+- Nối đêm: `meet()` cho lõi hai đêm đứng cùng một chỗ lúc chuyển cảnh, không thì thấy hai dải Ngân Hà. Ống rộng hơn được phóng lên cho lõi bằng cỡ.
+- Bỏ khung sương trùm (`drop_fog`, `timelapse.fogged`) là ô tuỳ chọn, mặc định tắt. Chủ dự án: "vì nhiều khi biển mây ra - vào lại rất đẹp".
+  Nhận bằng độ sáng trời: vọt lên (hoặc tối đi) hơn 0,5 EV so với cả các khung trước lẫn sau. Đếm sao không tách rõ hơn mà phải đọc lại mọi khung (gần một phút). Tắt đi thì số khung và chỉ số khung không đổi; bật thì chỉ số vẫn là của cả bộ, `kept()` cho biết khung nào vào video.
+- Ảnh chụp thử ở đầu mỗi đêm (góc máy, thông số khác) phải nhặt bỏ trước khi tạo dự án; app chưa tự bỏ.
+
+Mask Ngân Hà cho cả timelapse (2026-12-25, chủ dự án: "apply mask cả timelapse", "mask ngân hà ấy"):
+- `skyband.py`: đo ánh sáng riêng của dải trên bản đồ trời từ 14 khung tối nhất (lấy trung vị nên mây, máy bay rơi ra), rồi mỗi khung chỉ **cộng** ánh sáng đó. Đo từng khung rồi áp thì nháy; đo một lần thì không.
+- `seen`: chỗ mây che thì ánh sáng cộng vào nhẹ đi, làm mượt qua các khung. Lưới thô nên mép mây nhỏ vẫn còn được cộng một ít.
+- Hai đêm D4 đo riêng ra cùng một hình dải: cách kiểm nhanh xem thứ đo được là dải thật hay mây.
+- "Mask" mà chủ dự án nói ở timelapse là vùng Ngân Hà, không phải vùng đất.
+
+Xem thêm [[mask-ngan-ha]], [[vet-sao]], [[nhap-hai-che-do]], [[mau-that-cua-may-anh]], [[ngung-dai-la-set-khac]].
+
+Xuất video và đèn rọi (2026-12-26):
+- Chủ dự án báo "sai dung lượng, ko mở được, render rất lâu". File xong thì lành; trong lúc xuất, file dở nằm ngay ở `output`. Không để file dở ở chỗ người dùng tìm kết quả.
+- Báo không mở được video thì thử trình phát với một mp4 khác trước: lần đó Windows Media Player treo ngầm, file nào cũng lỗi.
+- Đừng chạy việc nặng khi chủ dự án đang xuất trong app: hai bên cùng chậm.
+- Tìm đèn rọi trên proxy phải so với nhiễu của chính từng ô (`find(grain=True)`): đất tối của ảnh điện thoại làm khung nào cũng như bị rọi, cảnh vẽ không lộ ra.
