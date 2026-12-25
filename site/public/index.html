@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Astro Studio · Xử lý ảnh thiên văn trên Windows</title>
-<meta name="description" content="Astro Studio của SkyRadar ghép và hoàn thiện ảnh tinh vân, Dải Ngân Hà, pano, star trails và timelapse từ RAW máy ảnh, trong một ứng dụng Windows bằng tiếng Việt.">
+<title>Astro Studio · Xử lý ảnh thiên văn trên Windows và macOS</title>
+<meta name="description" content="Astro Studio của SkyRadar ghép và hoàn thiện ảnh tinh vân, Dải Ngân Hà, pano, star trails và timelapse từ RAW máy ảnh, trong một ứng dụng tiếng Việt cho Windows và macOS.">
 <link rel="canonical" href="https://studio.skyradar.vn/">
 <meta name="theme-color" content="#181818">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="vi_VN">
 <meta property="og:url" content="https://studio.skyradar.vn/">
-<meta property="og:title" content="Astro Studio · Xử lý ảnh thiên văn trên Windows">
+<meta property="og:title" content="Astro Studio · Xử lý ảnh thiên văn trên Windows và macOS">
 <meta property="og:description" content="Ghép và hoàn thiện ảnh tinh vân, Dải Ngân Hà, pano, star trails và timelapse từ RAW máy ảnh.">
 <meta property="og:image" content="https://studio.skyradar.vn/img/og-orion-a7-038.jpg">
 <meta property="og:image:width" content="1200">
@@ -36,8 +36,12 @@
   <div class="band"><div class="intro">
     <h1>Từ ảnh RAW tới ảnh bầu trời đêm hoàn thiện</h1>
     <div>
-      <p class="lead">Astro Studio ghép ảnh, gỡ nền sáng, khử nhiễu và tách sao trong một ứng dụng Windows. Bạn chọn thư mục ảnh, app chạy các bước, bạn chỉnh ảnh cuối bằng thanh trượt. Có sẵn một file đã stack thì mở thẳng ra chỉnh.</p>
-      <div class="act"><a class="btn" href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe">Tải cho Windows</a><span class="note">Bản thử nghiệm 0.4.0, 197 MB, miễn phí. <a href="#cai-dat">Cần gì để cài</a></span></div>
+      <p class="lead">Astro Studio ghép ảnh, gỡ nền sáng, khử nhiễu và tách sao trong một ứng dụng cho Windows và macOS. Bạn chọn thư mục ảnh, app chạy các bước, bạn chỉnh ảnh cuối bằng thanh trượt. Có sẵn một file đã stack thì mở thẳng ra chỉnh.</p>
+      <div class="act">
+        <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg><span><b>Tải cho Windows</b><small id="win">0.4.0, 197 MB, Unsigned</small></span></a>
+        <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-arm64-unsigned.dmg"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><b>Tải cho macOS</b><small id="mac">0.4.0, 175 MB, Unsigned</small></span></a>
+      </div>
+      <p class="note">Bản thử nghiệm, miễn phí. Bản Mac cần máy chip Apple. <a href="#cai-dat">Cách cài</a></p>
     </div>
   </div></div>
 </section>
@@ -147,11 +151,32 @@
   </dl>
 </div></section>
 
-<section class="band" id="cai-dat"><div class="split">
-  <h2>Cần gì để cài</h2>
+<section class="band" id="cai-dat">
+  <h2>Cài trên Windows và macOS</h2>
+  <div class="oses">
+    <div>
+      <h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg>Windows</h3>
+      <dl class="rows">
+        <div><dt>Máy tính</dt><dd>Windows 10 (1809) trở lên, bản 64&#8209;bit</dd></div>
+        <div><dt>File cài</dt><dd>File .exe 197 MB, Unsigned, không cần quyền quản trị. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe">Tải bản 0.4.0</a></dd></div>
+        <div><dt>Cách cài</dt><dd>Mở file rồi làm theo hướng dẫn. File Unsigned nên Windows có thể hiện bảng "Windows đã bảo vệ PC của bạn", bấm "Thông tin thêm", rồi "Vẫn chạy".</dd></div>
+        <div><dt>Bản mới</dt><dd>App tự báo. Bấm nút là tải, cài rồi mở lại đúng dự án đang làm.</dd></div>
+      </dl>
+    </div>
+    <div>
+      <h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>macOS</h3>
+      <dl class="rows">
+        <div><dt>Máy tính</dt><dd>Mac chip Apple (M1 trở về sau), macOS 15 Sequoia trở lên. Mac Intel không chạy được.</dd></div>
+        <div><dt>File cài</dt><dd>File .dmg 175 MB, Unsigned. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-arm64-unsigned.dmg">Tải bản 0.4.0</a></dd></div>
+        <div><dt>Cách cài</dt><dd>Mở file .dmg, kéo app vào thư mục Applications. File Unsigned nên lần mở đầu tiên máy sẽ chặn, xem <a href="#mac-chan">cách mở</a>.</dd></div>
+        <div><dt>Bản mới</dt><dd>Tải file .dmg mới ở trang này rồi chép đè lên app cũ. Dự án vẫn còn nguyên.</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="split both">
+  <h3>Chung cho cả hai</h3>
   <dl class="rows pair">
-    <div><dt>Máy tính</dt><dd>Windows 10 (1809) trở lên, bản 64&#8209;bit</dd></div>
-    <div><dt>File cài</dt><dd>197 MB, có sẵn Python và FFmpeg, không cần quyền quản trị. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe">Tải bản 0.4.0</a></dd></div>
+    <div><dt>Có sẵn trong app</dt><dd>Python và FFmpeg, không phải cài thêm gì</dd></div>
     <div><dt>Tải thêm một lần</dt><dd>Danh mục sao Gaia để định vị ảnh, 1,2 GB, tải ngay trong app</dd></div>
     <div><dt>Ảnh đầu vào</dt><dd>RAW từ máy ảnh (NEF, ARW, CR2, CR3, RAF, DNG), FITS, TIFF, Dwarf 3 và Seestar. Thư mục TIFF xuất từ Lightroom cũng stack được. Timelapse nhận cả JPG</dd></div>
     <div><dt>Chỗ trống khi chạy</dt><dd>Tuỳ bộ ảnh. 6 tấm RAW của Nikon D600 cần khoảng 3 GB, app ghi sẵn con số trước khi chạy</dd></div>
@@ -163,14 +188,15 @@
 <section class="band" id="hoi-dap"><div class="split">
   <h2>Hỏi đáp</h2>
   <div>
-    <details open><summary>Mở file cài thì Windows cảnh báo?</summary><p>File chưa ký số nên Windows có thể hiện bảng "Windows đã bảo vệ PC của bạn". Tải từ trang này thì bấm "Thông tin thêm" rồi "Vẫn chạy". Muốn kiểm file, so mã SHA&#8209;256: <span class="hash">91c52fa19d70067e88becda21c4fae3409f8fcc6849ccf70a5ad2d94ec8354de</span></p></details>
-    <details><summary>Bản thử nghiệm nghĩa là sao?</summary><p>App vẫn đang được sửa hằng ngày, có thể còn lỗi. Gặp lỗi thì nhắn <a href="https://www.facebook.com/skyradarvn">Facebook SkyRadar</a>, kèm loại máy ảnh và bước app đang chạy.</p></details>
-    <details><summary>Cập nhật bản mới thế nào?</summary><p>Từ bản 0.3.3, app tự báo khi có bản mới, bấm nút là tải, cài rồi mở lại đúng dự án đang làm. Bản cũ hơn thì tải file cài ở trang này và cài đè, dự án vẫn còn nguyên.</p></details>
+    <details open id="mac-chan"><summary>Mac báo không mở được app thì làm sao?</summary><p>Bản Mac này Unsigned (không có chữ ký của nhà phát triển đăng ký với Apple) nên macOS chặn ở lần đầu. Mở app một lần, thấy bảng báo thì bấm "Xong". Vào Cài đặt hệ thống, mục Quyền riêng tư &amp; Bảo mật (Privacy &amp; Security), kéo xuống dưới bấm "Vẫn mở" (Open Anyway) rồi nhập mật khẩu máy. Từ lần sau mở bình thường. Mình đang làm bản Signed, ai thấy ngại thì đợi bản đó.</p></details>
+    <details><summary>Muốn kiểm file tải về?</summary><p>So mã SHA&#8209;256. File Windows: <span class="hash" id="sha-win">91c52fa19d70067e88becda21c4fae3409f8fcc6849ccf70a5ad2d94ec8354de</span></p><p>File Mac: <span class="hash" id="sha-mac">4b0a2e34f78aecd3771f9f0fd48d2c854504030336d277e479fd63f68547a334</span></p></details>
+    <details><summary>Bản thử nghiệm nghĩa là sao?</summary><p>App vẫn đang được sửa hằng ngày, có thể còn lỗi. Bản Mac mới ra lần đầu, chưa chạy thử nhiều trên máy thật nên dễ gặp lỗi hơn bản Windows. Gặp lỗi thì nhắn <a href="https://www.facebook.com/skyradarvn">Facebook SkyRadar</a>, kèm máy Windows hay Mac, loại máy ảnh và bước app đang chạy.</p></details>
+    <details><summary>Cập nhật bản mới thế nào?</summary><p>Trên Windows, từ bản 0.3.3 app tự báo khi có bản mới, bấm nút là tải, cài rồi mở lại đúng dự án đang làm. Bản cũ hơn thì tải file cài ở trang này và cài đè. Trên Mac thì tải file .dmg mới rồi chép đè. Cả hai cách, dự án vẫn còn nguyên.</p></details>
     <details><summary>Ảnh của tôi có bị đưa lên mạng không?</summary><p>Không. Mọi bước xử lý chạy trên máy của bạn. App chỉ cần mạng để tải danh mục sao Gaia, tải model AI tô vùng đất nếu bạn muốn dùng, và hỏi trang này xem có bản mới không. Lời hỏi không kèm thông tin nào về bạn, tắt được trong menu Trợ giúp.</p></details>
     <details><summary>Không có dark, flat, bias thì sao?</summary><p>Vẫn chạy được. App tự tìm điểm nóng và san nền. Có flat thì vết bụi trên cảm biến sạch hơn.</p></details>
     <details><summary>Chưa biết stack là gì có dùng được không?</summary><p>Được, app làm cho người mới. Chụp nhiều tấm giống nhau, bỏ chung một thư mục rồi chọn thư mục đó. Đã dùng PixInsight quen tay thì cứ dùng tiếp.</p></details>
     <details><summary>Có cần cài Siril trước không?</summary><p>Không. Từ bản 0.3.9 app không dùng Siril nữa. Máy bạn có sẵn Siril và danh mục sao Gaia của nó thì app đọc luôn danh mục đó, khỏi tải lại 1,2 GB.</p></details>
-    <details><summary>Có bản cho Mac hoặc điện thoại không?</summary><p>Hiện chỉ có Windows.</p></details>
+    <details><summary>Có bản cho Mac Intel, Linux hay điện thoại không?</summary><p>Chưa có. Hiện chỉ có Windows và Mac chip Apple.</p></details>
   </div>
 </div></section>
 </main>

@@ -75,13 +75,13 @@ def manifest(setup, version, notes, private, date=None, mac=None):
 
 
 def page(html, rel):
-    """The download page for the new version. Each place must be found as often as expected, or the page was changed."""
+    """The download page for the new version on Windows; what it says of the Mac is written by hand. Each place must be found as often as expected, or the page was changed."""
     v, mb = r'\d+(?:\.\d+)+', f'{rel.item.size / 1e6:.0f} MB'
     for pattern, new, n in ((rf'/tai/SkyRadar-Astro-Studio-{v}-setup\.exe', f'/tai/{rel.item.file}', 2),
-                            (rf'Bản thử nghiệm {v}, \d+ MB', f'Bản thử nghiệm {rel.version}, {mb}', 1),
-                            (r'<dd>\d+ MB, có sẵn Python', f'<dd>{mb}, có sẵn Python', 1),
-                            (rf'Tải bản {v}</a>', f'Tải bản {rel.version}</a>', 1),
-                            (r'<span class="hash">[0-9a-f]{64}</span>', f'<span class="hash">{rel.item.sha256}</span>', 1)):
+                            (rf'<small id="win">{v}, \d+ MB', f'<small id="win">{rel.version}, {mb}', 1),
+                            (r'File \.exe \d+ MB', f'File .exe {mb}', 1),
+                            (rf'-setup\.exe">Tải bản {v}</a>', f'-setup.exe">Tải bản {rel.version}</a>', 1),
+                            (r'id="sha-win">[0-9a-f]{64}<', f'id="sha-win">{rel.item.sha256}<', 1)):
         html, got = re.subn(pattern, new, html)
         if got != n:
             sys.exit(f'site/public/index.html: {got} instead of {n} times: {pattern}')
