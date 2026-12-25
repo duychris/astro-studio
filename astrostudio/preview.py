@@ -334,6 +334,7 @@ class MilkyWayPreview:
 class LayersPreview(Live):
     """The same picture edited region by region ('mw_layers'). view: the picture, or one region with the rest dark"""
     VIEWS = ('final', *mwlayers.REGIONS)
+    no_sky = property(lambda self: self._core.get('glow') is False)        # background extraction was asked for, with too little sky to do it
 
     def __init__(self, linear, starless, mask, info, crops=(), width=1600):
         from .stages_milkyway import how_shown, load_inputs
@@ -357,7 +358,7 @@ class LayersPreview(Live):
 
     def smaller(self, f):
         q, c = copy.copy(self), self._core
-        q._core = _smaller(c, f, (c['H'], c['W']))
+        q._core = _smaller({k: v for k, v in c.items() if k != 'lev'}, f, (c['H'], c['W']))      # 'lev' is worked out again at the new size
         h, w = q._core['S'].shape
         q._core.update(W=w, H=h, u=c['u'] * w / c['W'])
         return q

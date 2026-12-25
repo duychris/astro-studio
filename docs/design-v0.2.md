@@ -88,7 +88,7 @@ Không dùng weight Light/Thin cho chữ nhỏ (`typography.md › Ensuring legi
 
 - Thanh bước bên trái là sidebar 1 cấp (`sidebars.md › Best practices`: tối đa hai cấp, cho ẩn được,
   không để hành động quan trọng ở đáy). Thu gọn / mở rộng bằng menu Xem (Ctrl+B); lúc thu gọn, rê chuột thấy tên bước.
-- Cửa sổ hẹp (< 1100 px): thanh bước thu còn biểu tượng 56 px; bảng phải thu được (Ctrl+I).
+- Cửa sổ hẹp (< 1100 px): thanh bước thu còn 56 px, mỗi hàng là số bước và dấu trạng thái bên dưới; bảng phải thu được (Ctrl+I).
 - Mọi lệnh có trong menu, có phím tắt: Ctrl+N dự án mới, Ctrl+O mở, F5 chạy tất cả, Shift+F5 dừng,
   Ctrl+E xuất, Ctrl+0 vừa khung, Ctrl+1 xem 100%, \\ giữ để xem "trước" (`designing-for-macos.md ›
   Best practices`: dùng menu và phím tắt cho mọi lệnh).

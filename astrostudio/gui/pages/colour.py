@@ -39,9 +39,9 @@ class ColourPageMixin:
         self.c_method.currentIndexChanged.connect(self._bge_method_changed)
         self._bge_method_changed()
         self.c_flat = QCheckBox(tr('San nền (ảnh chụp không có flat)'))
+        self.c_flat.setToolTip(tr('App tự bật khi ảnh máy ảnh không có flat'))
         v.addWidget(self.c_flat)
-        v.addWidget(label(tr('Khử tối góc còn sót. App tự bật khi ảnh máy ảnh không có flat. Nên tắt nếu tinh vân '
-                          'phủ gần kín khung, vì phần mờ có thể bị trừ theo.'), 'secondary', wrap=True))
+        v.addWidget(label(tr('Khử tối góc còn sót. Nên tắt nếu tinh vân phủ gần kín khung, vì phần mờ có thể bị trừ theo.'), 'secondary', wrap=True))
         b = QPushButton(tr('Gỡ nền lại và chạy tiếp'))
         b.clicked.connect(self._apply_bge)
         v.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
@@ -49,9 +49,9 @@ class ColourPageMixin:
         self.c_info = label('', 'secondary', wrap=True)
         v.addWidget(self.c_info)
         self.c_true = QCheckBox(tr('Màu thật của máy ảnh'))
+        self.c_true.setToolTip(tr('Tách phần màu bị lẫn trong cảm biến, nên tinh vân và sao rực đúng màu'))
         v.addWidget(self.c_true)
-        v.addWidget(label(tr('Tách phần màu bị lẫn trong cảm biến, nên tinh vân và sao rực đúng màu. Tắt nếu ảnh đã được phần mềm khác '
-                          'chuyển màu. Bật cho dự án cũ sẽ đổi màu ảnh; các ảnh đã xuất vẫn giữ.'), 'secondary', wrap=True))
+        v.addWidget(label(tr('Tắt nếu ảnh đã được phần mềm khác chuyển màu. Bật cho dự án cũ sẽ đổi màu ảnh; các ảnh đã xuất vẫn giữ.'), 'secondary', wrap=True))
         self.b_true = QPushButton(tr('Cân màu lại và chạy tiếp'))
         self.b_true.clicked.connect(self._apply_colour)
         v.addWidget(self.b_true, 0, Qt.AlignmentFlag.AlignLeft)

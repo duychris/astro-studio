@@ -18,7 +18,7 @@ QUIET = lambda *_: None  # noqa: E731
 def no_stars_needed():
     """frames are taken as they lie: for made-up frames without stars. -> function that takes this back"""
     keep = frames.measure, frames.align
-    frames.measure = lambda files, hide=None: [{'xy': np.zeros((9, 3)), 'fwhm': 2., 'round': .9, 'shape': (1, 1)} for _ in files]
+    frames.measure = lambda files, hide=None, tell=None: [{'xy': np.zeros((9, 3)), 'fwhm': 2., 'round': .9, 'shape': (1, 1)} for _ in files]
     frames.align = lambda ms, ref=None: {'ref': ref or 0, 'maps': [np.eye(3)] * len(ms), 'fwhm': [2.] * len(ms), 'wfwhm': [2.] * len(ms),
                                          'round': [.9] * len(ms)}
 

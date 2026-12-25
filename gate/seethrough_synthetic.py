@@ -167,7 +167,8 @@ def edge(check):
     p = {'unit': 1.5, 'see_through': True}
     still = mwlayers.finish(a, a, t, None, p)
     check('trees, finishing: sliders at 0 change nothing', float(np.abs(still - mwlayers.srgb(np.maximum(a - mwlayers.PEDESTAL, 0), 1.5)).max()) < 2e-3)
-    for name, q in (('haze', {'haze': 1.}), ('sky darker, land lifted', {'sky_ev': -.6, 'ground_shadows': .8}), ('less colour', {'bg_sat': -.6})):
+    for name, q in (('haze', {'haze': 1.}), ('background extraction', {'bge': 1.}), ('background extraction and haze', {'bge': 1., 'haze': 1., 'sky_ev': -.4}),
+                    ('sky darker, land lifted', {'sky_ev': -.6, 'ground_shadows': .8}), ('less colour', {'bg_sat': -.6})):
         out = mwlayers.finish(a, a, t, None, {**p, **q}).mean(2)[400:480]
         far, beside = out[:, 520:560].mean(1), out[:, 455:500].max(1)
         check(f'trees, finishing, {name}: no bright line along a trunk', float((beside / far).max()) < 1.03, f'{float((beside / far).max()):.3f}')

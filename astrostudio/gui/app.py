@@ -783,7 +783,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         open_ = n is not None and (self.rail.current != 3 or (ready and self.proc is None))
         if n is not None:
             self.b_next.setText(tr('Về trang Chạy') if back else tr('Tiếp: {p0}').format(p0=STEPS[n]))
-            self.b_next.setToolTip('' if back else tr('Sang bước tiếp theo (Alt+→)'))
+            self.b_next.setToolTip('' if back else tr('Chỉ sang trang Xuất ảnh (Alt+→). Muốn ghi các chỉnh sửa vào ảnh thì bấm "Lưu và xuất".')
+                                   if fin else tr('Sang bước tiếp theo (Alt+→)'))
         self.b_next.setEnabled(open_)
         self.n_note.setText('' if open_ or n is None else tr('Đang chạy, xong thì sang được bước sau.') if self.proc else
                             tr('Chạy xong thì sang được bước sau.'))
@@ -830,7 +831,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
             self.b_clean.setVisible(self.proj is not None)
             img = self._latest_preview() if self.proj else None
             self._show(img, self._preview_caption(tr('Ảnh mới nhất của dự án')) if img else
-                       tr('Chưa có ảnh') if self.proj else tr('Mở hoặc tạo dự án để bắt đầu'))
+                       tr('Chưa có ảnh') if self.proj else tr('Kéo thư mục ảnh hoặc file ảnh vào đây để bắt đầu,\nhoặc mở một dự án ở bảng bên phải'))
             if self.proj:
                 rows = self.proj.status()
                 done = sum(r[1] == 'done' for r in rows)

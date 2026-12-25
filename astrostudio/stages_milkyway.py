@@ -122,7 +122,7 @@ def solve_wide(half, meta, log, pct=lambda *_: None, frame=None):
         if any(abs(t / d - 1) < .05 for d in done):
             continue
         done.append(t)
-        pct(10 + 60 * k / len(tries), 'định vị dải Ngân Hà')
+        pct(10 + 30 * k / len(tries), 'định vị dải Ngân Hà')
         s = solve_frame(pts, w, h, t * w, cat, idx)
         if s and s['stars'] >= ENOUGH:
             s.update(w=w, h=h, **({'cut': cut} if cut else {}))
@@ -273,7 +273,7 @@ def st_mw_split(ctx, p, art):
     if sol is None:
         ctx.log(f'   ! không định vị được ({len(xy)} sao): app tìm dải Ngân Hà theo độ sáng')
     own = 'ground' in p                          # the user paints the land ('' = no land); without the key: an older project, the app looks for it
-    pct(75, 'lấy vùng đất đã tô' if own else 'tìm đường chân trời')
+    pct(42, 'lấy vùng đất đã tô' if own else 'tìm đường chân trời')
     if own and not p['ground']:
         land = None                              # one stack, aligned on the stars, nothing pasted into it
     if land is not None:                         # fixed tripod: the land from the frames stacked as shot, the sky from the star-aligned stack

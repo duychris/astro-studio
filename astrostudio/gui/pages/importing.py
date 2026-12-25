@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
-                             QHBoxLayout, QHeaderView, QLineEdit, QPushButton, QSizePolicy, QTableWidget,
+                             QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QSizePolicy, QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ... import presets, scan
@@ -36,6 +36,26 @@ JOINS = [(tr('Pano Ngân Hà'), tr('Ống góc rộng, xoay máy sau mỗi tấm
          (tr('Mosaic deep-sky'), tr('Ống dài hoặc kính thiên văn, mỗi ô trời chụp nhiều tấm'),
           tr('Thư mục ảnh chụp nhiều ô trời cạnh nhau, mỗi ô nhiều tấm. App stack từng ô rồi ghép thành một ảnh lớn.'))]
 GOAL_ORDER = (0, 1, 5, 2, 4, 3)          # as shown, three in a row; the number of a goal is its place in GOALS
+
+
+class _Note(QLabel):
+    """A line of text that takes no room while it says nothing"""
+
+    def __init__(self, kind):
+        super().__init__()
+        self._on = True
+        self.setIndent(0)
+        self.setObjectName(kind)
+        self.setWordWrap(True)
+        self.setVisible(True)
+
+    def setText(self, text):
+        super().setText(text)
+        self.setVisible(self._on)
+
+    def setVisible(self, on):
+        self._on = on
+        super().setVisible(on and bool(self.text()))
 
 
 class ImportPageMixin:
@@ -102,7 +122,7 @@ class ImportPageMixin:
         self.i_path.textEdited.connect(lambda t: self.b_scan.setVisible(bool(t.strip())))
         row.addWidget(self.b_scan)
         v.addLayout(row)
-        self.i_status = label('', 'secondary', wrap=True)
+        self.i_status = _Note('secondary')
         v.addWidget(self.i_status)
         self.i_table = QTableWidget(0, 4)
         self.i_table.verticalHeader().hide()
@@ -110,7 +130,7 @@ class ImportPageMixin:
         self.i_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.i_table.itemChanged.connect(lambda *_: self._update_estimate())
         v.addWidget(self.i_table)
-        self.i_est = label('', 'caption', wrap=True)
+        self.i_est = _Note('caption')
         v.addWidget(self.i_est)
         self.i_pano = QCheckBox('Pano')           # never shown: the goal above sets it
         self.i_pano.toggled.connect(self._pano_toggled)
@@ -273,12 +293,24 @@ class ImportPageMixin:
         v.addLayout(g)
         self.b_create = QPushButton(tr('Tạo dự án'))
         self.b_create.setObjectName('primary')
-        self.b_create.setEnabled(False)
         self.b_create.clicked.connect(self._create_project)
-        v.addWidget(self.b_create, 0, Qt.AlignmentFlag.AlignLeft)
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        row.addWidget(self.b_create)
+        self.i_why = label('', 'caption', wrap=True)
+        row.addWidget(self.i_why, 1)
+        v.addLayout(row)
+        self._can_create(False)
+        self.i_path.textChanged.connect(lambda _: self._can_create(self.b_create.isEnabled()))
         v.addStretch()
         self._set_import_mode(self.i_mode.checkedId(), rescan=False)
         return sc
+
+    def _can_create(self, on):
+        """the button, and beside it why it is off when nothing else on the page tells"""
+        self.b_create.setEnabled(on)
+        nothing = not on and self.scan_result is None and not self.i_path.text().strip()
+        self.i_why.setText('' if not nothing else tr('Chọn file ảnh ở trên trước.') if self._opening() else tr('Chọn thư mục ảnh ở trên trước.'))
 
     # ---------- the goal: six buttons that set the older switches (mode, pano, mosaic, star trails, timelapse, kind of picture) below them
     def _goal(self):
@@ -325,6 +357,7 @@ class ImportPageMixin:
             self._set_import_mode(0 if g == 3 else 1, rescan=p.is_file() if g == 3 else p.is_dir())
         elif self.scan_result is None or not self.b_scan.isEnabled():
             self._goal_wish = g
+            self._stacks_ui()                     # what this goal does not need goes at once
         elif self.scan_result.get('kind') in ('camera', 'images', 'seestar'):
             self._apply_goal(g)
             if (g == 0 or self._mosaic_import()) and self._mosaic_for is not self.scan_result:      # guessed as something else at the scan
@@ -378,7 +411,7 @@ class ImportPageMixin:
         self.i_status.setText('')
         self.i_est.setText('')
         self.i_failed.hide()
-        self.b_create.setEnabled(False)
+        self._can_create(False)
         self._stacks_ui()
         if self.rail.current == 1:
             self.refresh_step(1)
@@ -406,7 +439,7 @@ class ImportPageMixin:
                                tr('Cho các ảnh chụp góc rộng, cùng một hướng. App stack theo sao. Có đất muốn giữ nét thì tích '
                                '"Giữ tiền cảnh".'))
         if r.get('status_mw'):
-            self.i_status.setText(r['status_mw' if mw else 'status'])
+            self.i_status.setText(r['status_pano' if (pano or trails_on or tl_on) and r.get('status_pano') else 'status_mw' if mw else 'status'])
         self._show_goal()
         self.i_pano_help.setVisible(pano or mw and camera_set and bool(r.get('pano')))
         if not pano:
@@ -424,18 +457,19 @@ class ImportPageMixin:
         self.i_mosaic_help.setVisible(bool(note))
         self.i_bad.setVisible(many_ok and self.i_bad.list.count() > 0)
         # a pano needs no object; pixel size and focal length are asked only when the frames do not tell
+        early = not opening and self.scan_result is None      # nothing read yet: only the goal chosen tells what will be asked
         for x in (self.i_target_lbl, self.i_target, self.i_target_hint):
-            x.setVisible(not pano and not mw and not trails_on and not tl_on)
+            x.setVisible(not pano and not mw and not trails_on and not tl_on and not (early and self._goal_wish not in (None, 0)))
         for x in (self.i_preset_lbl, self.i_preset):
             x.setVisible(opening and self.i_preset.count() > 1)      # for raw frames the goal says it
         no_focal = pano and not all(gr.get('focal') for gr in r['groups'])
-        pix = not many and not trails_on and not tl_on and not (pano and r.get('pixel_known'))   # each stack carries its own scale in the FITS header
+        pix = not many and not early and not trails_on and not tl_on and not (pano and r.get('pixel_known'))   # each stack carries its own scale in the FITS header
         self.i_pix_label.setVisible(pix)
         self.i_pix.setVisible(pix)
         self.i_focal_lbl.setVisible(opening and not many or no_focal)
         self.i_focal.setVisible(opening and not many or no_focal)
         if self._mosaic_busy:                   # only Deep-sky needs the answer; every other goal can start now
-            self.b_create.setEnabled(self._goal() != 0)
+            self._can_create(self._goal() != 0)
 
     def _offer_mw(self, on):
         """the second choice of 'Loại ảnh' is for one opened picture or one set of camera RAW frames (not a pano)"""
@@ -507,7 +541,7 @@ class ImportPageMixin:
         if r is not self.scan_result:
             return                                             # another folder was scanned meanwhile
         self._mosaic_busy, self._mosaic_seen = False, m
-        self.b_create.setEnabled(True)
+        self._can_create(True)
         if m and m['mosaic'] and self._mosaic_moves and self._goal() == 0:
             self._join = 1
             self._apply_goal(5)
@@ -774,7 +808,7 @@ class ImportPageMixin:
             self.s_status.setText(' · '.join(p for p in parts if p) + '.' + seen)
         self.b_stk_remove.setEnabled(n > 0)
         if self._many():
-            self.b_create.setEnabled(True)
+            self._can_create(True)
 
     def _stack_selected(self):
         rows = sorted({i.row() for i in self.s_table.selectedIndexes()})
@@ -908,14 +942,18 @@ class ImportPageMixin:
                 self.i_status.setText(msg)
                 r['status'] = r['status_pano'] = msg
             else:
-                self.i_status.setText(f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
+                def told(no_flat):
+                    return (f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
                                       + (tr(' Ảnh TIF đã có màu sẵn nên app stack thẳng.') if r.get('tif') else
                                          '' if 'dark' in roles else tr(' Không có dark: app tự xoá điểm nóng.'))
-                                      + ('' if 'flat' in roles else tr(' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.'))
+                                      + ('' if 'flat' in roles else no_flat)
                                       + (tr(" Bỏ qua {p0} ảnh đã stack ({p1}"
                                          "{p2}); muốn xử lý ảnh đó thì chọn Ảnh đã stack.").format(p0=len(r['stacks']), p1=', '.join(s['name'] for s in r['stacks'][:2]), p2=', …' if len(r['stacks']) > 2 else '')
                                          if r.get('stacks') else ''))
-                r['status'] = self.i_status.text()
+                r['status'] = told(tr(' Không có flat: tối góc được xử lý ở bước San nền, vết bụi vẫn còn.'))
+                self.i_status.setText(r['status'])
+                if kind == 'camera':               # a landscape has no such step
+                    r['status_mw'] = told(tr(' Không có flat: app tự bù tối góc khi tách trời và đất, vết bụi vẫn còn.'))
                 r['status_pano'] = f"{', '.join(cams) or tr('Máy ảnh')}: {', '.join(parts)}."
             from ... import camera
             pix = camera.pixel_size(cams[0]) if cams else None
@@ -1000,7 +1038,7 @@ class ImportPageMixin:
         src = Path(r['file']['file']) if kind == 'linear' else Path(self.i_path.text())
         name = re.sub(r'[^\w\-]', '', (tgt or (src.stem if kind == 'linear' else src.name)).replace(' ', '')) or tr('Du_an')
         self.i_dest.setText(str(Path.home() / 'Pictures' / 'AstroStudio' / name))
-        self.b_create.setEnabled(kind != 'none')
+        self._can_create(kind != 'none')
         self._stacks_ui()
         if kind == 'linear' and not tgt and 0 < (r['file']['focal'] or 0) <= scan.PANO_FOCAL and r['file']['channels'] == 3:
             self.i_preset.setCurrentIndex(1)      # a wide lens and no object: most likely a landscape

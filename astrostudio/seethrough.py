@@ -301,7 +301,7 @@ def rebuild(ctx, shots, a, land, m, pct=lambda *_: None):
                 s = _sharp(t, painted(i, rows) < .5)
             B[k], R[k], V[k] = np.clip(f, -8, 8), q, ok
             done.append(k)
-            pct(62 + 10 * len(done) / len(use), 'dựng trời sau cây')
+            pct(45 + 30 * len(done) / len(use), 'dựng trời sau cây')
             return k, g, s, float(ok.mean())
         with ThreadPoolExecutor(3) as pool:
             facts = [v for v in pool.map(one, range(len(use))) if v[1]]
@@ -362,5 +362,5 @@ def _clean(B, R, V, ks, r, pct):
         least[y:y + 128] = np.where(ok, q, 1).min(0)[cut]
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(part, range(0, n, 128)))
-    pct(74, 'dựng trời sau cây')
+    pct(76, 'dựng trời sau cây')
     return clean, least

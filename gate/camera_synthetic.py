@@ -121,6 +121,7 @@ def _test_rebuild_land(check, tmp):
         check('stages_camera._rebuild_land: contiguous subset stack, land_mean, guard rails',
               ok_rej and ok_mean and ok_guard, f'rej={ok_rej}, mean={ok_mean}, guard={ok_guard}')
 
+    said, shares = [], {}
     # 2b: full st_stack_camera flow (single batch drop, all-match, fallback return False, multi-batch)
     def run_stack(tag, vals, drop_times, batch_size=None, land_mean=False):
         src = tmp / f'in_{tag}'
@@ -157,11 +158,13 @@ def _test_rebuild_land(check, tmp):
         widesolve.detect = lambda *a, **kw: np.zeros((0, 3), np.float32)
         milkyway.skyline = lambda *a, **kw: (np.full(milkyway.COLS, np.nan), np.zeros(milkyway.COLS))
         try:
-            ctx = stages.Context(root=work, work=work, tools={}, log=lambda *_: None)
+            ctx = stages.Context(root=work, work=work, tools={}, log=said.append)
             params = {'lights': [str(f) for f in files], 'land': True, 'lens_align': True, 'land_mean': land_mean}
             if batch_size is not None:
                 params['batch_size'] = batch_size
+            said.clear()
             res = stages_camera.st_stack_camera(ctx, params, {})
+            shares[tag] = [(int(x.split()[1]), ' '.join(x.split()[2:])) for x in said if x.startswith('   %% ')]
         finally:
             lens.find_stars, lens.follow_stars, lens.hot_points, lens.warp, widesolve.detect, milkyway.skyline = old
             stages_camera._stack_land = real
@@ -183,6 +186,11 @@ def _test_rebuild_land(check, tmp):
     ok4 = rb4 == [8, 4, 3, 4] and len(h4) == 2 and all(abs(x - 0.10) < 1e-5 for x in h4)
     check('st_stack_camera: the land is made again before the frames go, only when some do not fit',
           ok1 and ok2 and ok3 and ok4, f'drop={ok1}({v1:.3f},hot={h1},{rb1}), all={ok2}{rb2}, fb={ok3}({v3:.3f}){rb3}, multi={ok4}({v4:.3f}){rb4}')
+
+    kinds = {what for v in shares.values() for _, what in v}
+    check('st_stack_camera: tells how far it is at every kind of work, and never goes back', len(shares) == 4 and
+          all(v and all(a[0] <= b[0] for a, b in zip(v, v[1:])) and v[0][0] < 20 and 70 < v[-1][0] <= 100 for v in shares.values()) and
+          kinds == {what for *_, what in stages_camera._Share.PARTS.values()}, {k: [n for n, _ in v] for k, v in shares.items()})
 
 
 def _test_open_align(check, tmp):

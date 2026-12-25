@@ -29,6 +29,20 @@ def _workers(pixels, planes=8):
     return int(np.clip(free_memory() / 3 / (4. * planes * pixels), 1, max(1, min(8, CORES - 2))))
 
 
+def told(fn, n, tell):
+    """fn, and after each of its n calls, made from several threads, tell(share that is done)"""
+    if tell is None:
+        return fn
+    done = []
+
+    def one(x):
+        y = fn(x)
+        done.append(1)
+        tell(len(done) / n)
+        return y
+    return one
+
+
 def free_memory():
     """bytes free now; 4 GB where the system does not tell"""
     try:
@@ -115,8 +129,8 @@ def _raw_header(path, colour):
     return h
 
 
-def open_raw(files, d, name='light', start=1, colour=False):
-    """RAW files -> d/<name>_00001.fits ...; colour: with the missing colours worked out, else as the sensor read them"""
+def open_raw(files, d, name='light', start=1, colour=False, tell=None):
+    """RAW files -> d/<name>_00001.fits ...; colour: with the missing colours worked out, else as the sensor read them; tell: see told()"""
     from . import raw
     from .debayer import debayer
     d = Path(d)
@@ -141,7 +155,7 @@ def open_raw(files, d, name='light', start=1, colour=False):
     if not files:
         return []
     with ThreadPoolExecutor(min(len(files), _workers(5e7 if colour else 2.5e7))) as pool:
-        return list(pool.map(one, enumerate(files, start)))
+        return list(pool.map(told(one, len(files), tell), enumerate(files, start)))
 
 
 def _coloured(hdr):
@@ -257,7 +271,7 @@ def even_flat(flat, at):
     return out
 
 
-def calibrate(files, out, dark=None, bias=None, flat=None, take=0., colour=True, hot=True, search=False, keep=True):
+def calibrate(files, out, dark=None, bias=None, flat=None, take=0., colour=True, hot=True, search=False, keep=True, tell=None):
     """files -> out(file), a path for each. dark or bias: master files taken off; take: or one number; flat: a master to divide by;
     hot: the deviant points of the dark are mended; search: without a dark they are looked for in each frame; colour: work out the
     missing colours. keep=False: each input is deleted when done"""
@@ -299,6 +313,7 @@ def calibrate(files, out, dark=None, bias=None, flat=None, take=0., colour=True,
         if not keep:
             f.unlink()
         return o
+    one = told(one, len(files), tell)
     first = one(files[0])                                  # alone: it also makes the flat for everybody
     with ThreadPoolExecutor(min(len(files), _workers(hdr0['NAXIS1'] * hdr0['NAXIS2'], 9))) as pool:
         return [first, *pool.map(one, files[1:])]
@@ -485,7 +500,7 @@ def stars(a, hide=None, most=1500):
     return got, width, rnd
 
 
-def measure(files, hide=None):
+def measure(files, hide=None, tell=None):
     """-> for each frame its stars, width, roundness and size: {'xy', 'fwhm', 'round', 'shape'}"""
     files = list(files)
     hdr = fits.getheader(files[0])
@@ -495,7 +510,7 @@ def measure(files, hide=None):
         xy, fw, rn = stars(a, hide)
         return {'xy': xy, 'fwhm': fw, 'round': rn, 'shape': a.shape[-2:]}
     with ThreadPoolExecutor(min(len(files), _workers(hdr['NAXIS1'] * hdr['NAXIS2'], 9))) as pool:
-        return list(pool.map(one, files))
+        return list(pool.map(told(one, len(files), tell), files))
 
 
 def _on(H, p):
@@ -626,7 +641,7 @@ def moved(a, H):
     return out
 
 
-def apply(files, al, out, only=None, keep=True):
+def apply(files, al, out, only=None, keep=True, tell=None):
     """Writes every frame that fits, laid on the reference, to out(file). only: indices. -> [(index, path)]"""
     files = [Path(f) for f in files]
     todo = [i for i in (range(len(files)) if only is None else only) if al['maps'][i] is not None]
@@ -649,7 +664,7 @@ def apply(files, al, out, only=None, keep=True):
             files[i].unlink()
         return i, o
     with ThreadPoolExecutor(min(len(todo), _workers(hdr['NAXIS1'] * hdr['NAXIS2'], 12))) as pool:
-        return list(pool.map(one, todo))
+        return list(pool.map(told(one, len(todo), tell), todo))
 
 
 # ---------------------------------------------------------------- the stack of aligned frames
