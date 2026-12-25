@@ -4,6 +4,7 @@ Masters are built first. Lights are opened, calibrated, laid on each other and s
 in batches laid onto one shared reference frame (bounded disk use), then `combine` merges them."""
 import json
 import shutil
+import threading
 from dataclasses import replace
 from pathlib import Path
 
@@ -33,11 +34,31 @@ def _files(v):
     return out
 
 
-def _put(files, d, start=1):
+class _Share:
+    """How far a set of batches is, for the window. Every kind of work has its own stretch of a batch, and every batch its own of the
+    whole, by its frames: the number never goes back. sizes: frames of each batch. The stretches are the time that 11 RAW files of
+    24 MP took (2026-12-25)"""
+    PARTS = {'open': (0, 4, 'mở ảnh gốc'), 'clean': (4, 45, 'hiệu chỉnh từng ảnh'), 'land': (45, 56, 'ghép mặt đất'),
+             'stars': (56, 61, 'tìm sao'), 'lay': (61, 86, 'xếp các ảnh chồng khít theo sao'), 'stack': (86, 100, 'ghép ảnh')}
+
+    def __init__(self, log, sizes):
+        self.log, self.sizes, self.at, self.last, self.lock = log, sizes, 0, (-1, ''), threading.Lock()
+
+    def __call__(self, part, v=0.):
+        lo, hi, what = self.PARTS[part]
+        before, all_ = sum(self.sizes[:self.at]), max(1, sum(self.sizes))
+        k = int((100 * before + (lo + (hi - lo) * min(max(v, 0.), 1.)) * self.sizes[self.at]) / all_)
+        with self.lock:                                    # frames are worked on by several threads
+            if k >= self.last[0] + (0 if what != self.last[1] else 2):
+                self.last = k, what
+                self.log(f'   %% {k} {what}')
+
+
+def _put(files, d, start=1, tell=None):
     """The frames as d/light_NNNNN.fits, 16-bit: a FITS frame is linked (same disk) or copied, a RAW file opened as the sensor read
     it, a TIFF written linear in three planes, bottom row first"""
     if files[0].suffix.lower() in camera.RAW_EXT:
-        return frames.open_raw(files, d, 'light', start)
+        return frames.open_raw(files, d, 'light', start, tell=tell)
     out = []
     for i, f in enumerate(files, start):
         out.append(d / f'light_{i:05d}.fits')
@@ -46,6 +67,8 @@ def _put(files, d, start=1):
             fits.writeto(out[-1], np.flipud(a).transpose(2, 0, 1), overwrite=True)
         else:
             _link_or_copy(f, out[-1])
+        if tell:
+            tell(len(out) / len(files))
     return out
 
 
@@ -289,9 +312,10 @@ def _stack_fields(ctx, p, art, lights):
     return {'stacks': stacks, 'stacks_aligned': False, 'stacks_info': info, 'meta': meta}
 
 
-def _join(ctx, some, out, full, wide=False):
+def _join(ctx, some, out, full, share, wide=False):
     """aligned frames -> the stack; full: see frames.finish"""
-    frames.stack(some, out, lambda v: ctx.log(f'   %% {int(v)} ghép ảnh'), full=full, log=ctx.log, wide=wide)
+    share('stack')
+    frames.stack(some, out, lambda v: share('stack', v / 100), full=full, log=ctx.log, wide=wide)
 
 
 @stage('stack_camera', version=2)
@@ -420,7 +444,7 @@ def st_stack_camera(ctx, p, art):
     def prepare(d, files, start, j=0):
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir()
-        some = _put(files, d, start)
+        some = _put(files, d, start, lambda v: share('open', v))
         if j:
             (ctx.work / f'land_cam_{j:02d}.fits').unlink(missing_ok=True)
             if make_land(some, j):
@@ -430,8 +454,9 @@ def st_stack_camera(ctx, p, art):
         if tif and not (m_dark or m_bias or m_flat):
             return 'light'
         # without darks, hot and cold points are looked for in each frame, before the missing colours are worked out
+        share('clean')
         some = frames.calibrate(some, lambda f: d / f'pp_{f.name}', dark=m_dark, bias=None if m_dark else m_bias, flat=m_flat,
-                                search=not m_dark and not tif, keep=False)
+                                search=not m_dark and not tif, keep=False, tell=lambda v: share('clean', v))
         if shot and shot[2] is not None:
             _cut_burnt(some, shot[2] + dark0)
         return 'pp_light'
@@ -443,6 +468,7 @@ def st_stack_camera(ctx, p, art):
             return []
         out = ctx.work / f'land_cam_{j:02d}.fits'
         if not out.exists():
+            share('land')
             _stack_land(sorted(d.glob(f'{seq}_*.fits')), out, p.get('land_mean'), full)
         if p.get('lens_align'):                  # own alignment needs the land's outline only, or nothing when it is not found
             return []
@@ -549,8 +575,9 @@ def st_stack_camera(ctx, p, art):
             return False
         land_file = ctx.work / f'land_cam_{j:02d}.fits'
         land = sky['land'] if sky else land_outline(d, seq, land_file) if land_file.exists() else None
+        share('stars')
         with ThreadPoolExecutor(3) as pool:
-            lists = list(pool.map(lambda f: lens.find_stars(fits.getdata(f), land), some))
+            lists = list(pool.map(frames.told(lambda f: lens.find_stars(fits.getdata(f), land), len(some), lambda v: share('stars', v)), some))
         t = [times[f] for f in files]
         if p.get('guess_land') is False:
             lists = lens.moving_only(lists, t, ctx.log)
@@ -586,25 +613,28 @@ def st_stack_camera(ctx, p, art):
                 hdr, x3 = hl[0].header.copy(), np.array(hl[0].data)
             fits.writeto(d / f'r_{seq}_{n_:05d}.fits', lens.warp(lens.without(x3, hot), maps[i]), hdr, overwrite=True)
             some[i].unlink()
+            share('lay', n_ / len(good))
         return True
 
     def follow(d, seq, saved, ref=None):
         """Every frame laid on one of them (ref None: the best) or on the first, which is ref, by one flat transform. saved: the frames
         as they were before their land was hidden: measured without the land, moved with it -> (names of those that fit, facts)"""
         some = sorted(d.glob(f'{seq}_*.fits'))
-        al = frames.align(frames.measure(some), None if ref is None else 0)
+        al = frames.align(frames.measure(some, tell=lambda v: share('stars', v)), None if ref is None else 0)
         for f in saved:
             f.replace(d / f.name)
         return some, al
 
     def laid(some, al, only, d):
-        return [o for _, o in frames.apply(some, al, lambda f: d / f'r_{f.name}', only, keep=False)]
+        return [o for _, o in frames.apply(some, al, lambda f: d / f'r_{f.name}', only, keep=False,
+                                          tell=lambda v: share('lay', v))]
 
     times = {}
     if p.get('land') and p.get('lens_align'):
         t = None if lights[0].suffix.lower() in camera.FITS_EXT else when(lights)
         times = dict(zip(lights, t or [float(i) for i in range(n)]))
     stacks, info = [], []
+    share = _Share(ctx.log, [len(b) for b in batches])
     if len(batches) == 1:
         out = ctx.work / 'stk_cam_01.fits'
         if n == 1 and not out.exists():              # a field of a mosaic taken with one exposure: nothing to stack
@@ -625,7 +655,7 @@ def st_stack_camera(ctx, p, art):
                 ctx.log(f"   canh sao được {sum(H is not None for H in al['maps'])}/{n} ảnh, dùng {len(use)}")
                 laid(some, al, use, d)
             _clean(d, f'{seq}_*')
-            _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, bool(shot))
+            _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, share, bool(shot))
             shutil.rmtree(d, ignore_errors=True)
         stacks.append(str(out))
         info.append({'file': str(out), 'filter': '', 'frames': n})
@@ -634,6 +664,7 @@ def st_stack_camera(ctx, p, art):
         sky = None
         if not ref.exists() or times:                    # with times the sample also tells how the sky moved: needed on every run
             k = min(30, n)
+            share.sizes = [k, *share.sizes]                  # the sample is work of its own
             sample = [lights[int(i * (n - 1) / max(1, k - 1))] for i in range(k)]
             d = ctx.work / 'refpick'
             seq = prepare(d, sample, 1)
@@ -648,6 +679,7 @@ def st_stack_camera(ctx, p, art):
             ctx.log(f'   reference: sample frame {idx} of {k} ({sample[idx - 1].name})')
         shutil.rmtree(ctx.work / 'refpick', ignore_errors=True)
         for j, files in enumerate(batches, 1):
+            share.at = len(share.sizes) - len(batches) + j - 1
             out = ctx.work / f'stk_cam_{j:02d}.fits'
             if not out.exists():
                 ctx.log(f'   batch {j}/{len(batches)}: {len(files)} frames')
@@ -675,7 +707,7 @@ def st_stack_camera(ctx, p, art):
                     al['maps'][0] = None
                     laid(some, al, frames.pick(al, filt), d)
                 _clean(d, f'{seq}_*')
-                _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, bool(shot))
+                _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, share, bool(shot))
                 shutil.rmtree(d, ignore_errors=True)
                 if not out.exists():
                     raise RuntimeError(f'batch {j} was not stacked')
