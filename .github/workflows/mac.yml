@@ -13,7 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 180                      # Apple's check is minutes as a rule, hours for an account's first ones
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache/restore@v6
@@ -82,6 +82,13 @@ jobs:
           hdiutil attach -nobrowse -mountpoint /tmp/dmg *.dmg
           ditto "/tmp/dmg/SkyRadar Astro Studio.app" "/Applications/SkyRadar Astro Studio.app"
           echo "APP=/Applications/SkyRadar Astro Studio.app" >> "$GITHUB_ENV"
+          if codesign -dvv "/Applications/SkyRadar Astro Studio.app" 2>&1 | grep -q "Authority=Developer ID"; then      # signed: a Mac must open it unasked
+            spctl --assess --type execute -vv "/Applications/SkyRadar Astro Studio.app"
+            xcrun stapler validate "/Applications/SkyRadar Astro Studio.app"
+            xcrun stapler validate *.dmg
+          else
+            echo "NOT SIGNED"
+          fi
       - name: The window
         if: matrix.part == 'window'
         run: '"$APP/Contents/Resources/python/bin/python3.12" -B gate/mac_window.py "$APP" pictures'
