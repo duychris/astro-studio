@@ -5,6 +5,8 @@
 - App chạy được trên Mac chip Apple (macOS 15 trở lên), dựng thành `.dmg` trên máy Mac của GitHub. Bản Windows không đổi.
 - Nút Dừng, thư mục cấu hình, phông chữ, phím tắt (⌘), lời nhắc bản mới theo từng hệ điều hành.
 
+- **Sửa lỗi có ở cả bản Windows**: bước tách sao thỉnh thoảng làm cả ảnh đen, hoặc dừng vì lỗi, khi trong một ô ảnh chỉ còn vụn của sao sáng. App lấy nhầm các vụn đó làm hình dạng ngôi sao. Ảnh trước đây chạy được thì không đổi.
+
 ## 0.4.0, 2026-12-26
 
 Gồm mọi mục bên dưới cho tới 0.3.9. Bộ cài cho Windows, tải ở [studio.skyradar.vn](https://studio.skyradar.vn); ghi chú phát hành ở `setup/release_notes.json`.

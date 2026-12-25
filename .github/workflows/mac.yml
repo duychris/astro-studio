@@ -11,29 +11,7 @@ concurrency:
   group: mac-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  probe:
-    if: contains(github.event.head_commit.message, '[probe]')
-    runs-on: macos-15
-    timeout-minutes: 20
-    permissions: {contents: read, actions: read}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: mac-dmg
-          run-id: 51829396710
-          github-token: ${{ github.token }}
-      - run: |
-          hdiutil attach -nobrowse -mountpoint /tmp/dmg *.dmg >/dev/null
-          ditto "/tmp/dmg/SkyRadar Astro Studio.app" "/Applications/SkyRadar Astro Studio.app"
-          PYTHONDONTWRITEBYTECODE=1 "/Applications/SkyRadar Astro Studio.app/Contents/Resources/python/bin/python3.12" -s gate/mac_probe.py "/Applications/SkyRadar Astro Studio.app" pictures
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: probe
-          path: pictures
   build:
-    if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -113,7 +91,9 @@ jobs:
           PYTHONDONTWRITEBYTECODE: 1
           QT_QPA_FONTDIR: /System/Library/Fonts
           ASTRO_GATE_JOBS: 3
-        run: PATH="$APP/Contents/Resources/ffmpeg:$PATH" ASTRO_LIBRAW="$APP/Contents/Resources/app/astrostudio/libraw" "$APP/Contents/Resources/python/bin/python3.12" -s gate/run_parallel.py
+        run: |
+          python3 -m pip install -q --target /tmp/extra --python-version 3.12 --only-binary=:all: pillow==13.0.0      # one check opens a file with it
+          PYTHONPATH=/tmp/extra PATH="$APP/Contents/Resources/ffmpeg:$PATH" ASTRO_LIBRAW="$APP/Contents/Resources/app/astrostudio/libraw" "$APP/Contents/Resources/python/bin/python3.12" -s gate/run_parallel.py
       - uses: actions/upload-artifact@v7
         if: always() && matrix.part == 'window'
         with:

@@ -1383,6 +1383,13 @@ def own_stars(tmp):
     check('new projects take our own star removal', all(s['params'].get('method') == 'own' for pl in kinds for s in pl if s['stage'] == 'starnet'))
     check('own star removal: land untouched', np.array_equal(b[382:], a[382:]))
     check('own star removal: % shown', any('%% 1' in x or '%% 5' in x for x in lines), lines[-3:])
+    from astrostudio import starless
+    psf = starless.Psf()
+    rho = np.repeat(np.linspace(0, 6, 241)[None], 60, 0)
+    ring = np.repeat(np.exp(-(rho - 2) ** 2)[..., None], 3, 2) * (rho > .3)[..., None]       # what a badly removed bright star leaves
+    psf.learn(rho, ring, np.full(60, .01), np.repeat([0, 1], 30))
+    check('own star removal: a ring without a heart is not taken for the shape of a star',
+          np.isfinite(psf.p).all() and np.isfinite(psf.err).all() and np.allclose(psf.p[:, :, 0], 1), psf.p[:, 0, 0])
 
 
 def noise_and_detail(tmp):
