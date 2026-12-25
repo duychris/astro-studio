@@ -15,7 +15,7 @@ Bản thử nghiệm, miễn phí, ở **[studio.skyradar.vn](https://studio.sky
 | | Máy cần có | File cài |
 |---|---|---|
 | **Windows** | Windows 10 (1809) trở lên, 64-bit | `.exe`, Unsigned |
-| **macOS** | macOS 15 trở lên, chip Apple hoặc chip Intel (mỗi loại một file) | `.dmg`, Signed |
+| **macOS** | macOS 15 trở lên, Apple Silicon hoặc Intel (mỗi loại một file) | `.dmg`, Signed |
 | **Linux** | x86-64, Ubuntu 22.04 trở lên hoặc tương đương | `.AppImage` |
 
 Bản Mac và Linux mới ra lần đầu, chưa thử nhiều trên máy thật. Chưa có bản cho điện thoại và máy Linux chip ARM.
