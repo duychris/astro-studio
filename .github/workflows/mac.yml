@@ -11,7 +11,29 @@ concurrency:
   group: mac-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  probe:
+    if: contains(github.event.head_commit.message, '[probe]')
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions: {contents: read, actions: read}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac-dmg
+          run-id: 51829396710
+          github-token: ${{ github.token }}
+      - run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg *.dmg >/dev/null
+          ditto "/tmp/dmg/SkyRadar Astro Studio.app" "/Applications/SkyRadar Astro Studio.app"
+          PYTHONDONTWRITEBYTECODE=1 "/Applications/SkyRadar Astro Studio.app/Contents/Resources/python/bin/python3.12" -s gate/mac_probe.py "/Applications/SkyRadar Astro Studio.app" pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: probe
+          path: pictures
   build:
+    if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
     runs-on: macos-15
     timeout-minutes: 60
     steps:
