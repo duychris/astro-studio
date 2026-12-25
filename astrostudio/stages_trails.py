@@ -158,13 +158,14 @@ def st_star_trails(ctx, p, art):
         flat = cv2.GaussianBlur(np.maximum(flat, 1), (0, 0), 1)      # short exposures: their own dark signal does not matter
         flat = np.maximum(flat / np.percentile(flat[::9, ::9], 99, (0, 1)), .05).astype(np.float32)
 
-    lit = other = [None] * n
+    lit = other = keep = off = [None] * n            # keep: lit without the even light, which is taken off instead
     if p.get('plain'):
         maps = flashes.look(files, lambda i, m: pct(8 * i / m, f'tìm tấm bị đèn rọi {i}/{m}'))
         found = None if maps is None else flashes.find(maps, black)
         if found:
             lit, other = found
             flashes.note(lit, ctx.log)
+            off, keep = flashes.veil(maps, lit, black)
         del maps
     top, seen, ahead, half, st = 0.0, 0, None, {}, None
     passing = skymask.Passing() if p.get('by_stars') else None
@@ -196,8 +197,13 @@ def st_star_trails(ctx, p, art):
         f = f.astype(np.float32)
         if burnt is not None:
             f = np.minimum(f, burnt)
+        shot = None
+        if off[seen] is not None:
+            shot, light = f, np.dstack([flashes.full(x, f.shape) for x in off[seen]])
+            f = f - (light if flat is None else light / flat)
         if early:
             f = np.ascontiguousarray(np.rot90(f, early))
+            shot = None if shot is None else np.ascontiguousarray(np.rot90(shot, early))
         if shape is None:
             shape = f.shape                             # a camera not in the table: taken for a full-frame one
             move = trails.drift(float(np.median(expo)), focal, pix or 36000 / max(shape))
@@ -208,11 +214,12 @@ def st_star_trails(ctx, p, art):
             passing.add(cv2.resize(f, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if (k := skymask.WIDTH / max(f.shape)) < 1 else f)
         if seen == 0:                                   # the first frame is compared with the second
             ahead = one = f
+            first = shot
         else:
             if ahead is not None:
-                st.add(ahead, trails._lum(f - trails.background(f)), lit[0], other[0])
-                ahead = None
-            st.add(f, None, lit[seen], other[seen])
+                st.add(ahead, trails._lum(f - trails.background(f)), keep[0], other[0], first, lit[0])
+                ahead = first = None
+            st.add(f, None, keep[seen], other[seen], shot, lit[seen])
         seen += 1
         pct(88 * seen / n if lit[0] is None else 8 + 80 * seen / n, f'ghép vệt sao {seen}/{n}')
     pct(89, 'nối vệt sao')

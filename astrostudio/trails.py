@@ -129,11 +129,12 @@ class Stacker:
         self.n, self.move, self.clean, self.i, self.removed = n, move, clean, 0, []      # removed: (frame, x, y)
         self.plain, self.turn, self.mean = plain, turn, None
 
-    def add(self, f, beside=None, lit=None, other=None):
+    def add(self, f, beside=None, lit=None, other=None, shot=None, lamp=None):
         """beside: the brightness layer of a neighbouring frame, needed for the first one only. lit, other: maps of flashes.find() for
-        this frame: light of a lamp stays out of sky, trails and land, what was moved out of the land"""
+        this frame: light of a lamp stays out of sky, trails and land, what was moved out of the land. shot: the frame before an even
+        light was taken off f (flashes.veil), lamp: all that a lamp lit in it; the land goes by these two"""
         if self.plain:
-            return self._add_plain(f, beside, lit, other)
+            return self._add_plain(f, beside, lit, other, f if shot is None else shot, lit if lamp is None else lamp)
         if self.mean is None:
             h, w = f.shape[:2]
             self.mean, self.rise = np.zeros_like(f), np.zeros_like(f)               # sums
@@ -157,7 +158,7 @@ class Stacker:
         np.maximum(self.light, f, out=self.light)      # only shown on the land, where a moving lamp is wanted
         self.i += 1
 
-    def _add_plain(self, f, beside, lit, other):
+    def _add_plain(self, f, beside, lit, other, shot, lamp):
         from .flashes import Mean, full
         h, w = f.shape[:2]
         if self.mean is None:
@@ -172,19 +173,19 @@ class Stacker:
             self.removed += [(self.i, *xy) for xy in k]
         self.last = lum
         self.mean.add(f, lit)
-        self.ground.add(f, None if lit is None else np.maximum(lit, other))
+        self.ground.add(shot, None if lamp is None else np.maximum(lamp, other))
         self.rise += lum
         self._watch(lum)
         if lit is not None and (lit > .5).any():
-            lamp = full(lit, f.shape, self.turn) > .5
-            bad = lamp if bad is None else bad | lamp
+            out = full(lit, f.shape, self.turn) > .5
+            bad = out if bad is None else bad | out
         if bad is not None:
             lum, y = np.where(bad, -1e9, lum), np.where(bad, -1e9, y)
         new = lum > self.best                          # the moment: over the frame's own background, or a cloud would set it
         self.best[new], self.when[new] = lum[new], self.i
         new = y > self.most
         self.most[new], self.top[new] = y[new], f[new]
-        np.maximum(self.light, f, out=self.light)
+        np.maximum(self.light, shot, out=self.light)
         self.i += 1
 
     def _watch(self, lum):

@@ -27,3 +27,4 @@ Chủ dự án nói "làm vệt sao" là ghép nhiều tấm chụp liên tục 
 Xem thêm [[mau-that-cua-may-anh]], [[pano-khong-dung-gps]], [[gu-anh-cua-chu-du-an]].
 
 Tìm đèn rọi phải thử cả trên cảnh có mây trôi (D4, biển mây trên thị trấn), không chỉ cảnh đứng yên: so với tấm bên cạnh thì mây tấm nào cũng "lạ" (2026-12-26).
+Thử vệt sao phải dựng đủ cả bộ D4 105 tấm (`CHI_6177` tới `6281`): tấm 6252, 6253 có đèn rọi vào sương, thử 53 tấm đầu thì không thấy lỗi.

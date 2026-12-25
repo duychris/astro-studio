@@ -312,6 +312,18 @@ def _lamps(check, tmp):
     a, b = flashes.find(fog)
     check('lamps: drifting fog is left as it is, a torch beside it is found', (a[:, 40:] > .3).mean() < .002 and (b[:, 40:] > .3).mean() < .002 and
           a[20, 6:14, 12:28].min() > .9, f'{100 * (a[:, 40:] > .3).mean():.2f} and {100 * (b[:, 40:] > .3).mean():.2f} % of the fog left out')
+    # a lamp in the mist in front of the camera: an even light over sky and stars comes off, a torch on grass is left out as before
+    air = np.full((24, 6, 60, 80), 1e3, np.float32)
+    air[:, 1::2] = 900                                   # the dark end of each block
+    air[:, 1::2, 45:] = 500                              # grass
+    air *= rng.normal(1, .01, air.shape).astype(np.float32)
+    glow = 1500 * np.exp(-((np.mgrid[:60, :80][1] - 60) / 30.) ** 2).astype(np.float32)
+    air[12, :, :45] += glow[:45]
+    air[12, :, 45:] *= 3
+    off, keep = flashes.veil(air, flashes.find(air)[0])
+    left = air[12, ::2, 5:38, 25:75] - off[12][:, 5:38, 25:75]
+    check('lamps: an even light over the sky is taken off, one on the grass is left out', sum(x is not None for x in off) == 1 and np.abs(left / 1e3 - 1).max() < .12 and
+          keep[12, 5:38, 25:75].max() < .1 and keep[12, 50:].min() > .9 and off[12][:, 50:].max() < 1, f'left {np.abs(left / 1e3 - 1).max():.3f}')
     # the dark land of a phone jumps about by itself: no lamp in that, but a real one still is (X9 Ultra: every frame looked lit)
     rng = np.random.default_rng(8)
     maps = np.full((40, 6, 60, 80), 1e4, np.float32)

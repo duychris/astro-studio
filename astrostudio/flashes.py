@@ -73,6 +73,32 @@ def _still(m, floor):
     return 1 - cv2.GaussianBlur(cv2.dilate(_sm(np.median(np.abs(d), 0).max(0), *ALIVE).astype(np.float32), np.ones((5, 5), np.uint8)), (0, 0), 1.5)
 
 
+def _around(m, i):
+    """what the frames before and after show; always as many frames on both sides as there are"""
+    lo = int(np.clip(i - NEAR, 0, max(0, len(m) - 2 * NEAR - 1)))
+    return np.median(m[lo:lo + 2 * NEAR + 1], 0)
+
+
+def veil(maps, lit, black=0.):
+    """A lamp in the mist in front of the camera lays an even light over the sky: it lifts the dark and the middle of a block alike,
+    while light on grass or a branch goes with what it falls on. An even light can be taken off, and the stars of that frame stay
+    (left out, two such frames cut every trail in two; where the map had a hole the lamp came through as an orange patch: Nikon D4,
+    2026-12-26). -> (for every frame None or 3 x H x W, the light to take off; lit without what is dealt with by that)"""
+    m, off, lit = np.maximum(maps - np.float32(black), 1), [None] * len(maps), lit.copy()
+    soft = lambda x: np.stack([cv2.GaussianBlur(c, (0, 0), 1) for c in x])  # noqa: E731
+    for i in np.flatnonzero((lit > .5).mean((1, 2)) > SPOT):
+        near = _around(m, i)
+        d, usual = soft(m[i] - near), soft(near)
+        mid, dark = d[::2], d[1::2]
+        rise = (mid / usual[::2]).max(0)
+        k = (dark.sum(0) / np.maximum(mid.sum(0), 1e-3)).astype(np.float32)
+        even = _sm(k, .7, .85) * (1 - _sm(k, 1.2, 1.4)) * (mid.sum(0) > 0)
+        even = cv2.GaussianBlur(cv2.erode(even.astype(np.float32), np.ones((3, 3), np.uint8)), (0, 0), .8)
+        off[i] = (np.maximum(mid, 0) * even * _sm(rise, .04, .12)).astype(np.float32)
+        lit[i] *= 1 - even
+    return off, lit
+
+
 def find(maps, black=0., grain=False):
     """-> (lit, other), each n x H x W, 0..1: light the frames around do not have; something else than in most of the run.
     None: too few frames to tell. grain: small blocks of dark land jump about by themselves, light has to stand out of that too"""
@@ -83,9 +109,8 @@ def find(maps, black=0., grain=False):
     floor = np.float32(.02 * np.median(m[:, ::2], (0, 2, 3)))                    # of the readings: what is darker is noise
     floor = np.repeat(floor, 2)[None, :, None, None]
     lit, near = np.zeros((n, *m.shape[2:]), np.float32), np.empty_like(m)
-    for i in range(n):                                                           # always as many frames on both sides as there are
-        lo = int(np.clip(i - NEAR, 0, max(0, n - 2 * NEAR - 1)))
-        near[i] = np.median(m[lo:lo + 2 * NEAR + 1], 0)
+    for i in range(n):
+        near[i] = _around(m, i)
         d = (m[i] - near[i]) / (near[i] + floor[0])
         lit[i] = np.max([cv2.GaussianBlur(x, (0, 0), .8) for x in d], 0)
     if grain:

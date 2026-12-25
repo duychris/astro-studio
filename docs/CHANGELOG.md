@@ -9,7 +9,7 @@ Gồm mọi mục bên dưới cho tới 0.3.9. Bộ cài cho Windows, tải ở
 - **Vệt sao**: ba thanh mới. **Màu sao** trả màu thật cho vệt đã cháy trắng, **Đầu to** cho cuối vệt nở tròn (sao càng sáng càng to), **Thon vệt** làm chỗ mờ cũng nhỏ dần. Kiểu Sao chổi và Thon hai đầu dùng sẵn hai thanh sau.
 - **Bỏ kiểu Xoáy**: vệt thật bị bẻ cong thì sao vỡ nát. Dự án cũ từng dùng thanh này thì mở lại sẽ thấy vệt thẳng như lúc chụp.
 - **Vệt sao chạy tiếp sau cây khô**, cành không bị cắt vụn, tán cây không thành mảng trống. Chỉ áp cho dự án mới.
-- **Đèn pin, đèn xe rọi vào cảnh** ở vài tấm không còn làm cỏ cây sáng bất thường: app tự tìm, chỉ bỏ đúng chỗ bị sáng ở đúng tấm đó, không bỏ cả tấm. Có ở vệt sao và phần đất của ảnh Ngân Hà chụp RAW, dự án mới.
+- **Đèn pin, đèn xe rọi vào cảnh** ở vài tấm không còn làm cỏ cây sáng bất thường: app tự tìm, chỉ bỏ đúng chỗ bị sáng ở đúng tấm đó, không bỏ cả tấm. Đèn rọi vào sương làm sáng cả trời thì app trừ lớp sáng đó, vệt sao không bị đứt. Mây trôi trên đèn thị trấn được để nguyên. Có ở vệt sao và phần đất của ảnh Ngân Hà chụp RAW, dự án mới.
 - **Timelapse**: ô **Bỏ đèn rọi vào đất** (nhóm Nhấp, mặc định tắt). Chỗ đất bị rọi lấy lại từ khung gần nhất, vệt sao không dính đèn.
 - **Ảnh Ngân Hà có cây**: hết đường gờ giữa trời dựng lại và trời ghép, hết mẩu mây sót ở mép ảnh. Chỉ áp cho dự án mới.
 - **Sửa lỗi**: timelapse RAW chụp dọc dừng giữa chừng vì mặt nạ trời lệch cỡ với khung hình.
