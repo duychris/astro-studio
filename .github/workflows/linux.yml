@@ -4,7 +4,7 @@ name: Linux
 on:
   workflow_dispatch:
   push:
-    branches: [feat/mac]
+    branches: [feat/mac, thu/linux]          # the second: without starting the Macs
 permissions:
   contents: read
 concurrency:
@@ -20,7 +20,8 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq autoconf automake libtool pkg-config cmake nasm zlib1g-dev squashfs-tools patchelf libxcb-cursor0 libxcb-icccm4 \
-            libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-xkb1 libxcb-xinerama0 libxkbcommon0 libxkbcommon-x11-0 >/dev/null
+            libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-xkb1 libxcb-xinerama0 libxkbcommon0 libxkbcommon-x11-0 \
+            libegl1 libgl1 libfontconfig1 libdbus-1-3 >/dev/null      # these four any desktop has
       - uses: actions/cache@v6
         with:
           path: native
@@ -29,6 +30,8 @@ jobs:
         run: bash setup/native.sh native
       - name: App and AppImage
         run: python3 -u setup/build_linux.py --native native --out dist
+      - name: What is big in it
+        run: cd dist/AstroStudio.AppDir/usr; du -xam . | sort -rn | head -45
       - name: Check the app
         run: dist/AstroStudio.AppDir/usr/python/bin/python3.12 -B gate/portable.py dist/AstroStudio.AppDir/usr
       - uses: actions/upload-artifact@v7
@@ -47,6 +50,7 @@ jobs:
         with: {name: linux}
       - name: It mounts by itself
         run: |
+          sudo apt-get update -q; sudo apt-get install -yq libegl1 libgl1 libfontconfig1 libdbus-1-3 >/dev/null
           chmod +x *.AppImage; f=$(ls $PWD/*.AppImage)
           "$f" --python -c "import os, sys; print('mounted', sys.executable, os.environ['APPIMAGE'])" || echo "NOT MOUNTED"
           "$f" --appimage-extract >/dev/null; echo "APP=$PWD/squashfs-root/usr" >> "$GITHUB_ENV"

@@ -23,12 +23,16 @@ Lệnh đầu dựng `dist/SkyRadar Astro Studio/` (726 MB, gồm FFmpeg 231 MB,
 Icon do `setup/make_icon.py` vẽ ra `astrostudio/gui/icon.ico`; chỉ chạy lại khi muốn đổi hình.
 Mỗi lần dựng thay hẳn bản cũ trong `dist/`; script không đụng thư mục nào không phải do nó tạo. Còn thiếu gì: [standalone.md](../docs/nghien-cuu/standalone.md).
 
-## Dựng bản Mac (chip Apple, macOS 15 trở lên)
+## Dựng bản Mac (chip Apple và chip Intel, macOS 15 trở lên)
 
 Máy chủ dự án là Windows nên bản Mac dựng trên máy Mac của GitHub: `.github/workflows/mac.yml`, tự chạy khi đẩy nhánh `feat/mac`. Lấy tệp về:
 
 ```powershell
-gh run download --name mac-dmg --dir dist/mac
+gh run download --name mac-arm64 --dir dist/mac
+```
+
+```powershell
+gh run download --name mac-intel --dir dist/mac
 ```
 
 `setup/native.sh` dựng LibRaw và FFmpeg, `setup/build_mac.py` ghép app và đóng `.dmg`, `gate/portable.py` và `gate/mac_window.py` kiểm. M31 và Orion không kiểm được ở đó vì `gate/data/` không lên git.
@@ -42,7 +46,18 @@ Ký và công chứng: tự bật khi repo có đủ năm Secrets (Settings, Sec
 | `NOTARY_KEY_P8` | Nội dung tệp `.p8` của khoá App Store Connect API |
 | `NOTARY_KEY_ID`, `NOTARY_ISSUER` | Key ID và Issuer ID của khoá đó |
 
-Bản Mac không tự cài bản mới. Khi có bản Mac mới thì thêm `"mac": "<số bản>"` vào payload của `update.json`; không có mục này thì app trên Mac không báo gì.
+Bản Mac không tự cài bản mới, chỉ báo khi `update.json` có mục `"mac"` (`release.py prepare` tự ghi, xem mục Linux bên dưới).
+
+## Dựng bản Linux (AppImage, x86-64)
+
+Cũng trên máy của GitHub: `.github/workflows/linux.yml`, tự chạy khi đẩy nhánh `feat/mac`. Dựng trên Ubuntu 22.04 vì dựng ở bản nào thì chỉ chạy từ bản đó trở lên. Lấy tệp về:
+
+```powershell
+gh run download --name linux --dir dist/linux
+```
+
+`setup/native.sh` dựng LibRaw và FFmpeg (chung với Mac), `setup/build_linux.py` ghép app và đóng AppImage, `gate/portable.py` và `gate/linux_window.py` kiểm; cửa sổ được mở thử trên bảy bản Linux trong Docker.
+Bản Linux cũng chỉ báo có bản mới, khi `update.json` có mục `"linux"`. `release.py prepare` tự ghi `mac` và `linux` theo số bản của các file mà `site/public/index.html` đang dẫn tới, nên sửa link Mac, Linux trong trang trước khi chạy lệnh đó.
 
 ## Gửi bản mới cho người dùng
 

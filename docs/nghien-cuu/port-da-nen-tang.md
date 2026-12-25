@@ -1,6 +1,7 @@
 # Port sang macOS, Linux, Android, iOS
 
-Claude, 2026-12-25. Xét trên `main` (ed53fed, bản 0.3.9, đã bỏ Siril). Chưa sửa dòng code nào.
+Claude, 2026-12-25. Xét trên `main` (ed53fed, bản 0.3.9, đã bỏ Siril). Lúc viết chưa sửa dòng code nào.
+Cập nhật 2026-12-26: Mac chip Apple, Mac chip Intel và Linux x86_64 đã làm, mục "Đã làm" ở dưới. Các bảng khác giữ như lúc nghiên cứu.
 
 ## Kết luận
 
@@ -8,9 +9,17 @@ Claude, 2026-12-25. Xét trên `main` (ed53fed, bản 0.3.9, đã bỏ Siril). C
 |---|---|---|
 | Linux x86_64 | Cao | Giữ code, sửa ít chỗ, đóng AppImage |
 | macOS chip Apple | Cao | Giữ code, sửa như Linux, thêm ký và công chứng của Apple |
-| macOS chip Intel | Không nên | Numba không còn bản dựng cho Mac Intel từ 0.64 |
+| macOS chip Intel | Được, hạn ngắn | PyPI không còn Numba cho Mac Intel từ 0.63 nhưng conda-forge vẫn dựng đúng bản app dùng (kết luận đầu là "không nên", đã sửa) |
 | Android | Phải viết lại phần lớn | Giao diện mới, engine C++ |
-| iOS | Phải viết lại, còn vướng giấy phép | Như Android, thêm chuyện GPL với App Store |
+| iOS, iPadOS | Phải viết lại, còn vướng giấy phép | Như Android, thêm chuyện GPL với App Store. iPad chung nền với iPhone nên không dùng lại được app Mac, nhưng màn hình lớn, máy chip M có 8 GB RAM trở lên: làm di động thì nên bắt đầu từ iPad |
+
+## Đã làm (2026-12-26)
+
+- **Linux**: một file AppImage, dựng trên Ubuntu 22.04 (`setup/build_linux.py`). Có sẵn libxcb-cursor và các thư viện xcb phụ, vì nhiều bản Linux không cài sẵn; driver đồ hoạ, phông và X11 lấy của máy.
+  Trên Linux dùng `opencv-python-headless`: bản `opencv-python` đòi thêm libxcb của máy, thiếu là engine không chạy (thấy ở lượt thử trên sáu bản Linux).
+- **Mac Intel**: `.dmg` riêng, cùng kịch bản với chip Apple (`setup/build_mac.py`). Numba 0.68.1, llvmlite 0.50.0 và zstd lấy từ conda-forge, khoá bằng SHA-256.
+- Hạn của Mac Intel: opencv cần macOS 15, tức máy đời khoảng 2018 tới 2020; macOS 26 là bản cuối cho chip Intel; máy `macos-15-intel` của GitHub dự kiến ngừng khoảng mùa thu 2027.
+- Chưa làm cho Linux: đổi màu theo hồ sơ màn hình (Windows và Mac có), máy chip ARM.
 
 ## Đã kiểm
 
