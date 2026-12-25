@@ -2,15 +2,16 @@
 
 Cập nhật: 2026-12-25, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Bản 0.3.9: dựng và thử xong, CHƯA lên trang (Claude, 2026-12-25, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
+## Bản 0.3.9 đã phát hành (Claude, 2026-12-25, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)
 
-Chủ dự án giao ở phiên "Thoát ly siril" trước khi ngủ: "nhắn cho task handoff phát hành bản 0.3.9 … Push web / update". Lệnh `release.py publish` bị bộ kiểm quyền của phiên chặn, chờ chủ dự án cho phép.
+Chủ dự án giao ở phiên "Thoát ly siril" trước khi ngủ: "nhắn cho task handoff phát hành bản 0.3.9 … Push web / update". Chủ dự án duyệt lệnh `release.py publish`, đã chạy ngày 2026-12-25.
 
 - Bộ cài: `dist/SkyRadar-Astro-Studio-0.3.9-setup.exe` trong worktree `stack-tif`, 197 MB, dựng từ ed53fed, SHA-256 384a30b79dcaa5a2ab6b6e8cbb5c7c9e72a6292ebd4b7dd49dabf5de915dc87d.
-- `release.py prepare` đã chạy, trang và `update.json` đã commit ở nhánh này. Còn lại: `python -s setup/release.py publish` từ worktree này, kiểm trang thật, rồi đẩy nhánh lên `main`. Đừng dựng lại: SHA sẽ khác.
+- VERIFIED trên studio.skyradar.vn: trang và `update.json` giống hệt bản trong repo; file tải về đúng 196.677.270 byte và đúng SHA. Code của bản 0.3.8 hỏi trang thật, thấy 0.3.9, tải về và kiểm chữ ký đạt; bản 0.3.9 báo không có bản mới hơn.
+- Có lỗi thì phát hành số cao hơn, không ghi đè file 0.3.9 trên R2.
 - VERIFIED: `gate/portable.py` đạt trên bản dựng. Cài 0.3.8 thật (AppId riêng) rồi cập nhật lên 0.3.9: 6.918 tệp khớp bản dựng, thư mục `siril` cũ mất, không sót tệp, biểu tượng ngoài màn hình không bị đụng.
   App 0.3.8 nhận chữ ký của `update.json` mới. Bản đã cài chạy trọn 11 NEF D600 (7 phút 27, không tô đất). Trang xem ở 1440 và 375 điểm.
-- PENDING: tải và cập nhật qua mạng từ trang thật; máy Windows sạch; Fuji X-Trans. Video promo chưa đăng.
+- PENDING: bấm cập nhật từ trang thật trong cửa sổ app đã cài (mới thử tải bằng code và cài bằng bộ thử riêng); máy Windows sạch; Fuji X-Trans. Video promo chưa đăng.
 
 ## App không còn Siril, chuẩn bị 0.3.9 (Claude, đêm 2026-12-25, nhánh `feat/bo-siril`, worktree `bo-siril`)
 
