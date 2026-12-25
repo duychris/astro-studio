@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 (Claude, sửa lỗi bản 0.3.9 và thêm Gỡ nền, chưa phát hành)
+
+- **Sửa lỗi**: ảnh Ngân Hà đã kéo "Làm nổi Dải Ngân Hà" hay "Độ nổi chi tiết" thì nút **Tự động** của Cả ảnh và Nền trời báo "Không đo được ảnh". Nay chạy được.
+- **Gỡ nền** cho ảnh Ngân Hà: ô tích ở vùng Nền, kèm thanh Mức gỡ nền. Trừ ánh đèn đô thị và mảng màu loang, giữ dải Ngân Hà, sao và đất đã tô. Mặc định tắt, ảnh cũ không đổi.
+- **Tiến độ khi stack ảnh máy ảnh** hiện suốt quá trình kèm tên việc đang làm, không còn im vài phút. Kết quả ghép không đổi.
+- **Trang Nhập ảnh**: ẩn ngay ô không cần khi chọn mục tiêu, nói lý do khi chưa tạo được dự án, hết nhắc bước San nền ở ảnh Ngân Hà.
+- **Giao diện**: thanh bước thu gọn hiện lại số; trang Chạy còn một nút Chạy tất cả và có lối sang Màu & nền; trang Màu & nền ngắn lại, nút cuối không bị cắt; màn hình đầu gợi ý kéo thả ảnh.
+
 ## 0.3.9, 2026-12-25
 
 App tự làm mọi bước, không cần Siril nữa (mục ngay bên dưới), cùng các mục ghi "chưa phát hành" phía dưới.
