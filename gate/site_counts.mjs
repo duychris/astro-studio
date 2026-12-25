@@ -27,6 +27,16 @@ ok('the line is on the page, without an ETag', first && !first.etag, first);
 await adds('a visit', async () => (await get('/')).text(), [1, 0, 0]);
 await adds('a visit with a link tag', async () => (await get('/?tu=facebook')).text(), [1, 0, 0]);
 await adds('a visit that knows the page already', async () => { const r = await get('/', WEB, { 'If-None-Match': '*' }); ok('  gets the page with new numbers', r.status === 200, r.status); await r.text(); }, [1, 0, 0]);
+await adds('a visit to the English page and to two guides', async () => {
+  const en = await (await get('/en/')).text();
+  ok('  the line in English', /id="dem">Page views: [\d,]+\. Downloads: [\d,]+ \(Windows\s[\d,]+, macOS\s[\d,]+\)\. Counted since \d+ \w+ \d{4}\./.test(en), en.match(/<p[^>]*id="dem".*/)?.[0]);
+  for (const p of ['/huong-dan/ghep-star-trail/', '/en/star-trail-software/']) ok(`  ${p}`, (await get(p)).status === 200);
+}, [3, 0, 0]);
+await adds('a guide that is not there, one without its last slash, a robot on a guide', async () => {
+  ok('  404', (await get('/en/khong-co/')).status === 404);
+  ok('  to the address with a slash', (await fetch(AT + '/en/star-trail-software', { redirect: 'manual', headers: { 'User-Agent': WEB } })).headers.get('Location') === '/en/star-trail-software/');
+  await (await get('/en/star-trail-software/', 'Googlebot/2.1')).text();
+}, [0, 0, 0]);
 await adds('robots, link previews, prefetch, HEAD', async () => {
   for (const ua of ['Googlebot/2.1', 'facebookexternalhit/1.1', 'curl/8']) await (await get('/', ua)).text();
   await (await get('/', WEB, { 'Sec-Purpose': 'prefetch' })).text(); await get('/', WEB, {}, 'HEAD');

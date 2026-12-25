@@ -1,6 +1,6 @@
 // studio.skyradar.vn/tai/<file>: installers from the private R2 bucket. /video/<file>: static, in parts. Everything else is a static file in public/.
-// The first page and the installers are counted: counts.js.
-import { download, home } from './counts.js';
+// The pages people read and the installers are counted: counts.js.
+import { download, guide, home } from './counts.js';
 
 // Safari only plays a video when the server answers with the bytes it asked for; static files always come whole.
 async function video(req, res) {
@@ -20,7 +20,8 @@ async function video(req, res) {
 export default {
   async fetch(req, env, ctx) {
     const path = new URL(req.url).pathname;
-    if (path === '/') return home(req, env, ctx);
+    if (path === '/' || path === '/en/') return home(req, env, ctx, path === '/' ? 'vi' : 'en');
+    if (/^\/(en|huong-dan)\//.test(path)) return guide(req, env, ctx);
     if (path.startsWith('/video/')) return video(req, await env.ASSETS.fetch(req));
     const name = path.match(/^\/tai\/([\w.-]+)$/)?.[1];
     if (!name) return env.ASSETS.fetch(req);

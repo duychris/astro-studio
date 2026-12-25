@@ -74,17 +74,17 @@ def manifest(setup, version, notes, private, date=None, mac=None):
     return json.dumps({'payload': payload, 'sig': sign(payload, private)}, ensure_ascii=False, indent=1) + '\n'
 
 
-def page(html, rel):
+def page(html, rel, where='index.html'):
     """The download page for the new version on Windows; what it says of the Mac is written by hand. Each place must be found as often as expected, or the page was changed."""
     v, mb = r'\d+(?:\.\d+)+', f'{rel.item.size / 1e6:.0f} MB'
     for pattern, new, n in ((rf'/tai/SkyRadar-Astro-Studio-{v}-setup\.exe', f'/tai/{rel.item.file}', 2),
                             (rf'<small id="win">{v}, \d+ MB', f'<small id="win">{rel.version}, {mb}', 1),
-                            (r'File \.exe \d+ MB', f'File .exe {mb}', 1),
-                            (rf'-setup\.exe">Tải bản {v}</a>', f'-setup.exe">Tải bản {rel.version}</a>', 1),
+                            (r'(File \.exe |A )\d+ MB(?=, Unsigned| \.exe)', rf'\g<1>{mb}', 1),
+                            (rf'-setup\.exe">(Tải bản|Download) {v}</a>', rf'-setup.exe">\g<1> {rel.version}</a>', 1),
                             (r'id="sha-win">[0-9a-f]{64}<', f'id="sha-win">{rel.item.sha256}<', 1)):
         html, got = re.subn(pattern, new, html)
         if got != n:
-            sys.exit(f'site/public/index.html: {got} instead of {n} times: {pattern}')
+            sys.exit(f'site/public/{where}: {got} instead of {n} times: {pattern}')
     return html
 
 
@@ -119,11 +119,11 @@ def prepare():
         sys.exit('the site already has a newer version')
     text = manifest(built(), __version__, notes, PRIVATE)
     rel = updates.read(text)                         # as the app will
-    index = SITE / 'public' / 'index.html'
-    html = page(index.read_text(encoding='utf-8'), rel)
+    pages = {where: page((SITE / 'public' / where).read_text(encoding='utf-8'), rel, where) for where in ('index.html', 'en/index.html')}
     out.write_text(text, encoding='utf-8', newline='\n')
-    index.write_text(html, encoding='utf-8', newline='\n')
-    print(f'{rel.version}: {rel.item.size / 1e6:.0f} MB, SHA-256 {rel.item.sha256}\nlook at site/public/index.html, then: setup/release.py publish')
+    for where, html in pages.items():
+        (SITE / 'public' / where).write_text(html, encoding='utf-8', newline='\n')
+    print(f'{rel.version}: {rel.item.size / 1e6:.0f} MB, SHA-256 {rel.item.sha256}\nlook at site/public/index.html and en/index.html, then: setup/release.py publish')
 
 
 def remote(url):

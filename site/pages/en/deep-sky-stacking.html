@@ -1,0 +1,38 @@
+pair: stack-anh-thien-van
+title: Free deep-sky stacking software for beginners · Astro Studio
+desc: Stack nebula and galaxy photos on Windows or Mac for free. What lights, darks, flats and bias are for, what happens without them, and how many frames you need.
+name: Deep-sky stacking
+h1: Deep-sky stacking for nebulae and galaxies
+lead: Nebulae and galaxies are so faint that a single 30-second frame shows next to nothing. Collect dozens or hundreds, stack them, and there is something to stretch.
+img: orion-a7-038 900 1800 1190 | Orion with the Horsehead Nebula, the Flame Nebula and M42
+cap: Orion, Sony A7, 200 mm, 43 × 30 s. An already stacked FITS file, opened in Astro Studio and finished there.
+og: og-orion-a7-038.jpg
+date: 2026-12-26
+
+<h2>Lights, darks, flats, bias</h2>
+<dl class="rows">
+<div><dt>Lights</dt><dd>Your pictures of the sky. More is better.</dd></div>
+<div><dt>Darks</dt><dd>Lens cap on, same ISO, same exposure time, taken on the spot so the sensor is at the same temperature. They remove hot pixels and dark current.</dd></div>
+<div><dt>Flats</dt><dd>An evenly lit surface with focus and aperture untouched. They divide out vignetting and dust.</dd></div>
+<div><dt>Bias</dt><dd>Lens cap on, fastest shutter speed. They tell the software where black is.</dd></div>
+</dl>
+<p>Starting out with lights only? Stack them anyway. Astro Studio finds hot pixels in the sensor data before color is worked out, and evens out the background when there are no flats. The one thing it can't guess is dust: take flats, or click the spots away afterwards.</p>
+
+<h2>What the app does</h2>
+<ol>
+<li>You choose <b>Deep-sky</b> and a folder. Subfolders named lights, darks, flats and bias are recognized. Anything it gets wrong you change in the table.</li>
+<li>It measures the stars in every frame. Blurred ones are left out and sharp ones count for more.</li>
+<li>It aligns and stacks, rejecting airplane and satellite trails.</li>
+<li>It works out which part of the sky you shot and matches it to the Gaia star catalog, even if the file has no coordinates or focal length. The catalog is a one-time 1.2 GB download.</li>
+<li>Color is calibrated on the stars, then come gradient removal, denoise, sharpening and star removal. No AI is involved in those: they are computed from your own frames.</li>
+<li>You adjust nebula, Ha, sky background and stars with separate sliders.</li>
+</ol>
+
+<h2>How many frames are enough?</h2>
+<p>Think in total exposure time. The Orion Nebula is bright and ten minutes already shows it. Give Andromeda about an hour. Faint things like Barnard's Loop want several hours, fewer under a really dark sky.</p>
+<p>The one below breaks that rule: 7 × 30 s on a Nikon D600 at 70 mm, no darks, no flats. The loop is there because the sky was dark. So is quite a bit of noise.</p>
+<figure class="big"><a href="/img/orion-d600-1800.webp"><img src="/img/orion-d600-1800.webp" srcset="/img/orion-d600-900.webp 900w, /img/orion-d600-1800.webp 1800w" sizes="(max-width:860px) 90vw, 780px" width="1800" height="1200" loading="lazy" alt="Orion with Barnard's Loop, the Horsehead Nebula and M42"></a><figcaption>Orion, Nikon D600, 7 × 30 s.</figcaption></figure>
+
+<h2>Already stacked somewhere else?</h2>
+<p>Open the FITS or TIFF from Siril, DeepSkyStacker or PixInsight under <b>Stacked image</b> and the app skips the stacking. Stacks from several nights or several cameras can be combined too, matched by star position.</p>
+<p>For a mosaic, choose Pano / Mosaic. Each panel is stacked first, then they are joined into one picture.</p>

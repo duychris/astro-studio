@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-26 (Claude, trang studio.skyradar.vn: tiếng Anh, bài hướng dẫn, SEO)
+
+- **Trang tiếng Anh** ở `/en/`, có ảnh giao diện tiếng Anh chụp từ 0.4.0, nút đổi ngôn ngữ ở đầu trang.
+- **Tám bài hướng dẫn, mỗi bài hai thứ tiếng** (`/huong-dan/`, `/en/`): stack Milky Way, star trail, deep-sky, timelapse, pano, Dwarf 3 và Seestar, chụp bằng điện thoại, Sequator cho Mac.
+- Tiêu đề, mô tả, H1 theo cụm từ người ta tìm thật; hreflang, dữ liệu cấu trúc (app, bài viết, video), ảnh chia sẻ riêng, sitemap 18 trang.
+- Lượt xem tính cả trang tiếng Anh và các bài hướng dẫn. `release.py` sửa số bản ở cả hai trang chủ.
+
 ## 2026-12-26 (Claude, trang studio.skyradar.vn đếm lượt xem và lượt tải, đã đưa lên)
 
 - Dưới nút tải có một dòng cho mọi người xem: tổng lượt xem trang, tổng lượt tải, chia Windows và macOS, đếm từ ngày nào.
