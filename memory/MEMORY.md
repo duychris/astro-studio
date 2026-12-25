@@ -41,3 +41,4 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Tripod và tracker](tripod-va-tracker.md) — hai kiểu chụp, đất xử lý khác nhau; tách cây bằng trời sạch x bóng cây
 - [Dải nhạt màu khi làm nổi](dai-nhat-mau-khi-lam-noi.md) — thanh từng nhân sáng cả lớp trời xám trước dải; nay ánh sáng thêm vào mang màu của dải (`own_band`, dự án mới)
 - [Không còn Siril](thu-stack-rieng.md) — từ 0.3.9 mọi bước là code của app (raw, debayer, frames, ownstack, platesolve, spcc); số đo so với Siril, bẫy; đừng đưa Siril trở lại
+- [Trang studio.skyradar.vn và SEO](trang-studio-seo.md) — hai thứ tiếng, tám cặp bài; sửa một bên thì sửa cả bên kia, đừng ghi điều chưa kiểm

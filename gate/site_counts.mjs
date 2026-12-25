@@ -15,7 +15,8 @@ async function shown(ua = 'curl/8') {                        // a robot reads wi
 let bad = 0;
 const ok = (what, good, seen) => { console.log(good ? 'PASS' : 'FAIL', what, good ? '' : JSON.stringify(seen)); bad += !good; };
 async function adds(what, act, want) {
-  const a = await shown(); await act(); await new Promise((r) => setTimeout(r, 400)); const b = await shown();
+  const a = await shown(); await act(); await new Promise((r) => setTimeout(r, 400));
+  let b; for (let i = 0; i < 10 && !(b = await shown()); i++) await new Promise((r) => setTimeout(r, 500));      // the line hides when the database takes over a second
   const got = ['view', 'win', 'mac', 'linux'].map((k) => b[k] - a[k]);
   ok(what, got.join() === [...want, 0].slice(0, 4).join() && b.all === b.win + b.mac + b.linux, { got, want });
 }
@@ -38,7 +39,7 @@ await adds('a guide that is not there, one without its last slash, a robot on a 
   await (await get('/en/star-trail-software/', 'Googlebot/2.1')).text();
 }, [0, 0, 0]);
 await adds('robots, link previews, prefetch, HEAD', async () => {
-  for (const ua of ['Googlebot/2.1', 'facebookexternalhit/1.1', 'curl/8']) await (await get('/', ua)).text();
+  for (const ua of ['Googlebot/2.1', 'Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)', 'facebookexternalhit/1.1', 'curl/8']) await (await get('/', ua)).text();
   await (await get('/', WEB, { 'Sec-Purpose': 'prefetch' })).text(); await get('/', WEB, {}, 'HEAD');
 }, [0, 0, 0]);
 await adds('Windows installer', file('thu-setup.exe'), [0, 1, 0]);

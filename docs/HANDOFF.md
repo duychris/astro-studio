@@ -20,7 +20,7 @@ Chủ dự án: "Làm hoàn thiện 2 phiên bản mac intel và linux - sau đ�
 Chủ dự án: "SEO thật mạnh cho trang này... cả tiếng Anh lẫn tiếng Việt". Bing: bỏ. Cách sửa trang: [setup/README.md](../setup/README.md), từ khoá và số đo ban đầu: [nghien-cuu/seo-studio.md](nghien-cuu/seo-studio.md).
 
 - VERIFIED: `site_counts.mjs`, `update_synthetic.py`, `site_pages.py check` đạt; xem bằng mắt 1280 và 375 px, 10 trang tiếng Việt và trang chủ tiếng Anh không tràn ngang.
-- VERIFIED trên trang thật (Version `22219116-4b2b-4658-8b06-df63dfb9472a`): 18 trang trả 200, trang lạ trả 404. Sitemap đã gửi trong Search Console, Google đọc được đủ 18 trang; đã xin lập chỉ mục cho các trang chính. Google hiện hay chưa thì phải chờ vài ngày tới vài tuần.
+- VERIFIED trên trang thật (lần đưa lên đầu: Version `22219116-4b2b-4658-8b06-df63dfb9472a`): 18 trang trả 200, trang lạ trả 404. Sitemap đã gửi trong Search Console, Google đọc được đủ 18 trang; đã xin lập chỉ mục cho các trang chính. Google hiện hay chưa thì phải chờ vài ngày tới vài tuần. Máy kiểm tra của Google từng bị đếm là người xem (2 lượt mỗi lần xin lập chỉ mục); đã lọc và trừ lại 21 lượt trong D1.
 - Hệ máy chạy được (Windows, Mac chip Apple) chỉ ghi ở hai trang chủ; bài hướng dẫn dẫn về đó. Có bản Linux hay Mac Intel thì sửa hai trang chủ, dòng `free` trong `setup/site_pages.py`, và bài Sequator cho Mac.
 - PENDING: skyradar.vn chưa có link nào tới studio.skyradar.vn (đo 2026-12-26). Đó là link nên có nhất, nằm ở dự án khác.
 

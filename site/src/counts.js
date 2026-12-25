@@ -1,6 +1,6 @@
 // How many times the pages were opened and the installers were fetched, shown to everyone on the two first pages.
 // Only sums by day are kept: no address, no cookie, nothing about the visitor. Counting must never stop the page or a download.
-const ROBOT = /bot|crawl|spider|slurp|preview|externalhit|monitor|headless|lighthouse|curl|wget|python|^$/i;
+const ROBOT = /bot|google-|googleother|crawl|spider|slurp|preview|externalhit|monitor|headless|lighthouse|curl|wget|python|^$/i;
 
 const person = (req) => !ROBOT.test(req.headers.get('User-Agent') ?? '') && !/prefetch|prerender/i.test(req.headers.get('Sec-Purpose') ?? req.headers.get('Purpose') ?? '');
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);      // Vietnam has one time zone and no summer time
