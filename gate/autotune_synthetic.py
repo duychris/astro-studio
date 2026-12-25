@@ -209,6 +209,11 @@ def shown_as_shot(check, _tmp):
     check('auto, as shot: the white balance is set too', cast(q) < .06 < .25 < cast({}), f'{cast({}):.2f} -> {cast(q):.3f}')
     check('auto, as shot: a dark picture gets lighter', q['exposure'] + q['sky_ev'] > .3, q)
     check('auto, as shot: pressing twice is pressing once', A.group(v, 'mw_layers', 'whole', q, zero('mw_layers', 'whole')) == {k: q[k] for k in A.GROUPS['mw_layers']['whole']})
+    for p in ({'mw': .5}, {'mw_detail': .5}, {'mw': .4, 'bge': 1., 'bge_amount': .7}):      # 0.3.9 stopped here: the layers of the band kept their full size
+        for g in ('whole', 'sky', 'land'):
+            v.render({**mwlayers.DEFAULTS, **p})                                 # as in the window: the picture is drawn first
+            got = A.group(v, 'mw_layers', g, {**mwlayers.DEFAULTS, **p}, zero('mw_layers', g))
+            check(f'auto, as shot: {g} is measured with {p}', set(got) == set(A.GROUPS['mw_layers'][g]) and np.isfinite(list(got.values())).all(), got)
     t = Paths()
     t._c.own = True
     b = A.group(t, 'trails_finish', 'balance', {}, zero('trails_finish', 'balance'))

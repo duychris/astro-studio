@@ -56,6 +56,13 @@ def _small(a, size):
     return cv2.resize(np.asarray(a, np.float32), size, interpolation=cv2.INTER_AREA)
 
 
+def _all_small(x, size, was):
+    """every map of the size was = (h, w), also those inside a tuple (the layers of the band, the surface of the sky)"""
+    if isinstance(x, tuple):
+        return tuple(_all_small(v, size, was) for v in x)
+    return _small(x, size) if isinstance(x, np.ndarray) and x.shape[:2] == was else x
+
+
 def _size(w, h):
     w2 = min(SIZE, w)
     return w2, max(16, int(round(h * w2 / w)))
@@ -131,10 +138,8 @@ class Bands:
         c = prev._core
         w, h = c['W'], c['H']
         size = _size(w, h)
-        self.c = {k: _small(v, size) if isinstance(v, np.ndarray) and v.shape[:2] == (h, w) else v for k, v in c.items()}
+        self.c = {k: _all_small(v, size, (h, w)) for k, v in c.items() if k != 'lev'}      # 'lev' is worked out again at this size
         self.c.update(W=size[0], H=size[1], u=c['u'] * size[0] / w)
-        if c['model']:
-            self.c['model'] = (_small(c['model'][0], size), *c['model'][1:])
         self.how, self.cut = prev.how, lambda a: _cut(a, prev, cut)
         S, band = self.cut(self.c['S']), self.cut(self.c['where'])
         self.sky, self.obj, self.land = (S > .99) & (band < .05), (S > .99) & (band > .5), S < .01
