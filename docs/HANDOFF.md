@@ -22,7 +22,8 @@ Chủ dự án: "SEO thật mạnh cho trang này... cả tiếng Anh lẫn ti�
 - VERIFIED: `site_counts.mjs`, `update_synthetic.py`, `site_pages.py check` đạt; xem bằng mắt 1280 và 375 px, 10 trang tiếng Việt và trang chủ tiếng Anh không tràn ngang.
 - VERIFIED trên trang thật (lần đưa lên đầu: Version `22219116-4b2b-4658-8b06-df63dfb9472a`): 18 trang trả 200, trang lạ trả 404. Sitemap đã gửi trong Search Console, Google đọc được đủ 18 trang; đã xin lập chỉ mục cho các trang chính. Google hiện hay chưa thì phải chờ vài ngày tới vài tuần. Máy kiểm tra của Google từng bị đếm là người xem (2 lượt mỗi lần xin lập chỉ mục); đã lọc và trừ lại 21 lượt trong D1.
 - Hệ máy chạy được (Windows, Mac chip Apple) chỉ ghi ở hai trang chủ; bài hướng dẫn dẫn về đó. Có bản Linux hay Mac Intel thì sửa hai trang chủ, dòng `free` trong `setup/site_pages.py`, và bài Sequator cho Mac.
-- PENDING: skyradar.vn chưa có link nào tới studio.skyradar.vn (đo 2026-12-26). Đó là link nên có nhất, nằm ở dự án khác.
+- Link từ skyradar.vn: thêm 2026-12-26 ở repo skyradar-web, PR 140 (bảng chào trang chính, `/about`, `/en/about`, `/download`, 54 trang `/diem-chup/`). Đổi địa chỉ bài `/huong-dan/stack-anh-milky-way/`, `ghep-star-trail`, `chup-dai-ngan-ha-bang-dien-thoai` thì phải sửa cả bên đó.
+- Topic GitHub: 18 topic, chủ dự án duyệt, đưa lên 2026-12-26.
 
 ## Trang studio.skyradar.vn đếm lượt xem, lượt tải (Claude, 2026-12-26, nhánh `feat/dem-luot`, worktree `dem-luot`)
 
