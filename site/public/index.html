@@ -10,7 +10,7 @@
 <link rel="alternate" hreflang="vi" href="https://studio.skyradar.vn/">
 <link rel="alternate" hreflang="en" href="https://studio.skyradar.vn/en/">
 <link rel="alternate" hreflang="x-default" href="https://studio.skyradar.vn/en/">
-<meta name="theme-color" content="#181818">
+<meta name="theme-color" content="#0b0e14">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="vi_VN">
 <meta property="og:url" content="https://studio.skyradar.vn/">
@@ -25,218 +25,311 @@
 <link rel="apple-touch-icon" href="/img/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css">
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://studio.skyradar.vn/#site", "name": "SkyRadar Astro Studio", "alternateName": "Astro Studio", "url": "https://studio.skyradar.vn/", "inLanguage": ["vi", "en"], "publisher": {"@id": "https://skyradar.vn/#org"}}, {"@type": "Organization", "@id": "https://skyradar.vn/#org", "name": "SkyRadar", "url": "https://skyradar.vn", "logo": "https://studio.skyradar.vn/img/icon-180.png", "sameAs": ["https://www.facebook.com/skyradarvn"]}, {"@type": "SoftwareApplication", "@id": "https://studio.skyradar.vn/#app", "name": "SkyRadar Astro Studio", "alternateName": "Astro Studio", "url": "https://studio.skyradar.vn/", "description": "Phần mềm miễn phí để stack và xử lý ảnh thiên văn trên Windows, macOS và Linux: Dải Ngân Hà có tiền cảnh, tinh vân, star trail, panorama, timelapse. Có tiếng Việt.", "inLanguage": ["vi", "en"], "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Astrophotography", "operatingSystem": "Windows, macOS, Linux", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "license": "https://www.gnu.org/licenses/gpl-3.0.html", "image": "https://studio.skyradar.vn/img/og-orion-a7-038.jpg", "screenshot": "https://studio.skyradar.vn/img/app-ngan-ha-d600-1840.webp", "sameAs": ["https://github.com/duychris/astro-studio"], "publisher": {"@id": "https://skyradar.vn/#org"}}]}</script>
 </head>
 <body>
 <a class="skip" href="#noi-dung">Tới nội dung</a>
 <header>
-  <a class="brand" href="/"><img src="/img/icon-180.png" width="36" height="36" alt="">SkyRadar Astro Studio</a>
-  <nav aria-label="Trong trang"><a href="#anh">Ảnh</a><a href="#cach-dung">Cách dùng</a><a href="#ben-trong">Bên trong</a><a href="#cai-dat">Cài đặt</a><a href="#hoi-dap">Hỏi đáp</a></nav>
+  <a class="brand" href="/"><img src="/img/icon-180.png" width="32" height="32" alt="">SkyRadar Astro Studio</a>
+  <nav aria-label="Trong trang">
+    <a href="#gioi-thieu">Hệ sinh thái</a>
+    <a href="#anh">Star Trails</a>
+    <a href="#timelapse">Timelapse</a>
+    <a href="#tinh-van">Deep Sky</a>
+    <a href="#cach-dung">Tính năng</a>
+    <a href="#cai-dat">Tải về</a>
+    <a href="#huong-dan">Hướng dẫn</a>
+    <a href="#hoi-dap">FAQ</a>
+  </nav>
   <a class="lang" href="/en/" hreflang="en" lang="en">English</a>
 </header>
 
 <main id="noi-dung">
 <section class="hero">
-  <img src="/img/ngan-ha-d600-2400.webp" srcset="/img/ngan-ha-d600-1200.webp 1200w, /img/ngan-ha-d600-2400.webp 2400w" sizes="(max-width:700px) 200vw, 100vw" width="2400" height="1600" fetchpriority="high" alt="Lõi Dải Ngân Hà màu kem cam, các dải bụi tối và chuỗi tinh vân đỏ ở giữa">
+  <div class="hero-media">
+    <img src="/img/ngan-ha-d600-2400.webp" srcset="/img/ngan-ha-d600-1200.webp 1200w, /img/ngan-ha-d600-2400.webp 2400w" sizes="(max-width:700px) 200vw, 100vw" width="2400" height="1600" fetchpriority="high" alt="Lõi Dải Ngân Hà màu kem cam, các dải bụi tối và chuỗi tinh vân đỏ ở giữa">
+    <div class="hero-caption">Nikon D600 (mod) · 20 mm · 11 × 3 phút</div>
+  </div>
   <div class="band"><div class="intro">
-    <h1>Stack và xử lý ảnh bầu trời đêm từ file RAW</h1>
     <div>
-      <p class="lead">Astro Studio ghép ảnh, gỡ nền sáng, khử nhiễu và tách sao trong một ứng dụng cho Windows, macOS và Linux. Bạn chọn thư mục ảnh, app chạy các bước, bạn chỉnh ảnh cuối bằng thanh trượt. Có sẵn một file đã stack thì mở thẳng ra chỉnh.</p>
+      <span class="eyebrow">0.4.0 · Miễn phí · GPL‑3.0</span>
+      <h1>Stack &amp; hậu kỳ ảnh thiên văn từ RAW</h1>
+    </div>
+    <div>
+      <p class="lead">Hỗ trợ Dải Ngân Hà có tiền cảnh, tinh vân, star trails, panorama và timelapse trên Windows, macOS, Linux. Tiền xử lý giữ nguyên độ sáng và màu gốc của cảm biến; hậu kỳ bằng thanh trượt tách lớp.</p>
       <div class="act four" role="group" aria-label="Tải Astro Studio">
-        <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg><span><b>Windows</b><small id="win">0.4.0, 197 MB, Unsigned</small></span></a>
-        <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-linux-x86_64.AppImage"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1c-2.9 0-4.4 2.2-4.4 5v2.6C7.4 10.7 4.5 13 4.5 17c0 .9.1 1.6.3 2.200L2.3 21.200c-.6.6-.2 1.6.7 1.700l5.2.1c1 0 1.7-.5 2-1.200h3.6c.3.7 1 1.2 2 1.200l5.2-.1c.9-.1 1.3-1.1.7-1.700l-2.5-2c.2-.6.3-1.3.3-2.2 0-4-2.9-6.3-3.1-8.400V6c0-2.8-1.5-5-4.4-5zM10.2 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM13.8 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM12 8.200l2.3 1.100L12 10.9 9.7 9.300zM9.6 11.700c.7.5 1.5.8 2.4.8s1.7-.3 2.4-.8c1 1.6 1.9 3.3 1.9 5.3 0 1.4-.6 2.5-1.5 3.200H9.200c-.9-.7-1.5-1.8-1.5-3.2 0-2 .9-3.7 1.9-5.300z"/></svg><span><b>Linux</b><small id="linux">0.4.0, 230 MB, AppImage</small></span></a>
+        <a class="btn get primary" href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg><span><b>Windows</b><small id="win">0.4.0, 197 MB, Unsigned</small></span></a>
         <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-arm64.dmg"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><b>Mac (Apple Silicon)</b><small id="mac">0.4.0, 173 MB, Signed</small></span></a>
         <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-intel.dmg"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><b>Mac (Intel)</b><small id="mac-intel">0.4.0, 200 MB, Signed</small></span></a>
+        <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-linux-x86_64.AppImage"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1c-2.9 0-4.4 2.2-4.4 5v2.6C7.4 10.7 4.5 13 4.5 17c0 .9.1 1.6.3 2.200L2.3 21.200c-.6.6-.2 1.6.7 1.700l5.2.1c1 0 1.7-.5 2-1.200h3.6c.3.7 1 1.2 2 1.200l5.2-.1c.9-.1 1.3-1.1.7-1.700l-2.5-2c.2-.6.3-1.3.3-2.2 0-4-2.9-6.3-3.1-8.400V6c0-2.8-1.5-5-4.4-5zM10.2 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM13.8 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM12 8.200l2.3 1.100L12 10.9 9.7 9.300zM9.6 11.700c.7.5 1.5.8 2.4.8s1.7-.3 2.4-.8c1 1.6 1.9 3.3 1.9 5.3 0 1.4-.6 2.5-1.5 3.200H9.200c-.9-.7-1.5-1.8-1.5-3.2 0-2 .9-3.7 1.9-5.300z"/></svg><span><b>Linux</b><small id="linux">0.4.0, 230 MB, AppImage</small></span></a>
       </div>
-      <p class="note">Bản thử nghiệm, miễn phí. Chưa rõ máy Mac dùng chip gì thì bấm menu Apple, chọn "Giới thiệu về máy Mac này". <a href="#cai-dat">Cách cài</a></p>
+      <p class="note">Bản thử nghiệm. Mac Intel: máy 2018–2020 (Apple › <i>Giới thiệu về máy Mac này</i>). <a href="#cai-dat">Chi tiết cài đặt</a></p>
       <p class="note" id="dem" hidden></p>
     </div>
   </div></div>
 </section>
 
+<section class="band app" id="gioi-thieu">
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Hệ sinh thái SkyRadar</span>
+      <h2>Từ dự báo bầu trời đến file ảnh hoàn chỉnh</h2>
+    </div>
+    <p class="lead">Astro Studio là phần mềm xử lý ảnh thiên văn trong hệ sinh thái SkyRadar — kết nối trực tiếp từ khâu chọn đêm quang mây ngoài thực địa đến bước ghép stack và hậu kỳ tại nhà.</p>
+  </div>
+  <div class="eco-grid">
+    <div class="eco-card">
+      <span class="eco-tag">01 · Lên kế hoạch ngoài thực địa</span>
+      <h3>SkyRadar — Dự báo săn ảnh thiên văn</h3>
+      <p>Nền tảng web &amp; dữ liệu thời tiết chuyên cho người chụp đêm và thiên văn nghiệp dư.</p>
+      <ul class="eco-list">
+        <li>Dự báo mây tầng thấp/trung/cao, độ ẩm, sương mù và độ trong khí quyển.</li>
+        <li>Giờ trăng mọc/lặn, pha trăng và khung giờ lõi Dải Ngân Hà lên đẹp nhất.</li>
+        <li>Dữ liệu chi tiết cho 54 điểm săn ảnh thiên văn, đèo núi và bãi biển.</li>
+      </ul>
+      <a class="eco-link" href="https://skyradar.vn">Mở skyradar.vn →</a>
+    </div>
+    <div class="eco-card">
+      <span class="eco-tag">02 · Xử lý hậu kỳ trên máy tính</span>
+      <h3>Astro Studio — Stack &amp; phòng tối RAW</h3>
+      <p>Ứng dụng desktop mã nguồn mở (GPL‑3.0), chạy 100% offline trên Windows, macOS và Linux.</p>
+      <ul class="eco-list">
+        <li>Nhận trực tiếp RAW máy ảnh, FITS từ Dwarf 3/Seestar và ảnh timelapse.</li>
+        <li>Tự ghép stack, hiệu chuẩn màu sao Gaia, tách đất/cây bằng AI tuỳ chọn.</li>
+        <li>Chỉnh riêng từng lớp Ngân Hà, Ha, RGB, nền trời, sao và tiền cảnh.</li>
+      </ul>
+      <a class="eco-link" href="#cai-dat">Tải Astro Studio 0.4.0 ↓</a>
+    </div>
+  </div>
+  <div class="pillars">
+    <div class="pillar"><b>Đúng nguyên bản RAW</b><span>Không tự kéo sáng, không dìm vùng tối, không đổi màu ở bước tiền xử lý. Khi thanh trượt ở 0, ảnh đúng như cảm biến ghi nhận.</span></div>
+    <div class="pillar"><b>Một app, năm thể loại</b><span>Dải Ngân Hà có tiền cảnh, tinh vân Deep‑sky/Mosaic, Star Trails, Panorama và Timelapse trong cùng một giao diện.</span></div>
+    <div class="pillar"><b>Tự chủ hoàn toàn</b><span>Từ bản 0.3.9 không còn gọi Siril; toàn bộ lõi giải màu, định vị sao và ghép ảnh chạy bằng code riêng của app.</span></div>
+  </div>
+</section>
+
 <section class="band" id="anh">
-  <div class="intro"><h2>Star trails, sáu kiểu vệt</h2>
-  <p class="lead">Ghép một lần rồi đổi kiểu lúc nào cũng được, vệt vẽ lại từ ảnh đã ghép. App tự xoá vệt máy bay, vệ tinh, nối chỗ hở giữa hai tấm và cho vệt chạy tiếp sau cành cây khô. Màu từng ngôi sao là màu máy ảnh ghi được.</p></div>
-  <figure class="big"><a href="/img/vet-sao-d4-040-1800.webp"><img src="/img/vet-sao-d4-040-1800.webp" srcset="/img/vet-sao-d4-040-900.webp 900w, /img/vet-sao-d4-040-1800.webp 1800w" sizes="(max-width:1360px) 90vw, 1240px" width="1800" height="1200" loading="lazy" alt="Vệt sao màu lam, trắng và cam trên thung lũng phủ mây có ánh đèn"></a>
-    <figcaption><b>Kiểu Sao chổi</b>Nikon D4, 105 ảnh × 20 giây, chụp liên tục trong 35 phút.</figcaption></figure>
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Star Trails · 0.4.0</span>
+      <h2>Sáu kiểu vệt sao, đổi trực tiếp sau khi stack</h2>
+    </div>
+    <p class="lead">Tự xoá vệt máy bay/vệ tinh, nối khoảng hở giữa các khung, giữ vệt xuyên tán cây khô và bảo toàn màu sao theo cảm biến. Tự loại vùng tiền cảnh bị đèn rọi (có thanh giữ lại).</p>
+  </div>
+  <figure class="big">
+    <a href="/img/vet-sao-d4-040-1800.webp"><img src="/img/vet-sao-d4-040-1800.webp" srcset="/img/vet-sao-d4-040-900.webp 900w, /img/vet-sao-d4-040-1800.webp 1800w" sizes="(max-width:1360px) 90vw, 1220px" width="1800" height="1200" loading="lazy" alt="Vệt sao màu lam, trắng và cam trên thung lũng phủ mây có ánh đèn"></a>
+    <figcaption><span><b>Kiểu Sao chổi</b></span><span class="exif">Nikon D4 · 105 × 20s · 35 phút</span></figcaption>
+  </figure>
   <ul class="styles">
-    <li><img src="/img/kieu-full-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Liền mạch"><b>Liền mạch</b>sáng đều từ đầu tới cuối</li>
-    <li><img src="/img/kieu-comet-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Sao chổi"><b>Sao chổi</b>đuôi mờ, sáng dần về cuối</li>
-    <li><img src="/img/kieu-ends-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Thon hai đầu"><b>Thon hai đầu</b>sáng ở giữa, tan ở hai đầu</li>
-    <li><img src="/img/kieu-star-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Sao kéo đuôi"><b>Sao kéo đuôi</b>ngôi sao rõ ở cuối vệt</li>
-    <li><img src="/img/kieu-dash-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Nét đứt"><b>Nét đứt</b>mỗi vệt là một chuỗi nét ngắn</li>
-    <li><img src="/img/kieu-few-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Tối giản"><b>Tối giản</b>chỉ giữ vệt của sao sáng</li>
-    <li class="more"><b>Kéo tay cũng được</b>Đuôi, đầu to, độ thon, nét đứt, số vệt mờ và màu sao đều có thanh riêng. Tấm nào bị đèn pin, đèn xe rọi thì app bỏ đúng chỗ bị sáng, muốn giữ lại cũng có thanh.</li>
+    <li><img src="/img/kieu-full-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Liền mạch"><b>Liền mạch</b>Sáng đều từ đầu tới cuối</li>
+    <li><img src="/img/kieu-comet-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Sao chổi"><b>Sao chổi</b>Đuôi mờ, sáng dần về cuối</li>
+    <li><img src="/img/kieu-ends-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Thon hai đầu"><b>Thon hai đầu</b>Sáng ở giữa, tan ở hai đầu</li>
+    <li><img src="/img/kieu-star-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Sao kéo đuôi"><b>Sao kéo đuôi</b>Sao rõ ở cuối vệt</li>
+    <li><img src="/img/kieu-dash-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Nét đứt"><b>Nét đứt</b>Chuỗi nét ngắn</li>
+    <li><img src="/img/kieu-few-040-640.webp" width="640" height="426" loading="lazy" alt="Kiểu vệt Tối giản"><b>Tối giản</b>Chỉ giữ sao sáng</li>
+    <li class="more"><b>Thanh trượt riêng:</b> độ dài đuôi, cỡ đầu sao, độ thon, nét đứt, mật độ sao mờ, độ bão hoà màu sao.</li>
   </ul>
 </section>
 
 <section class="band app" id="timelapse">
-  <div class="intro"><h2>Timelapse từ chính bộ ảnh đó</h2>
-  <p class="lead">Bấm một nút ở trang star trails là thành dự án timelapse. Chụp riêng để làm timelapse thì chọn thư mục RAW, JPG hoặc TIFF.</p></div>
-  <figure class="big"><video controls muted loop playsinline preload="metadata" poster="/img/timelapse-d4-038.webp" width="1920" height="1080" aria-label="Timelapse: vệt sao dài dần trên thung lũng, mây trôi phía dưới"><source src="/video/timelapse-d4-038.mp4" type="video/mp4"></video>
-    <figcaption><b>Vệt sao mọc dần</b>Vẫn 105 tấm Nikon D4 ở trên, xuất thẳng từ app, Full HD 25 fps.</figcaption></figure>
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Timelapse</span>
+      <h2>Xuất MP4 từ bộ Star Trails hoặc thư mục riêng</h2>
+    </div>
+    <p class="lead">Nhận RAW, JPG, TIFF. Xuất khung ngang hoặc dọc 9:16, 720p đến 4K/cỡ gốc, 24–60 fps, tuỳ chọn giữ chuỗi JPG.</p>
+  </div>
+  <figure class="big">
+    <video controls muted loop playsinline preload="metadata" poster="/img/timelapse-d4-038.webp" width="1920" height="1080" aria-label="Timelapse: vệt sao dài dần trên thung lũng, mây trôi phía dưới"><source src="/video/timelapse-d4-038.mp4" type="video/mp4"></video>
+    <figcaption><span><b>Vệt sao mọc dần</b></span><span class="exif">Nikon D4 · 105 tấm · Full HD 25 fps</span></figcaption>
+  </figure>
   <dl class="tools">
-    <div><dt>Ba kiểu chuyển động</dt><dd>Sao là điểm tròn như bình thường, vệt mọc dần, hoặc mỗi sao kéo một đuôi ngắn. Mặt đất giữ nguyên.</dd></div>
-    <div><dt>Khử nhấp nháy</dt><dd>Làm đều độ sáng và cân trắng giữa các khung. Có ô bỏ khung sương trùm và ô bỏ đèn rọi vào đất.</dd></div>
-    <div><dt>Hoàng hôn sang đêm</dt><dd>Lúc chụp có đổi tốc độ hay ISO thì app cân lại chỗ sáng nhảy bậc (Holy Grail).</dd></div>
-    <div><dt>Mốc chỉnh màu</dt><dd>Đặt mốc ở vài khung, màu và độ sáng chuyển dần từ mốc này sang mốc kia.</dd></div>
-    <div><dt>Lia và phóng</dt><dd>Lia ngang, lia dọc hoặc phóng dần vào, có tăng tốc mượt ở hai đầu.</dd></div>
-    <div><dt>Bám lõi Ngân Hà</dt><dd>Khung hình trôi theo lõi suốt video. App tìm lõi bằng sao và giờ chụp.</dd></div>
-    <div><dt>Chỉnh riêng dải Ngân Hà</dt><dd>Độ nổi, chi tiết và độ bão hoà chỉ tác động lên dải, ở mọi khung, không chạm mặt đất.</dd></div>
-    <div><dt>Nối nhiều đêm</dt><dd>Thêm các đêm khác vào cùng một video, chuyển cảnh mềm. Mỗi đêm giữ màu đã chỉnh.</dd></div>
-    <div><dt>Xuất MP4</dt><dd>Khung ngang hoặc dọc 9:16, 720p tới 4K hay cỡ gốc, 24 tới 60 fps. Giữ thêm được chuỗi JPG đã chỉnh.</dd></div>
+    <div><dt>3 chế độ sao</dt><dd>Sao điểm, vệt mọc dần, sao kéo đuôi ngắn. Mặt đất đứng yên.</dd></div>
+    <div><dt>Deflicker &amp; Holy Grail</dt><dd>Cân sáng, cân trắng liên khung; bù nhảy bậc khi đổi tốc/ISO.</dd></div>
+    <div><dt>Bám lõi &amp; mặt nạ Ngân Hà</dt><dd>Khung cắt trượt theo lõi; chỉnh nổi khối dải riêng, không chạm đất.</dd></div>
+    <div><dt>Lọc sương &amp; đèn rọi</dt><dd>Tuỳ chọn bỏ khung sương trùm đột ngột và bỏ đèn lạ rọi xuống đất.</dd></div>
+    <div><dt>Keyframes &amp; nối nhiều đêm</dt><dd>Đặt mốc chuyển màu; ghép nhiều đêm chụp với chuyển cảnh mềm.</dd></div>
+    <div><dt>Lia và phóng</dt><dd>Pan/zoom mượt hai đầu khung hình (Ken Burns).</dd></div>
   </dl>
 </section>
 
 <section class="band" id="tinh-van">
-  <h2>Tinh vân</h2>
-  <div class="shots">
-    <figure class="wide"><a href="/img/orion-a7-038-1800.webp"><img src="/img/orion-a7-038-1800.webp" srcset="/img/orion-a7-038-900.webp 900w, /img/orion-a7-038-1800.webp 1800w" sizes="(max-width:1360px) 90vw, 1240px" width="1800" height="1190" loading="lazy" alt="Vùng Orion với tinh vân Đầu Ngựa, tinh vân Ngọn Lửa và M42"></a>
-      <figcaption><b>Vùng Orion</b>Sony A7, 200 mm, 43 ảnh × 30 giây. File FITS đã stack sẵn, mở thẳng trong app rồi chỉnh.</figcaption></figure>
-    <figure><a href="/img/orion-d600-1800.webp"><img src="/img/orion-d600-1800.webp" srcset="/img/orion-d600-900.webp 900w, /img/orion-d600-1800.webp 1800w" sizes="(max-width:600px) 90vw, 45vw" width="1800" height="1200" loading="lazy" alt="Chòm Orion với Vòng Barnard, tinh vân Đầu Ngựa, M42 và tinh vân Hoa Hồng ở mép trái"></a>
-      <figcaption><b>Vòng Barnard quanh chòm Orion</b>Nikon D600, 70 mm, 7 ảnh × 30 giây, không có dark, flat.</figcaption></figure>
-    <figure><a href="/img/m42-dwarf3-1800.webp"><img src="/img/m42-dwarf3-1800.webp" srcset="/img/m42-dwarf3-900.webp 900w, /img/m42-dwarf3-1800.webp 1800w" sizes="(max-width:600px) 90vw, 45vw" width="1800" height="958" loading="lazy" alt="Tinh vân Orion M42 màu hồng tím, bên trái là tinh vân Người Chạy"></a>
-      <figcaption><b>Tinh vân Orion (M42)</b>Kính thông minh Dwarf 3, 113 ảnh × 30 giây, app tự bỏ những khung kém và giữ lại 93.</figcaption></figure>
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Kết quả xuất trực tiếp</span>
+      <h2>Tinh vân &amp; Deep‑sky</h2>
+    </div>
+    <p class="lead">Stack và hậu kỳ hoàn toàn trong Astro Studio, không qua Photoshop.</p>
   </div>
-  <p class="note after">Ảnh mở đầu trang: lõi Dải Ngân Hà, Nikon D600 đã đổi kính lọc, 20 mm, 11 ảnh × 3 phút trên đế bám sao, cắt lấy phần trời. Ảnh này làm bằng bản 0.3.9, app cân màu trời theo sao rồi mình kéo tay. Star trails làm bằng bản 0.4.0. Vùng Orion và timelapse làm bằng bản 0.3.8. Hai ảnh Vòng Barnard và M42 làm bằng bản 0.3.2. Tất cả chỉnh trong app, không qua Photoshop.</p>
+  <div class="shots">
+    <figure class="wide">
+      <a href="/img/orion-a7-038-1800.webp"><img src="/img/orion-a7-038-1800.webp" srcset="/img/orion-a7-038-900.webp 900w, /img/orion-a7-038-1800.webp 1800w" sizes="(max-width:1360px) 90vw, 1220px" width="1800" height="1190" loading="lazy" alt="Vùng Orion với tinh vân Đầu Ngựa, tinh vân Ngọn Lửa và M42"></a>
+      <figcaption><b>Vùng Orion (Đầu Ngựa, Ngọn Lửa, M42)</b><span class="exif">Sony A7 · 200 mm · 43 × 30s · FITS mở thẳng</span></figcaption>
+    </figure>
+    <figure>
+      <a href="/img/orion-d600-1800.webp"><img src="/img/orion-d600-1800.webp" srcset="/img/orion-d600-900.webp 900w, /img/orion-d600-1800.webp 1800w" sizes="(max-width:600px) 90vw, 45vw" width="1800" height="1200" loading="lazy" alt="Chòm Orion với Vòng Barnard, tinh vân Đầu Ngựa, M42 và tinh vân Hoa Hồng ở mép trái"></a>
+      <figcaption><b>Vòng Barnard quanh Orion</b><span class="exif">Nikon D600 · 70 mm · 7 × 30s · Không dark, flat</span></figcaption>
+    </figure>
+    <figure>
+      <a href="/img/m42-dwarf3-1800.webp"><img src="/img/m42-dwarf3-1800.webp" srcset="/img/m42-dwarf3-900.webp 900w, /img/m42-dwarf3-1800.webp 1800w" sizes="(max-width:600px) 90vw, 45vw" width="1800" height="958" loading="lazy" alt="Tinh vân Orion M42 màu hồng tím, bên trái là tinh vân Người Chạy"></a>
+      <figcaption><b>Tinh vân Orion (M42)</b><span class="exif">Dwarf 3 · 113 × 30s (giữ 93 khung tốt)</span></figcaption>
+    </figure>
+  </div>
+  <p class="note after">Phiên bản: lõi Ngân Hà đầu trang (0.3.9), star trails (0.4.0), Vùng Orion &amp; timelapse (0.3.8), Vòng Barnard &amp; M42 (0.3.2).</p>
 </section>
 
 <section class="band app" id="cach-dung">
-  <div><h2>Từ thư mục RAW tới ảnh cuối</h2>
-  <p class="lead">Chọn loại ảnh, chọn thư mục, app đọc từng file rồi chia ra ảnh chính, dark, flat, bias. Trang này cũng báo trước cần bao nhiêu chỗ trống và chạy mất khoảng bao lâu.</p></div>
-  <a class="screen" href="/img/app-nhap-038-1840.webp"><img src="/img/app-nhap-038-1840.webp" srcset="/img/app-nhap-038-920.webp 920w, /img/app-nhap-038-1840.webp 1840w" sizes="(max-width:1360px) 90vw, 1240px" width="1840" height="951" loading="lazy" alt="Trang Nhập ảnh: bên trái là ảnh RAW đầu tiên, phần đất do AI tô màu tím, bên phải là loại ảnh, thư mục, danh sách file và ô Giữ tiền cảnh"></a>
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Giao diện &amp; Tính năng</span>
+      <h2>Năm bước xử lý &amp; tách lớp hậu kỳ</h2>
+    </div>
+    <p class="lead">Phân loại tự động light/dark/flat/bias, báo trước dung lượng trống và thời gian chạy. Khử nhiễu, làm nét tính từ dữ liệu ảnh gốc, không AI vẽ thêm chi tiết.</p>
+  </div>
+
+  <div class="ui-tabs" role="tablist" aria-label="Xem giao diện ứng dụng">
+    <button class="ui-tab" type="button" role="tab" aria-selected="true" data-tab="import">1. Nhập ảnh &amp; mặt nạ đất</button>
+    <button class="ui-tab" type="button" role="tab" aria-selected="false" data-tab="finish">2. Thanh trượt tách lớp</button>
+  </div>
+
+  <a class="screen" data-panel="import" href="/img/app-nhap-038-1840.webp"><img src="/img/app-nhap-038-1840.webp" srcset="/img/app-nhap-038-920.webp 920w, /img/app-nhap-038-1840.webp 1840w" sizes="(max-width:1360px) 90vw, 1220px" width="1840" height="951" loading="lazy" alt="Trang Nhập ảnh: bên trái là ảnh RAW đầu tiên, phần đất do AI tô màu tím, bên phải là loại ảnh, thư mục, danh sách file và ô Giữ tiền cảnh"></a>
+  <a class="screen" data-panel="finish" hidden href="/img/app-ngan-ha-d600-1840.webp"><img src="/img/app-ngan-ha-d600-1840.webp" srcset="/img/app-ngan-ha-d600-920.webp 920w, /img/app-ngan-ha-d600-1840.webp 1840w" sizes="(max-width:1360px) 90vw, 1220px" width="1840" height="951" loading="lazy" alt="Trang Hoàn thiện: ảnh Dải Ngân Hà ở giữa, bên phải là các vùng Ảnh, Ngân Hà, Ha, Nền, Sao, Đất và thanh trượt"></a>
+
   <ol class="steps">
-    <li><h3>Dự án</h3>Mỗi bộ ảnh là một dự án, đóng app rồi mở lại vẫn làm tiếp.</li>
-    <li><h3>Nhập ảnh</h3>Chọn thư mục. App nhận sai loại nào thì đổi lại ngay trong bảng.</li>
-    <li><h3>Chạy</h3>App ghép và làm sạch. Đổi thiết lập nào thì chỉ chạy lại từ bước đó.</li>
-    <li><h3>Hoàn thiện</h3>Bấm Tự động để có điểm bắt đầu, rồi kéo thanh trượt theo ý mình. Hoàn tác được.</li>
-    <li><h3>Xuất ảnh</h3>TIF 16-bit để làm tiếp trong Photoshop, JPG để đăng. RAW gốc giữ nguyên.</li>
+    <li><h3>Dự án</h3>Lưu cache từng bước; đóng mở lại tiếp tục ngay.</li>
+    <li><h3>Nhập ảnh</h3>Quét thư mục, tự chia light/dark/flat/bias.</li>
+    <li><h3>Chạy</h3>Đổi thông số chỉ chạy lại từ bước thay đổi.</li>
+    <li><h3>Hoàn thiện</h3>Tách lớp Ngân Hà, Ha, RGB, Nền, Sao, Đất; Ctrl+Z hoàn tác.</li>
+    <li><h3>Xuất ảnh</h3>TIFF 16‑bit hoặc JPG; RAW gốc giữ nguyên.</li>
   </ol>
-</section>
 
-<section class="band"><div class="split">
-  <h2>Xử lý được những loại ảnh nào</h2>
-  <dl class="rows">
-    <div><dt><a href="/huong-dan/stack-anh-thien-van/">Stack tinh vân, thiên hà</a></dt><dd>Căn các tấm theo sao rồi lấy trung bình cho bớt nhiễu, gỡ nền sáng, cân màu theo sao. Không có flat thì app tự san nền.</dd></div>
-    <div><dt>Mosaic</dt><dd>Chụp nhiều ô trời cạnh nhau, app stack từng ô, dò vị trí theo sao rồi nối thành một ảnh. Ảnh chụp nhiều đêm hoặc bằng nhiều máy cũng ghép được.</dd></div>
-    <div><dt><a href="/huong-dan/stack-anh-milky-way/">Dải Ngân Hà có tiền cảnh</a></dt><dd>Chụp nhiều tấm cùng một khung cảnh. AI tìm bầu trời và tô sẵn phần đất, chỗ nào lem thì sửa bằng cọ. Trời căn theo sao, đất ghép riêng nên cây và núi không nhoè, kẽ lá vẫn là trời có sao. Đặt máy trên tracker cũng được. Từ RAW thì màu trời cân theo sao, màu đất cân riêng, máy đã đổi kính lọc cũng dùng được. Model AI tải một lần 117 MB, chạy trên máy bạn, không tải thì tự tô.</dd></div>
-    <div><dt><a href="/huong-dan/panorama-milky-way/">Panorama Dải Ngân Hà</a></dt><dd>Mỗi hướng một hay nhiều tấm đều được, một hàng hay nhiều hàng cũng được. Ghép xong vẫn đổi được kiểu chiếu, hướng nhìn và khung cắt.</dd></div>
-    <div><dt>Star trails và timelapse</dt><dd>Chụp liên tục một chỗ, một bộ ảnh làm được cả hai. <a href="#anh">Xem sáu kiểu vệt</a> hoặc <a href="#timelapse">xem video</a>.</dd></div>
-    <div><dt>Ảnh đơn</dt><dd>Mở FITS, TIFF đã stack ở phần mềm khác, hoặc một tấm RAW, rồi chỉnh luôn.</dd></div>
-  </dl>
-</div></section>
-
-<section class="band app">
-  <div><h2>Kéo riêng từng phần của ảnh</h2>
-  <p class="lead">Ảnh tinh vân tách ra Ha, RGB, nền trời và sao. Dải Ngân Hà có thêm mặt đất, star trails có thanh riêng cho vệt. Với ảnh phong cảnh đêm, chưa kéo thanh nào thì độ sáng đúng như máy ảnh đã chụp; pano, star trails và timelapse giữ cả màu. Khử nhiễu và làm nét tính từ chính ảnh của bạn, không dùng AI vẽ thêm chi tiết.</p></div>
-  <a class="screen" href="/img/app-ngan-ha-d600-1840.webp"><img src="/img/app-ngan-ha-d600-1840.webp" srcset="/img/app-ngan-ha-d600-920.webp 920w, /img/app-ngan-ha-d600-1840.webp 1840w" sizes="(max-width:1360px) 90vw, 1240px" width="1840" height="951" loading="lazy" alt="Trang Hoàn thiện: ảnh Dải Ngân Hà ở giữa, bên phải là các vùng Ảnh, Ngân Hà, Ha, Nền, Sao, Đất và thanh trượt"></a>
-  <dl class="tools">
-    <div><dt>Tự động</dt><dd>Mỗi nhóm thanh có một nút: app đo ảnh rồi đặt sáng tối, cân trắng, nền trời. Ctrl+Z là trở lại.</dd></div>
-    <div><dt>Vùng Ngân Hà mềm</dt><dd>App vẽ vùng theo ánh sáng thật của dải, mép tan dần nên kéo mạnh cũng không lộ viền.</dd></div>
-    <div><dt>Màu từng dải</dt><dd>Chỉnh riêng đỏ, cam, vàng, lục, lam, tím. Ha của tinh vân cũng có thanh riêng.</dd></div>
-    <div><dt>Khoanh cả vật</dt><dd>Bấm lên cái cây, cái lều hay tinh vân, model AI tô cả vật. Tinh vân, thiên hà khoanh xong thì chỉnh riêng được.</dd></div>
-    <div><dt>Gỡ nền</dt><dd>Trừ ánh đèn đô thị ở ảnh Ngân Hà, giữ lại dải và sao.</dd></div>
-    <div><dt>Cắt</dt><dd>Kéo khung hoặc chọn tỉ lệ. Chỉ cắt lúc xuất nên mở rộng lại lúc nào cũng được.</dd></div>
-    <div><dt>Xoá bụi</dt><dd>Bấm lên đốm bụi cảm biến là mất.</dd></div>
-    <div><dt>Công thức</dt><dd>Lưu bộ thanh trượt rồi áp cho ảnh khác.</dd></div>
-    <div><dt>Báo cháy</dt><dd>Bấm J để thấy chỗ cháy trắng và chỗ đen kịt.</dd></div>
-    <div><dt>Trước / sau</dt><dd>Kéo vạch chia ngay trên ảnh để so.</dd></div>
-    <div><dt>Dọn tệp trung gian</dt><dd>Xong việc thì xoá tệp tạm cho đỡ chật ổ, vẫn mở lại chỉnh và xuất được.</dd></div>
-  </dl>
+  <div class="split both" style="margin-top:56px;padding-top:40px;border-top:1px solid var(--line)">
+    <div>
+      <h3>Thể loại &amp; công cụ chính</h3>
+      <p class="note after">Dọn tệp tạm sau khi xong để giải phóng ổ đĩa; vẫn mở lại chỉnh và xuất được.</p>
+    </div>
+    <dl class="rows">
+      <div><dt><a href="/huong-dan/stack-anh-thien-van/">Deep‑sky</a> &amp; Mosaic</dt><dd>Căn sao, giảm nhiễu, cân màu Gaia; ghép nhiều ô trời chụp khác đêm hoặc khác máy.</dd></div>
+      <div><dt><a href="/huong-dan/stack-anh-milky-way/">Dải Ngân Hà có tiền cảnh</a></dt><dd>AI tô sẵn đất (model 117 MB tuỳ chọn, offline) + cọ sửa mép. Hỗ trợ tripod, tracker, tán cây thưa.</dd></div>
+      <div><dt><a href="/huong-dan/panorama-milky-way/">Panorama Dải Ngân Hà</a></dt><dd>Một/nhiều hàng, một/nhiều tấm mỗi góc. Đổi phép chiếu, tâm nhìn và khung cắt sau khi ghép.</dd></div>
+      <div><dt>Phòng tối &amp; ảnh đơn</dt><dd>Mở FITS/TIFF/RAW đơn. Nút Tự động từng nhóm, khoanh cả vật AI, gỡ đèn đô thị, màu 6 dải, xoá bụi, cắt không phá huỷ, báo cháy (J), công thức.</dd></div>
+    </dl>
+  </div>
 </section>
 
 <section class="band" id="ben-trong"><div class="split">
-  <div><h2>Phần nào app tự viết</h2>
-  <p class="note after">Tới bản 0.3.8, app nhờ Siril ghép ảnh, định vị và cân màu. Từ 0.3.9 các bước đó chạy bằng code của Astro Studio, thử lại trên ảnh Nikon D4, D600 và Dwarf 3 thì ra ngang bản cũ.</p></div>
+  <div>
+    <span class="eyebrow">Kiến trúc 0.3.9+</span>
+    <h2>Lõi xử lý tự viết, không gọi Siril</h2>
+    <p class="lead after">Thông số kỹ thuật của engine xử lý ảnh.</p>
+  </div>
   <dl class="rows">
-    <div><dt>Ghép ảnh</dt><dd>App đo sao trong từng tấm rồi xếp chồng, có bù độ méo của ống kính góc rộng. Vệt máy bay, vệ tinh bị loại chung cho cả ba màu nên không để lại đốm đỏ hay lục. Tấm nét, ít nhiễu được tính nhiều hơn.</dd></div>
-    <div><dt>Dark, flat và giải màu</dt><dd>Trừ dark, chia flat, vá điểm nóng. Lưới Bayer giải màu theo thuật toán RCD, Fuji X&#8209;Trans có cách tính riêng. Mình chưa có file Fuji nào để thử, bạn có thì gửi giúp.</dd></div>
-    <div><dt>Định vị</dt><dd>Nhận ra vùng trời từ hình các ngôi sao, kể cả khi file không ghi toạ độ hay tiêu cự. Ảnh M31 chụp bằng Dwarf 3 khớp 1.805 sao Gaia, sai số 0,07 điểm ảnh.</dd></div>
-    <div><dt>Cân màu</dt><dd>So màu sao trong ảnh với sao Gaia. Máy có đường cong cảm biến và vùng trời có dữ liệu phổ thì tính theo phổ, còn lại tính theo nhiệt độ sao.</dd></div>
-    <div><dt>Gỡ nền, khử nhiễu, làm nét, tách sao</dt><dd>Tính từ chính ảnh của bạn, không dùng AI.</dd></div>
-    <div><dt>Dải Ngân Hà, pano, star trails, timelapse</dt><dd>Ghép trời và đất riêng, vẽ vùng dải theo ánh sáng thật, đặt từng tấm pano theo sao, sáu kiểu vệt, khử nhấp nháy.</dd></div>
-    <div><dt>Phần của người khác</dt><dd>File RAW đọc bằng LibRaw. RCD là thuật toán của Luis Sanz Rodríguez. Vị trí và màu sao lấy từ ESA Gaia. Danh mục sao rút gọn, danh mục thiên thể và đường cong cảm biến do nhóm <a href="https://siril.org">Siril</a> soạn. Tính toán có NumPy, SciPy, OpenCV, Astropy, Numba. Giao diện là Qt, video là FFmpeg. Danh sách đủ kèm giấy phép ở <a href="https://github.com/duychris/astro-studio/blob/main/THIRD_PARTY.md">GitHub</a>.</dd></div>
+    <div><dt>Stack &amp; méo ống kính</dt><dd>Đo sao từng khung, bù méo góc rộng, loại vệt máy bay đồng bộ 3 kênh màu, trọng số cao cho khung nét.</dd></div>
+    <div><dt>Hiệu chuẩn &amp; giải màu</dt><dd>Trừ mức đen cảm biến, chia flat, vá điểm nóng; Bayer RCD và nhánh riêng Fuji X‑Trans.</dd></div>
+    <div><dt>Định vị sao (Plate solving)</dt><dd>Blind solve từ hình sao (không cần toạ độ/tiêu cự). M31 Dwarf 3: khớp 1.805 sao Gaia, sai số 0,07 px.</dd></div>
+    <div><dt>Cân màu ESA Gaia</dt><dd>Tính theo phổ hoặc nhiệt độ sao Gaia. Ngân Hà từ RAW cân trời theo sao, đất cân riêng.</dd></div>
+    <div><dt>Thư viện nền tảng</dt><dd>LibRaw, RCD (Luis Sanz Rodríguez), dữ liệu sao &amp; cảm biến từ nhóm <a href="https://siril.org">Siril</a>, NumPy, SciPy, OpenCV, Astropy, Numba, Qt, FFmpeg. Chi tiết: <a href="https://github.com/duychris/astro-studio/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</dd></div>
   </dl>
 </div></section>
 
-<section class="band" id="cai-dat">
-  <h2>Cài trên Windows, macOS và Linux</h2>
-  <div class="oses">
+<section class="band app" id="cai-dat">
+  <div class="sec-head">
     <div>
+      <span class="eyebrow">Tải về &amp; Cài đặt</span>
+      <h2>Windows, macOS và Linux</h2>
+    </div>
+    <p class="lead">Tích hợp sẵn Python và FFmpeg.</p>
+  </div>
+  <div class="oses">
+    <div class="os-card">
       <h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg>Windows</h3>
       <dl class="rows">
-        <div><dt>Máy tính</dt><dd>Windows 10 (1809) trở lên, bản 64&#8209;bit</dd></div>
-        <div><dt>File cài</dt><dd>File .exe 197 MB, Unsigned, không cần quyền quản trị. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe">Tải bản 0.4.0</a></dd></div>
-        <div><dt>Cách cài</dt><dd>Mở file rồi làm theo hướng dẫn. File Unsigned nên Windows có thể hiện bảng "Windows đã bảo vệ PC của bạn", bấm "Thông tin thêm", rồi "Vẫn chạy".</dd></div>
-        <div><dt>Bản mới</dt><dd>App tự báo. Bấm nút là tải, cài rồi mở lại đúng dự án đang làm.</dd></div>
+        <div><dt>Hệ máy</dt><dd>Windows 10 (1809)+, 64‑bit</dd></div>
+        <div><dt>File cài</dt><dd>197 MB <code>.exe</code>, Unsigned, không cần Admin. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe">Tải 0.4.0</a></dd></div>
+        <div><dt>Lưu ý</dt><dd>SmartScreen: <i>Thông tin thêm</i> › <i>Vẫn chạy</i>. Tự cập nhật trong app.</dd></div>
       </dl>
     </div>
-    <div>
+    <div class="os-card">
       <h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>macOS</h3>
       <dl class="rows">
-        <div><dt>Máy tính</dt><dd>macOS 15 Sequoia trở lên. Mỗi loại chip một file: Apple Silicon (M1 trở về sau) và Intel (phần lớn là máy đời 2018 tới 2020, vì đời cũ hơn không lên được macOS 15).</dd></div>
-        <div><dt>File cài</dt><dd>File .dmg, đã ký và được Apple công chứng. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-arm64.dmg">Tải bản Apple Silicon, 173 MB</a> hoặc <a href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-intel.dmg">bản Intel, 200 MB</a></dd></div>
-        <div><dt>Cách cài</dt><dd>Mở file .dmg, kéo app vào thư mục Applications. Lần đầu mở, máy hỏi có mở app tải từ mạng không thì bấm "Mở" (Open).</dd></div>
-        <div><dt>Bản mới</dt><dd>Tải file .dmg mới ở trang này rồi chép đè lên app cũ. Dự án vẫn còn nguyên.</dd></div>
+        <div><dt>Hệ máy</dt><dd>macOS 15+ (Apple Silicon M1+ / Intel 2018–2020)</dd></div>
+        <div><dt>File cài</dt><dd>Signed &amp; Notarized. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-arm64.dmg">Apple Silicon (173 MB)</a> · <a href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-intel.dmg">Intel (200 MB)</a></dd></div>
+        <div><dt>Cài đặt</dt><dd>Kéo vào Applications. Cập nhật bằng cách chép đè bản mới.</dd></div>
       </dl>
     </div>
-    <div>
+    <div class="os-card">
       <h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1c-2.9 0-4.4 2.2-4.4 5v2.6C7.4 10.7 4.5 13 4.5 17c0 .9.1 1.6.3 2.200L2.3 21.200c-.6.6-.2 1.6.7 1.700l5.2.1c1 0 1.7-.5 2-1.200h3.6c.3.7 1 1.2 2 1.200l5.2-.1c.9-.1 1.3-1.1.7-1.700l-2.5-2c.2-.6.3-1.3.3-2.2 0-4-2.9-6.3-3.1-8.400V6c0-2.8-1.5-5-4.4-5zM10.2 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM13.8 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM12 8.200l2.3 1.100L12 10.9 9.7 9.300zM9.6 11.700c.7.5 1.5.8 2.4.8s1.7-.3 2.4-.8c1 1.6 1.9 3.3 1.9 5.3 0 1.4-.6 2.5-1.5 3.200H9.200c-.9-.7-1.5-1.8-1.5-3.2 0-2 .9-3.7 1.9-5.300z"/></svg>Linux</h3>
       <dl class="rows">
-        <div><dt>Máy tính</dt><dd>Chip Intel hoặc AMD 64&#8209;bit, Ubuntu 22.04 trở lên hay bản tương đương. Đã mở thử trên Ubuntu 22.04, 24.04, 26.04, Debian 13, Fedora, Arch và openSUSE Tumbleweed. Máy chip ARM không chạy được.</dd></div>
-        <div><dt>File tải</dt><dd>Một file .AppImage 230 MB, mở là chạy, không phải cài. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-linux-x86_64.AppImage">Tải bản 0.4.0</a></dd></div>
-        <div><dt>Cách mở</dt><dd>Bấm chuột phải vào file, chọn Properties, bật quyền chạy ("Executable as Program"), rồi bấm đúp. Dùng dòng lệnh thì chạy <code>chmod +x</code> với file đó. Máy báo thiếu FUSE thì mở bằng dòng lệnh, thêm <code>--appimage-extract-and-run</code> vào sau tên file.</dd></div>
-        <div><dt>Bản mới</dt><dd>Tải file .AppImage mới ở trang này rồi dùng thay file cũ. Dự án vẫn còn nguyên.</dd></div>
+        <div><dt>Hệ máy</dt><dd>x86_64, Ubuntu 22.04+, Debian 13, Fedora, Arch, openSUSE (không ARM)</dd></div>
+        <div><dt>Tệp chạy</dt><dd>230 MB <code>.AppImage</code>. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-linux-x86_64.AppImage">Tải 0.4.0</a></dd></div>
+        <div><dt>Mở file</dt><dd><code>chmod +x</code> rồi chạy; thiếu FUSE thêm <code>--appimage-extract-and-run</code>.</dd></div>
       </dl>
     </div>
   </div>
+
   <div class="split both">
-  <h3>Chung cho mọi máy</h3>
-  <dl class="rows pair">
-    <div><dt>Có sẵn trong app</dt><dd>Python và FFmpeg, không phải cài thêm gì</dd></div>
-    <div><dt>Tải thêm một lần</dt><dd>Danh mục sao Gaia để định vị ảnh, 1,2 GB, tải ngay trong app</dd></div>
-    <div><dt>Ảnh đầu vào</dt><dd>RAW từ máy ảnh (NEF, ARW, CR2, CR3, RAF, DNG), FITS, TIFF, Dwarf 3 và Seestar. Thư mục TIFF xuất từ Lightroom cũng stack được. Timelapse nhận cả JPG</dd></div>
-    <div><dt>Chỗ trống khi chạy</dt><dd>Tuỳ bộ ảnh. 6 tấm RAW của Nikon D600 cần khoảng 3 GB, app ghi sẵn con số trước khi chạy</dd></div>
-    <div><dt>Ngôn ngữ</dt><dd>Tiếng Việt và tiếng Anh</dd></div>
-    <div><dt>Giá</dt><dd>Miễn phí. Mã nguồn ở <a href="https://github.com/duychris/astro-studio">GitHub</a>, giấy phép GPL&#8209;3.0</dd></div>
-  </dl>
-</div></section>
+    <h3>Thông số chung</h3>
+    <dl class="rows pair">
+      <div><dt>Đầu vào</dt><dd>RAW (NEF, ARW, CR2, CR3, RAF, DNG), FITS, TIFF, Dwarf 3, Seestar; Timelapse thêm JPG.</dd></div>
+      <div><dt>Danh mục Gaia</dt><dd>1,2 GB, tải một lần trong app (tự dùng chung nếu máy có sẵn Siril).</dd></div>
+      <div><dt>Ổ đĩa trống</dt><dd>Ước tính trước khi chạy (~3 GB cho 6 tấm RAW Nikon D600).</dd></div>
+      <div><dt>Ngôn ngữ &amp; mã nguồn</dt><dd>Tiếng Việt, tiếng Anh · GPL‑3.0 tại <a href="https://github.com/duychris/astro-studio">GitHub</a>.</dd></div>
+    </dl>
+  </div>
+</section>
 
 <section class="band" id="huong-dan">
-  <h2>Hướng dẫn chụp và xử lý</h2>
-  <p class="lead after">Viết cho người mới, từ lúc bấm máy tới lúc ra ảnh.</p>
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Tài liệu</span>
+      <h2>Hướng dẫn theo thể loại</h2>
+    </div>
+    <p class="lead">Tám chủ đề thiết lập chụp và xử lý.</p>
+  </div>
   <ul class="guides">
-    <li><a href="/huong-dan/stack-anh-milky-way/">Stack ảnh Milky Way</a>Chụp mấy tấm, có cần dark không, giữ cây và núi cho nét.</li>
-    <li><a href="/huong-dan/ghep-star-trail/">Chụp và ghép star trail</a>Vì sao vệt bị đứt, xoá máy bay, chọn kiểu vệt.</li>
-    <li><a href="/huong-dan/stack-anh-thien-van/">Stack tinh vân, thiên hà</a>Light, dark, flat, bias là gì và thiếu thì sao.</li>
-    <li><a href="/huong-dan/timelapse-bau-troi-dem/">Timelapse bầu trời đêm</a>Khử nhấp nháy, Holy Grail, tính số ảnh cần chụp.</li>
-    <li><a href="/huong-dan/panorama-milky-way/">Panorama vòm Ngân Hà</a>Xoay máy thế nào, ghép xong đổi được gì.</li>
-    <li><a href="/huong-dan/dwarf-3-seestar/">Dwarf 3 và Seestar</a>Lấy file FITS trong kính ra, stack lại trên máy tính.</li>
-    <li><a href="/huong-dan/chup-dai-ngan-ha-bang-dien-thoai/">Chụp Ngân Hà bằng điện thoại</a>Chụp DNG bằng chế độ Pro rồi stack trên máy tính.</li>
-    <li><a href="/huong-dan/sequator-mac/">Sequator cho Mac</a>Sequator chỉ có bản Windows, trên Mac thì dùng gì.</li>
+    <li><a href="/huong-dan/stack-anh-milky-way/">Stack ảnh Milky Way</a>Số tấm, dark frame, giữ tiền cảnh nét.</li>
+    <li><a href="/huong-dan/ghep-star-trail/">Chụp và ghép star trail</a>Tránh đứt vệt, xoá máy bay, chọn kiểu vệt.</li>
+    <li><a href="/huong-dan/stack-anh-thien-van/">Stack tinh vân, thiên hà</a>Light, dark, flat, bias và xử lý khi thiếu.</li>
+    <li><a href="/huong-dan/timelapse-bau-troi-dem/">Timelapse bầu trời đêm</a>Deflicker, Holy Grail, tính số khung.</li>
+    <li><a href="/huong-dan/panorama-milky-way/">Panorama vòm Ngân Hà</a>Xoay máy, ghép nhiều hàng, đổi phép chiếu.</li>
+    <li><a href="/huong-dan/dwarf-3-seestar/">Dwarf 3 và Seestar</a>Lấy FITS gốc ra stack trên máy tính.</li>
+    <li><a href="/huong-dan/chup-dai-ngan-ha-bang-dien-thoai/">Chụp Ngân Hà bằng điện thoại</a>Chụp DNG chế độ Pro và stack trên PC.</li>
+    <li><a href="/huong-dan/sequator-mac/">Sequator cho Mac</a>Thay thế Sequator trên macOS.</li>
   </ul>
 </section>
 
 <section class="band app" id="hoi-dap"><div class="split">
-  <h2>Hỏi đáp</h2>
   <div>
-    <details open><summary>Bản thử nghiệm nghĩa là sao?</summary><p>App vẫn đang được sửa hằng ngày, có thể còn lỗi. Bản Mac và Linux mới ra lần đầu. Mình đã chạy thử trên máy chủ, còn máy thật của người dùng thì chưa, nên dễ gặp lỗi hơn bản Windows. Gặp lỗi thì nhắn <a href="https://www.facebook.com/skyradarvn">Facebook SkyRadar</a>, kèm máy Windows, Mac hay Linux, loại máy ảnh và bước app đang chạy.</p></details>
-    <details><summary>Muốn kiểm file tải về?</summary><p>So mã SHA&#8209;256. Windows: <span class="hash" id="sha-win">91c52fa19d70067e88becda21c4fae3409f8fcc6849ccf70a5ad2d94ec8354de</span></p><p>Mac (Apple Silicon): <span class="hash" id="sha-mac">347aeff84124c08163148a8c9154171085d65942615d86ffaa8b3395daa1d21c</span></p><p>Mac (Intel): <span class="hash" id="sha-mac-intel">506b0d2eb44174caa009f25795f8546dcea54cf1ba37fc040719b79dcf804b8c</span></p><p>Linux: <span class="hash" id="sha-linux">eb2e3e85f00cb6b91a7bf1e6137037bfd991703222abe69050dc7bcd75b827c5</span></p></details>
-    <details><summary>Cập nhật bản mới thế nào?</summary><p>Trên Windows, từ bản 0.3.3 app tự báo khi có bản mới, bấm nút là tải, cài rồi mở lại đúng dự án đang làm. Bản cũ hơn thì tải file cài ở trang này và cài đè. Trên Mac và Linux thì tải file mới ở trang này rồi thay file cũ. Cách nào thì dự án vẫn còn nguyên.</p></details>
-    <details><summary>Ảnh của tôi có bị đưa lên mạng không?</summary><p>Không. Mọi bước xử lý chạy trên máy của bạn. App chỉ cần mạng để tải danh mục sao Gaia, tải model AI tô vùng đất nếu bạn muốn dùng, và hỏi trang này xem có bản mới không. Lời hỏi không kèm thông tin nào về bạn, tắt được trong menu Trợ giúp.</p></details>
-    <details><summary>Không có dark, flat, bias thì sao?</summary><p>Vẫn chạy được. App tự tìm điểm nóng và san nền. Có flat thì vết bụi trên cảm biến sạch hơn.</p></details>
-    <details><summary>Chưa biết stack là gì có dùng được không?</summary><p>Được, app làm cho người mới. Chụp nhiều tấm giống nhau, bỏ chung một thư mục rồi chọn thư mục đó. Đã dùng PixInsight quen tay thì cứ dùng tiếp.</p></details>
-    <details><summary>Có cần cài Siril trước không?</summary><p>Không. Từ bản 0.3.9 app không dùng Siril nữa. Máy bạn có sẵn Siril và danh mục sao Gaia của nó thì app đọc luôn danh mục đó, khỏi tải lại 1,2 GB.</p></details>
-    <details><summary>Có bản cho điện thoại hay máy Linux chip ARM không?</summary><p>Chưa có. Hiện có Windows, Mac (Apple Silicon và Intel) và Linux 64&#8209;bit chạy chip Intel hoặc AMD.</p></details>
+    <span class="eyebrow">FAQ</span>
+    <h2>Hỏi đáp</h2>
+  </div>
+  <div>
+    <details open><summary>Bản thử nghiệm nghĩa là sao?</summary><p>Code cập nhật hằng ngày; bản Mac và Linux mới test trên CI chứ chưa qua nhiều máy thật. Báo lỗi tại <a href="https://www.facebook.com/skyradarvn">Facebook SkyRadar</a> (kèm HĐH, máy ảnh, bước lỗi).</p></details>
+    <details><summary>Mã kiểm tra SHA‑256</summary><p>Windows: <span class="hash" id="sha-win">91c52fa19d70067e88becda21c4fae3409f8fcc6849ccf70a5ad2d94ec8354de</span></p><p>Mac (Apple Silicon): <span class="hash" id="sha-mac">347aeff84124c08163148a8c9154171085d65942615d86ffaa8b3395daa1d21c</span></p><p>Mac (Intel): <span class="hash" id="sha-mac-intel">506b0d2eb44174caa009f25795f8546dcea54cf1ba37fc040719b79dcf804b8c</span></p><p>Linux: <span class="hash" id="sha-linux">eb2e3e85f00cb6b91a7bf1e6137037bfd991703222abe69050dc7bcd75b827c5</span></p></details>
+    <details><summary>Ảnh có bị tải lên mạng không?</summary><p>Không. Xử lý 100% trên máy. Mạng chỉ dùng tải Gaia, model AI (tuỳ chọn) và kiểm tra bản mới (tắt được trong Trợ giúp).</p></details>
+    <details><summary>Thiếu dark, flat, bias có chạy được không?</summary><p>Được. Tự vá điểm nóng và san nền; có flat sẽ sạch bụi cảm biến hơn.</p></details>
+    <details><summary>Có cần cài Siril không?</summary><p>Không (từ 0.3.9). Nếu có sẵn Siril và danh mục Gaia, app đọc chung để khỏi tải 1,2 GB.</p></details>
+    <details><summary>Người mới dùng được không? Có thay PixInsight?</summary><p>Dùng được cho người mới; đã quen PixInsight thì cứ dùng tiếp.</p></details>
+    <details><summary>Có bản điện thoại hoặc Linux ARM không?</summary><p>Chưa. Hỗ trợ Windows 64‑bit, macOS (Apple Silicon &amp; Intel) và Linux x86_64.</p></details>
   </div>
 </div></section>
 </main>
 
 <footer class="band"><div>
-  <span>Astro Studio là một phần của SkyRadar.</span>
-  <span><a href="https://skyradar.vn">Dự báo săn ảnh SkyRadar</a><a href="https://skyradar.vn/support">Hỗ trợ</a></span>
+  <span>Astro Studio · SkyRadar</span>
+  <span><a href="https://skyradar.vn">Dự báo săn ảnh SkyRadar</a><a href="https://skyradar.vn/support">Hỗ trợ</a><a href="https://github.com/duychris/astro-studio">GitHub</a></span>
 </div></footer>
+
+<script>
+document.querySelectorAll('.ui-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll('.ui-tab').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+    document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== target; });
+  });
+});
+</script>
 </body>
 </html>

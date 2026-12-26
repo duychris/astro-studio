@@ -10,7 +10,7 @@
 <link rel="alternate" hreflang="vi" href="https://studio.skyradar.vn/">
 <link rel="alternate" hreflang="en" href="https://studio.skyradar.vn/en/">
 <link rel="alternate" hreflang="x-default" href="https://studio.skyradar.vn/en/">
-<meta name="theme-color" content="#181818">
+<meta name="theme-color" content="#0b0e14">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://studio.skyradar.vn/en/">
@@ -25,206 +25,311 @@
 <link rel="apple-touch-icon" href="/img/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css">
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://studio.skyradar.vn/#site", "name": "SkyRadar Astro Studio", "alternateName": "Astro Studio", "url": "https://studio.skyradar.vn/", "inLanguage": ["vi", "en"], "publisher": {"@id": "https://skyradar.vn/#org"}}, {"@type": "Organization", "@id": "https://skyradar.vn/#org", "name": "SkyRadar", "url": "https://skyradar.vn", "logo": "https://studio.skyradar.vn/img/icon-180.png", "sameAs": ["https://www.facebook.com/skyradarvn"]}, {"@type": "SoftwareApplication", "@id": "https://studio.skyradar.vn/#app", "name": "SkyRadar Astro Studio", "alternateName": "Astro Studio", "url": "https://studio.skyradar.vn/en/", "description": "Free, open source app for Windows, Mac and Linux that stacks and finishes astrophotos: Milky Way with a sharp foreground, nebulae, star trails, panoramas, timelapse.", "inLanguage": ["vi", "en"], "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Astrophotography", "operatingSystem": "Windows, macOS, Linux", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "license": "https://www.gnu.org/licenses/gpl-3.0.html", "image": "https://studio.skyradar.vn/img/og-orion-a7-038.jpg", "screenshot": "https://studio.skyradar.vn/img/app-trails-en-040-1840.webp", "sameAs": ["https://github.com/duychris/astro-studio"], "publisher": {"@id": "https://skyradar.vn/#org"}}]}</script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
 <header>
-  <a class="brand" href="/en/"><img src="/img/icon-180.png" width="36" height="36" alt="">SkyRadar Astro Studio</a>
-  <nav aria-label="On this page"><a href="#pictures">Pictures</a><a href="#how">How it works</a><a href="#guides">Guides</a><a href="#install">Install</a><a href="#faq">FAQ</a></nav>
+  <a class="brand" href="/en/"><img src="/img/icon-180.png" width="32" height="32" alt="">SkyRadar Astro Studio</a>
+  <nav aria-label="On this page">
+    <a href="#ecosystem">Ecosystem</a>
+    <a href="#pictures">Star Trails</a>
+    <a href="#timelapse">Timelapse</a>
+    <a href="#nebulae">Deep Sky</a>
+    <a href="#how">Features</a>
+    <a href="#install">Download</a>
+    <a href="#guides">Guides</a>
+    <a href="#faq">FAQ</a>
+  </nav>
   <a class="lang" href="/" hreflang="vi" lang="vi">Tiếng Việt</a>
 </header>
 
 <main id="content">
 <section class="hero">
-  <img src="/img/ngan-ha-d600-2400.webp" srcset="/img/ngan-ha-d600-1200.webp 1200w, /img/ngan-ha-d600-2400.webp 2400w" sizes="(max-width:700px) 200vw, 100vw" width="2400" height="1600" fetchpriority="high" alt="The Milky Way core in cream and orange, with dark dust lanes and a chain of red nebulae">
+  <div class="hero-media">
+    <img src="/img/ngan-ha-d600-2400.webp" srcset="/img/ngan-ha-d600-1200.webp 1200w, /img/ngan-ha-d600-2400.webp 2400w" sizes="(max-width:700px) 200vw, 100vw" width="2400" height="1600" fetchpriority="high" alt="The Milky Way core in cream and orange, with dark dust lanes and a chain of red nebulae">
+    <div class="hero-caption">Nikon D600 (mod) · 20 mm · 11 × 3 min</div>
+  </div>
   <div class="band"><div class="intro">
-    <h1>Stack and finish night sky photos from RAW</h1>
     <div>
-      <p class="lead">Astro Studio stacks your frames, removes sky glow, takes the noise down and separates the stars, all in one app for Windows, macOS and Linux. Choose a folder, let it run, then finish the picture with sliders. If you already have a stacked file, open it and go straight to editing.</p>
+      <span class="eyebrow">0.4.0 · Free · GPL‑3.0</span>
+      <h1>Stack &amp; finish astrophotos from RAW</h1>
+    </div>
+    <div>
+      <p class="lead">Milky Way with foreground, nebulae, star trails, panoramas and timelapse on Windows, macOS and Linux. Neutral pre‑processing preserves sensor brightness and color; layer‑based sliders handle the finish.</p>
       <div class="act four" role="group" aria-label="Download Astro Studio">
-        <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg><span><b>Windows</b><small id="win">0.4.0, 197 MB, Unsigned</small></span></a>
-        <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-linux-x86_64.AppImage"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1c-2.9 0-4.4 2.2-4.4 5v2.6C7.4 10.7 4.5 13 4.5 17c0 .9.1 1.6.3 2.200L2.3 21.200c-.6.6-.2 1.6.7 1.700l5.2.1c1 0 1.7-.5 2-1.200h3.6c.3.7 1 1.2 2 1.200l5.2-.1c.9-.1 1.3-1.1.7-1.700l-2.5-2c.2-.6.3-1.3.3-2.2 0-4-2.9-6.3-3.1-8.400V6c0-2.8-1.5-5-4.4-5zM10.2 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM13.8 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM12 8.200l2.3 1.100L12 10.9 9.7 9.300zM9.6 11.700c.7.5 1.5.8 2.4.8s1.7-.3 2.4-.8c1 1.6 1.9 3.3 1.9 5.3 0 1.4-.6 2.5-1.5 3.200H9.200c-.9-.7-1.5-1.8-1.5-3.2 0-2 .9-3.7 1.9-5.300z"/></svg><span><b>Linux</b><small id="linux">0.4.0, 230 MB, AppImage</small></span></a>
+        <a class="btn get primary" href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg><span><b>Windows</b><small id="win">0.4.0, 197 MB, Unsigned</small></span></a>
         <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-arm64.dmg"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><b>Mac (Apple Silicon)</b><small id="mac">0.4.0, 173 MB, Signed</small></span></a>
         <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-intel.dmg"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><b>Mac (Intel)</b><small id="mac-intel">0.4.0, 200 MB, Signed</small></span></a>
+        <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-linux-x86_64.AppImage"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1c-2.9 0-4.4 2.2-4.4 5v2.6C7.4 10.7 4.5 13 4.5 17c0 .9.1 1.6.3 2.200L2.3 21.200c-.6.6-.2 1.6.7 1.700l5.2.1c1 0 1.7-.5 2-1.200h3.6c.3.7 1 1.2 2 1.200l5.2-.1c.9-.1 1.3-1.1.7-1.700l-2.5-2c.2-.6.3-1.3.3-2.2 0-4-2.9-6.3-3.1-8.400V6c0-2.8-1.5-5-4.4-5zM10.2 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM13.8 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM12 8.200l2.3 1.100L12 10.9 9.7 9.300zM9.6 11.700c.7.5 1.5.8 2.4.8s1.7-.3 2.4-.8c1 1.6 1.9 3.3 1.9 5.3 0 1.4-.6 2.5-1.5 3.200H9.200c-.9-.7-1.5-1.8-1.5-3.2 0-2 .9-3.7 1.9-5.300z"/></svg><span><b>Linux</b><small id="linux">0.4.0, 230 MB, AppImage</small></span></a>
       </div>
-      <p class="note">Free test release. Not sure which chip your Mac has? Open the Apple menu and choose "About This Mac". <a href="#install">How to install</a></p>
+      <p class="note">Test release. Mac Intel: 2018–2020 models (Apple menu › <i>About This Mac</i>). <a href="#install">Install details</a></p>
       <p class="note" id="dem" hidden></p>
     </div>
   </div></div>
 </section>
 
+<section class="band app" id="ecosystem">
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">SkyRadar Ecosystem</span>
+      <h2>From night‑sky planning to finished RAWs</h2>
+    </div>
+    <p class="lead">Astro Studio is the desktop processing suite inside the SkyRadar ecosystem—bridging field weather planning and offline RAW post‑processing.</p>
+  </div>
+  <div class="eco-grid">
+    <div class="eco-card">
+      <span class="eco-tag">01 · Field Planning</span>
+      <h3>SkyRadar — Night‑Sky Forecasts</h3>
+      <p>Weather and astronomical timing platform built for night‑landscape and deep‑sky shooters.</p>
+      <ul class="eco-list">
+        <li>Low, mid and high cloud cover, transparency, humidity and fog forecasts.</li>
+        <li>Moonrise/moonset timing, lunar phase and Milky Way core visibility windows.</li>
+        <li>Site‑specific forecasts across 54 dark‑sky viewpoints and mountain passes.</li>
+      </ul>
+      <a class="eco-link" href="https://skyradar.vn/en/about">Visit skyradar.vn →</a>
+    </div>
+    <div class="eco-card">
+      <span class="eco-tag">02 · Desktop Processing</span>
+      <h3>Astro Studio — RAW Stacking &amp; Darkroom</h3>
+      <p>Open‑source (GPL‑3.0) desktop application running 100% offline on Windows, macOS and Linux.</p>
+      <ul class="eco-list">
+        <li>Native input for camera RAWs, Dwarf 3/Seestar FITS and timelapse sequences.</li>
+        <li>Automated stacking, Gaia star color calibration and optional local AI land masking.</li>
+        <li>Non‑destructive layer sliders for Milky Way, Ha, RGB, Sky, Stars and Land.</li>
+      </ul>
+      <a class="eco-link" href="#install">Download 0.4.0 ↓</a>
+    </div>
+  </div>
+  <div class="pillars">
+    <div class="pillar"><b>True to RAW</b><span>No forced stretching, crushed shadows or color shifts in pre‑processing. At 0, the stack matches your sensor data.</span></div>
+    <div class="pillar"><b>One App, Five Modes</b><span>Milky Way with foreground, Deep‑sky/Mosaic, Star Trails, Panorama and Timelapse in one workspace.</span></div>
+    <div class="pillar"><b>Zero External Core</b><span>Independent of Siril since 0.3.9; demosaicing, blind plate solving and stacking run on native code.</span></div>
+  </div>
+</section>
+
 <section class="band" id="pictures">
-  <div class="intro"><h2>Star trails in six styles</h2>
-  <p class="lead">Stack once and change the style whenever you like. The app removes airplane and satellite trails, closes the gaps between frames and lets trails carry on behind bare branches. Every star keeps the color your camera recorded.</p></div>
-  <figure class="big"><a href="/img/vet-sao-d4-040-1800.webp"><img src="/img/vet-sao-d4-040-1800.webp" srcset="/img/vet-sao-d4-040-900.webp 900w, /img/vet-sao-d4-040-1800.webp 1800w" sizes="(max-width:1360px) 90vw, 1240px" width="1800" height="1200" loading="lazy" alt="Blue, white and orange star trails over a foggy valley with town lights"></a>
-      <figcaption><b>Comet style</b>Nikon D4, 105 × 20 s, shot without a break over 35 minutes.</figcaption></figure>
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Star Trails · 0.4.0</span>
+      <h2>Six trail styles, switched after stacking</h2>
+    </div>
+    <p class="lead">Auto‑removes plane/satellite tracks, bridges shutter gaps, keeps trails behind bare branches and preserves sensor star color. Masks out stray foreground headlights (override slider included).</p>
+  </div>
+  <figure class="big">
+    <a href="/img/vet-sao-d4-040-1800.webp"><img src="/img/vet-sao-d4-040-1800.webp" srcset="/img/vet-sao-d4-040-900.webp 900w, /img/vet-sao-d4-040-1800.webp 1800w" sizes="(max-width:1360px) 90vw, 1220px" width="1800" height="1200" loading="lazy" alt="Blue, white and orange star trails over a foggy valley with town lights"></a>
+    <figcaption><span><b>Comet style</b></span><span class="exif">Nikon D4 · 105 × 20s · 35 min</span></figcaption>
+  </figure>
   <ul class="styles">
-    <li><img src="/img/kieu-full-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Continuous style"><b>Continuous</b>even from start to end</li>
-    <li><img src="/img/kieu-comet-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Comet style"><b>Comet</b>a faint tail that brightens towards the end</li>
-    <li><img src="/img/kieu-ends-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Tapered ends style"><b>Tapered ends</b>bright in the middle, fading out at both ends</li>
-    <li><img src="/img/kieu-star-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Star with a tail style"><b>Star with a tail</b>a clear star at the end of the trail</li>
-    <li><img src="/img/kieu-dash-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Dashed style"><b>Dashed</b>each trail is a row of short strokes</li>
-    <li><img src="/img/kieu-few-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Minimal style"><b>Minimal</b>only the bright stars</li>
-    <li class="more"><b>Or set it by hand</b>Tail, head size, taper, dashes, number of faint trails and star color have their own sliders. When a torch or car lights up part of a frame, only that part is left out. There is a slider to keep it, too.</li>
+    <li><img src="/img/kieu-full-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Continuous style"><b>Continuous</b>Even from start to end</li>
+    <li><img src="/img/kieu-comet-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Comet style"><b>Comet</b>Faint tail, bright head</li>
+    <li><img src="/img/kieu-ends-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Tapered ends style"><b>Tapered ends</b>Bright center, faded ends</li>
+    <li><img src="/img/kieu-star-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Star with a tail style"><b>Star with a tail</b>Distinct star at tip</li>
+    <li><img src="/img/kieu-dash-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Dashed style"><b>Dashed</b>Short segmented strokes</li>
+    <li><img src="/img/kieu-few-040-640.webp" width="640" height="426" loading="lazy" alt="Star trails, Minimal style"><b>Minimal</b>Bright stars only</li>
+    <li class="more"><b>Dedicated sliders:</b> tail length, head size, taper, dashes, faint‑star threshold, star saturation.</li>
   </ul>
 </section>
 
 <section class="band app" id="timelapse">
-  <div class="intro"><h2>A timelapse from the same frames</h2>
-  <p class="lead">One button on the star trails page turns the project into a timelapse. If you shot for timelapse from the start, choose a folder of RAW, JPG or TIFF.</p></div>
-  <figure class="big"><video controls muted loop playsinline preload="metadata" poster="/img/timelapse-d4-038.webp" width="1920" height="1080" aria-label="Timelapse: star trails growing over a valley while clouds drift below"><source src="/video/timelapse-d4-038.mp4" type="video/mp4"></video>
-    <figcaption><b>Growing star trails</b>The same 105 Nikon D4 frames, exported from the app in Full HD at 25 fps.</figcaption></figure>
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Timelapse</span>
+      <h2>Export MP4 from Star Trails or raw folders</h2>
+    </div>
+    <p class="lead">Accepts RAW, JPG, TIFF. Exports 16:9 or vertical 9:16 MP4, 720p to 4K/original, 24–60 fps, with optional edited JPG sequence.</p>
+  </div>
+  <figure class="big">
+    <video controls muted loop playsinline preload="metadata" poster="/img/timelapse-d4-038.webp" width="1920" height="1080" aria-label="Timelapse: star trails growing over a valley while clouds drift below"><source src="/video/timelapse-d4-038.mp4" type="video/mp4"></video>
+    <figcaption><span><b>Growing star trails</b></span><span class="exif">Nikon D4 · 105 frames · Full HD 25 fps</span></figcaption>
+  </figure>
   <dl class="tools">
-    <div><dt>Three kinds of motion</dt><dd>Stars as points, trails that grow, or a short tail on every star. The land stays still.</dd></div>
-    <div><dt>Deflicker</dt><dd>Evens out brightness and white balance from frame to frame. Frames swallowed by fog, or with the ground lit up, can be left out.</dd></div>
-    <div><dt>Dusk to night</dt><dd>If you changed shutter speed or ISO on the way, the app levels the jumps (Holy Grail).</dd></div>
-    <div><dt>Keyframes</dt><dd>Set the look on a few frames and it changes gradually between them.</dd></div>
-    <div><dt>Follow the core</dt><dd>The crop drifts with the Milky Way core for the whole video.</dd></div>
-    <div><dt>MP4 export</dt><dd>Landscape or vertical 9:16, 720p to 4K or full size, 24 to 60 fps.</dd></div>
+    <div><dt>3 sky motion modes</dt><dd>Point stars, growing trails, or short comet tails. Foreground stays locked.</dd></div>
+    <div><dt>Deflicker &amp; Holy Grail</dt><dd>Smooths frame brightness/WB and levels shutter/ISO exposure steps.</dd></div>
+    <div><dt>Core tracking &amp; MW mask</dt><dd>Pans crop with the Milky Way core; boosts band contrast without touching land.</dd></div>
+    <div><dt>Fog &amp; stray‑light filter</dt><dd>Optional drop for fogged frames and stray ground illumination.</dd></div>
+    <div><dt>Keyframes &amp; multi‑night</dt><dd>Timeline color keyframes and soft transitions across multiple nights.</dd></div>
+    <div><dt>Pan &amp; zoom</dt><dd>Smooth eased Ken Burns motion across the sequence.</dd></div>
   </dl>
 </section>
 
 <section class="band" id="nebulae">
-  <h2>Nebulae</h2>
-  <div class="shots">
-    <figure class="wide"><a href="/img/orion-a7-038-1800.webp"><img src="/img/orion-a7-038-1800.webp" srcset="/img/orion-a7-038-900.webp 900w, /img/orion-a7-038-1800.webp 1800w" sizes="(max-width:1360px) 90vw, 1240px" width="1800" height="1190" loading="lazy" alt="Orion with the Horsehead Nebula, the Flame Nebula and M42"></a>
-      <figcaption><b>Orion</b>Sony A7, 200 mm, 43 × 30 s. A stacked FITS file, opened and finished in the app.</figcaption></figure>
-    <figure><a href="/img/orion-d600-1800.webp"><img src="/img/orion-d600-1800.webp" srcset="/img/orion-d600-900.webp 900w, /img/orion-d600-1800.webp 1800w" sizes="(max-width:1360px) 90vw, 1240px" width="1800" height="1200" loading="lazy" alt="Orion with Barnard's Loop, the Horsehead Nebula, M42 and the Rosette Nebula at the left edge"></a>
-      <figcaption><b>Barnard's Loop around Orion</b>Nikon D600, 70 mm, 7 × 30 s, no darks, no flats.</figcaption></figure>
-    <figure><a href="/img/m42-dwarf3-1800.webp"><img src="/img/m42-dwarf3-1800.webp" srcset="/img/m42-dwarf3-900.webp 900w, /img/m42-dwarf3-1800.webp 1800w" sizes="(max-width:1360px) 90vw, 1240px" width="1800" height="958" loading="lazy" alt="The Orion Nebula M42 in pink and purple, with the Running Man Nebula to its left"></a>
-      <figcaption><b>Orion Nebula (M42)</b>Dwarf 3 smart telescope, 113 × 30 s. The app dropped the weak frames and kept 93.</figcaption></figure>
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Direct Output</span>
+      <h2>Nebulae &amp; Deep‑sky</h2>
+    </div>
+    <p class="lead">Stacked and finished inside Astro Studio, without Photoshop.</p>
   </div>
-  <p class="note after">The picture at the top is the Milky Way core: Nikon D600 with a modified filter, 20 mm, 11 × 3 min on a star tracker, cropped to the sky. Everything on this page was finished in the app, without Photoshop.</p>
+  <div class="shots">
+    <figure class="wide">
+      <a href="/img/orion-a7-038-1800.webp"><img src="/img/orion-a7-038-1800.webp" srcset="/img/orion-a7-038-900.webp 900w, /img/orion-a7-038-1800.webp 1800w" sizes="(max-width:1360px) 90vw, 1220px" width="1800" height="1190" loading="lazy" alt="Orion with the Horsehead Nebula, the Flame Nebula and M42"></a>
+      <figcaption><b>Orion (Horsehead, Flame, M42)</b><span class="exif">Sony A7 · 200 mm · 43 × 30s · Stacked FITS</span></figcaption>
+    </figure>
+    <figure>
+      <a href="/img/orion-d600-1800.webp"><img src="/img/orion-d600-1800.webp" srcset="/img/orion-d600-900.webp 900w, /img/orion-d600-1800.webp 1800w" sizes="(max-width:600px) 90vw, 45vw" width="1800" height="1200" loading="lazy" alt="Orion with Barnard's Loop, the Horsehead Nebula, M42 and the Rosette Nebula at the left edge"></a>
+      <figcaption><b>Barnard's Loop</b><span class="exif">Nikon D600 · 70 mm · 7 × 30s · No darks, no flats</span></figcaption>
+    </figure>
+    <figure>
+      <a href="/img/m42-dwarf3-1800.webp"><img src="/img/m42-dwarf3-1800.webp" srcset="/img/m42-dwarf3-900.webp 900w, /img/m42-dwarf3-1800.webp 1800w" sizes="(max-width:600px) 90vw, 45vw" width="1800" height="958" loading="lazy" alt="The Orion Nebula M42 in pink and purple, with the Running Man Nebula to its left"></a>
+      <figcaption><b>Orion Nebula (M42)</b><span class="exif">Dwarf 3 · 113 × 30s (93 kept)</span></figcaption>
+    </figure>
+  </div>
+  <p class="note after">Versions: Milky Way header (0.3.9), star trails (0.4.0), Orion &amp; timelapse (0.3.8), Barnard's Loop &amp; M42 (0.3.2).</p>
 </section>
 
 <section class="band app" id="how">
-  <div><h2>From a folder of RAW files to the final picture</h2>
-  <p class="lead">Say what kind of picture it is and choose the folder. The app reads every file and sorts them into lights, darks, flats and bias. It also tells you how much room it needs and roughly how long it will take.</p></div>
-  <a class="screen" href="/img/app-import-en-040-1840.webp"><img src="/img/app-import-en-040-1840.webp" srcset="/img/app-import-en-040-920.webp 920w, /img/app-import-en-040-1840.webp 1840w" sizes="(max-width:1360px) 90vw, 1240px" width="1840" height="951" loading="lazy" alt="Import page: the first RAW frame, the kind of picture, the list of files and the Keep the foreground box"></a>
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Interface &amp; Features</span>
+      <h2>5‑step pipeline &amp; layered finishing</h2>
+    </div>
+    <p class="lead">Auto‑sorts lights/darks/flats/bias and estimates disk space and runtime. Denoise and sharpening use your own frame data—no AI‑invented detail.</p>
+  </div>
+
+  <div class="ui-tabs" role="tablist" aria-label="App interface preview">
+    <button class="ui-tab" type="button" role="tab" aria-selected="true" data-tab="import">1. Import &amp; land mask</button>
+    <button class="ui-tab" type="button" role="tab" aria-selected="false" data-tab="finish">2. Layer sliders</button>
+  </div>
+
+  <a class="screen" data-panel="import" href="/img/app-import-en-040-1840.webp"><img src="/img/app-import-en-040-1840.webp" srcset="/img/app-import-en-040-920.webp 920w, /img/app-import-en-040-1840.webp 1840w" sizes="(max-width:1360px) 90vw, 1220px" width="1840" height="951" loading="lazy" alt="Import page: the first RAW frame, the kind of picture, the list of files and the Keep the foreground box"></a>
+  <a class="screen" data-panel="finish" hidden href="/img/app-trails-en-040-1840.webp"><img src="/img/app-trails-en-040-1840.webp" srcset="/img/app-trails-en-040-920.webp 920w, /img/app-trails-en-040-1840.webp 1840w" sizes="(max-width:1360px) 90vw, 1220px" width="1840" height="951" loading="lazy" alt="Finish page: star trails over a valley, with trail style and sliders on the right"></a>
+
   <ol class="steps">
-    <li><h3>Project</h3>One project per set of photos. Close the app and carry on later.</li>
-    <li><h3>Import</h3>Choose the folder. If a group got the wrong type, change it in the table.</li>
-    <li><h3>Run</h3>The app stacks and cleans up. Change a setting and only the steps after it run again.</li>
-    <li><h3>Finish</h3>Press Automatic for a starting point, then move the sliders. Everything can be undone.</li>
-    <li><h3>Export</h3>16-bit TIF for Photoshop, JPG to share. Your RAW files are never changed.</li>
+    <li><h3>Project</h3>Per‑step cache; close and resume anytime.</li>
+    <li><h3>Import</h3>Scans folder; auto‑sorts lights, darks, flats, bias.</li>
+    <li><h3>Run</h3>Re‑runs only from the step you changed.</li>
+    <li><h3>Finish</h3>Separate Milky Way, Ha, RGB, Sky, Stars, Land; Ctrl+Z undo.</li>
+    <li><h3>Export</h3>16‑bit TIFF or JPG; RAWs untouched.</li>
   </ol>
-</section>
 
-<section class="band"><div class="split">
-  <h2>What it can stack</h2>
-  <dl class="rows">
-    <div><dt><a href="/en/deep-sky-stacking/">Nebulae and galaxies</a></dt><dd>Aligns the frames on the stars, averages out the noise, removes sky glow and calibrates color on the stars. Without flats it evens out the background by itself.</dd></div>
-    <div><dt>Mosaics</dt><dd>Several panels of sky, each stacked, located by the stars and joined. Pictures from different nights or cameras can be combined too.</dd></div>
-    <div><dt><a href="/en/milky-way-stacking/">Milky Way with a foreground</a></dt><dd>An AI model finds the sky and marks the land, and you fix the edges with a brush. The sky follows the stars while the land is stacked on its own, so trees and mountains stay sharp. Works with a tracker too. The model is an optional 117 MB download that runs on your computer.</dd></div>
-    <div><dt><a href="/en/milky-way-panorama/">Milky Way panorama</a></dt><dd>One or more frames per direction, one or more rows. Projection, viewing direction and crop can be changed after stitching.</dd></div>
-    <div><dt><a href="/en/star-trail-software/">Star trails</a> and <a href="/en/astrophotography-timelapse/">timelapse</a></dt><dd>One run of frames from a fixed tripod makes both.</dd></div>
-    <div><dt>Single pictures</dt><dd>A FITS or TIFF stacked elsewhere, or one RAW file.</dd></div>
-  </dl>
-</div></section>
-
-<section class="band app">
-  <div><h2>Sliders for each part of the picture</h2>
-  <p class="lead">A nebula is split into Ha, RGB, sky background and stars. The Milky Way adds the land, and star trails have sliders for the trails. Denoise and sharpening are computed from your own frames. Nothing is drawn in by AI.</p></div>
-  <a class="screen" href="/img/app-trails-en-040-1840.webp"><img src="/img/app-trails-en-040-1840.webp" srcset="/img/app-trails-en-040-920.webp 920w, /img/app-trails-en-040-1840.webp 1840w" sizes="(max-width:1360px) 90vw, 1240px" width="1840" height="951" loading="lazy" alt="Finish page: star trails over a valley, with trail style and sliders on the right"></a>
-  <dl class="tools">
-    <div><dt>Automatic</dt><dd>One button per group of sliders. The app measures the picture and sets light, white balance and sky. Ctrl+Z goes back.</dd></div>
-    <div><dt>Soft Milky Way region</dt><dd>The region follows the light of the Milky Way itself and fades out at the edge.</dd></div>
-    <div><dt>Color ranges</dt><dd>Red, orange, yellow, green, blue and purple are adjusted one by one.</dd></div>
-    <div><dt>Whole object</dt><dd>Click a tree, a tent or a nebula and the AI model selects all of it.</dd></div>
-    <div><dt>Background extraction</dt><dd>Takes city glow out of a Milky Way picture and leaves the Milky Way and the stars.</dd></div>
-    <div><dt>Recipes</dt><dd>Save a set of sliders and use it on another picture.</dd></div>
-  </dl>
+  <div class="split both" style="margin-top:56px;padding-top:40px;border-top:1px solid var(--line)">
+    <div>
+      <h3>Supported modes &amp; tools</h3>
+      <p class="note after">Clean up intermediate cache files after export while keeping projects editable.</p>
+    </div>
+    <dl class="rows">
+      <div><dt><a href="/en/deep-sky-stacking/">Deep‑sky</a> &amp; Mosaics</dt><dd>Star alignment, noise averaging, Gaia color calibration, and multi‑night/multi‑camera panel stitching.</dd></div>
+      <div><dt><a href="/en/milky-way-stacking/">Milky Way with foreground</a></dt><dd>Optional 117 MB offline AI land mask + brush refine. Supports tripods, trackers and bare branches.</dd></div>
+      <div><dt><a href="/en/milky-way-panorama/">Milky Way panorama</a></dt><dd>Single/multi‑row, single/multi‑frame per angle. Projection, direction and crop remain editable.</dd></div>
+      <div><dt>Darkroom &amp; single files</dt><dd>Opens FITS/TIFF/single RAW. Per‑group Automatic, whole‑object AI select, city‑glow extraction, 6‑hue sliders, dust spot removal, non‑destructive crop, clipping (J), recipes.</dd></div>
+    </dl>
+  </div>
 </section>
 
 <section class="band" id="inside"><div class="split">
-  <div><h2>What it is built on</h2>
-  <p class="note after">Up to 0.3.8 the app used Siril for stacking, plate solving and color. Since 0.3.9 those steps run on its own code.</p></div>
+  <div>
+    <span class="eyebrow">Architecture 0.3.9+</span>
+    <h2>In‑house core, no Siril dependency</h2>
+    <p class="lead after">Engine specifications.</p>
+  </div>
   <dl class="rows">
-    <div><dt>Stacking</dt><dd>Stars are measured in each frame and wide-angle distortion is corrected. Sharp, clean frames count for more.</dd></div>
-    <div><dt>Plate solving</dt><dd>Recognizes the field from the star pattern alone. An M31 picture from a Dwarf 3 matched 1,805 Gaia stars with an error of 0.07 pixels.</dd></div>
-    <div><dt>Color</dt><dd>Star colors are compared with Gaia, by spectrum where the camera and field allow it, otherwise by star temperature.</dd></div>
-    <div><dt>Other people&#39;s work</dt><dd>RAW files are read with LibRaw. RCD demosaicing is by Luis Sanz Rodríguez. Star positions and colors come from ESA Gaia. The reduced star catalog, object catalogs and sensor curves were prepared by the <a href="https://siril.org">Siril</a> team. The full list with licenses is on <a href="https://github.com/duychris/astro-studio/blob/main/THIRD_PARTY.md">GitHub</a>.</dd></div>
+    <div><dt>Stacking &amp; distortion</dt><dd>Per‑frame star measurement, wide‑angle distortion correction, 3‑channel trail rejection, sharpness weighting.</dd></div>
+    <div><dt>Calibration &amp; demosaic</dt><dd>Sensor black‑level subtraction, flat division, hot‑pixel repair; Bayer RCD and dedicated Fuji X‑Trans.</dd></div>
+    <div><dt>Plate solving</dt><dd>Blind solve from star geometry (no EXIF focal length/coords needed). Dwarf 3 M31: 1,805 Gaia stars, 0.07 px error.</dd></div>
+    <div><dt>ESA Gaia color</dt><dd>Spectral or temperature star calibration; Milky Way RAWs calibrate sky on stars and land separately.</dd></div>
+    <div><dt>Third‑party stack</dt><dd>LibRaw, RCD (Luis Sanz Rodríguez), catalogs &amp; sensor curves by <a href="https://siril.org">Siril</a>, NumPy, SciPy, OpenCV, Astropy, Numba, Qt, FFmpeg. List: <a href="https://github.com/duychris/astro-studio/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</dd></div>
   </dl>
 </div></section>
 
-<section class="band" id="install">
-  <h2>Install on Windows, macOS and Linux</h2>
-  <div class="oses">
+<section class="band app" id="install">
+  <div class="sec-head">
     <div>
+      <span class="eyebrow">Download &amp; Install</span>
+      <h2>Windows, macOS &amp; Linux</h2>
+    </div>
+    <p class="lead">Python and FFmpeg bundled inside.</p>
+  </div>
+  <div class="oses">
+    <div class="os-card">
       <h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg>Windows</h3>
       <dl class="rows">
-        <div><dt>Computer</dt><dd>Windows 10 (1809) or later, 64&#8209;bit</dd></div>
-        <div><dt>File</dt><dd>A 197 MB .exe, Unsigned, no administrator rights needed. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe">Download 0.4.0</a></dd></div>
-        <div><dt>Installing</dt><dd>Open the file and follow the steps. It is not signed, so Windows may say "Windows protected your PC". Click "More info", then "Run anyway".</dd></div>
-        <div><dt>Updates</dt><dd>The app tells you. One click downloads, installs and reopens your project.</dd></div>
+        <div><dt>OS</dt><dd>Windows 10 (1809)+, 64‑bit</dd></div>
+        <div><dt>Installer</dt><dd>197 MB <code>.exe</code>, Unsigned, no admin. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe">Download 0.4.0</a></dd></div>
+        <div><dt>Notes</dt><dd>SmartScreen: <i>More info</i> › <i>Run anyway</i>. Built‑in updater.</dd></div>
       </dl>
     </div>
-    <div>
+    <div class="os-card">
       <h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>macOS</h3>
       <dl class="rows">
-        <div><dt>Computer</dt><dd>macOS 15 Sequoia or later. There is one file for each chip: Apple Silicon (M1 or later) and Intel (mostly Macs from 2018 to 2020, since older ones cannot install macOS 15).</dd></div>
-        <div><dt>File</dt><dd>A .dmg, signed and notarized by Apple. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-arm64.dmg">Download for Apple Silicon, 173 MB</a> or <a href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-intel.dmg">for Intel, 200 MB</a></dd></div>
-        <div><dt>Installing</dt><dd>Open the .dmg and drag the app to Applications. The first time, macOS asks about an app from the internet: click "Open".</dd></div>
-        <div><dt>Updates</dt><dd>Download the new .dmg here and copy it over the old app. Projects stay as they are.</dd></div>
+        <div><dt>OS</dt><dd>macOS 15+ (Apple Silicon M1+ / Intel 2018–2020)</dd></div>
+        <div><dt>Installer</dt><dd>Signed &amp; Notarized. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-arm64.dmg">Apple Silicon (173 MB)</a> · <a href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-intel.dmg">Intel (200 MB)</a></dd></div>
+        <div><dt>Install</dt><dd>Drag to Applications. Replace app to update.</dd></div>
       </dl>
     </div>
-    <div>
+    <div class="os-card">
       <h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1c-2.9 0-4.4 2.2-4.4 5v2.6C7.4 10.7 4.5 13 4.5 17c0 .9.1 1.6.3 2.200L2.3 21.200c-.6.6-.2 1.6.7 1.700l5.2.1c1 0 1.7-.5 2-1.200h3.6c.3.7 1 1.2 2 1.200l5.2-.1c.9-.1 1.3-1.1.7-1.700l-2.5-2c.2-.6.3-1.3.3-2.2 0-4-2.9-6.3-3.1-8.400V6c0-2.8-1.5-5-4.4-5zM10.2 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM13.8 5a1 1.2 0 1 1 0 2.4 1 1.2 0 0 1 0-2.400zM12 8.200l2.3 1.100L12 10.9 9.7 9.300zM9.6 11.700c.7.5 1.5.8 2.4.8s1.7-.3 2.4-.8c1 1.6 1.9 3.3 1.9 5.3 0 1.4-.6 2.5-1.5 3.200H9.200c-.9-.7-1.5-1.8-1.5-3.2 0-2 .9-3.7 1.9-5.300z"/></svg>Linux</h3>
       <dl class="rows">
-        <div><dt>Computer</dt><dd>64&#8209;bit Intel or AMD, Ubuntu 22.04 or later, or similar. We opened it on Ubuntu 22.04, 24.04 and 26.04, Debian 13, Fedora, Arch and openSUSE Tumbleweed. It does not run on ARM.</dd></div>
-        <div><dt>File</dt><dd>One 230 MB .AppImage that runs as it is, with nothing to install. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-linux-x86_64.AppImage">Download 0.4.0</a></dd></div>
-        <div><dt>Opening</dt><dd>Right-click the file, choose Properties, turn on "Executable as Program", then double-click it. In a terminal, run <code>chmod +x</code> on the file. If the system says FUSE is missing, start it from a terminal with <code>--appimage-extract-and-run</code> after the file name.</dd></div>
-        <div><dt>Updates</dt><dd>Download the new .AppImage here and use it in place of the old one. Projects stay as they are.</dd></div>
+        <div><dt>OS</dt><dd>x86_64, Ubuntu 22.04+, Debian 13, Fedora, Arch, openSUSE (no ARM)</dd></div>
+        <div><dt>Package</dt><dd>230 MB <code>.AppImage</code>. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-linux-x86_64.AppImage">Download 0.4.0</a></dd></div>
+        <div><dt>Launch</dt><dd><code>chmod +x</code> and run; if FUSE missing pass <code>--appimage-extract-and-run</code>.</dd></div>
       </dl>
     </div>
   </div>
+
   <div class="split both">
-  <h3>On every system</h3>
-  <dl class="rows pair">
-    <div><dt>Included</dt><dd>Python and FFmpeg. Nothing else to install.</dd></div>
-    <div><dt>Downloaded once</dt><dd>The Gaia star catalog for locating pictures, 1.2 GB, from inside the app</dd></div>
-    <div><dt>Input</dt><dd>Camera RAW (NEF, ARW, CR2, CR3, RAF, DNG), FITS, TIFF, <a href="/en/dwarf-3-seestar-processing/">Dwarf 3 and Seestar</a>. Timelapse also takes JPG.</dd></div>
-    <div><dt>Free space</dt><dd>Depends on the set. Six RAW files from a Nikon D600 need about 3 GB, and the app shows the figure before it starts.</dd></div>
-    <div><dt>Languages</dt><dd>English and Vietnamese</dd></div>
-    <div><dt>Price</dt><dd>Free. Source code on <a href="https://github.com/duychris/astro-studio">GitHub</a> under GPL&#8209;3.0</dd></div>
-  </dl>
-</div></section>
+    <h3>System specs</h3>
+    <dl class="rows pair">
+      <div><dt>Inputs</dt><dd>RAW (NEF, ARW, CR2, CR3, RAF, DNG), FITS, TIFF, <a href="/en/dwarf-3-seestar-processing/">Dwarf 3 &amp; Seestar</a>; Timelapse adds JPG.</dd></div>
+      <div><dt>Gaia catalog</dt><dd>1.2 GB one‑time download in app (reuses existing Siril catalog if found).</dd></div>
+      <div><dt>Disk space</dt><dd>Estimated before run (~3 GB for six Nikon D600 RAWs).</dd></div>
+      <div><dt>Languages &amp; license</dt><dd>English, Vietnamese · GPL‑3.0 on <a href="https://github.com/duychris/astro-studio">GitHub</a>.</dd></div>
+    </dl>
+  </div>
+</section>
 
 <section class="band" id="guides">
-  <h2>Guides</h2>
-  <p class="lead after">For beginners, from pressing the shutter to the finished picture.</p>
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Documentation</span>
+      <h2>Guides</h2>
+    </div>
+    <p class="lead">Eight topic guides for capture and processing.</p>
+  </div>
   <ul class="guides">
-    <li><a href="/en/milky-way-stacking/">Milky Way stacking</a>How many frames, whether you need darks, and a sharp foreground.</li>
-    <li><a href="/en/star-trail-software/">Star trails</a>Why trails break, how planes are removed, which style to pick.</li>
-    <li><a href="/en/deep-sky-stacking/">Nebulae and galaxies</a>Lights, darks, flats and bias, and what happens without them.</li>
-    <li><a href="/en/astrophotography-timelapse/">Night sky timelapse</a>Deflicker, Holy Grail, and how many frames to shoot.</li>
-    <li><a href="/en/milky-way-panorama/">Milky Way panorama</a>Turning the camera, stitching, and what you can change later.</li>
-    <li><a href="/en/dwarf-3-seestar-processing/">Dwarf 3 and Seestar</a>Get the FITS frames out and stack them on your computer.</li>
-    <li><a href="/en/phone-astrophotography/">Milky Way with a phone</a>Shoot DNG in Pro mode, stack on a computer.</li>
-    <li><a href="/en/sequator-for-mac/">Sequator for Mac</a>Sequator is Windows only. What to use on a Mac.</li>
+    <li><a href="/en/milky-way-stacking/">Milky Way stacking</a>Frame count, darks, sharp foregrounds.</li>
+    <li><a href="/en/star-trail-software/">Star trails</a>Broken trails, plane removal, trail styles.</li>
+    <li><a href="/en/deep-sky-stacking/">Nebulae and galaxies</a>Lights, darks, flats, bias.</li>
+    <li><a href="/en/astrophotography-timelapse/">Night sky timelapse</a>Deflicker, Holy Grail, frame planning.</li>
+    <li><a href="/en/milky-way-panorama/">Milky Way panorama</a>Rotation, multi‑row stitching, projections.</li>
+    <li><a href="/en/dwarf-3-seestar-processing/">Dwarf 3 and Seestar</a>Exporting FITS and desktop stacking.</li>
+    <li><a href="/en/phone-astrophotography/">Milky Way with a phone</a>Pro‑mode DNG capture and desktop stacking.</li>
+    <li><a href="/en/sequator-for-mac/">Sequator for Mac</a>macOS alternative for Sequator workflows.</li>
   </ul>
 </section>
 
 <section class="band app" id="faq"><div class="split">
-  <h2>Questions</h2>
   <div>
-    <details open><summary>What does "test release" mean?</summary><p>The app changes every day and still has bugs. The Mac and Linux versions are new. We tested them on servers, not yet on many real computers, so expect more bugs than on Windows. If something breaks, open an issue on <a href="https://github.com/duychris/astro-studio/issues">GitHub</a> with your system, camera and the step it was on.</p></details>
-    <details><summary>Are my photos uploaded anywhere?</summary><p>No. All processing happens on your computer. The app goes online to download the Gaia star catalog, to download the AI model if you want it, and to ask this site whether there is a new version. That request carries nothing about you and can be turned off in the Help menu.</p></details>
-    <details><summary>Can I stack without darks, flats and bias?</summary><p>Yes. The app finds hot pixels and evens out the background by itself. Flats still do a better job on dust.</p></details>
-    <details><summary>Do I need Siril?</summary><p>No, not since version 0.3.9. If you have Siril and its Gaia catalog installed, the app reads that catalog and you save the 1.2 GB download.</p></details>
-    <details><summary>Is it a replacement for PixInsight?</summary><p>If PixInsight already works for you, keep using it. This app is made for people who are starting out.</p></details>
-    <details><summary>Is there a version for phones or ARM Linux?</summary><p>Not yet. There are versions for Windows, Mac (Apple Silicon and Intel) and 64&#8209;bit Linux on Intel or AMD.</p></details>
-    <details><summary>How do I check the download?</summary><p>Compare the SHA&#8209;256. Windows: <span class="hash" id="sha-win">91c52fa19d70067e88becda21c4fae3409f8fcc6849ccf70a5ad2d94ec8354de</span></p><p>Mac (Apple Silicon): <span class="hash" id="sha-mac">347aeff84124c08163148a8c9154171085d65942615d86ffaa8b3395daa1d21c</span></p><p>Mac (Intel): <span class="hash" id="sha-mac-intel">506b0d2eb44174caa009f25795f8546dcea54cf1ba37fc040719b79dcf804b8c</span></p><p>Linux: <span class="hash" id="sha-linux">eb2e3e85f00cb6b91a7bf1e6137037bfd991703222abe69050dc7bcd75b827c5</span></p></details>
+    <span class="eyebrow">FAQ</span>
+    <h2>Questions</h2>
+  </div>
+  <div>
+    <details open><summary>What does "test release" mean?</summary><p>Active daily development; Mac and Linux builds were verified on CI rather than broad user hardware. Report bugs on <a href="https://github.com/duychris/astro-studio/issues">GitHub</a> (include OS, camera, active step).</p></details>
+    <details><summary>SHA‑256 checksums</summary><p>Windows: <span class="hash" id="sha-win">91c52fa19d70067e88becda21c4fae3409f8fcc6849ccf70a5ad2d94ec8354de</span></p><p>Mac (Apple Silicon): <span class="hash" id="sha-mac">347aeff84124c08163148a8c9154171085d65942615d86ffaa8b3395daa1d21c</span></p><p>Mac (Intel): <span class="hash" id="sha-mac-intel">506b0d2eb44174caa009f25795f8546dcea54cf1ba37fc040719b79dcf804b8c</span></p><p>Linux: <span class="hash" id="sha-linux">eb2e3e85f00cb6b91a7bf1e6137037bfd991703222abe69050dc7bcd75b827c5</span></p></details>
+    <details><summary>Are photos uploaded?</summary><p>No. 100% local processing. Network is only used for Gaia catalog, optional AI land model, or update checks (disableable in Help).</p></details>
+    <details><summary>Stacking without darks, flats, bias?</summary><p>Supported. Auto hot‑pixel repair and background leveling; flats still clean dust better.</p></details>
+    <details><summary>Is Siril required?</summary><p>No (since 0.3.9). Existing Siril Gaia catalogs are reused automatically to skip the 1.2 GB download.</p></details>
+    <details><summary>Beginner friendly? Replaces PixInsight?</summary><p>Designed for beginners; if PixInsight works for you, keep using it.</p></details>
+    <details><summary>Phone or ARM Linux builds?</summary><p>Not yet. Supports 64‑bit Windows, macOS (Apple Silicon &amp; Intel) and x86_64 Linux.</p></details>
   </div>
 </div></section>
 </main>
 
 <footer class="band"><div>
-  <span>Astro Studio is part of SkyRadar.</span>
+  <span>Astro Studio · SkyRadar</span>
   <span><a href="https://skyradar.vn/en/about">SkyRadar photo forecasts</a><a href="https://github.com/duychris/astro-studio">Source code</a></span>
 </div></footer>
+
+<script>
+document.querySelectorAll('.ui-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll('.ui-tab').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+    document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== target; });
+  });
+});
+</script>
 </body>
 </html>

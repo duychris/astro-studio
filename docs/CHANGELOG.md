@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-26 (Gemini, trang studio.skyradar.vn: thiết kế Apple & mục Hệ sinh thái SkyRadar)
+
+- Đổi giao diện sang phong cách Apple Dark Mode (nền đêm thiên văn `#0b0e14`, màu nhấn xanh `#409cff`, thanh điều hướng kính mờ, hệ chữ San Francisco).
+- Bổ sung mục **Hệ sinh thái SkyRadar** (`#gioi-thieu` / `#ecosystem`) giới thiệu mối liên kết giữa `skyradar.vn` (dự báo săn ảnh, 54 điểm chụp) và `Astro Studio` (xử lý RAW offline).
+- Viết lại toàn bộ nội dung tiếng Việt (`/`) và tiếng Anh (`/en/`) theo lối trực diện, súc tích; thêm tab chuyển xem nhanh hai màn hình chính trong app.
+
 ## 2026-12-26 (Claude, trang studio.skyradar.vn: tiếng Anh, bài hướng dẫn, SEO)
 
 - **Trang tiếng Anh** ở `/en/`, có ảnh giao diện tiếng Anh chụp từ 0.4.0, nút đổi ngôn ngữ ở đầu trang.
