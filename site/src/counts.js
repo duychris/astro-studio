@@ -10,7 +10,7 @@ const add = (db, what) => db.prepare('INSERT INTO counts (day, what, n) VALUES (
 export function download(req, env, ctx, name) {
   const range = req.headers.get('Range');
   if (range && range !== 'bytes=0-') return;
-  const what = req.headers.get('User-Agent') === 'AstroStudio' ? 'update' : !person(req) ? null : name.endsWith('.exe') ? 'win' : name.endsWith('.dmg') ? 'mac' : name.endsWith('.AppImage') ? 'linux' : null;
+  const what = req.headers.get('User-Agent') === 'AstroStudio' ? 'update' : !person(req) ? null : /\.(exe|zip)$/.test(name) ? 'win' : name.endsWith('.dmg') ? 'mac' : name.endsWith('.AppImage') ? 'linux' : null;
   if (what) ctx.waitUntil((async () => add(env.DB, what).run())().catch((e) => console.error('count', e)));
 }
 

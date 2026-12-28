@@ -1,6 +1,6 @@
 // The counter of studio.skyradar.vn, against a copy of the site on this computer (never the real one: it adds to the numbers).
 //   cd site; npx wrangler d1 migrations apply astro-studio-counts --local
-//   npx wrangler r2 object put astro-studio-releases/thu-setup.exe --local --file <any file>   (and thu.dmg, thu.AppImage)
+//   npx wrangler r2 object put astro-studio-releases/thu-setup.exe --local --file <any file>   (and thu.zip, thu.dmg, thu.AppImage)
 //   npx wrangler dev --port 8799            then: node gate/site_counts.mjs
 const AT = process.argv[2] ?? 'http://localhost:8799';
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(AT)) throw new Error('only a copy on this computer');
@@ -43,6 +43,7 @@ await adds('robots, link previews, prefetch, HEAD', async () => {
   await (await get('/', WEB, { 'Sec-Purpose': 'prefetch' })).text(); await get('/', WEB, {}, 'HEAD');
 }, [0, 0, 0]);
 await adds('Windows installer', file('thu-setup.exe'), [0, 1, 0]);
+await adds('Windows zip', file('thu.zip'), [0, 1, 0]);
 await adds('Mac installer', file('thu.dmg'), [0, 0, 1]);
 await adds('Linux app', file('thu.AppImage'), [0, 0, 0, 1]);
 await adds('range from the start', file('thu-setup.exe', WEB, { Range: 'bytes=0-' }), [0, 1, 0]);

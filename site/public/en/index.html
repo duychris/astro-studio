@@ -50,6 +50,7 @@
         <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-arm64.dmg"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><b>Mac (Apple Silicon)</b><small id="mac">0.4.0, 173 MB, Signed</small></span></a>
         <a class="btn get" href="/tai/SkyRadar-Astro-Studio-0.4.0-mac-intel.dmg"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><b>Mac (Intel)</b><small id="mac-intel">0.4.0, 200 MB, Signed</small></span></a>
       </div>
+      <p class="note">Windows also has <a href="/tai/SkyRadar-Astro-Studio-0.4.0-windows.zip">a .zip, 284 MB</a>: unpack it and run, nothing to install.</p>
       <p class="note">Free test release. Not sure which chip your Mac has? Open the Apple menu and choose "About This Mac". <a href="#install">How to install</a></p>
       <p class="note" id="dem" hidden></p>
     </div>
@@ -158,8 +159,9 @@
       <dl class="rows">
         <div><dt>Computer</dt><dd>Windows 10 (1809) or later, 64&#8209;bit</dd></div>
         <div><dt>File</dt><dd>A 197 MB .exe, Unsigned, no administrator rights needed. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-setup.exe">Download 0.4.0</a></dd></div>
+        <div><dt>As a .zip</dt><dd>284 MB, nothing to install. <a href="/tai/SkyRadar-Astro-Studio-0.4.0-windows.zip">Download the .zip</a>, unpack the whole folder and open "SkyRadar Astro Studio.exe" inside. It is Unsigned too: to keep Windows from asking, right-click the .zip before unpacking, choose Properties and tick Unblock.</dd></div>
         <div><dt>Installing</dt><dd>Open the file and follow the steps. It is not signed, so Windows may say "Windows protected your PC". Click "More info", then "Run anyway".</dd></div>
-        <div><dt>Updates</dt><dd>The app tells you. One click downloads, installs and reopens your project.</dd></div>
+        <div><dt>Updates</dt><dd>The app tells you. One click downloads, installs and reopens your project. With the .zip, download the new one here and use it in place of the old folder. Projects stay as they are.</dd></div>
       </dl>
     </div>
     <div>
@@ -217,7 +219,7 @@
     <details><summary>Do I need Siril?</summary><p>No, not since version 0.3.9. If you have Siril and its Gaia catalog installed, the app reads that catalog and you save the 1.2 GB download.</p></details>
     <details><summary>Is it a replacement for PixInsight?</summary><p>If PixInsight already works for you, keep using it. This app is made for people who are starting out.</p></details>
     <details><summary>Is there a version for phones or ARM Linux?</summary><p>Not yet. There are versions for Windows, Mac (Apple Silicon and Intel) and 64&#8209;bit Linux on Intel or AMD.</p></details>
-    <details><summary>How do I check the download?</summary><p>Compare the SHA&#8209;256. Windows: <span class="hash" id="sha-win">91c52fa19d70067e88becda21c4fae3409f8fcc6849ccf70a5ad2d94ec8354de</span></p><p>Mac (Apple Silicon): <span class="hash" id="sha-mac">347aeff84124c08163148a8c9154171085d65942615d86ffaa8b3395daa1d21c</span></p><p>Mac (Intel): <span class="hash" id="sha-mac-intel">506b0d2eb44174caa009f25795f8546dcea54cf1ba37fc040719b79dcf804b8c</span></p><p>Linux: <span class="hash" id="sha-linux">eb2e3e85f00cb6b91a7bf1e6137037bfd991703222abe69050dc7bcd75b827c5</span></p></details>
+    <details><summary>How do I check the download?</summary><p>Compare the SHA&#8209;256. Windows: <span class="hash" id="sha-win">91c52fa19d70067e88becda21c4fae3409f8fcc6849ccf70a5ad2d94ec8354de</span></p><p>Windows (.zip): <span class="hash" id="sha-win-zip">2dfae56cc69ca8a86f36cbaa4a4b16b66c69e0d93feb321f4583b3135e3a6cdb</span></p><p>Mac (Apple Silicon): <span class="hash" id="sha-mac">347aeff84124c08163148a8c9154171085d65942615d86ffaa8b3395daa1d21c</span></p><p>Mac (Intel): <span class="hash" id="sha-mac-intel">506b0d2eb44174caa009f25795f8546dcea54cf1ba37fc040719b79dcf804b8c</span></p><p>Linux: <span class="hash" id="sha-linux">eb2e3e85f00cb6b91a7bf1e6137037bfd991703222abe69050dc7bcd75b827c5</span></p></details>
   </div>
 </div></section>
 </main>
