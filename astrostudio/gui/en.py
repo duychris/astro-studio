@@ -1299,16 +1299,16 @@ WINDOW = {
         'Leave out fogged-in frames',
     'Bỏ những khung sương ập vào che kín trời rồi tan ngay, làm video nháy một cái. Mây ra vào dưới thung lũng và đoạn sương dài vẫn giữ. Khung sáng vọt lên vì chớp hay đèn pha cũng bị bỏ.':
         'Leaves out frames where fog closes over the whole sky and is gone again, which makes the video flash. Clouds coming and going in the valley and long foggy stretches stay. Frames lit up by lightning or headlights are left out too.',
-    'Bỏ đèn rọi vào đất':
-        'Remove lamps on the land',
-    'Đèn pin, đèn xe rọi vào cỏ cây vài khung làm video nháy. Chỗ đất bị sáng được thay bằng chính chỗ đó ở khung gần nhất; bầu trời giữ nguyên, vệt sao không dính đèn.':
-        'A torch or a car lighting grass and trees for a few frames makes the video flash. Lit land is replaced by the same spot in the nearest frame; the sky stays, and star trails do not pick up the lamp.',
+    'Bỏ đèn rọi vào cảnh':
+        'Remove lamps lighting the scene',
+    'Đèn pin, đèn xe rọi vào cỏ cây vài khung làm video nháy. Chỗ bị sáng, cả luồng đèn hắt từ đất lên trời, được thay bằng chính chỗ đó ở khung gần nhất. Vệt sao không dính đèn.':
+        'A torch or a car lighting grass and trees for a few frames makes the video flash. What it lit, the beam it throws from the land into the sky too, is replaced by the same spot in the nearest frame. Star trails do not pick up the lamp.',
     'Đang tìm khung bị đèn rọi, mất vài giây…':
         'Looking for frames with a lamp, a few seconds…',
     'Đã sửa {n} khung bị đèn rọi.':
         'Mended {n} frames with a lamp on the land.',
-    'Bộ ảnh này không có khung nào bị đèn rọi vào đất.':
-        'No frame of this set has a lamp on the land.',
+    'Bộ ảnh này không có khung nào bị đèn rọi vào cảnh.':
+        'No frame of this set has a lamp lighting the scene.',
     'Bộ ảnh này không có khung nào bị sương trùm kín.':
         'No frame of this set is fogged in.',
     'Đã bỏ {n} khung: {p0}.':
@@ -2244,8 +2244,8 @@ ENGINE = {
         'the Milky Way core is outside the frame of this set',
     '   máy ảnh bị dịch ở khung {where}: khung hình bám theo vị trí mới':
         '   the camera was moved at frame {where}: the picture follows from its new position',
-    '   bỏ đèn rọi vào đất: {p0}/{p1} khung':
-        '   lamps on the land removed: {p0}/{p1} frames',
+    '   bỏ đèn rọi vào cảnh: {p0}/{p1} khung':
+        '   lamps lighting the scene removed: {p0}/{p1} frames',
     '   bỏ khung sương trùm: {p0}/{n} khung':
         '   fogged-in frames left out: {p0}/{n}',
     '   bỏ khung bằng tay: {by_hand}/{n} khung':

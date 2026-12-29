@@ -375,6 +375,34 @@ def _lamps(check, tmp):
     a, b = (pv.render({**timelapse.DEFAULTS, 'drop_lamps': k, '_frame': 10})[0].copy() for k in (0, 1))
     want = timelapse.develop_frame(film[10], sky, info, timelapse.DEFAULTS)
     check('timelapse lamps: the preview shows what the video will', np.abs(b - want).max() < 1e-6 and np.abs(a - b).max() > .1)
+    # a beam from the land into the sky, a lit twig before the sky, and a cloud that grows brighter by itself
+    rise = np.clip((330 - yy) / 230, 0, 1)
+    ray = (np.exp(-((xx - 120 - 60 * rise) / (12 + 30 * rise)) ** 2) * (yy < 330) * (1 - .6 * rise))[..., None] * np.float32([.09, .08, .05]) * np.clip((yy - 60) / 60, 0, 1)[..., None]
+    cloud = (np.exp(-(((xx - 270) / 40) ** 2 + ((yy - 90) / 40) ** 2)))[..., None] * np.float32([.008, .008, .008])
+    lit9 = lin[9] + ray + cloud
+    s.lit[9] = np.maximum(s.lit[9], cv2.resize((ray.max(2) > .003).astype(np.float32), s.lit.shape[:0:-1], interpolation=cv2.INTER_AREA))
+    s.lit[9] = np.maximum(s.lit[9], cv2.resize((cloud.max(2) > .003).astype(np.float32), s.lit.shape[:0:-1], interpolation=cv2.INTER_AREA))
+    old = s.mend(9, lit9, lin[8], sky)
+    s.beam = True
+    new, same = s.mend(9, lit9, lin[8], sky), s.mend(9, lin[9], lin[8], sky)
+    s.beam = False
+    off = lambda v, at: np.abs(cv2.blur(v, (9, 9)) - cv2.blur(plain[9], (9, 9))).max(2)[at].max() / .024  # noqa: E731
+    where, stars_ = (ray.max(2) > .02) & (yy < 325), cv2.dilate((np.abs(plain[9] - np.median(plain[9][:300], (0, 1))).max(2) > .1).astype(np.uint8), np.ones((15, 15))) > 0
+    where &= ~stars_ & ~(cv2.dilate((np.abs(plain[8] - np.median(plain[8][:300], (0, 1))).max(2) > .1).astype(np.uint8), np.ones((15, 15))) > 0)
+    check('timelapse lamps: the beam in the sky goes, all the way up', off(old, where) > 2 and off(new, where) < .25, f'{off(old, where):.2f} -> {off(new, where):.2f} of the light of the sky')
+    calm_ = (cloud.max(2) > .004) & (ray.max(2) < 1e-4)
+    check('timelapse lamps: a cloud that grew brighter stays', np.abs(new - lit9)[calm_].max() < 1e-3, f'{np.abs(new - lit9)[calm_].max():.4f}')
+    # the torch itself shines a little above the horizon: that goes as well. A star right there is as thin and bright as a lit twig, it may miss in that one frame
+    d_ = np.abs(same - lin[9]).max(2)
+    wide_ = cv2.dilate(stars_.astype(np.uint8), np.ones((9, 9))) > 0
+    low = (yy > 280) & (yy < 325) & ~wide_
+    left_ = [float(np.abs(cv2.blur(v, (9, 9)) - cv2.blur(plain[9], (9, 9)))[low].max()) for v in (lin[9], same)]
+    check('timelapse lamps: no beam, the sky is left as it is but for the shine of the torch', d_[:240].max() == 0 and left_[1] < .25 * left_[0], f'{left_[0]:.4f} -> {left_[1]:.4f}')
+    big = lambda v: cv2.resize(v.astype(np.float32), (4 * w, 4 * h), interpolation=cv2.INTER_LINEAR)  # noqa: E731
+    s.beam = True
+    wide = s.mend(9, big(lit9), big(lin[8]), big(sky))
+    s.beam = False
+    check('timelapse lamps: a large frame is mended like its small copy', np.abs(cv2.resize(wide, (w, h), interpolation=cv2.INTER_AREA) - new)[where].max() < .006, f'{np.abs(cv2.resize(wide, (w, h), interpolation=cv2.INTER_AREA) - new)[where].max():.4f}')
     bright = np.zeros((h, w, 3), np.float32)
     st = [timelapse.TrailState('grow', own=True) for _ in range(2)]
     bright[100:140, 100:101] = .5                                          # a lamp on a twig in front of the sky

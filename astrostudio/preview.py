@@ -552,6 +552,7 @@ class TimelapsePreview(Live):
             gone = {*top.fogged(), *timelapse.clean_cut(params.get('cut'))}
             if gone != top._lamps.gone:
                 top._lamps.borrow(gone)
+            top._lamps.beam = int(params.get('drop_lamps') or 0) > 1
         return top._lamps
 
     def _mended(self, idx, steady):

@@ -442,9 +442,9 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 ch.addWidget(q.cut_none)
                 q.cut_note.hide()
                 v.addWidget(q.cut_note)
-                q.lamps = QCheckBox(tr('Bỏ đèn rọi vào đất'))
-                q.lamps.setToolTip(tr('Đèn pin, đèn xe rọi vào cỏ cây vài khung làm video nháy. Chỗ đất bị sáng được thay bằng chính chỗ đó '
-                                      'ở khung gần nhất; bầu trời giữ nguyên, vệt sao không dính đèn.'))
+                q.lamps = QCheckBox(tr('Bỏ đèn rọi vào cảnh'))
+                q.lamps.setToolTip(tr('Đèn pin, đèn xe rọi vào cỏ cây vài khung làm video nháy. Chỗ bị sáng, cả luồng đèn hắt từ đất lên trời, '
+                                      'được thay bằng chính chỗ đó ở khung gần nhất. Vệt sao không dính đèn.'))
                 q.lamps.clicked.connect(self._set_lamps)
                 v.addWidget(q.lamps)
                 q.lamps_note = label('', 'caption', wrap=True)
@@ -671,7 +671,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         self._settle.stop()                              # a step of its own for undo
         self._before_edit('drop_lamps')
         self._settle.stop()
-        self.ui_vals['drop_lamps'] = int(on)
+        self.ui_vals['drop_lamps'] = 2 * int(on)         # 1: older projects, the land alone
         self._show_tl_group(self.land['timelapse_finish'])
         if on and self.preview and self.preview.prev is not None and self.preview.prev.lamps(False) is None:
             self._finish_note(tr('Đang tìm khung bị đèn rọi, mất vài giây…'))
@@ -734,7 +734,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         q.fog_note.setVisible(q.group.checkedId() == 1)
         lamps = prev.lamps(False) if self.ui_vals.get('drop_lamps') else None
         q.lamps_note.setText('' if lamps is None else tr('Đã sửa {n} khung bị đèn rọi.').format(n=len(lamps.lender)) if lamps.lender else
-                             tr('Bộ ảnh này không có khung nào bị đèn rọi vào đất.'))
+                             tr('Bộ ảnh này không có khung nào bị đèn rọi vào cảnh.'))
         q.lamps_note.setVisible(q.group.checkedId() == 1 and bool(q.lamps_note.text()))
 
     def _tl_track_note(self):

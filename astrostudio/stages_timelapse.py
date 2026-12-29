@@ -458,8 +458,9 @@ def _steady(meta_path, mask_path, info, p, log=lambda *_: None):
     """where lamps lit the land, or None: not asked for, or there were none"""
     if not p.get('drop_lamps'):
         return None
-    s = flashes.Steady(meta_path, info, nightscape.load_mask(mask_path), {*timelapse.fogged(info['frames']), *timelapse.clean_cut(p.get('cut'))})
-    log(f"   bỏ đèn rọi vào đất: {len(s.lender)}/{len(info['frames'])} khung")
+    s = flashes.Steady(meta_path, info, nightscape.load_mask(mask_path), {*timelapse.fogged(info['frames']), *timelapse.clean_cut(p.get('cut'))},
+                       beam=int(p['drop_lamps']) > 1)
+    log(f"   bỏ đèn rọi vào cảnh: {len(s.lender)}/{len(info['frames'])} khung")
     return s if s.on else None
 
 

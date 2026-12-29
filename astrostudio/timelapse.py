@@ -54,7 +54,8 @@ DEFAULTS = {
     'track_core': 0, 'track_zoom': 0.25,
     # leave out the frames where fog closed in on the camera and was gone again
     'drop_fog': 0,
-    # land that a lamp lit in a few frames is shown as it was in a frame close by (flashes.Steady)
+    # land that a lamp lit in a few frames is shown as it was in a frame close by (flashes.Steady); 2, set since 2026-12-29: so is the
+    # sky its beam shines into
     'drop_lamps': 0,
     # the land as the user corrected it: file in the project folder (skymask.corrected)
     'land': '',

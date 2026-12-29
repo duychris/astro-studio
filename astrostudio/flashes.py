@@ -220,12 +220,13 @@ def land_mean(files, left, out):
 class Steady:
     """The same for a video ('drop_lamps' of timelapse_finish): where a lamp lit the land of a frame, that part of the land is shown
     as it was in a frame close by. The sky of the frame stays; a trail of stars does not take the lamp in either.
+    beam: the light that shines up from the land into the sky goes too, and so do lit twigs in front of it (see _sky).
     meta_path: timelapse.json of the run. The maps are made from its proxies once and kept beside them"""
     GRID = 128                                      # blocks along the longer side
 
-    def __init__(self, meta_path, info, sky, gone=()):
+    def __init__(self, meta_path, info, sky, gone=(), beam=False):
         """sky: 1 = sky, any size; gone: frames that are not shown, they lend nothing"""
-        self.dir, self.frames = Path(meta_path).parent, info['frames']
+        self.dir, self.frames, self.beam = Path(meta_path).parent, info['frames'], beam
         self.lit = self._maps(info)
         n = 0 if self.lit is None else len(self.lit)
         area = [float((q > .5).mean()) for q in self.lit] if n else []
@@ -285,9 +286,58 @@ class Steady:
 
     def mend(self, i, a, other, sky):
         """a: frame i, linear, other: the frame that lends, both as shot; sky: 1 = sky"""
-        w = (self.hide(i, a.shape) * (1 - sky))[..., None].astype(np.float32)
+        hide = self.hide(i, a.shape)
+        w = (hide * (1 - sky))[..., None].astype(np.float32)
         ev = [float(self.frames[k].get('ev') or 0) for k in (i, self.lender[i])]
-        return a + (other * np.float32(2. ** (ev[0] - ev[1])) - a) * w
+        b = other * np.float32(2. ** (ev[0] - ev[1]))
+        out = a + (b - a) * w
+        if self.beam:
+            thin, near = self._sky(a, b, hide, sky)
+            if thin is not None:
+                out += (b * near - a) * (hide * thin)[..., None]
+        return out
+
+    WORK = 1024                                     # px along the longer side: a beam and its surroundings are measured on a copy of this size
+
+    def _sky(self, a, b, hide, sky):
+        """a: the frame, b: the one that lends, as bright. -> (0..1, h x w: how much of the sky is to be mended, or None: nothing;
+        how much brighter the sky of a is than that of b, for each colour).
+        Twigs are too thin for the outline of the land: near it a lit place is mended as far as it is brighter than in the frame that
+        lends. A beam that goes on from there goes as a whole: cut off above the twigs it would end in the air. A cloud never becomes
+        twice as bright from one frame to the next, so what does is a beam. The clear sky around says how bright the mended sky has to
+        be, and its tint: the lamp or drifting cloud may have changed all of it a little."""
+        h, w = a.shape[:2]
+        s = min(1., self.WORK / max(h, w))
+        W, H = max(16, round(w * s)), max(16, round(h * s))
+        fit = lambda x, at=(W, H): cv2.resize(x.astype(np.float32), at, interpolation=cv2.INTER_AREA)  # noqa: E731
+        A, B, lit, ground = fit(a), fit(b), fit(hide), 1 - fit(sky)
+        gh, gw = self.lit.shape[1:]
+        soft = lambda x: cv2.GaussianBlur(x @ np.float32([.25, .5, .25]), (0, 0), max(1.2 * W / 1024, .6))  # noqa: E731
+        p, q = soft(A), soft(B)
+        q = np.maximum(q, max(.02 * float(np.median(q)), 1e-7))
+        clear = (ground < .02) & (lit < .02)
+        up = float(np.clip(np.median(p[clear] / q[clear]), .5, 8)) if clear.sum() > 200 else 1.
+        cell = lambda n: cv2.getStructuringElement(cv2.MORPH_RECT, (2 * n + 1,) * 2)  # noqa: E731
+        near = cv2.dilate(fit((ground > .3).astype(np.float32), (gw, gh)), cell(10)) > 0
+        hot = fit((p > 2 * up * q).astype(np.float32), (gw, gh)) > .5
+        n, part = cv2.connectedComponents(hot.astype(np.uint8), connectivity=4)
+        starts = np.setdiff1d(np.unique(part[near & hot]), [0])
+        beam = cv2.dilate(np.isin(part, starts).astype(np.uint8), cell(4)) > 0
+        reach = cv2.GaussianBlur((near | beam).astype(np.float32), (0, 0), 1)
+        reach = cv2.resize(reach, (W, H), interpolation=cv2.INTER_LINEAR)
+        thin = np.where(reach > .004, reach * _sm(p / (q * up), 1.2, 1.6), 0).astype(np.float32)
+        if not (thin * lit * (1 - ground) > .02).any():
+            return None, None
+        # the light of the sky around, from far to near, each as far as there is clear sky to read it from
+        ok = (clear & (thin < .02)).astype(np.float32)
+        m = fit(ok, (gw, gh))
+        pa, pb = (fit(x * ok[..., None], (gw, gh)) for x in (A, B))
+        r = np.ones((gh, gw, 3), np.float32) * np.float32(pa.sum((0, 1)) / np.maximum(pb.sum((0, 1)), 1e-6) if m.sum() > 1 else up)
+        for far in (16, 6, 2):
+            x, y, k = (cv2.GaussianBlur(v, (0, 0), far) for v in (pa, pb, m))
+            r += _sm(k, .02, .3).astype(np.float32)[..., None] * (x / np.maximum(y, 1e-7) - r)
+        big = lambda x: cv2.resize(x, (w, h), interpolation=cv2.INTER_LINEAR)  # noqa: E731
+        return big(thin) * sky.astype(np.float32), big(np.clip(r, .1, 10))
 
     def mended(self, frames, which, sky):
         """frames: pictures one after the other, which: the number of each in the run -> the same, mended. Only frames that are
