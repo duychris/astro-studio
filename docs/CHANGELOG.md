@@ -1,10 +1,21 @@
 # Changelog
 
+## 2026-12-29 (Claude, mặt nạ Ngân Hà và Ha theo bản đồ trời — nhánh `feat/timelapse`)
+
+- Dự án Ngân Hà và pano mới đã định vị sao: vùng Ngân Hà lấy từ bản đồ trời cài sẵn (`skyplates.bin`), phủ cả khe bụi tối và phần dải mờ gần chân trời. Ảnh chưa định vị thì nhận theo độ sáng như trước.
+- Ha: chỗ bản đồ có khí hydro và ảnh cũng có màu đỏ thì giữ được phần mờ hơn. Chỗ chỉ có trên bản đồ thì không thêm gì. Kiểu "Nền tối" chỉ dùng khi đã kéo thanh Ha hoặc RGB; thiên hà không dùng.
+- Mọi thanh ở 0 thì ảnh không đổi: M31 và Orion trước và sau thay đổi giống nhau từng điểm ảnh.
+
 ## 2026-12-29 (Claude, bỏ kiểu Xoáy — nhánh `feat/timelapse`)
 
 - Vệt sao: gỡ hẳn kiểu và thanh **Xoáy**, vì xoay vệt thật làm sao vỡ nát. Dự án cũ đã lưu Xoáy vẫn mở được, vệt trở về đường đi thật. Còn sáu kiểu.
 
-## 2026-12-24 (Claude, ảnh gốc đúng như máy chụp — nhánh `feat/timelapse`, CHƯA commit)
+## 2026-12-24 (Claude, gỡ nền cho Ngân Hà và pano — nhánh `feat/timelapse`)
+
+- Nhóm Nền có ô **Gỡ nền** (mặc định tắt) và thanh **Mức gỡ nền**: trừ ánh đèn đô thị và mảng màu loang khỏi nền trời. Dải Ngân Hà, sao, vùng đất đã tô giữ nguyên. Tắt thì ảnh không đổi.
+- Dự án mới: vùng Ngân Hà bám theo ánh sáng thật của dải, không còn hai mép thẳng và không ôm quầng sáng của trời. Tăng độ bão hoà Ngân Hà không còn nhuộm xanh nền.
+
+## 2026-12-24 (Claude, ảnh gốc đúng như máy chụp — nhánh `feat/timelapse`)
 
 - Dự án mới (Ngân Hà, pano, vệt sao, timelapse): thanh trượt ở 0 thì ảnh đúng là bản stack. Màu chỉ gồm cân trắng lúc chụp và ma trận của hãng; không dìm tối đất, không đẩy sáng,
   không thêm tương phản. Gỡ tối góc, khử nhiễu, làm nét luôn bật và được kiểm là không đổi sáng, màu.

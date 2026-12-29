@@ -166,6 +166,12 @@ WINDOW = {
     'Mọi màu của nền. Kéo trái khi nền loang màu': 'All colors of the background. Drag left when the background is blotchy',
     'Bớt quầng sáng đô thị trên trời, nhất là sát chân trời': 'Reduces city glow in the sky, most of all near the horizon',
     'Khử nhiễu nền trời': 'Sky noise reduction',
+    'Gỡ nền': 'Background extraction',
+    'Trừ ánh đèn đô thị và mảng màu loang khỏi nền trời. Dải Ngân Hà, sao và vùng đất đã tô giữ nguyên':
+        'Takes city light and patches of colour off the sky background. The Milky Way, the stars and the painted land stay as they are',
+    'Mức gỡ nền': 'Extraction amount',
+    '100: nền đều hẳn · Kéo trái: giữ lại một phần': '100: an even background · Left: keeps part of it',
+    'Ảnh có quá ít trời trống nên không gỡ nền được.': 'There is too little open sky in this picture to extract the background.',
     'Làm mịn nền trời. Dải Ngân Hà và sao giữ nguyên': 'Smooths the sky background. The Milky Way and the stars stay as they are',
     'Trái hết: sao trắng': 'Far left: white stars',
     'Kéo phải để thấy chi tiết ở núi và cây': 'Drag right to show detail in mountains and trees',
@@ -1352,6 +1358,9 @@ ENGINE = {
         '   background of {p0} images leveled together: overlaps still differ by {p1:.2f} times the noise',
     '   cắt viền trống: còn {p0}x{p1} px, giữ {p2:.0f} % vùng trời đã chụp':
         '   empty edges cropped: {p0}x{p1} px left, keeping {p2:.0f} % of the captured sky',
+    '   Ha theo bản đồ hydro: ảnh khớp {p1:.0f} %': '   Ha by the map of hydrogen: the picture agrees {p1:.0f} %',
+    '   bản đồ hydro: bỏ qua ({e})': '   map of hydrogen: skipped ({e})',
+    '{p1}: không đọc được': '{p1}: cannot be read',
     '   mức trời {s0:.4f}; {p1}; khí hydro (Ha) phủ {p2:.3f} % bầu trời':
         '   sky level {s0:.4f}; {p1}; hydrogen gas (Ha) covers {p2:.3f} % of the sky',
     'dải Ngân Hà theo định vị sao': 'Milky Way from the plate solve',

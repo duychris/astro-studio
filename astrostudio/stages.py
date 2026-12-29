@@ -17,7 +17,7 @@ import numpy as np
 import cv2
 from astropy.io import fits
 
-from . import finishing, post, tools
+from . import components, finishing, post, skyplates, tools
 from .imageio import imwrite, load_fits_rgb, read_tif16, to_u16, write_tif16, write_jpg
 from .siril import SirilError, parse_fwhm, path_arg
 
@@ -1161,6 +1161,8 @@ def st_finish(ctx, p, art):
     sl = load_fits_rgb(_need(art, 'starless', 'finish'))
     params = dict(FINISH.get(p.get('preset', ''), {}))
     params.update({k: v for k, v in p.items() if k != 'preset'})
+    if params.get('look') == 'clean' and components.active(params) and not params.get('ha_local'):    # older looks keep their Ha; the red core of a galaxy is old stars
+        params['ha_known'] = skyplates.known_hydrogen(sl, art['linear'], ctx.log)
     final, neb = finishing.finish(full, sl, params, log=ctx.log)
     out = ctx.work / 'finish.tif'
     write_tif16(out, final)

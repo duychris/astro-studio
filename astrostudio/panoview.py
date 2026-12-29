@@ -158,4 +158,12 @@ def galactic_latitude(v, H, pole, cols=192):
     return np.degrees(np.arcsin(np.clip(d @ pole, -1, 1)))
 
 
-__all__ = ['DEFAULTS', 'PROJ', 'View', 'choose', 'coarse_at', 'covers', 'galactic_latitude', 'plan', 'quick', 'deg']
+def galactic_grid(v, H, cols=192):
+    """The same grid as two more axes: towards the middle of the Milky Way and 90 degrees along it, for skyplates.of_solution"""
+    from .skyplates import TO_GALACTIC
+    s = v.scaled(v.step * v.W / cols)
+    d = np.nan_to_num(s.dirs(0, s.H, 0, s.W), nan=0.0) @ np.asarray(H)
+    return np.round((d @ TO_GALACTIC.T)[..., :2].transpose(2, 0, 1), 4).tolist()
+
+
+__all__ = ['DEFAULTS', 'PROJ', 'View', 'choose', 'coarse_at', 'covers', 'galactic_grid', 'galactic_latitude', 'plan', 'quick', 'deg']

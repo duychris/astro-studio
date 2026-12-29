@@ -16,7 +16,7 @@ from .. import i18n, theme
 from ..common import PreviewThread, _plain_error, label, load_qimage, page, seg, steady, with_banner
 from ..i18n import tr
 from ..theme import C
-from ..widgets import DeflickerPlot, HueBands, SliderRow, to_qimage
+from ..widgets import DeflickerPlot, HueBands, SliderRow, SwitchRow, to_qimage
 
 # ------------------------------------------------------------------ finish slider model
 # One rule for all of them: right is brighter or more, and 0 in the middle leaves the picture as it is. Values with no
@@ -133,7 +133,9 @@ REGION_SLIDERS = [
                  ('mw_guard', tr('Bảo vệ nền'), 0.0, 1.0, 0, GUARD, PCT, '')]),
     ('Ha', [('ha_gain', tr('Độ sáng Ha'), -1.0, 1.0, 0, tr('Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 6'), PCT, ''),
             ('ha_hue', tr('Sắc đỏ Ha'), -1.0, 1.0, 0, tr('Trái: đỏ cam · Phải: đỏ hồng'), PCT, '')]),
-    (tr('Nền trời'), [('sky_ev', tr('Độ sáng nền trời'), -2.0, 2.0, 2, tr('Chỉ phần trời ngoài dải. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+    (tr('Nền trời'), [('bge', tr('Gỡ nền'), 0.0, 1.0, 0, tr('Trừ ánh đèn đô thị và mảng màu loang khỏi nền trời. Dải Ngân Hà, sao và vùng đất đã tô giữ nguyên'), PCT, ''),
+                  ('bge_amount', tr('Mức gỡ nền'), 0.0, 1.0, 0, tr('100: nền đều hẳn · Kéo trái: giữ lại một phần'), PCT, ''),
+                  ('sky_ev', tr('Độ sáng nền trời'), -2.0, 2.0, 2, tr('Chỉ phần trời ngoài dải. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
                   ('cool', tr('Màu nền trời'), -2.0, 2.0, 0, tr('Trái: xanh lạnh · 0: như ảnh gốc · Phải: vàng ấm'), COOL, ''),
                   *hue_rows('bg_sat', tr('Mọi màu của nền. Kéo trái khi nền loang màu')),
                   ('haze', tr('Giảm ô nhiễm ánh sáng'), 0.0, 1.0, 0, tr('Bớt quầng sáng đô thị trên trời, nhất là sát chân trời'), PCT, ''),
@@ -147,6 +149,7 @@ REGION_SLIDERS = [
                  ('ground_temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, tr('Chỉ mặt đất. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
                  *hue_rows('ground_sat', tr('Mọi màu của mặt đất. Trái hết: xám')),
                  ('ground_guard', tr('Bảo vệ nền'), 0.0, 1.0, 0, GUARD, PCT, '')])]
+SWITCHES = ('bge',)                               # drawn as a tick box: 0 or 1
 # buttons over the sliders, in the order of REGION_SLIDERS: (name, what the preview draws for it alone)
 REGION_VIEWS = [(tr('Ảnh'), 'final'), ('MW' if i18n.LANG == 'en' else tr('Ngân Hà'), 'mw'), ('Ha', 'ha'), (tr('Nền'), 'sky'), (tr('Sao'), 'stars'), (tr('Đất'), 'land')]
 MW_NAME = tr('Dải Ngân Hà có tiền cảnh')
@@ -386,10 +389,14 @@ class FinishPageMixin:
                     q.hues[key].setAccessibleName(tr('Chọn màu để chỉnh: {gname}').format(gname=gname))
                     q.hues[key].bandChanged.connect(lambda _: self._show_region(q))
                     v.addWidget(q.hues[key])
-                w = SliderRow(key, lab, lo, hi, defaults[key], decimals=dec, hint=hint, show=show, en=en)
+                w = (SwitchRow(key, lab, defaults[key], hint) if key in SWITCHES else
+                     SliderRow(key, lab, lo, hi, defaults[key], decimals=dec, hint=hint, show=show, en=en))
                 w.valueChanged.connect(self._slider_changed)
                 q.rows[key] = w
                 v.addWidget(w)
+                if key == 'bge':
+                    q.sky_note = label(tr('Ảnh có quá ít trời trống nên không gỡ nền được.'), 'caption', wrap=True)
+                    v.addWidget(q.sky_note)
         v.addStretch()
         q.body = sc.widget()
         q.page, q.miss, q.miss_text = with_banner(sc)
@@ -449,6 +456,9 @@ class FinishPageMixin:
         q.solo.setVisible(i > 0)
         prev = self.preview.prev if getattr(self, 'preview', None) else None
         q.view.button(5).setVisible(getattr(prev, 'has_land', True))
+        on = bool(q.rows['bge'].value())
+        q.rows['bge_amount'].setEnabled(on)
+        q.sky_note.setVisible(REGION_VIEWS[i][1] == 'sky' and on and getattr(prev, 'no_sky', False))
         q.note.setVisible(REGION_VIEWS[i][1] == 'ha' and not getattr(prev, 'has_ha', True))
         for b, (name, _), (_, keys, _) in zip(q.view.buttons(), REGION_VIEWS, q.groups):
             b.setText(f'{name} •' if any(not q.rows[x].is_default() for x in keys) else name)

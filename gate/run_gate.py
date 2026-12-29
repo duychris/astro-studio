@@ -177,6 +177,10 @@ def rules():
     for name, ok, info in download_synthetic.checks():
         check(name, ok, info if not ok else '')
     # Ha / RGB split: synthetic frame, no data files needed
+    import plates_synthetic
+    for name, ok, info in plates_synthetic.run():
+        check(name, ok, info)
+
     import components_synthetic
     c = components_synthetic.run()
     check('Ha split finds the Ha', abs(c['ha found'] - 1) < 0.05, f"{c['ha found']:.3f} of the true Ha")
@@ -405,6 +409,7 @@ def milkyway_scene():
     check('new milky way projects start neutral: no slider set', next(s for s in presets.template('milkyway', linear='a')
                                                                               if s['stage'] == 'mw_layers')['params'] == {})
     regions(lrgb, lsl, up)
+    sky_glow()
 
 
 def regions(rgb, sl, mask):
@@ -459,7 +464,7 @@ def regions(rgb, sl, mask):
     check('regions: the guard keeps the background, not the light over it', g[:20].min() == 1 and g[20:].mean() < .05)
     bad, idle, off = [], [], 0.
     for k, d in R.DEFAULTS.items():
-        if k.endswith('_guard') or k.rsplit('_', 1)[-1] in R.HUES:                                    # hue by hue: checked above
+        if k.endswith('_guard') or k.rsplit('_', 1)[-1] in R.HUES or k.startswith('bge'):             # hue by hue: checked above; bge: sky_glow()
             continue
         p = {k: {'cool': 1.5, 'stars': .3, 'small_stars': 0.}.get(k, .8)}
         q = R.develop(c, p)
@@ -473,6 +478,68 @@ def regions(rgb, sl, mask):
     check('regions: every slider changes the picture', not idle, idle)
     check('regions: sky sliders leave the land alone, land sliders the sky', not bad, bad)
     check('regions: the preview shows what the full render gives', off < .004, f'{off:.4f}')
+
+
+def sky_glow():
+    """mwlayers: background extraction, and where the Milky Way is. A made-up sky with a town's glow over one side, a band with a
+    dark lane, stars, a dark hill with fog lit from below: once painted as land, once not."""
+    from astrostudio import mwlayers as R
+    rng = np.random.default_rng(11)
+    h, w = 720, 1080
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    wave = cv2.resize(rng.normal(0, 1, (9, 13)).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
+    d = ((x - w / 2) * .8 + (y - h / 2) * .6) + 18 * wave                                           # distance from the axis of the band
+    mw = .5 * np.exp(-(d / 75) ** 2) * (1 - .75 * np.exp(-((d - 15) / 16) ** 2))
+    glow = np.stack([.9 * np.exp(-x / 260), 1.6 * np.exp(-x / 300), .5 * np.exp(-x / 280)], 2)      # green, brightest at the left
+    sky = .03 * (np.array([.9, 1, 1.05], np.float32) * (1 + glow) + mw[..., None] * np.array([1.2, 1, .7], np.float32))
+    pts = np.zeros((h, w), np.float32)
+    p = (rng.random((9000, 2)) * [w, h]).astype(int)
+    pts[p[:, 1], p[:, 0]] = 10 ** rng.uniform(-1, .7, len(p))
+    hill = y > 600 + 40 * np.sin(x / 110)
+    fog = hill & (y > 660) & (x > 600)
+    st = np.where(hill, 0, cv2.GaussianBlur(pts, (0, 0), 1.))[..., None]
+    sl = np.where(hill[..., None], .004, sky) + np.where(fog, .2, 0)[..., None]
+    sl = (sl + rng.normal(0, .0004, (h, w, 3)) + R.PEDESTAL).astype(np.float32)
+    rgb = (sl + st).astype(np.float32)
+    sol = {'lat': (cv2.resize(((x - w / 2) * .8 + (y - h / 2) * .6), (90, 60)) * .09).tolist()}
+    how = {'unit': 4.}
+    on = {**how, 'bge': 1.}
+    free = ~hill & (np.abs(d) > 260) & (y < 560)
+    even = lambda q: max(float(q[free][:, i].std() / q[free][:, i].mean()) for i in range(3))  # noqa: E731
+    linear = lambda c, q: c['sl'] + (R.levelled(c, 1.)['off'] if q.get('bge') else 0)  # noqa: E731
+    for name, m in (('land painted', (~hill).astype(np.float32)), ('land not painted', np.ones((h, w), np.float32))):
+        c = R.prepare(rgb, sl, m, sol, work=w, own=True)
+        a, b = linear(c, how), linear(c, on)
+        check(f'sky glow, {name}: background extraction evens the sky', even(cv2.GaussianBlur(b, (0, 0), 4)) < .07 < .3 < even(a),
+              f'{even(a):.2f} -> {even(cv2.GaussianBlur(b, (0, 0), 4)):.3f}')
+        core = ~hill & (np.abs(d) < 60) & (y < 560)
+        kept = float((b[core].mean(0) - np.median(b[free], 0)).mean() / (.03 * mw[core].mean()))
+        check(f'sky glow, {name}: the Milky Way keeps its light', .8 < kept < 1.25, f'{100 * kept:.0f} %')
+        ya, yb = R.develop(c, how), R.develop(c, on)
+        off = np.abs(yb - ya).max(2)
+        dark = hill & ~fog & (y > 660)
+        land = c['S'] == 0                                       # past the soft edge between sky and land
+        check(f'sky glow, {name}: the land is not blackened or lit', (land[hill].mean() > .8 and off[land].max() == 0 and off[fog].max() < 1 / 255) if 'not' not in name else
+              .6 < float(b[dark].mean() / a[dark].mean()) < 1.15 and .8 < float(b[fog].mean() / a[fog].mean()) < 1.1,
+              f'hill {b[dark].mean() / a[dark].mean():.2f}, fog {b[fog].mean() / a[fog].mean():.2f}')
+        band = c['band']
+        inside, outside = float(band[core].mean()), float(band[~hill & (np.abs(d) > 200)].mean())
+        check(f'sky glow, {name}: the glow is not taken for the Milky Way', inside > .75 and outside < .05 and band[fog].mean() < .05,
+              f'band {inside:.2f}, sky {outside:.3f}, fog {band[fog].mean():.3f}')
+        # no straight stripe: along the axis the edge moves with the light of the band
+        rows = [int(np.argmax(band[r] > .5)) + .75 * r for r in range(150, 450, 6)]
+        want = [int(np.argmax(np.abs(d[r]) < 75)) + .75 * r for r in range(150, 450, 6)]
+        check(f'sky glow, {name}: the edge of the band follows the light', np.corrcoef(rows, want)[0, 1] > .6 and np.std(rows) > 6,
+              f'r {np.corrcoef(rows, want)[0, 1]:.2f}, moves {np.std(rows):.0f} px')
+        half = R.develop(c, {**on, 'bge_amount': .5})
+        check(f'sky glow, {name}: the amount works, 0 = off', np.abs(R.develop(c, {**on, 'bge_amount': 0.}) - ya).max() == 0 and
+              ya[free].mean() > half[free].mean() > yb[free].mean())
+        full = np.abs(R.develop(c, on, (rgb, sl)) - yb).mean()
+        check(f'sky glow, {name}: the preview shows what the full render gives', full < .004, f'{full:.4f}')
+    old = R.prepare(rgb, sl, m, sol, work=w)
+    check('sky glow: projects from before 2026-12-24 keep their Milky Way region', old['model'] is None and old['band'].max() >= .75)
+    few = R.prepare(rgb, sl, np.where((x < 90) & (y < 90), 1, 0).astype(np.float32), sol, work=w, own=True)
+    check('sky glow: too little sky, nothing is touched', np.array_equal(R.develop(few, on), R.develop(few, how)) and few['model'] is False)
 
 
 def camera_colours():

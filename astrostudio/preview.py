@@ -7,7 +7,7 @@ import time
 import cv2
 import numpy as np
 
-from . import cleanlook, components, finishing, milkyway, mwlayers, nightscape, post, timelapse, trails
+from . import cleanlook, components, finishing, milkyway, mwlayers, nightscape, post, skyplates, timelapse, trails
 from .imageio import load_fits_rgb
 
 
@@ -32,7 +32,8 @@ class FinishPreview:
         self.sl, _ = _shrink(sl, width)
         self._big = (full, sl)        # kept until the Ha / RGB reference is measured on the full-size pair
         self._stars = self._star_pixels(full, sl)
-        self.ha_ref = None
+        self.ha_ref = self.ha_known = None
+        self._linear = linear_path
         self._clean = self._quick = self._core_key = self._split_key = self._big_last = None
         self.width = width
         self.last_ms = 0
@@ -66,6 +67,7 @@ class FinishPreview:
         if self.ha_ref is None:
             self._clean_pair()
             self.ha_ref = components.reference(*self._big, log=lambda *_: None)
+            self.ha_known = skyplates.known_hydrogen(self._big[1], self._linear)
             self._big = None
         return self.ha_ref
 
@@ -94,6 +96,8 @@ class FinishPreview:
             return y, y
         if components.active(p):
             p['ha_ref'] = self.ensure_ref()
+            if p.get('look') == 'clean' and not p.get('ha_local'):
+                p['ha_known'] = self.ha_known
         key = self._key(p)
         if key != self._core_key:
             self._core = finishing.finish_core(*pair, p, log=lambda *_: None)
@@ -121,7 +125,7 @@ class FinishPreview:
         ref = self.ensure_ref()
         key = (p.get('look') == 'clean', bool(p.get('ha_local')), float(p.get('ha_cut') or 1.0))
         if key != self._split_key:
-            self._split = components.split(sl, ref, local=key[1], scale=self.scale, cut=key[2])
+            self._split = components.split(sl, ref, local=key[1], scale=self.scale, cut=key[2], known=self.ha_known if key[0] and not key[1] else None)
             self._split_key = key
         part = components.adjust_ha(self._split[0], p) if view == 'ha' else components.adjust_rgb(self._split[1], p)
         return finishing.part_view(part, ref, p, self.anchor, float(p.get('rgb_sat') or 0) if view == 'rgb' else 0.0)
@@ -133,6 +137,8 @@ class FinishPreview:
         p = {**params, 'scale': self.scale}
         if components.active(p):
             p['ha_ref'] = self.ha_ref
+            if p.get('look') == 'clean' and not p.get('ha_local'):
+                p['ha_known'] = self.ha_known
         return self._key(p) != self._core_key
 
     def quick(self, params, view='final'):
@@ -146,6 +152,7 @@ class FinishPreview:
             q._core_key = q._split_key = None
         q = self._quick
         q.ha_ref = self.ensure_ref() if components.active(params) else self.ha_ref
+        q.ha_known = self.ha_known
         q._big_last = None if self._big_last is None else cv2.resize(self._big_last, q.full.shape[1::-1], interpolation=cv2.INTER_NEAREST)
         out = q.render(params, view)
         self.last_ms = q.last_ms
@@ -271,6 +278,7 @@ class LayersPreview:
     slow = staticmethod(lambda *_: False)
     _crop = FinishPreview._crop
     linear_view = FinishPreview.linear_view
+    no_sky = property(lambda self: self._core['model'] is False)           # background extraction was asked for, with too little sky to do it
 
     def render(self, params, view='final'):
         t0 = time.time()

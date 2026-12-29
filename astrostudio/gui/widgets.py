@@ -4,7 +4,7 @@ import time
 import numpy as np
 from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QConicalGradient, QFont, QImage, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import (QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+from PyQt6.QtWidgets import (QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
                              QSlider, QVBoxLayout, QWidget)
 
 from .i18n import LANG, tr
@@ -733,6 +733,33 @@ class SliderRow(QWidget):
 
     def wheelEvent(self, e):
         e.setAccepted(_swipe.step(self, e))             # not taken: the page behind scrolls
+
+
+class SwitchRow(QCheckBox):
+    """A tick box that sits among the sliders of a page and answers to the same calls: 0 = off, 1 = on."""
+    valueChanged = pyqtSignal(str, float)
+
+    def __init__(self, key, label, value=0.0, hint=''):
+        super().__init__(label)
+        self.key, self.default = key, float(value)
+        self.setToolTip(hint)
+        self.setAccessibleDescription(hint)
+        self.set_value(value)
+        self.toggled.connect(lambda on: self.valueChanged.emit(self.key, float(on)))
+
+    def value(self):
+        return float(self.isChecked())
+
+    def set_value(self, x, emit=False):
+        same = self.isChecked() == bool(x)
+        self.blockSignals(not emit)
+        self.setChecked(bool(x))
+        self.blockSignals(False)
+        if emit and same:
+            self.valueChanged.emit(self.key, self.value())
+
+    def is_default(self):
+        return self.value() == self.default
 
 
 class _Slider(QSlider):
