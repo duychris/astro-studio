@@ -337,7 +337,7 @@ def open_layers(linear, trail, light, when, sky_mask, width=None):
     info = json.loads((Path(when).parent / 'trails.json').read_text(encoding='utf-8'))
     if info.get('unit', 1) != 1:
         a = [x * np.float32(info['unit']) for x in a]
-    return trails.Layers(*a, nightscape.load_mask(when), nightscape.load_mask(sky_mask), width, info['frames'], info['degrees'],
+    return trails.Layers(*a, nightscape.load_mask(when), nightscape.load_mask(sky_mask), width, info['frames'],
                          info.get('ground_wb', (1, 1, 1)), bool(info.get('own')))
 
 

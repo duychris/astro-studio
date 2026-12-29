@@ -114,7 +114,6 @@ try:
             q.look.activated.emit(i)
             pump(1.5)
             check(f'style {name}', trails.style_of(w.ui_vals) == key and q.look.currentIndex() == i and w.ui_vals['trail_ev'] == ev.value())
-            pump(9 if key == 'swirl' else 0)                   # it takes a few seconds the first time
             shot(f'finish_{key}')
         w._slider_changed('comet', .33)
         check('a slider moved: own setting', q.look.currentIndex() == -1, q.look_hint.text())

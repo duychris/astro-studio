@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-29 (Claude, bỏ kiểu Xoáy — nhánh `feat/timelapse`)
+
+- Vệt sao: gỡ hẳn kiểu và thanh **Xoáy**, vì xoay vệt thật làm sao vỡ nát. Dự án cũ đã lưu Xoáy vẫn mở được, vệt trở về đường đi thật. Còn sáu kiểu.
+
 ## 2026-12-24 (Claude, ảnh gốc đúng như máy chụp — nhánh `feat/timelapse`, CHƯA commit)
 
 - Dự án mới (Ngân Hà, pano, vệt sao, timelapse): thanh trượt ở 0 thì ảnh đúng là bản stack. Màu chỉ gồm cân trắng lúc chụp và ma trận của hãng; không dìm tối đất, không đẩy sáng,

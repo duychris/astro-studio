@@ -16,7 +16,7 @@ from . import mwlayers, nightscape
 STAR = 15.041                       # arcsec per second a star moves at the celestial equator
 SMALL = 8                           # the background of a frame is worked out on a copy this much smaller
 DEFAULTS = {
-    'trail_ev': 0.0, 'faint': 1.0, 'comet': 0.0, 'ends': 0.0, 'dash': 0.0, 'head': 0.0, 'swirl': 0.0, 'sky_temp': 0.0, 'sky_tint': 0.0, 'ground_temp': 0.0, 'ground_tint': 0.0, 'trail_sat': 0.0,                                    # trails
+    'trail_ev': 0.0, 'faint': 1.0, 'comet': 0.0, 'ends': 0.0, 'dash': 0.0, 'head': 0.0, 'sky_temp': 0.0, 'sky_tint': 0.0, 'ground_temp': 0.0, 'ground_tint': 0.0, 'trail_sat': 0.0,                                    # trails
     'sky_ev': 0.0, 'sky_sat': 0.0,                                                                    # the sky behind them
     'ground_ev': 0.0, 'ground_sat': 0.0, 'paint': 0.0,                                                # land
     'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
@@ -30,9 +30,8 @@ STYLES = {
     'star': {'head': 1.0, 'comet': .35},
     'dash': {'dash': 1.0},
     'few': {'faint': .08},
-    'swirl': {'swirl': .7},
 }
-SHAPE = ('faint', 'comet', 'ends', 'dash', 'head', 'swirl')
+SHAPE = ('faint', 'comet', 'ends', 'dash', 'head')
 
 
 def style_values(name):
@@ -281,7 +280,7 @@ def join(trail, when, on, gap):
 class Layers:
     """What the sliders work on, at full size or as the small copy of the preview"""
 
-    def __init__(self, linear, trail, light, when, sky, width=None, frames=100, degrees=15., ground=(1, 1, 1), own=False):
+    def __init__(self, linear, trail, light, when, sky, width=None, frames=100, ground=(1, 1, 1), own=False):
         h, w = sky.shape
         self.own = own                                              # new projects: with every slider at 0 the picture is the stack as shot
         self.last = 1 - 1.5 / max(frames - 1, 2)                   # moment of the last frame
@@ -293,28 +292,7 @@ class Layers:
             when = small(when * lum) / small(lum)
             linear, trail, light, sky = small(linear), small(trail), small(light), small(sky)
         self.ground = np.array(ground, np.float32)                  # white balance of the land beside that of the sky
-        self.frames, self.turn, self._swirled = max(frames, 2), np.radians(degrees), (0.0, None)
         self.mean, self.trail, self.light, self.when, self.sky = np.maximum(linear - trail, 0), trail, light, when, sky
-
-    def swirled(self, v):
-        """-> trail and when as if the lens had been zoomed during the series; the last one is kept, it takes a while"""
-        if not v:
-            return self.trail, self.when
-        if self._swirled[0] != v:
-            self._swirled = (0.0, None)                             # the old one is let go first: these are large
-            self._swirled = (v, swirl(self.trail * (self.sky > .5)[..., None], self.when, v, self.frames, self.turn, .02 * self.anchor['s0']))
-        return self._swirled[1]
-
-    def empty_sky(self):
-        """The mean picture without the little that every star left along its old trail"""
-        h, w = self.when.shape
-        size = (max(w // 4, 8), max(h // 4, 8))
-        small, sky = (cv2.resize(a, size, interpolation=cv2.INTER_AREA) for a in (self.mean, self.sky))
-        sky = (sky > .99).astype(np.float32)                        # the dark land must not reach into the sky beside it
-        near = cv2.GaussianBlur(small * sky[..., None], (0, 0), 8) / np.maximum(cv2.GaussianBlur(sky, (0, 0), 8), 1e-6)[..., None]
-        small = np.where((sky > 0)[..., None], small, near)
-        small = cv2.GaussianBlur(cv2.medianBlur(cv2.medianBlur(small, 5), 5), (0, 0), 1.5)
-        return np.minimum(self.mean, cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR))
 
     @staticmethod
     def _anchor(mean, trail, sky):
@@ -349,30 +327,6 @@ def fade(when, comet=0., ends=0., dash=0.):
     return g
 
 
-def centre(trail):
-    """The point all trails turn around (x, y as fractions of width and height; may lie outside the picture): every trail runs
-    square to the line that joins it to that point"""
-    h, w = trail.shape[:2]
-    k = 600 / w
-    s = np.sqrt(np.maximum(cv2.resize(_lum(trail), (600, round(h * k)), interpolation=cv2.INTER_AREA), 0))
-    gx, gy = cv2.Sobel(s, cv2.CV_32F, 1, 0), cv2.Sobel(s, cv2.CV_32F, 0, 1)
-    a, b, c = (cv2.GaussianBlur(x, (0, 0), 6) for x in (gx * gx, gy * gy, gx * gy))
-    way = .5 * np.arctan2(2 * c, a - b) + np.pi / 2                 # along the trail
-    sure = np.hypot(a - b, 2 * c) / (a + b + 1e-12)
-    yy, xx = np.mgrid[:s.shape[0], :600]
-    on = (sure > .5) & (a + b > np.percentile(a + b, 40))
-    if on.sum() < 200:
-        return .5, .5
-    t = np.stack([np.cos(way[on]), np.sin(way[on])], 1)
-    p = np.stack([xx[on], yy[on]], 1).astype(float)
-    wt = np.ones(len(p))
-    for _ in range(8):                                              # clouds and noise point anywhere: trust them less each time
-        m = np.linalg.lstsq(t * wt[:, None], (t * p).sum(1) * wt, rcond=None)[0]
-        off = np.abs((t * (p - m)).sum(1)) / np.maximum(np.hypot(*(p - m).T), 1)
-        wt = 1 / (1 + (off / .1) ** 2)
-    return float(m[0] / 600), float(m[1] / s.shape[0])
-
-
 def _along(a, way, size):
     """mean of every plane of a over a short line along the trail"""
     h, w = way.shape
@@ -390,84 +344,6 @@ def _along(a, way, size):
         b = cv2.filter2D(a[y0:y1, x0:x1], -1, ker / ker.sum())
         out[y0:y1, x0:x1][m[y0:y1, x0:x1]] = b[m[y0:y1, x0:x1]]
     return out
-
-
-def _turn(trail, when, cx, cy):
-    """How far the trails really turn around the centre in the whole series (radians): a wide lens stretches the sky, so it is
-    not the 15 degrees an hour. None if it cannot be told"""
-    h, w = when.shape
-    lum = _lum(trail)
-    lo, hi = np.percentile(lum[::3, ::3], (95, 98))
-    ys, xs = np.nonzero(lum > hi)
-    if len(ys) < 2000:
-        return None
-    k = np.random.default_rng(0).choice(len(ys), min(len(ys), 40000), replace=False)
-    ys, xs = ys[k], xs[k]
-    d = 12 / max(np.median(np.hypot(xs - cx, ys - cy)), 50)
-    x = np.rint(cx + (xs - cx) * np.cos(d) - (ys - cy) * np.sin(d)).astype(int)
-    y = np.rint(cy + (xs - cx) * np.sin(d) + (ys - cy) * np.cos(d)).astype(int)
-    ok = (x >= 0) & (x < w) & (y >= 0) & (y < h)
-    ok[ok] = lum[y[ok], x[ok]] > lo
-    dt = when[y[ok], x[ok]] - when[ys[ok], xs[ok]]
-    dt = dt[np.abs(dt) < .5]
-    if len(dt) < 500:
-        return None
-    for reach in (.2, .08, .04):                                    # pixels of the same trail agree, the others are spread out
-        dens, edge = np.histogram(dt, 60, (dt.min(), dt.max() + 1e-6)) if reach == .2 else (None, None)
-        mid = edge[dens.argmax()] + (edge[1] - edge[0]) / 2 if dens is not None else mid
-        mid = float(np.median(dt[np.abs(dt - mid) < reach]))
-    return float(np.clip(d / abs(mid), .01, 6)) if abs(mid) > 1e-4 else None
-
-
-def swirl(trail, when, v, frames, turn, floor=0.):
-    """The sky of every moment drawn at its own size around the point it turns about: the trails become spirals. The last
-    moment stays where it is. v > 0: the trails run outwards, < 0: inwards. turn: how far the sky turned in the series, in
-    radians. floor: light too faint to be seen is left out. -> trail and when of the new picture"""
-    h, w = when.shape
-    cx, cy = centre(trail)
-    cx, cy = float(np.clip(cx, -.5, 1.5)) * w, float(np.clip(cy, -.5, 1.5)) * h
-    z, turn = .36 * v, _turn(trail, when, cx, cy) or max(turn, .02)
-    far = max(np.hypot(x - cx, y - cy) for x in (0, w) for y in (0, h))
-    lum = _lum(trail).astype(np.float32)
-    yy, xx = np.mgrid[:h, :w].astype(np.float32)
-    xx, yy = xx - np.float32(cx), yy - np.float32(cy)
-    # a frame lasts several pixels of trail: give each of them its own moment, or the spiral has steps. The mean moment around
-    # a pixel belongs to the mean place, which is not the pixel itself near the end of a trail: go on from there by the turn
-    size = int(np.clip(np.ceil(4 * far * turn / frames), 5, 61)) | 1
-    a = _along(np.dstack([lum, when * lum, xx * lum, yy * lum]), cv2.resize(_way(trail), (w, h), interpolation=cv2.INTER_NEAREST), size)
-    ys, xs = np.nonzero(lum > floor)
-    if not len(ys):
-        return trail, when
-    m = a[ys, xs]
-    del a
-    m = m[:, 1:] / np.maximum(m[:, :1], 1e-12)
-    own, dx, dy = lum[ys, xs], xx[ys, xs], yy[ys, xs]
-    r = np.maximum(np.hypot(dx, dy), 20)
-    step = (m[:, 1] * dy - m[:, 2] * dx) / r ** 2                   # angle from the mean place to the pixel
-    way = np.sign(np.sum(step * (when[ys, xs] - m[:, 0]) * own)) or 1.
-    t0 = np.clip(m[:, 0] + way * step / turn, 0, 1).astype(np.float32)
-    same = np.abs(t0 - when[ys, xs]) < 3 / frames                    # noise has any moment, a trail runs on
-    ys, xs, own, dx, dy, r, t0 = (v[same] for v in (ys, xs, own, dx, dy, r, t0))
-    light, weight = trail[ys, xs], own / max(own.max(initial=0), 1e-12)
-    dt = 1 / (turn * r)                                             # time a star needs for one pixel
-    n = int(np.clip(np.ceil(1.5 * abs(z) / turn) + 1, 2, 24))       # pixels between two neighbours of a trail after the change
-    sums = [np.zeros(h * w, np.float32) for _ in range(5)]          # colour, moment, weight: where trails meet the brighter counts
-    for k in (np.arange(n, dtype=np.float32) + .5) / n - .5:
-        t = np.clip(t0 + k * dt, 0, 1).astype(np.float32)
-        q = 1 - np.float32(z) * (1 - t)
-        x, y = np.rint(cx + dx * q).astype(np.int32), np.rint(cy + dy * q).astype(np.int32)
-        ok = np.flatnonzero((x >= 0) & (x < w) & (y >= 0) & (y < h))
-        at, g, lt = y[ok].astype(np.int64) * w + x[ok], weight[ok], light[ok]
-        for a, v in zip(sums, (g * lt[:, 0], g * lt[:, 1], g * lt[:, 2], g * t[ok], g)):
-            a += np.bincount(at, v, h * w)
-    sums = np.dstack([a.reshape(h, w) for a in sums])
-    near = cv2.GaussianBlur(sums, (0, 0), .8)
-    hole = (sums[..., 4] <= 0) & (cv2.blur((sums[..., 4] > 0).astype(np.float32), (3, 3)) > .4)
-    sums[hole] = near[hole]
-    out = sums / np.maximum(sums[..., 4:], 1e-30)
-    line = out[..., :3].copy()
-    line = _along(line, cv2.resize(_way(line), (w, h), interpolation=cv2.INTER_NEAREST), 9)         # the edges are rough by up to a pixel
-    return line, np.clip(np.where(sums[..., 4] > 0, out[..., 3], near[..., 3] / np.maximum(near[..., 4], 1e-30)), 0, 1)
 
 
 def gains(temp, tint):
@@ -509,7 +385,7 @@ def develop(c, params):
     p = {**DEFAULTS, **{k: v for k, v in params.items() if v is not None}}
     anchor = c.anchor
     s0, sky, w = anchor['s0'], c.sky[..., None], c.sky.shape[1]
-    trail, when = c.swirled(p['swirl'])
+    trail, when = c.trail, c.when
     t = trail
     lum = _lum(t)[..., None]
     t = np.maximum(lum + (t - lum) * np.float32((1 if c.own else TINT) * (1 + p['trail_sat'] * (2 if p['trail_sat'] > 0 else 1))), 0)
@@ -534,11 +410,10 @@ def develop(c, params):
         return a * np.float32(2.0 ** ev) if ev else a
     land = c.mean if not p['paint'] else c.mean + (c.light - c.mean) * np.float32(p['paint'])       # light painting is short: the mean loses it
     over, under = gains(p['sky_temp'], p['sky_tint']), gains(p['ground_temp'], p['ground_tint'])
-    back = c.empty_sky() if p['swirl'] else c.mean
     if c.own:
-        x = (tuned(back, p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(land * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
+        x = (tuned(c.mean, p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(land * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
         return nightscape.grade(mwlayers.srgb(x, 2.0 ** p['exposure']), p)
-    x = (tuned(back * anchor['grey'], p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(lamp_light(land * c.ground) * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
+    x = (tuned(c.mean * anchor['grey'], p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(lamp_light(land * c.ground) * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
     x = (x * np.float32(2.0 ** p['exposure'])).astype(np.float32)
     y = mwlayers.curve_colour(x, s0)
     y += (np.minimum(mwlayers.curve(x, s0), 1) - y) * (1 - sky)     # lamps and lit fog fade to white as in a camera

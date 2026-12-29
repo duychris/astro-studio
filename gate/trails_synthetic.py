@@ -158,20 +158,6 @@ def run(check, tmp):
     lit = np.clip(np.random.default_rng(3).uniform(.02, .2, (64, 96, 1)) * np.ones(3), 0, 1).repeat(10, 0).repeat(10, 1)
     g = trails.ground_balance(lit * 1000 / cam, lit, np.zeros(lit.shape[:2]), 1000.)
     check('trails: land takes the colours of the camera', np.allclose(g / g[1], cam, rtol=.03) and trails.ground_balance(lit, lit, np.ones(lit.shape[:2]), 1.) is None, str(np.round(g / g[1], 2)))
-    zoomed, near, off = cv2.dilate(trails._lum(c.swirled(.7)[0]), np.ones((5, 5))), [], []
-    for j in range(12):                                             # where each bright star has to be: drawn in towards the pole
-        u = np.linspace(.03, .97, 200)
-        a, r = t['a0'][j] + t['step'] * N * u, t['r'][j] * (1 - .36 * .7 * (1 - u))
-        x, y = np.round(t['pole'][0] + r * np.cos(a)).astype(int), np.round(t['pole'][1] + r * np.sin(a)).astype(int)
-        x0, y0_ = t['pole'][0] + t['r'][j] * np.cos(a), t['pole'][1] + t['r'][j] * np.sin(a)       # where the camera saw it
-        ok = (x > 5) & (x < W - 6) & (y > 5) & (y < 400) & (x0 > 5) & (x0 < W - 6) & (y0_ > 5)
-        ok &= y0_ < RIDGE[np.clip(np.round(x0).astype(int), 0, W - 1)] - 12
-        if ok.sum() > 60:
-            v = zoomed[y[ok], x[ok]]
-            near.append(np.percentile(v, 5) / max(np.median(v), 1e-9))
-            off.append(np.median(v) / np.nanmedian(along(t, lum, j)))
-    check('trails: swirl puts every star on its spiral, without a gap', len(near) >= 5 and min(near) > .4 and .5 < min(off) and max(off) < 2
-          and c.swirled(0)[0] is c.trail, f'{len(near)} trails, weakest spot {min(near):.2f}, brightness x{min(off):.2f} to {max(off):.2f}')
     k = max(range(12), key=lambda j: np.isfinite(along(t, lum, j)).sum())
     ends = {}
     for v in (-1, 1):
@@ -180,11 +166,10 @@ def run(check, tmp):
         ends[v] = s[-60:].mean() / s[:60].mean()
     check('trails: comet slider fades the start, or the end', ends[1] > 1.6 and ends[-1] < .62, f'end/start {ends[1]:.2f} and {ends[-1]:.2f}')
     pv = layers(out, 480)
-    for name, p in (('neutral', {}), ('all moved', {'trail_ev': 1, 'faint': .3, 'comet': .6, 'trail_sat': .5, 'sky_ev': -.5, 'ground_ev': 1, 'paint': .5, 'temp': .3}), ('swirl', {'swirl': .7})):
+    for name, p in (('neutral', {}), ('all moved', {'trail_ev': 1, 'faint': .3, 'comet': .6, 'trail_sat': .5, 'sky_ev': -.5, 'ground_ev': 1, 'paint': .5, 'temp': .3})):
         a = cv2.resize(trails.develop(c, p), (480, 320), interpolation=cv2.INTER_AREA)
         d = np.abs(a - trails.develop(pv, p))
-        wide = 2 if name == 'swirl' else 1                          # a new trail is at least a preview pixel wide
-        check(f'trails: preview as the export, {name}', d.mean() < .008 * wide and np.percentile(d, 99) < .08 * wide, f"difference {255 * d.mean():.1f}, 1 % of the picture over {255 * np.percentile(d, 99):.0f} (of 255)")
+        check(f'trails: preview as the export, {name}', d.mean() < .008 and np.percentile(d, 99) < .08, f"difference {255 * d.mean():.1f}, 1 % of the picture over {255 * np.percentile(d, 99):.0f} (of 255)")
     turned = layers(stack(tmp, frames[:8], orient=8)[0])
     check('trails: a portrait picture stands upright', turned.sky.shape == (W, H))
     r = np.hypot(np.arange(W)[None] - W / 2 - 25, np.arange(H)[:, None] - H / 2 + 15) / W

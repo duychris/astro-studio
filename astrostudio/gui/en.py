@@ -946,12 +946,6 @@ WINDOW = {
         'Ground tint',
     'Mức 0 là màu máy ảnh đã ghi. Trái: ngả lục · Phải: ngả hồng':
         '0 is the colour the camera recorded. Left: greener · Right: pinker',
-    'Xoáy':
-        'Swirl',
-    'Bẻ vệt thành đường xoắn ốc. Phải: toả ra ngoài · Trái: cuộn vào trong':
-        'Bends the trails into spirals. Right: running outwards · Left: inwards',
-    'Vệt cuộn thành xoắn ốc quanh tâm quay của trời. Đây là hiệu ứng, không phải đường đi thật của sao.':
-        'Trails wind into spirals around the point the sky turns about. An effect, not the real path of the stars.',
     'Tối giản':
         'Minimal',
     'Chỉ giữ vệt của các sao sáng.':
