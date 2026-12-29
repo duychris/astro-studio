@@ -65,7 +65,8 @@ Phải được chủ dự án đồng ý trước: lệnh cuối đưa bản m�
 
 1. Tăng `__version__` trong `astrostudio/__init__.py`, viết vài dòng "có gì mới" (vi, en) trong `setup/release_notes.json`, commit.
 2. Dựng: `build_portable.py`, `gate/portable.py`, `build_installer.py` như trên.
-3. `python -s setup/release.py prepare`: ký, ghi `site/public/update.json`, sửa link, số bản, dung lượng, SHA-256 trong `site/public/index.html` và `site/public/en/index.html`. Xem lại rồi commit.
+3. Có bản Mac, Linux, `.zip` mới thì sửa trang trước: `setup/mac_page.py` rồi `setup/other_pages.py` (cách gọi ghi ở đầu mỗi tệp).
+   `python -s setup/release.py prepare`: ký, ghi `site/public/update.json`, sửa link, số bản, dung lượng, SHA-256 trong `site/public/index.html` và `site/public/en/index.html`. Xem lại rồi commit.
 4. `python -s setup/release.py publish`: đẩy bộ cài lên R2, tải lại để so, rồi `wrangler deploy` cả trang lẫn `update.json`, cuối cùng hỏi trang đúng như app hỏi.
 
 **Khoá ký.** Lần đầu chạy `python -s setup/release.py key`. Khoá riêng nằm ở `%USERPROFILE%\.astro-studio\release.pem`, không bao giờ vào repo; khoá công khai được
