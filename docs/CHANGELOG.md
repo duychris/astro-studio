@@ -5,7 +5,7 @@
 Chỉ áp dụng cho dự án tạo mới. Dự án cũ và ảnh đã duyệt giữ nguyên.
 
 - Mở stack có sẵn: tự cắt viền ít ảnh chồng (dải bọt tím ở mép), toạ độ trời dời theo.
-- Tách sao ở ảnh deep-sky: nhân của thiên hà nhỏ (M110) không còn bị xoá thành đĩa phẳng.
+- Tách sao ở ảnh deep-sky: nhân của thiên hà nhỏ (M110) ít bị xoá thành đĩa phẳng hơn. Có ảnh vẫn chưa giữ được.
 - Dải Ngân Hà và pano: làm nét không đụng mặt đất, sương có đèn bớt chấm rỗ.
 - Dải Ngân Hà: không định vị được mà có vùng đất thì thử lại một lần chỉ với phần trời (đèn thị trấn sáng hơn sao).
 - Nikon D4, D4S: biết cỡ điểm ảnh khi tệp RAW không ghi.
