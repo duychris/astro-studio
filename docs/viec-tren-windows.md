@@ -10,7 +10,10 @@ Viết 2026-12-29 trên máy Mac (Claude). Câu nhắc cho Claude: **"Đọc doc
 - [ ] **4. Hai bản Mac:** mở studio.skyradar.vn. Nếu trang còn ghi Mac 0.4.0 thì đưa lên:
   - **2026-12-29:** lần chạy đang dùng là 52567999834 (mã 960dde5, có logo app và "Giữ bụi" hết ám màu). Ba lần trước (52551241827, 52558811683, 52564334098) bỏ: mã cũ, và GitHub hết máy chip Apple nên tự huỷ sau 15 phút chờ. Lại bị thế thì `gh run rerun 52567999834 --failed`.
   - Chờ cả lần chạy 52567999834 xanh, gồm phần kiểm cửa sổ và phần xử lý ảnh. GitHub chỉ giữ tệp hai tuần.
-  - `gh run download 52567999834 --name mac-arm64 --dir dist/mac` và `--name mac-intel`.
+  - Đã tải về `dist/mac/` của worktree `ngang-mobile` (2026-12-30), SHA-256 khớp nhật ký dựng:
+    `mac-arm64/SkyRadar-Astro-Studio-0.5.0-mac-arm64.dmg`, 175.375.030 byte, `854c603dbe883e68a0ef2e934f9223dadf949f990e4feb55910c3c4fbfef2f6c`;
+    `mac-intel/SkyRadar-Astro-Studio-0.5.0-mac-intel.dmg`, 200.105.203 byte, `336dad07d86ce93206d1c046c767ebbf5dd8764abd58b6ab5c36362a93ce32f7`.
+  - Kiểm trên máy Mac của GitHub: Intel phần xử lý ảnh 794 mục đạt, Apple công chứng đạt. Ba lượt kia (Intel cửa sổ, chip Apple cửa sổ và xử lý ảnh) bị huỷ vì hết máy, đang chạy lại (PENDING). M31 và Orion không kiểm được ở đó, vì ảnh mẫu không nằm trên GitHub.
   - Trong `site/`: `npx wrangler r2 object put "astro-studio-releases/<tên tệp>" --remote --file <đường dẫn>` cho từng tệp. Tải lại từ trang, so SHA-256. Không ghi đè tệp 0.4.0.
   - `python -s setup/mac_page.py 0.5.0 <arm64.dmg> <intel.dmg>`, xem lại hai trang, commit, `npx wrangler deploy`.
 - [x] **5. Bộ cài Windows** (xong 2026-12-29, dựng từ 960dde5, có logo app và "Giữ bụi" hết ám màu; `gate/portable.py` đạt; đã cài đè trên máy chủ dự án; trang tải chưa sửa)**:** trong `dist/` của worktree `ngang-mobile`:
