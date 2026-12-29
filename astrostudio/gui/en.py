@@ -1921,6 +1921,9 @@ ENGINE = {
         '   background of {p0} images leveled together: overlaps still differ by {p1:.2f} times the noise',
     '   cắt viền trống: còn {p0}x{p1} px, giữ {p2:.0f} % vùng trời đã chụp':
         '   empty edges cropped: {p0}x{p1} px left, keeping {p2:.0f} % of the captured sky',
+    '   Ha theo bản đồ hydro: ảnh khớp {p1:.0f} %': '   Ha by the map of hydrogen: the picture agrees {p1:.0f} %',
+    '   bản đồ hydro: bỏ qua ({e})': '   map of hydrogen: skipped ({e})',
+    '{p1}: không đọc được': '{p1}: cannot be read',
     '   mức trời {s0:.4f}; {p1}; khí hydro (Ha) phủ {p2:.3f} % bầu trời':
         '   sky level {s0:.4f}; {p1}; hydrogen gas (Ha) covers {p2:.3f} % of the sky',
     'dải Ngân Hà theo định vị sao': 'Milky Way from the plate solve',

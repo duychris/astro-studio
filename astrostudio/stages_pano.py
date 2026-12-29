@@ -346,7 +346,7 @@ def st_pano_view(ctx, p, art):
     rgb, sky, cov = pano.render_view(frames, a.H, d['t_ref'], lay, z['coef'], v, load,
                                      lambda k, n: ctx.log(f'   %% {int(90 * k / n)} ghép tấm {k}/{n}'), **own)
     if p.get('as_shot'):
-        return _as_shot(ctx, rgb, sky, cov, d, panoview.galactic_latitude(v, a.H, POLE), art)
+        return _as_shot(ctx, rgb, sky, cov, d, panoview.galactic_latitude(v, a.H, POLE), art, panoview.galactic_grid(v, a.H) if p.get('plates') else None)
     wb = pano.star_white_balance(rgb, sky, d['sat'], ctx.log)
     top = d['sat'] * float(wb.min())
     rgb = np.minimum(rgb * wb, top)                                     # blown lights stay white, not magenta
@@ -375,7 +375,7 @@ def st_pano_view(ctx, p, art):
             'meta': {**art.get('meta', {}), 'solved': True}}
 
 
-def _as_shot(ctx, rgb, sky, cov, d, lat, art):
+def _as_shot(ctx, rgb, sky, cov, d, lat, art, gal=None):
     """New projects: the joined frames in the maker's colours, as bright as they were shot. 'unit' leads back to that brightness"""
     top = float(d['sat'])
     rgb = camera.maker_colour(rgb, *d['maker'], top) / np.float32(top)
@@ -385,7 +385,8 @@ def _as_shot(ctx, rgb, sky, cov, d, lat, art):
     out, mask, info = ctx.work / 'pano.fits', ctx.work / 'sky_mask.png', ctx.work / 'sky.json'
     write_fits_rgb(out, np.clip(rgb + nightscape.PEDESTAL, 0, 1))
     cv2.imencode('.png', (sky * 65535).astype(np.uint16))[1].tofile(str(mask))
-    info.write_text(json.dumps({'sol': {'lat': np.round(lat, 2).tolist()}, 'colour': True, 'own': True, 'unit': unit}), encoding='utf-8')
+    info.write_text(json.dumps({'sol': {'lat': np.round(lat, 2).tolist(), **({'gal': gal} if gal else {})}, 'colour': True, 'own': True, 'unit': unit,
+                                **({'plates': True} if gal else {})}), encoding='utf-8')
     return {'linear': str(out), 'sky_mask': str(mask), 'sky_info': str(info), 'meta': {**art.get('meta', {}), 'solved': True}}
 
 

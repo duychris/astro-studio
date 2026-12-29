@@ -151,7 +151,7 @@ def _differs(old, new):
 
 
 # engine cures that new projects switch on since 2026-12-29; the page has no say in them
-SINCE = {'starnet': {'nuclei'}, 'load': {'trim'}, 'sharpen': {'sky_only'}}
+SINCE = {'starnet': {'nuclei'}, 'load': {'trim'}, 'sharpen': {'sky_only'}, 'finish': {'plates'}, 'pano_view': {'plates'}}
 
 
 def _before(pipeline):

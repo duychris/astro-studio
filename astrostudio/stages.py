@@ -17,7 +17,7 @@ import numpy as np
 import cv2
 from astropy.io import fits
 
-from . import areas, finishing, post, tools
+from . import areas, components, finishing, post, skyplates, tools
 from .imageio import imwrite, load_fits_rgb, read_tif16, to_u16, write_tif16, write_jpg
 
 REGISTRY = {}
@@ -1111,6 +1111,8 @@ def st_finish(ctx, p, art):
     params.update({k: v for k, v in p.items() if k != 'preset'})
     if params.get('areas'):
         params['areas'] = areas.load(ctx.root, params['areas'], ctx.log)
+    if skyplates.wanted(params) and components.active(params):
+        params['ha_known'] = skyplates.known_hydrogen(sl, art['linear'], ctx.log)
     final, neb = finishing.finish(full, sl, params, log=ctx.log)
     out = ctx.work / 'finish.tif'
     write_tif16(out, final)

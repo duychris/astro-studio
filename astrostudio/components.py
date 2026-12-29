@@ -63,10 +63,11 @@ def reference(full, sl, log=print):
     return {'k': k, 'k_spread': list(spread), 'stars': n, 'b': [float(x) for x in b], 'noise': noise}
 
 
-def split(sl, ref, local=False, scale=1.0, cut=1.0):
+def split(sl, ref, local=False, scale=1.0, cut=1.0, known=None):
     """-> (ha, rgb): Ha amount per pixel (HxW, red units) and the RGB part (HxWx3), both linear.
     local: continuum colour from the surroundings (galaxies) instead of the stars (nebulae).
-    cut: multiplies the continuum colour; > 1 counts only redder light as Ha."""
+    cut: multiplies the continuum colour; > 1 counts only redder light as Ha.
+    known: skyplates.guide() of this picture; where hydrogen is known to lie the red light needs less proof."""
     b = np.asarray(ref['b'], np.float32)
     x = sl - b
     k = float(ref['k']) * float(cut)
@@ -84,7 +85,11 @@ def split(sl, ref, local=False, scale=1.0, cut=1.0):
     a = d / (1 - k * hg)          # Ha leaks a little into G, so the red excess slightly undercounts it
     # how sure each pixel is real signal, from a smoothed copy, as a smooth 0..1 weight (no hard edge):
     # sky noise must not become red speckle when Ha is boosted, nor a noisy rim when RGB is
-    ha = np.clip(a, 0, None) * _weight(d, sky, scale)
+    w = _weight(d, sky, scale)
+    if known:
+        big = lambda x: cv2.resize(x, w.shape[::-1], interpolation=cv2.INTER_LINEAR)  # noqa: E731
+        w = np.maximum(w * big(known['stays']), big(known['sure']))
+    ha = np.clip(a, 0, None) * w
     cont = x - ha[..., None] * H_ALPHA
     rgb = cont * _weight(cont.mean(2), sky, scale)[..., None]
     return ha.astype(np.float32), rgb.astype(np.float32)
@@ -125,7 +130,7 @@ def adjust_rgb(rgb, p):
 def apply(full, sl, p, ref, scale=1.0, parts=None):
     """Rebuild full and starless with the Ha and RGB parts changed; the star layer (full - starless) is kept.
     parts: dict to receive the weight of the RGB part."""
-    ha, rgb = split(sl, ref, local=bool(p.get('ha_local')), scale=scale, cut=float(p.get('ha_cut') or 1.0))
+    ha, rgb = split(sl, ref, local=bool(p.get('ha_local')), scale=scale, cut=float(p.get('ha_cut') or 1.0), known=p.get('ha_known'))
     ha_new, rgb_new = adjust_ha(ha, p), adjust_rgb(rgb, p)
     delta = (ha_new - ha[..., None] * H_ALPHA) + (rgb_new - rgb)
     if parts is not None:

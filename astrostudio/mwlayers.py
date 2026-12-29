@@ -9,7 +9,7 @@ multiplied by the same maps, enlarged, so the preview and the export agree and t
 import cv2
 import numpy as np
 
-from . import components, curves, nightscape
+from . import components, curves, nightscape, skyplates
 from .milkyway import PEDESTAL, WORK, _fit, _g, _gm, _sm, galactic_latitude, trees
 from .strips import strips
 
@@ -259,10 +259,11 @@ def _feather(band, S, up, u):
     return np.clip(b, 0, 1).astype(np.float32)
 
 
-def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work=WORK, own=False, through=False):
+def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work=WORK, own=False, through=False, plates=False):
     """Linear picture, the same without stars, sky mask, plate solution or None -> the maps no slider changes.
     own: the mask is what the user painted, taken as it is; no trees or skyline are looked for.
-    through: the mask is measured point by point (seethrough.py): branches are in it, nothing is drawn onto edges any more"""
+    through: the mask is measured point by point (seethrough.py): branches are in it, nothing is drawn onto edges any more
+    plates: projects made since 2026-12-29, the band and the hydrogen are helped by what is known of the sky (skyplates.py)"""
     fh, fw = mask.shape
     W = min(work, fw)
     H = int(round(W * fh / fw))
@@ -322,6 +323,11 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
         band = near * _sm(_gm(raw, S, 45 * u) / around, .97, 1.14)                # one piece, with the lanes inside it
         if sol is not None and ('lat' in sol or own):
             band = np.maximum(band, .75 * near)      # a panorama shows the whole arch: its faint stretches belong to it too
+    gal = skyplates.of_solution(sol, W, H) if plates and own and sol is not None else None
+    told = None if gal is None else skyplates.band(gal, S)
+    if told is not None:                         # its known shape, dark lanes and faint stretches with it
+        r = _gm(raw, S, 8 * u) / around
+        band = np.clip(_g(told, 16 * u) * S * _sm(r, .4, .7) * (1 - _sm(r, 3.5, 5)), 0, 1).astype(np.float32)       # a mountain or a lamp in front of it
     where = band                                                                  # what is measured off the band goes by this, the sliders by 'band'
     if own:
         band = _feather(band, S, up, u)
@@ -341,6 +347,11 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     dr, dg, db = (_gm(sl[..., i], S, 4 * u) - _gm(sl[..., i], S, 45 * u) for i in range(3))
     ha = ha * _sm((db - dg) / np.maximum(dr - dg, .005 * s0), -.42, -.15)
     ha = ha * (1 - _sm(_gm(raw, S, 12 * u) / s0, 3, 6))                          # no: cloud lit by a town
+    known = None if gal is None else skyplates.guide(sl, lambda a, b: cv2.resize(gal, (a, b), interpolation=cv2.INTER_AREA), 1 - S)
+    if known is not None:                        # where hydrogen is known to lie the red light needs less proof; all of it is still the picture's own
+        big = lambda x: cv2.resize(x, (W, H), interpolation=cv2.INTER_LINEAR)  # noqa: E731
+        ha = np.maximum(big(known['ha']) * _sm(S, .9, .99) + .01 * s0 * _sm(big(known['sure']), 0, .5), ha * big(known['stays']))
+        log(f'   Ha theo bản đồ hydro: ảnh khớp {100 * known["trust"]:.0f} %')
     if ground.any():
         ha = ha * _sm(up / H, .02, .10)
     ha = np.maximum(ha - .01 * s0, 0).astype(np.float32)
@@ -600,7 +611,7 @@ def develop(c, params, full=None, view='final'):
 
 def finish(rgb, starless, mask, sol, params, log=lambda *_: None, flat=False):
     through = bool(params.get('see_through'))
-    y = develop(prepare(rgb, starless, mask, sol, flat, log, own=bool(params.get('unit')), through=through), params,
+    y = develop(prepare(rgb, starless, mask, sol, flat, log, own=bool(params.get('unit')), through=through, plates=bool(params.get('plates'))), params,
                 (rgb, starless, mask) if through else (rgb, starless))
     if params.get('unit'):                       # this file is for editing: no grain added to its shadows
         return y

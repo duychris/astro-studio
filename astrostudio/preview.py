@@ -8,7 +8,7 @@ import time
 import cv2
 import numpy as np
 
-from . import areas, cleanlook, components, finishing, flashes, milkyway, mwlayers, nightscape, post, skyband, skymask, skytrack, timelapse, trails, video
+from . import areas, cleanlook, components, finishing, flashes, milkyway, mwlayers, nightscape, post, skyband, skymask, skyplates, skytrack, timelapse, trails, video
 from .imageio import load_fits_rgb
 
 
@@ -91,7 +91,8 @@ class FinishPreview(Live):
         self._lock = threading.RLock()                   # the reference is measured beside the drawing
         self._big = (full, sl)        # kept until the Ha / RGB reference is measured on the full-size pair
         self._stars = self._star_pixels(full, sl)
-        self.ha_ref = None
+        self.ha_ref = self.ha_known = None
+        self._linear = linear_path
         self._clean = self._core_key = self._split_key = self._big_last = self._big_key = self._of = None
         self.width = width
         self.last_ms = 0
@@ -130,11 +131,12 @@ class FinishPreview(Live):
         """Star colour, sky pedestal and noise for the Ha / RGB split: measured on the full-size images, like the
         full render, then the big arrays are let go. A few seconds; the window has it done while nothing is asked for."""
         if self.ha_ref is None and self._of is not None:
-            self.ha_ref = self._of.ensure_ref()
+            self.ha_ref, self.ha_known = self._of.ensure_ref(), self._of.ha_known
         if self.ha_ref is None:
             self._clean_pair()
             with self._lock:
                 if self.ha_ref is None:
+                    self.ha_known = skyplates.known_hydrogen(self._big[1], self._linear)        # first: whoever sees ha_ref does not wait here
                     self.ha_ref = components.reference(*self._big, log=lambda *_: None)
                     self._big = None
         return self.ha_ref
@@ -168,6 +170,8 @@ class FinishPreview(Live):
             return y, y
         if components.active(p):
             p['ha_ref'] = self.ensure_ref()
+            if skyplates.wanted(p):
+                p['ha_known'] = self.ha_known
         key = self._key(p)
         if key != self._core_key:
             self._core = finishing.finish_core(*pair, p, log=lambda *_: None)
@@ -210,9 +214,9 @@ class FinishPreview(Live):
     def _layer(self, p, view, sl):
         """The Ha or RGB part alone. The split is kept, so its sliders only scale it."""
         ref = self.ensure_ref()
-        key = (p.get('look') == 'clean', bool(p.get('ha_local')), float(p.get('ha_cut') or 1.0))
+        key = (skyplates.wanted(p), bool(p.get('ha_local')), float(p.get('ha_cut') or 1.0))
         if key != self._split_key:
-            self._split = components.split(sl, ref, local=key[1], scale=self.scale, cut=key[2])
+            self._split = components.split(sl, ref, local=key[1], scale=self.scale, cut=key[2], known=self.ha_known if key[0] else None)
             self._split_key = key
         part = components.adjust_ha(self._split[0], p) if view == 'ha' else components.adjust_rgb(self._split[1], p)
         return finishing.part_view(part, ref, p, self.anchor, float(p.get('rgb_sat') or 0) if view == 'rgb' else 0.0)
@@ -224,6 +228,8 @@ class FinishPreview(Live):
         p = {**params, 'scale': self.scale}
         if components.active(p):
             p['ha_ref'] = self.ha_ref
+            if skyplates.wanted(p):
+                p['ha_known'] = self.ha_known
         return self._key(p) != self._core_key
 
     def smaller(self, f):
@@ -362,7 +368,8 @@ class LayersPreview(Live):
         self.full_shape = rgb.shape
         self.scale = min(1.0, width / w)
         self.full = cv2.resize(rgb, (min(width, w), int(round(min(width, w) * h / w))), interpolation=cv2.INTER_AREA)
-        self._core = mwlayers.prepare(rgb, sl, m, sol, flat, work=width, own=bool(self.how['unit']), through=bool(self.how.get('see_through')))
+        self._core = mwlayers.prepare(rgb, sl, m, sol, flat, work=width, own=bool(self.how['unit']), through=bool(self.how.get('see_through')),
+                                      plates=bool(self.how.get('plates')))
         self.has_ha = self._core['has_ha']
         self.has_land = bool(m.min() < .5)
         self.last_ms = 0
