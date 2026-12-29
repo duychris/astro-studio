@@ -1,18 +1,19 @@
 """Export page: destination folder, output formats, web long-edge size, size estimate and exported files."""
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QUrl
-from PyQt6.QtGui import QDesktopServices, QImageReader
+from PyQt6.QtCore import Qt, QTimer, QUrl
+from PyQt6.QtGui import QDesktopServices, QImage, QImageReader
 from PyQt6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QListWidget, QMenu, QPushButton,
                              QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
 
-from ... import timelapse, video
+from ... import plaque, skynames, timelapse, video
 from ...post import crop_box
 from ...project import Project
-from ..common import _short, app_attr, label, load_qimage, page, recent_projects
-from ..i18n import engine_text, tr
+from ..common import _qimage_rgb, _short, app_attr, label, load_qimage, page, recent_projects, settings
+from ..i18n import LANG, engine_text, tr
 from .finish import VID_ASPECT
 
 WEB_SIZES = [
@@ -33,6 +34,9 @@ VID_QUALITY = [
     ('normal', tr('Chuẩn')),
     ('web', tr('Nhẹ')),
 ]
+
+BARS = [('none', tr('Không')), ('light', tr('Trắng')), ('dark', tr('Đen')), ('frame', tr('Khung'))]
+LOGOS = [('app', tr('Của app')), ('own', tr('Của tôi')), ('none', tr('Không'))]
 
 
 def _est_fmt_size(n):
@@ -113,6 +117,7 @@ class ExportPageMixin:
             cb.setToolTip(tip)
             cb.toggled.connect(lambda _: self._export_opts_changed())
             sv.addWidget(cb)
+        self._bar_box(sv)
         self.e_layer_box = QWidget()                     # panoramas only: what it was joined from
         lv = QVBoxLayout(self.e_layer_box)
         lv.setContentsMargins(0, 6, 0, 0)
@@ -226,6 +231,157 @@ class ExportPageMixin:
         v.addWidget(self.e_files)
         v.addStretch()
         return sc
+
+    # ---------- a bar with the facts below the JPG, and the names on it (plaque.py)
+    def _bar_box(self, v):
+        self.e_bar_box = QWidget()
+        b = QVBoxLayout(self.e_bar_box)
+        b.setContentsMargins(0, 6, 0, 0)
+        b.setSpacing(8)
+        b.addWidget(label(tr('Ghi lên ảnh JPG'), 'headline'))
+        g = QGridLayout()
+        g.setHorizontalSpacing(8)
+        g.setVerticalSpacing(8)
+        g.setColumnStretch(1, 1)
+        self.e_bar = QComboBox()
+        for val, text in BARS:
+            self.e_bar.addItem(text, val)
+        self.e_bar.setToolTip(tr('Thêm một thanh dưới ảnh: tên ảnh, máy chụp, tiêu cự, số tấm, ISO, ngày, nơi chụp, người chụp. Tệp TIF giữ nguyên.'))
+        g.addWidget(label(tr('Thanh thông tin:')), 0, 0)
+        g.addWidget(self.e_bar, 0, 1)
+        self.e_title_text, self.e_site, self.e_by, self.e_logo = QLineEdit(), QLineEdit(), QLineEdit(), QComboBox()
+        for val, text in LOGOS:
+            self.e_logo.addItem(text, val)
+        self.e_bar_rows = []
+        for i, (text, w) in enumerate(((tr('Tên ảnh:'), self.e_title_text), (tr('Nơi chụp:'), self.e_site), (tr('Người chụp:'), self.e_by), (tr('Logo:'), self.e_logo)), 1):
+            t = label(text)
+            w.setAccessibleName(text.rstrip(':'))
+            g.addWidget(t, i, 0)
+            g.addWidget(w, i, 1)
+            self.e_bar_rows += [t, w]
+        self.b_logo = QPushButton(tr('Chọn ảnh logo…'))
+        self.b_logo.clicked.connect(self._pick_logo)
+        g.addWidget(self.b_logo, 5, 1)
+        b.addLayout(g)
+        self.e_names = QCheckBox(tr('Ghi tên vật thể lên ảnh'))
+        self.e_names.setToolTip(tr('Tên thiên hà, tinh vân, cụm sao và sao sáng, kèm vòng tròn đúng cỡ. Chỉ có khi app đã định vị được ảnh.'))
+        b.addWidget(self.e_names)
+        self.e_names_no = label(tr('Chưa ghi được tên vật thể: app chưa định vị được ảnh này trên bầu trời.'), 'caption', wrap=True)
+        b.addWidget(self.e_names_no)
+        v.addWidget(self.e_bar_box)
+        self._bar_timer = QTimer(self)                   # typing: the picture follows once the hand rests
+        self._bar_timer.setSingleShot(True)
+        self._bar_timer.setInterval(250)
+        self._bar_timer.timeout.connect(self._show_bar)
+        self._bar_place, self._bar_facts, self._bar_marks, self._bar_plain = None, {}, [], None
+        self.e_bar.currentIndexChanged.connect(lambda _: self._bar_changed())
+        self.e_logo.currentIndexChanged.connect(lambda _: self._bar_changed(logo=True))
+        self.e_names.toggled.connect(lambda _: self._bar_changed())
+        for w in (self.e_title_text, self.e_site, self.e_by):
+            w.textChanged.connect(lambda _: self._bar_timer.start())
+
+    def _bar_params(self):
+        """what the export is to write on the JPG; None = nothing"""
+        p = {'kind': self.e_bar.currentData() or 'none', 'names': self.e_names.isChecked() and self._bar_place is not None, 'logo': self.e_logo.currentData() or 'app',
+             'by': self.e_by.text().strip(), 'site': self.e_site.text().strip(), 'title': self.e_title_text.text().strip(), 'lang': LANG}
+        if p['logo'] == 'own' and plaque.LOGO_FILE.is_file():
+            p['stamp'] = plaque.LOGO_FILE.stat().st_mtime_ns               # another picture under the same name is another export
+        return p if plaque.wanted(p) else None
+
+    def _bar_changed(self, logo=False):
+        if logo and self.e_logo.currentData() == 'own' and not plaque.LOGO_FILE.is_file():
+            self._pick_logo()
+        self._bar_layout()
+        self._show_bar()
+
+    def _bar_layout(self):
+        on = self.e_bar.currentData() not in (None, 'none')
+        for w in self.e_bar_rows:
+            w.setVisible(on)
+        self.b_logo.setVisible(on and self.e_logo.currentData() == 'own')
+        self.e_names.setVisible(self._bar_place is not None)
+        self.e_names_no.setVisible(self._bar_place is None and on)
+
+    def _pick_logo(self):
+        f, _ = QFileDialog.getOpenFileName(self, tr('Chọn ảnh logo'), '', tr('Ảnh') + ' (*.png *.jpg *.jpeg *.webp *.bmp *.svg)')
+        if f and not plaque.keep_logo(f):
+            self.e_names_no.setText(tr('Không đọc được ảnh logo này.'))
+            self.e_names_no.show()
+        elif f:
+            self._show_bar()
+        if not plaque.LOGO_FILE.is_file():               # none chosen: back to the app's
+            self.e_logo.blockSignals(True)
+            self.e_logo.setCurrentIndex(0)
+            self.e_logo.blockSignals(False)
+            self._bar_layout()
+
+    def _fill_bar(self, p, art, dims, crop):
+        """the person's taste is the same for all pictures made after it was chosen; an older project keeps what it was exported with"""
+        try:
+            taste = json.loads(settings().value('plaque', '') or '{}')
+        except (TypeError, ValueError):
+            taste = {}
+        own = p.get('plaque')
+        if own is None:
+            own = {k: taste[k] for k in ('logo', 'by') if k in taste}
+            if taste.get('since') and str(self.proj.data.get('created', '')) >= taste['since']:
+                own.update(kind=taste.get('kind', 'none'), names=taste.get('names', False))
+        self._bar_place = skynames.of_art(art, *dims, crop) if dims else None
+        self._bar_facts = plaque.facts(self.proj.data, art) if dims else {}
+        self._bar_marks = skynames.marks(self._bar_place, LANG) if self._bar_place else []
+        self._bar_subject = skynames.subject(self._bar_place, LANG) if self._bar_place else ''
+        self.e_title_text.setPlaceholderText(self._bar_subject or tr('Dải Ngân Hà'))
+        for w, v in ((self.e_title_text, own.get('title', '')), (self.e_site, own.get('site', '')), (self.e_by, own.get('by', ''))):
+            w.blockSignals(True)
+            w.setText(v)
+            w.blockSignals(False)
+        for w, v in ((self.e_bar, own.get('kind', 'none')), (self.e_logo, own.get('logo', 'app'))):
+            w.blockSignals(True)
+            w.setCurrentIndex(max(0, w.findData(v)))
+            w.blockSignals(False)
+        self.e_names.blockSignals(True)
+        self.e_names.setChecked(bool(own.get('names')))
+        self.e_names.blockSignals(False)
+        self._bar_layout()
+
+    def _keep_bar(self, p):
+        b = self._bar_params()
+        was = p.pop('plaque', None)
+        if b or was:
+            p['plaque'] = b or {'kind': 'none'}
+        try:
+            old = json.loads(settings().value('plaque', '') or '{}')
+        except (TypeError, ValueError):
+            old = {}
+        now = {'kind': (b or {}).get('kind', 'none'), 'names': bool((b or {}).get('names')), 'logo': self.e_logo.currentData(), 'by': self.e_by.text().strip()}
+        if b:
+            now['since'] = old.get('since') or datetime.now().isoformat(timespec='seconds')
+        settings().setValue('plaque', json.dumps(now))
+
+    def _show_bar(self):
+        """the picture as it will be exported, drawn on its small copy"""
+        self._bar_timer.stop()
+        if self._bar_plain is None or self._is_video_export() or not self.proj:
+            return
+        b = self._bar_params()
+        jpg = self.e_fmts['jpg'].isChecked() or self.e_fmts['web'].isChecked()
+        if not b or not jpg:
+            if self._bar_shown:
+                self._bar_shown = False
+                self._show(self._bar_plain, tr('Xem thử ảnh xuất'))
+            return
+        a = plaque.Plaque(b, self._bar_facts, self._bar_subject, self._bar_marks).dress(plaque.pixels(self._bar_plain))
+        self._bar_shown = True
+        self._show(QImage(a.tobytes(), a.shape[1], a.shape[0], 3 * a.shape[1], QImage.Format.Format_RGB888).copy(), tr('Xem thử ảnh xuất'), rgb=_qimage_rgb(self._bar_plain))
+
+    def _plain_copy(self, crop):
+        """a small copy of the finished picture, cut as the export cuts it"""
+        f = self._export_src and Path(self._export_src).with_name('preview.jpg')
+        img = load_qimage(f) if f else None
+        if img is not None and crop:
+            x0, y0, x1, y1 = crop_box(img.width(), img.height(), crop)
+            img = img.copy(x0, y0, x1 - x0, y1 - y0)
+        return img
 
     # ---------- several nights in one film. _nights: folders of timelapse projects in the order they play, '' is this one
     def _nights_box(self, v):
@@ -448,6 +604,8 @@ class ExportPageMixin:
         self.e_q.setEnabled(self.e_fmts['jpg'].isChecked())
         self.e_web_size.setEnabled(self.e_fmts['web'].isChecked())
         self.e_layers['clear'].setEnabled(self.e_fmts['tif'].isChecked() or self.e_layers['parts'].isChecked())
+        self.e_bar_box.setEnabled(self.e_fmts['jpg'].isChecked() or self.e_fmts['web'].isChecked())
+        self._show_bar()
         self._update_export_estimate()
         self._show_next()
 
@@ -628,11 +786,18 @@ class ExportPageMixin:
         self._export_src = src if src and Path(src).is_file() else None
         self._export_dims = _image_dims(self._export_src)
         self._export_part = 1.0
+        whole, box = self._export_dims, None
         if p.get('crop') and self._export_dims:
             x0, y0, x1, y1 = crop_box(*self._export_dims, p['crop'])
+            box = x0 / whole[0], y0 / whole[1], x1 / whole[0], y1 / whole[1]
             self._export_part = (x1 - x0) * (y1 - y0) / (self._export_dims[0] * self._export_dims[1])
             self._export_dims = x1 - x0, y1 - y0
+        self._bar_plain, self._bar_shown = None, False                     # the picture that was exported stays in view
+        self._fill_bar(p, prev_art, whole, box)
         self._export_opts_changed()
+        self._bar_plain = self._plain_copy(p.get('crop'))
+        if self._bar_params() and not (ok and p.get('plaque') == self._bar_params()):
+            self._show_bar()
 
     def _export(self):
         if not self.proj or self.proc:
@@ -684,6 +849,7 @@ class ExportPageMixin:
             p.pop('web_size', None)
         else:
             p['web_size'] = ws
+        self._keep_bar(p)
         self.proj.save()
         self.start_run()
 

@@ -26,6 +26,7 @@ OTHERS = (
     (tr('Giao diện và video'), 'Qt, PyQt6, FFmpeg'),
     (tr('Vị trí và màu của sao'), 'ESA Gaia'),
     (tr('Danh mục sao rút gọn, danh mục thiên thể, đường cong cảm biến'), tr('nhóm Siril')),
+    (tr('Tên vật thể ghi lên ảnh'), tr('OpenNGC của Mattia Verga, CC BY-SA 4.0')),
     (tr('Model tô vùng đất, tải thêm nếu muốn'), 'SAM 2.1 (Meta)'),
 )
 

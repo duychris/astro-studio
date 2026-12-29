@@ -17,7 +17,7 @@ import numpy as np
 import cv2
 from astropy.io import fits
 
-from . import areas, components, finishing, post, skyplates, tools
+from . import areas, components, finishing, plaque, post, skyplates, tools
 from .imageio import imwrite, load_fits_rgb, read_tif16, to_u16, write_tif16, write_jpg
 
 REGISTRY = {}
@@ -1205,7 +1205,7 @@ def st_export(ctx, p, art):
         except OSError:
             return str(Path(x)).lower()
 
-    owned, stack_owned = set(), set()
+    owned, stack_owned, pdata = set(), set(), {}
     try:
         raw = json.loads(rec_file.read_text(encoding='utf-8'))
         if isinstance(raw, list):
@@ -1217,7 +1217,8 @@ def st_export(ctx, p, art):
             pdata = json.loads((Path(ctx.root) / 'project.json').read_text(encoding='utf-8'))
         except (OSError, ValueError, TypeError):
             pdata = {}
-        if isinstance(pdata, dict):
+        pdata = pdata if isinstance(pdata, dict) else {}
+        if pdata:
             sf = pdata.get('stack_files') or {}
             if isinstance(sf, dict):
                 stack_owned.update(_norm(x) for x in (sf.get('last') or []) if isinstance(x, str))
@@ -1263,6 +1264,7 @@ def st_export(ctx, p, art):
     a = read_tif16(src) if (dust or cut or 'jpg' in targets or 'web' in targets) else None
     if dust:
         a = post.remove_dust(a, dust)
+    whole = a.shape[1::-1] if a is not None else None
     if cut:
         x0, y0, x1, y1 = post.crop_box(a.shape[1], a.shape[0], cut)
         a = a[y0:y1, x0:x1].copy()
@@ -1283,6 +1285,11 @@ def st_export(ctx, p, art):
         buf.tofile(str(dst))
 
     outputs = []
+    small = a                               # what the JPGs show: the picture, with a bar and names when they were asked for
+    if plaque.wanted(p.get('plaque')) and ('jpg' in targets or 'web' in targets):
+        look = plaque.of_project(p['plaque'], pdata, art, *whole, (x0 / whole[0], y0 / whole[1], x1 / whole[0], y1 / whole[1]) if cut else None)
+        ctx.log(f'   ghi lên ảnh JPG: {len(look.marks)} tên vật thể' + ('' if look.kind == 'none' else ', có thanh thông tin'))
+        small = look.dress((np.clip(a, 0, 1) * 255).round().astype(np.uint8)).astype(np.float32) / 255
     pano = _pano_state(ctx, art) if more else None
     if 'tif' in targets and 'clear' in more:
         from . import panophotos
@@ -1307,15 +1314,15 @@ def st_export(ctx, p, art):
             shutil.copyfile(src, targets['tif'])
         outputs.append(str(targets['tif']))
     if 'jpg' in targets:
-        _save_jpg(targets['jpg'], a, int(p.get('quality', 95)))
+        _save_jpg(targets['jpg'], small, int(p.get('quality', 95)))
         outputs.append(str(targets['jpg']))
     if 'web' in targets:
         if web_size is None:
-            _save_jpg(targets['web'], a, 92, width=1600)
+            _save_jpg(targets['web'], small, 92, width=1600)
         elif int(web_size) <= 0:
-            _save_jpg(targets['web'], a, 92, long_edge=0)
+            _save_jpg(targets['web'], small, 92, long_edge=0)
         else:
-            _save_jpg(targets['web'], a, 92, long_edge=int(web_size))
+            _save_jpg(targets['web'], small, 92, long_edge=int(web_size))
         outputs.append(str(targets['web']))
     from . import icc
     for o in outputs:
