@@ -15,6 +15,7 @@ from . import tools
 
 KINDS, LOGOS = ('none', 'light', 'dark', 'frame'), ('app', 'own', 'none')
 LOGO_FILE = tools.CONFIG_DIR / 'logo.png'                                # the person's own
+APP_LOGO = Path(__file__).with_name('gui') / 'logo.png'
 _kept = []
 
 
@@ -208,11 +209,12 @@ class Words:
         _lay(out, t, x - e, y - e)
 
 
-def _own_logo(kind):
-    if kind != 'own' or not LOGO_FILE.is_file():
+def _logo(kind):
+    f = {'app': APP_LOGO, 'own': LOGO_FILE}.get(kind)
+    if f is None or not f.is_file():
         return None
     from PyQt6.QtGui import QImage
-    q = QImage(str(LOGO_FILE))
+    q = QImage(str(f))
     return None if q.isNull() else _array(q)
 
 
@@ -231,29 +233,6 @@ def keep_logo(path):
         return False
     os.replace(tmp, LOGO_FILE)
     return True
-
-
-def _app_logo(q, dark, ink):
-    """the app's mark: a star with four points on the path it leaves behind"""
-    from PyQt6.QtCore import QPointF, QRectF, Qt
-    from PyQt6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
-    n = max(4, round(q))
-    im = QImage(n, n, QImage.Format.Format_RGBA8888_Premultiplied)
-    im.fill(0)
-    p = QPainter(im)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    pen = QPen(QColor(0x9A, 0xA8, 0xFF) if dark else QColor(0x4B, 0x59, 0xC9), n * .055)
-    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    p.setPen(pen)
-    for k, a, b in ((.46, .15, 1.35), (.33, .35, 1.2)):                  # clockwise from the right, in half turns
-        p.drawArc(QRectF(n / 2 - n * k, n / 2 - n * k, 2 * n * k, 2 * n * k), round(-a * 180 * 16), round(-(b - a) * 180 * 16))
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor.fromRgbF(ink, ink, ink))
-    t = np.arange(8) * np.pi / 4 - np.pi / 2
-    d = n * np.where(np.arange(8) % 2 == 0, .36, .085)
-    p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in zip(n * .62 + np.cos(t) * d, n * .38 + np.sin(t) * d, strict=True)]))
-    p.end()
-    return _array(im)
 
 
 class Plaque:
@@ -287,22 +266,15 @@ class Plaque:
         return out
 
     def _logo_size(self, h):
-        if self.logo == 'app':
-            return h, h
-        own = _own_logo(self.logo)
-        if own is None:
+        a = _logo(self.logo)
+        if a is None:
             return 0., 0.
-        k = min(h / own.shape[0], h * 3.2 / own.shape[1])
-        return own.shape[1] * k, own.shape[0] * k
+        k = min(h / a.shape[0], h * 3.2 / a.shape[1])
+        return a.shape[1] * k, a.shape[0] * k
 
     def _put_logo(self, out, x, y, w, h):
-        own = _own_logo(self.logo)
-        if own is None:
-            tile = _app_logo(min(w, h), self.dark, self.ink)
-        else:
-            n = max(1, round(w)), max(1, round(h))
-            tile = np.clip(cv2.resize(own, n, interpolation=cv2.INTER_AREA if n[0] < own.shape[1] else cv2.INTER_CUBIC), 0, 1)
-        _lay(out, tile, x, y)
+        a, n = _logo(self.logo), (max(1, round(w)), max(1, round(h)))
+        _lay(out, np.clip(cv2.resize(a, n, interpolation=cv2.INTER_AREA if n[0] < a.shape[1] else cv2.INTER_CUBIC), 0, 1), x, y)
 
     def _sides(self, out):
         """What on the left, how on the right, the logo before it"""

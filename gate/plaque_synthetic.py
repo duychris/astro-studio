@@ -92,6 +92,9 @@ def run(check, show=None):
             if show and lang == 'vi':
                 b = plaque.of_project({'kind': kind, 'names': True, 'site': 'Tà Xùa', 'by': 'Ẩn danh'}, data, art, W, H).dress(im)
                 cv2.imwrite(str(show / f'plaque_{kind}.png'), b[..., ::-1])
+    gold = lambda a: int((np.ptp(a[H:].astype(int), axis=2) > 60).sum())  # noqa: E731    only a logo has colour below the picture
+    seen = {(k, l): gold(plaque.of_project({'kind': k, 'logo': l}, data, art, W, H).dress(im)) for k in ('light', 'dark') for l in ('app', 'none')}
+    check("the app's own logo is on the bar, and none when none is asked for", min(seen['light', 'app'], seen['dark', 'app']) > 500 and not seen['light', 'none'] and not seen['dark', 'none'], seen)
     for shape in ((400, 3000), (3000, 500), (64, 64)):
         a = np.full((*shape, 3), 40, np.uint8)
         for kind in ('light', 'frame'):

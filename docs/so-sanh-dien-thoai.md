@@ -34,6 +34,7 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 
 | Tính năng | Ghi chú |
 |---|---|
+| Logo app trên thanh thông tin | Chủ dự án đổi 2026-12-29: máy tính dùng `gui/logo.png`. Bản điện thoại (`Plaque.kt`) còn vẽ ngôi sao bốn cánh, phải đổi theo |
 | Tiếng Anh | Điện thoại chỉ có tiếng Việt |
 | Dark, flat, bias | |
 | Nhiều bộ lọc, máy đơn sắc | |

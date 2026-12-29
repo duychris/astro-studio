@@ -10,7 +10,7 @@
 - **Mask vật thể nhận bụi mờ** (Hoàn thiện, lớp Nền): thanh "Nhận bụi mờ", "Độ mềm mép mask", nút "Xem mask". Để ở 0 thì ảnh như cũ.
 - **Ghép deep-sky khi các tấm lệch hoặc xoay**: nền từng tấm được cân bằng nhau, mép tan dần nên bớt vệt nối. Dự án mới có sẵn, dự án cũ giữ nguyên.
 - **Timelapse**: bỏ hoặc dùng lại từng khung, từ đầu tới đây, từ đây tới hết. "Bỏ đèn rọi vào cảnh" gỡ cả luồng đèn chiếu lên trời; dự án cũ đã bật thì tắt rồi bật lại mới có.
-- **Xuất JPG có thanh thông tin và tên vật thể.** Thanh trắng, đen hoặc khung: tên ảnh, máy, tiêu cự, khẩu, số tấm, ISO, ngày, nơi chụp, người chụp, logo. Ảnh đã định vị thì ghi được tên thiên hà, tinh vân, cụm sao, sao sáng kèm vòng tròn đúng cỡ. Mặc định tắt; tắt thì tệp xuất ra giống trước từng byte, TIF không bao giờ có.
+- **Xuất JPG có thanh thông tin và tên vật thể.** Thanh trắng, đen hoặc khung: tên ảnh, máy, tiêu cự, khẩu, số tấm, ISO, ngày, nơi chụp, người chụp, logo (logo app, logo của mình, hoặc không). Ảnh đã định vị thì ghi được tên thiên hà, tinh vân, cụm sao, sao sáng kèm vòng tròn đúng cỡ. Mặc định tắt; tắt thì tệp xuất ra giống trước từng byte, TIF không bao giờ có.
   Bảng thiên thể lấy từ OpenNGC (CC BY-SA 4.0), ghi nguồn trong `THIRD_PARTY.md` và cửa sổ Giới thiệu.
 
 ## Chưa phát hành: năm sửa đổi từ đợt soi ảnh thật (Claude, 2026-12-29, nhánh `feat/soi-anh-phan-tot`)
