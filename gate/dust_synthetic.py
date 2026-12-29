@@ -86,6 +86,24 @@ def run(check):
     k = (d > 45) & (d < 300)
     got = [float(np.median((y[..., c] - y[..., 1])[k] / lit[k])) for c in (0, 2)]              # against green: the spot of the lens has no colour
     check('keep dust: a galaxy in the middle keeps its colour', abs(got[0] - .25) < .03 and abs(got[1] + .3) < .03, f'red {got[0]:+.3f} of +0.25, blue {got[1]:+.3f} of -0.30')
+    # a lens that darkens each colour its own way, as a Sony A7 without flats did to M42: nothing green in the middle, nothing purple around it
+    a, dust = dusty_field()
+    q = ((X - 900) ** 2 + (Y - 600) ** 2) / 1082 ** 2
+    lens = np.stack([1 + .13 * (q - .33), 1 - .13 * (q - .33), 1 + .02 * (q - .33)], -1).astype(np.float32)
+    a = a * lens
+    m, _, ped = background.low(a / 65535, log=QUIET)
+    y = off(a, m * 65535, ped * 65535) - ped * 65535
+    rings = [(q >= lo ** 2) & (q < hi ** 2) & (dust < 30) for lo, hi in ((0, .3), (.3, .6), (.6, .85), (.85, 1.01))]
+    worst = max(abs(float(np.median(y[..., c][k] - y[..., 1][k]))) for k in rings for c in (0, 2))
+    check('keep dust: a lens that darkens each colour its own way leaves no tint, and the dust stays', worst < 4 and left(y, dust) > .8, f'{worst:.1f} of a sky of 1200, {100 * left(y, dust):.0f} % of the dust')
+    a, d, R = middle_scene(3)
+    f = 1 - .62 * R ** 2 + .05 * R ** 4
+    a = (a + (d * f)[..., None] * (t - 1)) * lens
+    m, _, ped = background.low(a.astype(np.float32) / 65535, log=QUIET)
+    y = off(a, m * 65535, ped * 65535) - ped * 65535
+    k = (d > 45) & (d < 300)
+    miss = [float(np.median((y[..., c] - y[..., 1])[k] / (d * f)[k] - (t[c] * lens[..., c] - lens[..., 1])[k])) for c in (0, 2)]
+    check('keep dust: nor does such a lens take the colour of a galaxy in the middle', max(map(abs, miss)) < .05, f'red {miss[0]:+.3f}, blue {miss[1]:+.3f} off')
     # one level for each colour, an empty border, and hardly a picture at all
     a, dust = dusty_field()
     a = a * np.float32([1.3, 1, .7])

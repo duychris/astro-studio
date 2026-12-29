@@ -307,14 +307,17 @@ def low(sl, grid=64, log=print):
             r, w = along(there)
     X, Y = min(W, 192), min(H, max(2, round(min(W, 192) * H / W)))
     gx, gy = np.meshgrid((np.arange(X) + .5) * W / X, (np.arange(Y) + .5) * H / Y)
-    # a lens darkens all colours alike, only the slope of the sky has a tint. Fitted on its own, each colour would bend its own way into
-    # the hole in the middle: M31 came out green that way
+    # one curve for all colours: fitted on its own, each colour would bend its own way into the hole in the middle, and M31 came out green.
+    # A colour has a level, a slope, and one number for how much more or less of it the lens takes towards the corners. Without that
+    # number M42 of a Sony A7 without flats was green in the middle and purple at the edges: green over red fell from 1.11 to .87 there
     shape = fitted(w, lum)
     under, w = np.maximum(B @ shape, .05), np.sqrt(np.where(has, w, 0))
-    A = np.stack([np.ones(len(B)), B[:, 0], B[:, 1]], -1)
-    tint = np.linalg.lstsq(A * w[:, None], tile / under[:, None] * w[:, None], rcond=None)[0]
-    G = base(gx, gy)
-    m = ((G @ shape)[..., None] * (np.stack([np.ones_like(gx), G[..., 0], G[..., 1]], -1) @ tint) * unit).astype(np.float32)
+
+    def hue(x, y):
+        u, v = (x - W / 2) / R, (y - H / 2) / R
+        return np.stack([np.ones_like(u), u, v, u * u + v * v], -1)
+    tint = np.linalg.lstsq(hue(xs.ravel(), ys.ravel()) * w[:, None], tile / under[:, None] * w[:, None], rcond=None)[0]
+    m = ((base(gx, gy) @ shape)[..., None] * (hue(gx, gy) @ tint) * unit).astype(np.float32)
     log(f'   giữ bụi: nền chênh {100 * float(np.ptp(m.mean(2))) / max(float(np.median(m)), 1e-9):.0f} %, giữa ảnh là vật thể {100 * there:.0f} %')
     return cv2.resize(m, (W, H), interpolation=cv2.INTER_CUBIC), has.reshape(gh, gw), np.median(m, (0, 1))
 

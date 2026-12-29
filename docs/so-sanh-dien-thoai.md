@@ -35,6 +35,7 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 | Tính năng | Ghi chú |
 |---|---|
 | Logo app trên thanh thông tin | Chủ dự án đổi 2026-12-29: máy tính dùng `gui/logo.png`. Bản điện thoại (`Plaque.kt`) còn vẽ ngôi sao bốn cánh, phải đổi theo |
+| "Giữ bụi" gỡ tối góc theo từng màu | Điện thoại còn luật cũ (`sky_low` ở `Core/clean.cpp`): ảnh không flat có thể xanh lục ở giữa, tím ở rìa. Chép từ `background.low()` |
 | Tiếng Anh | Điện thoại chỉ có tiếng Việt |
 | Dark, flat, bias | |
 | Nhiều bộ lọc, máy đơn sắc | |

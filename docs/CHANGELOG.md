@@ -7,6 +7,7 @@
   Dự án cũ giữ nguyên (cờ `plates` chỉ có ở dự án mới). Nguồn bản đồ ghi trong `THIRD_PARTY.md`.
 - Biểu tượng app mới, giống bản điện thoại.
 - **Gỡ nền "Giữ bụi"** (trang Màu & nền). Chỉ trừ độ dốc của trời và tối góc của ống kính, nên bụi mờ phủ rộng gần như còn nguyên: giữ 87 đến 88 % ở ảnh thử, mặt cong cũ giữ 63 %. Là lựa chọn thêm, không phải mặc định: ở ảnh có trời loang lổ nó để lại nhiều loang hơn.
+  Ống kính làm tối mỗi màu một kiểu thì gỡ theo từng màu: M42 của Sony A7 không flat hết xanh lục ở giữa, hết tím ở rìa.
 - **Mask vật thể nhận bụi mờ** (Hoàn thiện, lớp Nền): thanh "Nhận bụi mờ", "Độ mềm mép mask", nút "Xem mask". Để ở 0 thì ảnh như cũ.
 - **Ghép deep-sky khi các tấm lệch hoặc xoay**: nền từng tấm được cân bằng nhau, mép tan dần nên bớt vệt nối. Dự án mới có sẵn, dự án cũ giữ nguyên.
 - **Timelapse**: bỏ hoặc dùng lại từng khung, từ đầu tới đây, từ đây tới hết. "Bỏ đèn rọi vào cảnh" gỡ cả luồng đèn chiếu lên trời; dự án cũ đã bật thì tắt rồi bật lại mới có.
