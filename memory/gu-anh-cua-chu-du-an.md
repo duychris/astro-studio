@@ -12,6 +12,8 @@ metadata:
 - Nền trời **sáng**, tông **blue/magenta, xanh lạnh**. Không để nền đỏ hay nâu: chủ dự án thấy AI hay làm nền bị đỏ.
 - Dọn bớt sao thừa nhỏ cho trời sạch, ưu tiên giữ sao lớn.
 - Cân màu bằng SPCC.
+- **Mẫu đã duyệt 2026-12-30 ("Chất lượng rồi"):** `C:\Users\admin\Pictures\AstroStudio\M42_A7_050_het_xanh\output\final.jpg`, M42 của Sony A7 200 mm, 43 tấm không flat, gỡ nền "Giữ bụi", chủ dự án tự chỉnh thanh trượt.
+  Nền gần đen, không ám màu; bụi quanh M42 nâu đỏ, tinh vân Đầu Ngựa đỏ đậm, sao xanh rõ, có thanh thông tin với logo app.
 - **Cập nhật 2026-12-19:** chủ dự án chê `M42_Astro_v2`, `Orion_A7_v2`, `M42_D600` "nát" hơn bản làm tay và gửi ảnh mẫu (M42 Dwarf HOORGB): nền **tối, mịn** (khoảng 16–34/255), màu tinh vân đậm, sao lớn còn nguyên quầng. Kiểu `clean` ("Nền tối") làm theo mẫu đó. Nền sáng vẫn đúng cho Orion và M31 đã duyệt; chủ dự án chốt Nền tối làm mặc định cho dự án tinh vân mới (2026-12-19).
 - Nhiễu loang cỡ 8–16 điểm ảnh là thứ làm ảnh trông nát. Đo nó, và luôn đặt cạnh bản làm tay ở mức 100 % trước khi khen ảnh đẹp.
 - Ảnh Milky Way: chủ dự án chê màu quá đậm và bảo học theo các nhiếp ảnh gia thiên văn (2026-12-20). Dải Ngân Hà phải nổi nhờ độ sáng,

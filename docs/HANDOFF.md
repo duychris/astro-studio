@@ -19,6 +19,7 @@ Chủ dự án: "Gộp bản đồ trời rồi làm lần lượt cả năm th�
   Nay mỗi màu có thêm hai số cho việc ống kính bớt màu đó nhiều hay ít hơn về phía góc: theo bình phương khoảng cách tới tâm, và theo chính khoảng cách. Chỉ có số đầu thì giữa ảnh còn dư lục 2,5 %, chủ dự án nhìn ra ngay ("vẫn thấy trung tâm ảnh ám xanh lá nhẹ"); có cả hai thì mọi vòng còn tối đa 0,3 %. Bài học: 2 % ở nền tối là mắt thấy được, đừng coi là đủ nhỏ.
   Phần dư đó là của ống kính: tròn, đúng tâm khung, bốn hướng như nhau. Có vật thể ở giữa khung (M31) thì số thứ hai tự tắt. Giá phải trả: bụi nâu phủ gần kín giữa ảnh mất khoảng 5 đến 10 % màu của nó. Không tăng `version`: "Giữ bụi" chưa phát hành.
   App điện thoại (`sky_low` ở `Core/clean.cpp`) còn luật cũ, phải sửa theo; tệp đó không có trên máy Windows.
+  Chủ dự án đã duyệt màu M42 bằng bản cài 960dde5 (2026-12-30, "Chất lượng rồi"): `M42_A7_050_het_xanh`.
 - Mask vật thể trên M42: "Nhận bụi mờ" tới khoảng 30 thì sạch; từ 60 trên nền "Giữ bụi" thì ăn cả góc dưới bên trái và mép trên, do độ sáng còn dư ở đó, không phải do màu. Chưa sửa. Quầng của sao sáng cũng bị nhận ở mọi mức.
 - VERIFIED: bộ cài 0.5.0 (4b03eb5) cài đè lên 0.4.0 trên máy Windows của chủ dự án; `gate/portable.py` trên bản đã cài đạt 11/11, mã giống hệt nhánh.
 - PENDING: chữ của thanh thông tin trên Linux (Noto Sans); tấm lệch, xoay và luồng đèn mới thử trên ảnh dựng, chưa có bộ ảnh thật; bản Mac và Linux phải dựng lại để có logo app. Danh sách việc: [viec-tren-windows.md](viec-tren-windows.md).
