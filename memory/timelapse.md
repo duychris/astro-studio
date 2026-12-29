@@ -36,6 +36,11 @@ Mask Ngân Hà cho cả timelapse (2026-12-25, chủ dự án: "apply mask cả 
 - Hai đêm D4 đo riêng ra cùng một hình dải: cách kiểm nhanh xem thứ đo được là dải thật hay mây.
 - "Mask" mà chủ dự án nói ở timelapse là vùng Ngân Hà, không phải vùng đất.
 
+**Quy tắc của chủ dự án (2026-12-25): timelapse vệt sao luôn đóng băng khung cuối 5 giây**, để người xem ngắm ảnh vệt sao hoàn chỉnh.
+- Chỉ áp dụng cho video vệt sao; timelapse Ngân Hà thường thì không đóng băng.
+- Khung cuối vì thế phải đẹp: bỏ các tấm cuối bị đèn rọi hoặc bị đụng máy trước khi dựng.
+- Bước xuất của app CHƯA có tuỳ chọn này (kiểm lại 2026-12-29, `main` f787b3e). Tới khi có, làm bằng FFmpeg sau khi xuất: `-vf tpad=stop_mode=clone:stop_duration=5`.
+
 Xem thêm [[mask-ngan-ha]], [[vet-sao]], [[nhap-hai-che-do]], [[mau-that-cua-may-anh]], [[ngung-dai-la-set-khac]].
 
 Xuất video và đèn rọi (2026-12-26):

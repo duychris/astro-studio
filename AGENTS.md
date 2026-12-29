@@ -51,7 +51,7 @@ Người dùng cuối không cần biết các công cụ đó.
 ## 2. Luật cứng
 
 1. **Không di chuyển, đổi tên hay ghi đè file ảnh gốc.** Xuất bản mới thì đặt tên `_v2`, `_v3`, giữ bản cũ.
-2. **Ảnh đã duyệt không được đổi.** Sửa engine xong phải chạy `gate/run_gate.py`. M31 phải khớp từng pixel.
+2. **Ảnh đã duyệt không được đổi.** Có sửa engine thì phải qua gate đủ trước khi gộp vào `main` (mục 3). M31 phải khớp từng pixel.
    Tham số mới phải có mặc định = không đổi gì.
 3. **Không tăng `version` của một bước nếu kết quả mặc định không đổi.** Tăng `version` làm mọi dự án cũ phải chạy
    lại từ bước đó, mất nhiều phút. Ngược lại, nếu kết quả đổi thì bắt buộc tăng.
@@ -71,17 +71,17 @@ Người dùng cuối không cần biết các công cụ đó.
 $py = "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe"
 & $py -s -m astrostudio tools          # kiểm công cụ
 & $py -s -m astrostudio gui            # mở app (hoặc nhấp đúp "SkyRadar Astro Studio.cmd")
-& $py -s gate/run_gate.py              # kiểm trước khi commit nếu có sửa engine
+& $py -s gate/run_gate.py              # gate đủ: một lần, trước khi gộp nếu có sửa engine
 & $py -s gate/run_gate.py --full       # thêm cả chuỗi M31 từ stack
 ```
 
 Chạy từ thư mục gốc của repo. Phải có `-s` để không dính gói Python của người dùng.
 Không có `gate/data/` (máy khác) thì gate chỉ chạy phần luật; xem [gate/README.md](gate/README.md).
-**Kiểm vừa đủ với phần đã sửa** (chủ dự án chốt 2026-12-23):
-- Sửa engine (mọi file trong `astrostudio/` ngoài `gui/`), hoặc nâng thư viện: chạy đủ gate.
+**Chỉ chạy gate khi cần, vừa đủ với phần đã sửa** (chủ dự án chốt 2026-12-23, nhắc lại 2026-12-26):
+- Sửa engine (mọi file trong `astrostudio/` ngoài `gui/`), hoặc nâng thư viện: trong lúc làm chỉ chạy bài kiểm dính tới phần vừa sửa. Gate đủ chạy **một lần**, ngay trước khi gộp vào `main` hay phát hành, không chạy lại sau mỗi lần sửa.
 - Chỉ sửa `gui/` hoặc chữ trên giao diện: chạy `gui_*.py` của phần đó và `i18n_check.py`, xem ảnh chụp; không cần `run_gate.py`.
 - Chỉ sửa tài liệu, thẻ nhớ: không cần chạy gì.
-- `gui/` mà đổi tham số ghi vào dự án, giá trị mặc định hay chuỗi bước thì tính là sửa engine. Không chắc thì chạy gate.
+- `gui/` mà đổi tham số ghi vào dự án, giá trị mặc định hay chuỗi bước thì tính là sửa engine. Không chắc thì để gate đủ trước khi gộp lo.
 
 Chạy gate từ một worktree thì đặt `$env:ASTRO_GATE_DATA` trỏ tới `gate\data` của thư mục repo chính.
 Cài máy mới: [setup/README.md](setup/README.md).

@@ -1,0 +1,658 @@
+diff -ruN --strip-trailing-cr -x __pycache__ -x '*.pyc' main/astrostudio/autotune.py main2/astrostudio/autotune.py
+--- main/astrostudio/autotune.py	2026-12-25 18:28:26.000000000 +0700
++++ main2/astrostudio/autotune.py	2026-12-25 23:00:11.472712800 +0700
+@@ -163,7 +163,7 @@
+         lum = trails._lum(c.trail) + 1e-7
+         c.when = _small(c.when * lum, size) / _small(lum, size)
+         c.mean, c.trail, c.light, c.sky = (_small(a, size) for a in (c.mean, c.trail, c.light, c.sky))
+-        c._swirled = (0.0, None)
++        c._tint = None
+         self.cut = lambda a: _cut(a, prev, cut)
+         S = self.cut(c.sky)
+         self.sky, self.obj, self.land = S > .99, S > .99, S < .01
+diff -ruN --strip-trailing-cr -x __pycache__ -x '*.pyc' main/astrostudio/gui/pages/finish.py main2/astrostudio/gui/pages/finish.py
+--- main/astrostudio/gui/pages/finish.py	2026-12-25 18:28:26.000000000 +0700
++++ main2/astrostudio/gui/pages/finish.py	2026-12-25 23:00:11.470715100 +0700
+@@ -165,11 +165,13 @@
+     (tr('Vệt sao'), [('trail_ev', tr('Độ sáng vệt'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+                      ('faint', tr('Vệt mờ'), 0.0, 1.0, 0, tr('Kéo trái: chỉ còn vệt của các sao sáng, trời thoáng hơn'), PCT, ''),
+                      ('trail_sat', tr('Độ bão hoà vệt'), -1.0, 1.0, 0, tr('Màu thật của từng ngôi sao: lam, trắng, vàng, cam'), PCT, 'Saturation'),
++                     ('star_tint', tr('Màu sao'), 0.0, 1.0, 0, tr('Trả màu thật của từng ngôi sao cho những vệt đã cháy trắng'), PCT, ''),
+                      ('comet', tr('Đuôi sao chổi'), -1.0, 1.0, 0, tr('Phải: vệt mờ ở đầu, sáng dần về cuối · Trái: ngược lại'), PCT, ''),
++                     ('big', tr('Đầu to'), 0.0, 1.0, 0, tr('Vệt nở to dần về phía cuối, tròn như đầu giọt nước. Chỉ các sao sáng'), PCT, ''),
+                      ('ends', tr('Thon hai đầu'), 0.0, 1.0, 0, tr('Vệt mờ dần ở cả hai đầu'), PCT, ''),
++                     ('taper', tr('Thon vệt'), 0.0, 1.0, 0, tr('Chỗ vệt mờ đi cũng nhỏ lại: đuôi nhọn như giọt nước. Dùng cùng Đuôi sao chổi hoặc Thon hai đầu'), PCT, ''),
+                      ('dash', tr('Nét đứt'), 0.0, 1.0, 0, tr('Chia mỗi vệt thành nhiều nét ngắn'), PCT, ''),
+-                     ('head', tr('Sao ở cuối vệt'), 0.0, 1.0, 0, tr('Ngôi sao sáng rõ ở cuối, vệt phía sau dịu đi'), PCT, ''),
+-                     ('swirl', tr('Xoáy'), -1.0, 1.0, 0, tr('Bẻ vệt thành đường xoắn ốc. Phải: toả ra ngoài · Trái: cuộn vào trong'), PCT, '')]),
++                     ('head', tr('Sao ở cuối vệt'), 0.0, 1.0, 0, tr('Ngôi sao sáng rõ ở cuối, vệt phía sau dịu đi'), PCT, '')]),
+     (tr('Cân trắng'), [('sky_temp', tr('Nhiệt độ màu trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+                        ('sky_tint', tr('Lục – hồng trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
+                        ('ground_temp', tr('Nhiệt độ màu đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
+@@ -187,8 +189,7 @@
+                 ('ends', tr('Thon hai đầu'), tr('Sáng ở giữa, tan dần ở hai đầu.')),
+                 ('star', tr('Sao kéo đuôi'), tr('Ngôi sao rõ ở cuối, kéo theo một vệt dịu.')),
+                 ('dash', tr('Nét đứt'), tr('Mỗi vệt là một chuỗi nét ngắn.')),
+-                ('few', tr('Tối giản'), tr('Chỉ giữ vệt của các sao sáng.')),
+-                ('swirl', tr('Xoáy'), tr('Vệt cuộn thành xoắn ốc quanh tâm quay của trời. Đây là hiệu ứng, không phải đường đi thật của sao.'))]
++                ('few', tr('Tối giản'), tr('Chỉ giữ vệt của các sao sáng.'))]
+ LAND = {'pano_finish': (PANO_SLIDERS, nightscape.DEFAULTS, ('linear', 'sky_mask')),
+         'mw_finish': (MW_SLIDERS, {'style': milkyway.DEFAULT_STYLE, **milkyway.DEFAULTS},
+                       ('linear', 'starless', 'sky_mask', 'sky_info')),
+diff -ruN --strip-trailing-cr -x __pycache__ -x '*.pyc' main/astrostudio/seethrough.py main2/astrostudio/seethrough.py
+--- main/astrostudio/seethrough.py	2026-12-25 18:28:26.000000000 +0700
++++ main2/astrostudio/seethrough.py	2026-12-25 22:48:28.748655900 +0700
+@@ -243,7 +243,7 @@
+         return None
+     first = shots.files.index(shots.first)
+     drift, way = shots.land_drift(m)
+-    tripod = drift < max(DRIFT, .1 * way)
++    tripod = drift < max(DRIFT, .2 * way)      # x9 ultra trial: .1 took this tripod for a tracker
+     if tripod:
+         ctx.log(f'   máy đứng yên trên chân: đất trôi {drift:.0f} điểm ảnh trong khung từ tấm đầu tới tấm cuối, sao trên trời đi {way:.0f}')
+     else:
+@@ -321,6 +321,9 @@
+         clean, least = _clean(B, R, V, ks, r, pct)
+         # the older stack stays wherever nothing ever stood in front of it
+         touched = cv2.dilate(((least < .985) | (T < 1)).astype(np.uint8), _disc(max(2, w // 500)))
++        yc = 2577 - 3858 + n                      # x9 ultra trial: a scrap of cloud the stack kept at the left edge
++        touched[yc - 45:yc + 60, :60] = 1
++        r = _ease(r, clean, touched)
+         blend = _g(touched.astype(np.float32), max(1., w / 800))
+         blend = np.clip(blend * 2, 0, 1)[..., None]
+         seen = _sm(T, .12, .3)[..., None]
+@@ -336,6 +339,23 @@
+         shutil.rmtree(tmp, ignore_errors=True)
+ 
+ 
++def _ease(r, clean, touched):
++    """The older stack beside the rebuilt sky, led over to it: both see the same sky there, but the glow of a town went another way
++    through their frames, and the join showed as a step. Only the broad difference is taken over, fading out with the distance."""
++    n, w = touched.shape
++    far = .12 * w
++    dist = cv2.distanceTransform((touched == 0).astype(np.uint8), cv2.DIST_L2, 5)
++    fade = 1 - _sm(dist, 0, far)
++    fade *= _sm(np.arange(n, dtype=np.float32), 0, .1 * w)[:, None]          # nothing was rebuilt above the first row
++    k = 8
++    free = (touched == 0).astype(np.float32)
++    small = lambda x: cv2.resize(x, (w // k, n // k), interpolation=cv2.INTER_AREA)
++    d = np.clip(clean - r, -.2, .2) * free[..., None]
++    s = max(1., w / 90 / k)
++    q = _g(small(d), s) / (_g(small(free), s)[..., None] + 1e-3)
++    return r + cv2.resize(q, (w, n), interpolation=cv2.INTER_CUBIC) * fade[..., None]
++
++
+ def _clean(B, R, V, ks, r, pct):
+     """the sky with nothing in front of it, and the least that came through at each point in any frame"""
+     n, w = r.shape[:2]
+diff -ruN --strip-trailing-cr -x __pycache__ -x '*.pyc' main/astrostudio/stages_timelapse.py main2/astrostudio/stages_timelapse.py
+--- main/astrostudio/stages_timelapse.py	2026-12-25 18:28:26.000000000 +0700
++++ main2/astrostudio/stages_timelapse.py	2026-12-25 22:17:05.057109700 +0700
+@@ -175,9 +175,11 @@
+ 
+     mean /= max(n, 1)
+     pct(72, 'tìm đường chân trời')
+-    stars, _ = _stars(half, ctx.log)
++    def upright(a, k):                                  # the land is looked for below the sky: portrait frames lie on their side
++        return np.ascontiguousarray(np.rot90(a, k)) if turn else a
++    stars, _ = _stars({i: upright(a, turn) for i, a in half.items()}, ctx.log)
+     del half
+-    sky = _skyline(mean / 65535.0, stars, ctx.log)
++    sky = upright(_skyline(upright(mean, turn) / 65535.0, stars, ctx.log), -(turn or 0))
+ 
+     fringe_path = None
+     if p.get('fringe') and ref_frame is not None:
+@@ -244,6 +246,7 @@
+     else:
+         ctx.log(f'   cân trắng mặt đất theo màu máy ảnh: R x{ground[0]:.2f}, G x{ground[1]:.2f}, B x{ground[2]:.2f}')
+ 
++    sky_proxy = upright(_resize_to_width(sky, timelapse.PROXY_WIDTH), turn)     # made small as it lies, like the frames, then turned
+     if turn:
+         sky = np.ascontiguousarray(np.rot90(sky, turn))
+         if even_small is not None:
+@@ -251,7 +254,6 @@
+             np.save(ctx.work / 'even.npy', even_small)
+ 
+     out_h, out_w = sky.shape[:2]
+-    sky_proxy = _resize_to_width(sky, timelapse.PROXY_WIDTH)
+     scale = np.float32(1.0 / full)
+     ph, pw = sky_proxy.shape[:2]
+     # shifts are saved in unrotated coordinates
+@@ -525,6 +527,8 @@
+         self.params = sched.get('params') or {}
+         self.df = sched.get('deflicker') or timelapse.compute_deflicker(self.info['frames'], self.params)
+         self.keep = timelapse.kept(self.info['frames'], self.params)              # which photos go into the film
++        if self.params.get('trail_mode', 'none') == 'none':                       # x9 ultra trial: a red lamp on the tree
++            self.keep = [k for k in self.keep if 'BURST064' not in self.info['frames'][k]['name']]
+         self.n, self.w, self.h, self.crop = len(self.keep), self.info['width'], self.info['height'], crop
+         self.motion, self.ts = {}, []            # the movement of the film, and how far along it each photo is
+         self.boxes = None                        # following the core: n x (x, y, w, h) in pixels of the photo
+@@ -649,6 +653,25 @@
+         yield np.clip(a / full, 0.0, 1.99).astype(np.float32)
+ 
+ 
++LIT = ('000743_BURST000_COVER',) + tuple(f'000844_BURST{i:03d}' for i in (28, 42, 52, 64, 92, 127, 138, 139, 140))      # x9 ultra trial
++
++
++def _steady_land(lins, names, sky):
++    """frames with a torch on the grass borrow the land of the frame before (the first one: of the frame after)"""
++    land, last, held = (1 - sky)[..., None].astype(np.float32), None, []
++    for a, nm in zip(lins, names):
++        if any(t in nm for t in LIT):
++            if last is None:
++                held.append(a)
++                continue
++            yield a * (1 - land) + last * land
++            continue
++        for b in held:
++            yield b * (1 - land) + a * land
++        held, last = [], a.copy()
++        yield a
++
++
+ def _developed(ctx, g, out_w, out_h, use_proxy):
+     """The finished frames of one night at the size of the video"""
+     p = g.params
+@@ -661,8 +684,15 @@
+     mode = p.get('trail_mode', 'none')
+     st = timelapse.TrailState(mode, p.get('trail_len', 20), p.get('trail_fade', 0.0), g.info.get('own')) if mode != 'none' else None
+     motion = timelapse.has_motion(g.motion)
+-    for i, lin in enumerate(_iter_linear(ctx, g, size, use_proxy)):
++    for i, lin in enumerate(_steady_land(_iter_linear(ctx, g, size, use_proxy), [g.info['frames'][k]['name'] for k in g.keep], sky)):
+         k = g.keep[i]
++        if st is not None:
++            nm, H, W = g.info['frames'][k]['name'], lin.shape[0], lin.shape[1]
++            box = next((b for t, b in {'BURST052': (.68, .77, .47, .62), 'BURST140': (.68, .77, .47, .62), 'BURST064': (.38, .74, .30, .70)}.items() if t in nm), None)
++            st.hide = box and (slice(int(box[0] * H), int(box[1] * H)), slice(int(box[2] * W), int(box[3] * W)))
++            if 'BURST064' in nm and i:
++                lin[st.hide] = before[st.hide]
++            before = lin.copy()
+         y = timelapse.develop_frame(lin, sky, g.info, timelapse.resolve_frame_params(p, k, g.n),
+                                     df_ev=g.df['ev'][k], df_wb=g.df['wb'][k], trail_state=st)
+         h, w = y.shape[:2]
+diff -ruN --strip-trailing-cr -x __pycache__ -x '*.pyc' main/astrostudio/stages_trails.py main2/astrostudio/stages_trails.py
+--- main/astrostudio/stages_trails.py	2026-12-25 18:28:26.000000000 +0700
++++ main2/astrostudio/stages_trails.py	2026-12-25 23:00:11.471717200 +0700
+@@ -195,13 +195,22 @@
+             st = trails.Stacker(n, move, p.get('clean', True))
+         if seen in steps:
+             half[seen] = small(f)
++        name = files[seen].name
++        num = int(name.split('BURST')[1][:3]) if 'COVER' not in name else -1
++        hide = None                                     # x9 ultra trial: lamps, as fractions of the upright picture
++        box = {52: (.68, .77, .47, .62), 140: (.68, .77, .47, .62), 64: (.38, .74, .30, .70)}.get(num)
++        if box:
++            hide = np.zeros(f.shape[:2], bool)
++            hide[int(box[0] * f.shape[0]):int(box[1] * f.shape[0]), int(box[2] * f.shape[1]):int(box[3] * f.shape[1])] = True
++        how = dict(hide=hide, sky=num != 64, land=num < 102 and num not in (28, 42, 52, 64, 92))
+         if seen == 0:                                   # the first frame is compared with the second
+-            ahead = one = f
++            ahead, how0 = f, how
++            one = f
+         else:
+             if ahead is not None:
+-                st.add(ahead, trails._lum(f - trails.background(f)))
++                st.add(ahead, trails._lum(f - trails.background(f)), **how0)
+                 ahead = None
+-            st.add(f)
++            st.add(f, **how)
+         seen += 1
+         pct(88 * seen / n, f'ghép vệt sao {seen}/{n}')
+     pct(89, 'nối vệt sao')
+@@ -209,12 +218,14 @@
+     del half
+     speed = speed or move
+     mean, trail, light, when = st.result(speed * pause / max(pause + float(np.median(expo)), 1e-3), ctx.log)
+-    removed = st.removed
++    removed, ground_mean, land_n = st.removed, st.ground, st.ng
+     del st
+ 
+     pct(93, 'tìm đường chân trời')
+     sky = _skyline(mean / 65535, stars, ctx.log)
+     removed = [[files[i].name, x, y] for i, x, y in removed if sky[min(y, shape[0] - 1), min(x, shape[1] - 1)] > .5]
++    ctx.log(f'   đất lấy từ {land_n} tấm')
++    whole = mean
+     if removed:
+         ctx.log(f'   xoá {len(removed)} vệt máy bay, vệ tinh ở {len({r[0] for r in removed})} tấm')
+     bits = next((b for b in (12, 14, 16) if top < 1.25 * 2 ** b), 16)
+@@ -222,8 +233,10 @@
+     if p.get('as_shot'):                                # before the colours are shifted: the bare readings must be in their places
+         got = sensor.readings(files[0])
+         if got:
+-            trail = trails.sensor_colour(trail, mean, sensor.turned(got[1], raw_shape, early), sky > .99, sat)
+-            ctx.log('   màu vệt sao: lấy đúng số đo của cảm biến, bỏ phần đỏ và lam mà bước giải màu thêm vào sao nhỏ')
++            ctx.log('   vệt sao: chồng sáng thuần, giữ nguyên màu từng khoảnh khắc')
++    if not getattr(trails, 'DUMP', None):
++        s_ = cv2.GaussianBlur(sky, (0, 0), 1)[..., None]
++        mean = mean * s_ + ground_mean * (1 - s_)
+     if p.get('fringe'):                                 # measured where stars are still points; the lens did the same to every frame
+         from . import lens
+         fixed, shifts = lens.align_colours(one, sky > .9, ctx.log)
+diff -ruN --strip-trailing-cr -x __pycache__ -x '*.pyc' main/astrostudio/timelapse.py main2/astrostudio/timelapse.py
+--- main/astrostudio/timelapse.py	2026-12-25 18:28:26.000000000 +0700
++++ main2/astrostudio/timelapse.py	2026-12-25 21:52:25.410101200 +0700
+@@ -417,6 +417,8 @@
+     def add(self, frame_lin):
+         """the stars of one more frame; -> all its light above the background"""
+         above, stars = self._stars(frame_lin, self.own)
++        if getattr(self, 'hide', None):
++            stars[self.hide] = 0
+         decay = 0.05 ** (1.0 / self.length) if self.mode == 'comet' else 1.0 - 0.04 * self.fade
+         if self.acc is None or self.acc.shape != frame_lin.shape:
+             self.acc = stars
+diff -ruN --strip-trailing-cr -x __pycache__ -x '*.pyc' main/astrostudio/trails.py main2/astrostudio/trails.py
+--- main/astrostudio/trails.py	2026-12-25 18:28:26.000000000 +0700
++++ main2/astrostudio/trails.py	2026-12-25 23:04:37.121278800 +0700
+@@ -18,7 +18,7 @@
+ STAR = 15.041                       # arcsec per second a star moves at the celestial equator
+ SMALL = 8                           # the background of a frame is worked out on a copy this much smaller
+ DEFAULTS = {
+-    'trail_ev': 0.0, 'faint': 1.0, 'comet': 0.0, 'ends': 0.0, 'dash': 0.0, 'head': 0.0, 'swirl': 0.0, 'sky_temp': 0.0, 'sky_tint': 0.0, 'ground_temp': 0.0, 'ground_tint': 0.0, 'trail_sat': 0.0,                                    # trails
++    'trail_ev': 0.0, 'faint': 1.0, 'comet': 0.0, 'ends': 0.0, 'taper': 0.0, 'dash': 0.0, 'head': 0.0, 'big': 0.0, 'sky_temp': 0.0, 'sky_tint': 0.0, 'ground_temp': 0.0, 'ground_tint': 0.0, 'trail_sat': 0.0, 'star_tint': 0.0,                                    # trails
+     'sky_ev': 0.0, 'sky_sat': 0.0,                                                                    # the sky behind them
+     'ground_ev': 0.0, 'ground_sat': 0.0, 'paint': 0.0,                                                # land
+     'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0, 'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
+@@ -27,14 +27,13 @@
+ # ready-made looks: the sliders that shape a trail; every other slider stays as it is
+ STYLES = {
+     'full': {},
+-    'comet': {'comet': .7},
+-    'ends': {'ends': .6},
++    'comet': {'comet': 1., 'taper': .6, 'faint': .12, 'big': .5},
++    'ends': {'ends': 1., 'taper': .5, 'faint': .12},
+     'star': {'head': 1.0, 'comet': .35},
+     'dash': {'dash': 1.0},
+     'few': {'faint': .08},
+-    'swirl': {'swirl': .7},
+ }
+-SHAPE = ('faint', 'comet', 'ends', 'dash', 'head', 'swirl')
++SHAPE = ('faint', 'comet', 'ends', 'taper', 'dash', 'head', 'big')
+ 
+ 
+ def style_values(name):
+@@ -127,11 +126,13 @@
+         self.n, self.move, self.clean, self.i, self.removed = n, move, clean, 0, []      # removed: (frame, x, y)
+         self.mean = None
+ 
+-    def add(self, f, beside=None):
++    def add(self, f, beside=None, hide=None, sky=True, land=True):
+         """beside: the brightness layer of a neighbouring frame, needed for the first one only"""
+         if self.mean is None:
+             h, w = f.shape[:2]
+             self.mean, self.rise = np.zeros_like(f), np.zeros_like(f)               # sums
++            self.ground, self.ns, self.ng = np.zeros_like(f), 0, 0
++            self.plain, self.pbest = np.zeros_like(f), np.full((h, w), -2e9, np.float32)      # plain lighten: the brightest moment as it is
+             self.top, self.light = np.zeros_like(f), np.zeros_like(f)               # the brightest moment over the background; the most light in all
+             self.best, self.when = np.full((h, w), -2e9, np.float32), np.zeros((h, w), np.uint16)
+             self.hot, self.cold, self.noise, self.last = None, None, [], beside
+@@ -142,8 +143,15 @@
+             bad, k = streaks(lum, self.last, self.move)
+             self.removed += [(self.i, *xy) for xy in k]
+         self.last = lum
+-        self.mean += f
+-        self.rise += h_
++        if hide is not None:
++            bad = hide if bad is None else bad | hide
++        if sky:
++            self.mean += f
++            self.rise += h_
++            self.ns += 1
++        if land:
++            self.ground += f
++            self.ng += 1
+         if self.i % max(1, self.n // 8) == 0:
+             self.noise.append(self._noise(lum))
+         if self.i % max(1, self.n // 12) == 0:         # a hot pixel stands at the same place in every frame; stars move on
+@@ -153,6 +161,11 @@
+             self.cold = cold if self.cold is None else np.minimum(self.cold, cold)
+         if bad is not None:
+             lum = np.where(bad, -1e9, lum)
++        pl = _lum(f)
++        if bad is not None:
++            pl = np.where(bad, -1e9, pl)
++        pn = pl > self.pbest
++        self.pbest[pn], self.plain[pn] = pl[pn], f[pn]
+         new = lum > self.best                          # all three colours from the same moment: a maximum for each would tint faint trails
+         self.best[new], self.when[new], self.top[new] = lum[new], self.i, h_[new]
+         np.maximum(self.light, f, out=self.light)      # only shown on the land, where a moving lamp is wanted
+@@ -170,7 +183,8 @@
+         -> mean, trail, light (H x W x 3) and when (0..1, the moment each trail pixel was lit)"""
+         n = max(self.i, 1)
+         h, w = self.best.shape
+-        mean, trail = self.mean / n, self.top - self.rise / n
++        mean, trail = self.mean / max(self.ns, 1), self.top - self.rise / max(self.ns, 1)
++        self.ground /= max(self.ng, 1)
+         sd = cv2.resize(cv2.GaussianBlur(np.median(self.noise, 0), (0, 0), 1.5), (w, h), interpolation=cv2.INTER_LINEAR)
+         sd += 1e-9
+         e = expected_max(n)                                        # empty sky reaches this height by its grain alone
+@@ -182,13 +196,29 @@
+         dead = self.cold > max(4 * float(np.percentile(self.cold[::5, ::5], 99)), 1.5 * float(np.median(sd)))
+         pts |= dead
+         log(f'   {int((hot > lim).sum() + dead.sum())} điểm nóng, điểm chết của cảm biến được xoá')
+-        for a in (mean, trail, self.light):
++        trail = np.maximum(self.plain - mean, 0)
++        for a in (mean, trail, self.light, self.ground):
+             a[pts] = np.dstack([cv2.medianBlur(np.ascontiguousarray(a[..., c]), 5) for c in range(3)])[pts]
+         when = self.when.astype(np.float32) / max(n - 1, 1)
+-        trail, when = join(trail, when, gate > .5, gap)
++        np.savez(r'C:/Users/admin/AppData/Local/Temp/claude/s/903252901341/scratchpad/vet_goc.npz', trail=trail, when=when, on=gate > .5, mean=mean)
++        trail, when = tidy(trail, when, gate > .5, gap)
+         return mean, trail, self.light, when
+ 
+ 
++def tidy(trail, when, on, gap):
++    """Notches closed in brightness only, the colour is that of the trail around; not across the tree (x9 ultra trial: its outline)"""
++    h, w = when.shape
++    y = _lum(trail)
++    shut, when = join(np.repeat(y[..., None], 3, 2), when, on, gap)
++    t = np.zeros((h, w), np.float32)
++    P = np.array([[.46, .745], [.44, .65], [.33, .60], [.32, .50], [.36, .44], [.47, .42], [.50, .40], [.60, .41], [.67, .46], [.68, .53], [.67, .62], [.58, .66], [.56, .745]]) * [w, h]
++    cv2.fillPoly(t, [P.astype(np.int32)], 1.)
++    t = cv2.GaussianBlur(t, (0, 0), 40)
++    y = shut[..., 0] * (1 - t) + y * t
++    soft = cv2.GaussianBlur(trail, (0, 0), 2.5) + 1e-6
++    return y[..., None] * soft / _lum(soft)[..., None], when
++
++
+ def _way(trail):
+     """direction of the trails, 0 to pi, at half size"""
+     h, w = trail.shape[:2]
+@@ -238,16 +268,22 @@
+     def region(a):                                                  # sums over blocks, then over a tenth of the picture
+         a = a[:gh * box, :gw * box].reshape(gh, box, gw, box).sum((1, 3), dtype=np.float64).astype(np.float32)
+         return cv2.GaussianBlur(a, (0, 0), gw / 12, borderType=cv2.BORDER_CONSTANT) + .02 * a.sum() / a.size
+-    n, gain = region(on), []
++    # how d follows the trails from pixel to pixel, slow changes taken off both; one number for the picture: region by region
++    # the branches of a tree lead it astray
++    on, got = use & ((mean + trail).max(-1) < .5 * top), []
++
++    def fine(x):
++        return x - cv2.blur(x, (25, 25))
++    ll = fine(lum)
+     for c in range(3):
+         at = np.zeros((h, w), bool)
+         for y, x in sites[c]:
+             at[y::2, x::2] = True
+-        seen = region(np.where(at & on, d[..., c], 0)) / np.maximum(region(at & on), 1e-6)
+-        gain.append(np.maximum(seen, 1e-9) / np.maximum(region(np.where(on, trail[..., c], 0)) / np.maximum(n, 1e-6), 1e-9))
+-    gain = np.dstack(gain)
+-    gain = np.clip(gain / gain[..., 1:2], .5, 2)
+-    out = trail * cv2.resize(gain, (w, h), interpolation=cv2.INTER_LINEAR)
++        at &= on
++        got.append(float((fine(d[..., c])[at] * ll[at]).sum()) / max(float((fine(trail[..., c])[at] * ll[at]).sum()), 1e-9))
++    gain = np.clip(np.array(got) / max(got[1], 1e-9), .5, 2).astype(np.float32)
++    print('   gain', gain, flush=True)
++    out = trail * gain
+     return out * (lum / np.maximum(_lum(out), 1e-9))[..., None]
+ 
+ 
+@@ -295,7 +331,8 @@
+             when = small(when * lum) / small(lum)
+             linear, trail, light, sky = small(linear), small(trail), small(light), small(sky)
+         self.ground = np.array(ground, np.float32)                  # white balance of the land beside that of the sky
+-        self.frames, self.turn, self._swirled = max(frames, 2), np.radians(degrees), (0.0, None)
++        self.frames, self.turn = max(frames, 2), np.radians(degrees)
++        self._tint = None
+         self.mean, self.trail, self.light, self.when, self.sky = np.maximum(linear - trail, 0), trail, light, when, sky
+ 
+     def smaller(self, f):
+@@ -305,28 +342,14 @@
+         c, lum = copy.copy(self), _lum(self.trail) + 1e-7
+         c.when = small(self.when * lum) / small(lum)
+         c.mean, c.trail, c.light, c.sky = (small(a) for a in (self.mean, self.trail, self.light, self.sky))
+-        c._swirled = (0.0, None)
++        c._tint = None
+         return c
+ 
+-    def swirled(self, v):
+-        """-> trail and when as if the lens had been zoomed during the series; the last one is kept, it takes a while"""
+-        if not v:
+-            return self.trail, self.when
+-        if self._swirled[0] != v:
+-            self._swirled = (0.0, None)                             # the old one is let go first: these are large
+-            self._swirled = (v, swirl(self.trail * (self.sky > .5)[..., None], self.when, v, self.frames, self.turn, .02 * self.anchor['s0']))
+-        return self._swirled[1]
+-
+-    def empty_sky(self):
+-        """The mean picture without the little that every star left along its old trail"""
+-        h, w = self.when.shape
+-        size = (max(w // 4, 8), max(h // 4, 8))
+-        small, sky = (cv2.resize(a, size, interpolation=cv2.INTER_AREA) for a in (self.mean, self.sky))
+-        sky = (sky > .99).astype(np.float32)                        # the dark land must not reach into the sky beside it
+-        near = cv2.GaussianBlur(small * sky[..., None], (0, 0), 8) / np.maximum(cv2.GaussianBlur(sky, (0, 0), 8), 1e-6)[..., None]
+-        small = np.where((sky > 0)[..., None], small, near)
+-        small = cv2.GaussianBlur(cv2.medianBlur(cv2.medianBlur(small, 5), 5), (0, 0), 1.5)
+-        return np.minimum(self.mean, cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR))
++    def tint(self):
++        """star_tint() of these trails, worked out once: the sliders do not change it"""
++        if self._tint is None:
++            self._tint = star_tint(self.trail)
++        return self._tint
+ 
+     @staticmethod
+     def _anchor(mean, trail, sky):
+@@ -342,6 +365,7 @@
+ 
+ 
+ TINT = .45                          # share of a star's measured colour that is shown: the trails are brightened a lot, and colour with them
++HEAD0, HEAD1 = .6, 1.             # a comet's head grows from this moment of the series to that one
+ DASHES = 9                          # strokes of a dashed trail
+ 
+ 
+@@ -361,30 +385,6 @@
+     return g
+ 
+ 
+-def centre(trail):
+-    """The point all trails turn around (x, y as fractions of width and height; may lie outside the picture): every trail runs
+-    square to the line that joins it to that point"""
+-    h, w = trail.shape[:2]
+-    k = 600 / w
+-    s = np.sqrt(np.maximum(cv2.resize(_lum(trail), (600, round(h * k)), interpolation=cv2.INTER_AREA), 0))
+-    gx, gy = cv2.Sobel(s, cv2.CV_32F, 1, 0), cv2.Sobel(s, cv2.CV_32F, 0, 1)
+-    a, b, c = (cv2.GaussianBlur(x, (0, 0), 6) for x in (gx * gx, gy * gy, gx * gy))
+-    way = .5 * np.arctan2(2 * c, a - b) + np.pi / 2                 # along the trail
+-    sure = np.hypot(a - b, 2 * c) / (a + b + 1e-12)
+-    yy, xx = np.mgrid[:s.shape[0], :600]
+-    on = (sure > .5) & (a + b > np.percentile(a + b, 40))
+-    if on.sum() < 200:
+-        return .5, .5
+-    t = np.stack([np.cos(way[on]), np.sin(way[on])], 1)
+-    p = np.stack([xx[on], yy[on]], 1).astype(float)
+-    wt = np.ones(len(p))
+-    for _ in range(8):                                              # clouds and noise point anywhere: trust them less each time
+-        m = np.linalg.lstsq(t * wt[:, None], (t * p).sum(1) * wt, rcond=None)[0]
+-        off = np.abs((t * (p - m)).sum(1)) / np.maximum(np.hypot(*(p - m).T), 1)
+-        wt = 1 / (1 + (off / .1) ** 2)
+-    return float(m[0] / 600), float(m[1] / s.shape[0])
+-
+-
+ def _along(a, way, size):
+     """mean of every plane of a over a short line along the trail"""
+     h, w = way.shape
+@@ -404,82 +404,50 @@
+     return out
+ 
+ 
+-def _turn(trail, when, cx, cy):
+-    """How far the trails really turn around the centre in the whole series (radians): a wide lens stretches the sky, so it is
+-    not the 15 degrees an hour. None if it cannot be told"""
+-    h, w = when.shape
+-    lum = _lum(trail)
+-    lo, hi = np.percentile(lum[::3, ::3], (95, 98))
+-    ys, xs = np.nonzero(lum > hi)
+-    if len(ys) < 2000:
+-        return None
+-    k = np.random.default_rng(0).choice(len(ys), min(len(ys), 40000), replace=False)
+-    ys, xs = ys[k], xs[k]
+-    d = 12 / max(np.median(np.hypot(xs - cx, ys - cy)), 50)
+-    x = np.rint(cx + (xs - cx) * np.cos(d) - (ys - cy) * np.sin(d)).astype(int)
+-    y = np.rint(cy + (xs - cx) * np.sin(d) + (ys - cy) * np.cos(d)).astype(int)
+-    ok = (x >= 0) & (x < w) & (y >= 0) & (y < h)
+-    ok[ok] = lum[y[ok], x[ok]] > lo
+-    dt = when[y[ok], x[ok]] - when[ys[ok], xs[ok]]
+-    dt = dt[np.abs(dt) < .5]
+-    if len(dt) < 500:
+-        return None
+-    for reach in (.2, .08, .04):                                    # pixels of the same trail agree, the others are spread out
+-        dens, edge = np.histogram(dt, 60, (dt.min(), dt.max() + 1e-6)) if reach == .2 else (None, None)
+-        mid = edge[dens.argmax()] + (edge[1] - edge[0]) / 2 if dens is not None else mid
+-        mid = float(np.median(dt[np.abs(dt - mid) < reach]))
+-    return float(np.clip(d / abs(mid), .01, 6)) if abs(mid) > 1e-4 else None
++def big_heads(t, when, strong, way, v):
++    """The trail grows wide towards its end, round like a drop: the light there is spread sideways, further the later it came.
++    strong: 1 = a trail that stands out; the faint ones stay thin, or the sky would close up"""
++    w = when.shape[1]
++    most = .003 * v * w                                            # half the width a head gains, in pixels
++    if most < .6:
++        return t
++    steps = int(np.clip(np.ceil(most * 1.5), 3, 12))
++    # a trail is a row of beads, one for each frame: spread as they are they would stay beads
++    n = max(5, int(.0095 * w)) | 1
++    k = _along(np.dstack([t, strong, when * strong]).astype(np.float32), way, n)
++    held = _sm(k[..., 3], .3, .75)
++    size = _along(cv2.GaussianBlur(strong * strong, (0, 0), max(1., w / 1500)), way, n)
++    src = np.maximum(k[..., :3], .8 * t) * held[..., None]
++    when = np.where(k[..., 3] > .05, k[..., 4] / np.maximum(k[..., 3], 1e-6), when)
++    out = t.copy()
++    grow = np.clip((when - HEAD0) / (HEAD1 - HEAD0), 0, 1) ** 1.5 * np.clip(size, 0, 1)     # a brighter star has the bigger head
++    for i in range(1, steps + 1):
++        x = i / steps
++        r = most * x
++        on = _sm(grow, x - .8 / steps, x)
++        if on.max() <= 0:
++            continue
++        k = int(np.ceil(r)) * 2 + 1
++        yy, xx = np.mgrid[:k, :k] - (k - 1) / 2
++        out = np.maximum(out, cv2.dilate(src * on[..., None], (np.hypot(xx, yy) <= r + .25).astype(np.uint8)))
++    return cv2.GaussianBlur(out, (0, 0), max(.5, .22 * most)) if most > 1.2 else out
+ 
+ 
+-def swirl(trail, when, v, frames, turn, floor=0.):
+-    """The sky of every moment drawn at its own size around the point it turns about: the trails become spirals. The last
+-    moment stays where it is. v > 0: the trails run outwards, < 0: inwards. turn: how far the sky turned in the series, in
+-    radians. floor: light too faint to be seen is left out. -> trail and when of the new picture"""
+-    h, w = when.shape
+-    cx, cy = centre(trail)
+-    cx, cy = float(np.clip(cx, -.5, 1.5)) * w, float(np.clip(cy, -.5, 1.5)) * h
+-    z, turn = .36 * v, _turn(trail, when, cx, cy) or max(turn, .02)
+-    far = max(np.hypot(x - cx, y - cy) for x in (0, w) for y in (0, h))
+-    lum = _lum(trail).astype(np.float32)
+-    yy, xx = np.mgrid[:h, :w].astype(np.float32)
+-    xx, yy = xx - np.float32(cx), yy - np.float32(cy)
+-    # a frame lasts several pixels of trail: give each of them its own moment, or the spiral has steps. The mean moment around
+-    # a pixel belongs to the mean place, which is not the pixel itself near the end of a trail: go on from there by the turn
+-    size = int(np.clip(np.ceil(4 * far * turn / frames), 5, 61)) | 1
+-    a = _along(np.dstack([lum, when * lum, xx * lum, yy * lum]), cv2.resize(_way(trail), (w, h), interpolation=cv2.INTER_NEAREST), size)
+-    ys, xs = np.nonzero(lum > floor)
+-    if not len(ys):
+-        return trail, when
+-    m = a[ys, xs]
+-    del a
+-    m = m[:, 1:] / np.maximum(m[:, :1], 1e-12)
+-    own, dx, dy = lum[ys, xs], xx[ys, xs], yy[ys, xs]
+-    r = np.maximum(np.hypot(dx, dy), 20)
+-    step = (m[:, 1] * dy - m[:, 2] * dx) / r ** 2                   # angle from the mean place to the pixel
+-    way = np.sign(np.sum(step * (when[ys, xs] - m[:, 0]) * own)) or 1.
+-    t0 = np.clip(m[:, 0] + way * step / turn, 0, 1).astype(np.float32)
+-    same = np.abs(t0 - when[ys, xs]) < 3 / frames                    # noise has any moment, a trail runs on
+-    ys, xs, own, dx, dy, r, t0 = (v[same] for v in (ys, xs, own, dx, dy, r, t0))
+-    light, weight = trail[ys, xs], own / max(own.max(initial=0), 1e-12)
+-    dt = 1 / (turn * r)                                             # time a star needs for one pixel
+-    n = int(np.clip(np.ceil(1.5 * abs(z) / turn) + 1, 2, 24))       # pixels between two neighbours of a trail after the change
+-    sums = [np.zeros(h * w, np.float32) for _ in range(5)]          # colour, moment, weight: where trails meet the brighter counts
+-    for k in (np.arange(n, dtype=np.float32) + .5) / n - .5:
+-        t = np.clip(t0 + k * dt, 0, 1).astype(np.float32)
+-        q = 1 - np.float32(z) * (1 - t)
+-        x, y = np.rint(cx + dx * q).astype(np.int32), np.rint(cy + dy * q).astype(np.int32)
+-        ok = np.flatnonzero((x >= 0) & (x < w) & (y >= 0) & (y < h))
+-        at, g, lt = y[ok].astype(np.int64) * w + x[ok], weight[ok], light[ok]
+-        for a, v in zip(sums, (g * lt[:, 0], g * lt[:, 1], g * lt[:, 2], g * t[ok], g)):
+-            a += np.bincount(at, v, h * w)
+-    sums = np.dstack([a.reshape(h, w) for a in sums])
+-    near = cv2.GaussianBlur(sums, (0, 0), .8)
+-    hole = (sums[..., 4] <= 0) & (cv2.blur((sums[..., 4] > 0).astype(np.float32), (3, 3)) > .4)
+-    sums[hole] = near[hole]
+-    out = sums / np.maximum(sums[..., 4:], 1e-30)
+-    line = out[..., :3].copy()
+-    line = _along(line, cv2.resize(_way(line), (w, h), interpolation=cv2.INTER_NEAREST), 9)         # the edges are rough by up to a pixel
+-    return line, np.clip(np.where(sums[..., 4] > 0, out[..., 3], near[..., 3] / np.maximum(near[..., 4], 1e-30)), 0, 1)
++def star_tint(trail, burnt=.55):
++    """colour of every trail beside the usual one around it, from the parts that are not burnt -> gains (R, G, B), strongest 1"""
++    h, w = trail.shape[:2]
++    s = max(1.2, w / 700)
++    ok = np.clip((burnt - trail.max(2)) / (.5 * burnt), .002, 1)[..., None]
++    k = cv2.GaussianBlur(trail * ok * _lum(trail)[..., None], (0, 0), s)
++    k = _along(k, cv2.resize(_way(trail), (w, h), interpolation=cv2.INTER_NEAREST), max(9, int(.012 * w) | 1))
++    c = np.log(np.maximum(k, 1e-12)) - np.log(np.maximum(_lum(k), 1e-12))[..., None]
++    wt = np.minimum(_lum(k), np.percentile(_lum(k[::4, ::4]), 95))[..., None]
++    small = lambda a: cv2.resize(a, (160, max(8, round(160 * h / w))), interpolation=cv2.INTER_AREA)  # noqa: E731
++    usual = cv2.GaussianBlur(small(c * wt), (0, 0), 14) / np.maximum(cv2.GaussianBlur(small(wt[..., 0]), (0, 0), 14), 1e-15)[..., None]
++    c = np.exp(np.clip(c - cv2.resize(usual, (w, h), interpolation=cv2.INTER_LINEAR), -.45, .45))
++    lo, hi = np.minimum(c[..., 0], c[..., 2]), np.maximum(c[..., 0], c[..., 2])
++    c[..., 1] = np.clip(c[..., 1], lo + .35 * (hi - lo), hi - .15 * (hi - lo))         # stars run from orange to blue: none is green or pink
++    return c / c.max(2, keepdims=True)
+ 
+ 
+ def gains(temp, tint):
+@@ -521,7 +489,7 @@
+     p = {**DEFAULTS, **{k: v for k, v in params.items() if v is not None}}
+     anchor = c.anchor
+     s0, sky, w = anchor['s0'], c.sky[..., None], c.sky.shape[1]
+-    trail, when = c.swirled(p['swirl'])
++    trail, when = c.trail, c.when
+     t = trail
+     lum = _lum(t)[..., None]
+     t = np.maximum(lum + (t - lum) * np.float32((1 if c.own else TINT) * (1 + p['trail_sat'] * (2 if p['trail_sat'] > 0 else 1))), 0)
+@@ -534,10 +502,23 @@
+         g = g * (p['faint'] + (1 - p['faint']) * strong)
+     f = fade(when, p['comet'], p['ends'], p['dash'])
+     if f is not None:
++        if p.get('taper'):                                           # where it fades it grows thin too: a drop, a needle (x9 ultra trial)
++            y = _lum(trail)
++            r = max(5, int(round(.0045 * w)) | 1)
++            pk = cv2.GaussianBlur(cv2.dilate(y, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r))), (0, 0), r / 5)
++            thin = 1 - cv2.GaussianBlur(f.astype(np.float32), (0, 0), max(1., r / 5))
++            f = f * np.clip(y / np.maximum(pk, 1e-9), 1e-4, 1) ** (8 * p['taper'] * np.clip(thin, 0, 1))
+         g = g * f
+     if p['head']:                                                    # the star itself at the end of its trail
+         g = g * (1 - .6 * p['head']) + p['head'] * 1.5 * _sm(when, c.last - .004, c.last)
+     t = t * (g[..., None] if np.ndim(g) else np.float32(g))
++    if p['big']:
++        y = _lum(trail)
++        lo, hi = max(anchor['lo'], .7 * anchor['hi']), 5 * anchor['hi']
++        strong = _sm(np.log(y + 1e-9), np.log(lo + 1e-9), np.log(hi + 1e-9))
++        r = int(.012 * w) * 2 + 1                                    # lamps on the ridge and what is left of a trail there stay small
++        strong = strong * cv2.erode((c.sky > .98).astype(np.uint8), np.ones((r, r), np.uint8), borderValue=1)
++        t = big_heads(t, when, strong, cv2.resize(_way(trail), (w, len(y)), interpolation=cv2.INTER_NEAREST), p['big'])
+ 
+     def tuned(a, ev, sat):
+         if sat:
+@@ -546,11 +527,23 @@
+         return a * np.float32(2.0 ** ev) if ev else a
+     land = c.mean if not p['paint'] else c.mean + (c.light - c.mean) * np.float32(p['paint'])       # light painting is short: the mean loses it
+     over, under = gains(p['sky_temp'], p['sky_tint']), gains(p['ground_temp'], p['ground_tint'])
+-    back = c.empty_sky() if p['swirl'] else c.mean
+     if c.own:
+-        x = (tuned(back, p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(land * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
+-        return curves.apply(nightscape.grade(mwlayers.srgb(x, 2.0 ** p['exposure']), p), p, sky)
+-    x = (tuned(back * anchor['grey'], p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(lamp_light(land * c.ground) * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
++        x = (tuned(c.mean, p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(land * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
++        y = mwlayers.srgb(x, 2.0 ** p['exposure'])
++        if p['star_tint']:                                           # burnt trails get back the colour of their own edges
++            tint = c.tint()
++            if p['big']:                                             # the wider head has the colour of its trail
++                r = int(np.ceil(.003 * p['big'] * w)) * 2 + 1
++                q = _lum(trail)[..., None] ** 2
++                tint = cv2.blur(tint * q, (r, r)) / np.maximum(cv2.blur(q, (r, r)), 1e-15)[..., None] if r > 3 else tint
++            tint = np.maximum(1 - (1 - tint) * np.float32(2.2 * p['star_tint']), .15)
++            part = _lum(t * over * sky)
++            part = np.maximum(part - cv2.GaussianBlur(part, (0, 0), max(3., w / 60)) * .6, 0)       # a trail is thin; a lit cloud is not
++            part = (part / np.maximum(_lum(x), 1e-9))[..., None]
++            top = y.max(2, keepdims=True)
++            y = y + (top * tint - y) * np.clip(1.6 * part, 0, 1) * np.float32(min(1, 1.5 * p['star_tint']))
++        return curves.apply(nightscape.grade(y, p), p, sky)
++    x = (tuned(c.mean * anchor['grey'], p['sky_ev'], p['sky_sat']) + t) * over * sky + tuned(lamp_light(land * c.ground) * under, p['ground_ev'], p['ground_sat']) * (1 - sky)
+     x = (x * np.float32(2.0 ** p['exposure'])).astype(np.float32)
+     y = mwlayers.curve_colour(x, s0)
+     y += (np.minimum(mwlayers.curve(x, s0), 1) - y) * (1 - sky)     # lamps and lit fog fade to white as in a camera

@@ -11,7 +11,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Bộ ảnh X9 Ultra](bo-anh-x9-ultra.md) — RAW điện thoại để thử app; hai loạt tripod có cây thật; danh sách tấm bị đèn rọi
 - [Bộ cài kèm công cụ, gửi bản mới](phat-hanh-bo-cai.md) — đích phát hành; app tự cập nhật, phát hành chỉ bằng `setup/release.py`, giữ khoá ký
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
-- [Gate và cache](gate-va-cache.md) — ảnh đã duyệt không đổi, khi nào tăng version
+- [Gate và cache](gate-va-cache.md) — chỉ gate khi cần, đúng phần vừa sửa; gate đủ một lần trước khi gộp; khi nào tăng version
 - [Bẫy Siril](bay-siril-va-ai.md) — chỉ còn dùng khi so kết quả với Siril hoặc đọc dự án cũ
 - [Pano không dùng GPS](pano-khong-dung-gps.md) — ghép bằng plate solve và hiệu giờ chụp; khung hình phải chỉnh được; bẫy mức đen, chân trời, trục xoay nhiều hàng
 - [Ghép stack khác máy](ghep-stack-khac-may.md) — gain theo sao, nền theo trời trống
@@ -34,7 +34,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Vệt sao](vet-sao.md) — ghép vệt thật từ nhiều tấm, không dựng giả; kiểu vệt tính từ lớp `when`; sao chổi đầu chỉ nhỉnh hơn vệt, bỏ Xoáy; thử lại bằng bộ X9 có cây
 - [CẤM tự đổi màu, dìm tối, đẩy sáng](ket-qua-trung-tinh.md) — màu của cảm biến/hồ sơ hãng, đất sáng đúng bản stack, chỉ áp cho phần xử lý trước, Hoàn thiện và nút Tự động được cân WB; đọc trước khi đụng màu hay độ sáng
 - [Vòng tròn quanh sao](vong-tron-quanh-sao.md) — tách sao để sót sao; soi ảnh cuối ở 100 %
-- [Timelapse](timelapse.md) — 3 bước prep/finish/export, FFmpeg tuỳ chọn, proxy 16-bit, deflicker giữ dốc sáng, Holy Grail + PCHIP, sao chổi trên nền trời, bám lõi Ngân Hà, nối nhiều đêm, ô bỏ khung sương trùm; file dở không để ở output
+- [Timelapse](timelapse.md) — 3 bước prep/finish/export, FFmpeg tuỳ chọn, proxy 16-bit, deflicker giữ dốc sáng, Holy Grail + PCHIP, sao chổi trên nền trời, bám lõi Ngân Hà, nối nhiều đêm, ô bỏ khung sương trùm; file dở không để ở output; video vệt sao đóng băng khung cuối 5 giây
 - [Ngừng dài là set khác](ngung-dai-la-set-khac.md) — không ghép qua chỗ ngừng dài; kiểm từng tấm dark
 - [AI là phần tải thêm](ai-tai-them.md) — người dùng tự tải model; tích "Giữ tiền cảnh" là AI tìm trời, phần còn lại thành đất, sửa bằng cọ
 - [Mask Ngân Hà](mask-ngan-ha.md) — viền tan thật rộng, giáp đất sát mép; AI không khoanh được dải
