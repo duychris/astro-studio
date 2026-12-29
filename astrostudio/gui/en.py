@@ -551,6 +551,18 @@ WINDOW = {
     'Ảnh giữa là phần nền sáng (ô nhiễm ánh sáng, gradient) đã được gỡ. Nếu thấy hình tinh vân hay thiên hà trong đó thì là đã gỡ quá tay: tăng độ mượt, giảm bậc hoặc đổi cách gỡ.':
         'The center image is the sky glow (light pollution, gradient) that was removed. If you can see the shape of the nebula or galaxy in it, too much was removed: raise the smoothness, lower the degree or change the method.',
     'Cách gỡ nền:': 'Method:',
+    'Nhận bụi mờ':
+        'Take in faint dust',
+    'Càng cao thì bụi càng mờ cũng được tính là vật thể: giữ màu, không bị làm tối theo nền':
+        'The higher, the fainter the dust that counts as object: it keeps its colour and is not darkened with the sky',
+    'Độ mềm mép mask':
+        'Mask feather',
+    'Mask là vùng app coi là vật thể. Kéo trái: mép gọn · Kéo phải: mép tan rộng':
+        'The mask is what the app takes for the object. Left: a tight edge · Right: a wide fade',
+    'Xem mask':
+        'Show mask',
+    'Phủ đỏ lên vùng app coi là vật thể. Ảnh xuất ra không bị ảnh hưởng':
+        'Covers in red what the app takes for the object. The exported picture is not affected',
     'Giữ bụi':
         'Keep dust',
     'Chỉ gỡ độ dốc của nền trời và độ tối góc của ống kính, đo sau khi đã tách sao. Bụi mờ và tinh vân rộng được giữ lại. Nền loang phức tạp thì dùng cách khác.':

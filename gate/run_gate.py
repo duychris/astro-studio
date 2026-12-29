@@ -1593,7 +1593,7 @@ def chain(tmp, name, ref, limit):
 
 if __name__ == '__main__':
     rules()
-    for m in ('engine_synthetic', 'robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'timelapse_nights', 'autotune_synthetic', 'curves_synthetic', 'plates_synthetic', 'dust_synthetic', 'seethrough_synthetic'):
+    for m in ('engine_synthetic', 'robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'timelapse_nights', 'autotune_synthetic', 'curves_synthetic', 'plates_synthetic', 'dust_synthetic', 'objmask_synthetic', 'seethrough_synthetic'):
         __import__(m).run(check)
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         __import__('skymask_synthetic').run(check, d)

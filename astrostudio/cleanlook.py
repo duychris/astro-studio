@@ -7,10 +7,12 @@ Everything is measured against the sky noise, so one set of values suits any cam
 Sliders of finishing.DEFAULTS read here, with a meaning close to the older look:
   neb_k    sky level of the stretch before the toe; more = fainter light comes up, with its noise
   sat      colour of the object (1 = as calibrated);   bg_keep  colour kept where there is no signal
-  star_k   stretch of the star layer;                  tint, flatten  as before"""
+  star_k   stretch of the star layer;                  tint, flatten  as before
+  obj_faint, obj_edge   how faint a light still counts as object, and how wide the edge of that mask fades; 0 = as it always was"""
 import cv2
 import numpy as np
 
+from . import background
 from .starless import pull_push
 
 TOE = 0.575                 # share of the stretched sky level taken off again: sets how dark the sky ends
@@ -105,6 +107,32 @@ def _points(d, mad, s):
     return out
 
 
+def _faint(light, amount):
+    """0..1: light that stands out of the sky but not from pixel to pixel, dust above all. light (H, W, 3): linear, no stars. The usual
+    mask asks for twice the grain over the middle of all pixels: dust over half the picture is that middle. Light only adds to the sky,
+    so the sky is read on the dark side, and its grain from what near points differ by. The same rule as astro_object_of in the mobile
+    app (Core/edit.cpp). amount 0..1: down to a third of what the eye just sees"""
+    H, W = light.shape[:2]
+    f = min(1., 512 / max(H, W))                                       # one size, so preview and export find the same
+    a = cv2.resize(light, (max(8, round(W * f)), max(8, round(H * f))), interpolation=cv2.INTER_AREA)
+    has = a[..., 1] > 0
+    if has.sum() < 1000:
+        return np.zeros((H, W), np.float32)
+    sky = background.low(a, log=lambda *_: None)                       # town light and dark corners are no object
+    y = a.mean(2) - (0 if sky is None else sky[0].mean(2) - float(np.mean(sky[2])))
+    y[~has] = np.median(y[has])
+    y = _blur(y, 1.2)
+    up, down = np.percentile(y[has], (15, 2))
+    side = (up - down) / 1.017
+    pair = (has[::2, 3::2] & has[::2, :-3:2])
+    nz = max(1.05 * float(np.median(np.abs(y[::2, 3::2] - y[::2, :-3:2])[pair])) if pair.any() else 0, 1e-9)
+    nz = max(nz, min(side, max(2 * nz, .004 * abs(up))))               # no ground is ever quite even
+    x = (y - up - 1.036 * min(nz, side)) / nz / (2.5 * 2 ** (1.5 - 3 * amount))
+    m = _step(np.log2(np.maximum(x, 1e-3)), 0, 3) * min(1, 4 * amount)  # full at eight times what is just seen: it fades as dust does
+    m[~has] = 0
+    return np.clip(cv2.resize(m.astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR), 0, 1)
+
+
 def core(full, sl, p, an, log=print):
     """an: measure() of the full-size pair, before any slider touched it"""
     s = float(p.get('scale') or 1.0)
@@ -131,7 +159,10 @@ def core(full, sl, p, an, log=print):
     e = e + (d - e) * q
     Y = e.mean(2)
     C = e - Y[..., None]
-    m = _blur(_step(snr, 2, 12).astype(np.float32), 25 * s)
+    m = _step(snr, 2, 12).astype(np.float32)
+    if float(p.get('obj_faint') or 0) > 0:
+        m = np.maximum(m, _faint(d + med, min(float(p['obj_faint']), 1)))
+    m = _blur(m, 25 * s * 4 ** float(p.get('obj_edge') or 0))
     red = _step((_red(d, s) - an['red'][0]) / an['red'][1], 1.5, 5)          # faint hydrogen keeps its colour
     mc = np.maximum(m, _blur(red.astype(np.float32), 12 * s))
     C = _blur(C, 3 * s) * (1 - q) + C * q

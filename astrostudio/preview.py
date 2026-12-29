@@ -158,7 +158,7 @@ class FinishPreview(Live):
     VIEWS = ('final', 'ha', 'rgb', 'sky', 'stars')
 
     def render(self, params, view='final'):
-        """view: final image, or one layer alone (ha, rgb, sky, stars) with the sliders applied"""
+        """view: final image, or one layer alone (ha, rgb, sky, stars) with the sliders applied; mask: the object in red"""
         t0 = time.time()
         p = {**params, 'tap': (tap := {})}
         p['scale'] = self.scale
@@ -188,6 +188,8 @@ class FinishPreview(Live):
         final, neb = finishing.post(self._core, p, log=lambda *_: None, layers=lay)
         if view == 'sky':
             final = finishing.sky_view(final, self._core)
+        elif view == 'mask':
+            final = finishing.mask_view(final, self._core)
         elif view == 'stars':
             final = lay['stars']
         self._tapped(tap)

@@ -44,6 +44,8 @@ DEFAULTS = {
     'star_reduce': 0.0,     # 0..1, make stars smaller (morphological)
     'star_color': 1.1,      # star colour saturation
     'hsl': None,            # {'red': [hue, sat, lum], ...} per hue band, each -1..+1 (nebula colours)
+    'obj_faint': 0.0,       # 0..1, how faint a dust still counts as object ('clean' look)
+    'obj_edge': 0.0,        # -1..+1, how wide the edge of the object mask fades, a quarter to four times ('clean' look)
     'soft': 0.0,            # 0..1, surface blur of the starless picture: faint texture goes, clear edges stay
     'soft_edge': 0.5,       # 0..1, how faint an edge still counts as one
     'scale': 1.0,           # preview: image size / full size; pixel-sized radii are multiplied by it
@@ -518,3 +520,9 @@ def sky_view(final, core):
     """What the sky sliders act on: the object is dimmed, the sky stays as it is."""
     m = core['m'][..., None]
     return np.clip(final * (1 - 0.6 * m), 0, 1)
+
+
+def mask_view(final, core):
+    """The picture with the object mask over it in red: what the sky sliders leave alone, and what 'Làm nổi đối tượng' lifts."""
+    m = .6 * core['m'][..., None]
+    return np.clip(final * (1 - m) + m * np.array([1, .16, .12], np.float32), 0, 1)

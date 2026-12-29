@@ -68,6 +68,8 @@ SLIDERS = [
     ('cool', tr('Màu nền'), -2.0, 2.0, 0, False, tr('Chỉ nền trời. Trái: xanh lạnh · 0: xám trung tính · Phải: vàng ấm'), COOL, ''),
     ('bg_smooth', tr('Khử nhiễu nền'), 0.0, 1.0, 0, False, tr('Làm mịn nền trời. Đối tượng giữ nguyên'), PCT, ''),
     ('bg_keep', tr('Độ bão hoà nền'), 0.0, 1.0, 0, True, tr('0: nền xám hẳn. Giảm khi nền loang màu'), PCT, ''),
+    ('obj_faint', tr('Nhận bụi mờ'), 0.0, 1.0, 0, False, tr('Càng cao thì bụi càng mờ cũng được tính là vật thể: giữ màu, không bị làm tối theo nền'), PCT, ''),
+    ('obj_edge', tr('Độ mềm mép mask'), -1.0, 1.0, 0, True, tr('Mask là vùng app coi là vật thể. Kéo trái: mép gọn · Kéo phải: mép tan rộng'), PCT, 'Mask feather'),
     # Sao
     ('star_reduce', tr('Thu nhỏ sao'), 0.0, 1.0, 0, False, tr('Làm ngôi sao nhỏ lại'), PCT, 'Star reduction'),
     ('small_keep', tr('Sao nhỏ'), 0.0, 1.0, 0, False, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên'), PCT, ''),
@@ -89,7 +91,7 @@ GROUPS = {tr('Ánh sáng'): ['exposure', 'contrast', 'highlights', 'shadows', 'o
           'Ha': ['ha_gain', 'ha_hue'],
           'RGB': ['rgb_gain', 'rgb_sat'],
           tr('Tách Ha'): ['ha_cut'],
-          tr('Nền trời'): ['bg_dark', 'cool', 'bg_smooth', 'bg_keep'],
+          tr('Nền trời'): ['bg_dark', 'cool', 'bg_smooth', 'bg_keep', 'obj_faint', 'obj_edge'],
           tr('Sao'): ['star_reduce', 'small_keep', 'star_scale', 'star_color', 'star_k']}
 # night landscape ('pano_finish'): keys and defaults of nightscape.py; the same columns without 'advanced'
 PANO_SLIDERS = [
@@ -280,6 +282,7 @@ BASE = {'neb_k': 0.25, 'sky_target': 0.0, 'sat': 1.6, 'small_keep': 1.0, 'star_s
         'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'vibrance': 0.0, 'saturation': 0.0, 'obj_lift': 0.0,
         'bg_dark': 0.0, 'bg_smooth': 0.0, 'faint_smooth': 0.0, 'black_sigma': 2.0, 'star_reduce': 0.0, 'star_color': 1.1, 'hsl': None,
         'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_cut': 1.0, 'ha_local': False, 'plates': False, 'look': '',
+        'obj_faint': 0.0, 'obj_edge': 0.0,
         'soft': 0.0, 'soft_edge': 0.5, 'areas': None}
 
 
@@ -962,6 +965,10 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 self.f_flatten = QCheckBox(tr('Làm đều nền trời'))
                 self.f_flatten.toggled.connect(lambda on: self._slider_changed('flatten', on))
                 v.addWidget(self.f_flatten)
+                self.f_mask = QCheckBox(tr('Xem mask'))
+                self.f_mask.setToolTip(tr('Phủ đỏ lên vùng app coi là vật thể. Ảnh xuất ra không bị ảnh hưởng'))
+                self.f_mask.toggled.connect(lambda _: self._set_view(self.f_view.checkedId()))
+                v.addWidget(self.f_mask)
         v.addWidget(self._area_panel())
         v.addStretch()
         self._set_mode(0)
@@ -1274,6 +1281,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
     def _view(self):
         """what the picture shows: the whole picture, or the chosen layer alone when asked for"""
         i = max(0, self.f_view.checkedId())
+        if self.VIEWS[i] == 'sky' and self.f_mask.isChecked() and not self.f_mask.isHidden():
+            return 'mask'
         return self.VIEWS[i if self._alone() and i != AREA_LAYER else 0]
 
     def _set_view(self, idx):
@@ -1300,17 +1309,19 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         for g, keys in GROUPS.items():
             here = g in groups
             shown = [k for k in keys if here and (full or k not in rare) and not (clean and k in cleanlook.UNUSED)
+                     and (clean or k not in ('obj_faint', 'obj_edge'))
                      and not (k == 'neb_k' and pinned)]
             for k in keys:
                 self.f_rows[k].setVisible(k in shown)
             for w in self.f_heads[g]:                    # one group needs no name, the layer button above says it; its button does
                 w.setVisible(bool(shown) and (i == 0 or g in AUTO['finish']))
         self.f_flatten.setVisible(tr('Nền trời') in groups and full)
+        self.f_mask.setVisible(tr('Nền trời') in groups and clean)
         self.f_pick.setVisible(not self.f_rows['temp'].isHidden())
         self.f_curve.setVisible(i == 0)
         self.f_show_box.setVisible(0 < i != AREA_LAYER)
         self.f_area.setVisible(i == AREA_LAYER)
-        dimmed = LAYERS[i][1] == 'sky' and self._alone()
+        dimmed = LAYERS[i][1] == 'sky' and self._alone() and not self.f_mask.isChecked()
         self.f_view_hint.setText(self.VIEW_HINT[i] + (tr(' Đối tượng được làm tối bớt để dễ nhìn nền.') if dimmed else ''))
         self.f_view_hint.setVisible(i > 0)
 
@@ -1504,7 +1515,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             box.set_hists((self.preview.prev.tap or {}).get('hist'))
         view = q.view if q else self.f_view
         # what was drawn, not what is ticked now
-        vi = ([x[1] for x in REGION_VIEWS] if q and q.solo else ('final', 'line', 'mw') if q else self.VIEWS).index(shown)
+        vi = ([x[1] for x in REGION_VIEWS] if q and q.solo else ('final', 'line', 'mw') if q else self.VIEWS).index('sky' if shown == 'mask' else shown)
         if q and q.solo:
             self._show_region(q)
         what = tr('Xem trước') if vi == 0 else tr('Vùng {p0}').format(p0=REGION_SLIDERS[vi][0]) if q and q.solo else view.button(vi).text() if q else tr('Lớp {p0}').format(p0=LAYERS[vi][0])
