@@ -732,6 +732,22 @@ def milkyway_split(tmp):
         out = stages.REGISTRY['mw_split'](ctx, params, {'linear': f, 'land_stack': f, 'meta': {'focal': 14.0}})
     finally:
         SM.solve_frame = solve
+    # a town on the land outshines every star: not located, so searched once more without the land, guessed (above) or painted
+    cv2.imencode('.png', cv2.dilate(land.astype(np.uint8), np.ones((25, 25), np.uint8)) * 255)[1].tofile(str(tmp / 'land_t.png'))
+    deep = stages.Context(root=tmp, work=tmp / 'cache' / 't', tools={}, log=lambda *_: None)
+    deep.work.mkdir(parents=True)
+    wide, seen = SM.solve_wide, []
+    SM.solve_wide = lambda half, *q: (seen.append(half[450:456, 350:356].max() / np.median(half)), (None, np.zeros((0, 3))))[1]
+    try:
+        for name, q, want in (('older project', {**params, 'sky_first': False}, 1), ('land found by the app', {**params, 'sky_first': True}, 2),
+                              ('land painted by the user', {'ground': 'land_t.png', 'colour': True, 'sky_first': True}, 2),
+                              ('no land painted', {'ground': '', 'colour': True, 'sky_first': True}, 1)):
+            seen.clear()
+            stages.REGISTRY['mw_split'](deep, q, {'linear': f, 'land_stack': f, 'meta': {'focal': 14.0}})
+            check(f'mw_split, not located, {name}: searched {want} time(s)' + (', then with its lamps hidden' if want == 2 else ''),
+                  len(seen) == want and seen[0] > 5 and seen[-1] == (1 if want == 2 else seen[0]), np.round(seen, 1).tolist())
+    finally:
+        SM.solve_wide = wide
     q = imageio.load_fits_rgb(out['linear'])
     check('mw_split hands on a picture, a sky mask and the skyline', q.ndim == 3 and
           all(Path(out[k]).exists() for k in ('linear', 'sky_mask', 'sky_info')))
@@ -777,7 +793,7 @@ def as_shot(tmp):
         return 255 * float(np.percentile(np.abs(mwlayers.srgb(a) - mwlayers.srgb(b))[part], 99))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     p = {s['stage']: s['params'] for s in pl}
-    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'see_through': 2, 'flatten': True, 'balance': ['a.NEF']}
+    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'see_through': 2, 'sky_first': True, 'flatten': True, 'balance': ['a.NEF']}
           and p['stack_camera'].get('guess_land') is False and p['mw_layers'] == {}, p['mw_split'])
     check('as shot: corners, noise and sharpness are looked after without being asked', p['mw_split'].get('flatten') and not p['denoise'].get('off') and not p['sharpen'].get('off'))
     every, solve, SM.solve_frame = np.ones((h, w), bool), SM.solve_frame, lambda *_: None
@@ -1392,6 +1408,62 @@ def own_stars(tmp):
           np.isfinite(psf.p).all() and np.isfinite(psf.err).all() and np.allclose(psf.p[:, :, 0], 1), psf.p[:, 0, 0])
 
 
+def seen_by_eye(tmp):
+    """What a close look at finished pictures of four real data sets turned up (2026-12-23); every cure is off in older projects."""
+    rng = np.random.default_rng(3)
+    quiet = SimpleNamespace(work=tmp, log=lambda *_: None)
+    # a small galaxy with a star-like nucleus, among stars as bright
+    H = W = 600
+    yy, xx = np.mgrid[:H, :W].astype(np.float32)
+    r = np.hypot(xx - 300, yy - 300)
+    glow = .01 + .02 * np.exp(-r / 8)
+    a = glow + .01 * np.exp(-(r / 1.7) ** 2)
+    spots = [(y, x) for y, x in rng.integers(20, H - 20, (160, 2)) if np.hypot(y - 300, x - 300) > 70]
+    for y, x in spots:
+        a += .03 * np.exp(-((yy - y) ** 2 + (xx - x) ** 2) / 1.7 ** 2)
+    a = np.repeat(a[..., None], 3, 2) + rng.normal(0, 1e-4, (H, W, 3))
+    imageio.write_fits_rgb(tmp / 'nucleus.fits', a.astype(np.float32))
+    off, on = (imageio.load_fits_rgb(stages.REGISTRY['starnet'](quiet, {'method': 'own', **q}, {'linear': str(tmp / 'nucleus.fits')})['starless']).mean(2)
+               for q in ({}, {'nuclei': True}))
+    left = sum(on[y, x] - glow[y, x] > .003 for y, x in spots)
+    check('nucleus of a small galaxy stays, stars as bright go', on[300, 300] > .95 * a[300, 300].mean() and left == 0,
+          f'{on[300, 300]:.4f} of {a[300, 300].mean():.4f} (without: {off[300, 300]:.4f}), {left} stars left')
+    # a stack whose borders were covered by fewer frames
+    a = np.full((500, 700, 3), .02) + rng.normal(0, 1e-4, (500, 700, 3))
+    a[:25] += rng.normal(0, 6e-4, (25, 700, 3))
+    a[:, -30:] += rng.normal(0, 6e-4, (500, 30, 3))
+    mark = a[100, 200].copy()
+    imageio.write_fits_rgb(tmp / 'edges.fits', a.astype(np.float32), fits.Header({'CRPIX1': 200., 'CRPIX2': 300.}))
+    f = stages.REGISTRY['load'](quiet, {'linear': str(tmp / 'edges.fits'), 'trim': True}, {})['linear']
+    b, h = imageio.load_fits_rgb(f), fits.getheader(f)
+    top, low = 500 - b.shape[0], 500 - int(h['CRPIX2'] - 300 + 500)
+    check('thin borders of a stack are cut off, its place in the sky moves along', 25 <= top < 36 and 30 <= 700 - b.shape[1] < 41 and
+          np.allclose(b[100 - top, 200], mark, atol=1e-6) and h['CRPIX1'] == 200 and low == 0, (b.shape, h['CRPIX1'], h['CRPIX2']))
+    imageio.write_fits_rgb(tmp / 'even.fits', a[40:, :-40].astype(np.float32))
+    f = stages.REGISTRY['load'](quiet, {'linear': str(tmp / 'even.fits'), 'trim': True}, {})['linear']
+    check('an even stack is not cut', f == str(tmp / 'even.fits'), f)
+    # sharpening stops at the skyline
+    a = np.full((600, 800, 3), .02) + rng.normal(0, 2e-4, (600, 800, 3))
+    yy, xx = np.mgrid[:600, :800].astype(np.float32)
+    for y, x, f in zip(rng.uniform(15, 585, 120), rng.uniform(15, 785, 120), rng.uniform(.05, .4, 120)):
+        a += (f * np.exp(-((yy - y) ** 2 + (xx - x) ** 2) / 4.5))[..., None]
+    m = np.full((600, 800), 255, np.uint8)
+    m[300:] = 0
+    cv2.imwrite(str(tmp / 'half.png'), m)
+    imageio.write_fits_rgb(tmp / 'fog.fits', a.astype(np.float32))
+    art = {'linear': str(tmp / 'fog.fits'), 'sky_mask': str(tmp / 'half.png')}
+    guess, stages._guessed_progress = stages._guessed_progress, lambda *_: contextlib.nullcontext()
+    try:
+        every, sky = (imageio.load_fits_rgb(stages.REGISTRY['sharpen'](quiet, {'method': 'own', 'nebula': 0, **q}, art)['linear'])
+                      for q in ({}, {'sky_only': True}))
+    finally:
+        stages._guessed_progress = guess
+    src = imageio.load_fits_rgb(tmp / 'fog.fits')
+    check('sharpening for stars leaves the land alone', np.allclose(sky[302:], src[302:], atol=1e-6) and np.allclose(sky[:298], every[:298], atol=1e-6)
+          and np.abs(every[302:] - src[302:]).max() > .01)
+    check('pixel size of the Nikon D4 is known when the RAW file does not say it', camera.pixel_size('Nikon D4') == camera.pixel_size('Nikon D4S') == 7.3)
+
+
 def noise_and_detail(tmp):
     """'denoise' and 'sharpen' (detail.py) through the stages: less noise, narrower stars, empty borders and header kept, and
     projects from the time of Cosmic Clarity and StarNet2."""
@@ -1538,6 +1610,7 @@ if __name__ == '__main__':
         star_trails(Path(d))
         own_stars(Path(d))
         noise_and_detail(Path(d))
+        seen_by_eye(Path(d))
         sliders(Path(d))
         camera_landscape(Path(d))
         milkyway_split(Path(d))

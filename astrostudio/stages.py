@@ -116,6 +116,26 @@ def _open_single(ctx, src, orient=None):
     raise ValueError(f'{src.name}: chỉ mở được FITS, TIFF hoặc RAW máy ảnh')
 
 
+def _trim_edges(ctx, src):
+    """A stack made elsewhere whose borders were covered by fewer frames: they are far noisier than the rest and come out as
+    coloured froth. -> the file without them, or src when all of it is equally good. The place in the sky moves along."""
+    from .stages_milkyway import stack_edges
+    a = load_fits_rgb(src)
+    t, b, l, r = stack_edges(a, .08)
+    t, b, l, r = (v if v > 8 else 0 for v in (t, b, l, r))           # a few pixels: left to the steps that know empty borders
+    if not (t or b or l or r):
+        return src
+    H, W = a.shape[:2]
+    out = _write_like(ctx, 'trim', a[t:H - b, l:W - r], src)
+    with fits.open(out, mode='update') as f:
+        h = f[0].header
+        if 'CRPIX1' in h and 'CRPIX2' in h:
+            h['CRPIX1'] -= l
+            h['CRPIX2'] -= b                                         # rows are counted from below
+    ctx.log(f'   cắt viền ít ảnh chồng: trên {t}, dưới {b}, trái {l}, phải {r} điểm ảnh')
+    return out
+
+
 @stage('load', version=2)
 def st_load(ctx, p, art):
     """Start from existing files: linear / starless FITS, batch stacks or a stretched TIFF."""
@@ -137,6 +157,8 @@ def st_load(ctx, p, art):
         if out.get(k) and fits_int32_to_float(out[k], ctx.work / f'{k}_float.fits'):
             ctx.log(f'   {Path(out[k]).name}: 32-bit integer FITS, converted to float')
             out[k] = str(ctx.work / f'{k}_float.fits')
+    if p.get('trim') and out.get('linear') and not out.get('starless'):
+        out['linear'] = _trim_edges(ctx, out['linear'])
     if p.get('stacks'):
         files = []
         for g in p['stacks']:
@@ -938,6 +960,10 @@ def st_sharpen(ctx, p, art):
     known = noise is not None and noise.shape == rgb.shape[:2]
     with _guessed_progress(ctx, 'sharpen' if known else 'sharpen_noisy', rgb.shape[0] * rgb.shape[1] / 1e6, 'làm nét', 1.0 if known else 4.0):
         out = detail.sharpen(rgb, noise, log=ctx.log) if known else detail.sharpen_noisy(rgb, log=ctx.log)
+    if p.get('sky_only') and art.get('sky_mask'):          # it is made for stars: on lit fog it dug pits, on lamps rings
+        m = cv2.imdecode(np.fromfile(art['sky_mask'], np.uint8), cv2.IMREAD_GRAYSCALE)
+        m = cv2.resize(m, rgb.shape[1::-1], interpolation=cv2.INTER_LINEAR).astype(np.float32)[..., None] / 255
+        out = rgb + (out - rgb) * m
     return {'linear': _write_like(ctx, 'sharp', out, src), 'nebula': p.get('nebula', 0.8)}
 
 
@@ -956,7 +982,7 @@ def st_starnet(ctx, p, art):
     if art.get('sky_mask'):                      # lamps and windows on the land are no stars
         m = cv2.imdecode(np.fromfile(art['sky_mask'], np.uint8), cv2.IMREAD_GRAYSCALE)
         keep |= cv2.resize(m, (W, H), interpolation=cv2.INTER_LINEAR) < 128
-    sl, _ = starless.remove_stars(rgb, log=ctx.log, keep=keep if keep.any() else None,
+    sl, _ = starless.remove_stars(rgb, log=ctx.log, keep=keep if keep.any() else None, nuclei=bool(p.get('nuclei')),
                                   progress=lambda pct: ctx.log(f'   %% {pct} tách sao'))
     if art.get('nebula'):
         rgb, sl = detail.sharpen_nebula(rgb, sl, art['nebula'], ctx.log)

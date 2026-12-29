@@ -82,7 +82,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
         {'stage': 'spcc', 'params': spcc},
         {'stage': 'denoise', 'params': dict(STARLESS)},
         {'stage': 'sharpen', 'params': dict(STARLESS)},
-        {'stage': 'starnet', 'params': dict(STARLESS)},
+        {'stage': 'starnet', 'params': {**STARLESS, 'nuclei': True}},
         {'stage': 'finish', 'params': {'preset': preset}},
         {'stage': 'export', 'params': {'name': 'final'}},
     ]
@@ -90,7 +90,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
 
 # sharpening of the stars only ('nebula': 0): the picture is to come out as it was shot, contrast is for the sliders (AGENTS.md 0.1)
 MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'denoise', 'params': dict(STARLESS)},
-           {'stage': 'sharpen', 'params': {**STARLESS, 'nebula': 0}}, {'stage': 'starnet', 'params': dict(STARLESS)},
+           {'stage': 'sharpen', 'params': {**STARLESS, 'nebula': 0, 'sky_only': True}}, {'stage': 'starnet', 'params': dict(STARLESS)},
            {'stage': 'mw_layers', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
 
 
@@ -98,11 +98,12 @@ def _mw_tail(source, flatten, lights=()):
     """source: the RAW file that tells the maker's colours, or True: the picture keeps the colours it has. ground: '' = the whole
     picture follows the stars; else the file with the land the user painted. flatten: no flats, so take off the lens's dark corners.
     lights: RAW frames whose stars set the white balance of the sky; the land gets its own. Other files
-    (TIF, JPG) keep the colours they have. own_band: see stages_milkyway.how_shown; see_through: see seethrough.py, 2 = with the join eased"""
+    (TIF, JPG) keep the colours they have. own_band: see stages_milkyway.how_shown; see_through: see seethrough.py, 2 = with the join eased;
+    sky_first: not located, so searched once more without the land"""
     from .camera import RAW_EXT
     lights = [str(f) for f in lights if str(f).lower().endswith(RAW_EXT) or Path(f).is_dir()]
     tail = copy.deepcopy(MW_TAIL)
-    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, 'own_band': True, 'see_through': 2, **({'flatten': True} if flatten else {}),
+    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, 'own_band': True, 'see_through': 2, 'sky_first': True, **({'flatten': True} if flatten else {}),
                          **({'balance': lights} if lights else {})}
     return tail
 
@@ -201,6 +202,6 @@ def template(kind, **kw):
                 {'stage': 'combine', 'params': comb}] + linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'),
                                                                    kw.get('spcc_filter'), preset)
     if kind == 'linear':
-        return [{'stage': 'load', 'params': load}] + \
+        return [{'stage': 'load', 'params': {**load, 'trim': True}}] + \
             linear_chain(kw.get('bge', 'subsky'), kw.get('sensor'), kw.get('spcc_filter'), preset)
     raise KeyError(kind)

@@ -222,7 +222,7 @@ PIXEL_UM = {
     'Nikon D600': 5.95, 'Nikon D610': 5.95, 'Nikon D750': 5.95, 'Nikon D780': 5.94, 'Nikon Z 6': 5.94, 'Nikon Z 6_2': 5.94,
     'Nikon Z 5': 5.95, 'Nikon Zf': 5.94, 'Nikon D800': 4.88, 'Nikon D800E': 4.88, 'Nikon D810': 4.88, 'Nikon D810A': 4.88,
     'Nikon D850': 4.35, 'Nikon Z 7': 4.35, 'Nikon Z 7_2': 4.35, 'Nikon Z 8': 4.35, 'Nikon Z 9': 4.35, 'Nikon D700': 8.45,
-    'Nikon D3X': 5.94, 'Nikon D5100': 4.78, 'Nikon D7000': 4.78, 'Nikon D90': 5.5, 'Nikon D5300': 3.89,
+    'Nikon D3X': 5.94, 'Nikon D4': 7.3, 'Nikon D4S': 7.3, 'Nikon D5100': 4.78, 'Nikon D7000': 4.78, 'Nikon D90': 5.5, 'Nikon D5300': 3.89,
     'Nikon D5500': 3.89, 'Nikon D5600': 3.89, 'Nikon D3300': 3.89, 'Nikon D3400': 3.89, 'Nikon D3500': 3.89,
     'Nikon D7100': 3.89, 'Nikon D7200': 3.89, 'Nikon D7500': 4.2, 'Nikon D500': 4.2, 'Nikon Z 50': 4.2,
     'Canon EOS 6D': 6.55, 'Canon EOS 6D Mark II': 5.67, 'Canon EOS 5D Mark III': 6.25, 'Canon EOS 5D Mark IV': 5.36,

@@ -2023,6 +2023,9 @@ ENGINE = {
     '   ! không định vị được ({p0} sao): app tìm dải Ngân Hà theo độ sáng':
         '   ! could not be located ({p0} stars): the app finds the Milky Way by brightness',
     'tìm đường chân trời': 'finding the horizon',
+    '   thử định vị lại, chỉ dùng phần trời': '   locating again, with the sky only',
+    '   cắt viền ít ảnh chồng: trên {t}, dưới {b}, trái {l}, phải {r} điểm ảnh':
+        '   borders with fewer frames cut off: top {t}, bottom {b}, left {l}, right {r} px',
     'dựng trời sau cây': 'building the sky behind the trees',
     '   máy đứng yên trên chân: đất trôi {drift} điểm ảnh trong khung từ tấm đầu tới tấm cuối, sao trên trời đi {way}':
         '   the camera stood on a tripod: the land moved {drift} pixels in the frame from the first photo to the last, the stars {way}',

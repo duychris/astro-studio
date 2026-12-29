@@ -2,6 +2,20 @@
 
 Cập nhật: 2026-12-26, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Năm sửa đổi chép từ `feat/soi-anh-that` (Claude, 2026-12-29, nhánh `feat/soi-anh-phan-tot`, tách từ `main` f787b3e, CHƯA gộp)
+
+Chủ dự án: "Đưa năm sửa đổi sang nhánh mới từ main; bỏ phần màu, chưa gộp". Nguồn: 157d569. `dark_grey` và `white_stars` không chép vì trái luật "cấm tự đổi màu".
+
+- Tham số mới, chỉ bật trong `presets.template`, không tăng `version`: `load.trim`, `starnet.nuclei` (deep-sky), `sharpen.sky_only` (Ngân Hà, pano), `mw_split.sky_first`. Thêm cỡ điểm ảnh D4, D4S vào `PIXEL_UM`.
+- `sky_first` viết lại cho cách chọn đất hiện nay: chỉ thử lại khi không định vị được và có vùng đất (người dùng tô hoặc app đoán ở dự án cũ).
+- VERIFIED trên Mac Intel, bằng Python của app 0.4.0: M31 và Orion chạy trên nhánh này trùng từng điểm với `main`. Cả hai lệch ảnh duyệt trên Windows tối đa 134 và 122 / 65535, `main` cũng vậy: trên Mac hãy so với `main`, đừng so với ảnh duyệt.
+- VERIFIED trên bốn stack M31 thật: `trim` cắt viền cả bốn, nhiễu ở mép từ tối đa 3,2 lần phần giữa còn tối đa 1,2 lần.
+- `nuclei` trên M31 thật chỉ giúp một phần. Stack b1 sau khử nhiễu, làm nét: nhân M110 bị xoá còn 0,0018, bật thì giữ 0,0058 (gốc 0,0058). Stack b2: vẫn bị xoá (0,0062 còn 0,0022). `a04_dn`: nhân vốn không bị xoá. Luật cố ý để chặt.
+- VERIFIED: các phần của `run_parallel.py`, trừ M31 và Orion đã so riêng ở trên: 696 PASS, trong đó có `seen_by_eye` (mới) và bốn mục `sky_first` ở `milkyway_split`. Một ca không chạy được trên Mac này: lớp Photoshop của pano, vì thiếu PIL. `i18n_check` đạt.
+- `gate/gui_dot4_import.py`: 22 đạt, 10 trượt, y hệt trên `main` (bài chưa biết `lamps_out`, `ha_local`), không do nhánh này; chưa sửa.
+- Chạy gate trên Mac bằng Python của app: chép Python ra ngoài, dùng `libraw.25.dylib` và FFmpeg của app, không để file `.dll` trong `astrostudio/libraw` của bản thử.
+- PENDING: gate đủ trên Windows trước khi gộp; `sky_first` và `sky_only` chưa thử trên ảnh Ngân Hà thật ở nhánh này; `gate/gui_land.py` chưa chạy (Python của app không có `QtTest`).
+
 ## Bản Linux và bản Mac chip Intel 0.4.0 (Claude, 2026-12-26, nhánh `feat/mac`, worktree `mac`)
 
 Chủ dự án: "Làm hoàn thiện 2 phiên bản mac intel và linux - sau đó upload lên portal kèm chú thích thông tin."
@@ -159,7 +173,7 @@ Chủ dự án giao trước khi ngủ: bỏ Siril khỏi lõi app, gộp hết 
 - **Lỗi có từ 267b71b, đã sửa**: dự án Ngân Hà từ RAW mà không tô đất dừng ở `mw_split` ('str' object is not callable). Chưa bản nào phát hành dính. Có mục kiểm trong `as_shot`.
 - **Lỗi bắt được nhờ chạy ảnh thật**: `colour_frames` trả mảng không liền khối, pano dừng ở OpenCV. Đã sửa, `engine_synthetic.py` có thêm mục kiểm.
 - PENDING: Fuji X-Trans và mosaic deep-sky nhiều ô chưa thử bằng file thật. Giấy phép riêng của các DLL đi cùng LibRaw mới ghi trong `THIRD_PARTY.md`, chưa chép từng tệp.
-- **Không gộp**: `feat/soi-anh-that` (157d569) vì một phần (nhuộm xám nền, sao trắng) trái luật "không tự đổi màu" chốt sau đó; `feat/dem-2026-12-23` đã được `feat/vong-3` thay. Việc chưa commit của người khác còn ở worktree `mau-stack`, `modest-visvesvaraya-67f4cc`, `mosaic`, `pano-tuy-chon` và ở thư mục repo chính: không đụng.
+- **Không gộp**: `feat/soi-anh-that` (157d569; phần không đụng màu đã chép sang `feat/soi-anh-phan-tot`, 2026-12-29) vì một phần (nhuộm xám nền, sao trắng) trái luật "không tự đổi màu" chốt sau đó; `feat/dem-2026-12-23` đã được `feat/vong-3` thay. Việc chưa commit của người khác còn ở worktree `mau-stack`, `modest-visvesvaraya-67f4cc`, `mosaic`, `pano-tuy-chon` và ở thư mục repo chính: không đụng.
 - **Phát hành** (phiên bàn giao làm): theo `setup/README.md`, mục "Gửi bản mới". Dung lượng, số bản, SHA-256 trên trang do `release.py prepare` ghi. Video promo vẫn CHƯA đăng, chờ chủ dự án bảo.
 
 ## (Đã qua, xem mục trên) Bản 0.3.9 tạm dừng; video promo dựng lại phần tiếng (Claude, 2026-12-25, nhánh `feat/ai-cham-dat`, worktree `stack-tif`)

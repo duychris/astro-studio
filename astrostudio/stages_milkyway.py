@@ -268,8 +268,9 @@ def st_mw_split(ctx, p, art):
     h, w = a.shape[:2]
     half = cv2.resize(a.mean(2), (w // 2, h // 2), interpolation=cv2.INTER_AREA).astype(np.float32) * 65535
     meta, fr = art.get('meta', {}), art.get('frame')
-    sol, xy = solve_wide(half, {**meta, 'full_width': full_width, **{k: p[k] for k in ('focal', 'pixelsize') if p.get(k)}},
-                         ctx.log, pct, [v / 2 for v in (fr[0], fr[1], fr[2] + l, fr[3] + t)] if fr else None)
+    known = {**meta, 'full_width': full_width, **{k: p[k] for k in ('focal', 'pixelsize') if p.get(k)}}
+    frame = [v / 2 for v in (fr[0], fr[1], fr[2] + l, fr[3] + t)] if fr else None
+    sol, xy = solve_wide(half, known, ctx.log, pct, frame)
     if sol is None:
         ctx.log(f'   ! không định vị được ({len(xy)} sao): app tìm dải Ngân Hà theo độ sáng')
     own = 'ground' in p                          # the user paints the land ('' = no land); without the key: an older project, the app looks for it
@@ -295,6 +296,11 @@ def st_mw_split(ctx, p, art):
         row, clear = land_line(half / 65535, land, h, w, cloud=bool(p.get('cloud')))
     if not own:
         m = milkyway.line_mask(row, clear, w, h)
+    if sol is None and p.get('sky_first'):       # the lamps of a town outshine every star: once more with the land hidden
+        sky = cv2.resize(m, (w // 2, h // 2), interpolation=cv2.INTER_AREA) > .98
+        if sky.any() and not sky.all():
+            ctx.log('   thử định vị lại, chỉ dùng phần trời')
+            sol, _ = solve_wide(np.where(sky, half, np.median(half[sky])).astype(np.float32), known, ctx.log, pct, frame)
     built = None
     if own and p['ground'] and p.get('see_through') and art.get('frames_note'):
         built = behind_trees(ctx, art, a, land, m, sol, [fr[0], fr[1], fr[2] + l, fr[3] + t] if fr else [full_width, full_height, l, t], pct, int(p['see_through']) > 1)

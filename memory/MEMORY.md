@@ -34,6 +34,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Vệt sao](vet-sao.md) — ghép vệt thật từ nhiều tấm, không dựng giả; kiểu vệt tính từ lớp `when`; sao chổi đầu chỉ nhỉnh hơn vệt, bỏ Xoáy; thử lại bằng bộ X9 có cây
 - [CẤM tự đổi màu, dìm tối, đẩy sáng](ket-qua-trung-tinh.md) — màu của cảm biến/hồ sơ hãng, đất sáng đúng bản stack, chỉ áp cho phần xử lý trước, Hoàn thiện và nút Tự động được cân WB; đọc trước khi đụng màu hay độ sáng
 - [Vòng tròn quanh sao](vong-tron-quanh-sao.md) — tách sao để sót sao; soi ảnh cuối ở 100 %
+- [Chấm ảnh bằng Gemini](cham-anh-bang-gemini.md) — thấy đúng triệu chứng, hay sai nguyên nhân; đo lại từng bước
 - [Timelapse](timelapse.md) — 3 bước prep/finish/export, FFmpeg tuỳ chọn, proxy 16-bit, deflicker giữ dốc sáng, Holy Grail + PCHIP, sao chổi trên nền trời, bám lõi Ngân Hà, nối nhiều đêm, ô bỏ khung sương trùm; file dở không để ở output
 - [Ngừng dài là set khác](ngung-dai-la-set-khac.md) — không ghép qua chỗ ngừng dài; kiểm từng tấm dark
 - [AI là phần tải thêm](ai-tai-them.md) — người dùng tự tải model; tích "Giữ tiền cảnh" là AI tìm trời, phần còn lại thành đất, sửa bằng cọ

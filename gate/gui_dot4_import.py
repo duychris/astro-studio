@@ -150,6 +150,14 @@ def _differs(old, new):
                                       if p['params'].get(k) != q['params'].get(k)}) for p, q in zip(old or [], new or []) if p != q]
 
 
+# engine cures that new projects switch on since 2026-12-29; the page has no say in them
+SINCE = {'starnet': {'nuclei'}, 'load': {'trim'}, 'sharpen': {'sky_only'}}
+
+
+def _before(pipeline):
+    return pipeline and [{**s, 'params': {k: v for k, v in s['params'].items() if k not in SINCE.get(s['stage'], ())}} for s in pipeline]
+
+
 for name, _r, _m, _o, _n, goal in CASES:
     x, y = a[name], b[name]
     if any(s['stage'] == 'mw_split' for s in x['pipeline'] or []):
@@ -170,6 +178,7 @@ for name, _r, _m, _o, _n, goal in CASES:
         assert x['pipeline'][1] == {'stage': 'pano_view', 'params': {'even': True, 'whole': True}}
         x['pipeline'][1]['params'] = {'as_shot': True}
         x['pipeline'][2:2] = [s for s in presets.MW_TAIL if s['stage'] in ('denoise', 'sharpen')]
+    x['pipeline'], y['pipeline'] = _before(x['pipeline']), _before(y['pipeline'])
     ok = x['pipeline'] is not None and x['pipeline'] == y['pipeline'] and y['goal'] == goal and not y['cut']
     kind = name.split()[0]                                      # a Seestar can make a mosaic, a Dwarf set neither
     ok = ok and [y['odd'][i] for i in (1, 2, 5)] == [str(kind not in ('seestar', 'dwarf'))] * 2 + [str(kind != 'dwarf')]

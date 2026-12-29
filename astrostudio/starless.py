@@ -694,7 +694,21 @@ def calm(left, st, shape, ban):
 CALM = 1.0
 
 
-def small_stars(cur, gone0, hole, ban, fine, med, sc, k):
+def cusp(l, y, x, fw, sky):
+    """How far the light just outside a star's edge stands above that further out, on the darkest side: next to nothing for
+    a star, on plain sky or on a slope; a good part of its brightness for the nucleus of a galaxy, which has a glow all round.
+    0 where that light goes on far out: a star in a bright nebula. sky: brightness of the empty sky"""
+    R = int(10 * fw) + 1
+    g = np.mgrid[-R:R + 1, -R:R + 1]
+    v = l[np.clip(y + g[0], 0, l.shape[0] - 1), np.clip(x + g[1], 0, l.shape[1] - 1)]
+    r = np.hypot(*g) / fw
+    edge, far = v[(r > 1.7) & (r < 2.2)], v[(r > 8.5) & (r < 9.5)]
+    if np.median(far) - sky > .45 * (np.median(edge) - sky):
+        return 0.
+    return float(np.percentile(edge, 15) - np.median(v[(r > 3.6) & (r < 4.4)]))
+
+
+def small_stars(cur, gone0, hole, ban, fine, med, sc, k, nuclei=False):
     """One block of the picture: find and take off all stars that big_stars left; -> (picture, places to fill, count).
     The star shape is learned here, from this block alone: the corners of a lens draw stars unlike those of the middle.
     gone0: light big_stars took off."""
@@ -731,6 +745,14 @@ def small_stars(cur, gone0, hole, ban, fine, med, sc, k):
                 good[i] = True                 # several sharp points together: a star cluster, not a galaxy
                 continue
             cv2.circle(ban, (int(new.x[i]), int(new.y[i])), int(4 * new.fw[i]), 1, -1)
+        if nuclei and n == 0:                  # the star-like nucleus of a small galaxy: filling it would leave a flat disc
+            # also those in doubt now: they would pass for stars in the next round. The brightest are stars with a halo,
+            # and where big_stars took one off there is only what it left
+            f = lum / fine[new.y, new.x]
+            taken = cv2.dilate(((gone0.mean(2) > fine) | hole).astype(np.uint8), np.ones((9, 9), np.uint8))
+            for i in np.nonzero((f > 40) & (f < 400) & (size > 2.5 * one) & (odd < 1) & (taken[new.y, new.x] == 0))[0]:
+                if cusp(l, new.y[i], new.x[i], new.fw[i], float(np.mean(med))) > .12 * lum[i]:
+                    cv2.circle(ban, (int(new.x[i]), int(new.y[i])), int(4 * new.fw[i]), 1, -1)
         good &= ban[new.y, new.x] == 0
         good &= (lum > 1.5 * fine[new.y, new.x]) & (np.hypot(new.dy, new.dx) < 1.2)
         new.snr = lum / fine[new.y, new.x]
@@ -762,8 +784,9 @@ def small_stars(cur, gone0, hole, ban, fine, med, sc, k):
 BLOCK, EDGE = 900, 60
 
 
-def remove_stars(rgb, k=4.0, log=print, keep=None, progress=lambda pct: None):
-    """-> (starless, filled places). keep: bool mask of places never touched (the land)."""
+def remove_stars(rgb, k=4.0, log=print, keep=None, progress=lambda pct: None, nuclei=False):
+    """-> (starless, filled places). keep: bool mask of places never touched (the land). nuclei: leave the star-like nucleus
+    of a small galaxy where it is (projects made before 2026-12-23 do without)."""
     t0 = time.time()
     rgb = np.asarray(rgb, np.float32)
     H, W = rgb.shape[:2]
@@ -801,7 +824,7 @@ def remove_stars(rgb, k=4.0, log=print, keep=None, progress=lambda pct: None):
 
     def run(j):
         s = slice(j[0], j[1]), slice(j[2], j[3])
-        return small_stars(cur[s], rgb[s] - cur[s], hole[s], ban[s], fine[s], med, sc, k)
+        return small_stars(cur[s], rgb[s] - cur[s], hole[s], ban[s], fine[s], med, sc, k, nuclei)
     left, weight, more, count = np.zeros_like(cur), np.zeros((H, W), np.float32), np.zeros((H, W), np.float32), 0
     finished = 0
     with ThreadPoolExecutor(WORKERS) as pool:
