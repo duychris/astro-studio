@@ -140,11 +140,10 @@ class ColourPageMixin:
         i = self.proj.index_of('bge')
         p = self.proj.data['pipeline'][i].setdefault('params', {})
         old = p.get('method', 'subsky')
-        p['method'] = self.c_method.currentData() or 'subsky'
-        if 'dust' in (old, p['method']):
-            if old != p['method']:
-                presets.set_ground(self.proj.data['pipeline'], p['method'])
-            p = self.proj.data['pipeline'][i]['params']
+        new = self.c_method.currentData() or 'subsky'
+        if 'dust' in (old, new) and old != new:
+            presets.set_ground(self.proj.data['pipeline'], new)      # while the project still says how it was
+        p['method'] = new
         if p['method'] == 'subsky':
             p['degree'] = self.c_degree.value()
         elif p['method'] == 'astro':

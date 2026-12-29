@@ -50,7 +50,7 @@ def rules():
     fin = {k: next(s['params'] for s in t('camera', lights=['a'], **kw) if s['stage'] == 'finish')
            for k, kw in (('new', {}), ('nebula', {'preset': 'nebula'}))}
     check('new projects take the dark-sky look; the bright one keeps its flat-sky values',
-          fin == {'new': {'preset': 'clean'}, 'nebula': {'preset': 'nebula', **presets.FLAT_SKY_FINISH}}, fin)
+          fin == {'new': {'preset': 'clean', 'plates': True}, 'nebula': {'preset': 'nebula', 'plates': True, **presets.FLAT_SKY_FINISH}}, fin)
     fi = {'type': 'fits', 'iso': 1600, 'flat_used': False}
     check('an opened camera stack gets flatten_bg; smart telescopes, flats and TIFF do not',
           [scan.needs_flatten({**fi, **x}) for x in ({}, {'iso': 0}, {'flat_used': True}, {'type': 'tiff'})] ==
