@@ -77,8 +77,8 @@ def main(argv=None):
     n.add_argument('--filter')
     n.add_argument('--flatten', action=argparse.BooleanOptionalAction, default=None,
                    help='curved sky removal after star removal (default: on for --camera without --flats)')
-    n.add_argument('--bge', default='subsky', choices=['subsky', 'astro'],
-                   help="gradient removal: subsky (polynomial), astro (Astro Studio's own: finds the object, "
+    n.add_argument('--bge', default='subsky', choices=['subsky', 'astro', 'dust'],
+                   help="gradient removal: dust (slope and lens alone, after star removal: keeps wide faint dust), subsky (polynomial), astro (Astro Studio's own: finds the object, "
                         "removes curved gradients and vignetting)")
     n.add_argument('--preset', default=presets.DEFAULT, choices=sorted(presets.FINISH) + ['milkyway'],
                    help='with --camera: milkyway = the Milky Way above a landscape (one picture, not a pano)')

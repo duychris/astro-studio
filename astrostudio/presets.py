@@ -39,8 +39,11 @@ FLAT_SKY_FINISH = {'black_sigma': 8, 'faint_smooth': 0.8, 'bg_smooth': 0.5, 'sky
 
 
 def set_flatten(pipeline, on):
-    """Add or remove the 'flatten_bg' step (curved sky removal for data without flats), in place."""
+    """Add or remove the 'flatten_bg' step (curved sky removal for data without flats), in place. Nothing to do for the 'dust' way: it
+    takes the dark corners along, and a surface that bends would eat what it kept."""
     names = [s['stage'] for s in pipeline]
+    if keeps_dust(pipeline):
+        return pipeline
     if on == ('flatten_bg' in names) or 'finish' not in names or 'starnet' not in names:
         return pipeline
     fin = pipeline[names.index('finish')].setdefault('params', {})
@@ -54,6 +57,28 @@ def set_flatten(pipeline, on):
             if fin.get(k) == v:
                 fin.pop(k)
     return pipeline
+
+
+def keeps_dust(pipeline):
+    return any(s['stage'] == 'bge' and s.get('params', {}).get('method') == 'dust' for s in pipeline)
+
+
+def set_ground(pipeline, method, flat=False, **params):
+    """How the background is taken off, in place. method: 'subsky', 'astro' (params: theirs), or 'dust': slope and lens alone, measured
+    once the stars are out (background.low). flat: the curved 'flatten_bg' after the first two"""
+    at = {s['stage']: s.setdefault('params', {}) for s in pipeline}
+    dust, was = method == 'dust', keeps_dust(pipeline)
+    at['bge'].clear()
+    at['bge'].update(method=method, **params)
+    if dust and 'starnet' in at and 'finish' in at:
+        pipeline[:] = [s for s in pipeline if s['stage'] != 'flatten_bg']
+        pipeline.insert([s['stage'] for s in pipeline].index('starnet') + 1, {'stage': 'flatten_bg', 'params': {'method': 'dust'}})
+        at['finish']['flatten'] = False          # its own levelling of the sky would take faint dust along as well
+        return pipeline
+    if was:
+        pipeline[:] = [s for s in pipeline if s['stage'] != 'flatten_bg']
+        at.get('finish', {}).pop('flatten', None)
+    return set_flatten(pipeline, flat)
 
 
 def modernise(pipeline, stages=OWN_STEPS):
@@ -76,7 +101,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
         spcc['sensor'] = sensor
     if spcc_filter:
         spcc['filter'] = spcc_filter
-    return [
+    pl = [
         {'stage': 'bge', 'params': {'method': bge}},
         {'stage': 'solve', 'params': {}},
         {'stage': 'spcc', 'params': spcc},
@@ -86,6 +111,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
         {'stage': 'finish', 'params': {'preset': preset, 'plates': True}},      # plates: skyplates.py helps the Ha sliders
         {'stage': 'export', 'params': {'name': 'final'}},
     ]
+    return set_ground(pl, bge) if bge == 'dust' else pl
 
 
 # sharpening of the stars only ('nebula': 0): the picture is to come out as it was shot, contrast is for the sliders (AGENTS.md 0.1)

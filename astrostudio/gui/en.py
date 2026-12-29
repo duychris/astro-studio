@@ -551,6 +551,10 @@ WINDOW = {
     'Ảnh giữa là phần nền sáng (ô nhiễm ánh sáng, gradient) đã được gỡ. Nếu thấy hình tinh vân hay thiên hà trong đó thì là đã gỡ quá tay: tăng độ mượt, giảm bậc hoặc đổi cách gỡ.':
         'The center image is the sky glow (light pollution, gradient) that was removed. If you can see the shape of the nebula or galaxy in it, too much was removed: raise the smoothness, lower the degree or change the method.',
     'Cách gỡ nền:': 'Method:',
+    'Giữ bụi':
+        'Keep dust',
+    'Chỉ gỡ độ dốc của nền trời và độ tối góc của ống kính, đo sau khi đã tách sao. Bụi mờ và tinh vân rộng được giữ lại. Nền loang phức tạp thì dùng cách khác.':
+        'Takes off only the slope of the sky and the dark corners of the lens, measured once the stars are out. Faint dust and wide nebulae stay. For a blotchy sky, use another way.',
     'Tự động (Astro Studio)': 'Automatic (Astro Studio)',
     'Bậc đa thức:': 'Polynomial degree:',
     'Độ mượt:': 'Smoothness:',
@@ -2248,6 +2252,12 @@ ENGINE = {
         '   lamps lighting the scene removed: {p0}/{p1} frames',
     '   bỏ khung sương trùm: {p0}/{n} khung':
         '   fogged-in frames left out: {p0}/{n}',
+    '   giữ bụi: nền sáng được gỡ sau khi tách sao':
+        '   keep dust: the background is taken off once the stars are out',
+    '   ! ảnh có quá ít nền để đo: giữ nguyên nền':
+        '   ! too little sky in this picture to measure: the background stays',
+    '   giữ bụi: nền chênh {p0:.0f} %, giữa ảnh là vật thể {p1:.0f} %':
+        '   keep dust: the sky varied by {p0:.0f} %, the middle counts as an object by {p1:.0f} %',
     '   bỏ khung bằng tay: {by_hand}/{n} khung':
         '   frames taken out by hand: {by_hand}/{n}',
     '   bám lõi Ngân Hà: định vị {p0} khung theo sao, lõi nằm trong ảnh ở {p1}/{n} khung':

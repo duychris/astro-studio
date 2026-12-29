@@ -1240,6 +1240,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         p = preset_params(name)
         if name != 'clean' and self.proj and any(s['stage'] == 'flatten_bg' for s in self.proj.data['pipeline']):
             p.update(presets.FLAT_SKY_FINISH)            # as set_flatten() does for a new project
+        if self.proj and presets.keeps_dust(self.proj.data['pipeline']):
+            p['flatten'] = False                         # as set_ground()
         return ui_from_params(p)
 
     def _set_defaults(self, name):

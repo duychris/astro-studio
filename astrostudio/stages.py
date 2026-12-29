@@ -640,9 +640,14 @@ def _bge(ctx, p, src, method):
 @stage('bge', version=1)
 def st_bge(ctx, p, art):
     """Gradient removal: subsky (plane or low polynomial; safe for big objects) or astro (finds the object, removes curved gradients and
-    vignetting). Older projects that ask for GraXpert get astro."""
+    vignetting). Older projects that ask for GraXpert get astro. dust: nothing here, 'flatten_bg' does it once the stars are out."""
     src = _need(art, 'linear', 'bge')
     method = p.get('method', 'subsky')
+    if method == 'dust':
+        ctx.log('   giữ bụi: nền sáng được gỡ sau khi tách sao')
+        out = ctx.work / 'bge.fits'
+        _link_or_copy(src, out)
+        return {'linear': str(out)}
     if method == 'graxpert':
         ctx.log('   dự án cũ dùng GraXpert: nay gỡ nền bằng cách của Astro Studio')
         method, p = 'astro', {k: v for k, v in p.items() if k not in ('smoothing', 'degree')}
@@ -1078,11 +1083,20 @@ def _dust_shadow(a, cx, cy, r, log=print):
 
 @stage('flatten_bg', version=2)
 def st_flatten_bg(ctx, p, art):
-    """Subtract the remaining sky surface (vignetting without flats, light pollution) from the image and its starless layer."""
+    """Subtract the remaining sky surface (vignetting without flats, light pollution) from the image and its starless layer.
+    method 'dust': background.low(), all of the background removal in one; else the curved surface of fit_background()"""
     f_full, f_sl = _need(art, 'linear', 'flatten_bg'), _need(art, 'starless', 'flatten_bg')
     sl = load_fits_rgb(f_sl)
-    model, keep = fit_background(sl, int(p.get('degree', 5)), protect=float(p.get('protect', 2.5)))
-    ped = float(np.median(model))
+    if p.get('method') == 'dust':
+        from . import background
+        found = background.low(sl, log=ctx.log)
+        if found is None:
+            ctx.log('   ! ảnh có quá ít nền để đo: giữ nguyên nền')
+            found = np.zeros_like(sl), np.zeros((1, 1), bool), np.zeros(3, np.float32)
+        model, keep, ped = found                 # each colour keeps its own level
+    else:
+        model, keep = fit_background(sl, int(p.get('degree', 5)), protect=float(p.get('protect', 2.5)))
+        ped = float(np.median(model))
     for cx, cy, r in p.get('dust', []):          # sensor dust shadows: [x, y, radius] in image pixels
         model += _dust_shadow(sl - model, cx, cy, r, ctx.log)
     ctx.log(f'   sky surface range {np.ptp(model.mean(2)):.2e}, {keep.mean() * 100:.0f} % of tiles used as sky')

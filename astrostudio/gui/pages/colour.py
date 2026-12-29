@@ -16,6 +16,7 @@ class ColourPageMixin:
         g.setVerticalSpacing(8)
         g.addWidget(label(tr('Cách gỡ nền:')), 0, 0)
         self.c_method = QComboBox()
+        self.c_method.addItem(tr('Giữ bụi'), 'dust')
         self.c_method.addItem(tr('Đa thức'), 'subsky')
         self.c_method.addItem(tr('Tự động (Astro Studio)'), 'astro')
         g.addWidget(self.c_method, 0, 1)
@@ -37,11 +38,12 @@ class ColourPageMixin:
         self.c_method_help = label('', 'secondary', wrap=True)
         v.addWidget(self.c_method_help)
         self.c_method.currentIndexChanged.connect(self._bge_method_changed)
-        self._bge_method_changed()
         self.c_flat = QCheckBox(tr('San nền (ảnh chụp không có flat)'))
         self.c_flat.setToolTip(tr('App tự bật khi ảnh máy ảnh không có flat'))
         v.addWidget(self.c_flat)
-        v.addWidget(label(tr('Khử tối góc còn sót. Nên tắt nếu tinh vân phủ gần kín khung, vì phần mờ có thể bị trừ theo.'), 'secondary', wrap=True))
+        self.c_flat_help = label(tr('Khử tối góc còn sót. Nên tắt nếu tinh vân phủ gần kín khung, vì phần mờ có thể bị trừ theo.'), 'secondary', wrap=True)
+        v.addWidget(self.c_flat_help)
+        self._bge_method_changed()
         b = QPushButton(tr('Gỡ nền lại và chạy tiếp'))
         b.clicked.connect(self._apply_bge)
         v.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
@@ -79,12 +81,13 @@ class ColourPageMixin:
             self.c_info.setText('')
             return self._show(None, kept if given('pano_view').get('as_shot') else
                               tr('Dự án pano cân màu theo sao lúc ghép; quầng sáng chỉnh ở trang Hoàn thiện.'))
-        self.c_flat.setChecked('flatten_bg' in names)
+        dust = presets.keeps_dust(self.proj.data['pipeline'])
+        self.c_flat.setChecked('flatten_bg' in names and not dust)
         self.c_flat.setEnabled('starnet' in names and 'finish' in names)
         self.c_true.setEnabled('spcc' in names)
         self.b_true.setEnabled('spcc' in names)
         self.c_true.setChecked('spcc' in names and bool(self.proj.data['pipeline'][names.index('spcc')].get('params', {}).get('colour')))
-        d = self._stage_dir('bge')
+        d = self._stage_dir('flatten_bg' if dust else 'bge')
         img = load_qimage(d / 'removed_model.png') if d else None
         self._show(img, tr('Phần nền đã gỡ: màu càng vàng là nền càng sáng (đã phóng đại)') if img else tr('Chưa chạy bước gỡ nền'),
                    hist=False)                  # false colours: their histogram says nothing about the picture
@@ -120,7 +123,11 @@ class ColourPageMixin:
             w.setVisible(m == 'subsky')
         for w in (self.c_smooth_lbl, self.c_smooth):
             w.setVisible(m == 'astro')
+        for w in (self.c_flat, self.c_flat_help):
+            w.setVisible(m != 'dust')
         self.c_method_help.setText({
+            'dust': tr('Chỉ gỡ độ dốc của nền trời và độ tối góc của ống kính, đo sau khi đã tách sao. Bụi mờ và tinh vân rộng '
+                    'được giữ lại. Nền loang phức tạp thì dùng cách khác.'),
             'astro': tr('Tự tìm vùng tinh vân, thiên hà rồi gỡ ánh sáng đô thị và tối góc quanh nó, kể cả nền cong. '
                      'Chạy vài giây, không cần công cụ ngoài. Tinh vân phủ gần kín khung: tăng độ mượt.'),
             'subsky': tr('Một mặt phẳng hoặc đa thức bậc thấp: an toàn khi vật thể phủ gần kín khung, '
@@ -134,6 +141,10 @@ class ColourPageMixin:
         p = self.proj.data['pipeline'][i].setdefault('params', {})
         old = p.get('method', 'subsky')
         p['method'] = self.c_method.currentData() or 'subsky'
+        if 'dust' in (old, p['method']):
+            if old != p['method']:
+                presets.set_ground(self.proj.data['pipeline'], p['method'])
+            p = self.proj.data['pipeline'][i]['params']
         if p['method'] == 'subsky':
             p['degree'] = self.c_degree.value()
         elif p['method'] == 'astro':

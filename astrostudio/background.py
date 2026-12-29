@@ -8,6 +8,8 @@ Runs on the linear image, stars included, before plate solving:
    Gaussian-weighted correction for shapes a polynomial cannot follow (corners, light domes);
 4. the surface is subtracted and each channel's mean sky level is added back, so the picture stays as bright as it was.
 Holes left by a big object are filled from the sky around them. A few seconds on a 24 MP image."""
+import warnings
+
 import numpy as np
 import cv2
 
@@ -216,6 +218,105 @@ def plane(img, degree=1, samples=20, tolerance=1., log=print):
         out[c] = np.vander(y, degree + 1, increasing=True) @ M @ np.vander(x, degree + 1, increasing=True).T
     log(f'   subsky: {100 * keep.mean():.0f} % of {gh}x{gw} boxes used as sky, surface range {np.ptp(out.mean(0)):.2e}')
     return out, keep
+
+
+def _step(x, lo, hi):
+    t = np.clip((x - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def low(sl, grid=64, log=print):
+    """The sky as optics and air make it, for the 'dust' way: a slope, and a lens that darkens round the middle by a curve of the
+    distance that is held smooth, so nothing bends after a cloud of dust. fit() and stages.fit_background() take two thirds of wide
+    faint dust along, because dust that covers half the picture looks like sky to them.
+    Light only ever adds to the sky, so the surface runs along the dark side of the tiles, a tenth of them below it. What a lens
+    throws on the middle is smooth and faint; where the middle is uneven or bright a nebula or a galaxy stands there, and the curve
+    is told by the ring around it, unless that one runs higher still.
+    sl (H, W, 3): linear, without its stars -> (surface (H, W, 3), tiles that hold a picture, middle of the surface per channel), or
+    None: too little picture. The same rule as sky_low in the mobile app (Core/clean.cpp)."""
+    H, W = sl.shape[:2]
+    t = max(8, max(H, W) // grid)
+    e = 2 if t >= 24 else 1
+    t -= t % e
+    gh, gw = H // t, W // t
+    oy, ox, n = (H - gh * t) // 2, (W - gw * t) // 2, t // e
+    a = sl[oy:oy + gh * t:e, ox:ox + gw * t:e].astype(np.float32).reshape(gh, n, gw, n, 3).transpose(0, 2, 4, 1, 3).reshape(gh, gw, 3, -1)
+    empty = a[:, :, 1] <= 0
+    has = (empty.mean(-1) < .1).ravel()
+    if has.sum() < 40:
+        return None
+    if empty.any():
+        a = np.where(empty[:, :, None], np.nan, a)
+    with np.errstate(all='ignore'), warnings.catch_warnings():
+        warnings.simplefilter('ignore')                              # tiles with nothing in them: not in 'has'
+        mid = np.nanmedian(a, -1, keepdims=True)
+        mad = 1.4826 * np.nanmedian(np.abs(a - mid), -1, keepdims=True) + 1e-12
+        tile = np.nanmedian(np.where(np.abs(a - mid) < 3 * mad, a, np.nan), -1).reshape(-1, 3).astype(np.float64)
+    tile = np.nan_to_num(tile)
+    unit = max(float(np.median(tile[has])), 1e-9)                    # the numbers below are for a sky of about 1
+    tile /= unit
+    lum = tile.mean(1)
+    R, KNOTS, TAU, STIFF = np.hypot(W, H) / 2, 11, .1, 1e-4
+
+    def base(x, y):
+        """a slope, a lens a little off the middle, and cubic pieces of the distance squared"""
+        u, v = (x - W / 2) / R, (y - H / 2) / R
+        r = np.minimum(u * u + v * v, 1)
+        i = np.minimum((r * (KNOTS - 3)).astype(int), KNOTS - 4)
+        f = r * (KNOTS - 3) - i
+        g = 1 - f
+        B = np.zeros((*r.shape, 4 + KNOTS))
+        B[..., :4] = np.stack([u, v, u * r, v * r], -1)
+        for k, q in enumerate((g ** 3 / 6, (3 * f ** 3 - 6 * f * f + 4) / 6, (3 * g ** 3 - 6 * g * g + 4) / 6, f ** 3 / 6)):
+            np.put_along_axis(B, (4 + i + k)[..., None], q[..., None], -1)
+        return B
+    xs, ys = np.meshgrid(ox + (np.arange(gw) + .5) * t, oy + (np.arange(gh) + .5) * t)
+    B = base(xs.ravel(), ys.ravel())
+    away = np.hypot(xs.ravel() - W / 2, ys.ravel() - H / 2) / R
+    bend = np.zeros((KNOTS - 3, 4 + KNOTS))
+    for k in range(KNOTS - 3):
+        bend[k, 4 + k:8 + k] = -1, 3, -3, 1
+    hold = 1e-7 * np.eye(4 + KNOTS) + STIFF * bend.T @ bend
+
+    def fitted(w, z):
+        w = np.where(has, w, 0)
+        return np.linalg.solve((B * w[:, None]).T @ B / w.sum() + hold, B.T @ (z * w) / w.sum())
+
+    eps = None
+
+    def along(hole):
+        """the dark side of the tiles; hole: 0..1 how little the middle has to say -> (what stands above it, weights)"""
+        nonlocal eps
+        own = 1 - hole * (1 - _step(away, .35, .45))
+        w = own
+        for _ in range(60):
+            r = lum - B @ fitted(w, lum)
+            if eps is None:
+                eps = .02 * float(np.median(np.abs(r[has]))) + 1e-9
+            w = own * np.where(r > 0, TAU, 1 - TAU) / np.maximum(np.abs(r), eps)
+        return r, w
+    ring, _ = along(1.)
+    r, w = along(0.)
+    there, inner = 0., has & (away < .22)
+    sky = float(np.percentile(lum[has], 20))
+    if inner.sum() > 20 and sky > 0:
+        uneven = float(np.percentile(r[inner], 50) - np.percentile(r[inner], 10)) / sky
+        high = float(np.median((ring - r)[inner])) / sky
+        there = float(max(_step(uneven, .012, .03), _step(high, .045, .065)) * _step(high, 0, .01))
+        if there > 0:
+            r, w = along(there)
+    X, Y = min(W, 192), min(H, max(2, round(min(W, 192) * H / W)))
+    gx, gy = np.meshgrid((np.arange(X) + .5) * W / X, (np.arange(Y) + .5) * H / Y)
+    # a lens darkens all colours alike, only the slope of the sky has a tint. Fitted on its own, each colour would bend its own way into
+    # the hole in the middle: M31 came out green that way
+    shape = fitted(w, lum)
+    under, w = np.maximum(B @ shape, .05), np.sqrt(np.where(has, w, 0))
+    A = np.stack([np.ones(len(B)), B[:, 0], B[:, 1]], -1)
+    tint = np.linalg.lstsq(A * w[:, None], tile / under[:, None] * w[:, None], rcond=None)[0]
+    G = base(gx, gy)
+    m = ((G @ shape)[..., None] * (np.stack([np.ones_like(gx), G[..., 0], G[..., 1]], -1) @ tint) * unit).astype(np.float32)
+    log(f'   giữ bụi: nền chênh {100 * float(np.ptp(m.mean(2))) / max(float(np.median(m)), 1e-9):.0f} %, giữa ảnh là vật thể {100 * there:.0f} %')
+    return cv2.resize(m, (W, H), interpolation=cv2.INTER_CUBIC), has.reshape(gh, gw), np.median(m, (0, 1))
 
 
 def remove(img, surface):
