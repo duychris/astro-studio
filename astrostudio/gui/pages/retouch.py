@@ -271,6 +271,8 @@ class RetouchMixin:
                     kfs = timelapse.edit_keyframe({**self.ui_vals, 'keyframes': kfs}, self._tl_frame(), k, new_vals[k],
                                                   self.tl_slider.maximum() + 1)
                 new_vals['keyframes'] = kfs
+            if self.ui_vals.get('cut'):
+                new_vals['cut'] = self.ui_vals['cut']            # which photos the film shows is no matter of looks
             self._set_land_ui({**new_vals, **{k: values.get(k) for k in curves.KEYS}})
         else:
             base = self._default_ui(self._preset)

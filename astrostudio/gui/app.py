@@ -397,7 +397,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
             self._tl_stop_play()
             return
         prev = self.preview.prev if self.preview and self.preview.stage == 'timelapse_finish' else None
-        gone = prev.fogged() if prev is not None and self.ui_vals.get('drop_fog') else ()
+        gone = prev.gone(self.ui_vals) if prev is not None else ()
         nxt = (self.tl_slider.value() + 1) % (mx + 1)
         while nxt in gone:                              # as the video will show it
             nxt = (nxt + 1) % (mx + 1)
@@ -468,7 +468,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
             exp = fm.get('exp') or 0
             e_str = f'{exp:g}s' if exp >= 1 else (f'1/{round(1 / exp)}s' if exp > 0 else '')
             i_str = f"ISO {fm['iso']}" if fm.get('iso') else ''
-            out = tr('sương, không vào video') if self.ui_vals.get('drop_fog') and cur in prev.fogged() else ''
+            out = '' if cur not in prev.gone(self.ui_vals) else tr('bỏ bằng tay, không vào video') if cur in timelapse.clean_cut(self.ui_vals.get('cut')) else tr('sương, không vào video')
             parts = [tr('Khung {i}/{n}').format(i=cur + 1, n=n), out or t_str, *(() if out else (e_str, i_str))]
             self.tl_info.setText(' · '.join(x for x in parts if x))
             df = prev.curves(self.ui_vals)
@@ -478,6 +478,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
                 q.df_plot.set_data(df['raw_curve'], df['final_curve'], df['steps'], kf_frames, cur)
             if q and q.fog_note is not None:
                 self._tl_fog_note(prev)
+                self._tl_cut_note(n, cur)
             if q and q.hg_note is not None:
                 q.hg_note.setVisible(q.group.checkedId() == 1 and self._tl_has_hg)
         else:

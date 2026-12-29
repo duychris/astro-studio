@@ -10,7 +10,7 @@ parts|={m:f'__import__("{m}").run(G.check)' for m in ('engine_synthetic','robust
 parts|={'trees_'+k:f'__import__("seethrough_synthetic").run(G.check,{k!r})' for k in ('tripod','tracker')}
 parts['skymask']=T+"__import__('skymask_synthetic').run(G.check,d)"
 parts['areas']=T+"__import__('areas_synthetic').run(G.check,d);__import__('skyband_synthetic').run(G.check,d)"
-parts|={'nights_'+k:f'__import__("timelapse_nights").run(G.check,{k!r})' for k in ('core','join','fog')}
+parts|={'nights_'+k:f'__import__("timelapse_nights").run(G.check,{k!r})' for k in ('core','join','fog','cut')}
 parts|={'m31':T+"G.chain(Path(d),'m31_fast','M31_16bit.tif',0)",'orion':T+"G.chain(Path(d),'orion','Orion_16bit.tif',2)"}
 if not (Path(os.environ.get('ASTRO_GATE_DATA') or Path(repo)/'gate'/'data')/'approved').exists():
     print('SKIP m31, orion: gate/data/ is not on this computer'); del parts['m31'],parts['orion']

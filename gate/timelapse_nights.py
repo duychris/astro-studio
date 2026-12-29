@@ -301,7 +301,30 @@ def _fog(check, tmp, cat):
     check('timelapse fog: a keyframe stays with its photo', light[1][3] * 1.2 < light[1][4] and abs(light[1][4] - light[1][7]) < 3, str(light[1]))
 
 
-PARTS = {'core': _core, 'join': _join, 'fog': _fog}
+def _cut(check, tmp, cat):
+    """frames taken out by hand: the same as fog does, and never fewer than two are left"""
+    from astrostudio import timelapse
+    meta = [{'ev': 0., 'lum_sky': .1}] * 6
+    k = lambda **p: timelapse.kept(meta, p)  # noqa: E731
+    check('timelapse cut: nothing taken out, nothing changes', k() == k(cut=[]) == k(cut=None) == list(range(6)))
+    check('timelapse cut: single frames, the start and the end', k(cut=[3]) == [0, 1, 2, 4, 5] and k(cut=[1, 0, 5, 5, 99, -1, 'x']) == [2, 3, 4])
+    check('timelapse cut: a list that leaves fewer than two frames is not followed', k(cut=range(5)) == k(cut=list(range(5))) == list(range(6)) and k(cut=[0, 1, 2, 3]) == [4, 5])
+    if video.find_ffmpeg() is None:
+        return print('SKIP  timelapse cut: FFmpeg not found')
+    p, ok = _project(tmp, 'bỏ tay', _pointing(4, 3, 20), 0.6 * W, cat, 8, focal=0.6 * 36, fog=(4,))
+    films = []
+    for cut in ([], [0, 1, 4, 7]):
+        p.set_param('timelapse_finish', 'cut', cut)
+        p.save()
+        ok = p.run() and ok
+        films.append(_movie(p) if ok else [])
+    _close(p)
+    light = [[float(np.median(x)) for x in m] for m in films]
+    check('timelapse cut: they are gone from the film, the others are the same', [len(m) for m in films] == [8, 4] and max(light[0]) > 2 * light[0][0] and
+          max(light[1]) < 1.2 * light[1][0], str([[round(x) for x in m] for m in light]))
+
+
+PARTS = {'core': _core, 'join': _join, 'fog': _fog, 'cut': _cut}
 
 
 def run(check, part=None):

@@ -358,6 +358,9 @@ def _lamps(check, tmp):
     S._save_mask(d / 'sky_mask.png', sky)
     s = flashes.Steady(d / 'timelapse.json', info, sky)
     check('timelapse lamps: the frames with a torch are found, a change of exposure or a flicker is none', s.lender == {9: 8, 10: 11}, str(s.lender))
+    s.borrow({8, 11})
+    check('timelapse lamps: a frame taken out by hand lends nothing', s.lender.get(9) not in (None, 8, 10, 11) and s.lender.get(10) not in (None, 8, 9, 11), str(s.lender))
+    s.borrow()
     lin = [timelapse.read_proxy(d / 'proxies' / f['proxy']) for f in frames]
     ways = []
     for keep in (list(range(n)), [i for i in range(n) if i != 8]):

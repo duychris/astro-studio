@@ -458,7 +458,7 @@ def _steady(meta_path, mask_path, info, p, log=lambda *_: None):
     """where lamps lit the land, or None: not asked for, or there were none"""
     if not p.get('drop_lamps'):
         return None
-    s = flashes.Steady(meta_path, info, nightscape.load_mask(mask_path), timelapse.fogged(info['frames']))
+    s = flashes.Steady(meta_path, info, nightscape.load_mask(mask_path), {*timelapse.fogged(info['frames']), *timelapse.clean_cut(p.get('cut'))})
     log(f"   bỏ đèn rọi vào đất: {len(s.lender)}/{len(info['frames'])} khung")
     return s if s.on else None
 
@@ -476,8 +476,11 @@ def st_timelapse_finish(ctx, p, art):
     n = len(info['frames'])
     keep = timelapse.kept(info['frames'], p)
     mid = keep[len(keep) // 2]
+    by_hand = len(set(timelapse.clean_cut(p.get('cut'), n)) - set(keep))
     if p.get('drop_fog'):
-        ctx.log(f'   bỏ khung sương trùm: {n - len(keep)}/{n} khung')
+        ctx.log(f'   bỏ khung sương trùm: {len(timelapse.fogged(info["frames"]))}/{n} khung')
+    if by_hand:
+        ctx.log(f'   bỏ khung bằng tay: {by_hand}/{n} khung')
     proxy_dir = meta_path.parent / 'proxies'
     sky = skymask.corrected(mask_path, p.get('land'))
     sky_p = cv2.resize(sky, (info['proxy_width'], info['proxy_height']), interpolation=cv2.INTER_AREA)

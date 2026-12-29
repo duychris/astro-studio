@@ -293,6 +293,41 @@ with tempfile.TemporaryDirectory(prefix='gui_tl_', ignore_cleanup_errors=True) a
     check('fog: undo keeps every frame', not w.ui_vals['drop_fog'] and not q.fog.isChecked())
     prev._fog = real
 
+    # taken out by hand: one frame, the start, the end; marked, skipped, stored, undone
+    last = w.tl_slider.maximum()
+    w.tl_slider.setValue(2)
+    pump(sec=0.1)
+    check('by hand: the buttons name the frame on screen', q.cut_one.isVisible() and '3' in q.cut_one.text() and not q.cut_note.isVisible(), q.cut_one.text())
+    q.cut_one.click()
+    drawn(w)
+    check('by hand: one frame is out, said and stored', w.ui_vals['cut'] == [2] and q.cut_note.isVisible() and '3' in q.cut_text.text() and w._finish_params().get('cut') == [2]
+          and w.tl_info.text().count('·') == 1, w.tl_info.text())
+    q.cut_one.click()
+    drawn(w)
+    check('by hand: the same button takes it back', not w.ui_vals['cut'] and 'cut' not in w._finish_params() and not q.cut_note.isVisible())
+    q.cut_run.click()
+    w.tl_slider.setValue(last - 1)
+    pump(sec=0.1)
+    q.cut_run.click()
+    drawn(w)
+    check('by hand: up to here, and from here on', w.ui_vals['cut'] == [0, 1, 2, last - 1, last] and not q.cut_run.isEnabled() and '1–3' in q.cut_text.text(), q.cut_text.text())
+    w._tl_step_play()
+    check('by hand: playing goes past them', w.tl_slider.value() == 3)
+    w.resize(1100, 680)
+    pump(sec=0.2)
+    check('by hand: nothing cut off', not cut_buttons(w), str(cut_buttons(w)))
+    snap(w, '07_by_hand_1100')
+    w.resize(1440, 900)
+    drawn(w)
+    snap(w, '07_by_hand_1440')
+    had = list(w.ui_vals['cut'])
+    w._set_cut(range(last))
+    check('by hand: two frames always stay', w.ui_vals['cut'] == had)
+    w.undo()
+    w.undo()
+    drawn(w)
+    check('by hand: undo gives them back', not w.ui_vals.get('cut') and not q.cut_note.isVisible(), str(w.ui_vals.get('cut')))
+
     # a lamp on the land: ticked, the note says how many frames were mended; undone in one step
     from types import SimpleNamespace
     q.lamps.click()

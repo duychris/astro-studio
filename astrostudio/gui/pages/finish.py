@@ -422,6 +422,26 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 v.addWidget(q.fog)
                 q.fog_note = label('', 'caption', wrap=True)
                 v.addWidget(q.fog_note)
+                q.cut = QWidget()                        # taken out by hand: a lamp, a car, the tripod being set up or taken down
+                ch = QHBoxLayout(q.cut)
+                ch.setContentsMargins(0, 0, 0, 0)
+                q.cut_one, q.cut_run = QPushButton(), QPushButton()
+                for b, act, tip in ((q.cut_one, self._cut_one, tr('Khung đang xem không vào video. Bấm lần nữa để dùng lại.')),
+                                    (q.cut_run, self._cut_run, tr('Khi đang xem nửa đầu: bỏ từ khung đầu tới khung này. Nửa sau: bỏ từ khung này tới hết.'))):
+                    b.setToolTip(tip)
+                    b.clicked.connect(act)
+                    ch.addWidget(b, 1)
+                v.addWidget(q.cut)
+                q.cut_note = QWidget()
+                ch = QHBoxLayout(q.cut_note)
+                ch.setContentsMargins(0, 0, 0, 0)
+                q.cut_text = label('', 'caption', wrap=True)
+                ch.addWidget(q.cut_text, 1)
+                q.cut_none = QPushButton(tr('Dùng lại hết'))
+                q.cut_none.clicked.connect(lambda: self._set_cut(()))
+                ch.addWidget(q.cut_none)
+                q.cut_note.hide()
+                v.addWidget(q.cut_note)
                 q.lamps = QCheckBox(tr('Bỏ đèn rọi vào đất'))
                 q.lamps.setToolTip(tr('Đèn pin, đèn xe rọi vào cỏ cây vài khung làm video nháy. Chỗ đất bị sáng được thay bằng chính chỗ đó '
                                       'ở khung gần nhất; bầu trời giữ nguyên, vệt sao không dính đèn.'))
@@ -430,7 +450,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 q.lamps_note = label('', 'caption', wrap=True)
                 q.lamps_note.hide()
                 v.addWidget(q.lamps_note)
-                extra_w = [q.df_plot, q.hg_note, q.fog, q.fog_note, q.lamps, q.lamps_note]
+                extra_w = [q.df_plot, q.hg_note, q.fog, q.fog_note, q.cut, q.cut_note, q.lamps, q.lamps_note]
             if tl_tabs and gname == tr('Chuyển động'):
                 row = QWidget()
                 rh = QHBoxLayout(row)
@@ -502,6 +522,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             for ew in extra_w:
                 if ew is q.hg_note:
                     ew.setVisible(k == i and bool(getattr(self, '_tl_has_hg', False)))
+                elif ew is q.cut_note:
+                    ew.setVisible(k == i and bool(self.ui_vals.get('cut')))
                 elif ew in (q.track_note, q.fog_note, q.lamps_note, q.band_note):
                     ew.setVisible(k == i and bool(ew.text()))
                 else:
@@ -522,7 +544,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             on = self._group_moved(q, keys)
             if name == TIMELAPSE_GROUPS[0] and (mode != 'none' or track):
                 on = True
-            if name == TIMELAPSE_GROUPS[1] and (q.fog.isChecked() or q.lamps.isChecked()):
+            if name == TIMELAPSE_GROUPS[1] and (q.fog.isChecked() or q.lamps.isChecked() or self._land() == 'timelapse_finish' and self.ui_vals.get('cut')):
                 on = True
             b.setText(f'{name} •' if on else name)
 
@@ -580,6 +602,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             q.curve.set_values(self.ui_vals)
         if stage == 'timelapse_finish' and p.get('keyframes'):
             self.ui_vals['keyframes'] = timelapse.clean_keyframes(p.get('keyframes'))
+        if stage == 'timelapse_finish' and p.get('cut'):
+            self.ui_vals['cut'] = timelapse.clean_cut(p.get('cut'))
         for k, w in q.rows.items():
             w.set_value(self.ui_vals[k])
         if stage == 'timelapse_finish':
@@ -655,16 +679,55 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             self._finish_busy()
         self._debounce.start()
 
-    def _tl_fog_note(self, prev):
-        """which frames it is about, before and after it is ticked"""
-        q, gone = self.land['timelapse_finish'], prev.fogged()
+    def _set_cut(self, frames):
+        """the frames taken out by hand, all of them"""
+        n = self.tl_slider.maximum() + 1
+        cut = timelapse.clean_cut(frames, n)
+        prev = self.preview.prev if self.preview else None
+        if not self._mine() or not hasattr(prev, 'gone') or cut == (self.ui_vals.get('cut') or []):
+            return
+        if n - len(prev.gone({**self.ui_vals, 'cut': ()}) | set(cut)) < 2:
+            self._finish_note(tr('Video cần ít nhất 2 khung: không bỏ thêm được.'))
+            return
+        self._settle.stop()                              # a step of its own for undo
+        self._before_edit('cut')
+        self._settle.stop()
+        self.ui_vals['cut'] = cut
+        self._show_tl_group(self.land['timelapse_finish'])
+        self._refresh_tl_ui()
+        self._finish_busy()
+        self._debounce.start()
+
+    def _cut_one(self):
+        self._set_cut(set(self.ui_vals.get('cut') or ()) ^ {self._tl_frame()})
+
+    def _cut_run(self):
+        i, n = self._tl_frame(), self.tl_slider.maximum() + 1
+        self._set_cut({*(self.ui_vals.get('cut') or ()), *(range(i + 1) if i < n // 2 else range(i, n))})
+
+    @staticmethod
+    def _spans(frames):
+        """1, 4–9, 12 … of frames counted from 0"""
         runs = []
-        for i in gone:
+        for i in frames:
             if runs and i == runs[-1][1] + 1:
                 runs[-1][1] = i
             else:
                 runs.append([i, i])
-        where = ', '.join(str(a + 1) if a == b else f'{a + 1}–{b + 1}' for a, b in runs[:6]) + ('…' if len(runs) > 6 else '')
+        return ', '.join(str(a + 1) if a == b else f'{a + 1}–{b + 1}' for a, b in runs[:6]) + ('…' if len(runs) > 6 else '')
+
+    def _tl_cut_note(self, n, cur):
+        q, cut = self.land['timelapse_finish'], self.ui_vals.get('cut') or []
+        q.cut_one.setText((tr('Dùng lại khung {i}') if cur in cut else tr('Bỏ khung {i}')).format(i=cur + 1))
+        q.cut_run.setText(tr('Bỏ từ đầu tới đây') if cur < n // 2 else tr('Bỏ từ đây tới hết'))
+        q.cut_run.setEnabled(not set(range(cur + 1) if cur < n // 2 else range(cur, n)) <= set(cut))
+        q.cut_text.setText(tr('Đã bỏ tay {n} khung: {p0}.').format(n=len(cut), p0=self._spans(cut)))
+        q.cut_note.setVisible(q.group.checkedId() == 1 and bool(cut))
+
+    def _tl_fog_note(self, prev):
+        """which frames it is about, before and after it is ticked"""
+        q, gone = self.land['timelapse_finish'], prev.fogged()
+        where = self._spans(gone)
         q.fog_note.setText(tr('Bộ ảnh này không có khung nào bị sương trùm kín.') if not gone else
                            tr('Đã bỏ {n} khung: {p0}.').format(n=len(gone), p0=where) if self.ui_vals.get('drop_fog') else
                            tr('Có {n} khung bị sương trùm kín: {p0}.').format(n=len(gone), p0=where))
@@ -991,6 +1054,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             out.update({k: c for k in curves.KEYS if (c := curves.clean(self.ui_vals.get(k)))})
             if kfs:
                 out['keyframes'] = kfs
+            if self._land() == 'timelapse_finish' and self.ui_vals.get('cut'):
+                out['cut'] = timelapse.clean_cut(self.ui_vals['cut'])
             return out
         preset = self._preset
         base = preset_params(preset)

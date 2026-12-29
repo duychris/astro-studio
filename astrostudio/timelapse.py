@@ -230,9 +230,31 @@ def fogged(frames_meta):
     return sorted(out)
 
 
+def clean_cut(raw, n=None):
+    """'cut' of a project: the frames the user took out by hand, counted from 0. n: how many frames there are"""
+    out = set()
+    for x in raw if isinstance(raw, (list, tuple, set, frozenset, range)) else ():
+        try:
+            i = int(x)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if i >= 0 and (n is None or i < n):
+            out.add(i)
+    return sorted(out)
+
+
+def left_out(frames_meta, params, fog=None):
+    """The frames that do not go into the video: fogged in ('drop_fog') or taken out by hand ('cut'). Two frames are always left:
+    a list that says otherwise is not followed. fog: fogged(), when it is known already"""
+    p, n = params or {}, len(frames_meta)
+    gone = set((fogged(frames_meta) if fog is None else fog) if p.get('drop_fog') else ())
+    cut = gone | set(clean_cut(p.get('cut'), n))
+    return cut if n - len(cut) >= min(n, 2) else gone
+
+
 def kept(frames_meta, params):
     """the frames that go into the video"""
-    gone = set(fogged(frames_meta)) if (params or {}).get('drop_fog') else ()
+    gone = left_out(frames_meta, params)
     return [i for i in range(len(frames_meta)) if i not in gone]
 
 

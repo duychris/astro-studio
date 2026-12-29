@@ -1315,6 +1315,26 @@ WINDOW = {
         'Left out {n} frames: {p0}.',
     'Có {n} khung bị sương trùm kín: {p0}.':
         '{n} frames are fogged in: {p0}.',
+    'bỏ bằng tay, không vào video':
+        'taken out by hand, not in the video',
+    'Bỏ khung {i}':
+        'Leave out frame {i}',
+    'Dùng lại khung {i}':
+        'Use frame {i} again',
+    'Bỏ từ đầu tới đây':
+        'Leave out up to here',
+    'Bỏ từ đây tới hết':
+        'Leave out from here on',
+    'Dùng lại hết':
+        'Use all again',
+    'Đã bỏ tay {n} khung: {p0}.':
+        'Taken out by hand, {n} frames: {p0}.',
+    'Khung đang xem không vào video. Bấm lần nữa để dùng lại.':
+        'The frame on screen does not go into the video. Click again to use it.',
+    'Khi đang xem nửa đầu: bỏ từ khung đầu tới khung này. Nửa sau: bỏ từ khung này tới hết.':
+        'In the first half: leaves out everything up to this frame. In the second half: everything from this frame on.',
+    'Video cần ít nhất 2 khung: không bỏ thêm được.':
+        'A video needs at least 2 frames: no more can be left out.',
     'sương, không vào video':
         'fog, not in the video',
     'Bám lõi Ngân Hà':
@@ -2228,6 +2248,8 @@ ENGINE = {
         '   lamps on the land removed: {p0}/{p1} frames',
     '   bỏ khung sương trùm: {p0}/{n} khung':
         '   fogged-in frames left out: {p0}/{n}',
+    '   bỏ khung bằng tay: {by_hand}/{n} khung':
+        '   frames taken out by hand: {by_hand}/{n}',
     '   bám lõi Ngân Hà: định vị {p0} khung theo sao, lõi nằm trong ảnh ở {p1}/{n} khung':
         '   following the Milky Way core: {p0} frames plate-solved, the core is in the picture in {p1}/{n} frames',
     '   ! không chỉnh riêng được Dải Ngân Hà: {p0}': '   ! the Milky Way cannot be adjusted on its own: {p0}',

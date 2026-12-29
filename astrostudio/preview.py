@@ -525,7 +525,7 @@ class TimelapsePreview(Live):
             df, self._df_key = self._of._deflicker(params), self._of._df_key
             return df
         key = tuple(round(float(params.get(k, timelapse.DEFAULTS[k]) or 0.0), 4)
-                    for k in ('deflicker', 'deflicker_smooth', 'holy_grail', 'deflicker_wb', 'drop_fog'))
+                    for k in ('deflicker', 'deflicker_smooth', 'holy_grail', 'deflicker_wb')) + (self.gone(params),)
         if key != self._df_key:
             self._df = timelapse.compute_deflicker(self.frames, params)
             self._df_key = key
@@ -538,11 +538,20 @@ class TimelapsePreview(Live):
             top._fog = timelapse.fogged(self.frames)
         return top._fog
 
-    def lamps(self, load=True):
-        """what 'drop_lamps' mends (flashes.Steady); the first time takes a few seconds. load=False: only if it is known already"""
+    def gone(self, params):
+        """the frames that do not go into the video"""
+        return frozenset(timelapse.left_out(self.frames, params, self.fogged() if params.get('drop_fog') else ()))
+
+    def lamps(self, load=True, params=None):
+        """what 'drop_lamps' mends (flashes.Steady); the first time takes a few seconds. load=False: only if it is known already.
+        params: the frames taken out there lend nothing"""
         top = self._of or self
         if top._lamps is None and load:
             top._lamps = flashes.Steady(top.meta_path, top.info, nightscape.load_mask(top.mask_path), top.fogged())
+        if top._lamps is not None and params is not None:
+            gone = {*top.fogged(), *timelapse.clean_cut(params.get('cut'))}
+            if gone != top._lamps.gone:
+                top._lamps.borrow(gone)
         return top._lamps
 
     def _mended(self, idx, steady):
@@ -552,7 +561,7 @@ class TimelapsePreview(Live):
 
     def _at(self, params):
         """how far along the video each frame is"""
-        gone = self.fogged() if params.get('drop_fog') else ()
+        gone = self.gone(params)
         return timelapse.along(self.frame_count, [i for i in range(self.frame_count) if i not in gone])
 
     def curves(self, params):
@@ -586,7 +595,7 @@ class TimelapsePreview(Live):
         if core is None:
             return ow, oh, timelapse.ken_burns_box(w, h, W / H, self._at(params)[idx], params, crop)
         top = self._of or self
-        key = (W / H, tuple(crop or ()), *(params.get(k, timelapse.DEFAULTS[k]) for k in ('track_zoom', 'kb_zoom', 'kb_ease', 'drop_fog')))
+        key = (W / H, tuple(crop or ()), *(params.get(k, timelapse.DEFAULTS[k]) for k in ('track_zoom', 'kb_zoom', 'kb_ease')), self.gone(params))
         if top._boxes_key != key:
             top._boxes = timelapse.track_boxes(core, *self.full_shape[1::-1], W / H, params, crop, self._at(params))
             top._boxes_key = key
@@ -602,7 +611,7 @@ class TimelapsePreview(Live):
             self.core()                                  # not counted as drawing time: it is found once
         band = self.band() if view == 'mw' or self.wants_band(params) else None
         band = band if band is not None and band.ok else None
-        steady = self.lamps() if params.get('drop_lamps') else None
+        steady = self.lamps(params=params) if params.get('drop_lamps') else None
         t0 = time.time()
         idx = max(0, min(self.frame_count - 1, int(params.get('_frame', 0) or 0)))
         df = self._deflicker(params)
@@ -611,7 +620,7 @@ class TimelapsePreview(Live):
         st = None
         if mode != 'none':
             tkey = (mode, int(params.get('trail_len', 20) or 20), round(float(params.get('trail_fade', 0.0) or 0.0), 4),
-                    self._df_key, steady is not None)
+                    self._df_key, None if steady is None else steady.gone)
             # kept: the trail of the frames before this one. develop_frame adds this one to a copy, so drawing the same
             # frame again (a slider moved) starts from the same trail, and the next frame goes on from it
             t = self._trail
@@ -622,7 +631,7 @@ class TimelapsePreview(Live):
                 if of is not None and of._trail_key == tkey and t.frame_idx < of._trail.frame_idx < idx:
                     t.acc, t.frame_idx = _smaller(of._trail.acc, self._f, of.sky.shape), of._trail.frame_idx      # not every frame again
                 self._trail, self._trail_key = t, tkey
-            gone = self.fogged() if params.get('drop_fog') else ()
+            gone = self.gone(params)
             for j in range(t.frame_idx + 1, idx):
                 if j not in gone:
                     t.add(self._get_proxy(j) * np.float32(2.0 ** df['ev'][j]) * np.asarray(df['wb'][j], np.float32),

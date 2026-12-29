@@ -230,8 +230,13 @@ class Steady:
         n = 0 if self.lit is None else len(self.lit)
         area = [float((q > .5).mean()) for q in self.lit] if n else []
         self.on = {i for i in range(n) if .001 < area[i] < .5}                       # over half of the picture: the night itself, a cloud
-        self.lender = {}                                                            # frame with a lamp on its land -> the one that lends
-        land = 1 - cv2.resize(sky.astype(np.float32), self.lit.shape[:0:-1], interpolation=cv2.INTER_AREA) if n else 0
+        self._land = land = 1 - cv2.resize(sky.astype(np.float32), self.lit.shape[:0:-1], interpolation=cv2.INTER_AREA) if n else 0
+        self.borrow(gone)
+
+    def borrow(self, gone=()):
+        """who lends to whom. gone: see __init__"""
+        n, land = 0 if self.lit is None else len(self.lit), self._land
+        self.gone, self.lender = frozenset(gone), {}                                # frame with a lamp on its land -> the one that lends
         for i in sorted(self.on):
             if float(((self.lit[i] > .5) & (land > .5)).mean()) < .001:
                 continue
