@@ -96,6 +96,23 @@ def run(check):
     rings = [(q >= lo ** 2) & (q < hi ** 2) & (dust < 30) for lo, hi in ((0, .3), (.3, .6), (.6, .85), (.85, 1.01))]
     worst = max(abs(float(np.median(y[..., c][k] - y[..., 1][k]))) for k in rings for c in (0, 2))
     check('keep dust: a lens that darkens each colour its own way leaves no tint, and the dust stays', worst < 4 and left(y, dust) > .8, f'{worst:.1f} of a sky of 1200, {100 * left(y, dust):.0f} % of the dust')
+    # the same with a colour that comes to a point in the middle, as it really did
+    a, dust = dusty_field()
+    r = np.sqrt(q)
+    sharp = np.stack([1 - .07 + .1 * r + .06 * q, 1 + .07 - .1 * r - .06 * q, 1 + 0 * q], -1).astype(np.float32)
+    m, _, ped = background.low(a * sharp / 65535, log=QUIET)
+    y = off(a * sharp, m * 65535, ped * 65535) - ped * 65535
+    rings = [(r >= lo) & (r < hi) & (dust < 15) for lo, hi in ((0, .15), (.15, .3), (.3, .6), (.6, .85), (.85, 1.01))]
+    worst = max(abs(float(np.median(y[..., c][k] - y[..., 1][k]))) for k in rings for c in (0, 2))
+    check('keep dust: nor when the tint comes to a point in the middle', worst < 5, f'{worst:.1f} of a sky of 1200')
+    # brown dust over half the picture under that lens. Where it hides the bare sky, a little of its colour goes with the lens
+    brown, lit = np.float32([1.4, 1, .6]), dust * (1 - .3 * (.75 * q + .25 * q * q))
+    a = ((a + lit[..., None] * (brown - 1)) * sharp).astype(np.float32)
+    m, _, ped = background.low(a / 65535, log=QUIET)
+    y = off(a, m * 65535, ped * 65535) - ped * 65535
+    k = dust > 60
+    got = [float(np.median((y[..., c] - y[..., 1])[k] / lit[k])) for c in (0, 2)]
+    check('keep dust: brown dust stays brown', .32 < got[0] < .48 and -.48 < got[1] < -.32, f'red {got[0]:+.2f} of +0.40, blue {got[1]:+.2f} of -0.40')
     a, d, R = middle_scene(3)
     f = 1 - .62 * R ** 2 + .05 * R ** 4
     a = (a + (d * f)[..., None] * (t - 1)) * lens

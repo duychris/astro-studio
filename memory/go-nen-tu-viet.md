@@ -26,4 +26,6 @@ và gỡ được tối góc + nền cong mà `subsky` bậc 1 bỏ sót (ảnh 
 - Mặt nền có thêm số hạng r⁴, r⁶ quanh tâm khung cho tối góc; phần hiệu chỉnh khớp tuyến tính cục bộ để không lệch ở mép.
 - Đa thức bậc 3 (mặc định) hơn bậc 2 trên cả 4 ảnh; ở ảnh thử có đáp án, bậc 2 còn sót 36 % gradient, bậc 3 còn 3 %.
   Ảnh thử có đáp án và script so với GraXpert nằm ở scratchpad của phiên, không trong repo: muốn chỉnh tiếp thì dựng lại.
+- "Giữ bụi" (`background.low`): ống kính không làm tối mọi màu như nhau (Sony A7 200 mm không flat: lục hơn đỏ 11 % ở giữa, kém 13 % ở rìa). Đo lệch màu theo từng vòng quanh tâm, cả ở ảnh xuất ra:
+  nền tối mà ba màu lệch 2 % là chủ dự án thấy ngay ("vẫn thấy trung tâm ảnh ám xanh lá nhẹ", 2026-12-29). Ám tròn, đúng tâm khung, bốn hướng như nhau là của ống kính; còn lại là bụi thật, giữ.
 - Thử trên 4 ảnh: M42 Dwarf, M31 (`gate/data/m31/stack_b1.fits`), D600 và Orion A7 (không flat). Liên quan [[san-nen-tu-dong]], [[gate-va-cache]].
