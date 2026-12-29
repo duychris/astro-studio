@@ -14,7 +14,10 @@ Chủ dự án: "Đưa năm sửa đổi sang nhánh mới từ main; bỏ phầ
 - VERIFIED: các phần của `run_parallel.py`, trừ M31 và Orion đã so riêng ở trên: 696 PASS, trong đó có `seen_by_eye` (mới) và bốn mục `sky_first` ở `milkyway_split`. Một ca không chạy được trên Mac này: lớp Photoshop của pano, vì thiếu PIL. `i18n_check` đạt.
 - `gate/gui_dot4_import.py`: 22 đạt, 10 trượt, y hệt trên `main` (bài chưa biết `lamps_out`, `ha_local`), không do nhánh này; chưa sửa.
 - Chạy gate trên Mac bằng Python của app: chép Python ra ngoài, dùng `libraw.25.dylib` và FFmpeg của app, không để file `.dll` trong `astrostudio/libraw` của bản thử.
-- PENDING: gate đủ trên Windows trước khi gộp; `sky_first` và `sky_only` chưa thử trên ảnh Ngân Hà thật ở nhánh này; `gate/gui_land.py` chưa chạy (Python của app không có `QtTest`).
+- VERIFIED trên ảnh Ngân Hà thật (OPPO X9, hai stack 12 tấm trên chân máy: `burst_20260513_225730` tấm 001-012, `burst_20260514_000844` tấm 141-152; đất tô thô bằng đa giác trùm cả tán cây):
+  - `sky_first`: cả hai stack lần đầu không định vị được, lần hai được (85 và 81 sao, tiêu cự khớp nhau). Tắt thì app không dựng được trời sau cây: quanh tán cây còn mảng xám và vệt sao; bật thì hết. Trên 13 tấm lẻ: 4 tấm được ngay lần đầu, thêm 5 tấm nhờ lần hai, 4 tấm vẫn không được.
+  - `sky_only`: đất không còn bị làm nét đụng tới (trước: 0,46 % và 0,59 % điểm đất đổi quá 2 %), trời y nguyên. Mắt gần như không thấy khác, chỉ mặt vải lều sáng đèn mịn hơn chút.
+- PENDING: gate đủ trên Windows trước khi gộp; `sky_only` chưa thử trên cảnh có sương và đèn (trên Mac không có bộ ảnh nào như vậy); `gate/gui_land.py` chưa chạy (Python của app không có `QtTest`).
 
 ## Bản Linux và bản Mac chip Intel 0.4.0 (Claude, 2026-12-26, nhánh `feat/mac`, worktree `mac`)
 
