@@ -13,7 +13,7 @@ Viết 2026-12-29 trên máy Mac (Claude). Câu nhắc cho Claude: **"Đọc doc
   - `gh run download 52567999834 --name mac-arm64 --dir dist/mac` và `--name mac-intel`.
   - Trong `site/`: `npx wrangler r2 object put "astro-studio-releases/<tên tệp>" --remote --file <đường dẫn>` cho từng tệp. Tải lại từ trang, so SHA-256. Không ghi đè tệp 0.4.0.
   - `python -s setup/mac_page.py 0.5.0 <arm64.dmg> <intel.dmg>`, xem lại hai trang, commit, `npx wrangler deploy`.
-- [x] **5. Bộ cài Windows** (xong 2026-12-29, dựng từ 960dde5, có logo app và "Giữ bụi" hết ám màu; `gate/portable.py` đạt; máy chủ dự án còn cài bản 59e7525, chưa cài đè bản này; trang tải chưa sửa)**:** trong `dist/` của worktree `ngang-mobile`:
+- [x] **5. Bộ cài Windows** (xong 2026-12-29, dựng từ 960dde5, có logo app và "Giữ bụi" hết ám màu; `gate/portable.py` đạt; đã cài đè trên máy chủ dự án; trang tải chưa sửa)**:** trong `dist/` của worktree `ngang-mobile`:
   - `SkyRadar-Astro-Studio-0.5.0-setup.exe`, 199.434.101 byte, SHA-256 `1721938c1d353b7ec328a79265b21b1c82756500f982af61a518a6fa3a0b6b00`
   - `SkyRadar-Astro-Studio-0.5.0-windows.zip`, 286.702.072 byte, SHA-256 `38b784e433c7c8ecec6327e8b89477e03a672fd23ea03d22e9e0e3a3db7206fe`
   - Cách làm: `setup/build_portable.py`, `gate/portable.py`, `setup/build_installer.py`. Bản `.zip` nén từ `dist/SkyRadar Astro Studio/` **sau khi** làm bộ cài (bước đó biên dịch sẵn mã Python: 6.945 tệp, không phải 4.068); `release.py` không sửa dòng `.zip` trên trang, phải sửa tay (link, dung lượng, SHA-256, cả hai thứ tiếng).
