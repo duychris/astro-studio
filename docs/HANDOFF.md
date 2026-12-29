@@ -11,7 +11,10 @@ Chủ dự án: "Gộp bản đồ trời rồi làm lần lượt cả năm th�
 - Chữ vẽ bằng Qt trong tiến trình xử lý: Mac và Linux dùng nền `offscreen`, Windows dùng nền của Windows vì `offscreen` ở đó không thấy phông chữ.
 - VERIFIED trên Mac Intel: các phần của `run_parallel.py` đạt, trừ M31 và Orion lệch ảnh duyệt trên Windows như `main` cũng lệch; bài mới `plaque_synthetic`, `gui_plaque`, `gui_dust` đạt. `gui_stackfile` hỏng y như trên `main`.
 - VERIFIED: M31 và Orion chạy trên nhánh này trùng từng điểm với `main`.
-- PENDING: chưa chạy gì trên Windows và Linux, nhất là chữ của thanh thông tin (phông Segoe UI, Noto Sans); tấm lệch, xoay và luồng đèn mới thử trên ảnh dựng, chưa có bộ ảnh thật.
+- VERIFIED trên Windows (2026-12-29): `run_parallel.py` 796 mục đạt, M31 và Orion lệch 0 (chạy ở 2edd03a, trước khi đổi logo). Sau khi đổi logo chạy lại `plaque_synthetic`, `gui_plaque` vi/en, `i18n_check`: đạt.
+  `gui_dust` vi/en, `gui_timelapse` vi/en, `gui_land` vi đạt. Dự án M31 mới chạy trọn từ bốn stack, xuất cả ba kiểu thanh, đã xem ảnh: đúng Segoe UI, đủ dấu, cả khi chạy bằng Python của bản đóng gói.
+- **Logo trên thanh thông tin là logo app** (`gui/logo.png`), chủ dự án yêu cầu 2026-12-29; trước đó là ngôi sao bốn cánh vẽ tay. Bản điện thoại (`Plaque.kt`) còn hình cũ, tệp đó không có trên máy Windows.
+- PENDING: chữ của thanh thông tin trên Linux (Noto Sans); tấm lệch, xoay và luồng đèn mới thử trên ảnh dựng, chưa có bộ ảnh thật; bản Mac và Linux phải dựng lại để có logo app. Danh sách việc: [viec-tren-windows.md](viec-tren-windows.md).
 
 ## Năm sửa đổi chép từ `feat/soi-anh-that` (Claude, 2026-12-29, nhánh `feat/soi-anh-phan-tot`, tách từ `main` f787b3e, đã gộp `main` 2026-12-29)
 
