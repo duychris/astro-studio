@@ -2,6 +2,17 @@
 
 Cập nhật: 2026-12-26, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Ngang bản điện thoại (Claude, 2026-12-29, nhánh `feat/ngang-mobile`, tách từ `main` b5afa7f)
+
+Chủ dự án: "Gộp bản đồ trời rồi làm lần lượt cả năm thứ còn thiếu, chưa phát hành". Bảng so hai bên, gồm phần còn thiếu: [so-sanh-dien-thoai.md](so-sanh-dien-thoai.md).
+
+- Tham số mới, mặc định không đổi gì, không tăng `version`: `mw_split.plates`, `finish.plates`, `finish.obj_faint`, `finish.obj_edge`, `bge.method: dust` (đi với `flatten_bg.method: dust` và `finish.flatten: false`, đổi bằng `presets.set_ground`), `stack_camera.lean`, `stack_dwarf.lean`, `timelapse_finish.cut`, `drop_lamps: 2`, `export.plaque`.
+- `skynames.py`, `plaque.py` chép luật từ `Heaven.kt`, `Plaque.kt` của app điện thoại: sửa một bên thì sửa cả bên kia. Tên tiếng Việt ở `data/names_vi.json`.
+- Chữ vẽ bằng Qt trong tiến trình xử lý: Mac và Linux dùng nền `offscreen`, Windows dùng nền của Windows vì `offscreen` ở đó không thấy phông chữ.
+- VERIFIED trên Mac Intel: các phần của `run_parallel.py` đạt, trừ M31 và Orion lệch ảnh duyệt trên Windows như `main` cũng lệch; bài mới `plaque_synthetic`, `gui_plaque`, `gui_dust` đạt. `gui_stackfile` hỏng y như trên `main`.
+- VERIFIED: M31 và Orion chạy trên nhánh này trùng từng điểm với `main`.
+- PENDING: chưa chạy gì trên Windows và Linux, nhất là chữ của thanh thông tin (phông Segoe UI, Noto Sans); tấm lệch, xoay và luồng đèn mới thử trên ảnh dựng, chưa có bộ ảnh thật.
+
 ## Năm sửa đổi chép từ `feat/soi-anh-that` (Claude, 2026-12-29, nhánh `feat/soi-anh-phan-tot`, tách từ `main` f787b3e, đã gộp `main` 2026-12-29)
 
 Chủ dự án: "Đưa năm sửa đổi sang nhánh mới từ main; bỏ phần màu, chưa gộp". Nguồn: 157d569. `dark_grey` và `white_stars` không chép vì trái luật "cấm tự đổi màu".

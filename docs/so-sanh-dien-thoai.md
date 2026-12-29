@@ -1,0 +1,58 @@
+# So bản máy tính với bản điện thoại
+
+Rà 2026-12-29 (Claude) bằng cách đọc nút, thanh trượt của từng màn ở hai bên rồi tra trong mã. Bản điện thoại là Android và iPhone, chung một giao diện.
+Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), Linux, Android, iOS đều nhận, trừ thứ không chuyển được. Sửa bên nào thì sửa bảng này.
+
+## Vừa thêm vào bản máy tính (nhánh `feat/ngang-mobile`)
+
+| Tính năng | Ở đâu |
+|---|---|
+| Mặt nạ Ngân Hà và Ha theo bản đồ trời | Tự chạy ở dự án mới |
+| Gỡ nền "Giữ bụi" | Màu & nền |
+| Mask vật thể nhận bụi mờ, độ mềm mép, "Xem mask" | Hoàn thiện, lớp Nền |
+| Timelapse: bỏ khung bằng tay | Hoàn thiện |
+| Timelapse: gỡ luồng đèn chiếu lên trời | Hoàn thiện, "Bỏ đèn rọi vào cảnh" |
+| Ghép deep-sky khi các tấm lệch, xoay | Tự chạy ở dự án mới |
+| Thanh thông tin, tên vật thể trên ảnh JPG | Xuất ảnh |
+| Biểu tượng mới | Cả app |
+
+## Điện thoại có, máy tính còn thiếu
+
+| Tính năng | Ghi chú |
+|---|---|
+| Xoay, lật ảnh | Máy tính chỉ có cắt khung |
+| Hiện tên vật thể ngay lúc chỉnh | Máy tính mới có ở trang Xuất ảnh |
+| Sửa vùng Ngân Hà, vùng tinh vân bằng cọ | Máy tính chỉ sửa được vùng đất và từng vật |
+| Thanh mức cho khử nhiễu, làm nét sao, làm nét tinh vân | Máy tính chạy một mức cố định |
+| Xoá vết bằng cọ (vệt dài) | Máy tính xoá theo vòng tròn |
+| Phim HEVC, 12 hình mỗi giây | Máy tính có H.264, 24 đến 60 hình |
+| Đường cong mẫu: S nhẹ, vừa, mạnh | |
+| Cắt đều các mép bằng một thanh | |
+| Trời mẫu để dùng thử | |
+
+## Máy tính có, điện thoại còn thiếu
+
+| Tính năng | Ghi chú |
+|---|---|
+| Tiếng Anh | Điện thoại chỉ có tiếng Việt |
+| Dark, flat, bias | |
+| Nhiều bộ lọc, máy đơn sắc | |
+| Tên vật thể không hiện đè lên đất | Điện thoại có thể ghi tên vật nằm sau núi |
+| Chất lượng JPG, cỡ JPG web tuỳ chọn | Điện thoại cố định chất lượng 95, hai cỡ |
+| Lưu ảnh đã ghép chưa chỉnh (FITS, TIF) | |
+| Lớp cho Photoshop của pano | |
+| Phim: giữ chuỗi ảnh đã chỉnh | |
+| Bốn kiểu ảnh Ngân Hà (Màu thật, Xám đá, Xanh lam, Ấm) | |
+| Pano: chọn tấm cho từng chỗ, tô phần muốn giữ; cân màu giữa các tấm | |
+| Bảng từng khung khi ghép: lệch, cỡ sao, trọng số | |
+
+## Cố ý khác
+
+| Khác nhau | Lý do |
+|---|---|
+| Gói trọn đời chỉ có trên điện thoại | Chủ dự án chốt 2026-12-29: máy tính miễn phí |
+| Thông báo khi chạy nền, nút Chia sẻ, thư viện ảnh | Chỉ hệ điện thoại có |
+| Khoanh vật bằng AI (SAM) chỉ trên máy tính | Model 117 MB, cần nhiều bộ nhớ |
+| Nhật ký, kiểm tra công cụ, tự cập nhật | Điện thoại cập nhật qua cửa hàng, không có công cụ ngoài |
+| Giữ khung cỡ 4K khi làm timelapse | Để điện thoại đủ bộ nhớ; máy tính giữ cỡ gốc |
+| Chọn mức đủ hay ít thanh (Cơ bản, Nâng cao) chỉ trên máy tính | Điện thoại chia thanh theo nhóm |

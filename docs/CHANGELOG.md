@@ -1,11 +1,17 @@
 # Changelog
 
-## Chưa phát hành: ngang bản điện thoại (Claude, 2026-12-29, nhánh `feat/ngang-mobile`)
+## 0.5.0: ngang bản điện thoại (Claude, 2026-12-29, nhánh `feat/ngang-mobile`)
 
 - **Mặt nạ theo bản đồ trời.** Dự án Ngân Hà và pano mới đã định vị sao: vùng Ngân Hà lấy theo bản đồ trời cài sẵn (`skyplates.bin`), phủ cả khe bụi tối và phần dải mờ. Ảnh chưa định vị thì nhận theo độ sáng như trước.
   Ha: chỗ bản đồ có khí hydro và ảnh cũng có màu đỏ thì giữ được phần mờ hơn; chỗ chỉ có trên bản đồ thì không thêm gì. Deep-sky chỉ dùng khi đã kéo thanh Ha hoặc RGB; thiên hà không dùng.
   Dự án cũ giữ nguyên (cờ `plates` chỉ có ở dự án mới). Nguồn bản đồ ghi trong `THIRD_PARTY.md`.
 - Biểu tượng app mới, giống bản điện thoại.
+- **Gỡ nền "Giữ bụi"** (trang Màu & nền). Chỉ trừ độ dốc của trời và tối góc của ống kính, nên bụi mờ phủ rộng gần như còn nguyên: giữ 87 đến 88 % ở ảnh thử, mặt cong cũ giữ 63 %. Là lựa chọn thêm, không phải mặc định: ở ảnh có trời loang lổ nó để lại nhiều loang hơn.
+- **Mask vật thể nhận bụi mờ** (Hoàn thiện, lớp Nền): thanh "Nhận bụi mờ", "Độ mềm mép mask", nút "Xem mask". Để ở 0 thì ảnh như cũ.
+- **Ghép deep-sky khi các tấm lệch hoặc xoay**: nền từng tấm được cân bằng nhau, mép tan dần nên bớt vệt nối. Dự án mới có sẵn, dự án cũ giữ nguyên.
+- **Timelapse**: bỏ hoặc dùng lại từng khung, từ đầu tới đây, từ đây tới hết. "Bỏ đèn rọi vào cảnh" gỡ cả luồng đèn chiếu lên trời; dự án cũ đã bật thì tắt rồi bật lại mới có.
+- **Xuất JPG có thanh thông tin và tên vật thể.** Thanh trắng, đen hoặc khung: tên ảnh, máy, tiêu cự, khẩu, số tấm, ISO, ngày, nơi chụp, người chụp, logo. Ảnh đã định vị thì ghi được tên thiên hà, tinh vân, cụm sao, sao sáng kèm vòng tròn đúng cỡ. Mặc định tắt; tắt thì tệp xuất ra giống trước từng byte, TIF không bao giờ có.
+  Bảng thiên thể lấy từ OpenNGC (CC BY-SA 4.0), ghi nguồn trong `THIRD_PARTY.md` và cửa sổ Giới thiệu.
 
 ## Chưa phát hành: năm sửa đổi từ đợt soi ảnh thật (Claude, 2026-12-29, nhánh `feat/soi-anh-phan-tot`)
 
