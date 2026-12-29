@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-26, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Năm sửa đổi chép từ `feat/soi-anh-that` (Claude, 2026-12-29, nhánh `feat/soi-anh-phan-tot`, tách từ `main` f787b3e, CHƯA gộp)
+## Năm sửa đổi chép từ `feat/soi-anh-that` (Claude, 2026-12-29, nhánh `feat/soi-anh-phan-tot`, tách từ `main` f787b3e, đã gộp `main` 2026-12-29)
 
 Chủ dự án: "Đưa năm sửa đổi sang nhánh mới từ main; bỏ phần màu, chưa gộp". Nguồn: 157d569. `dark_grey` và `white_stars` không chép vì trái luật "cấm tự đổi màu".
 
@@ -17,7 +17,7 @@ Chủ dự án: "Đưa năm sửa đổi sang nhánh mới từ main; bỏ phầ
 - VERIFIED trên ảnh Ngân Hà thật (OPPO X9, hai stack 12 tấm trên chân máy: `burst_20260513_225730` tấm 001-012, `burst_20260514_000844` tấm 141-152; đất tô thô bằng đa giác trùm cả tán cây):
   - `sky_first`: cả hai stack lần đầu không định vị được, lần hai được (85 và 81 sao, tiêu cự khớp nhau). Tắt thì app không dựng được trời sau cây: quanh tán cây còn mảng xám và vệt sao; bật thì hết. Trên 13 tấm lẻ: 4 tấm được ngay lần đầu, thêm 5 tấm nhờ lần hai, 4 tấm vẫn không được.
   - `sky_only`: đất không còn bị làm nét đụng tới (trước: 0,46 % và 0,59 % điểm đất đổi quá 2 %), trời y nguyên. Mắt gần như không thấy khác, chỉ mặt vải lều sáng đèn mịn hơn chút.
-- PENDING: gate đủ trên Windows trước khi gộp; `sky_only` chưa thử trên cảnh có sương và đèn (trên Mac không có bộ ảnh nào như vậy); `gate/gui_land.py` chưa chạy (Python của app không có `QtTest`).
+- PENDING: gate đủ trên Windows chưa chạy, chủ dự án cho gộp trước: chạy trước khi làm bản phát hành; `sky_only` chưa thử trên cảnh có sương và đèn (trên Mac không có bộ ảnh nào như vậy); `gate/gui_land.py` chưa chạy (Python của app không có `QtTest`).
 
 ## Bản Linux và bản Mac chip Intel 0.4.0 (Claude, 2026-12-26, nhánh `feat/mac`, worktree `mac`)
 
