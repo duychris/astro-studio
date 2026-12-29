@@ -2264,6 +2264,8 @@ ENGINE = {
         '   lamps lighting the scene removed: {p0}/{p1} frames',
     '   bỏ khung sương trùm: {p0}/{n} khung':
         '   fogged-in frames left out: {p0}/{n}',
+    '   {p0} ảnh lệch khung nhau: cân nền từng ảnh, nhạt dần ở mép':
+        '   {p0} frames cover different parts: each sky levelled, fading towards the edges',
     '   giữ bụi: nền sáng được gỡ sau khi tách sao':
         '   keep dust: the background is taken off once the stars are out',
     '   ! ảnh có quá ít nền để đo: giữ nguyên nền':

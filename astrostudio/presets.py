@@ -168,7 +168,7 @@ def template(kind, **kw):
     milkyway (one picture of the Milky Way above a landscape)."""
     preset = kw.get('preset', DEFAULT)
     if kind == 'dwarf':
-        head = [{'stage': 'stack_dwarf', 'params': {'sessions': kw['sessions'], 'calib_dir': kw['calib_dir']}},
+        head = [{'stage': 'stack_dwarf', 'params': {'sessions': kw['sessions'], 'calib_dir': kw['calib_dir'], 'lean': True}},
                 {'stage': 'combine', 'params': dict(COMBINE)}]
         return head + linear_chain(kw.get('bge', 'subsky'), preset=preset)
     if kind == 'camera':
@@ -186,6 +186,7 @@ def template(kind, **kw):
             # no edge depth: the land hidden for the star alignment and lit cloud fool it; the land stack fills the land
             tail = _mw_tail(str(kw['lights'][0]), not sp.get('flats'), _few(kw['lights']))
             return [{'stage': 'stack_camera', 'params': sp}, {'stage': 'combine', 'params': dict(COMBINE, edge_depth=False, dark_land=True)}] + tail
+        sp['lean'] = True                        # frames turned or moved against each other: skies levelled, edges faded (ownstack.level_out)
         sp['check_frames'] = True                # names frames with a lamp or a lit band in them; changes no pixel
         if kw.get('skip'):
             sp['skip'] = list(kw['skip'])

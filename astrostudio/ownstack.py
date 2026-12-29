@@ -90,10 +90,10 @@ def spread(d, use, cnt, n, m, clip, sd, s1, s2):
 
 
 @njit(nogil=True, cache=True, fastmath=FM)
-def rows(chunk, y0, off, ig, dev, wt, net, clip, kappa, most, scale, out, lost):
+def rows(chunk, y0, off, ig, dev, wt, net, clip, kappa, most, scale, out, lost, bend, deep):
     """A few rows of every frame -> their part of the picture. chunk: frames x colours x rows x width; off, ig: what is added to each
     frame and what it is multiplied by; dev: its sky against the middle one, tile by tile, used for the decision only; wt: weights;
-    net: comparisons that sort the frames; lost: share of the readings left out"""
+    net: comparisons that sort the frames; lost: share of the readings left out; bend, deep: see level_out, one tile = not needed"""
     n, C, R, W = chunk.shape
     F = np.float32
     V = np.empty((C, n, P), F)
@@ -112,6 +112,8 @@ def rows(chunk, y0, off, ig, dev, wt, net, clip, kappa, most, scale, out, lost):
     one = np.empty(n, F)
     gh, gw = dev.shape[2], dev.shape[3]
     local = gh > 1
+    lean = deep.shape[1] > 1
+    part = np.ones((n, P), F)
     for r in range(R):
         fy = min(max((y0 + r + F(.5)) / F(BLK) - F(.5), F(0)), F(gh - 1))
         iy = min(int(fy), max(gh - 2, 0))
@@ -119,6 +121,13 @@ def rows(chunk, y0, off, ig, dev, wt, net, clip, kappa, most, scale, out, lost):
         for x0 in range(0, W, P):
             m = min(P, W - x0)
             whole = True
+            if lean:
+                for k in range(n):
+                    for p in range(m):
+                        fx = min(max((x0 + p + F(.5)) / F(BLK) - F(.5), F(0)), F(gw - 1))
+                        ix = min(int(fx), gw - 2)
+                        tx = F(fx - ix)
+                        part[k, p] = F(.004) + (deep[k, iy, ix] * (1 - tx) + deep[k, iy, ix + 1] * tx) * (1 - ty) + (deep[k, iy + 1, ix] * (1 - tx) + deep[k, iy + 1, ix + 1] * tx) * ty
             for p in range(m):
                 c0[p] = 0.
             for k in range(n):
@@ -140,6 +149,12 @@ def rows(chunk, y0, off, ig, dev, wt, net, clip, kappa, most, scale, out, lost):
                     f = ig[k]
                     for p in range(m):
                         v[k, p] = chunk[k, c, r, x0 + p] * f + o
+                    if lean:
+                        for p in range(m):
+                            fx = min(max((x0 + p + F(.5)) / F(BLK) - F(.5), F(0)), F(gw - 1))
+                            ix = min(int(fx), gw - 2)
+                            tx = F(fx - ix)
+                            v[k, p] += (bend[k, c, iy, ix] * (1 - tx) + bend[k, c, iy, ix + 1] * tx) * (1 - ty) + (bend[k, c, iy + 1, ix] * (1 - tx) + bend[k, c, iy + 1, ix + 1] * tx) * ty
                     if local:
                         for p in range(m):
                             fx = min(max((x0 + p + F(.5)) / F(BLK) - F(.5), F(0)), F(gw - 1))
@@ -216,6 +231,13 @@ def rows(chunk, y0, off, ig, dev, wt, net, clip, kappa, most, scale, out, lost):
                     cn[p] = 0.
                 for k in range(n):
                     a = wt[k]
+                    if lean:
+                        for p in range(m):
+                            g = use[k, p]
+                            s1[p] += v[k, p] * g * a * part[k, p]
+                            s2[p] += g * a * part[k, p]
+                            cn[p] += g
+                        continue
                     for p in range(m):
                         g = use[k, p]
                         s1[p] += v[k, p] * g * a
@@ -225,6 +247,92 @@ def rows(chunk, y0, off, ig, dev, wt, net, clip, kappa, most, scale, out, lost):
                     out[c, y0 + r, x0 + p] = s1[p] / s2[p] * F(scale) if s2[p] > 0 else F(0)
             for p in range(m):
                 lost[y0 + r, x0 + p] = (c0[p] - cn[p]) / max(c0[p], F(1))
+
+
+@njit(nogil=True, cache=True, fastmath=FM)
+def few_rows(chunk, y0, off, ig, bend, deep, out):
+    """rows() for a handful of frames that cover different parts: too few to tell what does not belong, so the middle one is taken, of
+    those that reach so deep into their own picture, over all depths. The plain middle one steps where a frame ends"""
+    n, C, R, W = chunk.shape
+    gh, gw = deep.shape[1:]
+    part, one, order = np.empty(n), np.empty(n), np.empty(n, np.int64)
+    for r in range(R):
+        fy = min(max((y0 + r + .5) / BLK - .5, 0.), gh - 1.)
+        iy = min(int(fy), gh - 2)
+        ty = fy - iy
+        for x in range(W):
+            fx = min(max((x + .5) / BLK - .5, 0.), gw - 1.)
+            ix = min(int(fx), gw - 2)
+            tx = fx - ix
+            a, b, c_, d = (1 - ty) * (1 - tx), (1 - ty) * tx, ty * (1 - tx), ty * tx
+            m = 0
+            for k in range(n):
+                s = 0.
+                for c in range(C):
+                    s += abs(chunk[k, c, r, x])
+                if s > 0:
+                    v = .004 + deep[k, iy, ix] * a + deep[k, iy, ix + 1] * b + deep[k, iy + 1, ix] * c_ + deep[k, iy + 1, ix + 1] * d
+                    i = m
+                    while i > 0 and part[i - 1] > v:                                # sorted by depth
+                        part[i], order[i] = part[i - 1], order[i - 1]
+                        i -= 1
+                    part[i], order[i] = v, k
+                    m += 1
+            for c in range(C):
+                s, low = 0., 0.
+                for q in range(m):
+                    if part[q] <= low:
+                        continue
+                    for j in range(q, m):
+                        k = order[j]
+                        one[j] = chunk[k, c, r, x] * ig[k] + off[k, c] + bend[k, c, iy, ix] * a + bend[k, c, iy, ix + 1] * b + bend[k, c, iy + 1, ix] * c_ + bend[k, c, iy + 1, ix + 1] * d
+                    t = np.sort(one[q:m])
+                    s += (t[(m - q - 1) // 2] + t[(m - q) // 2]) / 2 * (part[q] - low)
+                    low = part[q]
+                out[c, y0 + r, x] = s / low if low > 0 else 0.
+
+
+def level_out(rel):
+    """Frames turned or moved against each other cover different parts of the picture, and the sky of each leans its own way: where one
+    of them ends the level would step. A curved plane for each frame makes them agree wherever they overlap (all planes together are
+    nothing: the picture keeps its own slope), and each counts for less towards its own edge. The same rule as in the mobile app
+    (Core/core.cpp). rel: frames x colours x tiles, levelled, nan = outside the frame -> what to add to each, 0..1 how deep inside its
+    frame each tile lies; None when they all cover the same but for a few points of drift"""
+    n, c, gh, gw = rel.shape
+    seen = np.isfinite(rel).all(1)
+    if n < 2 or min(gh, gw) < 4 or (seen.any(0) & ~seen.all(0)).sum() * 33 <= gh * gw:
+        return None
+    y, x = np.meshgrid((np.arange(gh) + .5) * 2 / gh - 1, (np.arange(gw) + .5) * 2 / gw - 1, indexing='ij')
+    base = np.stack([np.ones_like(x), x, y, x * x - 1 / 3, x * y, y * y - 1 / 3], -1)
+    step = max(1, int(np.sqrt(gh * gw / 2000)))                             # tiles enough for six numbers
+    B = base[::step, ::step].reshape(-1, 6)
+    BB = (B[:, :, None] * B[:, None, :]).reshape(-1, 36)
+    hold = np.array([1e-4, .003, .003, .02, .02, .02])
+    bend = np.zeros((n, c, gh, gw), np.float32)
+    for i in range(c):
+        d = rel[:, i, ::step, ::step].reshape(n, -1).astype(np.float64)
+        on = np.isfinite(d)
+        d = np.where(on, d, 0)
+        on &= on.sum(0) > 1
+        many = np.maximum(on.sum(0), 1)
+        p, loose = np.zeros((n, 6)), np.inf
+        for turn in range(120):
+            now = d + p @ B.T
+            r = np.where(on, (now * on).sum(0) / many - now, 0)
+            if turn % 20 == 0:
+                loose = 4 * 1.4826 * float(np.median(np.abs(r[on]))) + 1e-6 if on.any() else np.inf     # a cloud, or a lamp in one frame, does not bend it
+            w = on * np.minimum(1, loose / np.maximum(np.abs(r), 1e-12))
+            m = w.sum(1)
+            ok = m >= 12
+            A = (w @ BB).reshape(n, 6, 6) + np.eye(6) * (hold * np.maximum(m, 1)[:, None])[:, None]
+            b = (w * r) @ B - hold * m[:, None] * p
+            p[ok] += np.linalg.solve(A[ok], b[ok][..., None])[..., 0]
+            p -= p.mean(0)
+        bend[:, i] = np.moveaxis(base @ p.T, -1, 0)
+    R = max(3., .1 * max(gh, gw))
+    deep = np.stack([np.clip((cv2.distanceTransform(s.astype(np.uint8), cv2.DIST_L2, 5) - 1) / R, 0, 1) if not s.all() else np.ones(s.shape, np.float32) for s in seen])
+    return bend, deep.astype(np.float32)
+
 
 class Frames:
     """16-bit FITS (c x h x w), read piece by piece from the disk"""
@@ -313,9 +421,9 @@ def _seen(l, q, f0):
     return m, _softness(l, q[ok]) if ok.sum() >= 20 else np.nan
 
 
-def _facts(fr, sharp=SHARP, tell=None):
+def _facts(fr, sharp=SHARP, tell=None, lean=False):
     """offsets n x c, gains, softness, weights, how the sky of each frame differs from place to place. Gains (another ISO, thin cloud) are
-    read off the stars, one for all colours; a spread within 5 % is left alone"""
+    read off the stars, one for all colours; a spread within 5 % is left alone. lean: the last is level_out() of the frames"""
     from .frames import told
     c, h, w = fr.shape
     ref = np.empty(fr.shape, np.float32)
@@ -353,24 +461,33 @@ def _facts(fr, sharp=SHARP, tell=None):
     wt = 1 / (noise / noise.mean(0)).mean(1) ** 2 / soft ** sharp
     # against the middle frame, not the mean: a tree in some frames must not count as sky
     rel = bg / gain[:, None, None, None] + off[:, :, None, None]
+    apart = level_out(rel) if lean else None
+    if apart:
+        rel = rel + apart[0]
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', RuntimeWarning)                      # a tile no frame has
         dev = rel - np.nanmedian(rel, 0)
     dev = np.where(np.isfinite(dev) & (np.abs(dev) < STRAY * lev.mean(0)[None, :, None, None]), dev, 0).astype(np.float32)
     dev = np.stack([[cv2.GaussianBlur(x, (0, 0), 1.) for x in frame] for frame in dev])
-    return off, gain, soft, wt / wt.mean(), dev
+    return off, gain, soft, wt / wt.mean(), dev, apart
 
 
 LOOK = 40.                      # per cent of the time that goes into looking at the frames before the first row is stacked
 
 
-def stack(files, say=None, sharp=SHARP):
+def stack(files, say=None, sharp=SHARP, lean=False):
     """files: aligned 16-bit colour frames, 0 in every colour = outside the frame -> picture c x h x w in the numbers of the frames,
-    share of the readings left out h x w, facts of the frames. say(per cent): how far it is"""
+    share of the readings left out h x w, facts of the frames. say(per cent): how far it is. lean: frames that cover different parts are levelled against each other first,
+    see level_out; with fewer than frames.LEAST of them, None when that is not needed"""
+    from .frames import LEAST, free_memory
     fr = Frames(files)
     c, h, w = fr.shape
     n = fr.n
-    off, gain, soft, wt, dev = _facts(fr, sharp, say and (lambda v: say(LOOK * v)))
+    off, gain, soft, wt, dev, apart = _facts(fr, sharp, say and (lambda v: say(LOOK * v)), lean)
+    few = n < LEAST
+    if few and apart is None:
+        return None
+    bend, deep = apart or (np.zeros((n, c, 1, 1), np.float32), np.zeros((n, 1, 1), np.float32))
     ig, off, wt = (1 / gain).astype(np.float32), off.astype(np.float32), wt.astype(np.float32)
     net = network(n, {(n - 1) // 2, n // 2})
     out, lost = np.zeros((c, h, w), np.float32), np.zeros((h, w), np.float32)
@@ -383,20 +500,25 @@ def stack(files, say=None, sharp=SHARP):
         b = mine.b[:, :, :y1 - y]
         for k in range(n):
             fr.read(k, y, y1, b[k])
-        rows(np.ascontiguousarray(b), y, off, ig, dev, wt, net, True, KAPPA, TURNS, 1., out, lost)
+        if few:
+            few_rows(np.ascontiguousarray(b), y, off, ig, bend, deep, out)
+        else:
+            rows(np.ascontiguousarray(b), y, off, ig, dev, wt, net, True, KAPPA, TURNS, 1., out, lost, bend, deep)
         done.append(y)
         if say and len(done) % 24 == 0:
             say(LOOK + (100 - LOOK) * min(1., len(done) * ROWS / h))
-    from .frames import free_memory
     each = 4. * n * c * ROWS * w * 1.5                                      # one thread's rows of all frames, and what it works with
     with ThreadPoolExecutor(int(np.clip(free_memory() / 3 / each, 1, max(1, (os.cpu_count() or 4) - 4)))) as pool:
         list(pool.map(strip, range(0, h, ROWS)))
-    return out, lost, {'gain': gain, 'soft': soft, 'weight': wt}
+    return out, lost, {'gain': gain, 'soft': soft, 'weight': wt, 'apart': apart is not None}
 
 
-def stack_file(files, out, say=None, sharp=SHARP):
-    """The stack as a file: 32-bit FITS, 1 = 65535. Written whole or not at all -> share left out, facts of the frames"""
-    a, lost, facts = stack(files, say, sharp)
+def stack_file(files, out, say=None, sharp=SHARP, lean=False):
+    """The stack as a file: 32-bit FITS, 1 = 65535. Written whole or not at all -> share left out, facts of the frames. None: see stack()"""
+    got = stack(files, say, sharp, lean)
+    if got is None:
+        return None
+    a, lost, facts = got
     hdr = fits.getheader(files[0])
     for k in ('BZERO', 'BSCALE'):
         hdr.remove(k, ignore_missing=True)

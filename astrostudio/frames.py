@@ -686,18 +686,33 @@ def apply(files, al, out, only=None, keep=True, tell=None):
 LEAST = 8                                                  # fewer frames do not show what does not belong: the middle one is taken
 
 
-def stack(files, out, say=None, even=False, full=False, log=lambda *_: None, wide=False):
+def _few_apart(files, out, say):
+    """a handful of frames that cover different parts -> stacked without a step where one ends; False: they do not, or cannot be read so"""
+    from . import ownstack
+    try:
+        return ownstack.stack_file(files, out, say, ownstack.DEEP, True) is not None
+    except ValueError:                                     # not 16 bit, or no place in common
+        return False
+
+
+def stack(files, out, say=None, even=False, full=False, log=lambda *_: None, wide=False, lean=False):
     """Aligned frames -> the picture (ownstack.py; with fewer than 8 frames, their median). wide: a Milky Way; even: the sky of the three colours on one
-    level; full: scaled to 0..1 by its darkest and brightest point, as older projects expect"""
+    level; full: scaled to 0..1 by its darkest and brightest point, as older projects expect; lean: frames that cover different
+    parts of the picture are levelled against each other and fade towards their edges (new deep-sky projects)"""
     files = sorted(Path(f) for f in files)
     if len(files) == 1:
         a, hdr = load(files[0])
         save(out, a, hdr, whole=False)
     elif len(files) < LEAST or fits.getheader(files[0])['NAXIS'] != 3:
-        average(files, out, norm='add', median=len(files) < LEAST, clip=3., zero=False)
+        if lean and _few_apart(files, out, say):
+            log(f'   {len(files)} ảnh lệch khung nhau: cân nền từng ảnh, nhạt dần ở mép')
+        else:
+            average(files, out, norm='add', median=len(files) < LEAST, clip=3., zero=False)
     else:
         from . import ownstack
-        lost, facts = ownstack.stack_file(files, out, say, ownstack.SHARP if wide else ownstack.DEEP)
+        lost, facts = ownstack.stack_file(files, out, say, ownstack.SHARP if wide else ownstack.DEEP, lean)
+        if facts['apart']:
+            log(f'   {len(files)} ảnh lệch khung nhau: cân nền từng ảnh, nhạt dần ở mép')
         log(f'   app ghép {len(files)} ảnh; bỏ {100 * lost:.1f} % số đo lạc; '
             f'ảnh mờ nhất có sao to gấp {facts["soft"].max():.2f} lần ảnh nét nhất')
     if even or full:

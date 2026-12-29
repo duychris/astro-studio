@@ -340,10 +340,10 @@ def _stack_fields(ctx, p, art, lights):
     return {'stacks': stacks, 'stacks_aligned': False, 'stacks_info': info, 'meta': meta}
 
 
-def _join(ctx, some, out, full, share, wide=False):
+def _join(ctx, some, out, full, share, wide=False, lean=False):
     """aligned frames -> the stack; full: see frames.finish"""
     share('stack')
-    frames.stack(some, out, lambda v: share('stack', v / 100), full=full, log=ctx.log, wide=wide)
+    frames.stack(some, out, lambda v: share('stack', v / 100), full=full, log=ctx.log, wide=wide, lean=lean)
 
 
 @stage('stack_camera', version=2)
@@ -695,7 +695,7 @@ def st_stack_camera(ctx, p, art):
                 ctx.log(f"   canh sao được {sum(H is not None for H in al['maps'])}/{n} ảnh, dùng {len(use)}")
                 laid(some, al, use, d)
             _clean(d, f'{seq}_*')
-            _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, share, bool(shot))
+            _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, share, bool(shot), bool(p.get('lean')))
             shutil.rmtree(d, ignore_errors=True)
         stacks.append(str(out))
         info.append({'file': str(out), 'filter': '', 'frames': n})
@@ -747,7 +747,7 @@ def st_stack_camera(ctx, p, art):
                     al['maps'][0] = None
                     laid(some, al, frames.pick(al, filt), d)
                 _clean(d, f'{seq}_*')
-                _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, share, bool(shot))
+                _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, share, bool(shot), bool(p.get('lean')))
                 shutil.rmtree(d, ignore_errors=True)
                 if not out.exists():
                     raise RuntimeError(f'batch {j} was not stacked')
