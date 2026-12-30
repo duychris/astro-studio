@@ -1,101 +1,101 @@
+<!-- The Vietnamese version is README.vi.md. Change one, change the other. -->
 # SkyRadar Astro Studio
 
-*Đồng hành cùng nhiếp ảnh gia*
+[Tiếng Việt](README.vi.md)
 
-![Trang Hoàn thiện](docs/screens/hoan-thien.jpg)
+A free, open-source app that stacks and finishes night sky photos, for Windows, Mac and Linux.
 
-App xử lý ảnh thiên văn cho **Windows, macOS và Linux**, giao diện tiếng Việt và tiếng Anh. Ghép ảnh RAW rồi hoàn thiện ảnh tinh vân,
-thiên hà, Dải Ngân Hà có tiền cảnh, pano, vệt sao và timelapse. Làm trước hết cho ảnh chụp bằng máy ảnh, có hay không có dark, flat, bias đều chạy;
-Dwarf 3 và Seestar cũng dùng được.
+Shoot the Milky Way above a landscape and it stacks the sky on the stars and the land on its own, so both stay sharp.
+If you know Sequator, that part will feel familiar, and this one runs on a Mac too. It also does nebulae and galaxies, star trails,
+panoramas and timelapse, and you edit the result in the same app.
 
-## Tải về
+![The Finish page with a star trails project open: the image in the middle, sliders on the right](docs/screens/finish-en.jpg)
 
-Bản thử nghiệm, miễn phí, ở **[studio.skyradar.vn](https://studio.skyradar.vn)**. Cách cài và mã SHA-256 cũng ở đó.
+## Download
 
-| | Máy cần có | File cài |
+Get it from **[studio.skyradar.vn/en](https://studio.skyradar.vn/en/#install)**, or from [Releases](https://github.com/duychris/astro-studio/releases) here on GitHub.
+
+| | You need | File |
 |---|---|---|
-| **Windows** | Windows 10 (1809) trở lên, 64-bit | `.exe`, Unsigned |
-| **macOS** | macOS 15 trở lên, Apple Silicon hoặc Intel (mỗi loại một file) | `.dmg`, Signed |
-| **Linux** | x86-64, Ubuntu 22.04 trở lên hoặc tương đương | `.AppImage` |
+| **Windows** | Windows 10 (1809) or later, 64-bit | `.exe` installer, or a `.zip` you just unpack |
+| **Mac** | macOS 15 or later, Apple Silicon or Intel (separate files) | `.dmg`, signed and notarized by Apple |
+| **Linux** | x86-64, Ubuntu 22.04 or later, or something similar | `.AppImage` |
 
-Bản Mac và Linux mới ra lần đầu, chưa thử nhiều trên máy thật. Chưa có bản cho điện thoại và máy Linux chip ARM.
+The Windows files are not signed yet, so SmartScreen will warn you: click "More info", then "Run anyway". The SHA-256 of every file is in the release notes.
 
-**Agent làm tiếp dự án:** đọc [AGENTS.md](AGENTS.md), rồi [docs/HANDOFF.md](docs/HANDOFF.md).
+This is a test release and it changes almost every day. Expect bugs, and keep a copy of your originals.
 
-## Chạy từ mã nguồn
+## What it does
 
-Trên Windows, nhấp đúp `SkyRadar Astro Studio.cmd`, hoặc dùng lệnh bên dưới. Máy mới: [setup/README.md](setup/README.md).
-Bản Mac được dựng và kiểm trên máy Mac của GitHub ([mac.yml](.github/workflows/mac.yml)), bản Linux trên Ubuntu 22.04 của GitHub ([linux.yml](.github/workflows/linux.yml)); xem [setup/README.md](setup/README.md).
+- Reads RAW from cameras and phones (NEF, ARW, CR2, CR3, RAF, DNG), FITS and TIFF; timelapse also takes JPG
+- Sorts a folder into lights, darks, flats and bias. Lights alone are enough to start
+- Works out which part of the sky you shot from the stars themselves. Nebula and galaxy colors are calibrated on the Gaia star catalog
+- Doesn't brighten or darken a Milky Way, star trail, panorama or timelapse project on its own. With every slider at 0 you are looking at the stack
+- Splits the picture into Milky Way, hydrogen red, sky, stars and land, each with its own sliders
+- Makes star trails in six styles, which you can switch after stacking
+- Exports timelapse to MP4 up to 4K, with deflicker and day-to-night leveling
 
-App không cần Siril. Môi trường Python để phát triển nằm ở `%LOCALAPPDATA%\siril\venv` vì lúc đầu mượn của Siril:
+| Milky Way | Star trails | Orion |
+|---|---|---|
+| ![Milky Way core with dark dust lanes](docs/screens/milky-way.jpg) | ![Star trails over a valley filled with fog](docs/screens/star-trails.jpg) | ![Horsehead, Flame and M42 in one frame](docs/screens/orion.jpg) |
+| Nikon D600 (modified), 20 mm, 11 × 3 min on a tracker, cropped | Nikon D4, 105 × 20 s | Sony A7, 200 mm, 43 × 30 s, opened as a stacked FITS |
+
+There are step-by-step guides for [the Milky Way](https://studio.skyradar.vn/en/milky-way-stacking/), [star trails](https://studio.skyradar.vn/en/star-trail-software/),
+[nebulae and galaxies](https://studio.skyradar.vn/en/deep-sky-stacking/), [panoramas](https://studio.skyradar.vn/en/milky-way-panorama/),
+[timelapse](https://studio.skyradar.vn/en/astrophotography-timelapse/) and [coming from Sequator](https://studio.skyradar.vn/en/sequator-for-mac/).
+
+## Tested so far, and not
+
+Tested on real photos from the Nikon D4, D600 and Z6 II, on panoramas from the D810 and Z 8, on DNG files from an OPPO Find X9 Ultra phone, and on Dwarf 3 frames.
+
+Not tested on real files yet: RAW from Canon and Sony cameras, Fuji X-Trans, Seestar, and deep-sky mosaics of several panels. The app accepts all of them, I just can't promise the result.
+The Mac and Linux versions pass their tests on GitHub's machines, but few people have used them on their own computers.
+
+If you have any of those, please [open an issue](https://github.com/duychris/astro-studio/issues) and tell me how it went, also when it worked. For a bug, include your system, your camera and the step where it stopped.
+
+## Your photos stay on your computer
+
+Everything is processed locally. The app goes online for three things:
+
+- the Gaia star catalog (1.2 GB, once, after asking you)
+- the AI model that paints land masks, if you want it (117 MB)
+- a check for a new version at startup, which sends nothing about you and can be turned off in the Help menu
+
+## Where AI is used
+
+The code is written with AI coding assistants, mostly Claude, and the commits say which one. I decide what the app does and judge the results on my own photos.
+
+Your pictures are processed without it. Denoising, sharpening and star removal are computed from your own frames, and no detail is generated.
+The only AI model is the optional one above. It runs on your computer and only draws masks, around the land or around an object you click.
+
+## Running from source
+
+You need Python 3.12, and FFmpeg with x264 for timelapse export. On Windows:
 
 ```powershell
-$py = "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe"
-& $py -s -m astrostudio gui                        # giao diện
-& $py -s -m astrostudio tools                      # kiểm tra đường dẫn công cụ
-& $py -s -m astrostudio new D:\astro\M42 --camera D:\raw\M42\lights --darks D:\raw\M42\darks --flats D:\raw\M42\flats --target M42
-& $py -s -m astrostudio run D:\astro\M42           # chạy; lỗi thì sửa rồi chạy lại, tự tiếp từ bước hỏng
-& $py -s -m astrostudio status D:\astro\M42
-& $py -s -m astrostudio finish D:\astro\M42 sat=2.2 sky_target=0.2   # chỉnh tham số hoàn thiện, chạy lại từ bước đó
+git clone https://github.com/duychris/astro-studio.git
+cd astro-studio
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r setup/requirements.txt
+.venv\Scripts\python -m astrostudio gui
 ```
 
-Các kiểu dự án: `--camera <thư mục/tệp light>...` cùng `--darks --flats --bias --darkflats` tuỳ có
-(luồng chính; `--target` là tên đối tượng như M42 / Andromeda / NGC 7000, tra offline trong `astrostudio/data/catalogue`),
-`--dwarf <thư mục phiên>... --calib <CALI_FRAME>` (Dwarf 3), `--stacks <file stack>...`, `--linear <ảnh đã stack>`,
-hoặc `--pipeline <file.json>` để tự viết chuỗi bước.
+LibRaw for Windows is in the repo. For Mac and Linux it is built by [setup/native.sh](setup/native.sh); the workflows in
+[.github/workflows](.github/workflows) show the whole build.
 
-## Cấu trúc
+There is a command line too. If a step fails, fix the cause and run it again, it continues from there:
 
-| File | Vai trò |
-|---|---|
-| `tools.py` | Đường dẫn công cụ (danh mục Gaia, FFmpeg) trong `tools.json` (Windows: `%APPDATA%\AstroStudio`, Mac: `~/Library/Application Support/AstroStudio`, Linux: `~/.config/AstroStudio`), tự dò mặc định. Không bước nào ghi cứng đường dẫn. |
-| `raw.py`, `debayer.py`, `frames.py`, `ownstack.py` | Đọc RAW bằng LibRaw, giải màu, dark / flat / điểm nóng, căn sao, ghép ảnh. |
-| `blindsolve.py`, `platesolve.py`, `healpix.py`, `spcc.py` | Dò vùng trời, định vị chính xác theo Gaia có đo méo ống kính, cân màu theo phổ hoặc nhiệt độ sao. |
-| `project.py` | `project.json` + `cache/<NN_bước>/` + `output/`. Khoá cache = bước trước + tên bước + tham số + phiên bản code, nên đổi một tham số chỉ chạy lại từ bước đó. |
-| `camera.py` | Đọc EXIF RAW (NEF/ARW/CR2/CR3/RAF/DNG…), đoán light/dark/flat/bias, bảng pixel · black level · cảm biến SPCC, tra tên đối tượng, ảnh xem trước nhúng. |
-| `stages_camera.py` | `stack_camera`: master bias/dark/dark-flat/flat → calibrate → register → stack; nhiều ảnh thì chia lô theo dung lượng trống, mọi lô về một ảnh tham chiếu chung. |
-| `scan.py` | Quét thư mục cho màn Nhập: máy ảnh, Seestar, Dwarf 3. |
-| `preview.py` | Xem trước bước hoàn thiện trên ảnh thu nhỏ (~1 s / lần kéo thanh trượt). |
-| `gui/` | Giao diện PyQt6 5 bước (spec: `docs/design-v0.2.md`). |
-| `stages.py` | Các bước: `load`, `stack_dwarf`, `combine`, `bge`, `solve`, `spcc`, `denoise`, `sharpen`, `starnet`, `flatten_bg` (san nền khi không có flat), `finish`, `crop`, `dustfix`, `devignette`, `export`. |
-| `background.py` | Gỡ nền tự viết (`bge` cách `astro`): tự tìm vùng vật thể, khớp mặt nền cong kể cả tối góc, vài giây, không cần công cụ ngoài. |
-| `stages_pano.py`, `panoview.py`, `panosolve.py`, `pano.py`, `widesolve.py` | Pano Milky Way từ RAW chụp trên chân cố định, chọn được kiểu chiếu, hướng nhìn, khung cắt và cỡ ảnh: `new <thư mục> --pano <thư mục RAW>`. |
-| `nightscape.py` | Hoàn thiện pano của dự án cũ: chỉnh trời và đất riêng. Dự án mới dùng thanh trượt theo vùng (`mwlayers.py`). |
-| `finishing.py` | Kéo giãn starless + sao riêng, màu, nền trời xanh lạnh, ghép screen. |
-| `post.py` | Cắt viền, xoá vết bụi, làm phẳng tối góc. |
-| `presets.py` | Preset `clean` ("Nền tối", mặc định cho dự án mới), `nebula` (Orion đã duyệt) và `galaxy` (M31 đã duyệt) chỉ còn cho dự án cũ; mẫu chuỗi bước. |
-| `winjob.py` | Dừng app thì tiến trình con (FFmpeg) dừng theo. |
-| `detail.py`, `starless.py` | Khử nhiễu, làm nét và tách sao tự viết, không cần AI hay công cụ ngoài. |
+```powershell
+.venv\Scripts\python -m astrostudio new D:\astro\M42 --camera D:\raw\M42\lights --darks D:\raw\M42\darks --target M42
+.venv\Scripts\python -m astrostudio run D:\astro\M42
+```
 
-`stack_camera`: không có dark → tự tìm điểm nóng/lạnh trên ảnh CFA trước khi debayer; không có flat →
-tối góc để bước gỡ nền xử lý (vết bụi còn); flat không có bias → offset giả lấy từ dark hoặc black level của máy.
-Cân màu: theo phổ sao (SPCC) nếu `astrostudio/data/spcc` có đường cong cảm biến và máy có phổ của vùng trời đó, không thì theo nhiệt độ sao (PCC).
+The developer notes are in Vietnamese: [AGENTS.md](AGENTS.md) for the architecture and the rules, [docs/HANDOFF.md](docs/HANDOFF.md) for what is in progress.
 
-`stack_dwarf`: dark chọn theo từng frame (thời gian phơi, gain, nhiệt độ gần nhất), flat theo kính lọc
-(Astro → ir_1, Duo-Band → ir_2, flat − bias), mọi frame (cả `failed_`) đăng ký về MỘT ảnh tham chiếu chung,
-stack theo batch 160 frame; batch đã xong được giữ lại khi chạy tiếp; frame tải từ NAS cho bước chọn
-tham chiếu được dùng lại.
+## License
 
-## Kiểm trước khi commit
+The code is free software under [GPL-3.0-or-later](LICENSE), without warranty. Copyright © 2026 duychris.
+Other people's software and data in the app, and where to get their source: [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Có sửa engine thì chạy `& $py -s gate/run_gate.py`: dựng lại M31 và Orion đã duyệt rồi so từng pixel. Chỉ sửa giao diện thì chạy các bài `gui_*.py` liên quan, xem [AGENTS.md](AGENTS.md) mục 3. Chi tiết: [gate/README.md](gate/README.md).
-
-## Dữ liệu và mạng
-
-App xử lý ảnh ngay trên máy, không tải ảnh của bạn lên đâu. App chỉ dùng mạng cho ba việc:
-
-- Tải danh mục sao Gaia từ Zenodo (1,2 GB), sau khi hỏi.
-- Tải model AI tô vùng đất, nếu bạn muốn dùng.
-- Lúc mở, bản cài đặt hỏi `studio.skyradar.vn` xem có bản mới không. Lời hỏi không kèm thông tin nào về bạn hay máy của bạn, và tắt được trong menu Trợ giúp. Trên Windows, app chỉ tải bản mới khi bạn bấm nút; trên Mac và Linux thì tải ở trang web.
-
-## Giấy phép
-
-- **Mã nguồn:** miễn phí và mở theo [GPL-3.0-or-later](LICENSE). Bản quyền © 2026 duychris.
-- **Phần mềm và dữ liệu của bên khác:** [THIRD_PARTY.md](THIRD_PARTY.md), kèm chỗ lấy mã nguồn của từng phần.
-- **Tên và logo:** GPL cho phép dùng, sửa và phân phối lại code, nhưng không cấp quyền dùng tên, nhãn hiệu "SkyRadar", "SkyRadar Astro Studio" và logo.
-  Bản đã sửa mà phát hành lại thì đổi tên và logo, và thay thông tin nhận ủng hộ trong `astrostudio/gui/donate.py`.
-- App được cung cấp nguyên trạng, không kèm bảo hành (GPL-3.0, mục 15 và 16). Nên giữ bản sao ảnh gốc.
-
-*In English: SkyRadar Astro Studio stacks and finishes astrophotos on Windows, macOS and Linux; get it at
-<https://studio.skyradar.vn>. The code is free software under GPL-3.0-or-later, without warranty. The licence does not grant rights to the "SkyRadar" and
-"SkyRadar Astro Studio" names or logo; please rename modified versions. Your photos stay on your computer.*
+The license covers the code, not the names "SkyRadar" and "SkyRadar Astro Studio" or the logo. If you publish a modified version, please give it another name and logo,
+and replace the donation details in `astrostudio/gui/donate.py`.

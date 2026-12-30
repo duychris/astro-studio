@@ -2,6 +2,16 @@
 
 Cập nhật: 2026-12-30, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## README tiếng Anh và bản 0.5.0 trên GitHub (Claude, 2026-12-30, nhánh `docs/github-en`)
+
+Chủ dự án: "Đưa README vào main, tạo bản 0.5.0 kèm năm file, đổi mô tả repo". Để người nước ngoài vào repo đọc được.
+
+- `README.md` là tiếng Anh, bản tiếng Việt dời sang `README.vi.md`. Sửa bên này thì sửa cả bên kia. Ảnh trong `docs/screens/` lấy từ trang web.
+- GitHub Releases: `v0.5.0`, tag ở 960dde5 (commit dựng bản Windows và Mac; bản Linux dựng từ 9badc8d, code app giống hệt). Năm file trùng SHA-256 với studio.skyradar.vn. Bản `v0.4.0-windows-zip` còn nguyên.
+- `setup/release.py` không đưa file lên GitHub. Ra bản mới thì phải tự chạy `gh release create`, không thì Releases lại cũ hơn trang web.
+- README ghi là chưa thử với file thật: RAW Canon, Sony, Fuji X-Trans, Seestar, mosaic deep-sky nhiều ô. Thử được loại nào thì sửa cả hai README.
+- PENDING: README chưa có ảnh Ngân Hà có tiền cảnh. Bộ OPPO dọc 00:08 (cây khô, lều) hợp nhất, phải chạy lại bằng 0.5.0 vì ảnh hiện có dựng bằng bản thử. Lệnh cài từ mã nguồn chưa thử trên máy sạch.
+
 ## 0.5.0 đã phát hành (Claude, 2026-12-30)
 
 - VERIFIED: Windows (.exe, .zip), Mac (hai loại chip), Linux 0.5.0 ở studio.skyradar.vn; tệp trên kho trùng mã kiểm với tệp đã dựng, `update.json` đọc được như app đọc. Tệp 0.4.0 còn nguyên.

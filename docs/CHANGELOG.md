@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30 (Claude, README tiếng Anh và GitHub Releases)
+
+- `README.md` viết bằng tiếng Anh, bản tiếng Việt ở `README.vi.md`. Có mục nói máy nào đã thử, máy nào chưa, và AI được dùng ở đâu.
+- Bản 0.5.0 có trên GitHub Releases, đủ file cho Windows, Mac, Linux. App không đổi.
+
 ## 0.5.0: ngang bản điện thoại (Claude, phát hành 2026-12-30, nhánh `feat/ngang-mobile`)
 
 - **Mặt nạ theo bản đồ trời.** Dự án Ngân Hà và pano mới đã định vị sao: vùng Ngân Hà lấy theo bản đồ trời cài sẵn (`skyplates.bin`), phủ cả khe bụi tối và phần dải mờ. Ảnh chưa định vị thì nhận theo độ sáng như trước.
