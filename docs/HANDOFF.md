@@ -39,7 +39,9 @@ Chủ dự án: "Đưa README vào main, tạo bản 0.5.0 kèm năm file, đổ
 - GitHub Releases: `v0.5.0`, tag ở 960dde5 (commit dựng bản Windows và Mac; bản Linux dựng từ 9badc8d, code app giống hệt). Năm file trùng SHA-256 với studio.skyradar.vn. Bản `v0.4.0-windows-zip` còn nguyên.
 - `setup/release.py` không đưa file lên GitHub. Ra bản mới thì phải tự chạy `gh release create`, không thì Releases lại cũ hơn trang web.
 - README ghi là chưa thử với file thật: RAW Canon, Sony, Fuji X-Trans, Seestar, mosaic deep-sky nhiều ô. Thử được loại nào thì sửa cả hai README.
-- PENDING: README chưa có ảnh Ngân Hà có tiền cảnh. Bộ OPPO dọc 00:08 (cây khô, lều) hợp nhất, phải chạy lại bằng 0.5.0 vì ảnh hiện có dựng bằng bản thử. Lệnh cài từ mã nguồn chưa thử trên máy sạch.
+- Ảnh Ngân Hà có tiền cảnh ở đầu hai README (`docs/screens/milky-way-tree.jpg`): chủ dự án chọn "bản 3" trong bốn bản. Dự án `Pictures/AstroStudio/oppo-cay-leu-050`, 58 tấm (048 đến 108 của bộ 00:08, bỏ 052, 064, 092),
+  dựng và xuất bằng bản 0.5.0 đã phát hành, khai tay cỡ điểm ảnh 2,69 (bản 0.5.0 không tự định vị được bộ này). Bộ thanh của cả bốn bản ở `ban-chinh-1-4.json` trong thư mục dự án.
+- PENDING: lệnh cài từ mã nguồn chưa thử trên máy sạch.
 
 ## 0.5.0 đã phát hành (Claude, 2026-12-30)
 

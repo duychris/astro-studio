@@ -11,6 +11,11 @@ App xử lý ảnh thiên văn cho **Windows, macOS và Linux**, giao diện ti�
 thiên hà, Dải Ngân Hà có tiền cảnh, pano, vệt sao và timelapse. Làm trước hết cho ảnh chụp bằng máy ảnh, có hay không có dark, flat, bias đều chạy;
 Dwarf 3 và Seestar cũng dùng được.
 
+<p align="center">
+  <img src="docs/screens/milky-way-tree.jpg" width="480" alt="Dải Ngân Hà trên cây khô và cái lều sáng đèn trên đồi"><br>
+  <sub>58 tấm × 30 giây chụp bằng điện thoại OPPO Find X9 Ultra trên tripod, không tracker. Ghép và chỉnh trong app.</sub>
+</p>
+
 ## Tải về
 
 Bản thử nghiệm, miễn phí, ở **[studio.skyradar.vn](https://studio.skyradar.vn)**. Cách cài và mã SHA-256 cũng ở đó.

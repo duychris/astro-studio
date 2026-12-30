@@ -19,6 +19,7 @@
 
 - `README.md` viết bằng tiếng Anh, bản tiếng Việt ở `README.vi.md`. Có mục nói máy nào đã thử, máy nào chưa, và AI được dùng ở đâu.
 - Bản 0.5.0 có trên GitHub Releases, đủ file cho Windows, Mac, Linux. App không đổi.
+- Đầu README có ảnh Ngân Hà trên cây khô và lều, 58 tấm từ điện thoại OPPO Find X9 Ultra, dựng bằng bản 0.5.0.
 
 ## 0.5.0: ngang bản điện thoại (Claude, phát hành 2026-12-30, nhánh `feat/ngang-mobile`)
 

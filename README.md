@@ -9,6 +9,11 @@ Shoot the Milky Way above a landscape and it stacks the sky on the stars and the
 If you know Sequator, that part will feel familiar, and this one runs on a Mac too. It also does nebulae and galaxies, star trails,
 panoramas and timelapse, and you edit the result in the same app.
 
+<p align="center">
+  <img src="docs/screens/milky-way-tree.jpg" width="480" alt="The Milky Way above a bare tree and a lit tent on a hill"><br>
+  <sub>58 × 30 s from a phone, an OPPO Find X9 Ultra on a tripod with no tracker. Stacked and edited in the app.</sub>
+</p>
+
 ![The Finish page with a star trails project open: the image in the middle, sliders on the right](docs/screens/finish-en.jpg)
 
 ## Download
