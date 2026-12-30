@@ -294,6 +294,7 @@ def _prep_raw(ctx, p, files, exif, ex, pct):
             'iso': int(e.get('iso') or 0),
             'fnumber': float(e.get('fnumber') or 0),
             'ev': timelapse.frame_ev(e),
+            **({'held': e['held']} if e.get('held') else {}),
             **st,
         })
         pct(75 + 20 * (i + 1) / n, f'chuẩn hoá màu {i + 1}/{n}')
@@ -354,6 +355,7 @@ def _prep_images(ctx, p, files, ex, pct):
             'iso': int(e.get('iso') or 0),
             'fnumber': float(e.get('fnumber') or 0),
             'ev': timelapse.frame_ev(e),
+            **({'held': e['held']} if e.get('held') else {}),
         })
         pct(78 * (i + 1) / n, f'đọc ảnh {i + 1}/{n}')
 

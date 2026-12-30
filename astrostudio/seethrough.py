@@ -19,7 +19,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import lens
+from . import lens, milkyway
 from .panosolve import SID, Rz
 from .widesolve import pix2vec, vec2pix
 
@@ -31,6 +31,7 @@ MARGIN = .02                    # of the width: how far off the edge the brush m
 WIDE = .08                      # of the width: a shaded stretch without a gap, wider than this, is a ridge and not a crown
 SURE = .05                      # of the width: where ground has nothing clearly dark this near, the paint decides and not the brightness
 RIM = .008                      # of the width: the edge of a ridge is not wider than this
+BOARD = .002                    # of the width: a beam or a wall is even over twice this at least, a crown is not
 LANDS = (.93, .9)               # shaded against the sky beside it: this is something in front of it; this, all the way down, is ground
 
 
@@ -117,10 +118,45 @@ class Shots:
         return cv2.remap(m, at[..., 0], at[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
 
-def through(lum, sky):
+def _boards(rs, paint):
+    """Beams, walls, poles with some light on them: the same brightness over a good many points, well below the sky. Nothing comes
+    through them, they shine by themselves; branches too fine to be told apart are never that even.
+    rs: brightness against the sky -> where they are, how bright they are there and just beside"""
+    W = rs.shape[1]
+    r = max(2, round(BOARD * W))
+    x = np.clip(rs, 0, 2).astype(np.float32)
+    even = (cv2.dilate(x, _disc(r)) - cv2.erode(x, _disc(r)) < .1) & (x < .6) & (paint > 0)
+    even = even.astype(np.uint8)
+    n, lab, stat, _ = cv2.connectedComponentsWithStats(even)
+    long_ = np.maximum(stat[:, cv2.CC_STAT_WIDTH], stat[:, cv2.CC_STAT_HEIGHT]) > .02 * W              # a dense tuft can be even for a few points
+    long_[0] = False
+    core = long_[lab].astype(np.float32)
+    s = max(1.5, 1.5 * r)
+    k = _g(core, s)
+    return core, np.where(k > .02, _g(x * core, s) / np.maximum(k, .02), 0), np.clip(k * 4, 0, 1)
+
+
+def _glow(bright, lit):
+    """which of the lit patches are a cloud over the lights of a town: bright all around as well, where a lamp has dark land or plain sky"""
+    n, lab, stat, _ = cv2.connectedComponentsWithStats(lit.astype(np.uint8))
+    cloud = np.zeros(n, bool)
+    r = 4
+    for i in range(1, min(n, 2000)):
+        x, y, a, b = stat[i, :4]
+        c = np.s_[max(0, y - r):y + b + r, max(0, x - r):x + a + r]
+        on = (lab[c] == i).astype(np.uint8)
+        ring = (cv2.dilate(on, _disc(r)) > cv2.dilate(on, _disc(1))) & (lab[c] == 0)
+        cloud[i] = ring.any() and float(np.percentile(bright[c][ring], 75)) > 1.15          # leaves may be in the way
+    return cloud[lab]
+
+
+def through(lum, sky, shade=None):
     """lum: brightness of a picture in which the land is sharp; sky: what the user painted, there (1 = sky).
+    shade: projects made since 2026-12-26: what evens out the dark corners of the lens; beams are told from branches, see _boards()
     -> how bright each point is against the sky behind it, how much of it is sky (1 .. 0)"""
     h, w = lum.shape
+    shot, boards = lum, shade is not None        # stars are looked for in the light as shot: evened out, the noise of the corners passes for them
+    lum = lum * shade if boards else lum
     q = max(1, round(w / 1000))
     W, H = w // q, h // q
     small = lambda x: cv2.resize(x, (W, H), interpolation=cv2.INTER_AREA)  # noqa: E731
@@ -147,6 +183,8 @@ def through(lum, sky):
     t = np.clip((rs - .1) / (LANDS[0] - .1), 0, 1)
     # lamps, tents: what shines on the land is not sky. Sky hangs together with the sky above, or shines much less than a lamp does
     lit = (rs * top > 1.35 * level) & (paint > 0)
+    if boards:
+        lit &= ~_glow(rs * top / np.maximum(level, 1e-7), lit)
     t = np.where(lit, 0, t)
     n, lab, stat, _ = cv2.connectedComponentsWithStats((t > .35).astype(np.uint8))
     hang = np.zeros(n, bool)
@@ -171,7 +209,7 @@ def through(lum, sky):
     far = cv2.distanceTransform(1 - dark, cv2.DIST_L2, 5) > 1.5 * CROWN * W if dark.any() else np.ones_like(seen)
     kept = cv2.morphologyEx((down(paint > 0) & far).astype(np.uint8), cv2.MORPH_OPEN, flat)
     if kept.any():                               # unless stars shine in it: then it is sky the brush, or the AI, went over
-        fine = l0 - cv2.medianBlur(lum, 5) if q < 2 else lum - _g(lum, 3)
+        fine = cv2.medianBlur(shot, 3) - cv2.medianBlur(shot, 5) if q < 2 else shot - _g(shot, 3)
         dull = 1 - cv2.dilate(lit.astype(np.uint8), _disc(max(2, r // 2)))                              # lights of a town are no stars
         star = dull * small((fine > 6 * 1.4826 * float(np.median(np.abs(fine[::4, ::4])))).astype(np.float32))
         usual = float(star[open_ > 0].mean()) if open_.any() else 0.
@@ -205,10 +243,15 @@ def through(lum, sky):
     shady = deep * (rs < LANDS[0])
     sw = _g(shady, 10 * u)
     lo = np.where(sw > .02, np.clip(_g((np.clip(rs, 0, 1) * shady).astype(np.float32), 10 * u) / np.maximum(sw, .02), .1, .85), .1)
+    if boards:
+        core, own, at = _boards(rs, paint)
+        lo = np.maximum(lo, lo + (np.clip(own + .03, .1, .7) - lo) * at)
     lo = big(_g(lo.astype(np.float32), 2 * u))
     T = np.clip((ratio - lo) / (LANDS[0] - lo), 0, 1)
     hold = np.clip(big(stands), 0, 1)                                          # 1: something stands here
     keep = 1 - np.maximum(big(_g(kept.astype(np.float32), 2 * u)), big(_g(deep, 2 * u)))
+    if boards:
+        keep = np.minimum(keep, 1 - big(_g(core, .7 * u)))
     inside = big(_g(seen.astype(np.float32), 2 * u))
     T = (T * inside * hold + 1 - hold) * np.clip(keep, 0, 1)
     ratio = np.clip(ratio / .985, 0, 1) * hold + 1 - hold
@@ -235,10 +278,12 @@ def _scale(a, b, on):
     return float(np.median(a) / max(float(np.median(b)), 1e-9)) if len(a) > 50 else None
 
 
-def rebuild(ctx, shots, a, land, m, pct=lambda *_: None, ease=False):
+def rebuild(ctx, shots, a, land, m, pct=lambda *_: None, ease=False, even=False):
     """a: the stack that follows the stars, land: the frames averaged as shot or None, m: what the user painted, on the first photo
     (1 = sky) -> the picture, how much of each point is sky; None: these frames do not tell, the older way is taken.
-    ease: projects made since 2026-12-25, see _ease() and _strays()"""
+    ease: projects made since 2026-12-25, see _ease() and _strays()
+    even: since 2026-12-26: how much comes through is measured with the dark corners of the lens evened out. In them the open sky is
+    darker than the sky carried on from the middle, was taken for something half covered, and got streaks (Fujifilm X-T5, 18 mm)"""
     h, w = m.shape
     if shots.sol is None or len(shots.files) < 3 or not shots.fits():
         return None
@@ -268,6 +313,11 @@ def rebuild(ctx, shots, a, land, m, pct=lambda *_: None, ease=False):
     if n < 32:
         return None
     r = a[y0:]
+    shade = None
+    if even:
+        lat = milkyway.galactic_latitude(shots.sol, w // 4, h // 4)
+        shade = milkyway.lens_shade((land if tripod else a).mean(2), m if tripod else at0, lat).astype(np.float32)
+        shade = shade if tripod else shade[y0:]
     free = shutil.disk_usage(ctx.work).free
     room = max(0, int(.5 * free / (n * w * 6)))
     if room < len(use):
@@ -280,7 +330,7 @@ def rebuild(ctx, shots, a, land, m, pct=lambda *_: None, ease=False):
         R = np.lib.format.open_memmap(tmp / 'ratio.npy', 'w+', np.float16, (len(use), n, w))
         V = np.lib.format.open_memmap(tmp / 'valid.npy', 'w+', bool, (len(use), n, w))
         if tripod:
-            ratio, T = through(land.mean(2), m)
+            ratio, T = through(land.mean(2), m, shade)
             weigh = ratio * _sm(T, 0, .15)       # a lamp is bright, but no sky
         clear = np.ones((n, w), bool)
         for i in ends:
@@ -297,7 +347,7 @@ def rebuild(ctx, shots, a, land, m, pct=lambda *_: None, ease=False):
             if tripod:
                 q, s = shots.moved(weigh, lambda p: shots.camera(i, p), rows), 0.
             else:
-                q, t = through(f.mean(2), painted(i, rows))
+                q, t = through(f.mean(2), painted(i, rows), shade)
                 q = q * _sm(t, 0, .15)
                 s = _sharp(t, painted(i, rows) < .5)
             B[k], R[k], V[k] = np.clip(f, -8, 8), q, ok
@@ -316,7 +366,7 @@ def rebuild(ctx, shots, a, land, m, pct=lambda *_: None, ease=False):
             k, g, _, _ = max(facts, key=lambda v: v[2] * (least / v[1]) ** .5)
             i = use[k]
             f, fok = np.array(B[k], np.float32), np.array(V[k])            # copies: a file still in use cannot be removed
-            ratio, T = through(f.mean(2), painted(i, rows))
+            ratio, T = through(f.mean(2), painted(i, rows), shade)
             ctx.log(f'   đất và cây lấy từ {shots.files[i].name}, tấm nét nhất')
         ks = [v[0] for v in facts]
         clean, least = _clean(B, R, V, ks, r, pct)

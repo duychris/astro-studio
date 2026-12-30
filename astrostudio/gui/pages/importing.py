@@ -1072,7 +1072,9 @@ class ImportPageMixin:
                 if img is not None else (None, tr('{p0}: không có ảnh xem trước').format(p0=Path(first).name), None)
         elif first and r.get('kind') != 'dwarf':
             img = first_look(first)
-            self._import_view = (img, tr('Ảnh light đầu tiên: {p0} (ảnh xem trước của máy, chưa xử lý)').format(p0=Path(first).name), None) \
+            own = str(first).lower().endswith('.raf')             # made from the readings, see first_look()
+            self._import_view = (img, (tr('Ảnh light đầu tiên: {p0} (dựng từ RAW, chưa xử lý)') if own else
+                                       tr('Ảnh light đầu tiên: {p0} (ảnh xem trước của máy, chưa xử lý)')).format(p0=Path(first).name), None) \
                 if img is not None else (None, tr('{p0}: không có ảnh xem trước nhúng').format(p0=Path(first).name), None)
         if self._import_view:
             self._show(self._import_view[0], self._import_view[1], rgb=self._import_view[2])

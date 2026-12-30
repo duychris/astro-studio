@@ -727,6 +727,7 @@ WINDOW = {
     '{p0} ({p1}, chưa xử lý)': '{p0} ({p1}, unprocessed)',
     '{p0}: không có ảnh xem trước': '{p0}: no preview image',
     'Ảnh light đầu tiên: {p0} (ảnh xem trước của máy, chưa xử lý)': 'First light frame: {p0} (camera preview, unprocessed)',
+    'Ảnh light đầu tiên: {p0} (dựng từ RAW, chưa xử lý)': 'First light frame: {p0} (made from the RAW file, unprocessed)',
     '{p0}: không có ảnh xem trước nhúng': '{p0}: no embedded preview image',
     'Không có trong danh mục Messier/NGC/IC. Vẫn chạy được: app tự dò vị trí theo các sao trong ảnh.':
         'Not in the Messier/NGC/IC catalogs. It still works: the app finds the position from the stars in the image.',
@@ -2221,6 +2222,8 @@ ENGINE = {
         '   ! only {p0}/{p1} frames matched with lens distortion corrected: using the usual alignment',
     '   căn sao có bù méo ống kính: {p0}/{p1} ảnh khớp; ':
         '   stars aligned with lens distortion corrected: {p0}/{p1} frames matched; ',
+    '   một độ méo ống kính chung cho mọi ảnh: {p0}/{p1} ảnh khớp thêm sao ở rìa, ảnh lệch nhất từ {p2} lên {p3} sao':
+        '   one lens distortion for all photos: {p0}/{p1} frames now meet more stars at the edges, the worst one went from {p2} to {p3} stars',
     '   xoá {p0} điểm nóng đứng yên trên nền trời':
         '   removed {p0} hot pixels standing still in the sky',
     'bỏ {p0}':

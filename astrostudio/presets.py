@@ -124,12 +124,12 @@ def _mw_tail(source, flatten, lights=()):
     """source: the RAW file that tells the maker's colours, or True: the picture keeps the colours it has. ground: '' = the whole
     picture follows the stars; else the file with the land the user painted. flatten: no flats, so take off the lens's dark corners.
     lights: RAW frames whose stars set the white balance of the sky; the land gets its own. Other files
-    (TIF, JPG) keep the colours they have. own_band: see stages_milkyway.how_shown; see_through: see seethrough.py, 2 = with the join eased;
-    sky_first: not located, so searched once more without the land; any_lens: see stages_milkyway.solve_wide; plates: the band and Ha helped by skyplates.py"""
+    (TIF, JPG) keep the colours they have. own_band: see stages_milkyway.how_shown; see_through: see seethrough.py, 2 = with the join eased, 3 = also
+    measured with the corners evened out, beams told from branches; sky_first: not located, so searched once more without the land; any_lens: see stages_milkyway.solve_wide; plates: the band and Ha helped by skyplates.py"""
     from .camera import RAW_EXT
     lights = [str(f) for f in lights if str(f).lower().endswith(RAW_EXT) or Path(f).is_dir()]
     tail = copy.deepcopy(MW_TAIL)
-    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, 'own_band': True, 'see_through': 2, 'sky_first': True, 'any_lens': True, 'plates': True, **({'flatten': True} if flatten else {}),
+    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, 'own_band': True, 'see_through': 3, 'sky_first': True, 'any_lens': True, 'plates': True, **({'flatten': True} if flatten else {}),
                          **({'balance': lights} if lights else {})}
     return tail
 
@@ -178,8 +178,9 @@ def template(kind, **kw):
         if preset == 'milkyway':                 # the Milky Way above a landscape: the stack goes to mw_split
             sp['land'] = True                    # and the same frames stacked as shot, for a sharp land
             sp['lens_align'] = True              # stars followed with the bend of the lens (lens.py)
+            sp['one_lens'] = True                # and one bend for all of them: right in dark corners too
             sp['land_mean'] = True               # a plain mean of them: drifting cloud stays smooth
-            sp['lamps_out'] = True               # but a torch or a car stays out of it, where and when it shone (flashes.py)
+            sp['lamps_out'] = 2                  # but a torch or a car stays out of it, where and when it shone (flashes.py); 2: grain is no lamp
             sp['guess_land'] = False             # the user paints the land, the app does not look for it
             sp['as_shot'] = True                 # the light of the frames kept: black level off, 1 = a burnt pixel
             sp['below_black'] = True             # and its darkest land: noise below 0 is not cut off when the dark is taken off

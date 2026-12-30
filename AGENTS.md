@@ -51,7 +51,7 @@ Người dùng cuối không cần biết các công cụ đó.
 ## 2. Luật cứng
 
 1. **Không di chuyển, đổi tên hay ghi đè file ảnh gốc.** Xuất bản mới thì đặt tên `_v2`, `_v3`, giữ bản cũ.
-2. **Ảnh đã duyệt không được đổi.** Sửa engine xong phải chạy `gate/run_gate.py`. M31 phải khớp từng pixel.
+2. **Ảnh đã duyệt không được đổi.** Có sửa engine thì phải qua gate đủ trước khi gộp vào `main` (mục 3). M31 phải khớp từng pixel.
    Tham số mới phải có mặc định = không đổi gì.
 3. **Không tăng `version` của một bước nếu kết quả mặc định không đổi.** Tăng `version` làm mọi dự án cũ phải chạy
    lại từ bước đó, mất nhiều phút. Ngược lại, nếu kết quả đổi thì bắt buộc tăng.
@@ -71,17 +71,17 @@ Người dùng cuối không cần biết các công cụ đó.
 $py = "$env:LOCALAPPDATA\siril\venv\Scripts\python.exe"
 & $py -s -m astrostudio tools          # kiểm công cụ
 & $py -s -m astrostudio gui            # mở app (hoặc nhấp đúp "SkyRadar Astro Studio.cmd")
-& $py -s gate/run_gate.py              # kiểm trước khi commit nếu có sửa engine
+& $py -s gate/run_gate.py              # gate đủ: một lần, trước khi gộp nếu có sửa engine
 & $py -s gate/run_gate.py --full       # thêm cả chuỗi M31 từ stack
 ```
 
 Chạy từ thư mục gốc của repo. Phải có `-s` để không dính gói Python của người dùng.
 Không có `gate/data/` (máy khác) thì gate chỉ chạy phần luật; xem [gate/README.md](gate/README.md).
-**Kiểm vừa đủ với phần đã sửa** (chủ dự án chốt 2026-12-23):
-- Sửa engine (mọi file trong `astrostudio/` ngoài `gui/`), hoặc nâng thư viện: chạy đủ gate.
+**Chỉ chạy gate khi cần, vừa đủ với phần đã sửa** (chủ dự án chốt 2026-12-23, nhắc lại 2026-12-26):
+- Sửa engine (mọi file trong `astrostudio/` ngoài `gui/`), hoặc nâng thư viện: trong lúc làm chỉ chạy bài kiểm dính tới phần vừa sửa. Gate đủ chạy **một lần**, ngay trước khi gộp vào `main` hay phát hành, không chạy lại sau mỗi lần sửa.
 - Chỉ sửa `gui/` hoặc chữ trên giao diện: chạy `gui_*.py` của phần đó và `i18n_check.py`, xem ảnh chụp; không cần `run_gate.py`.
 - Chỉ sửa tài liệu, thẻ nhớ: không cần chạy gì.
-- `gui/` mà đổi tham số ghi vào dự án, giá trị mặc định hay chuỗi bước thì tính là sửa engine. Không chắc thì chạy gate.
+- `gui/` mà đổi tham số ghi vào dự án, giá trị mặc định hay chuỗi bước thì tính là sửa engine. Không chắc thì để gate đủ trước khi gộp lo.
 
 Chạy gate từ một worktree thì đặt `$env:ASTRO_GATE_DATA` trỏ tới `gate\data` của thư mục repo chính.
 Cài máy mới: [setup/README.md](setup/README.md).
@@ -97,7 +97,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `denoise`, `sharpen`, `starnet`, `flatten_bg`, `finish`, `export` |
 | `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có; ảnh TIF (đã có màu) thì đưa về tuyến tính theo hồ sơ màu rồi stack thẳng, không debayer |
 | `raw.py`, `libraw/` | Đọc RAW: gọi LibRaw 0.22.1 qua ctypes, trả về điểm ảnh thô, lưới màu, ma trận màu, cân trắng |
-| `debayer.py` | Giải màu: RCD cho lưới Bayer, cách riêng cho X-Trans (chưa thử bằng file Fuji thật) |
+| `debayer.py` | Giải màu: RCD cho lưới Bayer, cách riêng cho X-Trans (đã thử bằng RAF X-T5 thật, 2026-12-26) |
 | `frames.py` | Mọi việc với một bộ ảnh: master dark/flat/bias, hiệu chuẩn, đo và căn sao, ghép deep-sky (`stack`), `colour_frames` đọc RAW có màu cho pano và vệt sao |
 | `ownstack.py` | Lõi ghép ảnh (numba, bắt buộc): khung đưa về mức trung bình của cả bộ, loại điểm chung ba kênh, khung nét tính nhiều hơn. `SHARP` = 6 cho trời Ngân Hà, `DEEP` = 3 cho deep-sky |
 | `compiled.py` | Chỗ numba lưu bản đã biên dịch |
@@ -122,7 +122,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `sensor.py` | Số đo thô của cảm biến, đọc từ một tấm RAW: màu thật của vệt sao, mức cháy sáng nằm ở đâu trong bản stack |
 | `colour.py` | Ma trận màu máy ảnh → sRGB cho mọi loại file; `camera.true_colour` và `true_sky_colour` áp nó; `maker` và `developer` cho dự án mới: cân trắng lúc chụp + ma trận của hãng, không gì khác |
 | `starless.py` | Tách sao tự viết, bước `starnet` (tên giữ từ thời StarNet2 vì dự án đã lưu có tên này) |
-| `lens.py` | Lỗi của ống kính: căn sao có bù méo, điểm nóng, lệch màu đỏ/lam, ám màu nền trời |
+| `lens.py` | Lỗi của ống kính: căn sao có bù méo (`one_lens`: một độ méo chung cho mọi tấm), điểm nóng, lệch màu đỏ/lam, ám màu nền trời |
 | `detail.py` | Khử nhiễu, làm nét sao, làm nét tinh vân sau tách sao; không AI. Thay Cosmic Clarity. Dự án cũ: `Project.modernise` đổi bước sắp chạy lại, bước đã xong giữ nguyên |
 | `background.py` | Gỡ nền tự viết, cách `astro` của bước `bge` (dự án cũ ghi GraXpert thì lúc chạy lại đổi sang cách này) |
 | `finishing.py`, `post.py` | Kéo giãn, màu, nền, sao; cắt, xoá bụi, tối góc |

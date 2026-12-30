@@ -77,6 +77,29 @@ def read(path):
     return out, colour
 
 
+def picture(path):
+    """The frame as the sensor lies, small (a third of the size, half for Bayer) -> h x w x 3 uint8, sRGB with the maker's colours
+    and nothing else done to it. Unlike the JPEG inside, which some cameras have already straightened, it lies on the readings
+    point for point"""
+    from . import camera
+    a, at = read(path)
+    m, wb, white, _ = facts(path)
+    n = len(at)
+    b, black = 3 if n == 6 else 2, float(camera.raw_black(path) or 0)
+    h, w = a.shape[0] // n * n, a.shape[1] // n * n
+    level = .93 * (white + 1) - black
+    rgb = np.empty((h // b, w // b, 3), np.float32)
+    for c in range(3):
+        total, count = np.zeros((h // b, w // b), np.float32), np.zeros((n // b, n // b), np.float32)
+        for y, x in np.argwhere(at == c):
+            total[y // b::n // b, x // b::n // b] += a[y:h:n, x:w:n]
+            count[y // b, x // b] += 1
+        rgb[..., c] = total / np.tile(count, (h // n, w // n)) - black
+    rgb = np.clip(rgb * (wb / wb[1] / level), 0, 1) @ m.T
+    rgb = np.clip(rgb, 0, 1)
+    return np.rint(255 * np.where(rgb < .0031308, 12.92 * rgb, 1.055 * rgb ** (1 / 2.4) - .055)).astype(np.uint8)
+
+
 def facts(path):
     """-> 3 x 3 camera to sRGB, white balance as shot, the reading of a burnt pixel, the balance for daylight: as LibRaw has them"""
     with opened(path) as (lib, f):

@@ -232,7 +232,7 @@ def true_dark(a):
     return (a + (own - a) * w).astype(np.float32)
 
 
-def behind_trees(ctx, art, a, land, m, sol, box, pct, ease=False):
+def behind_trees(ctx, art, a, land, m, sol, box, pct, ease=False, even=False):
     """seethrough.rebuild(), or None when the frames are not there any more or do not tell: the picture is made all the same"""
     note = Path(art['frames_note'])
     if not note.exists():
@@ -243,7 +243,7 @@ def behind_trees(ctx, art, a, land, m, sol, box, pct, ease=False):
         if not all(f.exists() for f in shots.files):
             ctx.log('   ! không còn đủ ảnh gốc để dựng trời sau cây: ghép đất như trước')
             return None
-        got = seethrough.rebuild(ctx, shots, a, land, m, pct, ease)
+        got = seethrough.rebuild(ctx, shots, a, land, m, pct, ease, even)
     except (OSError, RuntimeError, ValueError, MemoryError, IndexError, ArithmeticError, cv2.error) as e:
         ctx.log(f'   ! không dựng được trời sau cây ({type(e).__name__}: {e}): ghép đất như trước')
         return None
@@ -309,7 +309,7 @@ def st_mw_split(ctx, p, art):
             sol, _ = solve_wide(np.where(sky, half, np.median(half[sky])).astype(np.float32), known, ctx.log, pct, frame, wide)
     built = None
     if own and p['ground'] and p.get('see_through') and art.get('frames_note'):
-        built = behind_trees(ctx, art, a, land, m, sol, [fr[0], fr[1], fr[2] + l, fr[3] + t] if fr else [full_width, full_height, l, t], pct, int(p['see_through']) > 1)
+        built = behind_trees(ctx, art, a, land, m, sol, [fr[0], fr[1], fr[2] + l, fr[3] + t] if fr else [full_width, full_height, l, t], pct, int(p['see_through']) > 1, int(p['see_through']) > 2)
     if built is not None:
         a, m = built
         row = cv2.resize((m > .5).mean(0).astype(np.float32)[None], (milkyway.COLS, 1), interpolation=cv2.INTER_AREA)[0]

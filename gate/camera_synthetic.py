@@ -249,6 +249,64 @@ def _test_lamps(check, tmp):
     check('land without lamps: also when frames that do not fit are left out', ok and abs(float(np.median((a - scene)[spot]))) < 25)
 
 
+def _test_fuji(check, tmp):
+    """a made-up RAF: the JPEG is where the header says, whatever its EXIF holds, and has lost its turn mark; the picture for the brush
+    lies on the readings; land hardly above black is not taken for lit"""
+    import struct
+
+    from astrostudio import camera, flashes, raw
+    pic = np.zeros((90, 120, 3), np.uint8)
+    pic[:30] = 200
+    rng = np.random.default_rng(3)
+    pic[..., 1] += rng.integers(0, 40, pic.shape[:2], np.uint8)
+    jpg = _jpg_bytes(pic / 255.)
+    thumb = jpg[:900] + b'\xff\xd9' + bytes(2000) + b'\xff\xd8\xff' + bytes(3000)
+    exif = b'Exif\0\0II*\0' + struct.pack('<IHHHIHHI', 8, 1, 0x112, 3, 1, 6, 0, 0) + thumb
+    whole = jpg[:2] + b'\xff\xe1' + struct.pack('>H', len(exif) + 2) + exif + jpg[2:]
+    f = tmp / 'DSCF0001.RAF'
+    f.write_bytes((b'FUJIFILMCCD-RAW ' + bytes(68) + struct.pack('>2I', 148, len(whole))).ljust(148, b'\0') + whole + bytes(5000) + jpg[:700] + b'\xff\xd9')
+    got = camera.embedded_jpeg(f)
+    img = cv2.imdecode(np.frombuffer(got, np.uint8), cv2.IMREAD_COLOR) if got else None
+    check('Fujifilm: the preview inside is the one the header names, lying as the sensor does', img is not None and img.shape == pic.shape and
+          got.find(struct.pack('<HHIHH', 0x112, 3, 1, 1, 0)) > 0, 'none' if img is None else str(img.shape))
+    from astrostudio import timelapse
+    told = []
+    for auto, by_hand in ((100, 0), (200, 0), (0, 400)):
+        note = b'FUJIFILM' + struct.pack('<IH', 12, 2) + struct.pack('<HHIHH', 0x140b, 3, 1, auto, 0) + struct.pack('<HHIHH', 0x1403, 3, 1, by_hand, 0)
+        f.write_bytes(b'FUJIFILMCCD-RAW '.ljust(148, b'\0') + b'Exif\0\0II*\0' + struct.pack('<IH', 8, 0) + b'FUJIFILM\0' + bytes(40) + note)
+        told.append(camera.read_exif(f).get('held', 0))
+    meta = [{'exp': 15., 'iso': 2000, 'fnumber': 2.8, 'lum_sky': .01 * 2 ** (.1 * i - (i >= 6)), 'held': int(i >= 6),
+             'ev': timelapse.frame_ev({'exposure': 15., 'iso': 2000, 'fnumber': 2.8, 'held': int(i >= 6)})} for i in range(12)]
+    line = np.array(timelapse.compute_deflicker(meta, {'holy_grail': 1.})['final_curve'])
+    check('Fujifilm: DR200 and DR400 are read, and a night where the camera changed to DR200 is levelled', told == [0, 1, 2] and
+          np.abs(np.diff(line) - .1).max() < .01, f'{told} {np.diff(line).round(2)}')
+    at = np.array([[1, 1, 0, 1, 1, 2], [1, 1, 2, 1, 1, 0], [2, 0, 1, 0, 2, 1], [1, 1, 2, 1, 1, 0], [1, 1, 0, 1, 1, 2], [0, 2, 1, 2, 0, 1]])
+    a = np.full((180, 240), 1024 + 300, np.uint16)
+    a[60:, 150:] = 1024 + 6000
+    old = raw.read, raw.facts, camera.raw_black, camera.read_exif, flashes.look
+    try:
+        raw.read = lambda _f: (a, at)
+        raw.facts = lambda _f: (np.eye(3, dtype=np.float32), np.ones(3, np.float32), 16383, np.ones(3, np.float32))
+        camera.raw_black = lambda _f: 1024.
+        q = raw.picture(f)
+        want = [255 * (1.055 * (v / (.93 * 16384 - 1024)) ** (1 / 2.4) - .055) for v in (300, 6000)]
+        check('Fujifilm: the picture for the brush lies on the readings, in the light of the frame', q.shape == (60, 80, 3) and
+              np.abs(q[:20].astype(float) - want[0]).max() < 1.01 and np.abs(q[20:, 50:].astype(float) - want[1]).max() < 1.01 and
+              np.abs(q[20:, :50].astype(float) - want[0]).max() < 1.01, f'{q.shape} {q[5, 5]} {q[40, 70]} {want}')
+        n = 24
+        maps = np.full((n, 6, 60, 80), 1024 + 150., np.float32) + rng.normal(0, 3, (n, 6, 60, 80))
+        maps[:, :, 40:] = 1024 + 26 * np.maximum(rng.normal(1, .3, (n, 6, 20, 80)), .1)
+        maps[11, :, 44:54, 20:50] += 90
+        maps = maps.astype(np.float32)
+        camera.read_exif = lambda f: {'date': f'2026:05:17 00:{int(Path(f).stem):02d}:00'}
+        flashes.look = lambda files, tell=None: maps
+        lights = [Path(f'{i}.raf') for i in range(n)]
+        lit = [{i for i in range(n) if lights[i] in q and q[lights[i]][40:].mean() > .02} for q in (flashes.for_land(lights, lambda *_: None, g) for g in (False, True))]
+    finally:
+        raw.read, raw.facts, camera.raw_black, camera.read_exif, flashes.look = old
+    check('land without lamps: grain of land hardly above black is no lamp, a torch on it is', len(lit[0]) > 12 and lit[1] == {11}, str([sorted(x) for x in lit]))
+
+
 def _test_open_align(check, tmp):
     folder = tmp / 'pano_align'
     folder.mkdir()
@@ -408,6 +466,7 @@ def run(check):
         _test_scan_camera(check, tmp)
         _test_rebuild_land(check, tmp)
         _test_lamps(check, tmp)
+        _test_fuji(check, tmp)
         _test_open_align(check, tmp)
         _test_no_stars(check)
         _test_any_lens(check)

@@ -1,9 +1,21 @@
 # Changelog
 
+## Chưa phát hành: máy ảnh Fujifilm, sao ở góc tối (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
+
+Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans đúng ngay, sáu chỗ sau thì sai và đã sửa:
+
+- **Ảnh xem trước của file RAF**: trước đây app không lấy được, nên trang Nhập ảnh trống và không tô được đất.
+- **Tô đất trên ảnh Fuji khớp với ảnh ghép**: JPEG trong RAF đã bị máy nắn méo ống kính, lệch RAW tới khoảng 60 điểm ảnh. App nay dựng ảnh để tô từ chính RAW.
+- **Đất rất tối không còn bị báo nhầm là có đèn rọi** ở ảnh Ngân Hà (bộ X-T5: 41/45 tấm báo nhầm, nay 0). Đèn thật của bộ X9 vẫn bắt đủ như trước. Chỉ áp cho dự án mới.
+- **Timelapse Fuji lúc bình minh không còn tối sập một bậc**: máy để DR tự động đổi sang DR200 thì RAW tối đi một nửa mà ISO, tốc độ vẫn ghi như cũ. App nay đọc được mục đó, thanh **Khử bước nhảy sáng** san được chỗ này. Dự án timelapse cũ phải tạo lại mới có.
+- **Sao ở góc tối không còn bị kéo vệt** khi ghép Ngân Hà bằng ống góc rộng, máy hãng nào cũng vậy: app đo một độ méo ống kính chung cho mọi tấm thay vì đoán riêng từng tấm. Góc dưới trái của bộ X-T5 từng lệch tới 28 điểm ảnh, nay dưới 0,6. Chỉ áp cho dự án mới.
+- **Hết vệt sáng giữa các vật che ở góc tối của ảnh, thanh gỗ và tường được rọi sáng không còn ngả xám, lẫn sao** ở ảnh Ngân Hà có tô đất: app bù tối góc trước khi đo chỗ nào là trời. Chỉ áp cho dự án mới.
+- **Hết mảng nâu dán vào giữa trời cạnh ngọn cây** khi lõi Ngân Hà nằm sát cây: app từng tưởng chỗ trời sáng đó là đèn (gặp ở ảnh cây khô chụp bằng OPPO Find X9 Ultra). Chỉ áp cho dự án mới.
+
 ## Chưa phát hành: ảnh xem trước và định vị sao với RAW điện thoại (Claude, 2026-12-30, nhánh `claude/festive-robinson-448a6b`)
 
 - **Ảnh xem trước đúng với DNG của điện thoại.** Trước đây trang Nhập ảnh, cọ tô đất và AI tìm trời nhận nhầm ảnh phụ dùng cho màn hình HDR (trời xám, đất nhiễu màu). Nay là ảnh chụp thật, đứng đúng chiều.
-  File RAF của Fujifilm X-T5 trước đây không hiện được ảnh, nay hiện được. Vài file Nikon hỏng ảnh xem trước cũng hết. Máy khác giữ nguyên.
+  Vài file Nikon hỏng ảnh xem trước cũng hết. Máy khác giữ nguyên.
 - **Định vị sao khi không biết cỡ điểm ảnh** (Dải Ngân Hà, dự án mới): dò như cũ mà không ra thì dò thêm một lượt không bỏ sót góc nhìn nào. Lúc không định vị được thì chờ lâu hơn khoảng 2 đến 9 giây.
   Định vị được thì cây khô trước trời sao mới tách sạch. Dự án cũ giữ nguyên.
 
@@ -50,6 +62,7 @@ Chỉ áp dụng cho dự án tạo mới. Dự án cũ và ảnh đã duyệt g
 - Đổi giao diện sang phong cách Apple Dark Mode (nền đêm thiên văn `#0b0e14`, màu nhấn xanh `#409cff`, thanh điều hướng kính mờ, hệ chữ San Francisco).
 - Bổ sung mục **Hệ sinh thái SkyRadar** (`#gioi-thieu` / `#ecosystem`) giới thiệu mối liên kết giữa `skyradar.vn` (dự báo săn ảnh, 54 điểm chụp) và `Astro Studio` (xử lý RAW offline).
 - Viết lại toàn bộ nội dung tiếng Việt (`/`) và tiếng Anh (`/en/`) theo lối trực diện, súc tích; thêm tab chuyển xem nhanh hai màn hình chính trong app.
+
 
 ## 2026-12-26 (Claude, trang studio.skyradar.vn: tiếng Anh, bài hướng dẫn, SEO)
 

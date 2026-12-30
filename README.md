@@ -51,9 +51,9 @@ There are step-by-step guides for [the Milky Way](https://studio.skyradar.vn/en/
 
 ## Tested so far, and not
 
-Tested on real photos from the Nikon D4, D600 and Z6 II, on panoramas from the D810 and Z 8, on DNG files from an OPPO Find X9 Ultra phone, and on Dwarf 3 frames.
+Tested on real photos from the Nikon D4, D600 and Z6 II, on panoramas from the D810 and Z 8, on DNG files from an OPPO Find X9 Ultra phone, on X-Trans RAF files from a Fujifilm X-T5, and on Dwarf 3 frames.
 
-Not tested on real files yet: RAW from Canon and Sony cameras, Fuji X-Trans, Seestar, and deep-sky mosaics of several panels. The app accepts all of them, I just can't promise the result.
+Not tested on real files yet: RAW from Canon and Sony cameras, Seestar, and deep-sky mosaics of several panels. The app accepts all of them, I just can't promise the result.
 The Mac and Linux versions pass their tests on GitHub's machines, but few people have used them on their own computers.
 
 If you have any of those, please [open an issue](https://github.com/duychris/astro-studio/issues) and tell me how it went, also when it worked. For a bug, include your system, your camera and the step where it stopped.
