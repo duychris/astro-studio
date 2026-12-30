@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Vùng Ngân Hà ôm sát, xem và sửa mask (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`, tách từ `main` 2930c75, chủ dự án đồng ý gộp vào `main` trên máy khi gate đạt, CHƯA đẩy lên GitHub, chưa phát hành)
+## Vùng Ngân Hà ôm sát, xem và sửa mask (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`, tách từ `main` 2930c75, đã gộp vào `main` trên máy 2026-12-31, chủ dự án đồng ý, CHƯA đẩy lên GitHub, chưa phát hành)
 
 Chủ dự án: "Ở phần mask ngân hà chưa thông minh như mask HA. Ngoài ra, thay vì Làm tối các vùng khác thì đổi thành: Xem vùng đã chọn => hiển thị mask => có thể modify mask - tự tạo lại feather sau khi tẩy".
 
@@ -22,6 +22,7 @@ Chủ dự án: "Ở phần mask ngân hà chưa thông minh như mask HA. Ngoà
 - VERIFIED (bản gộp, offscreen): `gui_region_mask` 26 trên bản sao `d600alc-2` và `oppo-cay-leu-050`, `gui_regions`, `gui_export_view` (phần `edit`), `gui_areas`, `gui_land`, `gui_auto`, `gui_round3`, `gui_timelapse`, `gui_trails project`, `gui_compare`, `gui_projects`, `gui_newimport`, `gui_takes`, `gui_delete`, `i18n_check` đạt. Đã xem ảnh chụp cửa sổ 1440 và 1100, tiếng Việt và tiếng Anh. `gui_dot2`, `gui_dot3` trượt đúng các mục trượt sẵn.
 - VERIFIED (bản gộp 1ae7d3d, 2026-12-31 06:02): gate đủ `run_parallel.py` 875 mục đạt, M31 và Orion lệch 0.
 - `main` tiến tiếp lên ad3ccaa (ba bản sửa RAW) trong lúc gate chạy: đã lấy về lần nữa, chỉ vướng CHANGELOG và HANDOFF. `gui_region_mask`, `gui_land`, `gui_newimport`, `gui_takes`, `gui_dot4_import` (thêm `mw_seen` vào `SINCE`), `i18n_check` đạt trên bản này.
+- VERIFIED (bản đã gộp, 33328a1): gate đủ `run_parallel.py` 884 mục đạt, M31 và Orion lệch 0.
 
 ## Mức đen của máy ảnh đời cũ, flat không có bias (Claude, 2026-12-31, nhánh `fix/muc-den-raw`, tách từ `fix/xem-truoc-raw`, đã gộp vào `main` trên máy, CHƯA phát hành)
 
