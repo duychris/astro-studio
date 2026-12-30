@@ -37,7 +37,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Vòng tròn quanh sao](vong-tron-quanh-sao.md) — tách sao để sót sao; soi ảnh cuối ở 100 %
 - [Chấm ảnh bằng Gemini](cham-anh-bang-gemini.md) — thấy đúng triệu chứng, hay sai nguyên nhân; đo lại từng bước
 - [Timelapse](timelapse.md) — 3 bước prep/finish/export, FFmpeg tuỳ chọn, proxy 16-bit, deflicker giữ dốc sáng, Holy Grail + PCHIP, sao chổi trên nền trời, bám lõi Ngân Hà, nối nhiều đêm, ô bỏ khung sương trùm; file dở không để ở output
-- [Ngừng dài là set khác](ngung-dai-la-set-khac.md) — không ghép qua chỗ ngừng dài; kiểm từng tấm dark
+- [Ngừng dài là set khác](ngung-dai-la-set-khac.md) — không ghép qua chỗ ngừng dài, cũng không qua chỗ máy bị lệch; kiểm từng tấm dark
 - [AI là phần tải thêm](ai-tai-them.md) — người dùng tự tải model; tích "Giữ tiền cảnh" là AI tìm trời, phần còn lại thành đất, sửa bằng cọ
 - [Mask Ngân Hà](mask-ngan-ha.md) — viền tan thật rộng, giáp đất sát mép; AI không khoanh được dải
 - [Tripod và tracker](tripod-va-tracker.md) — hai kiểu chụp, đất xử lý khác nhau; tách cây bằng trời sạch x bóng cây
@@ -45,3 +45,4 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Không còn Siril](thu-stack-rieng.md) — từ 0.3.9 mọi bước là code của app (raw, debayer, frames, ownstack, platesolve, spcc); số đo so với Siril, bẫy; đừng đưa Siril trở lại
 - [Trang studio.skyradar.vn và SEO](trang-studio-seo.md) — hai thứ tiếng, tám cặp bài; sửa một bên thì sửa cả bên kia, đừng ghi điều chưa kiểm
 - [So với bản điện thoại](ngang-ban-dien-thoai.md) — so hai chiều từng nút; tối góc một đường cong chung ba màu; lưới hướng đừng kéo giãn
+- [Số tấm Ngân Hà](so-tam-ngan-ha.md) — ghép 30, 60, 100, 200 tấm: trời mịn hơn, chỗ giáp núi nhoè; lượt trên 45 tấm mặc định lấy 30

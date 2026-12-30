@@ -22,7 +22,8 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `mosaic_synthetic.py` | Kiểm nhận diện và ghép mosaic trên trời giả lập. Không cần dữ liệu; `run_gate.py` gọi trong phần luật |
 | `gui_mosaic.py` | Trang Nhập ảnh với một thư mục nhiều ô và các stack có sẵn: app tự nhận, chụp màn hình (offscreen) |
 | `badframes_synthetic.py` | Kiểm bước tìm ảnh bị ánh sáng lạ trên nền trời giả lập. Không cần dữ liệu; `run_gate.py` gọi trong phần luật |
-| `gui_badframes.py` | Danh sách ảnh nghi hỏng ở trang Nhập ảnh và Kiểm tra khung, chụp màn hình (offscreen) |
+| `framecheck_synthetic.py` | Kiểm phép soi từng tấm trước khi ghép (mây, mất nét, rung, đèn, khác thông số, file cụt, sương trôi không bị báo oan) và phép nhận máy bị lệch giữa lượt (đất trôi trên tracker không bị báo oan) trên sao và đất giả lập. Không cần dữ liệu; `run_gate.py` gọi trong phần luật |
+| `gui_badframes.py` | Ảnh nghi hỏng ở trang Nhập ảnh (ảnh máy ảnh: lưới ảnh; Seestar: danh sách trên trang) và Kiểm tra khung, chụp màn hình (offscreen) |
 | `gui_stackfile.py <dự án> <thư mục mới>` | Nút xuất ảnh đã ghép ở trang Chạy, trên bản thay thế của dự án (thêm `window` để mở cửa sổ thật) |
 | `star_removal.py` | Đo tách sao tự viết trên năm cảnh sao giả, khoảng 2 phút. Chạy khi sửa `starless.py` |
 | `gui_older.py <dự án cũ> <thư mục mới>` | Dự án làm bằng Cosmic Clarity, StarNet2: lời báo và nút đổi sang cách của app, rồi chạy tới ảnh xuất (thêm `window` để mở cửa sổ thật, `look` để không chạy) |
@@ -53,6 +54,10 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `gui_next.py <dự án đã xong> <thư mục mới>` | Nút "Tiếp" qua các trang, trên bản thay thế của dự án (thêm `window` để mở cửa sổ thật; thêm dự án khác để xem đường đi) |
 | `gui_donate.py <vi\|en> <thư mục ra>` | Nút ủng hộ, thẻ VietQR (đọc lại mã từ ảnh chụp cửa sổ, tài khoản giả), menu Trợ giúp, hộp Giới thiệu; không mở trình duyệt |
 | `gui_delete.py <thư mục mới>` | Nút "Xoá dự án" trên các dự án giả tự tạo (thêm `window` để mở cửa sổ thật và thử Thùng rác thật) |
+| `sets.py` | Tách bộ ảnh trong một thư mục trên danh sách khung giả: theo máy, tiêu cự, giờ phơi, ISO, giờ chụp, xoay máy; nhận dark từng tấm; pano, chụp bù trừ sáng, timelapse, deep-sky nhiều đêm. Chạy khi sửa `scan.py`, `camera.py` |
+| `gui_takes.py`, `gui_newimport.py` | Trang Nhập ảnh: màn chọn lượt chụp, đổi loại Light / Dark, kéo thả, chọn vài tấm, lưới ảnh và số tấm sẽ ghép, máy bị lệch giữa lượt, thêm và bỏ dark, sáu mục tiêu (offscreen, thư mục tạm) |
+| `gui_projects.py` | Bảng dự án, chọn, mở, xoá hai kiểu; ảnh hiện ở trang Chạy, phần trăm không tụt, Trước / sau (offscreen, dự án giả) |
+| `gui_compare.py` | Căn ảnh gốc lên ảnh kết quả cho nút Trước / sau: xoay, cắt, thu nhỏ, ảnh đã tách sao, pano (trời giả có đáp án) |
 | `gui_shots.py <dự án> <thư mục ra>` | Mở app ẩn, chụp cả 7 trang |
 | `gui_finish.py <dự án> <thư mục ra>` | Thử thanh trượt |
 | `gui_drag.py <dự án> [thanh…] [--framing]` | Kéo thanh trong cửa sổ thật, đếm số hình đổi mỗi giây trước khi nhả tay. Chạy một mình, vì nó đo thời gian |

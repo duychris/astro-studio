@@ -145,6 +145,9 @@ def rules():
     import badframes_synthetic
     for name, ok in badframes_synthetic.run().items():
         check(f'stray light: {name}', ok)
+    import framecheck_synthetic
+    for name, ok in {**framecheck_synthetic.run(), **framecheck_synthetic.knocked()}.items():
+        check(f'look at every frame: {name}', ok)
     cam = t('camera', lights=['a'])
     check('stray light is only reported, frames are left out when asked', 'skip' not in cam[0]['params'] and
           t('camera', lights=['a'], skip=['b'])[0]['params']['skip'] == ['b'])

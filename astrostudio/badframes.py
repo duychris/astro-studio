@@ -3,6 +3,7 @@
 Each frame's empty-sky map is compared with the frames most like it, taken shortly before or after. What the lens does (dark
 corners) and what is in the sky (nebulae) is in both and drops out; light that came into one frame only stays. Satellites and
 planes are too thin to show here: rejection while stacking takes care of them."""
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
@@ -28,12 +29,20 @@ def sky_map(img):
     return m / max(float(np.median(m)), 1e-3), float(np.median(m))
 
 
+@lru_cache(8)
+def _slopes(h, w):
+    y, x = np.mgrid[-1:1:h * 1j, -1:1:w * 1j]
+    return np.stack([np.ones_like(x), x, y, x * x, x * y, y * y], -1)
+
+
 def _smooth_part(d, keep):
     """broad slope of a map (order 2), from the cells in `keep`"""
-    h, w = d.shape
-    y, x = np.mgrid[-1:1:h * 1j, -1:1:w * 1j]
-    A = np.stack([np.ones_like(x), x, y, x * x, x * y, y * y], -1)
-    c = np.linalg.lstsq(A[keep], d[keep], rcond=None)[0]
+    A = _slopes(*d.shape)
+    B, v = A[keep], d[keep].astype(np.float64)
+    try:
+        c = np.linalg.solve(B.T @ B, B.T @ v)              # several times as fast as lstsq, to the same digits
+    except np.linalg.LinAlgError:                          # the cells kept lie in one line
+        c = np.linalg.lstsq(B, v, rcond=None)[0]
     return A @ c
 
 
@@ -53,19 +62,26 @@ def _extra(a, b):
     return r - m, sd
 
 
-def _companions(maps, i, leave=()):
-    """the frames most like frame i, taken shortly before or after: at most LIKE, and only those about as close as the closest"""
-    a = maps[i]
+def _companions(maps, i, leave=(), known=None):
+    """the frames most like frame i, taken shortly before or after: at most LIKE, and only those about as close as the closest.
+    known: how much two frames differ, kept from one call to the next; it is the same both ways"""
+    a, known = maps[i], {} if known is None else known
+
+    def apart(j):
+        at = min(i, j), max(i, j)
+        if at not in known:
+            known[at] = float(np.sqrt(np.mean(_extra(a, maps[j])[0] ** 2)))
+        return known[at]
     # by all that differs, not the robust spread: a nebula in one of them only means another field of a mosaic
-    near = [(float(np.sqrt(np.mean(_extra(a, maps[j])[0] ** 2))), j) for j in range(max(0, i - NEAR), min(len(maps), i + NEAR + 1))
+    near = [(apart(j), j) for j in range(max(0, i - NEAR), min(len(maps), i + NEAR + 1))
             if j != i and j not in leave and maps[j] is not None and maps[j].shape == a.shape]
     near.sort()
     return [j for s, j in near[:LIKE] if s < 1.6 * near[0][0] or j in [q for _, q in near[:2]]]
 
 
-def _compare(maps, i, leave=()):
+def _compare(maps, i, leave=(), known=None):
     """frame i against its companions: (map of the light it has more, spread, how far the companions differ) or None"""
-    near = _companions(maps, i, leave) if maps[i] is not None else []
+    near = _companions(maps, i, leave, known) if maps[i] is not None else []
     if len(near) < 2:
         return None                                                   # two frames that differ: nobody knows which one is bad
     ref = np.stack([maps[j] for j in near])
@@ -101,7 +117,8 @@ def _judge(seen, usual):
 def check_maps(maps):
     """maps: list of sky maps or None -> per frame None or {'why': 'band'|'glow', 'strength', 'box': (x0, y0, x1, y1) 0..1}.
     Nothing is reported for a set whose frames differ too much from each other (a panorama, a walk through the garden)."""
-    seen = {i: c for i in range(len(maps)) if (c := _compare(maps, i))}
+    known = {}
+    seen = {i: c for i in range(len(maps)) if (c := _compare(maps, i, known=known))}
     if not seen:
         return [None] * len(maps)
     usual = float(np.median([c[1] for c in seen.values()]))           # not the frame's own: a spoilt one is restless itself
@@ -113,7 +130,7 @@ def check_maps(maps):
         return [None] * len(maps)
     # a spoilt frame can put a clean neighbour in a bad light: look at the suspects again without the other suspects
     for i in sorted(bad, key=lambda i: out[i]['strength']):
-        c = _compare(maps, i, bad - {i})
+        c = _compare(maps, i, bad - {i}, known)
         if c:
             out[i] = _judge(c, usual)
             if not out[i]:

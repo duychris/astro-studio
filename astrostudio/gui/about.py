@@ -11,13 +11,13 @@ from .i18n import tr
 SOURCE = 'https://github.com/duychris/astro-studio'      # the GPL needs people to find the source from the app
 SIRIL = 'https://siril.org'
 OWN = (
-    (tr('Ghép ảnh'), tr('Đo sao trong từng tấm, căn có bù méo ống kính, bỏ vệt máy bay, vệ tinh và số đo lạc. Tấm nào nét, ít nhiễu thì được tính nhiều hơn.')),
-    (tr('Dark, flat và giải màu'), tr('Trừ dark, chia flat, vá điểm nóng, tính màu cho lưới Bayer và Fuji X-Trans.')),
-    (tr('Định vị và cân màu'), tr('Nhận ra vùng trời từ hình sao dù ảnh không ghi toạ độ, đo độ méo ống kính, rồi cân màu theo sao Gaia.')),
-    (tr('Gỡ nền, khử nhiễu, làm nét, tách sao'), tr('Tính từ chính ảnh của bạn, không dùng AI.')),
-    (tr('Dải Ngân Hà'), tr('Trời ghép theo sao, đất ghép riêng. Vùng dải lấy theo ánh sáng thật nên mép tan dần.')),
-    (tr('Pano và mosaic'), tr('Đặt từng tấm vào đúng chỗ trên bầu trời rồi mới nối, ghép xong vẫn đổi được kiểu chiếu.')),
-    (tr('Star trails và timelapse'), tr('Bảy kiểu vệt vẽ lại từ một lần ghép, khử nhấp nháy, cân chỗ đổi tốc độ và ISO.')),
+    (tr('Ghép ảnh'), tr('Căn sao có bù méo ống kính, bỏ vệt máy bay, vệ tinh. Tấm nét được tính nhiều hơn.')),
+    (tr('Dark, flat và giải màu'), tr('Trừ dark, chia flat, vá điểm nóng, giải màu Bayer và X-Trans.')),
+    (tr('Định vị và cân màu'), tr('Tìm toạ độ theo hình sao, cân màu theo sao Gaia.')),
+    (tr('Gỡ nền, khử nhiễu, làm nét, tách sao'), tr('Tính từ chính ảnh, không dùng AI.')),
+    (tr('Dải Ngân Hà'), tr('Trời ghép theo sao, đất ghép riêng.')),
+    (tr('Pano và mosaic'), tr('Đặt từng tấm vào đúng chỗ trên trời rồi mới nối. Ghép xong vẫn đổi được kiểu chiếu.')),
+    (tr('Star trails và timelapse'), tr('Bảy kiểu vệt từ một lần ghép, khử nhấp nháy, cân chỗ đổi tốc độ và ISO.')),
 )
 OTHERS = (
     (tr('Đọc file RAW'), 'LibRaw'),
@@ -88,15 +88,14 @@ class About(QDialog):
         def link(url, text):
             return f'<a style="color:{theme.C["accent"]}" href="{url}">{text}</a>'
         rows(tr('Phần Astro Studio tự viết'), OWN,
-             tr('Từ bản 0.3.9 app tự làm mọi bước, từ file RAW tới ảnh cuối, không gọi phần mềm xử lý ảnh nào khác.'))
+             tr('Từ bản 0.3.9 app tự làm hết, từ RAW tới ảnh cuối.'))
         rows(tr('Phần dùng của người khác'), OTHERS)
         v.addWidget(_text(tr('Giấy phép và lời cảm ơn'), 'aboutHead'))
-        v.addWidget(_text(tr('Phần mềm miễn phí, mã nguồn mở theo giấy phép GPL-3.0 trở lên.')))
+        v.addWidget(_text(tr('Mã nguồn mở, giấy phép GPL-3.0 trở lên.')))
         v.addWidget(_text(tr('Mã nguồn và giấy phép của các phần đi kèm: {link}').format(
             link=link(SOURCE, 'github.com/duychris/astro-studio')), link=True))
         v.addSpacing(8)
-        v.addWidget(_text(tr('Tới bản 0.3.8, phần ghép ảnh, định vị và cân màu chạy bằng {siril}. Cảm ơn nhóm Siril. Astro Studio là dự án độc lập, '
-                             'không phải sản phẩm của nhóm Siril.').format(siril=link(SIRIL, 'Siril')), link=True))
+        v.addWidget(_text(tr('Tới bản 0.3.8, phần ghép ảnh, định vị và cân màu chạy bằng {siril}. Cảm ơn nhóm Siril. Astro Studio là dự án độc lập.').format(siril=link(SIRIL, 'Siril')), link=True))
         v.addStretch()
         area = QScrollArea()
         area.setWidgetResizable(True)

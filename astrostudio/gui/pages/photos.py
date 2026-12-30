@@ -126,7 +126,7 @@ class PhotoPageMixin:
         for b in (self.k_prev, self.k_next):
             b.setFixedWidth(32)
         self.k_open = button(q, tr('Mở tấm này'), tr('Xem riêng tấm này, tô phần muốn giữ hoặc bỏ'), lambda: self._open_photo())
-        self.k_skip = button(q, tr('Bỏ tấm này'), tr('Không dùng tấm này, trừ chỗ không còn tấm nào khác. Bấm lại để dùng.'), lambda: self._skip_photo())
+        self.k_skip = button(q, tr('Bỏ tấm này'), tr('Không dùng tấm này, trừ chỗ không có tấm khác. Bấm lại để dùng'), lambda: self._skip_photo())
         self.k_skip.setCheckable(True)
         button(q, '×', tr('Đóng'), lambda: self._close_card(), tr('Đóng')).setFixedWidth(32)
 
@@ -145,8 +145,8 @@ class PhotoPageMixin:
         rows[1].addWidget(self.k_said, 1)
         q = rows[0]
         box, self.k_mode = seg([tr('Bỏ'), tr('Giữ'), tr('Tẩy')])
-        for b, tip in zip(self.k_mode.buttons(), (tr('Tô đỏ: chỗ này lấy từ tấm khác. Dùng cho máy bay, đèn xe, người đi qua'),
-                                                  tr('Tô xanh: chỗ này chỉ lấy từ tấm này'), tr('Xoá nét đã tô'))):
+        for b, tip in zip(self.k_mode.buttons(), (tr('Chỗ tô đỏ lấy từ tấm khác. Cho máy bay, đèn xe, người đi qua'),
+                                                  tr('Chỗ tô xanh chỉ lấy từ tấm này'), tr('Xoá nét đã tô'))):
             b.setToolTip(tip)
             b.setAccessibleName(tip)
         box.setMinimumWidth(3 * max(b.fontMetrics().horizontalAdvance(b.text()) + 26 for b in self.k_mode.buttons()) + 12)     # a narrow window takes it from the slider
@@ -158,12 +158,12 @@ class PhotoPageMixin:
         self.k_size.setMinimumWidth(36)
         self.k_size.setMaximumWidth(160)
         self.k_size.setAccessibleName(tr('Cỡ cọ'))
-        self.k_size.setToolTip(tr('Cỡ cọ. Phím [ và ] cũng đổi cỡ cọ'))
+        self.k_size.setToolTip(tr('Phím [ và ] để đổi cỡ'))
         self.k_size.valueChanged.connect(self.viewer.set_brush)
         q.addWidget(self.k_size, 1)
         q.addStretch()
         self.k_undo = button(q, tr('Hoàn tác'), native('Ctrl+Z'), self.viewer.land_undo)
-        self.k_clear = button(q, tr('Xoá hết'), tr('Xoá mọi nét đã tô. Hoàn tác được.'), self.viewer.land_clear)
+        self.k_clear = button(q, tr('Xoá hết'), tr('Xoá mọi nét đã tô'), self.viewer.land_clear)
         button(q, tr('Huỷ'), 'Esc', lambda: self._end_paint(False))
         self.k_done = button(q, tr('Xong'), 'Enter', lambda: self._end_paint(True))
 
@@ -356,7 +356,7 @@ class PhotoPageMixin:
         f = next(f for f in self._pano_align[1].data['frames'] if f['name'] == c['name'])
         said = [Path(c['name']).stem]
         if c['found']:
-            said.append(tr('tấm {p0} trong {p1} tấm ở chỗ này').format(p0=c['i'] + 1, p1=len(c['found'])))
+            said.append(tr('tấm {p0} / {p1} ở đây').format(p0=c['i'] + 1, p1=len(c['found'])))
         said += [f"{datetime.fromtimestamp(f['t'] - f['exp'] / 2):%H:%M:%S}", f"{f['exp']:g} s"]
         if self._sizes.get(c['name'], {}).get('soft'):
             said.append(tr('sao to gấp {p0:.1f} lần tấm khác').format(p0=self._sizes[c['name']]['soft']))
@@ -402,7 +402,7 @@ class PhotoPageMixin:
         self.viewer.set_busy('')
         self.viewer.set_turn(False)
         at = next((q[1:] for q in self._card['found'] if q[0] == name), None) if self._card else None
-        self._show(to_qimage(np.rot90(rgb, self._turned_by).astype(np.float32) / 255), tr('{p0}: màu máy chụp, chưa chỉnh. Giữ chuột phải để kéo ảnh.').format(p0=name))
+        self._show(to_qimage(np.rot90(rgb, self._turned_by).astype(np.float32) / 255), tr('{p0}, chưa chỉnh. Giữ chuột phải để kéo ảnh.').format(p0=name))
         self.viewer.spot = self._spun(*at, self._turned_by) if at else None
         self.viewer.begin_land(self._stored_marks(name), DROP)
         self.viewer.set_brush(self.k_size.value())
@@ -507,8 +507,8 @@ class PhotoPageMixin:
 
     def _line_said(self):
         n = len(self.viewer.line or [])
-        self.k_points.setText(tr('Bấm vài điểm dọc chân trời, càng cách xa nhau càng chuẩn. Bấm lại điểm cũ để bỏ.') if not n else
-                              tr('Đã có {p0} điểm. Cần ít nhất 2.').format(p0=n) if n < 2 else tr('Đã có {p0} điểm. Bấm Áp dụng để cân.').format(p0=n))
+        self.k_points.setText(tr('Bấm vài điểm dọc chân trời, càng xa nhau càng chuẩn. Bấm lại để bỏ.') if not n else
+                              tr('{p0} điểm, cần ít nhất 2.').format(p0=n) if n < 2 else tr('{p0} điểm. Bấm Áp dụng để cân.').format(p0=n))
         self.k_level_ok.setEnabled(n >= 2)
 
     def _end_level(self, keep):
@@ -520,7 +520,7 @@ class PhotoPageMixin:
         if keep:
             az, roll, pitch, off = panoview.level(*self._pose(), [panoview.ray(self._pv, *p) for p in pts])
             if max(abs(roll), abs(pitch)) > 45:
-                self.say(tr('Các điểm này không nằm trên một chân trời. Chưa đổi gì.'), error=True)
+                self.say(tr('Các điểm không cùng một chân trời, chưa cân được.'), error=True)
             else:
                 self._fr_settle.stop()                   # a step of its own
                 self._put(az=math.degrees(az - self._az0()), roll=roll, pitch=pitch)
@@ -556,4 +556,4 @@ class PhotoPageMixin:
                 cell.setForeground(QColor(C['warn']))
             self.q_table.setItem(i, 4, cell)
         soft = [Path(n).stem for n, s in self._sizes.items() if s.get('soft')]
-        self.q_note.setText(self._note_text + (' ' + tr('Tấm bị mềm hoặc rung, sao to hơn hẳn: {p0}. Bấm vào dòng đó để mở xem hoặc bỏ.').format(p0=', '.join(soft)) if soft else ''))
+        self.q_note.setText(self._note_text + (' ' + tr('Sao to hơn hẳn, có thể mềm hoặc rung: {p0}. Bấm vào dòng đó để xem.').format(p0=', '.join(soft)) if soft else ''))
