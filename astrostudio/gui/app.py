@@ -690,6 +690,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         if self.stack.currentIndex() == 5 and i != 5:
             self.end_area(True)                          # strokes are work: they stay, and Ctrl+Z takes them back
             self._commit_finish()
+        self._export_live = False
         self.stack.setMinimumWidth(440 if i == 1 else 300)
         self.stack.setCurrentIndex(i)
         QTimer.singleShot(0, self._fit_panel)

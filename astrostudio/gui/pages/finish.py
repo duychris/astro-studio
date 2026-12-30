@@ -1038,6 +1038,14 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         self._set_ui(ui_from_params(p))
         self._reset_edits(self.proj.root)
 
+    def _edited(self):
+        """the finish step has not run with the sliders as they are now: no file has this picture yet"""
+        try:
+            i = self.proj.index_of(self._finish_stage())
+        except KeyError:
+            return False
+        return self._dirty and self._mine() or self.proj.status()[i][1] != 'done'
+
     def _finish_params(self):
         """the slider values as they are stored in the project: only what differs from the preset"""
         if self._land():
@@ -1217,6 +1225,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             self.preview.ready.connect(self._preview_ready)
             self.preview.failed.connect(lambda m: self._finish_note(tr('Không tạo được ảnh xem trước: {p0}').format(p0=_plain_error(m))))
             self.preview.failed.connect(lambda _: self._area and not self._area.open and self.end_area(False))
+            self.preview.failed.connect(lambda m: self.rail.current == 6 and self._export_live and
+                                        self._show(None, tr('Không tạo được ảnh xem trước: {p0}').format(p0=_plain_error(m))))
             self.preview.tuned.connect(self._auto_done)
             self.preview.start()
         else:
@@ -1483,16 +1493,29 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
 
     def _request_preview(self, live=False):
         """live: a slider is moving, so a quick smaller picture first"""
-        if self.preview and self.preview.prev is not None and self.preview.stage in LAND:
+        if not self.preview or self.preview.prev is None:
+            return
+        if self.preview.stage in LAND:
             req = dict(self.ui_vals)
             if self.preview.stage == 'timelapse_finish':
                 req.update(_frame=self._tl_frame(), _aspect=self.vid_aspect, _crop=self.crop_cut)
                 self._band_note()
             if self._area:
                 req['_whole'] = True
-            self.preview.request(req, 'final' if self._area else self._land_view(), live)
-        elif self.preview and self.preview.prev is not None:
-            self.preview.request(params_from_ui(self.ui_vals), self._view(), live)
+            view = 'final' if self._area else self._land_view()
+        else:
+            req, view = params_from_ui(self.ui_vals), self._view()
+        if self.rail.current == 6:                       # the whole picture, whatever is looked at on the finish page
+            if not self._export_live:
+                return
+            view, live = 'final', False
+            if self._last_final is not None and self._last_view == 'final':
+                self._export_drawn()
+                if self.preview.drawn == req:            # drawn there already: at once, a large one takes seconds
+                    return
+            else:
+                self._show(None, tr('Đang dựng ảnh xem thử…'))
+        self.preview.request(req, view, live)
 
     def _band_note(self):
         """the first picture that needs the Milky Way takes a while: say what for"""
@@ -1505,7 +1528,9 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         return wanted
 
     def _preview_ready(self, final, shown, ms):
-        self._last_final = final
+        self._last_final, self._last_view = final, shown
+        if self.rail.current == 6 and shown == 'final':
+            self._export_drawn()
         if self.rail.current != 5:                       # finished after the user moved on; step 6 asks again when opened
             return
         self._show_final()
@@ -1712,7 +1737,9 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             return self.viewer.actual_size()
         if self.rail.current == 2 and self.viewer.unit and self._framing_shown():         # one pixel of the panorama for one on screen
             return self.viewer.look_closer(1 / self.viewer.unit)
-        if self.rail.current in (5, 6) and self.proj:
+        if self.rail.current == 6 and self._export_live:                     # no file has these edits yet: the small copy stays
+            self._caption(tr('Xem thử ảnh xuất, bản thu nhỏ'))
+        elif self.rail.current in (5, 6) and self.proj:
             d = self._stage_dir(self._finish_stage())
             img, when = None, tr('lần xuất gần nhất')
             if self.rail.current == 5 and d and (d / 'finish.tif').exists():
@@ -1732,7 +1759,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 self.b_split.setChecked(False)
                 self.viewer.set_images(img, None, unit=1.0)
                 self.v_caption.setText(tr('Ảnh đầy đủ {p0}×{p1} ({when})').format(p0=img.width(), p1=img.height(), when=when)
-                                       + (tr(', chưa có các chỉnh sửa mới') if self.rail.current == 5 and self._dirty else ''))
+                                       + (tr(', chưa có các chỉnh sửa mới') if self.rail.current == 5 and self._edited() else ''))
                 self._sync_view_bars()
         self.viewer.actual_size()
 

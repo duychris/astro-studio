@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-30, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## RAW điện thoại: ảnh xem trước và định vị sao (Claude, 2026-12-30, nhánh `claude/festive-robinson-448a6b`, tách từ `main` cf4a033, CHƯA gộp, chưa phát hành)
+## RAW điện thoại: ảnh xem trước và định vị sao (Claude, 2026-12-30, nhánh `claude/festive-robinson-448a6b`, tách từ `main` cf4a033, đã gộp vào `main` trên máy 2026-12-30, chủ dự án đồng ý, chưa phát hành)
 
 Hai lỗi của 0.5.0 gặp khi làm ảnh README từ DNG của OPPO Find X9 Ultra.
 
@@ -15,7 +15,21 @@ Hai lỗi của 0.5.0 gặp khi làm ảnh README từ DNG của OPPO Find X9 Ul
 - VERIFIED, định vị: 12 tấm RAW của D600, D4, Z6 II, X-T5, có và không có cỡ điểm ảnh: vị trí trùng bản cũ, hai tấm D4 vẫn không được như cũ. X9: 2 trong 6 tấm lẻ trước hỏng nay được. Trời giả 8 góc nhìn, 12 hướng mỗi góc: không lần nào ra vị trí sai.
 - VERIFIED, dự án thật: `Pictures/AstroStudio/thu-x9-khong-khai-diem-anh`, dùng lại stack 58 tấm và vùng đất đã làm app hỏng lúc 14:22, không khai cỡ điểm ảnh: 92 sao, vị trí và tiêu cự trùng bản khai 2,69 tới phần tỉ, trời sau cây dựng được, đã xem ảnh. Chạy trọn tới ảnh xuất. Dự án thử này nặng 1,7 GB, xoá được.
 - VERIFIED: `run_parallel.py` trên Windows 812 mục đạt, M31 và Orion lệch 0. `gui_land` vi 31 mục và `i18n_check` đạt.
+- VERIFIED trên bản đã gộp với `main` 4fd10ab: phần ngoài `gui/` giống hệt bản đã qua gate; `gui_export_view` (ba phần, trên bản chép dự án X9), `gui_land` vi, `camera_synthetic`, `i18n_check` đạt.
+- Nhánh `fix/fuji-raf` (2026-12-26, chờ duyệt gộp) cũng sửa `camera.embedded_jpeg` cho RAF X-T5. Gộp nhánh đó thì sẽ xung đột ở hàm này: bản trên `main` đã đọc được RAF, nhánh kia còn các sửa khác (DR200, sao ở góc tối, vệt sáng cạnh vật che).
 - PENDING: CR2 của Canon mới thử bằng file dựng. Timelapse, vệt sao và pano vẫn không biết cỡ điểm ảnh của điện thoại; theo code thì pano đoán cảm biến rộng 36 mm, nhiều khả năng sai với máy này (ASSUMPTION, chưa chạy).
+
+## Trang Xuất ảnh hiện ảnh chưa chỉnh (Claude, 2026-12-30, nhánh `fix/xem-thu-anh-xuat`, tách từ `main` cf4a033)
+
+Chủ dự án báo trên bản cài 0.5.0, dự án D600: "Lỗi khi click sang xuất ảnh lại bay về chưa edit".
+
+- Nguyên nhân: `_plain_copy` và "Ảnh đã xuất" đọc tệp của lần chạy trước, còn thanh vừa kéo thì chưa chạy lại. Nay `_edited()` cho biết bước hoàn thiện có cũ hơn các thanh không; cũ thì `_draw_edits` mượn luồng xem trước của trang Hoàn thiện, ảnh về qua `_export_drawn`.
+- Chỉ sửa `gui/`, không đổi tham số, engine hay `version`.
+- VERIFIED (offscreen, bản chép dự án): `gui_export_view` trên D600, M31 (vi, en), timelapse D4, vệt sao dựng; cùng bài đó trên mã cũ trượt 11 mục. `gui_plaque`, `gui_next`, `gui_areas`, `gui_round3`, `gui_timelapse`, `gui_layers`, `gui_curve`, `gui_regions`, `i18n_check` đạt. Đã xem trên cửa sổ thật với bản chép D600: sang trang Xuất ảnh mất 0,8 giây, ảnh đúng như ở Hoàn thiện.
+- Tệp trung gian đã dọn thì không vẽ lại được: trang hiện "Ảnh đã xuất lần trước".
+- Đã gộp vào `main` trên máy 2026-12-30, chủ dự án đồng ý ("Gộp và cài thử"). CHƯA đẩy GitHub, CHƯA phát hành: số bản vẫn là 0.5.0, trang tải vẫn là tệp 960dde5 còn lỗi này.
+- VERIFIED: bộ cài dựng từ 221dad0 đã cài đè lên 0.5.0 trên máy chủ dự án; từng tệp giống bản dựng, `gate/portable.py` đạt 11/11, `gui_export_view` chạy bằng chính Python và mã của bản đã cài đạt.
+- PENDING: chưa thử pano thật (không có dự án còn tệp trung gian). Khi phát hành thì tăng số bản, vì app không tự cập nhật lên cùng số.
 
 ## README tiếng Anh và bản 0.5.0 trên GitHub (Claude, 2026-12-30, nhánh `docs/github-en`)
 

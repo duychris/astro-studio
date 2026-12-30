@@ -983,6 +983,8 @@ WINDOW = {
     'Chưa ghi được tên vật thể: app chưa định vị được ảnh này trên bầu trời.': 'Object names are not available: the app has not located this image in the sky.',
     'Không đọc được ảnh logo này.': 'This logo image cannot be read.',
     'Xem thử ảnh xuất': 'Preview of the export',
+    'Xem thử ảnh xuất, bản thu nhỏ': 'Preview of the export, small copy',
+    'Đang dựng ảnh xem thử…': 'Drawing the preview…',
     'Khung': 'Frame',
     'xong': 'done',
     '✓ xong': '✓ done',
