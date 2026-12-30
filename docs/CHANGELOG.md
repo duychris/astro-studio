@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0: ngang bản điện thoại (Claude, 2026-12-29, nhánh `feat/ngang-mobile`)
+## 0.5.0: ngang bản điện thoại (Claude, phát hành 2026-12-30, nhánh `feat/ngang-mobile`)
 
 - **Mặt nạ theo bản đồ trời.** Dự án Ngân Hà và pano mới đã định vị sao: vùng Ngân Hà lấy theo bản đồ trời cài sẵn (`skyplates.bin`), phủ cả khe bụi tối và phần dải mờ. Ảnh chưa định vị thì nhận theo độ sáng như trước.
   Ha: chỗ bản đồ có khí hydro và ảnh cũng có màu đỏ thì giữ được phần mờ hơn; chỗ chỉ có trên bản đồ thì không thêm gì. Deep-sky chỉ dùng khi đã kéo thanh Ha hoặc RGB; thiên hà không dùng.

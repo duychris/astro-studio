@@ -1,6 +1,13 @@
 # Bàn giao
 
-Cập nhật: 2026-12-26, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-30, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+
+## 0.5.0 đã phát hành (Claude, 2026-12-30)
+
+- VERIFIED: Windows (.exe, .zip), Mac (hai loại chip), Linux 0.5.0 ở studio.skyradar.vn; tệp trên kho trùng mã kiểm với tệp đã dựng, `update.json` đọc được như app đọc. Tệp 0.4.0 còn nguyên.
+- Ảnh Orion 0.5.0 (`M42_A7_050_het_xanh`, chủ dự án chỉnh) thay ảnh 0.3.8 ở trang chủ, bài stack, ảnh chia sẻ link và README. Trên web dùng bản không có thanh thông tin.
+- `setup/other_pages.py`: sửa dòng Linux và `.zip` trên trang tải, trước đây sửa tay.
+- PENDING: `feat/ngang-mobile` chưa gộp `main`, nên README trên GitHub còn ảnh cũ. App điện thoại còn luật `sky_low` cũ và logo cũ, xem [so-sanh-dien-thoai.md](so-sanh-dien-thoai.md).
 
 ## Ngang bản điện thoại (Claude, 2026-12-29, nhánh `feat/ngang-mobile`, tách từ `main` b5afa7f)
 
