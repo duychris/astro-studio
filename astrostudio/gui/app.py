@@ -7,21 +7,24 @@ from pathlib import Path
 from PyQt6.QtCore import QEventLoop, QFile, QProcess, QSettings, Qt, QTimer, QUrl
 from PyQt6.QtGui import QAction, QActionGroup, QDesktopServices, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPixmap
 from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit,
-                             QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSlider, QSplitter, QStackedWidget,
+                             QProgressBar, QPushButton, QScrollArea, QSlider, QSplitter, QStackedWidget,
                              QToolButton, QVBoxLayout, QWidget)
 
 from .. import APP_NAME, __version__, cleanlook, milkyway, mwlayers, nightscape, presets, scan, stackfile, timelapse, trails, updates
 from ..project import OWN, Project, running, to_remove
-from . import donate, i18n, screen, theme
+from . import donate, i18n, motion, screen, theme
 from .about import About
 from .common import (ICON, LOGO, PKG_ROOT, SLOGAN, STAGE_NAMES, STAGE_WEIGHT, STEPS, TOOL_NAMES, BadFrames,
                      PreviewThread, Worker, _dur, _fits_thumb, _log_summary, _plain_error, _qcolor, _qimage_rgb,
                      _set_main, _set_prop, _short, _size, _solve_state, label, load_qimage, page, recent_projects,
                      remember_project, seg, settings, steady, with_banner)
 from .data import StarData
+from .entry import DropCover, EntryView
+from .framegrid import FrameGrid
 from .models import Models
 from .update import Updates, wanted
 from .i18n import tr
+from .compare import CompareMixin
 from .pages.colour import ColourPageMixin
 from .pages.export import ExportPageMixin
 from .pages.finish import (BASE, COOL, EV, FLIP, GROUPS, GUARD, HUE_BANDS, LAND, LAYERS, MW_NAME, MW_SLIDERS,
@@ -29,10 +32,15 @@ from .pages.finish import (BASE, COOL, EV, FLIP, GROUPS, GUARD, HUE_BANDS, LAND,
                            TRAIL_STYLES, UI_ONLY, FinishPageMixin, hue_rows, params_from_ui, preset_params,
                            ui_from_params)
 from .pages.framing import FramingPageMixin
+from .pages.calib import CalibMixin
+from .pages.howmany import HowManyMixin
 from .pages.importing import ImportPageMixin
+from .pages.moved import MovedMixin
 from .pages.photos import PhotoPageMixin
 from .pages.project import ProjectPageMixin
 from .pages.run import RunPageMixin
+from .pages.start import StartMixin
+from .runbar import RunBarMixin
 from .theme import C
 from .widgets import ElidedLabel, Histogram, ImageViewer, StepRail, WheelGuard
 
@@ -50,7 +58,7 @@ __all__ = [
 ]
 
 
-class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageMixin, RunPageMixin, ColourPageMixin,
+class MainWindow(StartMixin, RunBarMixin, CompareMixin, ProjectPageMixin, HowManyMixin, MovedMixin, CalibMixin, ImportPageMixin, FramingPageMixin, PhotoPageMixin, RunPageMixin, ColourPageMixin,
                  FinishPageMixin, ExportPageMixin, QMainWindow):
     def __init__(self):
         super().__init__()
@@ -66,8 +74,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self._reset_edits()
         self._wheel = WheelGuard(self)
         self.scan_result = None
-        self._import_note = ''
-        self._import_view = None        # (image, caption, rgb) shown in the centre on the Import step
+        self._start_state()
+        self._compare_state()
         self._workers = []
         self._run_total = 0
         self.stars = StarData(self)          # the star catalogue: missing, on its way, or here
@@ -78,7 +86,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self._build()
         self._wheel.protect(self)
         self._menus()
-        self.setAcceptDrops(True)       # drop a FITS file (Mở ảnh) or a folder (Stack) anywhere in the window
+        self.setAcceptDrops(True)       # photos or folders, anywhere in the window
         for i in range(len(STEPS)):
             self.rail.set_state(i, 'off', tr('mở hoặc tạo dự án') if i == 0 else '')
         self._show_steps()
@@ -107,7 +115,22 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.viewer.brand = (QPixmap(LOGO), APP_NAME, SLOGAN)
         self.viewer.setAccessibleDescription(f'{APP_NAME}. {SLOGAN}')
         self.viewer.hovered.connect(self._set_probe)
-        cv.addWidget(self.viewer, 1)
+        self.entry = EntryView()                    # in its place while there is no picture: where to put photos
+        self.entry.files.connect(self._pick_files)
+        self.entry.folder.connect(self._pick_folder)
+        self.entry.stopped.connect(self._stop_reading)
+        self.entry.picked.connect(self._mark_take)
+        self.entry.used.connect(self._use_take)
+        self.entry.cast.connect(self._cast)
+        self.entry.joined.connect(self._use_all)
+        self.grid = FrameGrid()                     # the frames of the set on the import page, to pick from
+        self.mid = QStackedWidget()
+        self.mid.addWidget(self.viewer)
+        self.mid.addWidget(self.entry)
+        self.mid.addWidget(self.grid)
+        cv.addWidget(self.mid, 1)
+        cv.addWidget(self._run_bar())
+        self.drop_cover = DropCover(center)
         self.tl_bar = self._timeline_bar()
         self.tl_bar.hide()
         cv.addWidget(self.tl_bar)
@@ -150,7 +173,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         fv.setContentsMargins(16, 8, 16, 10)
         fv.setSpacing(6)
         line_h = 2 * QFontMetrics(theme.font(11)).lineSpacing() + 2
-        self.f_status = label('', 'caption', wrap=True)
+        self.f_status = motion.WorkLabel('', 'caption')
         self.f_status.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.f_status.setMinimumHeight(line_h)
         self.f_status.hide()
@@ -168,13 +191,13 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.b_undo.setToolTip(tr('Bỏ chỉnh sửa vừa rồi (Ctrl+Z)'))
         self.b_undo.clicked.connect(self.undo)
         self.b_redo = QPushButton(tr('Làm lại'))
-        self.b_redo.setToolTip(tr('Khôi phục chỉnh sửa vừa hoàn tác (Ctrl+Y)'))
+        self.b_redo.setToolTip(tr('Làm lại chỉnh sửa vừa bỏ (Ctrl+Y)'))
         self.b_redo.clicked.connect(self.redo)
         self.b_reset = QPushButton(tr('Về mặc định'))
-        self.b_reset.setToolTip(tr('Trả mọi thanh về mặc định. Có thể hoàn tác.'))
+        self.b_reset.setToolTip(tr('Trả mọi thanh về mặc định'))
         self.b_reset.clicked.connect(self._defaults)
         self.b_recipes = QPushButton(tr('Công thức'))
-        self.b_recipes.setToolTip(tr('Lưu hoặc áp dụng công thức chỉnh thanh trượt'))
+        self.b_recipes.setToolTip(tr('Lưu hoặc dùng lại một bộ thanh trượt'))
         self.b_recipes.clicked.connect(self._show_recipes_menu)
         for b in (self.b_undo, self.b_redo, self.b_reset, self.b_recipes):
             b.setStyleSheet('padding: 0 6px;')
@@ -184,10 +207,6 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         fv.addWidget(self.f_edit_bar)
         row = QHBoxLayout()
         row.setSpacing(8)
-        self.n_note = label('', 'secondary', wrap=True)
-        self.n_note.ensurePolished()
-        self.n_note.setMinimumHeight(2 * self.n_note.fontMetrics().lineSpacing() + 2)     # the bar must not move when it changes
-        row.addWidget(self.n_note, 1)
         self.w_foot = QWidget()
         wh = QHBoxLayout(self.w_foot)
         wh.setContentsMargins(0, 0, 0, 0)
@@ -196,7 +215,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.w_reset.clicked.connect(lambda: (self._set_framing({k: x for k, x in self._framing().items() if k in ('masks', 'skip')}), self._framing_changed()))
         self.w_apply = QPushButton(tr('Dựng ảnh'))
         self.w_apply.setObjectName('primary')
-        self.w_apply.setToolTip(tr('Không phải căn lại các tấm: chạy từ bước Dựng khung hình'))
+        self.w_apply.setToolTip(tr('Dựng lại khung, không phải căn lại các tấm'))
         self.w_apply.clicked.connect(self._apply_framing)
         wh.addWidget(self.w_reset)
         wh.addWidget(self.w_apply)
@@ -204,14 +223,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         row.addWidget(self.w_foot)
         self.b_apply = QPushButton(tr('Lưu và xuất'))
         self.b_apply.setObjectName('primary')
-        self.b_apply.setToolTip(tr('Chỉnh ảnh gốc đúng như bản xem trước rồi xuất tệp (Ctrl+R)'))
+        self.b_apply.setToolTip(tr('Chỉnh ảnh gốc theo bản xem trước rồi xuất (Ctrl+R)'))
         self.b_apply.clicked.connect(self.apply_finish)
         self.b_apply.hide()
         row.addWidget(self.b_apply)
-        self._n_stretch = QWidget()
-        self._n_stretch.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self._n_stretch.hide()
-        row.addWidget(self._n_stretch, 1)
+        row.addStretch(1)
         self.b_next = QPushButton()
         self.b_next.clicked.connect(self.go_next)
         row.addWidget(self.b_next)
@@ -245,15 +261,18 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.h_prog = QProgressBar()
         self.h_prog.setFixedWidth(180)
         self.h_prog.setTextVisible(False)
-        self.h_prog.hide()
-        h.addWidget(self.h_prog)
         self.h_pct = label('', 'secondary')
-        self.h_pct.setMinimumWidth(40)
-        self.h_pct.setAccessibleName(tr('Tiến độ tổng'))
-        h.addWidget(self.h_pct)
+        for x in (self.h_prog, self.h_pct):         # told by the chip
+            x.setParent(w)
+            x.hide()
         h.addStretch()
+        self.run_chip = motion.RunChip()
+        self.run_chip.setToolTip(tr('Tới trang Chạy'))
+        self.run_chip.clicked.connect(lambda: self.rail.select(3))
+        self.run_chip.hide()
+        h.addWidget(self.run_chip)
         self.b_stop = QPushButton(tr('Dừng'))
-        self.b_stop.setToolTip(tr('Dừng bước đang chạy (Shift+F5). Các bước đã xong vẫn giữ.'))
+        self.b_stop.setToolTip(tr('Dừng bước đang chạy (Shift+F5)'))
         self.b_stop.clicked.connect(self.stop_run)
         self.b_stop.setEnabled(False)
         self.b_stop.hide()
@@ -276,22 +295,22 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.v_caption = ElidedLabel('', 'caption')
         h.addWidget(self.v_caption, 1)
         self.v_probe = label('', 'probe')
-        self.v_probe.setToolTip(tr('Toạ độ và giá trị R G B (0–255) của ảnh xem trước 8 bit, không phải ảnh gốc.'))
+        self.v_probe.setToolTip(tr('Toạ độ và màu R G B (0–255) trên ảnh xem trước'))
         self.v_probe.setAccessibleName(tr('Toạ độ và màu điểm ảnh dưới con trỏ'))
         self.v_probe.hide()
         h.addWidget(self.v_probe)
         self.b_split = QPushButton(tr('Trước / sau'))
         self.b_split.setCheckable(True)
-        self.b_split.setToolTip(tr('So sánh trước/sau (giữ phím \\ để xem riêng ảnh trước)'))
+        self.b_split.setToolTip(tr('So trước và sau. Giữ phím \\ để chỉ xem ảnh trước'))
         self.b_split.toggled.connect(self.viewer.set_split)
         h.addWidget(self.b_split)
         self.b_crop = QPushButton(tr('Cắt'))
-        self.b_crop.setToolTip(tr('Kéo khung để cắt ảnh khi xuất. Ảnh gốc không bị cắt, lúc nào cũng mở rộng lại được.'))
+        self.b_crop.setToolTip(tr('Kéo khung để cắt khi xuất'))
         self.b_crop.clicked.connect(self.start_crop)
         self.b_crop.hide()
         h.addWidget(self.b_crop)
         self.b_dust = QPushButton(tr('Xoá bụi'))
-        self.b_dust.setToolTip(tr('Đánh dấu vết bụi trên ảnh để xoá khi xuất. Ảnh gốc không bị sửa.'))
+        self.b_dust.setToolTip(tr('Đánh dấu vết bụi để xoá khi xuất'))
         self.b_dust.clicked.connect(self.start_dust)
         self.b_dust.hide()
         h.addWidget(self.b_dust)
@@ -300,7 +319,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         b_fit.clicked.connect(self.viewer.fit)
         h.addWidget(b_fit)
         b_100 = QPushButton('100%')
-        b_100.setToolTip(tr('Ctrl+1. Ở trang Hoàn thiện: xem ảnh gốc của lần xuất gần nhất'))
+        b_100.setToolTip(tr('Ctrl+1. Ở Hoàn thiện thì xem ảnh xuất gần nhất, đủ cỡ'))
         b_100.clicked.connect(self.view_actual)
         h.addWidget(b_100)
         self._view_tools = [self.v_caption, self.b_split, b_fit, b_100]
@@ -327,7 +346,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.b_tl_play = QPushButton(tr('▶ Phát'))
         self.b_tl_play.setCheckable(True)
         self.b_tl_play.setMinimumWidth(78)
-        self.b_tl_play.setToolTip(tr('Phát / tạm dừng xem trước chuỗi khung timelapse'))
+        self.b_tl_play.setToolTip(tr('Phát hoặc tạm dừng'))
         self.b_tl_play.toggled.connect(self._tl_toggle_play)
         h.addWidget(self.b_tl_play)
         self.tl_slider = QSlider(Qt.Orientation.Horizontal)
@@ -342,18 +361,17 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.b_kf_prev = QPushButton('◀')
         self.b_kf_prev.setFixedWidth(28)
         self.b_kf_prev.setStyleSheet('padding: 0;')
-        self.b_kf_prev.setToolTip(tr('Mốc chỉnh màu trước'))
+        self.b_kf_prev.setToolTip(tr('Mốc trước'))
         self.b_kf_prev.clicked.connect(lambda: self._tl_jump_kf(-1))
         h.addWidget(self.b_kf_prev)
         self.b_kf_add = QPushButton(tr('+ Mốc'))
-        self.b_kf_add.setToolTip(tr('Lưu các thanh màu hiện tại làm mốc Holy Grail tại khung này. '
-                                      'Đã có mốc thì kéo thanh màu ở khung khác sẽ tự thêm mốc ở khung đó.'))
+        self.b_kf_add.setToolTip(tr('Ghi màu ở khung này làm mốc. Sau đó kéo ở khung khác là tự thêm mốc'))
         self.b_kf_add.clicked.connect(self._tl_toggle_kf)
         h.addWidget(self.b_kf_add)
         self.b_kf_next = QPushButton('▶')
         self.b_kf_next.setFixedWidth(28)
         self.b_kf_next.setStyleSheet('padding: 0;')
-        self.b_kf_next.setToolTip(tr('Mốc chỉnh màu tiếp theo'))
+        self.b_kf_next.setToolTip(tr('Mốc tiếp theo'))
         self.b_kf_next.clicked.connect(lambda: self._tl_jump_kf(1))
         h.addWidget(self.b_kf_next)
         self.tl_kf_lbl = label('', 'caption')
@@ -468,7 +486,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
             exp = fm.get('exp') or 0
             e_str = f'{exp:g}s' if exp >= 1 else (f'1/{round(1 / exp)}s' if exp > 0 else '')
             i_str = f"ISO {fm['iso']}" if fm.get('iso') else ''
-            out = '' if cur not in prev.gone(self.ui_vals) else tr('bỏ bằng tay, không vào video') if cur in timelapse.clean_cut(self.ui_vals.get('cut')) else tr('sương, không vào video')
+            out = '' if cur not in prev.gone(self.ui_vals) else tr('đã bỏ bằng tay') if cur in timelapse.clean_cut(self.ui_vals.get('cut')) else tr('đã bỏ vì sương')
             parts = [tr('Khung {i}/{n}').format(i=cur + 1, n=n), out or t_str, *(() if out else (e_str, i_str))]
             self.tl_info.setText(' · '.join(x for x in parts if x))
             df = prev.curves(self.ui_vals)
@@ -494,12 +512,12 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         h.addWidget(self.hist, 1)
         self.b_clip = QPushButton(tr('Báo cháy'))
         self.b_clip.setCheckable(True)
-        self.b_clip.setToolTip(tr('Tô đỏ điểm cháy sáng (≥254) và tô lam điểm chết đen (≤1) trên ảnh xem trước (phím J). Không ảnh hưởng ảnh xuất.'))
+        self.b_clip.setToolTip(tr('Tô đỏ chỗ cháy sáng, tô lam chỗ đen kịt (J)'))
         self.b_clip.setAccessibleName(tr('Báo cháy sáng và chết đen'))
         self.b_clip.toggled.connect(self.viewer.set_clip)
         self.b_blotch = QPushButton(tr('Soi loang'))
         self.b_blotch.setCheckable(True)
-        self.b_blotch.setToolTip(tr('Phóng đại chênh lệch màu để tìm chỗ loang, vệt ghép, góc ám màu (phím L). Chỗ xám là đúng màu chung của ảnh. Không ảnh hưởng ảnh xuất.'))
+        self.b_blotch.setToolTip(tr('Phóng đại chênh lệch màu để tìm chỗ loang, vệt ghép (L)'))
         self.b_blotch.toggled.connect(self.viewer.set_blotch)
         self.b_clip.toggled.connect(lambda on: on and self.b_blotch.setChecked(False))          # one way of looking at a time
         self.b_blotch.toggled.connect(lambda on: on and self.b_clip.setChecked(False))
@@ -509,8 +527,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         log_on = v in (True, 'true', 'True', 1, '1')
         box, self.h_scale = seg(['Log', tr('Tuyến tính')], checked=0 if log_on else 1)
         fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
-        for b, tip in zip(self.h_scale.buttons(), (tr('Thang logarit: dễ thấy vùng mờ và sao yếu'),
-                                                   tr('Thang tuyến tính: đúng tỉ lệ số điểm ảnh'))):
+        for b, tip in zip(self.h_scale.buttons(), (tr('Dễ thấy vùng mờ và sao yếu'),
+                                                   tr('Đúng tỉ lệ số điểm ảnh'))):
             b.setToolTip(tip)
             b.setStyleSheet(f'padding: 0 10px; min-width: {fm.horizontalAdvance(b.text()) + 6}px;')     # room for the bold, chosen state
         self.h_scale.idClicked.connect(self._set_hist_scale)
@@ -533,9 +551,10 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self.v_probe.show()
 
     def _sync_view_bars(self):
-        has_img = self.viewer.after is not None
+        has_img = self.viewer.after is not None and self.mid.currentWidget() is self.viewer
         self.view_bar.setVisible(has_img and not (self._area and self._area.open))
         self.hist_bar.setVisible(has_img and self.hist.h is not None)
+        self._sync_split()
 
     def _log_panel(self):
         w = QWidget()
@@ -582,12 +601,13 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
             menu.addAction(a)
             return a
         m = mb.addMenu(tr('&Tệp'))
-        act(m, tr('Dự án mới…'), lambda: self.rail.select(1), 'Ctrl+N')
+        act(m, tr('Dự án mới…'), self.new_project, 'Ctrl+N')
         act(m, tr('Mở dự án…'), self.open_dialog, 'Ctrl+O')
         act(m, tr('Mở thư mục dự án'), lambda: self.proj and QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.proj.root))))
+        self.a_clean = act(m, tr('Dọn tệp trung gian…'), self.clean_project)
         act(m, tr('Xoá dự án…'), lambda: self.delete_project())
         m.addSeparator()
-        act(m, tr('Xuất ảnh'), lambda: self.rail.select(6), 'Ctrl+E')
+        act(m, tr('Xuất ảnh'), lambda: self.rail._press(6), 'Ctrl+E')
         m.addSeparator()
         act(m, tr('Thoát'), self.close, 'Ctrl+Q' if MAC else 'Alt+F4').setMenuRole(QAction.MenuRole.QuitRole)
         m = mb.addMenu(tr('&Sửa'))
@@ -595,10 +615,10 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         act(m, tr('Làm lại'), self.redo, 'Ctrl+Shift+Z' if MAC else 'Ctrl+Y')
         act(m, tr('Về mặc định'), self._defaults)
         m = mb.addMenu(tr('&Xem'))
-        self._step_acts = {i: act(m, STEPS[i], lambda _=False, i=i: self.rail.select(i)) for i in (0, 1, 3, 2, 5, 6)}
+        self._step_acts = {i: act(m, STEPS[i], lambda _=False, i=i: self.rail._press(i)) for i in (0, 1, 3, 2, 5, 6)}
         act(m, tr('Bước tiếp theo'), self.go_next, 'Alt+Right')
         m.addSeparator()
-        self._extra_acts = {i: act(m, STEPS[i].replace('&', '&&'), lambda _=False, i=i: self.rail.select(i)) for i in (2, 4)}
+        self._extra_acts = {i: act(m, STEPS[i].replace('&', '&&'), lambda _=False, i=i: self.rail._press(i)) for i in (2, 4)}
         m.addSeparator()
         act(m, tr('Vừa khung'), self.viewer.fit, 'Ctrl+0')
         act(m, tr('Xem 100%'), self.view_actual, 'Ctrl+1')
@@ -641,11 +661,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         if lang == i18n.LANG:
             return
         if self.proc or self.stars.job or self.models.coming or getattr(self, '_stack_busy', False):         # never cut a run or a download short
-            return self.say(tr('Đã lưu. Ngôn ngữ mới dùng từ lần mở app sau.', lang))
+            return self.say(tr('Đã lưu, đổi từ lần mở app sau.', lang))
         m = QMessageBox(self)                    # in the language just chosen
         m.setWindowTitle(APP_NAME)
         m.setText(tr('Khởi động lại để đổi ngôn ngữ?', lang))
-        m.setInformativeText(tr('App sẽ đóng và mở lại ngay, dự án đang mở vẫn giữ nguyên.', lang))
+        m.setInformativeText(tr('Dự án đang mở vẫn giữ nguyên.', lang))
         now = m.addButton(tr('Khởi động lại', lang), QMessageBox.ButtonRole.AcceptRole)
         later = m.addButton(tr('Để sau', lang), QMessageBox.ButtonRole.RejectRole)
         m.setDefaultButton(now)
@@ -654,7 +674,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         if m.clickedButton() is now:
             self.restart = self.close()
         else:
-            self.say(tr('Đã lưu. Ngôn ngữ mới dùng từ lần mở app sau.', lang))
+            self.say(tr('Đã lưu, đổi từ lần mở app sau.', lang))
 
     def check_update(self):
         self.say(tr('Đang kiểm tra bản mới…'))
@@ -670,7 +690,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
     def install_update(self):
         """Close the app and let setup take over; main() starts it once this window is gone."""
         if self.proc or self.stars.job or self.models.coming or getattr(self, '_stack_busy', False):         # never cut a run or a download short
-            return self.say(tr('App đang chạy dở việc khác. Xong rồi bấm lại để cài bản mới.'))
+            return self.say(tr('App đang bận. Xong rồi bấm lại để cài.'))
         cmd = self.updates.setup(self.proj.root if self.proj else None)
         if cmd and self.close():
             self.setup = cmd
@@ -696,6 +716,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         QTimer.singleShot(0, self._fit_panel)
         if i != 1:
             self.i_land.leave()
+            self._halt_watch()
         if i != 2:
             if self._wide is not None:
                 self.end_crop(False)
@@ -712,10 +733,11 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
             self._tl_stop_play()
         self.b_crop.setVisible(i == 5)
         self.b_dust.setVisible(i == 5)
-        self.b_split.setEnabled(i == 5)
-        if i != 5:
+        if i not in (3, 5, 6):
             self.b_split.setChecked(False)
         self.refresh_step(i)
+        self._sync_mid()
+        self._show_bars()
         self._refresh_tl_ui()
         self._show_next()
 
@@ -775,24 +797,22 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         n = self._next_step(ready)
         framing = bool(self.proj) and self.rail.current == 2 and self._has('pano_align')
         fin = bool(self.proj) and self.rail.current == 5 and self._has(self._finish_stage())
-        self.n_bar.setVisible(n is not None or framing or fin)
+        self.n_bar.setVisible((n is not None or framing or fin) and self.rail.current != 0)        # the first page has its own buttons
+        self._run_state()
+        self._foot_state()
         self.f_status.setVisible(fin)
         self.f_edit_bar.setVisible(fin)
         self.b_apply.setVisible(fin)
         self.w_info.setVisible(framing)
         self.w_foot.setVisible(framing)
-        self.n_note.setVisible(not fin and not framing)
-        self._n_stretch.setVisible(fin or framing)
         self.b_next.setVisible(n is not None)
         back = self.rail.current not in self.rail.order
         open_ = n is not None and (self.rail.current != 3 or (ready and self.proc is None))
         if n is not None:
             self.b_next.setText(tr('Về trang Chạy') if back else tr('Tiếp: {p0}').format(p0=STEPS[n]))
-            self.b_next.setToolTip('' if back else tr('Chỉ sang trang Xuất ảnh (Alt+→). Muốn ghi các chỉnh sửa vào ảnh thì bấm "Lưu và xuất".')
-                                   if fin else tr('Sang bước tiếp theo (Alt+→)'))
+            self.b_next.setToolTip('' if back else tr('Sang Xuất ảnh (Alt+→). Muốn ghi chỉnh sửa vào ảnh thì bấm "Lưu và xuất"')
+                                   if fin else tr('Sang bước tiếp (Alt+→)'))
         self.b_next.setEnabled(open_)
-        self.n_note.setText('' if open_ or n is None else tr('Đang chạy, xong thì sang được bước sau.') if self.proc else
-                            tr('Chạy xong thì sang được bước sau.'))
         # at most one primary button per screen: the page's own active action wins, else Run all, else Next
         done = bool(self.proj) and self.proc is None and all(r[1] == 'done' for r in self.proj.status())
         cropping = self.viewer.crop is not None or self.viewer.line is not None or self.viewer.ink is not None
@@ -831,34 +851,14 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
             self._show(None, tr('Mở hoặc tạo dự án để xem ảnh'))
             return
         if i == 0:
-            self._fill_recent()
-            self.b_delete.setVisible(self.proj is not None)
-            self.b_clean.setVisible(self.proj is not None)
-            img = self._latest_preview() if self.proj else None
-            self._show(img, self._preview_caption(tr('Ảnh mới nhất của dự án')) if img else
-                       tr('Chưa có ảnh') if self.proj else tr('Kéo thư mục ảnh hoặc file ảnh vào đây để bắt đầu,\nhoặc mở một dự án ở bảng bên phải'))
-            if self.proj:
-                rows = self.proj.status()
-                done = sum(r[1] == 'done' for r in rows)
-                self.p_info.setText(tr('{p0} · {done}/{p2} bước xong').format(p0=self.proj.data["name"], done=done, p2=len(rows)))
-                self.p_info.setToolTip(str(self.proj.root))
+            self._enter_projects()
         elif i == 1:
-            self.i_now.setText(tr('Đang mở dự án "{p0}". Phần dưới để tạo một dự án khác.').format(p0=self.proj.data["name"]) if self.proj else '')
-            self.i_now.setVisible(self.proj is not None)
-            v = self._import_view if self.scan_result else None
-            if self._many():
-                self._stack_selected()
-            elif v:
-                self._show(v[0], v[1], rgb=v[2])
-            else:
-                self._show(None, self._import_hint())
-            self._enter_land_import()
+            self._enter_import()
         elif i == 2:
             self._fill_qc()
         elif i == 3:
             self._fill_run()
-            img = self._latest_preview()
-            self._show(img, self._preview_caption(tr('Chưa có bước nào xong')) if img else tr('Chưa có bước nào xong'))
+            self._show_run_picture()
         elif i == 4:
             self._fill_color()
         elif i == 5:
@@ -870,6 +870,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         if isinstance(img, QImage) or img is None:
             self.viewer.empty_text = caption if img is None else self.viewer.empty_text
             self.viewer.set_images(img, before, keep_view=keep)
+            self._first_side = False
         self._caption(caption)
         if not hist:
             self.hist.set_image(None)
@@ -934,8 +935,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         gone = self.proj.missing()
         secs = sum(float(r[2] or 0) for r in self.proj.status() if r[0] in gone and r[0][3:] not in ('export', 'timelapse_export'))
         kept = tr(' Ảnh đã xuất vẫn còn.') if self._outputs() else ''
-        return (tr('Tệp trung gian của {p0} bước không còn trong thư mục dự án.{kept} Bấm "Chạy tất cả" để tạo lại').format(p0=len(gone), kept=kept)
-                + (tr(', lần trước mất khoảng {p0}.').format(p0=_dur(secs)) if secs >= 1 else '.'))
+        return (tr('Thiếu file tạm của {p0} bước.{kept} Bấm "Chạy tất cả" để tạo lại').format(p0=len(gone), kept=kept)
+                + (tr(', lần trước mất {p0}.').format(p0=_dur(secs)) if secs >= 1 else '.'))
 
     def update_rail(self, running_sid=None):
         if not self.proj:
@@ -979,21 +980,6 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
         self._show_steps()
         self._show_next()
 
-    def dragEnterEvent(self, e):
-        if self.proc is None and e.mimeData().hasUrls() and e.mimeData().urls()[0].isLocalFile():
-            e.acceptProposedAction()
-
-    def dropEvent(self, e):
-        paths = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
-        fits = [f for f in paths if Path(f).is_file() and Path(f).suffix.lower() in scan.FITS_EXT]
-        if len(fits) > 1:
-            self.rail.select(1)
-            self._set_import_mode(0, rescan=False)
-            self._open_many(fits)
-        else:
-            self.import_path(paths[0])
-        e.acceptProposedAction()
-
     # ---------- misc
     def check_tools(self):
         from .. import tools
@@ -1019,6 +1005,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
 
     def say(self, msg, error=False):
         self.h_status.setText(msg)
+        self.h_status.show()
         self.log.appendPlainText(('!! ' if error else '') + msg)
 
     def _keep(self, w, writes=False):
@@ -1056,7 +1043,7 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
             m = QMessageBox(self)
             m.setWindowTitle(APP_NAME)
             m.setText(tr('Dự án đang chạy. Dừng và đóng app?'))
-            m.setInformativeText(tr('Bước đang chạy dở sẽ phải chạy lại từ đầu lần sau. Các bước đã xong vẫn giữ.'))
+            m.setInformativeText(tr('Bước đang dở sẽ phải chạy lại từ đầu.'))
             stop = m.addButton(tr('Dừng và đóng'), QMessageBox.ButtonRole.DestructiveRole)
             keep = m.addButton(tr('Chạy tiếp'), QMessageBox.ButtonRole.RejectRole)
             m.setDefaultButton(keep)
@@ -1081,6 +1068,8 @@ class MainWindow(ProjectPageMixin, ImportPageMixin, FramingPageMixin, PhotoPageM
                 d.job.wait()
         self.models.wait()
         self._closing = True
+        self.grid.wait()
+        self._wait_watch()
         self._wait_workers()
         super().closeEvent(e)
 
@@ -1133,7 +1122,7 @@ def catch_errors(w):
         try:
             for line in ''.join(traceback.format_exception(kind, e, tb)).splitlines():
                 w.log.appendPlainText(line)
-            w.say(tr('App gặp lỗi ở thao tác vừa rồi ({p0}: {e}). Chi tiết nằm trong Nhật ký.').format(p0=kind.__name__, e=e))
+            w.say(tr('Có lỗi ở thao tác vừa rồi ({p0}: {e}). Chi tiết trong Nhật ký.').format(p0=kind.__name__, e=e))
         except Exception:  # noqa: BLE001
             pass
     sys.excepthook = hook
@@ -1192,7 +1181,7 @@ def main(argv=None, run=False):
         try:
             updates.start(w.setup)
         except OSError as e:
-            QMessageBox.critical(None, APP_NAME, tr('Windows không cho mở tệp cài ({e}). Mở lại app rồi thử lại, hoặc tải bộ cài ở {p0}').format(
+            QMessageBox.critical(None, APP_NAME, tr('Windows không cho mở tệp cài ({e}). Mở lại app rồi thử lại, hoặc tải ở {p0}').format(
                 e=e, p0=updates.PAGE))
     elif w.restart:
         again = [str(w.proj.root)] if w.proj else []

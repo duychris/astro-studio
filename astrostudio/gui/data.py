@@ -8,8 +8,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBo
 from .. import downloads
 from .i18n import engine_text, number, tr
 
-WHY = (tr('App chưa có danh mục sao Gaia. Cần nó để định vị ảnh, cân màu chuẩn theo sao, ghép pano, mosaic và ảnh từ nhiều máy. '
-       'Chưa tải thì ảnh thường vẫn chạy được, app cân màu theo các sao trong ảnh.'))
+WHY = (tr('Chưa có danh mục sao Gaia. Cần nó để ghép pano, mosaic, ảnh nhiều máy và cân màu chuẩn. Ảnh thường vẫn chạy được.'))
 
 
 def _size(n):
@@ -38,9 +37,9 @@ class Fetch(QThread):
                 return                               # the window needs a few updates a second, not hundreds
             last = now
             if what == 'retry':
-                text = tr('Mất kết nối, đang thử lại…')
+                text = tr('Mất mạng, đang thử lại…')
             elif what == 'unpack':
-                text = tr('Đang kiểm tra và giải nén {p0}%').format(p0=done * 100 // total)
+                text = tr('Đang giải nén {p0}%').format(p0=done * 100 // total)
             elif what == 'check':
                 text = tr('Đang kiểm tra {p0}%').format(p0=done * 100 // total)
             else:
@@ -167,10 +166,9 @@ class DataBox(QWidget):
         if busy:
             self.note.setText(d.text)
         elif got:
-            self.note.setText(tr('Đã tải {p0} / {p1}, phần này được giữ.').format(p0=_size(got), p1=_size(i.size)))
+            self.note.setText(tr('Đã tải {p0} / {p1}, tải tiếp được.').format(p0=_size(got), p1=_size(i.size)))
         else:
-            self.note.setText(tr('Tải một lần, {p0}, từ zenodo.org (nhóm Siril, dữ liệu Gaia DR4). '
-                              'Ổ đĩa cần trống {p1}.').format(p0=_size(i.size), p1=_size(downloads.need(i) + downloads.SPARE)))
+            self.note.setText(tr('Tải một lần {p0} từ zenodo.org (Gaia DR4). Ổ đĩa cần trống {p1}.').format(p0=_size(i.size), p1=_size(downloads.need(i) + downloads.SPARE)))
         self.bar.setVisible(busy)
         self.bar.setValue(int(d.part * 1000))
         self.go.setText(tr('Tải tiếp') if got else tr('Tải danh mục sao ({p0})').format(p0=_size(i.size)))

@@ -197,22 +197,113 @@ def _looks_flat(files):
     return True
 
 
-def scan_camera(folder, skip=(), exts=RAW_EXT + FITS_EXT):
+def thumbnail(path):
+    """The small picture near the start of a RAW file, grey (h x w, uint8), or None. Some milliseconds: the file is not read whole."""
+    import cv2
+    import numpy as np
+    if Path(path).suffix.lower() not in RAW_EXT:
+        return None
+    try:
+        with open(path, 'rb') as fh:
+            head = fh.read(400_000)
+    except OSError:
+        return None
+    grey = cv2.IMREAD_GRAYSCALE | cv2.IMREAD_IGNORE_ORIENTATION
+    i = head.find(b'\xff\xd8\xff')
+    while i >= 0:
+        j = head.find(b'\xff\xd9', i + 1000)
+        a = cv2.imdecode(np.frombuffer(head[i:j + 2], np.uint8), grey) if j > 0 else None
+        if a is not None and 100 <= max(a.shape) <= 700:
+            return a
+        i = head.find(b'\xff\xd8\xff', i + 3)
+    jpg = embedded_jpeg(path)
+    return cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_REDUCED_GRAYSCALE_8 | cv2.IMREAD_IGNORE_ORIENTATION) if jpg else None
+
+
+def has_stars(readings):
+    """Points of light in the readings of a sensor (h x w, 2 x 2 colours)? A hot pixel stands alone; a star lies over several."""
+    import cv2
+    import numpy as np
+    h, w = readings.shape[0] // 2 * 2, readings.shape[1] // 2 * 2
+    a = readings[:h, :w].astype(np.float32)
+    a = cv2.medianBlur((a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4, 3)
+    a = a - cv2.blur(a, (31, 31))                            # dark corners, the glow of the electronics
+    s = 1.4826 * float(np.median(np.abs(a - np.median(a)))) + .05
+    n, _ = cv2.connectedComponents((a > 8 * s).astype(np.uint8))
+    return n - 1 >= 25
+
+
+def capped(files):
+    """Which of these RAW frames (in the order of shooting) were shot with the cap on -> set of files. Their picture is black; an
+    underexposed sky can look like that too, so the readings of both ends and the middle of every black run are searched for stars."""
+    import numpy as np
+    from concurrent.futures import ThreadPoolExecutor
+
+    from . import raw
+
+    def black(f):
+        a = thumbnail(f)
+        return a is not None and float(a.mean()) <= 4 and float(np.percentile(a, 99)) <= 8
+
+    def empty(f):
+        try:
+            return not has_stars(raw.read(f)[0])
+        except Exception:  # noqa: BLE001 - a RAW LibRaw cannot read: leave the frame as it was
+            return False
+    with ThreadPoolExecutor(4) as pool:
+        runs, before = [], False
+        for f, b in zip(files, pool.map(black, files)):
+            if b:
+                runs = runs if before else runs + [[]]
+                runs[-1].append(f)
+            before = b
+        ask = [sorted({0, len(r) // 2, len(r) - 1}) for r in runs]
+        said = list(pool.map(empty, [r[i] for r, a in zip(runs, ask) for i in a]))
+        out = set()
+        for r, a in zip(runs, ask):
+            mine, said = said[:len(a)], said[len(a):]
+            out |= set(r) if all(mine) else {f for f, e in zip(r, pool.map(empty, r)) if e} if any(mine) else set()
+    return out
+
+
+def _find_darks(rows):
+    """Darks that lie among the lights without a word in their names: groups taken for lights are split, the capped frames become
+    darks ('seen': found by looking). One or two are no dark to use and are left out. Nothing is touched where every frame is black."""
+    mine = [g for g in rows if g.pop('guessed', False) and g['role'] == 'light']
+    found = {id(g): capped(g['files']) for g in mine}
+    for cam in {g['camera'] for g in mine}:
+        same = [g for g in mine if g['camera'] == cam]
+        if all(len(found[id(g)]) == len(g['files']) for g in same):
+            continue
+        for g in same:
+            black = found[id(g)]
+            if black:
+                rows.append({**g, 'role': 'dark' if len(black) >= 3 else 'skip', 'files': [f for f in g['files'] if f in black], 'seen': True})
+                g['files'] = [f for f in g['files'] if f not in black]
+    return [g for g in rows if g['files']]
+
+
+def scan_camera(folder, skip=(), exts=RAW_EXT + FITS_EXT, tick=None, files=None):
     """Group camera frames by (folder, role guess, camera, exposure, ISO).
     Frames with no name hint: the most common exposure is the light; others guessed by exposure
     (very short = bias, short = flat, same as light = dark if in a different folder).
-    skip: files to leave out (already-stacked images found by scan.stacked_fits). exts: the kinds of file to look at."""
+    skip: files to leave out (already-stacked images found by scan.stacked_fits). exts: the kinds of file to look at.
+    tick(done, all): told after each file; it may raise to stop. files: these, instead of all that lie in the folder."""
     skip = {str(s) for s in skip}
-    files = [f for f in find_frames(folder, exts=exts) if str(f) not in skip and (f.suffix.lower() in RAW_EXT
+    files = [f for f in (find_frames(folder, exts=exts) if files is None else map(Path, files)) if str(f) not in skip and (f.suffix.lower() in RAW_EXT
              or not re.search(r'stack|master|result|final|^r_|^pp_', f.stem, re.I))]
     groups = {}
-    for f in files:
+    for i, f in enumerate(files):
+        if tick:
+            tick(i, len(files))
         ex = read_exif(f) if f.suffix.lower() not in FITS_EXT else {}
         exp = round(float(ex.get('exposure') or 0), 4)
         key = (str(f.parent), guess_role(f, folder), ex.get('camera', ''), exp, int(ex.get('iso') or 0))
         g = groups.setdefault(key, {'folder': str(f.parent), 'role': key[1], 'camera': key[2], 'exp': exp,
                                      'iso': key[4], 'focal': ex.get('focal'), 'files': [], 'date': ex.get('date', '')})
         g['files'].append(str(f))
+    if tick:
+        tick(len(files), len(files))                        # all read; what follows looks into some of them
     rows = sorted(groups.values(), key=lambda g: (-len(g['files'])))
     named = [g for g in rows if g['role']]
     light_exp = next((g['exp'] for g in named if g['role'] == 'light'), None)
@@ -228,7 +319,8 @@ def scan_camera(folder, skip=(), exts=RAW_EXT + FITS_EXT):
             g['role'] = 'flat'
             guessed_flats.append(g)
         else:
-            g['role'] = 'light'
+            g['role'], g['guessed'] = 'light', True
+    rows = _find_darks(rows)
     light_folders = {g['folder'] for g in rows if g['role'] == 'light'}
     for g in guessed_flats:
         if g['folder'] in light_folders and not _looks_flat(g['files']):

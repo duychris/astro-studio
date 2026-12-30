@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Mức đen của máy ảnh đời cũ, flat không có bias (Claude, 2026-12-31, nhánh `fix/muc-den-raw`, tách từ `fix/xem-truoc-raw`, CHƯA gộp, CHƯA phát hành)
+## Mức đen của máy ảnh đời cũ, flat không có bias (Claude, 2026-12-31, nhánh `fix/muc-den-raw`, tách từ `fix/xem-truoc-raw`, đã gộp vào `main` trên máy, CHƯA phát hành)
 
 Tìm ra lúc thử ảnh xem trước bằng RAW mọi hãng; chủ dự án: "Commit, sửa mức đen".
 
@@ -14,13 +14,14 @@ Tìm ra lúc thử ảnh xem trước bằng RAW mọi hãng; chủ dự án: "C
 - VERIFIED, `gate/raw_black.py`: 191 file mẫu, 0 file sai. Bảng cũ cắt mất hơn 20 % điểm ảnh ở 61 file của 54 đời máy.
 - VERIFIED: 78 file lấy đều trong mọi bộ RAW của chủ dự án (D600, D4, Z6 II, X-T5, X9 Ultra) cho mức đen y như cũ.
 - VERIFIED: 18 phần gate dính tới mức đen đạt hết, 437 mục (`camera_synthetic`, `dark_land`, `light_of_the_frames`, `as_shot`, vệt sao, timelapse…). `trails template` trong `run_gate.py` thêm `file_black` vào danh sách tham số chờ đợi.
-- PENDING: gate đủ trước khi gộp vào `main`. Chưa có bộ ảnh đêm thật nào chụp bằng Canon đời cũ để thử trọn dự án. Với file 5D thật, bước vệt sao chạy trọn; pano nhận đúng 128 rồi dừng ở bước tìm sao vì ảnh mẫu chụp ban ngày.
+- VERIFIED, bản đã gộp với `main` 635402e: gate đủ (`run_parallel.py`) 866 mục đạt, M31 và Orion lệch 0.
+- PENDING: chưa có bộ ảnh đêm thật nào chụp bằng Canon đời cũ để thử trọn dự án. Với file 5D thật, bước vệt sao chạy trọn; pano nhận đúng 128 rồi dừng ở bước tìm sao vì ảnh mẫu chụp ban ngày.
 - **Có flat mà không có dark, không có bias** (chủ dự án: "Sửa flat rồi gộp"): `frames.calibrate` chia flat khi mức đen còn trong ảnh, nên góc bị nâng quá tay, máy nào cũng vậy. Nay có `under`: flat chỉ nhân phần nằm trên mức đen, mức đen để nguyên trong khung như trước. Đi cùng `file_black`, chỉ dự án mới. `frames.json` ghi `under` để `one_light` (tách cây) làm y như vậy.
   VERIFIED trên khung giả theo số của Z6 (góc còn 40 % sáng): có bias thì trời 293 ở giữa và ở góc; chỉ có flat thì trước 276 và 991, nay 293 và 293. Deep-sky cũng hết. Chưa thử bằng bộ ảnh thật: máy này không có bộ nào kèm flat.
   Vệt sao, timelapse trừ mức đen trước khi chia flat nên không dính. Dwarf thiếu bias (`stages.py`) còn chia flat chưa trừ bias, chưa đụng tới.
 - Còn sót: RAW 10-bit (vài điện thoại đời cũ, máy compact) có mức cháy sáng 1023, app tính theo 12-bit nên ảnh tối đi khoảng 4 lần; không mất chi tiết.
 
-## Ảnh xem trước của RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`, tách từ `main` 2930c75, CHƯA gộp, CHƯA phát hành)
+## Ảnh xem trước của RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`, tách từ `main` 2930c75, đã gộp cùng `fix/muc-den-raw`, CHƯA phát hành)
 
 Người dùng báo 0.5.0 không hiện ảnh xem trước CR2 nên không tô được "Giữ tiền cảnh". Chủ dự án: tải RAW mẫu của mọi hãng, mọi đời về thử. File mẫu, nguồn tải, bẫy: thẻ [raw-mau-cac-hang](../memory/raw-mau-cac-hang.md).
 
@@ -33,10 +34,46 @@ Người dùng báo 0.5.0 không hiện ảnh xem trước CR2 nên không tô �
 - Chưa thử trọn file: Pixel 8 Pro, DJI Air 3s, Mini 3 Pro, Hasselblad X2D, Leica M10-R, SL2, Pentax 645Z, K-1, Phase One IQ4, Galaxy S25, Ricoh GR IV. Nguồn mẫu giới hạn lượt tải.
 - VERIFIED trong cửa sổ app (`gui_raw_preview.py`): 0.5.0 hỏng với 350D, 750D, G1 X II; bản này 25/25 mục đạt với 350D, 750D, G1 X II, G3, Sony A100.
 - VERIFIED: `run_parallel.py` 824 mục đạt, M31 và Orion lệch 0; `gui_land`, `i18n_check` đạt. Ảnh của D600, D4, X9 Ultra không đổi so với `main`; ảnh X-T5 lệch nhiều nhất 3 mức.
-- `gui_dot4_import.py` có 7 mục FAILED, trên `main` sạch cũng đúng 7 mục đó: có từ trước, chưa sửa.
+- Gộp với trang Nhập ảnh mới của `main`: ảnh nhỏ của từng lượt chụp (`start.small`) và lưới ảnh (`framecheck._picture`) cũng dùng `raw.look` khi file không có JPEG. 53 file mẫu loại đó đều có ảnh, trừ Sigma SD9. `landbrush.from_readings` cho dòng chú thích "dựng từ RAW".
+- VERIFIED (code gộp): `gui_raw_preview`, `gui_land`, `gui_newimport`, `gui_takes`, `gui_projects`, `gui_compare`, `gui_dot4_import` (thêm `file_black` vào `SINCE`), `sets`, `framecheck_synthetic`, `i18n_check` đạt; đã xem ảnh chụp cửa sổ.
 - Mức đen khi ghép ảnh (Canon ghi 2048 cho mọi đời): đã sửa ở nhánh `fix/muc-den-raw`, xem mục trên.
 - Còn giới hạn: CRW và MRW không đọc được EXIF (hướng máy, phơi sáng); lưng số Leaf và Nikon E5700 chụp dọc thì ảnh nằm ngang; Nikon D1X có điểm ảnh không vuông nên ảnh bị bẹt; Sigma SD9 không đọc được (LibRaw không hỗ trợ).
 - PENDING: chưa thử trên Mac, Linux. Người dùng chỉ hết lỗi khi có bản phát hành mới.
+
+## Trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, nhánh `feat/nhap-anh-moi`, worktree `nhap-anh`, tách từ `main` 2930c75)
+
+Chủ dự án: "Đưa cả bản mẫu vào app, bắt đầu từ hai lỗi lấy sai ảnh". Đã gộp vào `main` trên máy 2026-12-31 ("Gộp vào main đi"). Nhánh đã đẩy lên GitHub, `main` thì chưa đẩy. CHƯA phát hành. Bản mẫu: `docs/nghien-cuu/mau-nhap-anh-moi.html` ở repo chính.
+
+- Đã chốt: "xoá file tạm" = xoá hẳn `cache/`, giữ `output/`; "Xoá toàn bộ" = vào Thùng rác.
+- File mới: `gui/pages/start.py` (đọc ảnh, các pha của trang), `gui/pages/importform.py` (dựng trang), `gui/projectlist.py` (bảng dự án, hộp hỏi xoá), `gui/runbar.py` (dải tiến độ), `gui/motion.py`, `gui/entry.py`, `gui/goals.jpg` (hình sáu mục tiêu, cắt từ ảnh đã công khai trong kho). Engine sửa ở `scan.py`, `camera.py`, `project.py`.
+- Quy ước: dòng chữ kết thúc bằng "…" nghĩa là app đang làm, tự có vòng quay (`motion.WorkLabel`).
+- VERIFIED (offscreen): `gui_takes`, `gui_projects`, `gui_newimport` (ba bài mới), `gui_delete`, `gui_dot4_import`, `gui_update`, `gui_round3`, `gui_models`, `gui_land`, `gui_trails`, `gui_donate`, `gui_timelapse`, `gui_data`, `i18n_check` đạt. `gui_next` đạt trên bản chép M31 và X9. Tạo và chạy thật 3 NEF D600 trong 55 giây, dừng được. Cửa sổ 1100×680 tiếng Việt và tiếng Anh không cắt chữ nút.
+- Trượt sẵn từ bản gốc: `gui_dot2` (`app.py` 1198 dòng, `finish.py` 1788 dòng), `gui_dot3` mục item4e. `gui_next` không chạy được với timelapse vì mẫu đó không có bước export.
+- `gui_dot4_import`: thêm `lamps_out`, `one_lens`, `plain` vào `SINCE`; ba tham số này có sẵn trong `presets.py` ở 2930c75.
+- Tách bộ ảnh (`scan.takes`, `sittings`, `panoramas`), nhận dark từng tấm (`camera.capped`, `scan.own_darks`), đổi loại Light / Dark ở màn chọn lượt (`scan.recast`). Đo trên thẻ D4 thật 776 tấm: 8,6 giây, 7 lượt 329/146/142/21/11/5/5, dark 59 + 32 đúng từng tấm. FITS chưa tách theo OBJECT, chỉ RAW.
+- Trước / sau: `gui/compare.py`, ảnh "trước" là tấm gốc hiện đầu tiên ở trang Chạy. Thử trên 8 dự án thật: ảnh máy ảnh, điện thoại, X-T5, M42 khớp theo sao. Ảnh gốc phủ dưới 90 % khung (M31 Dwarf) thì giữ ảnh chưa chỉnh như cũ.
+- VERIFIED (offscreen): `sets`, `gui_compare`, `gui_takes`, `gui_projects`, `gui_newimport`, `gui_import`, `gui_trails`, `gui_update`, `gui_delete`, `gui_finish`, `gui_next`, `gui_auto`, `gui_stackfile`, `gui_mosaic`, `gui_badframes`, `gui_dot4_import`, `i18n_check`. Chạy thật 3 NEF D600 từ nhập tới xuất, ảnh hiện từ giây đầu và đổi theo từng bước.
+- **Lưới ảnh kiểu Lightroom** ở khung giữa (`gui/framegrid.py`, `gui/pages/howmany.py`): ba mục Tất cả / Đang dùng / Nên xem lại, đổi được sang Một ảnh. Chủ dự án đã chốt giữ như vậy ("3 option như mày kia là ok đấy"), không đổi mặc định sang Một ảnh.
+- **Soi từng tấm** (`framecheck.py`): chỉ báo, không tự bỏ. Đo trên ảnh thật: X9 22:57 (101 tấm) báo 16, trúng 15/18 tấm đã biết; X9 00:08 (169 tấm) báo 17, trúng 12/14; D4 (329 tấm) báo 36, soi mắt phần lớn đúng.
+- `badframes.py` nhanh gấp khoảng 2,5 lần, kết quả trùng bản cũ trên ba bộ đã đối chiếu.
+- **Số tấm Ngân Hà**: lượt trên 45 tấm thì mặc định lấy 30 tấm liền nhau, đổi được. Số đo ở thẻ [so-tam-ngan-ha](../memory/so-tam-ngan-ha.md).
+- **Mục Dark và flat** (`gui/pages/calib.py`): chủ dự án hỏi "Không thấy phần chọn dark à?" vì trước đó nó nằm trong Chi tiết. Nay ở ngay trang Nhập ảnh: đang dùng gì, bỏ, dùng lại, thêm từ nơi khác.
+- VERIFIED (offscreen, sau lưới ảnh): `framecheck_synthetic` 17 mục, `badframes_synthetic`, `gui_trails`, `gui_dot4_import`, `gui_projects`, `gui_badframes`, `gui_compare`, `gui_models`, `gui_update`, `gui_delete`, `gui_stackfile`, `gui_mosaic`, `gui_finish`. Sau mục Dark: `gui_newimport`, `gui_import`, `gui_takes`, `gui_land`, `i18n_check`.
+- **Ô trời cắt thẳng trong sương** (chủ dự án báo trên `D4-2`, "stack bị lỗi này"): `seethrough.through` đếm đèn thị trấn dưới sương thành sao nên coi cả thung lũng đã tô là trời, hai bên cắt thẳng ở chỗ sườn núi bắt đầu.
+  Do `_glow` của `see_through: 3` thôi không che đèn trong sương nữa. `see_through: 4` (dự án mới, tham số `town`) che lại khi đếm sao. Dự án cách 3 giữ kết quả cũ; cách 3 chưa phát hành, trên máy có `D4-2` và `XT5-ngan-ha-v2`, `-v3`.
+  VERIFIED: cảnh giả `foggy` 17,5 % sương bị coi là trời, nay 0. Mặt nạ X-T5, D600, hai dự án X9 trùng cách 3. D4-2 dựng lại trọn tới ảnh xuất, soi 100 %: hết ô, sương liền, đèn thị trấn hiện lại.
+- **Cảnh báo máy bị lệch giữa lượt** (chủ dự án: "Thêm đi", 2026-12-30): `framecheck.moved` so cảnh của mấy tấm trước với mấy tấm sau, nhận chỗ khung nhảy dù máy không ngừng chụp. Chỉ báo, có nút "Chỉ lấy N tấm trước đó"; app không tự bỏ.
+  Ngân Hà, Deep-sky: báo dưới phần chọn số tấm (`howmany.py`) và ngay trên tấm đó trong lưới. Vệt sao, Timelapse: báo dưới ô Chuỗi ảnh (`gui/pages/moved.py`, luồng riêng, 288 tấm khoảng 20 giây). Pano, Mosaic không báo.
+  Vì sao cần: dự án `D4-3` của chủ dự án (vệt sao 288 tấm qua `CHI_6365`) ra núi nhân đôi, đất vá mảng; `D4-4` (142 tấm trước đó) sạch.
+  VERIFIED trên ảnh thật: thẻ D4 ra đúng `CHI_6365` ở mọi cách chia lượt; X9 (ba loạt, 283 tấm), X-T5 (90), D600 (11, tracker) không báo oan. Lệch giả từ 2 px trên ảnh 480 px nhận được, dưới mức đó thì không.
+- **Xoá toàn bộ** nay xoá cả mặt nạ do app tạo (`land_`, `sky_`, `area_` + mã): trước đó để sót, thư mục không mất hẳn. Ba thư mục sót từ trước (`D4-2`, `D4-2_v2`, `XT5-ngan-ha-v3`) đã vào Thùng rác theo lời chủ dự án (2026-12-31).
+- Gate đủ 857 PASS trên đúng bản đã gộp (955ce49, 2026-12-31 01:03), M31 và Orion lệch 0.
+- Chọn từng tấm RAW trong thẻ lớn đọc nhanh hơn: `scan._around` đưa file theo thứ tự chụp (288 tấm D4: 26 giây còn 6 giây). Trước đó danh sách bị xáo nên `camera.capped` mở gần hết các tấm dark.
+- Câu chữ trong app đã được một phiên khác rút gọn (31 file `gui`, bảng cũ/mới ở [cau-chu-trong-app.md](nghien-cuu/cau-chu-trong-app.md)); giữ lối viết đó khi thêm câu mới.
+- VERIFIED trên bản chữ cuối (offscreen, 2026-12-31): `framecheck_synthetic` 34 mục, `sets`, `i18n_check`, `gui_newimport` 98 mục, `gui_takes`, `gui_projects`, `gui_delete`, `gui_dot4_import`, `gui_timelapse`, `gui_round3`, `gui_auto`, `gui_compare`, `gui_land`, `gui_models`, `gui_stackfile`, `gui_update`, `gui_data`, `gui_screen`, `gui_next`, `gui_donate`, `gui_finish`, `gui_import`, `gui_badframes`, `gui_progress`, `gui_trails import` (D600, X9), `gui_mosaic`. Cảnh báo máy lệch đã xem ảnh chụp trên thẻ D4 thật: vệt sao (vi, en), Ngân Hà (vi, cửa sổ rộng và 1100 px).
+- Trượt sẵn, không do nhánh này: `gui_dot1` mục "m42 finish not ready". Phiên sửa chữ báo thêm `gui_dust`, `gui_export_view`, `gui_plaque`, `gui_turn`, `gui_photos`, `gui_older` trượt giống hệt trên bản chữ cũ (chưa đối chiếu với `main`). Chưa chạy: `gui_regions` (cần dự án còn cache).
+- PENDING: kéo thả thật từ File Explorer, nháy taskbar: cần người dùng thử.
+- Hai worktree đang sửa dở trên cùng file, phải gộp `main` vào trước khi làm tiếp: `mask-ngan-ha` (`en.py`, `areas.py`, `finish.py`, `retouch.py`, `presets.py`, `project.py`, `stages_milkyway.py`…), `modest-visvesvaraya-67f4cc` (`app.py`, `gui/pages/project.py`, `run.py`, `project.py`, `en.py`). `github-en` (`feat/ban-0.5.1`) chỉ trùng `CHANGELOG.md`.
 
 ## Máy ảnh Fujifilm, thử bằng RAF X-T5 thật (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 

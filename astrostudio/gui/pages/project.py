@@ -1,23 +1,23 @@
-"""Project page: recent list (with thumbnails, type and background disk size), opening, closing and deleting a project."""
+"""Project page: every project with its picture, kind, state and size; opening, closing and deleting one."""
 import json
 import os
+import shutil
 from pathlib import Path
 
-from PyQt6.QtCore import QFile, QSize, Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
-from PyQt6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton
+from PyQt6.QtCore import QFile, Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QShortcut
+from PyQt6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QListWidgetItem, QMenu, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
 from ... import APP_NAME, cleanup, stackfile
-from ...project import OWN, Project, running, to_remove
-from ..common import (LOGO, SLOGAN, STEPS, _short, _size, app_attr, label, page, recent_projects, remember_project,
-                      settings)
+from ...project import OWN, Project, drop_cache, running, to_remove
+from ..common import (LOGO, SLOGAN, STEPS, Worker, _set_main, _size, app_attr, label, library, load_qimage, page, recent_projects,
+                      remember_project, settings)
 from ..data import DataBox
 from ..i18n import engine_text, tr
+from ..projectlist import INFO, THUMB as THUMB_SIZE, AskDelete, ProjectList, state_of, when_of
 from ..screen import profile_of, transform, translated
 from ..theme import C
 from ..update import UpdateBox
-
-THUMB_SIZE = (56, 42)
 
 
 def _project_kind(data):
@@ -113,76 +113,161 @@ def _measure_own_size(root, stop_flag):
 
 class _RecentLoader(QThread):
     """Loads thumbnail and disk size for each recent project in the background so the window never freezes."""
-    itemReady = pyqtSignal(int, str, object, object)     # generation, path, QImage|None, int|None
+    itemReady = pyqtSignal(int, str, object, object)     # generation, path, QImage|None, dict of what is told of it
 
     def __init__(self, gen, entries):
         super().__init__()
         self.gen = gen
-        self.entries = list(entries)      # [(path_str, data_dict), ...]
+        self.entries = list(entries)      # paths
         self._stop = False
 
     def stop(self):
         self._stop = True
 
     def run(self):
-        for p, data in self.entries:
+        for p in self.entries:
             if self._stop:
                 return
+            try:
+                data = json.loads(Path(p, 'project.json').read_text(encoding='utf-8'))
+                name = data['name']
+            except Exception:  # noqa: BLE001 - it stays in the list under the name of its folder
+                data, name = {}, Path(p).name
+            info = {'name': name, 'kind': _project_kind(data), 'state': state_of(p, data) if data else tr('không đọc được'), 'when': when_of(p)}
             thumb = _make_thumb_qimage(_find_thumb_path(p, data))
             if self._stop:
                 return
             sz = _measure_own_size(p, lambda: self._stop)
             if self._stop:
                 return
-            self.itemReady.emit(self.gen, p, thumb, sz)
+            self.itemReady.emit(self.gen, p, thumb, {**info, 'disk': _fmt_disk_size(sz)})
 
 
 class ProjectPageMixin:
     def _p_project(self):
-        sc, v = page(tr('Dự án'), tr('Mở dự án đã có, hoặc tạo dự án mới từ ảnh thô hay ảnh đã stack.'))
-        self._recent_gen = 0
-        self._recent_loader = None
-        self._thumb_placeholder = None
+        whole = QWidget()
+        whole.setObjectName('pane')
+        wv = QVBoxLayout(whole)
+        wv.setContentsMargins(0, 0, 0, 0)
+        wv.setSpacing(0)
+        sc, v = page(tr('Dự án'))
+        wv.addWidget(sc, 1)
+        self._recent_gen, self._recent_loader, self._thumb_placeholder = 0, None, None
+        self._rows_known = {}                             # path -> (info, picture): shown at once when the page comes back
         row = QHBoxLayout()
         b = QPushButton(tr('Dự án mới…'))
-        b.setObjectName('primary')
-        b.clicked.connect(lambda: self.rail.select(1))
+        b.clicked.connect(self.new_project)
         row.addWidget(b)
-        b = QPushButton(tr('Mở dự án…'))
+        b = QPushButton(tr('Mở chỗ khác…'))
+        b.setToolTip(tr('Mở dự án ngoài {place}').format(place=library()))
         b.clicked.connect(self.open_dialog)
         row.addWidget(b)
         row.addStretch()
         v.addLayout(row)
+        self.p_wrong = label('', 'errText', wrap=True)
+        self.p_wrong.hide()
+        v.addWidget(self.p_wrong)
         v.addWidget(UpdateBox(self.updates, self.install_update))      # hidden unless there is a newer version
         v.addWidget(DataBox(self.stars))            # first thing seen on a new computer; gone once the catalogue is here
-        v.addWidget(label(tr('Gần đây'), 'headline'))
-        self.recent = QListWidget()
-        self.recent.setMinimumHeight(230)
-        self.recent.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.recent.setTextElideMode(Qt.TextElideMode.ElideMiddle)
-        self.recent.setIconSize(QSize(*THUMB_SIZE))
-        self.recent.itemClicked.connect(lambda it: self.open_project(it.data(Qt.ItemDataRole.UserRole)))
-        v.addWidget(self.recent)
-        self.p_info = label('', 'secondary', wrap=True)
-        v.addWidget(self.p_info)
+        row = QHBoxLayout()
+        row.addWidget(label(tr('Tất cả dự án'), 'headline'), 1)
+        self.p_count = label('', 'note')
+        row.addWidget(self.p_count, 0, Qt.AlignmentFlag.AlignBottom)
+        v.addLayout(row)
+        self.recent = ProjectList()
+        self.recent.itemSelectionChanged.connect(self._recent_marked)
+        self.recent.itemPressed.connect(lambda _it: self.p_wrong.hide())
+        self.recent.itemActivated.connect(lambda _it: self._open_marked())         # two presses, or Enter
         self.recent.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.recent.customContextMenuRequested.connect(self._recent_menu)
-        self.b_clean = QPushButton(tr('Dọn tệp trung gian…'))
-        self.b_clean.setToolTip(tr('Xoá ảnh của các bước giữa chừng để ổ đĩa trống thêm. Vẫn chỉnh và xuất ảnh được như thường.'))
-        self.b_clean.clicked.connect(self.clean_project)
-        self.b_clean.hide()
-        self.b_delete = QPushButton(tr('Xoá dự án…'))
-        self.b_delete.setToolTip(tr('Chuyển dự án đang mở vào Thùng rác. Ảnh gốc không bị đụng tới.'))
-        self.b_delete.clicked.connect(lambda: self.delete_project())
-        self.b_delete.hide()
+        QShortcut(QKeySequence(Qt.Key.Key_Delete), self.recent, self._delete_marked, context=Qt.ShortcutContext.WidgetShortcut)
+        v.addWidget(self.recent, 1)
+        foot = QFrame()
+        foot.setObjectName('footer')
+        fv = QVBoxLayout(foot)
+        fv.setContentsMargins(16, 10, 16, 12)
+        fv.setSpacing(8)
         row = QHBoxLayout()
-        row.addWidget(self.b_clean)
+        self.b_open = QPushButton(tr('Mở'))
+        self.b_open.setMinimumSize(88, 32)
+        self.b_open.clicked.connect(self._open_marked)
+        self.b_delete = QPushButton(tr('Xoá…'))
+        self.b_delete.setMinimumSize(88, 32)
+        self.b_delete.clicked.connect(self._delete_marked)
+        row.addWidget(self.b_open)
         row.addWidget(self.b_delete)
         row.addStretch()
-        v.addLayout(row)
-        v.addStretch()
+        fv.addLayout(row)
+        self.p_info = label('', 'note', wrap=True)
+        self.p_info.setMinimumHeight(2 * self.p_info.fontMetrics().lineSpacing() + 2)       # the bar must not move when it changes
+        self.p_info.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        fv.addWidget(self.p_info)
+        wv.addWidget(foot)
         self._fill_recent()
-        return sc
+        return whole
+
+    # ---------- the project marked in the list
+    def _enter_projects(self):
+        """the page comes on screen"""
+        if self._chosen_root is None and self.proj:
+            self._chosen_root = str(self.proj.root)
+        self._fill_recent()
+        self._show_marked()
+
+    def _recent_marked(self):
+        it = next(iter(self.recent.selectedItems()), None)
+        root = it.data(Qt.ItemDataRole.UserRole) if it else None
+        if root == self._chosen_root:
+            return
+        self._chosen_root = root
+        self.p_wrong.hide()
+        self._show_marked()
+
+    def _show_marked(self):
+        """its picture in the middle, and what can be done with it"""
+        if self.rail.current == 0:
+            root, img = self._chosen_root, None
+            if root:
+                try:
+                    f = _find_thumb_path(root, json.loads(Path(root, 'project.json').read_text(encoding='utf-8')))
+                    img = load_qimage(f) if f else None
+                except (OSError, ValueError):
+                    pass
+            name = self._marked_name()
+            self._show(img, name if img is not None else tr('Chưa có ảnh xem trước.') if root else '')
+        self._sync_mid()
+        self._mark_state()
+
+    def _marked_name(self):
+        root = self._chosen_root
+        return '' if not root else self._rows_known[root][0]['name'] if root in self._rows_known else Path(root).name
+
+    def _mark_state(self):
+        """the two buttons under the list, and why one is off"""
+        root, name = self._chosen_root, self._marked_name()
+        here = str(self.proj.root) if self.proj and self.proc is not None else None
+        same = bool(root and here) and os.path.normcase(root) == os.path.normcase(here)
+        self.recent.set_running(next((p for p in self._rows_known if here and os.path.normcase(p) == os.path.normcase(here)), None))
+        self.b_open.setEnabled(bool(root) and (here is None or same))
+        self.b_delete.setEnabled(bool(root) and not same)
+        _set_main(self.b_open, bool(root))
+        self.p_info.setText('' if not root else
+                            tr('Đang chạy, xong mới xoá được.') if same else
+                            tr('Đang chạy {name}. Xong mới mở được dự án khác.').format(name=self.proj.data['name']) if here else
+                            tr('Đã chọn {name}').format(name=name))
+        self.p_info.setToolTip(root or '')
+
+    def _open_marked(self):
+        root = self._chosen_root
+        if not root or not self.b_open.isEnabled():
+            return
+        if self.proc is not None:                    # the one that runs is open already
+            return self.rail.select(3)
+        self.open_project(root)
+
+    def _delete_marked(self):
+        if self._chosen_root and self.b_delete.isEnabled():
+            self.delete_project(self._chosen_root)
 
     def _placeholder_icon(self):
         if self._thumb_placeholder is None:
@@ -195,10 +280,6 @@ class ProjectPageMixin:
             p.end()
             self._thumb_placeholder = QIcon(pix)
         return self._thumb_placeholder
-
-    def _recent_text(self, name, kind, size_bytes=None):
-        parts = [x for x in (kind, _fmt_disk_size(size_bytes) if size_bytes is not None else tr('đang đo…')) if x]
-        return f"{name}\n{' · '.join(parts)}"
 
     def _stack_writing(self, root=None):
         """True when 'Export combined image' is writing (to `root`, if given)."""
@@ -228,66 +309,80 @@ class ProjectPageMixin:
 
     def _fill_recent(self):
         self._stop_recent_loader(wait=False)
+        at = self.recent.verticalScrollBar().value()
+        self.recent.blockSignals(True)
         self.recent.clear()
-        self._recent_meta = {}
         items = app_attr('recent_projects', recent_projects)()
+        self.p_count.setText(str(len(items)) if items else '')
+        if self._chosen_root not in items:
+            same = next((p for p in items if self._chosen_root and os.path.normcase(p) == os.path.normcase(self._chosen_root)), None)
+            self._chosen_root = same
         if not items:
-            it = QListWidgetItem(tr('Chưa có dự án nào. Bấm "Dự án mới…" để bắt đầu.'))
+            it = QListWidgetItem(tr('Chưa có dự án. Kéo ảnh vào cửa sổ để bắt đầu.'))
             it.setFlags(Qt.ItemFlag.NoItemFlags)
             self.recent.addItem(it)
-            return
-        jobs = []
+            self.recent.blockSignals(False)
+            return self._mark_state()
         icon = self._placeholder_icon()
         for p in items:
-            try:
-                data = json.loads(Path(p, 'project.json').read_text(encoding='utf-8'))
-                name = data['name']
-            except Exception:  # noqa: BLE001
-                data, name = {}, Path(p).name
-            kind = _project_kind(data)
-            self._recent_meta[p] = (name, kind)
-            it = QListWidgetItem(icon, self._recent_text(name, kind))
+            info, pic = self._rows_known.get(p, ({'name': Path(p).name, 'kind': '', 'state': '', 'when': when_of(p), 'disk': tr('đang đo…')}, None))
+            it = QListWidgetItem(pic or icon, '')
             it.setToolTip(p)
             it.setData(Qt.ItemDataRole.UserRole, p)
+            self._tell_row(it, info)
             self.recent.addItem(it)
-            jobs.append((p, data))
-        loader = _RecentLoader(self._recent_gen, jobs)
+            if p == self._chosen_root:
+                it.setSelected(True)
+                self.recent.setCurrentItem(it)
+        self.recent.verticalScrollBar().setValue(at)
+        self.recent.blockSignals(False)
+        self._mark_state()
+        loader = _RecentLoader(self._recent_gen, items)
         loader.itemReady.connect(self._on_recent_meta)
         self._recent_loader = loader
         self._keep(loader)
 
-    def _on_recent_meta(self, gen, path, thumb, size_bytes):
+    @staticmethod
+    def _tell_row(it, info):
+        it.setData(INFO, info)
+        it.setText('\n'.join(', '.join(x for x in line if x) for line in ((info['name'],), (info['kind'], info['state']), (info['when'], info['disk']))))
+
+    def _on_recent_meta(self, gen, path, thumb, info):
         if gen != getattr(self, '_recent_gen', -1):
             return
-        meta = getattr(self, '_recent_meta', {}).get(path)
-        if not meta:
-            return
-        name, kind = meta
-        for i in range(self.recent.count()):
-            it = self.recent.item(i)
-            if it and it.data(Qt.ItemDataRole.UserRole) == path:
-                it.setText(self._recent_text(name, kind, size_bytes))
-                if isinstance(thumb, QImage) and not thumb.isNull():
-                    it.setIcon(QIcon(QPixmap.fromImage(translated(thumb, transform(profile_of(self))))))
-                break
+        pic = QIcon(QPixmap.fromImage(translated(thumb, transform(profile_of(self))))) if isinstance(thumb, QImage) and not thumb.isNull() else None
+        self._rows_known[path] = info, pic
+        it = self.recent.at(path)
+        if it is not None:
+            self._tell_row(it, info)
+            it.setIcon(pic or self._placeholder_icon())
+            if path == self._chosen_root:
+                self._mark_state()
 
     def open_dialog(self):
-        d = QFileDialog.getExistingDirectory(self, tr('Mở thư mục dự án'), str(Path.home() / 'Pictures' / 'AstroStudio'))
-        if d:
-            self.open_project(d)
+        d = QFileDialog.getExistingDirectory(self, tr('Mở thư mục dự án'), str(library()))
+        if not d:
+            return
+        wrong = '' if Path(d, 'project.json').exists() else \
+            tr('"{name}" không phải dự án Astro Studio. Chọn trong bảng dưới đây.').format(name=Path(d).name)
+        self.p_wrong.setText(wrong)
+        self.p_wrong.setVisible(bool(wrong))
+        if wrong:
+            return self.rail.select(0)
+        self.open_project(d)
 
     def open_project(self, root):
         if not root:
             return
         if self.proc or self._stack_writing():
-            return self.say(tr('Đang chạy dự án này. Bấm "Dừng" hoặc chờ xong rồi mở dự án khác.'))
+            return self.say(tr('Dự án này đang chạy. Dừng hoặc chờ xong rồi mở dự án khác.'))
         self._commit_finish()
         try:
             proj = Project(root)
         except Exception as e:  # noqa: BLE001
             self.say(tr('Không mở được dự án: {e}. Chọn thư mục có tệp project.json.').format(e=engine_text(str(e))), error=True)
             return
-        self.proj = proj
+        self.proj, self._chosen_root, self._run_over = proj, str(proj.root), ''
         if not proj.data['state'] and not (proj.root / 'stack_export.json').exists():      # a new project: the last choice made
             try:
                 kinds, folder = json.loads(settings().value('stack_export', '') or 'null')
@@ -324,35 +419,21 @@ class ProjectPageMixin:
         root = it.data(Qt.ItemDataRole.UserRole) if it else None
         if root:
             m = QMenu(self)
-            m.addAction(tr('Mở dự án'), lambda: self.open_project(root))
-            m.addAction(tr('Xoá dự án…'), lambda: self.delete_project(root))
+            m.addAction(tr('Mở'), self._open_marked).setEnabled(self.b_open.isEnabled())
+            if self.proj and str(self.proj.root) == str(Path(root).resolve()):
+                m.addAction(tr('Dọn tệp trung gian…'), self.clean_project)
+            m.addAction(tr('Xoá…'), self._delete_marked).setEnabled(self.b_delete.isEnabled())
             m.exec(self.recent.viewport().mapToGlobal(pos))
 
     def _ask_delete(self, root, name):
-        """-> None to leave it, else whether the exported pictures stay"""
-        files = [f for f in root.rglob('*') if f.is_file()]
-        outs = {f for f in files if f.relative_to(root).parts[0] == 'output'}
-        size = sum(f.stat().st_size for f in files if f.relative_to(root).parts[0] in OWN and f not in outs)
+        """-> None: leave it. True: only the files of the steps go, the exported pictures stay. False: all of it goes"""
+        def of(p):
+            return p.stat().st_size if p.is_file() else sum(f.stat().st_size for f in p.rglob('*') if f.is_file()) if p.is_dir() else 0
+        temp = of(root / 'cache') + of(root / 'cache.old')
         users = [Path(p).name for p in app_attr('recent_projects', recent_projects)() if Path(p).resolve() != root and self._uses(p, root)]
-        m = QMessageBox(self)
-        m.setIcon(QMessageBox.Icon.Warning)
-        m.setWindowTitle(APP_NAME)
-        m.setText(tr('Xoá dự án "{name}"?').format(name=name))
-        text = tr('Các thiết lập, chỉnh sửa và tệp trung gian ({p0}) chuyển vào Thùng rác của Windows. Muốn lấy lại thì khôi phục từ đó; '
-                  'dọn Thùng rác rồi ổ đĩa mới trống thêm.\n\nẢnh gốc đã nhập không bị đụng tới.').format(p0=_size(size))
-        if users:
-            text += '\n\n' + tr('Dự án khác đang dùng ảnh trong dự án này và có thể không chạy lại được: {p0}').format(p0=', '.join(users))
-        m.setInformativeText(text + f'\n\n{root}')
-        keep = QCheckBox(tr('Giữ lại ảnh đã xuất ({n} tệp)').format(n=len(outs)))
-        keep.setChecked(True)
-        if outs:
-            m.setCheckBox(keep)
-        yes = m.addButton(tr('Xoá dự án'), QMessageBox.ButtonRole.DestructiveRole)
-        no = m.addButton(tr('Huỷ'), QMessageBox.ButtonRole.RejectRole)
-        m.setDefaultButton(no)
-        m.setEscapeButton(no)
+        m = AskDelete(self, name, temp, sum(of(root / n) for n in OWN), users)
         m.exec()
-        return (bool(outs) and keep.isChecked()) if m.clickedButton() is yes else None
+        return m.answer
 
     def _clean_plan(self):
         others = [p for p in app_attr('recent_projects', recent_projects)() if Path(p).resolve() != self.proj.root]
@@ -367,14 +448,14 @@ class ProjectPageMixin:
     def clean_project(self):
         if not self.proj:
             return
-        busy = tr('Dự án này đang chạy. Dừng hoặc chờ xong rồi mới dọn được.')
+        busy = tr('Đang chạy, xong mới dọn được.')
         if self.proc or self._stack_writing(self.proj.root) or running(self.proj.root):
             return self.say(busy)
         if not cleanup.ready(self.proj):
-            return self.say(tr('Còn bước chưa chạy xong. Chạy hết rồi mới dọn được.'))
+            return self.say(tr('Còn bước chưa chạy, xong hết mới dọn được.'))
         todo = self._clean_plan()
         if not todo:
-            return self.say(tr('Không còn tệp trung gian nào dọn được: các tệp còn lại đều cần để chỉnh và xuất ảnh.'))
+            return self.say(tr('Không còn gì để dọn.'))
         if not self._ask_clean(cleanup.size(todo)):
             return
         if self.proc or self._stack_writing(self.proj.root) or running(self.proj.root):         # started while the question was open
@@ -382,16 +463,14 @@ class ProjectPageMixin:
         freed, left = cleanup.clean(self.proj, todo)
         self.refresh_step(0)
         self.say(tr('Đã dọn {p0}.').format(p0=_size(freed))
-                 + (tr(' {n} tệp đang được chương trình khác mở nên vẫn còn.').format(n=len(left)) if left else ''))
+                 + (tr(' Còn {n} tệp đang mở ở chương trình khác.').format(n=len(left)) if left else ''))
 
     def _ask_clean(self, size):
         m = QMessageBox(self)
         m.setIcon(QMessageBox.Icon.Warning)
         m.setWindowTitle(APP_NAME)
         m.setText(tr('Xoá hẳn {p0} tệp trung gian của dự án này?').format(p0=_size(size)))
-        m.setInformativeText(tr('Không lấy lại được từ Thùng rác.\n\nGiữ nguyên: ảnh gốc, ảnh đã ghép, ảnh đã xuất và mọi tệp cần để kéo thanh '
-                                'trượt rồi xuất ảnh.\n\nNếu sau này đổi một bước ở giữa (san nền, khử nhiễu, tách sao…), các bước từ sau '
-                                'khi ghép sẽ chạy lại. Không phải ghép lại từ ảnh thô.'))
+        m.setInformativeText(tr('Không lấy lại được từ Thùng rác.\n\nẢnh gốc, ảnh đã ghép và ảnh đã xuất vẫn giữ, vẫn kéo thanh trượt và xuất ảnh được.\n\nĐổi một bước ở giữa (san nền, khử nhiễu, tách sao…) thì phải chạy lại từ sau bước ghép.'))
         yes = m.addButton(tr('Dọn'), QMessageBox.ButtonRole.DestructiveRole)
         no = m.addButton(tr('Huỷ'), QMessageBox.ButtonRole.RejectRole)
         m.setDefaultButton(no)
@@ -415,7 +494,7 @@ class ProjectPageMixin:
         if root is None or not (root / 'project.json').exists():
             return
         mine = bool(self.proj) and self.proj.root == root
-        busy = tr('Dự án này đang chạy. Dừng hoặc chờ xong rồi mới xoá được.')
+        busy = tr('Đang chạy, xong mới xoá được.')
         if (mine and self.proc) or self._stack_writing(root) or running(root):
             return self.say(busy)
         try:
@@ -427,18 +506,48 @@ class ProjectPageMixin:
             return
         if (mine and self.proc) or self._stack_writing(root) or running(root):      # started while the question was open
             return self.say(busy)
+        if keep:
+            return self._drop_temp(root, name, mine)
         if mine:
             self._close_project()                  # lets go of its files
         self._stop_recent_loader(wait=True)        # wait for background recent-list scanner before moving files to trash
         qfile = app_attr('QFile', QFile)
-        for p in to_remove(root, keep):
+        for p in to_remove(root, False):
             if not qfile.moveToTrash(str(p))[0]:
                 self._fill_recent()
-                return self.say(tr('Không chuyển được vào Thùng rác: {p0}. Có thể chương trình khác đang mở tệp, hoặc ổ này không có '
-                                   'Thùng rác. Phần còn lại vẫn giữ nguyên.').format(p0=p), error=True)
+                return self.say(tr('Không chuyển được vào Thùng rác: {p0}. Tệp có thể đang mở ở chương trình khác, hoặc ổ này không có Thùng rác.').format(p0=p), error=True)
+        self._rows_known.pop(str(root), None)
+        self._chosen_root = None
         self._fill_recent()
-        self.say(tr('Đã chuyển dự án "{name}" vào Thùng rác.').format(name=name)
-                 + (tr(' Ảnh đã xuất còn ở {p0}').format(p0=root / 'output') if keep else ''))
+        self._show_marked()
+        self.say(tr('Đã chuyển "{name}" vào Thùng rác.').format(name=name))
+
+    def _drop_temp(self, root, name, mine):
+        """the files of the steps go for good, at once; the project, its settings and the exported pictures stay"""
+        if mine:                                   # nothing in this window may hold them
+            self._commit_finish()
+            self._stop_preview()
+            self._release_pano_align()
+        self._stop_recent_loader(wait=True)
+        try:
+            old = drop_cache(root)
+        except OSError:
+            self._fill_recent()
+            return self.say(tr('Chưa xoá được file tạm của "{name}", chương trình khác đang mở.').format(name=name), error=True)
+        if mine:
+            self.update_rail()
+        self._rows_known.pop(str(root), None)
+        self._fill_recent()
+        self._show_marked()
+        if old is None:
+            return
+        self.say(tr('Đang xoá file tạm của "{name}"…').format(name=name))
+        w = Worker(shutil.rmtree, old)
+        kept = any(Path(root, 'output').glob('*'))
+        over = (tr('Đã xoá file tạm của "{name}", ảnh đã xuất vẫn còn.') if kept else tr('Đã xoá file tạm của "{name}".')).format(name=name)
+        w.done.connect(lambda _r: (self.say(over), self._fill_recent()))
+        w.failed.connect(lambda m: self.say(tr('Còn sót file tạm của "{name}": {m}').format(name=name, m=m), error=True))
+        self._keep(w, writes=True)
 
     def _close_project(self):
         """back to the window as it was before a project was opened; unsaved slider moves go with it"""
@@ -450,8 +559,7 @@ class ProjectPageMixin:
         self._last_final = self._before = None
         self.log.clear()
         self.log_last.setText('')
-        self.p_info.setText('')
-        self.p_info.setToolTip('')
+        self._run_over = ''
         self.setWindowTitle(APP_NAME)
         self.h_name.setText(tr('Chưa mở dự án'))
         self.h_status.setText('')

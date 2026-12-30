@@ -122,7 +122,7 @@ def fits_info(path):
             'cfa': bool(str(h.get('BAYERPAT') or '').strip()) and ch == 1,
             'stacked': frames > 1 or ch == 3, 'mb': p.stat().st_size / 1e6, 'mtime': p.stat().st_mtime,
             'type': 'fits', 'bits': abs(int(h.get('BITPIX') or 0)), 'exp': num('EXPTIME') or 0,
-            'iso': int(num('ISOSPEED') or 0), 'flat_used': any('flat' in str(x).lower() for x in h.get('HISTORY', [])),
+            'iso': int(num('ISOSPEED') or 0), 'date': str(h.get('DATE-OBS') or '').strip(), 'flat_used': any('flat' in str(x).lower() for x in h.get('HISTORY', [])),
             'stretched': False}
 
 
@@ -280,7 +280,6 @@ def is_pano(files, most=14):
     """True when a set shot with a wide or normal lens was made by turning the camera between frames: the view of one
     frame is not found in the next one even after allowing a shift of 8 %. A mosaic with several frames of each field
     stays under the 60 % of turned pairs."""
-    import cv2
     import numpy as np
     files = [str(f) for f in files if Path(f).suffix.lower() in camera.RAW_EXT]
     if not 4 <= len(files) <= 120:
@@ -294,11 +293,9 @@ def is_pano(files, most=14):
     views = [_view(files[i]) for i in pick]
     moved = told = 0
     for a, b in zip(views, views[1:]):
-        if not a or not b or min(a[1], b[1]) < 0.7 or a[0].shape != b[0].shape:
-            continue
-        my, mx = int(0.08 * a[0].shape[0]), int(0.08 * a[0].shape[1])
-        told += 1
-        moved += cv2.matchTemplate(b[0], a[0][my:-my, mx:-mx], cv2.TM_CCOEFF_NORMED).max() < 0.58
+        far = _apart(a, b)
+        told += far is not None
+        moved += bool(far)
     return bool(told >= 3 and moved >= 0.6 * told)
 
 
@@ -315,13 +312,25 @@ def find_mosaic(groups, focal=None, pixelsize=None):
                         log=lambda m: None)
 
 
-def scan(folder):
+BLANK = {'groups': [], 'sessions': [], 'calib': None, 'target': '', 'stacks': [], 'pano': False}
+
+
+def refusal(path):
+    """what to tell about a file the app cannot start from; it never looks at the folder around it instead"""
+    p = Path(path)
+    if p.suffix.lower() in ('.jpg', '.jpeg'):
+        return f'{p.name} là ảnh JPG. App cần ảnh RAW, FITS hoặc TIF. Muốn làm timelapse từ JPG thì kéo cả thư mục vào.'
+    return f'{p.name}: app không đọc được loại file này. App cần ảnh RAW, FITS hoặc TIF.'
+
+
+def scan(folder, tick=None):
     """'Stack': -> {'kind': 'camera'|'seestar'|'dwarf'|'none', 'groups': [...], 'sessions': [...], 'calib', 'target',
-    'stacks': already-stacked FITS found (left out of the groups; the Import screen offers them for 'Mở ảnh')}"""
+    'stacks': already-stacked FITS found (left out of the groups; the Import screen offers them for 'Mở ảnh'),
+    'takes': see takes()}. tick(done, all) is told while the frames are read; it may raise to stop."""
     folder = Path(folder)
-    base = {'groups': [], 'sessions': [], 'calib': None, 'target': '', 'stacks': [], 'pano': False}
+    base = {**BLANK}
     if folder.is_file():
-        folder = folder.parent
+        raise ValueError(refusal(folder))
     sess = dwarf_sessions(folder)
     if sess:
         calib = find_calib(sess[0].parent)
@@ -332,12 +341,9 @@ def scan(folder):
     if ss:
         return {**base, 'kind': 'seestar', 'groups': ss, 'target': ss[0].get('target', '')}
     stacks = stacked_fits(folder)
-    groups = camera.scan_camera(folder, skip=[s['file'] for s in stacks])
+    groups = camera.scan_camera(folder, skip=[s['file'] for s in stacks], tick=tick)
     if groups:
-        lights = [f for g in groups if g['role'] == 'light' for f in g['files'][:1]]
-        every = [f for g in groups if g['role'] == 'light' for f in g['files']]
-        return {**base, 'kind': 'camera', 'groups': groups, 'target': guess_target(lights + [str(folder)]),
-                'stacks': stacks, 'pano': is_pano(every)}
+        return _camera({**base, 'kind': 'camera', 'groups': groups, 'stacks': stacks}, folder)
     tifs = [] if stacks else scan_tiffs(folder)        # pictures beside a stacked FITS are most likely looks at it
     if tifs:
         lights = [g['files'][0] for g in tifs if g['role'] == 'light']
@@ -346,6 +352,367 @@ def scan(folder):
     if imgs:
         return {**base, 'kind': 'images', 'groups': imgs}
     return {**base, 'kind': 'none', 'stacks': stacks}
+
+
+def _camera(r, folder, split=True):
+    """target, panorama and takes of a set of camera frames. split: False = they are one take already"""
+    first = [f for g in r['groups'] if g['role'] == 'light' for f in g['files'][:1]]
+    every = [f for g in r['groups'] if g['role'] == 'light' for f in g['files']]
+    r = {**r, 'target': guess_target(first + [str(folder)]), 'pano': is_pano(every)}
+    sets = takes(r['groups'], r['pano']) if split else []
+    if len(sets) == 1 and 2 * sets[0]['n'] > len(every) > sets[0]['n']:                                   # one real set: the test shots around it are left out, the list still has them
+        keep, groups = set(sets[0]['files']), []
+        for g in r['groups']:
+            a, b = ([f for f in g['files'] if f in keep], [f for f in g['files'] if f not in keep]) if g['role'] == 'light' else (g['files'], [])
+            groups += [{**g, 'files': x, 'n': len(x), 'role': role} | ({'focal': sets[0]['focal']} if role == 'light' else {})
+                       for x, role in ((a, g['role']), (b, 'skip')) if x]
+        r = {**r, 'groups': groups, 'loose': len(every) - sets[0]['n']}
+    sets = sets if len(sets) > 1 else []
+    return {**r, 'takes': sets, 'groups': r['groups'] if sets else own_darks(r['groups'])}
+
+
+def calibration(paths, role):
+    """Files or folders the user names as darks, flats or the like -> groups as scan() makes them, all in that role"""
+    out = []
+    for home in dict.fromkeys(p if Path(p).is_dir() else str(Path(p).parent) for p in paths):
+        files = None if home in paths else [p for p in paths if str(Path(p).parent) == home]
+        out += [{**g, 'role': role, 'hand': 1, 'n': len(g['files'])} for g in camera.scan_camera(home, files=files)]
+    return out
+
+
+def own_darks(groups):
+    """Darks the app found by looking serve only lights of the same exposure and ISO: others would take off a wrong pattern. They are
+    left out, not lost ('skip'). What a name called a dark stays one; what the user did too, unless better ones lie beside it."""
+    count = {}
+    for g in groups:
+        if g['role'] == 'light':
+            count[g['exp'], g['iso']] = count.get((g['exp'], g['iso']), 0) + len(g['files'])
+    if not count:
+        return groups
+    exp, iso = max(count, key=count.get)
+    fits = {id(g) for g in groups if g['role'] == 'dark' and g['iso'] == iso and abs(g['exp'] - exp) <= .1 * exp}
+    return [{**g, 'role': 'skip'} if g['role'] == 'dark' and id(g) not in fits and (fits and g.get('hand') or g.get('seen') and not g.get('hand'))
+            else g for g in groups]
+
+
+def sittings(files):
+    """RAW frames of one camera shot one after another with one lens, in the order of shooting -> [take]. The next one starts after a
+    longer rest, in another folder after a short one, and where the photographer stopped the rhythm to set another exposure or ISO or
+    to turn the camera. A change without a stop belongs to the set (bracketing, a time-lapse into the dawn). Frames without a date
+    stay together."""
+    import numpy as np
+    rows, known = _in_order(files)
+    rest = [(b[0] - a[0]).total_seconds() - a[3] for a, b in zip(rows, rows[1:])] if known else []
+    usual = float(np.median(rest)) if rest else 0.0
+
+    def beat(i):
+        """the usual rest around the one before frame i: a card holds sets of different rhythm"""
+        near = rest[max(0, i - 5):i - 1] + rest[i:i + 4]
+        m = float(np.median(near)) if near else usual
+        return m if sum(abs(x - m) <= max(2, .1 * m) for x in near) >= 5 else usual
+
+    sets, stops = [], []
+    for i, r in enumerate(rows):
+        gap, tact = (rest[i - 1], beat(i)) if known and i else (0.0, usual)
+        same = bool(i) and r[4].get('focal') == rows[i - 1][4].get('focal')
+        away = bool(i) and Path(r[2]).parent != Path(rows[i - 1][2]).parent
+        stop = gap > tact + 2
+        reset = stop and gap > tact + 3 + .07 * rows[i - 1][3] and _reset(rows[i - 1], r)        # cameras keep 30 s for 32
+        if i and not known or same and gap <= max(tact + 30, 60) and not (away and gap > tact + 8) and not reset:
+            if stop:
+                stops[-1].append(len(sets[-1]))
+            sets[-1].append(r)
+        else:
+            sets.append([r])
+            stops.append([])
+    return [_take(x) for s, at in zip(sets, stops) for x in _turned(s, at)]
+
+
+def _in_order(files):
+    """-> [(time or None, name, file, exposure, EXIF)] in the order of shooting, are all times known"""
+    from datetime import datetime
+    rows = []
+    for f in files:
+        e = camera.read_exif(f)
+        try:
+            t = datetime.strptime(e['date'], '%Y:%m:%d %H:%M:%S')
+        except (KeyError, ValueError):
+            t = None
+        rows.append((t, Path(f).name, str(f), float(e.get('exposure') or 0), e))
+    known = all(r[0] for r in rows)
+    return sorted(rows, key=lambda r: (r[0] or datetime.min, r[1]) if known else (datetime.min, r[1])), known
+
+
+def by_time(files):
+    """frames in the order of shooting -> [(file, time or None, EXIF)]. FITS: what its header says of them"""
+    from datetime import datetime
+    raws = [f for f in files if not str(f).lower().endswith(camera.FITS_EXT)]
+    out = [(r[2], r[0], r[4]) for r in _in_order(raws)[0]]
+    for f in sorted((f for f in files if str(f).lower().endswith(camera.FITS_EXT)), key=lambda f: Path(f).name):
+        i = fits_info(f) or {}
+        try:
+            t = datetime.fromisoformat(i.get('date') or '')
+        except ValueError:
+            t = None
+        out.append((str(f), t, {'exposure': i.get('exp'), 'iso': i.get('iso'), 'focal': i.get('focal')}))
+    return sorted(out, key=lambda x: x[1].replace(tzinfo=None)) if out and all(x[1] for x in out) else out
+
+
+def _reset(a, b):
+    """another exposure or ISO, by more than half a stop"""
+    x, y = [(max(r[3], 1e-4), max(float(r[4].get('iso') or 0), 1)) for r in (a, b)]
+    return any(max(p, q) > 1.45 * min(p, q) for p, q in zip(x, y))
+
+
+def panoramas(files):
+    """(panoramas among these RAW frames of one camera as takes, the other files). A panorama is shot with one setting and one lens,
+    in one folder, with a stop to turn the camera again and again but no long rest"""
+    rows, known = _in_order(files)
+    if not known:
+        return [], [r[2] for r in rows]
+    parts = []
+    for a, b in zip([None, *rows], rows):
+        rest = (b[0] - a[0]).total_seconds() - a[3] if a else 0
+        if a and rest <= 1200 and a[4].get('focal') == b[4].get('focal') and Path(a[2]).parent == Path(b[2]).parent and not _reset(a, b):
+            parts[-1].append((rest, b))
+        else:
+            parts.append([(0, b)])
+
+    def turned(p):                                       # one frame of every stop: a field may have been taken several times
+        return is_pano([r[2] for i, (x, r) in enumerate(p) if x > 2 or not i])
+    wide, left = [], []
+    for p in parts:
+        at = [0] + [i for i, (x, _) in enumerate(p) if i and x > 2] + [len(p)]
+        size = [b - a for a, b in zip(at, at[1:])]
+        most, heap = max(10, 2 * sorted(size)[len(size) // 2]), []
+        for a, b in [*zip(at, at[1:]), (0, 0)]:
+            if 0 < b - a <= most:
+                heap += p[a:b]
+                continue
+            (wide if heap and turned(heap) else left).append([r for _, r in heap])       # a run much longer than its neighbours is a set
+            left.append([r for _, r in p[a:b]])
+            heap = []
+    return [_take(p) for p in wide], [r[2] for p in left for r in p]
+
+
+def _turned(rows, stops, least=5):
+    """One sitting cut where the camera was turned at a stop. Only between runs of some length: single frames each at another place
+    are a panorama, and so are runs of one length side by side"""
+    cuts, last = [], 0
+    if not 0 < float(rows[0][4].get('focal') or 0) <= PANO_LONGEST:
+        return [rows]
+    for i in stops:
+        if i - last >= least and len(rows) - i >= least and _apart(_view(rows[i - 1][2]), _view(rows[i][2])):
+            cuts.append(i)
+            last = i
+    parts = [rows[a:b] for a, b in zip([0, *cuts], [*cuts, len(rows)])]
+    size = [len(p) for p in parts]
+    return [rows] if len(parts) >= 4 and max(size) - min(size) <= 1 else parts
+
+
+def _apart(a, b):
+    """two views (_view) of which one is not found in the other, even after allowing a shift of 8 % -> True, False, None: cannot tell"""
+    import cv2
+    if not a or not b or min(a[1], b[1]) < 0.7 or a[0].shape != b[0].shape:
+        return None
+    my, mx = int(0.08 * a[0].shape[0]), int(0.08 * a[0].shape[1])
+    return bool(cv2.matchTemplate(b[0], a[0][my:-my, mx:-mx], cv2.TM_CCOEFF_NORMED).max() < 0.58)
+
+
+def tidy(groups):
+    """For a list to read: long exposures timed by hand differ by some seconds, and a group for each says nothing. Groups of one
+    folder, role, camera and lens whose exposures are nearly the same become one, with 'exps' and 'isos' for what lies in it."""
+    out = []
+    for g in groups:
+        same = next((x for x in out if g['exp'] >= 20 and g['role'] not in ('dark', 'darkflat') and all(x.get(k) == g.get(k) for k in ('folder', 'role', 'camera', 'focal', 'temp'))
+                     and max(x['exps'][1], g['exp']) <= 1.12 * min(x['exps'][0], g['exp'])), None)
+        if same:
+            same['files'] = sorted(same['files'] + g['files'])
+            same.update(n=same['n'] + g['n'], exps=(min(same['exps'][0], g['exp']), max(same['exps'][1], g['exp'])), isos=sorted({*same['isos'], g['iso']}))
+        else:
+            out.append({**g, 'files': list(g['files']), 'exps': (g['exp'], g['exp']), 'isos': [g['iso']]})
+    return out
+
+
+def _take(rows):
+    mid = sorted(rows, key=lambda r: r[3])[len(rows) // 2]
+    e = rows[0][4]
+    return {'files': [r[2] for r in rows], 'n': len(rows), 'camera': e.get('camera', ''), 'focal': e.get('focal'), 'exp': mid[3],
+            'exps': (min(r[3] for r in rows), max(r[3] for r in rows)), 'iso': int(mid[4].get('iso') or 0),
+            'start': rows[0][0], 'end': rows[-1][0]}
+
+
+def takes(groups, pano=False, least=5):
+    """The sets of lights in a folder that cannot make one picture together, as on a memory card: other cameras, lenses, exposures and
+    sittings (see sittings; the frames of a panorama belong together all the same). With a longer lens the sittings that show one
+    piece of sky are one set, however many nights they took. Largest first. Fewer than `least` frames are test shots, no set."""
+    by = {}
+    for g in groups:
+        if g['role'] == 'light':
+            by.setdefault(g.get('camera') or '', []).extend(f for f in g['files'] if Path(f).suffix.lower() in camera.RAW_EXT)
+    out = []
+    for cam, files in by.items():
+        if files:
+            wide, rest = ([_whole(files)], []) if pano else panoramas(files)
+            out += [t for t in wide + (_one_sky(sittings(rest)) if rest else []) if t['n'] >= least]
+    return sorted(out, key=lambda t: -t['n'])
+
+
+def _whole(files):
+    """these RAW frames as one take"""
+    return _take([(None, Path(f).name, str(f), float(e.get('exposure') or 0), e) for f in files for e in [camera.read_exif(f)]])
+
+
+def _one_sky(sets, most=40):
+    """Sittings through a longer lens (or one that tells no focal length) joined where they show the same piece of sky or pieces
+    that overlap: nights of one object, exposures of several lengths, a mosaic. Found by the pattern of the stars. Where no stars
+    are seen the sitting goes with the one before it if the settings are the same."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from . import mosaic
+    long = [t for t in sets if not 0 < (t['focal'] or 0) <= PANO_FOCAL]
+    if len(long) < 2:
+        return sets
+    asked = sorted(long, key=lambda t: -t['n'])[:most]
+    with ThreadPoolExecutor(4) as pool:
+        sky = {id(t): s for t, s in zip(asked, pool.map(lambda t: mosaic._frame(t['files'][len(t['files']) // 2]), asked))}
+    heaps, last = [], None                               # [sittings, their frames looked at]
+    for t in long:
+        fr = sky.get(id(t))
+        seen = bool(fr) and fr['shape'] is not None and len(fr['xy']) >= 8
+        mine = [h for h in heaps if h[0][0]['focal'] == t['focal'] and any(mosaic.match(fr, o) is not None for o in h[1])] if seen else []
+        if not mine and not seen and last and last[0][-1]['focal'] == t['focal'] and (last[0][-1]['exp'], last[0][-1]['iso']) == (t['exp'], t['iso']):
+            mine = [last]
+        home = mine[0] if mine else [[], []]
+        for h in mine[1:]:                               # this sitting is the bridge between two that had nothing in common
+            home[0], home[1] = home[0] + h[0], home[1] + h[1]
+        heaps = [h for h in heaps if not any(h is m for m in mine)] + [home]
+        home[0].append(t)
+        home[1] += [fr] * seen
+        last = home
+    return [t for t in sets if 0 < (t['focal'] or 0) <= PANO_FOCAL] + [joined(h[0]) for h in heaps]
+
+
+def joined(parts):
+    """several takes as one"""
+    parts = sorted(parts, key=lambda t: (t['start'] is not None, t['start']) if t['start'] else (False,))
+    big = max(parts, key=lambda t: t['n'])
+    return {**big, 'files': [f for t in parts for f in t['files']], 'n': sum(t['n'] for t in parts), 'start': parts[0]['start'],
+            'end': max((t['end'] for t in parts if t['end']), default=None), 'parts': len(parts),
+            'exps': (min(t['exps'][0] for t in parts), max(t['exps'][1] for t in parts))}
+
+
+def _with(r, take):
+    """the groups of one take: its lights, and the darks, flats and bias of the same camera"""
+    keep, cam = set(take['files']), take['camera']
+    groups, homes = [], {str(Path(f).parent) for f in keep}
+    for g in r['groups']:
+        if g['role'] == 'light':
+            files = [f for f in g['files'] if f in keep]
+        elif g['role'] == 'skip':                       # short frames of dusk and dawn belong to a timelapse of the same folder
+            files = g['files'] if g['folder'] in homes and (g.get('camera') or '') == cam else []
+        else:
+            files = g['files'] if (g.get('camera') or cam) == cam else []
+        if files:                                       # a group of a card may hold several focal lengths
+            groups.append({**g, 'files': files, 'n': len(files)} | ({'focal': take['focal']} if g['role'] == 'light' else {}))
+    return groups
+
+
+def beside(groups, take=None):
+    """The darks, flats and bias among the groups, one entry for each kind, camera, exposure and ISO, as takes() gives the lights.
+    take: only what is used together with it"""
+    out = {}
+    for g in own_darks(_with({'groups': groups}, take)) if take else groups:
+        if g['role'] in ('dark', 'flat', 'bias', 'darkflat') or g['role'] == 'skip' and g.get('hand') and not take:
+            s = out.setdefault((g['role'], g.get('camera') or '', g['exp'], g['iso'], g.get('hand')), {**g, 'files': [], 'n': 0})
+            s['files'] = s['files'] + g['files']
+            s['n'] = len(s['files'])
+    return list(out.values())
+
+
+def recast(r, files, role):
+    """The user says what these frames are -> r with their groups in that role ('hand') and the takes that are left or came new"""
+    mine, groups = set(files), []
+    turn = 1 + max((g.get('hand') or 0 for g in r['groups']), default=0)          # each word of the user can be taken back by itself
+    for g in r['groups']:
+        a, b = [f for f in g['files'] if f in mine], [f for f in g['files'] if f not in mine]
+        groups += [{**g, 'files': b, 'n': len(b)}] * bool(b) + [{**g, 'files': a, 'n': len(a), 'role': role, 'hand': turn}] * bool(a)
+    sets = [t for t in r['takes'] if not mine & set(t['files'])]
+    if role == 'light':
+        sets.append(joined(sittings(sorted(files))))
+    return {**r, 'groups': groups, 'takes': sets}
+
+
+def only(r, take, folder=None):
+    """the answer of scan() cut down to one take, with the darks, flats and bias of the same camera"""
+    groups = _with(r, take)
+    left = sum(g['n'] for g in r['groups'] if g['role'] in ('light', 'skip')) - sum(g['n'] for g in groups if g['role'] in ('light', 'skip'))
+    new = _camera({**r, 'groups': groups}, folder or Path(take['files'][0]).parent, split=False)
+    return {**new, 'takes': [], 'take': take, 'left': left}
+
+
+def scan_paths(paths, tick=None):
+    """What was dropped or chosen, one path or several -> as scan() or open_image(), or {'kind': 'stacks', 'files'} for stacked FITS
+    to combine. From a few RAW frames the whole take they belong to is found: 'picked' holds the ones given, 'whole' its size.
+    Raises ValueError with a message for the user; a file that cannot be read never brings in the folder around it."""
+    paths = [Path(p) for p in paths]
+    gone = next((p for p in paths if not p.exists()), None)
+    if gone:
+        raise ValueError(f'Không thấy {gone.name}. File hay thư mục này có thể đã bị đổi chỗ.')
+    dirs, files = [p for p in paths if p.is_dir()], [p for p in paths if p.is_file()]
+    if len(dirs) == 1 and not files:
+        return scan(dirs[0], tick)
+    if dirs:                                                  # lights, darks and flats dropped as folders of their own
+        files = [f for d in dirs for f in camera.find_frames(d)] + [f for f in files if f.suffix.lower() in camera.RAW_EXT + FITS_EXT]
+        groups = camera.scan_camera(dirs[0].parent, tick=tick, files=files)
+        return _camera({**BLANK, 'kind': 'camera', 'groups': groups}, dirs[0]) if groups else {**BLANK, 'kind': 'none'}
+    ext = lambda e: [f for f in files if f.suffix.lower() in e]  # noqa: E731
+    raws, tifs, fits_ = ext(camera.RAW_EXT), ext(TIFF_EXT), ext(FITS_EXT)
+    if raws:
+        return _around(raws, tick)
+    if len(fits_) == 1 or len(tifs) == 1 and not fits_:
+        return open_image((fits_ or tifs)[0])
+    if fits_:
+        info = [fits_info(f) for f in fits_]
+        if any(i and (i['stacked'] or STACK_NAME.search(Path(i['file']).stem)) for i in info):
+            return {**BLANK, 'kind': 'stacks', 'files': [str(f) for f in fits_]}
+        groups = camera.scan_camera(fits_[0].parent, tick=tick, files=fits_)
+        return _camera({**BLANK, 'kind': 'camera', 'groups': groups}, fits_[0].parent)
+    if tifs:
+        if len(tifs) < 3:
+            raise ValueError('Ghép ảnh TIF cần ít nhất 3 tấm. Muốn mở một ảnh đã ghép thì chọn đúng một tấm.')
+        groups = camera.scan_camera(tifs[0].parent, tick=tick, files=tifs)
+        return {**BLANK, 'kind': 'camera', 'tif': True, 'groups': groups, 'target': guess_target(tifs[:1])}
+    pics = ext(IMAGE_EXT)
+    if len(pics) >= 5:
+        return {**BLANK, 'kind': 'images', 'groups': _sequence(sorted(pics))}
+    raise ValueError(refusal(files[0]))
+
+
+def _around(raws, tick=None):
+    """chosen RAW frames, and the rest of the take they come from"""
+    home = raws[0].parent
+    if camera.guess_role(home.name) == 'light' and camera.guess_role(raws[0].name) in (None, 'light'):
+        home = home.parent                                    # lights/ beside darks/ and flats/
+        files = camera.find_frames(home, 1, camera.RAW_EXT)
+    else:
+        files = camera.find_frames(home, 0, camera.RAW_EXT)
+    mine = {str(f) for f in raws}
+    row = sorted({*map(str, files), *mine})                   # in a row, as shot: camera.capped looks into runs of black frames
+    r = {**BLANK, 'kind': 'camera', 'groups': camera.scan_camera(home, tick=tick, files=row)}
+    for g in r['groups']:
+        g['files'].sort()
+        if mine & set(g['files']):
+            g['role'] = 'light'                               # chosen by hand: a picture, whatever its exposure looks like
+    ex = [camera.read_exif(f) for f in raws]
+    cam, focal = ex[0].get('camera', ''), ex[0].get('focal')
+    same = [f for g in r['groups'] if g['role'] == 'light' and (g.get('camera') or '') == cam for f in g['files']
+            if camera.read_exif(f).get('focal') == focal]
+    sets = _one_sky(sittings(same))
+    whole = [f for t in sets if mine & set(t['files']) for f in t['files']]
+    whole += sorted(mine - set(whole))
+    take = {**next(t for t in sets if mine & set(t['files'])), 'files': whole, 'n': len(whole)}
+    return {**only(r, take, home), 'picked': sorted(mine), 'whole': len(whole), 'left': 0}
 
 
 def scan_tiffs(folder, least=3):
@@ -365,11 +732,14 @@ def scan_images(folder, least=5):
     """JPG/TIF sequence folder for timelapse when no RAW frames are present."""
     folder = Path(folder)
     files = sorted(f for f in folder.iterdir() if f.is_file() and f.suffix.lower() in IMAGE_EXT)
-    if len(files) < least:
-        return []
+    return _sequence(files) if len(files) >= least else []
+
+
+def _sequence(files):
+    """finished pictures in a row, for a timelapse"""
     from . import timelapse
     ex0 = timelapse.read_exif_any(files[0])
-    return [{'folder': str(folder), 'role': 'light', 'camera': ex0.get('camera', ''), 'exp': float(ex0.get('exposure') or 0),
+    return [{'folder': str(Path(files[0]).parent), 'role': 'light', 'camera': ex0.get('camera', ''), 'exp': float(ex0.get('exposure') or 0),
              'iso': int(ex0.get('iso') or 0), 'focal': ex0.get('focal'), 'files': [str(f) for f in files], 'n': len(files),
              'date': ex0.get('date', '')}]
 

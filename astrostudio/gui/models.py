@@ -17,9 +17,7 @@ from .data import Download, _size
 from .i18n import tr
 from .theme import C
 
-DOES = {'sam2.1-tiny': tr('Tô sẵn vùng đất khi bạn tích "Giữ tiền cảnh": nó tìm bầu trời, phần còn lại là đất. Bạn sửa lại bằng Cọ hoặc Tẩy. '
-                          'Cây trơ cành thì nó lấy cả tán, gồm cả trời giữa các cành. '
-                          'Nút "Khoanh cả vật": bấm một cái là nó tô cả cây, cái lều hay tinh vân. Timelapse và vệt sao cũng nhờ nó tìm mép đất.')}
+DOES = {'sam2.1-tiny': tr('Tìm vùng đất cho "Giữ tiền cảnh", timelapse và vệt sao. Nút "Khoanh cả vật" tô cả cây, lều hay tinh vân bằng một lần bấm. Cây trơ cành thì lấy cả trời giữa các cành.')}
 
 
 class ModelData(Download):
@@ -118,9 +116,9 @@ class Models(QObject):
                         seen = file, pic
                     got = sam.pieces_at(*rest[2:]) if kind == 'point' else None
             except cv2.error as e:
-                why = tr('Model AI chạy bị lỗi: {e}').format(e=e.err or e)
+                why = tr('AI bị lỗi: {e}').format(e=e.err or e)
             except Exception as e:  # noqa: BLE001 - shown to the user
-                why = tr('Model AI chạy bị lỗi: {e}').format(e=e or type(e).__name__)
+                why = tr('AI bị lỗi: {e}').format(e=e or type(e).__name__)
             try:
                 if kind == 'sky':
                     self.found.emit(key, got, why)
@@ -187,7 +185,7 @@ class ModelRow(QWidget):
         self.halt.setVisible(busy)
         self.halt.setEnabled(busy and not d.job._halt)
         self.gone.setVisible(here and not busy)
-        self.note.setText(d.text if busy else d.error or (tr('Đã có trên máy, dùng được ngay.') if here else tr('Đã tải {p0} / {p1}, phần này được giữ.').format(
+        self.note.setText(d.text if busy else d.error or (tr('Đã có trên máy.') if here else tr('Đã tải {p0} / {p1}, tải tiếp được.').format(
             p0=_size(got), p1=_size(i.size)) if got else ''))
         self.note.setStyleSheet(f"color:{C['err']}" if d.error and not busy else '')
 
@@ -201,7 +199,7 @@ class ModelWindow(QDialog):
         v = QVBoxLayout(self)
         v.setContentsMargins(20, 16, 20, 16)
         v.setSpacing(12)
-        v.addWidget(label(tr('Model chạy ngay trên máy bạn, ảnh không gửi đi đâu. Không tải thì app vẫn đủ dùng.'), wrap=True))
+        v.addWidget(label(tr('Chạy ngay trên máy, ảnh không gửi đi đâu. Không tải vẫn dùng app được.'), wrap=True))
         self.rows = [ModelRow(models, d) for d in models.all]
         for r in self.rows:
             v.addWidget(r)

@@ -67,7 +67,7 @@ def _image_dims(path):
 
 class ExportPageMixin:
     def _p_export(self):
-        sc, v = page(tr('Xuất ảnh'), tr('TIF 16-bit để chỉnh tiếp (Photoshop, Lightroom), JPG để chia sẻ.'))
+        sc, v = page(tr('Xuất ảnh'), tr('TIF 16-bit để chỉnh tiếp, JPG để chia sẻ.'))
         self.e_title = sc.widget().findChildren(type(label('')))[0]
         self.e_subtitle = sc.widget().findChildren(type(label('')))[1]
         self._export_dir = ''
@@ -102,7 +102,7 @@ class ExportPageMixin:
         sg.addWidget(label(tr('Cỡ JPG web:')), 1, 0)
         self.e_web_size = QComboBox()
         self.e_web_size.setAccessibleName(tr('Cỡ cạnh dài JPG web'))
-        self.e_web_size.setToolTip(tr('Cạnh dài tối đa của bản JPG web. Mặc định giữ đúng 1600 px như trước.'))
+        self.e_web_size.setToolTip(tr('Cạnh dài tối đa'))
         for val, text in WEB_SIZES:
             self.e_web_size.addItem(text, val)
         self.e_web_size.currentIndexChanged.connect(lambda _: self._update_export_estimate())
@@ -111,9 +111,9 @@ class ExportPageMixin:
 
         sv.addWidget(label(tr('Định dạng'), 'headline'))
         self.e_fmts = {}
-        for k, text, tip in (('tif', 'TIF 16-bit', tr('Giữ đủ 16-bit màu để chỉnh tiếp trong Photoshop, Lightroom')),
-                             ('jpg', tr('JPG gốc'), tr('Độ phân giải đầy đủ, dùng chất lượng JPG ở trên')),
-                             ('web', tr('JPG web'), tr('Bản nhẹ để xem nhanh và chia sẻ, theo cỡ cạnh dài đã chọn'))):
+        for k, text, tip in (('tif', 'TIF 16-bit', tr('Để chỉnh tiếp trong Photoshop, Lightroom')),
+                             ('jpg', tr('JPG gốc'), tr('Đủ độ phân giải')),
+                             ('web', tr('JPG web'), tr('Bản nhẹ để chia sẻ'))):
             cb = self.e_fmts[k] = QCheckBox(text)
             cb.setChecked(True)
             cb.setToolTip(tip)
@@ -126,14 +126,14 @@ class ExportPageMixin:
         lv.setSpacing(10)
         lv.addWidget(label(tr('Lớp cho Photoshop'), 'headline'))
         self.e_layers = {}
-        for k, text, tip in (('parts', tr('Trời và tiền cảnh thành hai ảnh riêng'), tr('Hai tệp TIF nằm khít lên ảnh chính. Trời ghép theo sao, tiền cảnh ghép theo mặt đất.')),
-                             ('photos', tr('Từng tấm thành lớp'), tr('Mỗi tấm gốc một tệp TIF, đã uốn vào đúng chỗ trong pano, phần còn lại trong suốt.')),
-                             ('clear', tr('Chỗ trống trong suốt'), tr('Góc không có ảnh thành trong suốt thay vì đen, ở tệp TIF 16-bit và hai ảnh riêng.'))):
+        for k, text, tip in (('parts', tr('Trời và tiền cảnh thành hai ảnh riêng'), tr('Hai tệp TIF khớp lên ảnh chính')),
+                             ('photos', tr('Từng tấm thành lớp'), tr('Mỗi tấm một tệp TIF, nằm đúng chỗ trong pano')),
+                             ('clear', tr('Chỗ trống trong suốt'), tr('Góc không có ảnh thì trong suốt thay vì đen, ở tệp TIF'))):
             cb = self.e_layers[k] = QCheckBox(text)
             cb.setToolTip(tip)
             cb.toggled.connect(lambda _: self._export_opts_changed())
             lv.addWidget(cb)
-        lv.addWidget(label(tr('Các lớp giữ màu máy chụp, chưa có chỉnh sửa ở trang Hoàn thiện.'), 'caption', wrap=True))
+        lv.addWidget(label(tr('Các lớp chưa có chỉnh sửa ở Hoàn thiện.'), 'caption', wrap=True))
         sv.addWidget(self.e_layer_box)
         v.addWidget(self.e_still_box)
 
@@ -178,11 +178,11 @@ class ExportPageMixin:
         vg.addWidget(self.e_vid_q, 3, 1)
         vv.addLayout(vg)
         self.e_keep_frames = QCheckBox(tr('Giữ chuỗi ảnh đã chỉnh'))
-        self.e_keep_frames.setToolTip(tr('Lưu thêm từng khung hình JPG đã chỉnh trong thư mục con để dựng lại bằng phần mềm khác.'))
+        self.e_keep_frames.setToolTip(tr('Lưu thêm từng khung JPG đã chỉnh'))
         self.e_keep_frames.toggled.connect(lambda _: self._update_export_estimate())
         vv.addWidget(self.e_keep_frames)
         self._nights_box(vv)
-        self.e_vid_warn = label(tr('Chưa tìm thấy FFmpeg trên máy: cần cài FFmpeg để xuất file MP4.'), 'caption', wrap=True)
+        self.e_vid_warn = label(tr('Cần cài FFmpeg để xuất MP4.'), 'caption', wrap=True)
         self.e_vid_warn.hide()
         vv.addWidget(self.e_vid_warn)
         self.e_vid_box.hide()
@@ -222,7 +222,7 @@ class ExportPageMixin:
         row.addStretch()
         v.addLayout(row)
         self.b_export_tl = QPushButton(tr('Tạo Timelapse từ bộ ảnh này…'))
-        self.b_export_tl.setToolTip(tr('Tạo dự án timelapse mới dùng lại đúng bộ ảnh gốc của dự án vệt sao này.'))
+        self.b_export_tl.setToolTip(tr('Dùng lại bộ ảnh của dự án này'))
         self.b_export_tl.clicked.connect(self.create_timelapse_from_trails)
         self.b_export_tl.hide()
         v.addWidget(self.b_export_tl, 0, Qt.AlignmentFlag.AlignLeft)
@@ -248,7 +248,7 @@ class ExportPageMixin:
         self.e_bar = QComboBox()
         for val, text in BARS:
             self.e_bar.addItem(text, val)
-        self.e_bar.setToolTip(tr('Thêm một thanh dưới ảnh: tên ảnh, máy chụp, tiêu cự, số tấm, ISO, ngày, nơi chụp, người chụp. Tệp TIF giữ nguyên.'))
+        self.e_bar.setToolTip(tr('Tên ảnh, máy, tiêu cự, số tấm, ISO, ngày, nơi chụp, người chụp. Không thêm vào TIF'))
         g.addWidget(label(tr('Thanh thông tin:')), 0, 0)
         g.addWidget(self.e_bar, 0, 1)
         self.e_title_text, self.e_site, self.e_by, self.e_logo = QLineEdit(), QLineEdit(), QLineEdit(), QComboBox()
@@ -266,9 +266,9 @@ class ExportPageMixin:
         g.addWidget(self.b_logo, 5, 1)
         b.addLayout(g)
         self.e_names = QCheckBox(tr('Ghi tên vật thể lên ảnh'))
-        self.e_names.setToolTip(tr('Tên thiên hà, tinh vân, cụm sao và sao sáng, kèm vòng tròn đúng cỡ. Chỉ có khi app đã định vị được ảnh.'))
+        self.e_names.setToolTip(tr('Thiên hà, tinh vân, cụm sao, sao sáng. Ảnh phải định vị được'))
         b.addWidget(self.e_names)
-        self.e_names_no = label(tr('Chưa ghi được tên vật thể: app chưa định vị được ảnh này trên bầu trời.'), 'caption', wrap=True)
+        self.e_names_no = label(tr('Chưa ghi được tên vật thể vì ảnh chưa định vị được.'), 'caption', wrap=True)
         b.addWidget(self.e_names_no)
         v.addWidget(self.e_bar_box)
         self._bar_timer = QTimer(self)                   # typing: the picture follows once the hand rests
@@ -307,7 +307,7 @@ class ExportPageMixin:
     def _pick_logo(self):
         f, _ = QFileDialog.getOpenFileName(self, tr('Chọn ảnh logo'), '', tr('Ảnh') + ' (*.png *.jpg *.jpeg *.webp *.bmp *.svg)')
         if f and not plaque.keep_logo(f):
-            self.e_names_no.setText(tr('Không đọc được ảnh logo này.'))
+            self.e_names_no.setText(tr('Không đọc được logo này.'))
             self.e_names_no.show()
         elif f:
             self._show_bar()
@@ -371,6 +371,7 @@ class ExportPageMixin:
             if self._bar_shown:
                 self._bar_shown = False
                 self._show(self._bar_plain, tr('Xem thử ảnh xuất'))
+                self._compare_shown()
             return
         a = plaque.Plaque(b, self._bar_facts, self._bar_subject, self._bar_marks).dress(plaque.pixels(self._bar_plain))
         self._bar_shown = True
@@ -425,13 +426,14 @@ class ExportPageMixin:
         self._show(img, (tr('Ảnh đã xuất') if made else tr('Ảnh đã xuất lần trước')) if img else tr('Chưa xuất ảnh'))
         if self._bar_params() and not (made and p.get('plaque') == self._bar_params()):
             self._show_bar()
+        elif img is not None and not self._bar_params():           # not on a picture with a bar: the bar is no part of the frame
+            self._compare_shown()
 
     # ---------- several nights in one film. _nights: folders of timelapse projects in the order they play, '' is this one
     def _nights_box(self, v):
         self._nights, self._night_info = [''], {}
         v.addWidget(label(tr('Nối nhiều đêm'), 'headline'))
-        v.addWidget(label(tr('Mỗi đêm là một dự án timelapse đã chạy xong bước Hoàn thiện, giữ màu đã chỉnh ở dự án đó. '
-                             'Chuyển động và khung hình lấy theo dự án này.'), 'caption', wrap=True))
+        v.addWidget(label(tr('Nối thêm dự án timelapse đã chạy xong. Màu theo từng đêm, chuyển động và khung hình theo dự án này.'), 'caption', wrap=True))
         self.e_nights = QListWidget()
         self.e_nights.setAccessibleName(tr('Các đêm theo thứ tự phát'))
         self.e_nights.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -444,9 +446,9 @@ class ExportPageMixin:
         self.b_night_add.clicked.connect(self._night_menu)
         row.addWidget(self.b_night_add)
         self.b_night_up, self.b_night_down, self.b_night_out = (QPushButton(x) for x in (tr('Lên'), tr('Xuống'), tr('Bỏ đêm')))
-        for b, tip, act in ((self.b_night_up, tr('Phát đêm này sớm hơn'), lambda: self._move_night(-1)),
-                            (self.b_night_down, tr('Phát đêm này muộn hơn'), lambda: self._move_night(1)),
-                            (self.b_night_out, tr('Bỏ đêm này khỏi video. Dự án của nó giữ nguyên.'), self._drop_night)):
+        for b, tip, act in ((self.b_night_up, tr('Phát sớm hơn'), lambda: self._move_night(-1)),
+                            (self.b_night_down, tr('Phát muộn hơn'), lambda: self._move_night(1)),
+                            (self.b_night_out, tr('Bỏ khỏi video, dự án vẫn còn'), self._drop_night)):
             b.setToolTip(tip)
             b.clicked.connect(act)
             row.addWidget(b)
@@ -460,7 +462,7 @@ class ExportPageMixin:
         self.e_join.setRange(0, 240)
         self.e_join.setValue(24)
         self.e_join.setAccessibleName(tr('Số khung chuyển cảnh giữa hai đêm'))
-        self.e_join.setToolTip(tr('Hai đêm hoà vào nhau trong chừng này khung. 0: cắt thẳng. Nhiều nhất một phần ba đêm ngắn nhất.'))
+        self.e_join.setToolTip(tr('Số khung để hai đêm hoà vào nhau. 0: cắt thẳng. Tối đa 1/3 đêm ngắn nhất'))
         self.e_join.valueChanged.connect(lambda _: self._update_export_estimate())
         self.e_join.editingFinished.connect(self._save_nights)
         row.addWidget(self.e_join)
@@ -663,7 +665,7 @@ class ExportPageMixin:
     def _update_export_estimate(self):
         if self._is_video_export():
             if not self._vid_meta:
-                self.e_est.setText(tr('Ước tính dung lượng sẽ hiện sau khi chuẩn bị timelapse.'))
+                self.e_est.setText(tr('Chuẩn bị timelapse xong mới tính được dung lượng.'))
                 return
             from ...stages_timelapse import join_length
             counts = [n for _, n, _ in self._night_info.values() if n] or [self._own_frames()]
@@ -679,16 +681,16 @@ class ExportPageMixin:
             if self.e_keep_frames.isChecked():
                 lo, hi = (x + n * ow * oh * 0.28 for x in (lo, hi))
             size = _est_fmt_size(hi) if lo == hi else tr('{a} đến {b}').format(a=_est_fmt_size(lo), b=_est_fmt_size(hi))
-            self.e_est.setText(tr('{w}×{h} · {n} khung · khoảng {dur:.1f} giây · ước tính {sz}').format(
+            self.e_est.setText(tr('{w}×{h} · {n} khung · {dur:.1f} giây · khoảng {sz}').format(
                 w=ow, h=oh, n=n, dur=dur, sz=size))
             return
         fmts = self._export_formats()
         if not fmts:
-            self.e_est.setText(tr('Chọn ít nhất một định dạng để xuất.'))
+            self.e_est.setText(tr('Chọn ít nhất một định dạng.'))
             return
         src = self._export_src
         if not src or not Path(src).is_file():
-            self.e_est.setText(tr('Ước tính dung lượng sẽ hiện sau khi hoàn thiện ảnh.'))
+            self.e_est.setText(tr('Hoàn thiện xong mới tính được dung lượng.'))
             return
         total = 0.0
         tif_bytes = Path(src).stat().st_size * self._export_part
@@ -719,7 +721,7 @@ class ExportPageMixin:
         if dims and ('parts' in more or 'photos' in more):
             total += self._layer_bytes(w, h, 'parts' in more, 'photos' in more)
             n += 2 * ('parts' in more) + ('photos' in more) * sum(bool(f.get('stars')) for f in (self._art('pano_align') or {}).get('pano_info') or [])
-        self.e_est.setText(tr('Ước tính: khoảng {p0} ({n} tệp)').format(p0=_est_fmt_size(total), n=n))
+        self.e_est.setText(tr('Khoảng {p0} ({n} tệp)').format(p0=_est_fmt_size(total), n=n))
 
     def _can_layer(self):
         """a panorama joined in the maker's colours, the way projects are made now"""
@@ -747,8 +749,8 @@ class ExportPageMixin:
     def _fill_export(self):
         vid = self._is_video_export()
         self.e_title.setText(tr('Xuất video') if vid else tr('Xuất ảnh'))
-        self.e_subtitle.setText(tr('Xuất video MP4 (H.264) sẵn sàng chia sẻ, có thể giữ thêm chuỗi ảnh đã chỉnh.') if vid
-                                else tr('TIF 16-bit để chỉnh tiếp (Photoshop, Lightroom), JPG để chia sẻ.'))
+        self.e_subtitle.setText(tr('Xuất video MP4, có thể kèm chuỗi ảnh đã chỉnh.') if vid
+                                else tr('TIF 16-bit để chỉnh tiếp, JPG để chia sẻ.'))
         self.e_still_box.setVisible(not vid)
         self.e_vid_box.setVisible(vid)
         self.b_export.setText(tr('Xuất video') if vid else tr('Xuất ảnh'))

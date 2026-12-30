@@ -144,7 +144,8 @@ try:
     pump(0.4)
     check('welcome: stop & runall hidden', not w.b_stop.isVisibleTo(w) and not w.b_runall.isVisibleTo(w))
     check('welcome: view_bar & hist_bar hidden', not w.view_bar.isVisibleTo(w) and not w.hist_bar.isVisibleTo(w))
-    check('welcome: no footer', len(visible_footers()) == 0)
+    foot = visible_footers()                             # the project page: Open and Delete under the list, nothing else
+    check('welcome: 1 footer, with Open and Delete', len(foot) == 1 and foot[0].isAncestorOf(w.b_open) and foot[0].isAncestorOf(w.b_delete))
     pb = primary_btns()
     check('welcome: <= 1 primary', len(pb) <= 1, str(pb))
     check('welcome: no button cutoff', not cutoffs(), str(cutoffs()))
@@ -330,10 +331,10 @@ try:
     # 6. Close project -> back to clean welcome state
     w._close_project()
     pump(0.3)
-    check('closed: stop/runall/view/hist/footer hidden',
+    check('closed: stop/runall/view/hist hidden, only the footer of the project page',
           not w.b_stop.isVisibleTo(w) and not w.b_runall.isVisibleTo(w)
           and not w.view_bar.isVisibleTo(w) and not w.hist_bar.isVisibleTo(w)
-          and len(visible_footers()) == 0)
+          and len(visible_footers()) == 1 and visible_footers()[0].isAncestorOf(w.b_open))
 
     w._stop_preview()
 finally:

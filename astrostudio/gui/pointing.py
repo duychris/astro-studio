@@ -19,11 +19,11 @@ class Pointer(QObject):
         self._key, self._found, self._i, self._own, self._pick, self._none, self._image, self._open = None, [], 0, False, None, None, None, False
         self.tap = QPushButton(tr('Khoanh cả vật'))
         self.tap.setCheckable(True)
-        self.tap.setToolTip(tr('Bấm một cái lên cây, lều, tinh vân… là AI tô cả vật đó. Đang cầm Tẩy thì xoá cả vật.'))
+        self.tap.setToolTip(tr('Bấm lên cây, lều, tinh vân… để tô cả vật. Cầm Tẩy thì xoá cả vật'))
         self.tap.clicked.connect(self._toggled)
         self.less, self.more = QPushButton(tr('Nhỏ hơn')), QPushButton(tr('Lớn hơn'))
-        self.less.setToolTip(tr('AI khoanh rộng quá: lấy vật nhỏ hơn ở chỗ vừa bấm'))
-        self.more.setToolTip(tr('AI khoanh hẹp quá: lấy vật lớn hơn ở chỗ vừa bấm'))
+        self.less.setToolTip(tr('Khi AI khoanh rộng quá'))
+        self.more.setToolTip(tr('Khi AI khoanh hẹp quá'))
         self.less.clicked.connect(lambda: self._other(-1))
         self.more.clicked.connect(lambda: self._other(1))
         self.buttons = self.tap, self.less, self.more
@@ -57,7 +57,7 @@ class Pointer(QObject):
             return False
         self._key, self._pick, self._none, self._found = object(), pick, none, []
         self.models.point(self._key, self._image, x, y, (self.viewer.land.width(), self.viewer.land.height()))
-        self.said.emit(tr('AI đang khoanh vật, vài giây…'))
+        self.said.emit(tr('AI đang khoanh, vài giây…'))
         self._show()
         return True
 
@@ -85,7 +85,7 @@ class Pointer(QObject):
         i = pick(found) if pick and found else max(range(len(found)), key=lambda k: found[k][0]) if found else None
         if i is None:
             self._show()
-            return self._none() if self._none else self.said.emit(why or tr('AI không khoanh được vật ở đây. Tô bằng Cọ.'))
+            return self._none() if self._none else self.said.emit(why or tr('AI không khoanh được. Tô bằng Cọ.'))
         self._found, self._i = found, i
         self._fill()
 
@@ -93,8 +93,8 @@ class Pointer(QObject):
         self._own = True
         self.viewer.land_fill(self._found[self._i][1])
         self._own = False
-        self.said.emit(tr('Chưa đúng cỡ thì bấm Nhỏ hơn hoặc Lớn hơn. Chỗ lem thì sửa bằng Cọ, Tẩy.') if len(self._found) > 1 else
-                       tr('Chỗ nào lem thì sửa bằng Cọ, Tẩy.'))
+        self.said.emit(tr('Chưa đúng cỡ thì bấm Nhỏ hơn, Lớn hơn. Lem thì sửa bằng Cọ, Tẩy.') if len(self._found) > 1 else
+                       tr('Lem thì sửa bằng Cọ, Tẩy.'))
         self._show()
 
     def _other(self, by):
