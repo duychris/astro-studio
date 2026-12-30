@@ -10,6 +10,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [File trên máy trước](local-files-first.md) — ảnh để thử nằm ở `C:\Users\admin\Downloads`, quét ở đó; không tối ưu cho NAS, không dùng ổ Z:
 - [Bộ ảnh X9 Ultra](bo-anh-x9-ultra.md) — RAW điện thoại để thử app; hai loạt tripod có cây thật; danh sách tấm bị đèn rọi
 - [Bộ ảnh X-T5](bo-anh-xt5.md) — RAF X-Trans để thử app; tấm nào dùng cho việc gì; JPEG trong RAF lệch RAW
+- [RAW mẫu các hãng](raw-mau-cac-hang.md) — file mẫu, nguồn tải, cách thử ảnh xem trước; bẫy của CR2; mức đen mỗi đời máy một khác
 - [Bộ cài kèm công cụ, gửi bản mới](phat-hanh-bo-cai.md) — đích phát hành; app tự cập nhật, phát hành chỉ bằng `setup/release.py`, giữ khoá ký
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
 - [Gate và cache](gate-va-cache.md) — chỉ gate khi cần, đúng phần vừa sửa; gate đủ một lần trước khi gộp; khi nào tăng version

@@ -213,19 +213,19 @@ def open_image(path):
 
 def preview_rgb(path, width=1600):
     """Small H x W x 3 view for the Import screen only (not used by any step): linear data auto-stretched,
-    a RAW frame shows the camera's own embedded JPEG, an 8-bit TIFF as it is."""
+    a RAW frame as raw.look() has it, an 8-bit TIFF as it is."""
     import numpy as np
     p = Path(path)
     ext = p.suffix.lower()
     if ext in camera.RAW_EXT:
-        import cv2
-        jpg = camera.embedded_jpeg(p)
-        img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION) if jpg else None
-        if img is None:
+        from . import raw
+        got = raw.look(p)
+        if got is None:
             return None
+        img = got[0]
         s = max(1, img.shape[1] // width)
         img = np.rot90(img[::s, ::s], {3: 2, 6: -1, 8: 1}.get(camera.read_exif(p).get('orientation'), 0))   # as the camera was held
-        return np.ascontiguousarray(img[..., ::-1], dtype=np.float32) / 255.0
+        return np.ascontiguousarray(img, dtype=np.float32) / 255.0
     if ext in TIFF_EXT:
         from .imageio import read_tiff_any
         rgb, bits = read_tiff_any(p)

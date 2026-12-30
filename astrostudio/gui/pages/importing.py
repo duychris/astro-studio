@@ -10,7 +10,7 @@ from ... import presets, scan
 from ...project import Project
 from ..common import Worker, _dur, _fits_thumb, _plain_error, _solve_state, load_qimage, settings
 from ..i18n import engine_text, tr
-from ..landbrush import first_look
+from ..landbrush import first_look, from_readings
 from ..widgets import to_qimage
 from .finish import MW_NAME
 from .importform import FPS, ImportFormMixin
@@ -731,7 +731,9 @@ class ImportPageMixin(ImportFormMixin):
         self._import_view = None
         if r and r.get('kind') == 'linear':
             f, pv = r['file'], r.get('preview')
-            how = {'raw': tr('ảnh xem trước nhúng của máy'), 'tiff': tr('ảnh gốc') if f['stretched'] else None}.get(f['type'])
+            made = pv is not None and f['type'] == 'raw' and from_readings(f['file'])            # it was kept when the file was read
+            how = {'raw': tr('dựng từ RAW') if made else tr('ảnh xem trước nhúng của máy'),
+                   'tiff': tr('ảnh gốc') if f['stretched'] else None}.get(f['type'])
             self._import_view = (to_qimage(pv), tr("{p0} ({p1}, chưa xử lý)").format(p0=f['name'], p1=how or tr('xem nhanh, kéo sáng tự động')), pv) \
                 if pv is not None else (None, tr("{p0}: không có ảnh xem trước").format(p0=f['name']), None)
         first = next((g['files'][0] for g in (r or {}).get('groups', []) if g['role'] == 'light'), None)
@@ -741,7 +743,7 @@ class ImportPageMixin(ImportFormMixin):
                 if img is not None else (None, tr('{p0}: không có ảnh xem trước').format(p0=Path(first).name), None)
         elif first and r.get('kind') != 'dwarf':
             img = r['look'] if 'look' in r else first_look(first)
-            own = str(first).lower().endswith('.raf')             # made from the readings, see first_look()
+            own = r['look_own'] if 'look' in r else from_readings(first)
             self._import_view = (img, (tr('Tấm đầu: {p0} (dựng từ RAW)') if own else
                                        tr('Tấm đầu: {p0} (ảnh xem trước của máy)')).format(p0=Path(first).name), None) \
                 if img is not None else (None, tr('{p0}: không có ảnh xem trước').format(p0=Path(first).name), None)

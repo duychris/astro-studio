@@ -286,8 +286,9 @@ def even_flat(flat, at):
     return out
 
 
-def calibrate(files, out, dark=None, bias=None, flat=None, take=0., colour=True, hot=True, search=False, keep=True, tell=None):
+def calibrate(files, out, dark=None, bias=None, flat=None, take=0., colour=True, hot=True, search=False, keep=True, tell=None, under=0.):
     """files -> out(file), a path for each. dark or bias: master files taken off; take: or one number; flat: a master to divide by;
+    under: the black level that is still in the frames then: the lens did not darken it, so the flat leaves it alone, and it stays in them;
     hot: the deviant points of the dark are mended; search: without a dark they are looked for in each frame; colour: work out the
     missing colours. keep=False: each input is deleted when done"""
     from .debayer import debayer
@@ -314,7 +315,10 @@ def calibrate(files, out, dark=None, bias=None, flat=None, take=0., colour=True,
                 raise FrameError(f'{f.name} khác cỡ ảnh với flat')
             if key not in made:
                 made[key] = even_flat(fl, at)
-            a *= made[key]
+            if under:
+                a = (a - F32(under)) * made[key] + F32(under)
+            else:
+                a *= made[key]
         n = 1 if at is None else len(at)
         if bad is not None:
             mend(a, bad, n)

@@ -19,22 +19,22 @@ from .theme import C
 
 
 def first_look(file):
-    """the picture a camera file brings along, turned as the camera was held -> QImage or None. Fujifilm: made from the readings,
-    the JPEG inside is straightened by the camera and the land painted on it would lie up to 60 pixels beside the land (X-T5)"""
+    """the picture of a camera file to look at and to paint on (raw.look), turned as the camera was held -> QImage or None"""
     if not str(file).lower().endswith(camera.RAW_EXT):
         return load_qimage(file)
-    img = QImage()
-    if str(file).lower().endswith('.raf'):
-        try:
-            a = raw.picture(file)
-            img = QImage(a.tobytes(), a.shape[1], a.shape[0], 3 * a.shape[1], QImage.Format.Format_RGB888).copy()
-        except (OSError, ValueError):
-            pass
-    if img.isNull():
-        jpg = camera.embedded_jpeg(file)
-        img = QImage.fromData(jpg) if jpg else QImage()
+    got = raw.look(file)
+    if got is None:
+        return None
+    a = got[0]
+    img = QImage(a.data, a.shape[1], a.shape[0], 3 * a.shape[1], QImage.Format.Format_RGB888).copy()
     turn = {3: 180, 6: 90, 8: 270}.get(camera.read_exif(file).get('orientation'))
-    return None if img.isNull() else img.transformed(QTransform().rotate(turn)) if turn else img
+    return img.transformed(QTransform().rotate(turn)) if turn else img
+
+
+def from_readings(file):
+    """was first_look() made from the readings of the sensor, not the camera's own picture? Asked right after it, nothing is read again"""
+    got = raw.look(file) if str(file).lower().endswith(camera.RAW_EXT) else None
+    return bool(got and got[1])
 
 
 def brighter(img):

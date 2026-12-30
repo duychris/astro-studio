@@ -8,6 +8,23 @@
 - **Sửa vùng…** (Ngân Hà, Ha, Nền): tô thêm bằng Cọ, bỏ bớt bằng Tẩy. Mép mềm app tự làm lại sau mỗi nét, nét to mép rộng, nét nhỏ mép hẹp. Có Hoàn tác, Về vùng app tìm. Sao và Đất chỉ xem.
 - Bài kiểm mới: `gate/region_mask_synthetic.py`, `gate/gui_region_mask.py`.
 
+## Chưa phát hành: mức đen của máy ảnh đời cũ, flat không có bias (Claude, 2026-12-31, nhánh `fix/muc-den-raw`)
+
+- **Ảnh chụp bằng Canon đời cũ không còn ra đen.** App từng trừ mức đen 2048 cho mọi máy Canon, trong khi 5D, 20D, 30D chỉ có 128, 350D và 400D khoảng 256, 40D và 5D Mark II khoảng 1024. Không có dark hay bias thì ảnh Ngân Hà, pano, vệt sao, timelapse từ những máy này đen một phần hoặc đen hết.
+  Pentax, Olympus, Sony DSLR, Fujifilm đời đầu, Panasonic compact, Nikon D7500 chụp RAW 12-bit cũng bị. App nay lấy mức đen của chính file RAW.
+- **Có flat mà không có dark, không có bias: góc ảnh không còn bị nâng sáng quá tay.** App từng chia flat khi mức đen của máy còn trong ảnh, nên góc ảnh sáng gấp 3 đến 4 lần thật, máy hãng nào cũng vậy, cả ảnh Ngân Hà lẫn deep-sky. Nay flat chỉ bù phần ánh sáng.
+- Chỉ áp cho dự án mới; dự án cũ giữ nguyên kết quả, muốn hết lỗi thì tạo lại.
+
+## Chưa phát hành: ảnh xem trước của file RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`)
+
+Người dùng báo bản 0.5.0 không hiện ảnh xem trước của file CR2, nên không tô được "Giữ tiền cảnh". Đã tải RAW thật của các hãng về thử, sửa những chỗ sau:
+
+- **CR2 của Canon hiện ảnh xem trước**, tô đất được. Bản 0.5.0 lấy nhầm dữ liệu RAW trong file làm ảnh xem trước.
+- **Máy không có sẵn ảnh xem trước dùng được thì app dựng ảnh từ RAW**: file không có JPEG, JPEG quá nhỏ (nhiều máy đời cũ, DNG), hoặc JPEG bị máy cắt khác khung RAW (Canon G1 X Mark II, vài máy Sony). Trước đây trang Nhập ảnh trống, ảnh mờ, hoặc vùng đất tô bị lệch. Dòng chú thích dưới ảnh ghi "dựng từ RAW".
+- **"Mở ảnh" một file RAW** dùng cùng ảnh đó. File RAF của Fujifilm vì vậy cũng dựng từ RAW, khớp với ảnh ghép.
+- Nhận thêm đuôi file `.rwl` (Leica), `.fff` (Hasselblad), `.mrw` (Minolta), `.dcr`, `.kdc` (Kodak).
+- Vẫn chưa được: `.x3f` của Sigma SD9; `.gpr` của GoPro và `.raw` của Panasonic, Leica đời đầu.
+
 ## Chưa phát hành: trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, gộp 2026-12-31, nhánh `feat/nhap-anh-moi`)
 
 - **Bảng dự án** liệt kê mọi dự án trong thư mục Astro Studio, cuộn là thấy. Bấm một lần là chọn, bên dưới có nút Mở và Xoá. Xoá có hai lựa chọn: xoá file tạm (giữ ảnh đã xuất, muốn chỉnh tiếp phải chạy lại từ ảnh gốc) hoặc xoá toàn bộ (vào Thùng rác). Ảnh gốc không bị đụng.

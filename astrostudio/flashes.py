@@ -182,9 +182,9 @@ def note(lit, log):
         log(f'   {some} tấm có đèn rọi vào cảnh: chỉ bỏ phần bị sáng, phần còn lại vẫn dùng')
 
 
-def for_land(files, log, grain=False):
+def for_land(files, log, grain=False, own_black=False):
     """RAW files in any order -> {file: what stays out of the land of this frame}; {} when there is nothing, or no telling.
-    grain: see find(); without it land hardly above black looked lit in 41 of 45 frames without any lamp (Fuji X-T5, 2026-12-26)"""
+    grain: see find(); without it land hardly above black looked lit in 41 of 45 frames without any lamp (Fuji X-T5, 2026-12-26). own_black: see camera.raw_black"""
     from . import camera
     if len(files) < LEAST:
         return {}
@@ -194,7 +194,7 @@ def for_land(files, log, grain=False):
         return {}
     files = [f for _, f in sorted(zip(t, files), key=lambda v: (v[0], str(v[1])))]
     maps = look(files)
-    found = None if maps is None else find(maps, camera.raw_black(files[0]) or 0., grain)
+    found = None if maps is None else find(maps, camera.raw_black(files[0], own_black) or 0., grain)
     if found is None:
         return {}
     note(found[0], log)

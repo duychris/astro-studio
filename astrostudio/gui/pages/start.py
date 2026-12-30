@@ -13,7 +13,7 @@ from ... import camera, scan
 from ..common import _dur, _set_main, library, settings
 from ..entry import cover, goal_picture
 from ..i18n import engine_text, tr
-from ..landbrush import first_look
+from ..landbrush import first_look, from_readings
 from .importform import GOALS, PLACES
 
 BAD_NAME = re.compile(r'[\\/:*?"<>|]')
@@ -55,14 +55,14 @@ class Reader(QThread):
 
 
 def small(file, side=520):
-    """a quick look at a frame, from the picture the camera put into it"""
-    if str(file).lower().endswith(camera.RAW_EXT):
-        jpg = camera.embedded_jpeg(file)
-        img = QImage.fromData(jpg) if jpg else QImage()
+    """a quick look at a frame, from the picture the camera put into it; from the readings when it put none"""
+    jpg = camera.embedded_jpeg(file) if str(file).lower().endswith(camera.RAW_EXT) else None
+    if jpg:
+        img = QImage.fromData(jpg)
         turn = {3: 180, 6: 90, 8: 270}.get(camera.read_exif(file).get('orientation'))
         img = img.transformed(QTransform().rotate(turn)) if turn and not img.isNull() else img
     else:
-        img = first_look(file) if str(file).lower().endswith(scan.IMAGE_EXT) else None
+        img = first_look(file) if str(file).lower().endswith(scan.IMAGE_EXT + camera.RAW_EXT) else None
     if img is None or img.isNull():
         return None
     return img.scaled(side, side, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
@@ -189,6 +189,7 @@ class StartMixin:
         light = next((g['files'][0] for g in r.get('groups') or [] if g['role'] == 'light'), None)
         if light and not r.get('takes') and r['kind'] != 'dwarf':
             r['look'] = first_look(light)
+            r['look_own'] = from_readings(light)
         if light and not r.get('takes') and r['kind'] == 'camera' and 'shot' not in r:
             lights = [f for g in r['groups'] if g['role'] == 'light' for f in g['files']]
             r['shot'] = scan.by_time(lights)

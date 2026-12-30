@@ -578,6 +578,7 @@ WINDOW = {
         ' The file does not say how many frames it holds. If it is a single frame, choose the raw folder.',
     'ảnh gốc': 'original image',
     'ảnh xem trước nhúng của máy': "the camera's embedded preview",
+    'dựng từ RAW': 'made from the RAW file',
     'xem nhanh, kéo sáng tự động': 'quick view, auto stretch',
     '{p0} ({p1}, chưa xử lý)': '{p0} ({p1}, unprocessed)',
     '{p0}: không có ảnh xem trước': '{p0}: no preview image',
@@ -1806,6 +1807,8 @@ ENGINE = {
     '   cân màu đất riêng: bớt ngả hồng, G x{p0}': '   land balanced on its own: less pink, G x{p0}',
     '   ! không so được độ sáng bản stack với tấm RAW: lấy điểm sáng nhất làm mức cháy sáng':
         '   ! the brightness of the stack could not be compared with the RAW frame: its brightest point counts as burnt',
+    '   có flat mà không có dark, bias: flat chỉ bù phần ánh sáng trên mức đen {p0} của máy':
+        '   flats but no darks or bias: the flat only evens out the light above the camera\'s black level of {p0}',
     '   ánh sáng giữ đúng như file RAW: trừ mức đen {p0} của máy, cháy sáng ở {p1}':
         '   light kept as in the RAW file: black level {p0} of the camera taken off, burnt at {p1}',
     '   độ sáng: đúng như tấm RAW lúc chụp, mức cháy sáng của cảm biến nằm ở {p0} trong bản stack':

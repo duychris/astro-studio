@@ -132,7 +132,7 @@ def _test_stages_trails_upright(check, tmp):
 
         stages_trails._decode = fake_decode
         camera.read_exif = fake_exif
-        camera.raw_black = lambda _f: 600.0
+        camera.raw_black = lambda *_: 600.0
         camera.embedded_jpeg = lambda _f: jpg_bytes
         stages_trails.colour.find = lambda *_: None
         work_up = sub / 'work_up'
