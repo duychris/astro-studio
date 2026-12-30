@@ -7,8 +7,10 @@ Cập nhật: 2026-12-30, Claude. Ghi đè file này khi trạng thái đổi; l
 Chủ dự án: "Quan trọng nhất - app này tao muốn đẩy quốc tế".
 
 - `i18n.saved`: chưa chọn ngôn ngữ thì hỏi hệ thống một lần rồi lưu. Có `version` hoặc `recent` trong cài đặt là bản đã dùng từ trước, giữ tiếng Việt.
-- VERIFIED: `gate/language_synthetic.py` 9 mục đạt với PyQt6 giả (máy mây không có PyQt6).
-- PENDING: chạy với PyQt6 thật, `i18n_check`, và mở thử bản cài mới trên máy để tiếng Anh. Trình cài chưa chuyển ngôn ngữ đã chọn sang app.
+- VERIFIED trên Linux với PyQt6 6.12.1: `language_synthetic` 9 mục, `i18n_check`, `gui_donate` vi/en, `gui_round3`. Mở app thật với cài đặt trống: máy tiếng Anh ra tiếng Anh cả lần hai, máy tiếng Việt ra tiếng Việt, cài đặt của 0.5.0 giữ tiếng Việt.
+- `windows.yml`: dựng `.exe` và `.zip` từ mã nguồn, cài thử bằng `/LANG=en`, mở thử, chạy `run_parallel.py`. Chạy khi PR đụng phần dựng, hoặc bấm tay. Kết quả lượt chạy: xem trên GitHub. Hồ sơ ký số: [ky-so-windows.md](nghien-cuu/ky-so-windows.md).
+- `site/public/en/index.html` viết lại, trang tiếng Việt chưa đổi theo. Giữ nguyên các chỗ `release.py`, `mac_page.py`, `other_pages.py` tìm để sửa (đã chạy thử cả ba trên bản chép). `site_pages.py check` đạt, đã xem khổ máy tính và điện thoại. CHƯA đưa lên mạng.
+- PENDING: ảnh trước và sau thật cho trang chủ (một tấm RAW so với ảnh hoàn thiện của cùng bộ), chủ dự án chọn. Link GitHub Sponsors: điền `URL` trong `gui/donate.py` khi có.
 
 ## Máy ảnh Fujifilm, thử bằng RAF X-T5 thật (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
