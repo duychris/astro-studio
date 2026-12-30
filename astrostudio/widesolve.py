@@ -161,9 +161,64 @@ def solve_frame(xy, w, h, f0, cat, index, parities=(-1, 1), n_img=16, most=None)
             break
     if not best:
         return None
-    n, parity, R = best
-    # refine rotation, focal, radial distortion on all matches
-    f, k1, k2 = f0 * TS[0, 2] / TS[0, 2], 0.0, 0.0
+    return _refined(xy, w, h, f0 * TS[0, 2] / TS[0, 2], *best, full, fullv, t)      # the same to the last bit as it always was
+
+
+def solve_loose(xy, w, h, f0, cat, index, parities=(-1, 1), n_img=16, enough=30):
+    """solve_frame for a lens nobody knows. There every triangle is laid on the stars with the focal length f0, and with one 4 % off
+    the stars far from the triangle already miss theirs. Here each triangle says itself how long the lens is, so one try finds
+    anything within 12 % of f0. Same answer as solve_frame() gives, or None."""
+    cv_, cmag, _ = cat
+    tidx, TS, TV = index
+    fullv = cv_[cmag < 6.0]
+    full = cKDTree(fullv)
+    near = np.radians(0.6)
+    t = time.time()
+    best = (0, 1, None, f0)
+    a, b, c = np.array([(a, b, c) for a in range(n_img) for b in range(a + 1, n_img) for c in range(b + 1, n_img)]).T
+    for parity in parities:
+        s, o = sorted_tri(pix2vec(xy[:n_img], w, h, f0, parity=parity), a, b, c)
+        ok = (s[:, 0] > np.radians(5)) & (s[:, 2] < np.radians(50)) & (np.diff(s, axis=1).min(1) > 0.03 * s[:, 2])
+        s, o = s[ok], o[ok]
+        if not len(s):
+            continue
+        hits = tidx.query_ball_point(s[:, :2] / s[:, 2:], 0.008)
+        i = np.repeat(np.arange(len(s)), [len(q) for q in hits])
+        q = np.concatenate([np.asarray(q, int) for q in hits])
+        long = s[i, 2] / TS[q, 2]                               # how much longer the lens is than f0
+        keep = np.abs(1 / long - 1) <= 0.12
+        i, q, f = i[keep], q[keep], f0 * long[keep]
+        for at in range(0, len(f), 1000):
+            part = slice(at, at + 1000)
+            x = (xy[:60, 0] - (w - 1) / 2) / f[part, None]
+            y = (xy[:60, 1] - (h - 1) / 2) / f[part, None]
+            v = np.stack([parity * x, -y, np.ones_like(x)], 2)
+            v /= np.linalg.norm(v, axis=2, keepdims=True)
+            u, _, vt = np.linalg.svd(np.take_along_axis(v, o[i[part]][:, :, None], 1).transpose(0, 2, 1) @ cv_[TV[q[part]]])
+            u[:, :, 2] *= np.sign(np.linalg.det(u @ vt))[:, None]
+            R = (u @ vt).transpose(0, 2, 1)                     # as kabsch() does it
+            on = v @ R.transpose(0, 2, 1)
+            few = np.isfinite(full.query(on[:, :n_img], distance_upper_bound=near)[0]).sum(1)
+            good = np.nonzero(few >= 7)[0]                      # chance puts 5 of 16 on a star
+            if not len(good):
+                continue
+            n = np.isfinite(full.query(on[good], distance_upper_bound=near)[0]).sum(1)
+            k = int(n.argmax())
+            if n[k] > best[0]:
+                best = (int(n[k]), parity, R[good[k]], float(f[part][good[k]]))
+            if best[0] >= enough:
+                break
+        if best[0] >= enough:
+            break
+    if best[2] is None:
+        return None
+    n, parity, R, f = best
+    return _refined(xy, w, h, f, n, parity, R, full, fullv, t)
+
+
+def _refined(xy, w, h, f, n, parity, R, full, fullv, t):
+    """rotation, focal length and radial distortion fitted to all matches"""
+    k1, k2 = 0.0, 0.0
     for it, rad in enumerate((0.6, 0.3, 0.15, 0.08, 0.06)):
         dd, ii = full.query(pix2vec(xy, w, h, f, k1, k2, parity) @ R.T, distance_upper_bound=np.radians(rad))
         m = np.isfinite(dd)

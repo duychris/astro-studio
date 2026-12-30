@@ -13,9 +13,10 @@ from . import camera, colour, lens, milkyway, mwlayers, nightscape, seethrough, 
 from .imageio import load_fits_rgb, write_fits_rgb, write_jpg, write_tif16
 from .pano import star_white_balance
 from .stages import _need, stage
-from .widesolve import build_index, detect, solve_frame
+from .widesolve import build_index, detect, solve_frame, solve_loose
 
 ENOUGH = 20                     # matched stars that make a solution sure; wrong ones stop at 6
+LENSES = [.36 * 1.2 ** i for i in range(11)]        # focal length / width of the frame, for a camera whose pixels nobody knows
 
 
 def stack_edges(a, most=0.03):
@@ -95,9 +96,10 @@ def no_pits(row, lum):
     return r
 
 
-def solve_wide(half, meta, log, pct=lambda *_: None, frame=None):
+def solve_wide(half, meta, log, pct=lambda *_: None, frame=None, any_lens=False):
     """Wide-angle plate solve. Focal length and pixel size are tried first when known; without them every usual angle of
     view is tried. frame: width, height of the whole frame and the corner of this cut in it, in pixels of half.
+    any_lens: nothing found that way, so searched once more in a way that leaves no gap between those angles.
     -> solution with the size it belongs to, or None"""
     h, w = half.shape
     xy = detect(half, 400)
@@ -116,14 +118,17 @@ def solve_wide(half, meta, log, pct=lambda *_: None, frame=None):
         full_w = meta.get('full_width') or 2 * w
         sensors = [float(meta['pixelsize']) * 1e-3 * full_w] if meta.get('pixelsize') else []
         tries = [f / s for s in sensors + [36., 23.5, 17.3, 13.2]]
-    tries += [.36 * 1.2 ** i for i in range(11)]
-    done = []
-    for k, t in enumerate(tries):
-        if any(abs(t / d - 1) < .05 for d in done):
-            continue
-        done.append(t)
-        pct(10 + 30 * k / len(tries), 'định vị dải Ngân Hà')
-        s = solve_frame(pts, w, h, t * w, cat, idx)
+    tries += LENSES
+    done, plan = [], []
+    for t in tries:
+        if not any(abs(t / d - 1) < .05 for d in done):
+            done.append(t)
+            plan.append((solve_frame, t))
+    if any_lens:
+        plan += [(solve_loose, t) for t in LENSES]
+    for k, (solve, t) in enumerate(plan):
+        pct(10 + 30 * k / len(plan), 'định vị dải Ngân Hà')
+        s = solve(pts, w, h, t * w, cat, idx)
         if s and s['stars'] >= ENOUGH:
             s.update(w=w, h=h, **({'cut': cut} if cut else {}))
             log(f"   định vị được theo {s['stars']} sao, góc nhìn ngang {2 * np.degrees(np.arctan(w / 2 / s['f'])):.0f}°")
@@ -270,7 +275,8 @@ def st_mw_split(ctx, p, art):
     meta, fr = art.get('meta', {}), art.get('frame')
     known = {**meta, 'full_width': full_width, **{k: p[k] for k in ('focal', 'pixelsize') if p.get(k)}}
     frame = [v / 2 for v in (fr[0], fr[1], fr[2] + l, fr[3] + t)] if fr else None
-    sol, xy = solve_wide(half, known, ctx.log, pct, frame)
+    wide = bool(p.get('any_lens'))
+    sol, xy = solve_wide(half, known, ctx.log, pct, frame, wide)
     if sol is None:
         ctx.log(f'   ! không định vị được ({len(xy)} sao): app tìm dải Ngân Hà theo độ sáng')
     own = 'ground' in p                          # the user paints the land ('' = no land); without the key: an older project, the app looks for it
@@ -300,7 +306,7 @@ def st_mw_split(ctx, p, art):
         sky = cv2.resize(m, (w // 2, h // 2), interpolation=cv2.INTER_AREA) > .98
         if sky.any() and not sky.all():
             ctx.log('   thử định vị lại, chỉ dùng phần trời')
-            sol, _ = solve_wide(np.where(sky, half, np.median(half[sky])).astype(np.float32), known, ctx.log, pct, frame)
+            sol, _ = solve_wide(np.where(sky, half, np.median(half[sky])).astype(np.float32), known, ctx.log, pct, frame, wide)
     built = None
     if own and p['ground'] and p.get('see_through') and art.get('frames_note'):
         built = behind_trees(ctx, art, a, land, m, sol, [fr[0], fr[1], fr[2] + l, fr[3] + t] if fr else [full_width, full_height, l, t], pct, int(p['see_through']) > 1)
