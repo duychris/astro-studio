@@ -70,12 +70,11 @@ class DonateCard(QFrame):
             v.addWidget(w)
             return w
         text(tr('Mời tác giả ly cà phê?'), 'donateTitle')
-        text(tr('Astro Studio miễn phí và mở mã nguồn. Nếu app giúp bạn có thêm một tấm ảnh ưng ý, một ly cà phê sẽ '
-                'giúp tác giả tỉnh táo làm tiếp vào những đêm mây mù.'))
+        text(tr('Astro Studio miễn phí và mở mã nguồn.'))
         parts = [self._bank, self._link]
         for part in parts if i18n.LANG == 'vi' else parts[::-1]:         # what the reader can use comes first
             part(v, text)
-        text(tr('Bao nhiêu cũng quý. Không ủng hộ cũng không sao, app vẫn đủ mọi tính năng.'), 'caption')
+        text(tr('Không ủng hộ vẫn dùng đủ mọi tính năng.'), 'caption')
         self.setFixedWidth(self.WIDTH)
         self.hide()
         self._show_t, self._hide_t = QTimer(self), QTimer(self)
@@ -94,7 +93,7 @@ class DonateCard(QFrame):
         qr.setFixedSize(pm.deviceIndependentSize().toSize())       # the white edge belongs to the code: phones need it
         qr.setAccessibleName(tr('Mã VietQR để chuyển khoản'))
         v.addWidget(qr, 0, Qt.AlignmentFlag.AlignHCenter)
-        text(tr('Quét bằng app ngân hàng, số tiền tuỳ bạn.'), 'secondary').setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        text(tr('Quét bằng app ngân hàng, số tiền tuỳ ý.'), 'secondary').setAlignment(Qt.AlignmentFlag.AlignHCenter)
         row = QHBoxLayout()
         who = QLabel(f'{BANK["bank"]} · {BANK["account"]}')
         row.addWidget(who, 1)

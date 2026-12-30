@@ -113,7 +113,7 @@ class UpdateBox(QWidget):
         self.halt = QPushButton(tr('Dừng tải'))
         self.halt.clicked.connect(lambda: data.stop())
         self.wait = QPushButton(tr('Để sau'))
-        self.wait.setToolTip(tr('Ẩn tới lần mở app sau. Vẫn tìm lại được trong menu Trợ giúp.'))
+        self.wait.setToolTip(tr('Ẩn tới lần mở app sau, vẫn có trong menu Trợ giúp'))
         self.wait.clicked.connect(data.dismiss)
         for b in (self.go, self.halt, self.wait):
             row.addWidget(b)
@@ -147,14 +147,14 @@ class UpdateBox(QWidget):
             self.note.setText(d.text)
         elif not own:
             self.note.setText(tr('Tải bản mới ở trang của app rồi chép đè vào thư mục Ứng dụng.') if sys.platform == 'darwin' else
-                              tr('Tải tệp mới ở trang của app rồi dùng thay tệp cũ.') if sys.platform == 'linux' else
-                              tr('App này chạy từ thư mục chép hoặc mã nguồn nên không tự cài được. Tải bộ cài ở trang của app.'))
+                              tr('Tải tệp mới ở trang của app rồi thay tệp cũ.') if sys.platform == 'linux' else
+                              tr('Bản này không tự cài được. Tải bộ cài ở trang của app.'))
         elif d.ready:
-            self.note.setText(tr('Đã tải xong. App sẽ đóng, cài trong một đến hai phút rồi tự mở lại dự án đang làm.'))
+            self.note.setText(tr('Tải xong. App sẽ đóng, cài 1–2 phút rồi tự mở lại.'))
         elif got:
-            self.note.setText(tr('Đã tải {p0} / {p1}, phần này được giữ.').format(p0=_size(got), p1=_size(i.size)))
+            self.note.setText(tr('Đã tải {p0} / {p1}, tải tiếp được.').format(p0=_size(got), p1=_size(i.size)))
         else:
-            self.note.setText(tr('Đang dùng bản {v}. Trong lúc tải vẫn làm việc bình thường.').format(v=__version__))
+            self.note.setText(tr('Đang dùng bản {v}.').format(v=__version__))
         self.bar.setVisible(busy)
         self.bar.setValue(int(d.part * 1000))
         self.go.setText(tr('Mở trang tải') if not own else tr('Cài và mở lại') if d.ready else tr('Tải tiếp') if got else

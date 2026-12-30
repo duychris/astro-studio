@@ -1,5 +1,23 @@
 # Changelog
 
+## Chưa phát hành: trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, gộp 2026-12-31, nhánh `feat/nhap-anh-moi`)
+
+- **Bảng dự án** liệt kê mọi dự án trong thư mục Astro Studio, cuộn là thấy. Bấm một lần là chọn, bên dưới có nút Mở và Xoá. Xoá có hai lựa chọn: xoá file tạm (giữ ảnh đã xuất, muốn chỉnh tiếp phải chạy lại từ ảnh gốc) hoặc xoá toàn bộ (vào Thùng rác). Ảnh gốc không bị đụng.
+- **Nhập ảnh**: kéo ảnh vào hoặc chọn trước, app tự nhận loại rồi mới hỏi thêm vài ô. Sáu mục tiêu có hình minh hoạ.
+- **Tự tách bộ ảnh trong thẻ nhớ.** Thư mục có nhiều lượt chụp thì app tách theo máy, ống kính, tiêu cự, giờ phơi, ISO, giờ chụp và lúc xoay máy, rồi hỏi dùng lượt nào thay vì ghép lẫn. Bộ từ 5 tấm trở lên đều hiện; ảnh lẻ để riêng. Pano được giữ nguyên một bộ. Deep-sky cùng một vật chụp nhiều đêm vẫn ghép chung được.
+- **Tự nhận dark.** Ảnh chụp nắp đậy lẫn trong thư mục được soi từng tấm và đưa vào dark; mỗi lượt chỉ dùng dark cùng giờ phơi và ISO. Đổi loại Light / Dark được ngay ở màn chọn lượt.
+- Chọn vài tấm thì chỉ dùng đúng các tấm đó. Chọn từng tấm trong thẻ nhớ lớn đọc nhanh hơn khoảng bốn lần.
+- **Lưới ảnh ở giữa trang Nhập ảnh** (Deep-sky, Ngân Hà chụp bằng máy ảnh): thấy cả lượt chụp kèm giờ, tốc độ, ISO, khẩu, tiêu cự; tích hoặc bỏ từng tấm, bôi đen cả loạt rồi bấm phím cách, lấy số tấm tuỳ ý kể từ tấm đang chọn. Nút **Một ảnh** hiện ảnh to, cả lượt thành dải bên dưới.
+- **App soi từng tấm và cảnh báo**: file hỏng, ánh sáng lạ, mây che bớt sao, mất nét, rung, khác thông số. App không tự bỏ tấm nào; có nút bỏ hết các tấm bị cảnh báo. 329 tấm soi khoảng một phút rưỡi, chạy nền, không phải chờ.
+- **App báo khi máy bị lệch giữa lượt chụp** (đụng chân máy, chân bị lún) dù máy vẫn chụp đều: nói rõ từ tấm nào, kèm nút chỉ lấy phần dài hơn. Có ở Ngân Hà, Deep-sky, Vệt sao và Timelapse. Trước đây vệt sao ghép qua chỗ đó thì núi bị nhân đôi.
+- **Xoá toàn bộ** không còn để sót mặt nạ đất trong thư mục dự án.
+- **Mục Dark và flat** ngay trên trang Nhập ảnh: thấy app đang dùng dark nào, dark nào không dùng và vì sao; thêm từ thư mục khác, bỏ hoặc dùng lại. Dark lệch giờ phơi, ISO hay khác máy thì báo.
+- **Ngân Hà lượt dài: chọn ghép 30 tấm liền nhau hay cả lượt.** Mặc định 30 tấm ở giữa lượt, kéo thanh để lấy đoạn khác. Lượt từ 45 tấm trở xuống vẫn ghép hết.
+- **Hết ô trời cắt thẳng trong sương** ở ảnh Ngân Hà có thị trấn dưới sương: app từng đếm đèn trong sương thành sao nên lấy cả thung lũng làm trời (gặp ở bộ D4). Áp cho dự án mới.
+- Việc đang chạy có vòng quay, phần trăm và số phút còn lại, thấy được ở mọi trang.
+- **Bấm chạy là thấy ảnh ngay**: trang Chạy hiện một tấm ảnh gốc, xong bước nào thì đổi sang ảnh của bước đó.
+- **Trước / sau so với tấm ảnh gốc đó**, ở cả trang Chạy, Hoàn thiện và Xuất ảnh. Hai ảnh khớp nhau từng ngôi sao, kể cả khi đã cắt viền hay xoay. Pano và timelapse vẫn so với ảnh chưa chỉnh như trước.
+
 ## Chưa phát hành: máy ảnh Fujifilm, sao ở góc tối (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
 Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans đúng ngay, sáu chỗ sau thì sai và đã sửa:

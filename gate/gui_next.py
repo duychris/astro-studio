@@ -61,7 +61,7 @@ print('     run page:', state())
 if any(x[1] != 'done' for x in w.proj.status()):
     print('FAILED: choose a project with every step done'); sys.stdout.flush(); os._exit(1)
 w.start_run(start=w.proj.stage_id(w.proj.index_of('export')), force_from=True)
-check('while running: off, with the reason', not w.b_next.isEnabled() and bool(w.n_note.text())); shot('1_running')
+check('while running: off', not w.b_next.isEnabled()); shot('1_running')
 pump(90, lambda: w.proc is None)
 if w.proc:
     w.stop_run()

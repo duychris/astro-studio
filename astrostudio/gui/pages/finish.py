@@ -32,49 +32,46 @@ from ..widgets import DeflickerPlot, HueBands, SliderRow, SwitchRow, to_qimage
 EV, PCT, FLIP, COOL = (1, 0), (100, 0), (-100, 0), (-50, 0)
 SLIDERS = [
     # Ánh sáng
-    ('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, False, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
-    ('contrast', tr('Tương phản'), -1.0, 1.0, 0, False, tr('Kéo xa vùng sáng và vùng tối, lấy nền trời làm mốc'), PCT, 'Contrast'),
+    ('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, False, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
+    ('contrast', tr('Tương phản'), -1.0, 1.0, 0, False, tr('Lấy nền trời làm mốc'), PCT, 'Contrast'),
     ('highlights', tr('Vùng sáng'), -1.0, 1.0, 0, False, tr('Kéo trái để lấy lại chi tiết ở lõi quá sáng'), PCT, 'Highlights'),
-    ('shadows', tr('Vùng tối'), -1.0, 1.0, 0, False, tr('Kéo phải để thấy phần mờ quanh tinh vân, thiên hà'), PCT, 'Shadows'),
-    ('obj_lift', tr('Làm nổi đối tượng'), 0.0, 1.0, 0, False, tr('Chỉ làm sáng tinh vân, thiên hà. Nền trời giữ nguyên'), PCT, ''),
+    ('shadows', tr('Vùng tối'), -1.0, 1.0, 0, False, tr('Kéo phải để thấy phần mờ'), PCT, 'Shadows'),
+    ('obj_lift', tr('Làm nổi đối tượng'), 0.0, 1.0, 0, False, tr('Nền trời giữ nguyên'), PCT, ''),
     ('whites', tr('Vùng trắng'), -1.0, 1.0, 0, True, tr('Chỗ sáng nhất của ảnh'), PCT, 'Whites'),
-    ('blacks', tr('Vùng đen'), -1.0, 1.0, 0, True, tr('Chỗ tối nhất của ảnh. Kéo trái: đen sâu hơn'), FLIP, 'Blacks'),
-    ('neb_k', tr('Kéo sáng vùng mờ'), 0.05, 0.6, 0, True, tr('Mức kéo sáng ảnh gốc, làm trước mọi thanh khác. Càng cao càng thấy '
-     'nhiều phần mờ, nhiễu cũng rõ hơn'), PCT, 'Stretch'),
+    ('blacks', tr('Vùng đen'), -1.0, 1.0, 0, True, tr('Chỗ tối nhất của ảnh'), FLIP, 'Blacks'),
+    ('neb_k', tr('Kéo sáng vùng mờ'), 0.05, 0.6, 0, True, tr('Càng cao càng thấy phần mờ, nhiễu cũng rõ hơn'), PCT, 'Stretch'),
     # Màu
-    ('temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, False, tr('Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
-    ('tint_gm', tr('Cân lục – hồng'), -1.0, 1.0, 0, False, tr('Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
-    ('vibrance', tr('Độ tươi màu'), -1.0, 1.0, 0, False, tr('Tăng màu nhạt trước, màu đã đậm thì ít đổi'), PCT, 'Vibrance'),
-    ('saturation', tr('Độ bão hoà'), -1.0, 1.0, 0, False, tr('Tăng hoặc giảm đều mọi màu. Trái hết: ảnh đen trắng'), PCT, 'Saturation'),
+    ('temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, False, tr('Trái: lạnh · Phải: ấm'), PCT, 'Temperature'),
+    ('tint_gm', tr('Cân lục – hồng'), -1.0, 1.0, 0, False, tr('Trái: lục · Phải: hồng'), PCT, 'Tint'),
+    ('vibrance', tr('Độ tươi màu'), -1.0, 1.0, 0, False, tr('Tăng màu nhạt trước, màu đậm ít đổi'), PCT, 'Vibrance'),
+    ('saturation', tr('Độ bão hoà'), -1.0, 1.0, 0, False, tr('Trái hết: đen trắng'), PCT, 'Saturation'),
     # Màu từng dải (dải đang chọn)
-    ('hsl_h', tr('Sắc màu'), -1.0, 1.0, 0, False, tr('Ngả dải màu đang chọn sang màu bên cạnh'), PCT, 'Hue'),
-    ('hsl_s', tr('Độ bão hoà'), -1.0, 1.0, 0, False, tr('Chỉ dải màu đang chọn'), PCT, 'Saturation'),
-    ('hsl_l', tr('Độ sáng'), -1.0, 1.0, 0, False, tr('Chỉ dải màu đang chọn'), PCT, 'Luminance'),
+    ('hsl_h', tr('Sắc màu'), -1.0, 1.0, 0, False, tr('Ngả sang màu bên cạnh'), PCT, 'Hue'),
+    ('hsl_s', tr('Độ bão hoà'), -1.0, 1.0, 0, False, '', PCT, 'Saturation'),
+    ('hsl_l', tr('Độ sáng'), -1.0, 1.0, 0, False, '', PCT, 'Luminance'),
     # Chi tiết
-    ('lc', tr('Độ nổi chi tiết'), 0.0, 2.0, 0, True, tr('Làm rõ dải bụi, nhánh xoắn bằng tương phản cục bộ'), PCT, 'Clarity'),
-    ('hdr', tr('Giảm chói lõi'), 0.0, 1.0, 0, True, tr('Nén vùng lõi sáng để thấy chi tiết bên trong'), PCT, 'HDR'),
-    ('soft', tr('Độ mềm chi tiết'), 0.0, 1.0, 0, False, tr('Làm mịn vân lấm tấm ở tinh vân, thiên hà và nền. Sao giữ nguyên'), PCT, 'Surface Blur'),
-    ('soft_edge', tr('Giữ nét mép'), 0.0, 1.0, 0, False, tr('Thấp: mềm cả vân khí · Cao: chỉ mịn chỗ mờ, mép và vân vẫn rõ'), PCT, 'Edge'),
+    ('lc', tr('Độ nổi chi tiết'), 0.0, 2.0, 0, True, tr('Rõ dải bụi, nhánh xoắn'), PCT, 'Clarity'),
+    ('hdr', tr('Giảm chói lõi'), 0.0, 1.0, 0, True, tr('Để thấy chi tiết trong lõi'), PCT, 'HDR'),
+    ('soft', tr('Độ mềm chi tiết'), 0.0, 1.0, 0, False, tr('Làm mịn vật và nền, sao giữ nguyên'), PCT, 'Surface Blur'),
+    ('soft_edge', tr('Giữ nét mép'), 0.0, 1.0, 0, False, tr('Thấp: mềm cả vân khí · Cao: chỉ mịn chỗ mờ'), PCT, 'Edge'),
     # Ha và RGB (components.py)
-    ('ha_gain', tr('Độ sáng Ha'), -1.0, 1.0, 0, False, tr('Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 3'), PCT, ''),
+    ('ha_gain', tr('Độ sáng Ha'), -1.0, 1.0, 0, False, tr('Trái hết: tắt · Phải hết: sáng gấp 3'), PCT, ''),
     ('ha_hue', tr('Sắc đỏ Ha'), -1.0, 1.0, 0, False, tr('Trái: đỏ cam · Phải: đỏ hồng'), PCT, ''),
-    ('rgb_gain', tr('Độ sáng RGB'), -1.0, 1.0, 0, False, tr('Bụi, tinh vân phản xạ, thân thiên hà. Trái hết: tắt hẳn · Phải hết: sáng '
-     'gấp đôi'), PCT, ''),
-    ('rgb_sat', tr('Độ bão hoà RGB'), -1.0, 1.0, 0, False, tr('Màu của bụi, tinh vân phản xạ, thân thiên hà'), PCT, ''),
-    ('ha_cut', tr('Ngưỡng tách Ha'), 0.8, 1.4, 0, True, tr('Kéo phải nếu bụi hoặc lõi thiên hà bị tính nhầm là Ha. Dùng chung cho '
-     'lớp Ha và lớp RGB'), (100, -100), ''),
+    ('rgb_gain', tr('Độ sáng RGB'), -1.0, 1.0, 0, False, tr('Trái hết: tắt · Phải hết: sáng gấp đôi'), PCT, ''),
+    ('rgb_sat', tr('Độ bão hoà RGB'), -1.0, 1.0, 0, False, tr('Bụi, tinh vân phản xạ, thân thiên hà'), PCT, ''),
+    ('ha_cut', tr('Ngưỡng tách Ha'), 0.8, 1.4, 0, True, tr('Kéo phải nếu bụi hoặc lõi thiên hà bị tính nhầm là Ha'), (100, -100), ''),
     # Nền trời
-    ('bg_dark', tr('Độ sáng nền'), -1.0, 1.0, 0, False, tr('Chỉ nền trời. Trái: tối hơn · Phải: sáng hơn'), FLIP, ''),
-    ('cool', tr('Màu nền'), -2.0, 2.0, 0, False, tr('Chỉ nền trời. Trái: xanh lạnh · 0: xám trung tính · Phải: vàng ấm'), COOL, ''),
-    ('bg_smooth', tr('Khử nhiễu nền'), 0.0, 1.0, 0, False, tr('Làm mịn nền trời. Đối tượng giữ nguyên'), PCT, ''),
-    ('bg_keep', tr('Độ bão hoà nền'), 0.0, 1.0, 0, True, tr('0: nền xám hẳn. Giảm khi nền loang màu'), PCT, ''),
-    ('obj_faint', tr('Nhận bụi mờ'), 0.0, 1.0, 0, False, tr('Càng cao thì bụi càng mờ cũng được tính là vật thể: giữ màu, không bị làm tối theo nền'), PCT, ''),
-    ('obj_edge', tr('Độ mềm mép mask'), -1.0, 1.0, 0, True, tr('Mask là vùng app coi là vật thể. Kéo trái: mép gọn · Kéo phải: mép tan rộng'), PCT, 'Mask feather'),
+    ('bg_dark', tr('Độ sáng nền'), -1.0, 1.0, 0, False, '', FLIP, ''),
+    ('cool', tr('Màu nền'), -2.0, 2.0, 0, False, tr('Trái: lạnh · 0: xám · Phải: ấm'), COOL, ''),
+    ('bg_smooth', tr('Khử nhiễu nền'), 0.0, 1.0, 0, False, tr('Vật giữ nguyên'), PCT, ''),
+    ('bg_keep', tr('Độ bão hoà nền'), 0.0, 1.0, 0, True, tr('0: nền xám. Giảm khi nền loang màu'), PCT, ''),
+    ('obj_faint', tr('Nhận bụi mờ'), 0.0, 1.0, 0, False, tr('Càng cao thì bụi mờ càng được giữ, không bị tối theo nền'), PCT, ''),
+    ('obj_edge', tr('Độ mềm mép mask'), -1.0, 1.0, 0, True, tr('Trái: mép gọn · Phải: mép tan rộng'), PCT, 'Mask feather'),
     # Sao
-    ('star_reduce', tr('Thu nhỏ sao'), 0.0, 1.0, 0, False, tr('Làm ngôi sao nhỏ lại'), PCT, 'Star reduction'),
-    ('small_keep', tr('Sao nhỏ'), 0.0, 1.0, 0, False, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên'), PCT, ''),
-    ('star_scale', tr('Độ sáng sao'), 0.5, 1.2, 0, False, tr('Độ sáng của mọi ngôi sao. 100: giữ nguyên'), PCT, ''),
-    ('star_color', tr('Độ bão hoà sao'), 0.0, 2.0, 0, True, tr('0: sao trắng · 100: đúng màu đã cân'), PCT, ''),
+    ('star_reduce', tr('Thu nhỏ sao'), 0.0, 1.0, 0, False, '', PCT, 'Star reduction'),
+    ('small_keep', tr('Sao nhỏ'), 0.0, 1.0, 0, False, tr('0: bỏ hết · 100: giữ nguyên'), PCT, ''),
+    ('star_scale', tr('Độ sáng sao'), 0.5, 1.2, 0, False, tr('100: giữ nguyên'), PCT, ''),
+    ('star_color', tr('Độ bão hoà sao'), 0.0, 2.0, 0, True, tr('0: sao trắng · 100: đúng màu'), PCT, ''),
     ('star_k', tr('Kéo sáng sao mờ'), 0.0, 0.3, 0, True, tr('Càng cao càng thấy nhiều sao mờ'), PCT, ''),
 ]
 # the layer buttons, and the sliders shown under each: picking a layer is picking what to adjust
@@ -95,32 +92,32 @@ GROUPS = {tr('Ánh sáng'): ['exposure', 'contrast', 'highlights', 'shadows', 'o
           tr('Sao'): ['star_reduce', 'small_keep', 'star_scale', 'star_color', 'star_k']}
 # night landscape ('pano_finish'): keys and defaults of nightscape.py; the same columns without 'advanced'
 PANO_SLIDERS = [
-    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
-                  ('mw', tr('Làm nổi Dải Ngân Hà'), 0.0, 1.5, 0, tr('Tăng tương phản giữa dải sáng và các đám bụi tối'), PCT, ''),
-                  ('haze', tr('Giảm ô nhiễm ánh sáng'), 0.0, 1.0, 0, tr('Bớt ánh đèn đô thị và quầng sáng sát chân trời'), PCT, ''),
-                  ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên'), (-100, 100), ''),
-                  ('cool', tr('Màu bầu trời'), -2.0, 2.0, 0, tr('Trái: xanh lạnh · 0: xám trung tính · Phải: vàng ấm'), COOL, '')]),
-    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure')]),
-    (tr('Cả ảnh'), [('contrast', tr('Tương phản'), -1.0, 1.0, 0, tr('Kéo xa vùng sáng và vùng tối'), PCT, 'Contrast'),
-                ('highlights', tr('Vùng sáng'), -1.0, 1.0, 0, tr('Kéo trái để lấy lại chi tiết ở chỗ quá sáng'), PCT, 'Highlights'),
-                ('shadows', tr('Vùng tối'), -1.0, 1.0, 0, tr('Kéo phải để thấy chi tiết ở chỗ tối'), PCT, 'Shadows'),
+    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
+                  ('mw', tr('Làm nổi Dải Ngân Hà'), 0.0, 1.5, 0, tr('Tách rõ dải sáng và các đám bụi tối'), PCT, ''),
+                  ('haze', tr('Giảm ô nhiễm ánh sáng'), 0.0, 1.0, 0, tr('Bớt quầng sáng đô thị, nhất là sát chân trời'), PCT, ''),
+                  ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('0: bỏ hết · 100: giữ nguyên'), (-100, 100), ''),
+                  ('cool', tr('Màu bầu trời'), -2.0, 2.0, 0, tr('Trái: lạnh · 0: xám · Phải: ấm'), COOL, '')]),
+    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure')]),
+    (tr('Cả ảnh'), [('contrast', tr('Tương phản'), -1.0, 1.0, 0, '', PCT, 'Contrast'),
+                ('highlights', tr('Vùng sáng'), -1.0, 1.0, 0, tr('Kéo trái để lấy lại chỗ quá sáng'), PCT, 'Highlights'),
+                ('shadows', tr('Vùng tối'), -1.0, 1.0, 0, tr('Kéo phải để thấy chi tiết chỗ tối'), PCT, 'Shadows'),
                 ('whites', tr('Vùng trắng'), -1.0, 1.0, 0, tr('Chỗ sáng nhất của ảnh'), PCT, 'Whites'),
-                ('blacks', tr('Vùng đen'), -1.0, 1.0, 0, tr('Chỗ tối nhất của ảnh. Kéo trái: đen sâu hơn'), FLIP, 'Blacks'),
-                ('temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, tr('Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
-                ('tint_gm', tr('Cân lục – hồng'), -1.0, 1.0, 0, tr('Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
-                ('saturation', tr('Độ bão hoà'), -1.0, 1.0, 0, tr('Tăng hoặc giảm đều mọi màu'), PCT, 'Saturation')])]
+                ('blacks', tr('Vùng đen'), -1.0, 1.0, 0, tr('Chỗ tối nhất của ảnh'), FLIP, 'Blacks'),
+                ('temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, tr('Trái: lạnh · Phải: ấm'), PCT, 'Temperature'),
+                ('tint_gm', tr('Cân lục – hồng'), -1.0, 1.0, 0, tr('Trái: lục · Phải: hồng'), PCT, 'Tint'),
+                ('saturation', tr('Độ bão hoà'), -1.0, 1.0, 0, '', PCT, 'Saturation')])]
 # one picture of the Milky Way with land in it ('mw_finish'): keys and defaults of milkyway.py
 MW_SLIDERS = [
-    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
-                  ('mw', tr('Làm nổi Dải Ngân Hà'), 0.0, 2.0, 0, tr('100: như kiểu ảnh · Phải: dải sáng và rõ hơn'), PCT, ''),
-                  ('tint', tr('Độ đậm màu trời'), 0.0, 1.0, 0, tr('0: trời xám, không nhuộm · 100: đủ màu của kiểu ảnh'), PCT, ''),
-                  ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: như kiểu ảnh'), PCT, ''),
-                  ('stars', tr('Độ sáng sao'), 0.0, 2.0, 0, tr('Độ sáng của mọi ngôi sao. 100: như kiểu ảnh'), PCT, '')]),
+    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
+                  ('mw', tr('Làm nổi Dải Ngân Hà'), 0.0, 2.0, 0, tr('100: như kiểu ảnh'), PCT, ''),
+                  ('tint', tr('Độ đậm màu trời'), 0.0, 1.0, 0, tr('0: trời xám · 100: đủ màu của kiểu ảnh'), PCT, ''),
+                  ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('0: bỏ hết · 100: như kiểu ảnh'), PCT, ''),
+                  ('stars', tr('Độ sáng sao'), 0.0, 2.0, 0, tr('100: như kiểu ảnh'), PCT, '')]),
     *PANO_SLIDERS[1:]]
-MW_STYLES = [('natural', tr('Màu thật'), tr('Màu máy ghi được, kéo sáng mềm: lõi kem, bụi nâu, tinh vân đỏ hồng nếu máy đã độ (astro mod).')),
+MW_STYLES = [('natural', tr('Màu thật'), tr('Màu máy ghi được, kéo sáng mềm.')),
              ('slate', tr('Xám đá'), tr('Trời tối xám xanh, dải màu kem, đất tối.')),
              ('blue', tr('Xanh lam'), tr('Trời xanh sáng, dải hồng tím, đất xám.')),
-             ('warm', tr('Ấm'), tr('Đỉnh trời tối, chân trời ngả vàng và cam hồng, đất nâu.'))]
+             ('warm', tr('Ấm'), tr('Đỉnh trời tối, chân trời vàng cam, đất nâu.'))]
 # the same picture edited region by region ('mw_layers'): keys and defaults of mwlayers.py. 0 (stars: 100) = the clean file
 # Siril's Color Saturation, one for each region: which colours, how much, and how far above the background
 HUE_BANDS = [('', tr('Tất cả màu'), ''), ('red', tr('Hồng – cam'), '#E5534B'), ('orange', tr('Cam – vàng'), '#E0A23C'),
@@ -130,34 +127,34 @@ HUE_BANDS = [('', tr('Tất cả màu'), ''), ('red', tr('Hồng – cam'), '#E5
 
 def hue_rows(key, hint):
     return [(f'{key}_{k}' if k else key, tr('Độ bão hoà') + (f': {name}' if k else ''), -1.0, 1.0, 0,
-             tr('Chỉ các màu {p0}. Trái hết: xám').format(p0=name.lower()) if k else hint, PCT, 'Saturation') for k, name, _ in HUE_BANDS]
+             tr('Chỉ các màu {p0}').format(p0=name.lower()) if k else hint, PCT, 'Saturation') for k, name, _ in HUE_BANDS]
 
 
-GUARD = tr('Kéo phải: chỉ tăng màu ở chỗ sáng hơn nền, để nhiễu không bị nhuộm màu')
+GUARD = tr('Kéo phải để nhiễu ở nền không bị nhuộm màu')
 REGION_SLIDERS = [
-    (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 4.0, 2, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+    (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 4.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
                 *PANO_SLIDERS[2][1]]),
-    (tr('Ngân Hà'), [('mw', tr('Làm nổi Dải Ngân Hà'), -1.0, 1.0, 0, tr('Phải: dải sáng nổi khỏi nền trời · Trái hết: chìm vào nền'), PCT, ''),
-                 ('mw_detail', tr('Độ nổi chi tiết'), -1.0, 1.0, 0, tr('Phải: rõ dải bụi tối và đám sao · Trái: mềm hơn'), PCT, 'Clarity'),
-                 *hue_rows('mw_sat', tr('Mọi màu của dải. Trái hết: xám')),
+    (tr('Ngân Hà'), [('mw', tr('Làm nổi Dải Ngân Hà'), -1.0, 1.0, 0, tr('Trái hết: chìm vào nền · Phải: nổi hơn'), PCT, ''),
+                 ('mw_detail', tr('Độ nổi chi tiết'), -1.0, 1.0, 0, tr('Trái: mềm · Phải: rõ dải bụi, đám sao'), PCT, 'Clarity'),
+                 *hue_rows('mw_sat', tr('Trái hết: xám')),
                  ('mw_guard', tr('Bảo vệ nền'), 0.0, 1.0, 0, GUARD, PCT, '')]),
-    ('Ha', [('ha_gain', tr('Độ sáng Ha'), -1.0, 1.0, 0, tr('Ánh sáng đỏ của khí hydro. Trái hết: tắt hẳn · Phải hết: sáng gấp 6'), PCT, ''),
+    ('Ha', [('ha_gain', tr('Độ sáng Ha'), -1.0, 1.0, 0, tr('Trái hết: tắt · Phải hết: sáng gấp 6'), PCT, ''),
             ('ha_hue', tr('Sắc đỏ Ha'), -1.0, 1.0, 0, tr('Trái: đỏ cam · Phải: đỏ hồng'), PCT, '')]),
-    (tr('Nền trời'), [('bge', tr('Gỡ nền'), 0.0, 1.0, 0, tr('Trừ ánh đèn đô thị và mảng màu loang khỏi nền trời. Dải Ngân Hà, sao và vùng đất đã tô giữ nguyên'), PCT, ''),
-                  ('bge_amount', tr('Mức gỡ nền'), 0.0, 1.0, 0, tr('100: nền đều hẳn · Kéo trái: giữ lại một phần'), PCT, ''),
-                  ('sky_ev', tr('Độ sáng nền trời'), -2.0, 2.0, 2, tr('Chỉ phần trời ngoài dải. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
-                  ('cool', tr('Màu nền trời'), -2.0, 2.0, 0, tr('Trái: xanh lạnh · 0: như ảnh gốc · Phải: vàng ấm'), COOL, ''),
-                  *hue_rows('bg_sat', tr('Mọi màu của nền. Kéo trái khi nền loang màu')),
-                  ('haze', tr('Giảm ô nhiễm ánh sáng'), 0.0, 1.0, 0, tr('Bớt quầng sáng đô thị trên trời, nhất là sát chân trời'), PCT, ''),
-                  ('bg_smooth', tr('Khử nhiễu nền trời'), 0.0, 1.0, 0, tr('Làm mịn nền trời. Dải Ngân Hà và sao giữ nguyên'), PCT, '')]),
-    (tr('Sao'), [('stars', tr('Độ sáng sao'), 0.0, 2.0, 0, tr('Độ sáng của mọi ngôi sao. 100: giữ nguyên'), PCT, ''),
-             ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('Độ sáng của các sao nhỏ. 0: bỏ hết · 100: giữ nguyên'), PCT, ''),
+    (tr('Nền trời'), [('bge', tr('Gỡ nền'), 0.0, 1.0, 0, tr('Trừ ánh đèn đô thị và mảng loang. Dải, sao và đất giữ nguyên'), PCT, ''),
+                  ('bge_amount', tr('Mức gỡ nền'), 0.0, 1.0, 0, tr('100: nền đều hẳn'), PCT, ''),
+                  ('sky_ev', tr('Độ sáng nền trời'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
+                  ('cool', tr('Màu nền trời'), -2.0, 2.0, 0, tr('Trái: lạnh · 0: như ảnh gốc · Phải: ấm'), COOL, ''),
+                  *hue_rows('bg_sat', tr('Kéo trái khi nền loang màu')),
+                  ('haze', tr('Giảm ô nhiễm ánh sáng'), 0.0, 1.0, 0, tr('Bớt quầng sáng đô thị, nhất là sát chân trời'), PCT, ''),
+                  ('bg_smooth', tr('Khử nhiễu nền trời'), 0.0, 1.0, 0, tr('Dải Ngân Hà và sao giữ nguyên'), PCT, '')]),
+    (tr('Sao'), [('stars', tr('Độ sáng sao'), 0.0, 2.0, 0, tr('100: giữ nguyên'), PCT, ''),
+             ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('0: bỏ hết · 100: giữ nguyên'), PCT, ''),
              ('star_sat', tr('Độ bão hoà sao'), -1.0, 1.0, 0, tr('Trái hết: sao trắng'), PCT, 'Saturation')]),
-    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
-                 ('ground_shadows', tr('Vùng tối'), -1.0, 1.0, 0, tr('Kéo phải để thấy chi tiết ở núi và cây'), PCT, 'Shadows'),
+    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
+                 ('ground_shadows', tr('Vùng tối'), -1.0, 1.0, 0, tr('Kéo phải để thấy chi tiết ở núi, cây'), PCT, 'Shadows'),
                  ('ground_highlights', tr('Vùng sáng'), -1.0, 1.0, 0, tr('Kéo trái để dịu đèn và mây sáng'), PCT, 'Highlights'),
-                 ('ground_temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, tr('Chỉ mặt đất. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
-                 *hue_rows('ground_sat', tr('Mọi màu của mặt đất. Trái hết: xám')),
+                 ('ground_temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, tr('Trái: lạnh · Phải: ấm'), PCT, 'Temperature'),
+                 *hue_rows('ground_sat', tr('Trái hết: xám')),
                  ('ground_guard', tr('Bảo vệ nền'), 0.0, 1.0, 0, GUARD, PCT, '')])]
 SWITCHES = ('bge',)                               # drawn as a tick box: 0 or 1
 # buttons over the sliders, in the order of REGION_SLIDERS: (name, what the preview draws for it alone)
@@ -166,70 +163,70 @@ MW_NAME = tr('Dải Ngân Hà có tiền cảnh')
 # finish stages with separate sky and land: (slider table, default values, files the preview opens)
 # star trails ('trails_finish'): keys and defaults of trails.py
 TRAIL_SLIDERS = [
-    (tr('Vệt sao'), [('trail_ev', tr('Độ sáng vệt'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
-                     ('faint', tr('Vệt mờ'), 0.0, 1.0, 0, tr('Kéo trái: chỉ còn vệt của các sao sáng, trời thoáng hơn'), PCT, ''),
-                     ('trail_sat', tr('Độ bão hoà vệt'), -1.0, 1.0, 0, tr('Màu thật của từng ngôi sao: lam, trắng, vàng, cam'), PCT, 'Saturation'),
-                     ('star_tint', tr('Màu sao'), 0.0, 1.0, 0, tr('Trả màu thật của từng ngôi sao cho những vệt đã cháy trắng'), PCT, ''),
-                     ('comet', tr('Đuôi sao chổi'), -1.0, 1.0, 0, tr('Phải: vệt mờ ở đầu, sáng dần về cuối · Trái: ngược lại'), PCT, ''),
-                     ('big', tr('Đầu to'), 0.0, 1.0, 0, tr('Cuối vệt nở tròn như giọt nước, sao càng sáng càng to'), PCT, ''),
-                     ('ends', tr('Thon hai đầu'), 0.0, 1.0, 0, tr('Vệt mờ dần ở cả hai đầu'), PCT, ''),
-                     ('taper', tr('Thon vệt'), 0.0, 1.0, 0, tr('Chỗ vệt mờ đi thì cũng nhỏ dần. Dùng cùng Đuôi sao chổi hoặc Thon hai đầu'), PCT, ''),
-                     ('dash', tr('Nét đứt'), 0.0, 1.0, 0, tr('Chia mỗi vệt thành nhiều nét ngắn'), PCT, ''),
-                     ('head', tr('Sao ở cuối vệt'), 0.0, 1.0, 0, tr('Ngôi sao sáng rõ ở cuối, vệt phía sau dịu đi'), PCT, '')]),
-    (tr('Cân trắng'), [('sky_temp', tr('Nhiệt độ màu trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
-                       ('sky_tint', tr('Lục – hồng trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint'),
-                       ('ground_temp', tr('Nhiệt độ màu đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
-                       ('ground_tint', tr('Lục – hồng đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint')]),
-    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Chỉ nền trời phía sau, vệt sao giữ nguyên'), EV, 'Exposure'),
-                      ('sky_sat', tr('Độ bão hoà nền trời'), -1.0, 1.0, 0, tr('Trái hết: nền trời xám'), PCT, 'Saturation')]),
-    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
-                     ('ground_sat', tr('Độ bão hoà mặt đất'), -1.0, 1.0, 0, tr('Trái hết: mặt đất đen trắng'), PCT, 'Saturation'),
-                     ('paint', tr('Giữ ánh đèn rọi'), 0.0, 1.0, 0, tr('Đèn, đèn xe hay người được rọi sáng chỉ có trong vài tấm. Kéo phải để giữ lại'), PCT, '')]),
-    (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+    (tr('Vệt sao'), [('trail_ev', tr('Độ sáng vệt'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
+                     ('faint', tr('Vệt mờ'), 0.0, 1.0, 0, tr('Kéo trái: chỉ còn vệt của sao sáng'), PCT, ''),
+                     ('trail_sat', tr('Độ bão hoà vệt'), -1.0, 1.0, 0, tr('Màu thật của từng ngôi sao'), PCT, 'Saturation'),
+                     ('star_tint', tr('Màu sao'), 0.0, 1.0, 0, tr('Trả màu cho vệt đã cháy trắng'), PCT, ''),
+                     ('comet', tr('Đuôi sao chổi'), -1.0, 1.0, 0, tr('Trái: sáng ở đầu vệt · Phải: sáng ở cuối vệt'), PCT, ''),
+                     ('big', tr('Đầu to'), 0.0, 1.0, 0, tr('Cuối vệt nở tròn, sao càng sáng càng to'), PCT, ''),
+                     ('ends', tr('Thon hai đầu'), 0.0, 1.0, 0, tr('Mờ dần ở cả hai đầu'), PCT, ''),
+                     ('taper', tr('Thon vệt'), 0.0, 1.0, 0, tr('Vệt mờ tới đâu nhỏ tới đó. Dùng cùng Đuôi sao chổi hoặc Thon hai đầu'), PCT, ''),
+                     ('dash', tr('Nét đứt'), 0.0, 1.0, 0, tr('Chia vệt thành nhiều nét ngắn'), PCT, ''),
+                     ('head', tr('Sao ở cuối vệt'), 0.0, 1.0, 0, tr('Sao sáng rõ ở cuối, vệt phía sau dịu đi'), PCT, '')]),
+    (tr('Cân trắng'), [('sky_temp', tr('Nhiệt độ màu trời'), -1.0, 1.0, 0, tr('Trái: lạnh · Phải: ấm'), PCT, 'Temperature'),
+                       ('sky_tint', tr('Lục – hồng trời'), -1.0, 1.0, 0, tr('Trái: lục · Phải: hồng'), PCT, 'Tint'),
+                       ('ground_temp', tr('Nhiệt độ màu đất'), -1.0, 1.0, 0, tr('Trái: lạnh · 0: màu máy ghi · Phải: ấm'), PCT, 'Temperature'),
+                       ('ground_tint', tr('Lục – hồng đất'), -1.0, 1.0, 0, tr('Trái: lục · 0: màu máy ghi · Phải: hồng'), PCT, 'Tint')]),
+    (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Vệt sao giữ nguyên'), EV, 'Exposure'),
+                      ('sky_sat', tr('Độ bão hoà nền trời'), -1.0, 1.0, 0, tr('Trái hết: nền xám'), PCT, 'Saturation')]),
+    (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
+                     ('ground_sat', tr('Độ bão hoà mặt đất'), -1.0, 1.0, 0, tr('Trái hết: đen trắng'), PCT, 'Saturation'),
+                     ('paint', tr('Giữ ánh đèn rọi'), 0.0, 1.0, 0, tr('Đèn, xe hay người chỉ có trong vài tấm. Kéo phải để giữ lại'), PCT, '')]),
+    (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
                     *PANO_SLIDERS[2][1]])]
 TRAIL_GROUPS = [tr('Vệt sao'), tr('Màu'), tr('Trời'), tr('Đất'), tr('Ảnh')]
-TRAIL_STYLES = [('full', tr('Liền mạch'), tr('Vệt sáng đều từ đầu tới cuối.')),
-                ('comet', tr('Sao chổi'), tr('Đuôi mờ, sáng dần về phía cuối vệt.')),
-                ('ends', tr('Thon hai đầu'), tr('Sáng ở giữa, tan dần ở hai đầu.')),
-                ('star', tr('Sao kéo đuôi'), tr('Ngôi sao rõ ở cuối, kéo theo một vệt dịu.')),
-                ('dash', tr('Nét đứt'), tr('Mỗi vệt là một chuỗi nét ngắn.')),
-                ('few', tr('Tối giản'), tr('Chỉ giữ vệt của các sao sáng.'))]
+TRAIL_STYLES = [('full', tr('Liền mạch'), tr('Sáng đều từ đầu tới cuối.')),
+                ('comet', tr('Sao chổi'), tr('Mờ ở đầu, sáng dần về cuối vệt.')),
+                ('ends', tr('Thon hai đầu'), tr('Sáng ở giữa, tan dần hai đầu.')),
+                ('star', tr('Sao kéo đuôi'), tr('Sao rõ ở cuối, kéo theo vệt dịu.')),
+                ('dash', tr('Nét đứt'), tr('Vệt là chuỗi nét ngắn.')),
+                ('few', tr('Tối giản'), tr('Chỉ giữ vệt của sao sáng.'))]
 LAND = {'pano_finish': (PANO_SLIDERS, nightscape.DEFAULTS, ('linear', 'sky_mask')),
         'mw_finish': (MW_SLIDERS, {'style': milkyway.DEFAULT_STYLE, **milkyway.DEFAULTS},
                       ('linear', 'starless', 'sky_mask', 'sky_info')),
         'mw_layers': (REGION_SLIDERS, mwlayers.DEFAULTS, ('linear', 'starless', 'sky_mask', 'sky_info')),
         'trails_finish': (TRAIL_SLIDERS, trails.DEFAULTS, ('linear', 'trail', 'light', 'when', 'sky_mask'))}
 # timelapse ('timelapse_finish'): keys and defaults of timelapse.py
-TL_TRAIL_MODES = [('none', tr('Timelapse thường'), tr('Mỗi khung giữ nguyên sao thành điểm tròn, trôi mượt theo thời gian.')),
-                  ('grow', tr('Vệt sao mọc dần'), tr('Các ngôi sao vẽ thành vệt dài dần từ khung đầu tới khung cuối. Mặt đất giữ nguyên.')),
-                  ('comet', tr('Đuôi sao chổi'), tr('Mỗi ngôi sao kéo theo một vệt ngắn mờ dần phía sau. Mặt đất giữ nguyên.'))]
+TL_TRAIL_MODES = [('none', tr('Timelapse thường'), tr('Sao là điểm tròn, trôi theo thời gian.')),
+                  ('grow', tr('Vệt sao mọc dần'), tr('Vệt sao dài dần từ đầu tới cuối video.')),
+                  ('comet', tr('Đuôi sao chổi'), tr('Mỗi sao kéo một đuôi ngắn mờ dần.'))]
 VID_ASPECT = [('fill', tr('16:9 (lấp đầy)')), ('tall', tr('9:16 (dọc)')), ('orig', tr('Giữ tỉ lệ ảnh gốc'))]
 TIMELAPSE_SLIDERS = [
-    (tr('Chuyển động'), [('track_zoom', tr('Phóng gần khi bám'), 0.0, 1.5, 0, tr('Càng gần thì khung hình càng có chỗ để đi theo lõi'), PCT, ''),
-                         ('trail_len', tr('Độ dài đuôi sao'), 3.0, 120.0, 0, tr('Số khung hình của đuôi sao chổi'), (1, 0), ''),
-                         ('trail_ev', tr('Độ sáng vệt sao'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
-                         ('trail_fade', tr('Mờ dần vệt cũ'), 0.0, 1.0, 0, tr('Chỉ cho kiểu mọc dần: kéo phải để vệt cũ phai bớt'), PCT, ''),
-                         ('kb_zoom', tr('Phóng to / thu nhỏ'), -0.5, 0.8, 0, tr('Phải: phóng dần vào · Trái: thu dần ra'), PCT, ''),
-                         ('kb_pan_x', tr('Lia ngang'), -1.0, 1.0, 0, tr('Phải: lia sang phải · Trái: lia sang trái'), PCT, ''),
-                         ('kb_pan_y', tr('Lia dọc'), -1.0, 1.0, 0, tr('Phải: lia xuống · Trái: lia lên'), PCT, ''),
-                         ('kb_ease', tr('Độ mượt tăng tốc'), 0.0, 1.0, 0, tr('0: đều tay · 100: bắt đầu và kết thúc chậm dần'), PCT, '')]),
-    (tr('Nhấp nháy'), [('deflicker', tr('Khử nhấp nháy'), 0.0, 1.0, 0, tr('Làm phẳng dao động sáng giữa các khung liên tiếp'), PCT, ''),
-                       ('deflicker_smooth', tr('Độ mượt đường sáng'), 0.0, 1.0, 0, tr('Càng cao càng mượt, càng ít bám dao động nhanh'), PCT, ''),
-                       ('holy_grail', tr('Khử bước nhảy sáng'), 0.0, 1.0, 0, tr('Tự cân các bước đổi phơi sáng / ISO (Holy Grail)'), PCT, ''),
-                       ('deflicker_wb', tr('Ổn định cân trắng'), 0.0, 1.0, 0, tr('Giảm nhấp nháy màu bầu trời giữa các khung'), PCT, '')]),
-    (tr('Ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, tr('Sáng hoặc tối cả ảnh. Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
+    (tr('Chuyển động'), [('track_zoom', tr('Phóng gần khi bám'), 0.0, 1.5, 0, tr('Càng gần càng có chỗ để đi theo lõi'), PCT, ''),
+                         ('trail_len', tr('Độ dài đuôi sao'), 3.0, 120.0, 0, tr('Tính bằng số khung hình'), (1, 0), ''),
+                         ('trail_ev', tr('Độ sáng vệt sao'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
+                         ('trail_fade', tr('Mờ dần vệt cũ'), 0.0, 1.0, 0, tr('Cho kiểu mọc dần. Kéo phải thì vệt cũ mờ bớt'), PCT, ''),
+                         ('kb_zoom', tr('Phóng to / thu nhỏ'), -0.5, 0.8, 0, tr('Trái: thu dần ra · Phải: phóng dần vào'), PCT, ''),
+                         ('kb_pan_x', tr('Lia ngang'), -1.0, 1.0, 0, tr('Trái: lia sang trái · Phải: lia sang phải'), PCT, ''),
+                         ('kb_pan_y', tr('Lia dọc'), -1.0, 1.0, 0, tr('Trái: lia lên · Phải: lia xuống'), PCT, ''),
+                         ('kb_ease', tr('Độ mượt tăng tốc'), 0.0, 1.0, 0, tr('0: đều tay · 100: chậm ở đầu và cuối'), PCT, '')]),
+    (tr('Nhấp nháy'), [('deflicker', tr('Khử nhấp nháy'), 0.0, 1.0, 0, tr('San đều độ sáng giữa các khung'), PCT, ''),
+                       ('deflicker_smooth', tr('Độ mượt đường sáng'), 0.0, 1.0, 0, tr('Càng cao càng mượt'), PCT, ''),
+                       ('holy_grail', tr('Khử bước nhảy sáng'), 0.0, 1.0, 0, tr('Cân chỗ đổi phơi sáng, ISO (Holy Grail)'), PCT, ''),
+                       ('deflicker_wb', tr('Ổn định cân trắng'), 0.0, 1.0, 0, tr('Bớt nháy màu trời giữa các khung'), PCT, '')]),
+    (tr('Ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
                  *PANO_SLIDERS[2][1]]),
-    (tr('Trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi'), EV, 'Exposure'),
-                  ('sky_sat', tr('Độ bão hoà bầu trời'), -1.0, 1.0, 0, tr('Trái hết: trời đen trắng'), PCT, 'Saturation'),
-                  ('sky_temp', tr('Nhiệt độ màu trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
-                  ('sky_tint', tr('Lục – hồng trời'), -1.0, 1.0, 0, tr('Nền trời và vệt sao. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint')]),
-    (tr('Đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('Đơn vị EV: +1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
-                 ('ground_sat', tr('Độ bão hoà mặt đất'), -1.0, 1.0, 0, tr('Trái hết: mặt đất đen trắng'), PCT, 'Saturation'),
-                 ('ground_temp', tr('Nhiệt độ màu đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: xanh lạnh · Phải: vàng ấm'), PCT, 'Temperature'),
-                 ('ground_tint', tr('Lục – hồng đất'), -1.0, 1.0, 0, tr('Mức 0 là màu máy ảnh đã ghi. Trái: ngả lục · Phải: ngả hồng'), PCT, 'Tint')]),
-    (tr('Ngân Hà'), [('mw', tr('Làm nổi Dải Ngân Hà'), -1.0, 1.0, 0, tr('Phải: dải sáng nổi khỏi nền trời · Trái hết: chìm vào nền'), PCT, ''),
-                     ('mw_detail', tr('Độ nổi chi tiết'), -1.0, 1.0, 0, tr('Phải: rõ dải bụi tối và đám sao · Trái: mềm hơn'), PCT, 'Clarity'),
-                     ('mw_sat', tr('Độ bão hoà của dải'), -1.0, 1.0, 0, tr('Phải: đậm màu riêng của dải · Trái hết: xám'), PCT, 'Saturation')])]
+    (tr('Trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
+                  ('sky_sat', tr('Độ bão hoà bầu trời'), -1.0, 1.0, 0, tr('Trái hết: đen trắng'), PCT, 'Saturation'),
+                  ('sky_temp', tr('Nhiệt độ màu trời'), -1.0, 1.0, 0, tr('Trái: lạnh · Phải: ấm'), PCT, 'Temperature'),
+                  ('sky_tint', tr('Lục – hồng trời'), -1.0, 1.0, 0, tr('Trái: lục · Phải: hồng'), PCT, 'Tint')]),
+    (tr('Đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
+                 ('ground_sat', tr('Độ bão hoà mặt đất'), -1.0, 1.0, 0, tr('Trái hết: đen trắng'), PCT, 'Saturation'),
+                 ('ground_temp', tr('Nhiệt độ màu đất'), -1.0, 1.0, 0, tr('Trái: lạnh · 0: màu máy ghi · Phải: ấm'), PCT, 'Temperature'),
+                 ('ground_tint', tr('Lục – hồng đất'), -1.0, 1.0, 0, tr('Trái: lục · 0: màu máy ghi · Phải: hồng'), PCT, 'Tint')]),
+    (tr('Ngân Hà'), [('mw', tr('Làm nổi Dải Ngân Hà'), -1.0, 1.0, 0, tr('Trái hết: chìm vào nền · Phải: nổi hơn'), PCT, ''),
+                     ('mw_detail', tr('Độ nổi chi tiết'), -1.0, 1.0, 0, tr('Trái: mềm · Phải: rõ dải bụi, đám sao'), PCT, 'Clarity'),
+                     ('mw_sat', tr('Độ bão hoà của dải'), -1.0, 1.0, 0, tr('Trái hết: xám'), PCT, 'Saturation')])]
 TIMELAPSE_GROUPS = [tr('Động'), tr('Nhấp'), tr('Ảnh'), tr('Trời'), tr('Đất'), 'MW' if i18n.LANG == 'en' else tr('Ngân Hà')]
 LAND['timelapse_finish'] = (TIMELAPSE_SLIDERS, timelapse.DEFAULTS, ('timelapse_meta', 'sky_mask'))
 # groups with a button 'Tự động' beside their name: name on the page -> name in autotune.GROUPS
@@ -299,11 +296,11 @@ CROP_RATIOS = [(tr('Tự do'), None), (tr('Tỉ lệ gốc'), 'same'), ('1:1', 1
 class FinishPageMixin(AreaMixin, RetouchMixin):
     VIEWS = tuple(x[1] for x in LAYERS)
     VIEW_HINT = (tr('Chỉnh cả ảnh'),
-                 tr('Ánh sáng đỏ của khí hydro trong tinh vân.'),
-                 tr('Phần còn lại của đối tượng: bụi, tinh vân phản xạ, thân thiên hà.'),
-                 tr('Chỉ chỉnh nền trời.'),
-                 tr('Chỉ chỉnh các ngôi sao.'),
-                 tr('Chỉnh riêng từng tinh vân, thiên hà. Phần còn lại của ảnh giữ nguyên.'))
+                 tr('Ánh đỏ của khí hydro trong tinh vân.'),
+                 tr('Bụi, tinh vân phản xạ, thân thiên hà.'),
+                 '',
+                 '',
+                 tr('Chỉnh riêng từng tinh vân, thiên hà.'))
     BAND_HINT = {'red': tr('Khí hydro (Ha)'), 'orange': tr('Bụi, lõi thiên hà'), 'yellow': tr('Sao già, lõi thiên hà'),
                  'green': tr('Thường là nhiễu màu, nên giảm'), 'teal': tr('Khí oxy (OIII), tinh vân hành tinh'),
                  'blue': tr('Tinh vân phản xạ, nhánh xoắn'), 'purple': tr('Nền trời xanh lạnh'),
@@ -335,7 +332,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             q.look_hint = label('', 'caption', wrap=True)
             v.addWidget(q.look_hint)
             b_tl = QPushButton(tr('Tạo Timelapse từ bộ ảnh này…'))
-            b_tl.setToolTip(tr('Tạo dự án timelapse mới dùng lại đúng bộ ảnh gốc của dự án vệt sao này.'))
+            b_tl.setToolTip(tr('Dùng lại bộ ảnh của dự án này'))
             b_tl.clicked.connect(self.create_timelapse_from_trails)
             v.addWidget(b_tl, 0, Qt.AlignmentFlag.AlignLeft)
         if stage == 'timelapse_finish':
@@ -367,20 +364,20 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         if regions:
             fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
             for b, (gname, _) in zip(q.view.buttons(), REGION_SLIDERS):
-                b.setToolTip(tr('Các thanh của vùng: {gname}').format(gname=gname))
+                b.setToolTip(tr('Thanh của vùng {gname}').format(gname=gname))
                 b.setAccessibleName(tr('Vùng {gname}').format(gname=gname))
                 b.setStyleSheet('padding: 0 5px;')
                 b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
                 box.layout().setStretchFactor(b, fm.horizontalAdvance(b.text() + ' •') + 14)      # room for the name and its dot
         else:
-            q.view.buttons()[1].setToolTip(tr('Vẽ ranh giới app dùng để tách trời và đất'))
+            q.view.buttons()[1].setToolTip(tr('Ranh giới trời và đất'))
             if tl_tabs:
                 fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
                 for b in q.view.buttons():                               # three names in a narrow column: room by length
                     b.setStyleSheet('padding: 0 2px;')
                     b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
                     box.layout().setStretchFactor(b, fm.horizontalAdvance(b.text()) + 14)
-                q.view.buttons()[2].setToolTip(tr('Chỗ sáng là vùng các thanh Ngân Hà chỉnh tới. Vùng này trôi theo trời ở từng khung.'))
+                q.view.buttons()[2].setToolTip(tr('Chỗ sáng là vùng các thanh Ngân Hà chỉnh tới'))
         q.view.idClicked.connect(self._set_view)
         v.addWidget(box)
         if trails_tabs or tl_tabs:
@@ -392,7 +389,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             gbox, q.group = seg(tab_names)
             fm = QFontMetrics(theme.font(13, QFont.Weight.DemiBold))
             for b, (gname, _) in zip(q.group.buttons(), tab_sliders):
-                b.setToolTip(tr('Các thanh của nhóm: {gname}').format(gname=gname))
+                b.setToolTip(tr('Thanh của nhóm {gname}').format(gname=gname))
                 b.setAccessibleName(tr('Nhóm {gname}').format(gname=gname))
                 b.setStyleSheet(f'padding: 0 {1 if tl_tabs else 5}px;')
                 b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
@@ -401,10 +398,10 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             v.addWidget(gbox)
         if regions:
             q.solo = QCheckBox(tr('Làm tối các vùng khác'))
-            q.solo.setToolTip(tr('Chỉ để nhìn vùng đang chỉnh. Ảnh xuất ra không bị ảnh hưởng.'))
+            q.solo.setToolTip(tr('Để nhìn rõ vùng đang chỉnh, ảnh xuất không đổi'))
             q.solo.toggled.connect(lambda _: self._set_view(q.view.checkedId()))
             v.addWidget(q.solo)
-            q.note = label(tr('Ảnh này hầu như không có Ha. Máy ảnh chưa độ thường không ghi được.'), 'caption', wrap=True)
+            q.note = label(tr('Ảnh gần như không có Ha. Máy chưa độ thường không ghi được.'), 'caption', wrap=True)
             v.addWidget(q.note)
         sliders, defaults, _ = LAND[stage]
         for gname, rows in sliders:
@@ -414,13 +411,12 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             if tl_tabs and gname == tr('Nhấp nháy'):
                 q.df_plot = DeflickerPlot()
                 v.addWidget(q.df_plot)
-                q.hg_note = label(tr('Phát hiện bộ ảnh có thay đổi phơi sáng / ISO (Holy Grail). Kéo "Khử bước nhảy sáng" để cân mượt.'),
+                q.hg_note = label(tr('Phơi sáng hoặc ISO đổi giữa chừng (Holy Grail). Kéo "Khử bước nhảy sáng" để cân.'),
                                   'caption', wrap=True)
                 q.hg_note.hide()
                 v.addWidget(q.hg_note)
                 q.fog = QCheckBox(tr('Bỏ khung sương trùm'))
-                q.fog.setToolTip(tr('Bỏ những khung sương ập vào che kín trời rồi tan ngay, làm video nháy một cái. '
-                                    'Mây ra vào dưới thung lũng và đoạn sương dài vẫn giữ. Khung sáng vọt lên vì chớp hay đèn pha cũng bị bỏ.'))
+                q.fog.setToolTip(tr('Bỏ khung bị sương, chớp hay đèn pha làm video nháy. Mây trôi và đoạn sương dài vẫn giữ'))
                 q.fog.clicked.connect(self._set_fog)
                 v.addWidget(q.fog)
                 q.fog_note = label('', 'caption', wrap=True)
@@ -429,8 +425,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 ch = QHBoxLayout(q.cut)
                 ch.setContentsMargins(0, 0, 0, 0)
                 q.cut_one, q.cut_run = QPushButton(), QPushButton()
-                for b, act, tip in ((q.cut_one, self._cut_one, tr('Khung đang xem không vào video. Bấm lần nữa để dùng lại.')),
-                                    (q.cut_run, self._cut_run, tr('Khi đang xem nửa đầu: bỏ từ khung đầu tới khung này. Nửa sau: bỏ từ khung này tới hết.'))):
+                for b, act, tip in ((q.cut_one, self._cut_one, tr('Bỏ khung đang xem khỏi video. Bấm lần nữa để dùng lại')),
+                                    (q.cut_run, self._cut_run, tr('Ở nửa đầu: bỏ từ đầu tới đây · Ở nửa sau: bỏ từ đây tới hết'))):
                     b.setToolTip(tip)
                     b.clicked.connect(act)
                     ch.addWidget(b, 1)
@@ -446,8 +442,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 q.cut_note.hide()
                 v.addWidget(q.cut_note)
                 q.lamps = QCheckBox(tr('Bỏ đèn rọi vào cảnh'))
-                q.lamps.setToolTip(tr('Đèn pin, đèn xe rọi vào cỏ cây vài khung làm video nháy. Chỗ bị sáng, cả luồng đèn hắt từ đất lên trời, '
-                                      'được thay bằng chính chỗ đó ở khung gần nhất. Vệt sao không dính đèn.'))
+                q.lamps.setToolTip(tr('Thay chỗ bị đèn pin, đèn xe rọi bằng khung gần nhất'))
                 q.lamps.clicked.connect(self._set_lamps)
                 v.addWidget(q.lamps)
                 q.lamps_note = label('', 'caption', wrap=True)
@@ -467,7 +462,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 rh.addWidget(q.aspect, 1)
                 v.addWidget(row)
                 q.track = QCheckBox(tr('Bám lõi Ngân Hà'))
-                q.track.setToolTip(tr('App định vị vài khung theo sao rồi tính đường đi của lõi Ngân Hà, khung hình đi theo để lõi luôn ở giữa.'))
+                q.track.setToolTip(tr('Khung hình đi theo để lõi Ngân Hà luôn ở giữa'))
                 q.track.clicked.connect(self._set_track)
                 v.addWidget(q.track)
                 q.track_note = label('', 'caption', wrap=True)
@@ -498,7 +493,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 q.rows[key] = w
                 v.addWidget(w)
                 if key == 'bge':
-                    q.sky_note = label(tr('Ảnh có quá ít trời trống nên không gỡ nền được.'), 'caption', wrap=True)
+                    q.sky_note = label(tr('Ít trời trống quá, không gỡ nền được.'), 'caption', wrap=True)
                     v.addWidget(q.sky_note)
             if CURVE.get(stage) == gname:
                 q.curve = self._curve_box(parts=True)
@@ -631,7 +626,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             i = [x[0] for x in MW_STYLES].index(milkyway.style_of(self.ui_vals))
             q.style.button(i).setChecked(True)
             q.style_hint.setText(MW_STYLES[i][2] + ('' if MW_STYLES[i][0] == 'natural' else
-                                                   tr(' Màu trời là màu của kiểu ảnh, không phải màu máy ghi được.')))
+                                                   tr(' Màu trời là của kiểu ảnh, không phải màu máy ghi.')))
 
     def _set_tl_mode(self, i):
         q = self.land['timelapse_finish']
@@ -651,7 +646,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         self.ui_vals['track_core'] = int(on)
         self._show_tl_group(self.land['timelapse_finish'])
         if on and self.preview and self.preview.prev is not None and self.preview.prev.core(False) is None:
-            self._finish_note(tr('Đang tìm lõi Ngân Hà theo sao, mất vài giây…'))
+            self._finish_note(tr('Đang tìm lõi Ngân Hà…'))
         else:
             self._finish_busy()
         self._debounce.start()
@@ -677,7 +672,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         self.ui_vals['drop_lamps'] = 2 * int(on)         # 1: older projects, the land alone
         self._show_tl_group(self.land['timelapse_finish'])
         if on and self.preview and self.preview.prev is not None and self.preview.prev.lamps(False) is None:
-            self._finish_note(tr('Đang tìm khung bị đèn rọi, mất vài giây…'))
+            self._finish_note(tr('Đang tìm khung bị đèn rọi…'))
         else:
             self._finish_busy()
         self._debounce.start()
@@ -690,7 +685,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         if not self._mine() or not hasattr(prev, 'gone') or cut == (self.ui_vals.get('cut') or []):
             return
         if n - len(prev.gone({**self.ui_vals, 'cut': ()}) | set(cut)) < 2:
-            self._finish_note(tr('Video cần ít nhất 2 khung: không bỏ thêm được.'))
+            self._finish_note(tr('Video cần ít nhất 2 khung.'))
             return
         self._settle.stop()                              # a step of its own for undo
         self._before_edit('cut')
@@ -731,13 +726,13 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         """which frames it is about, before and after it is ticked"""
         q, gone = self.land['timelapse_finish'], prev.fogged()
         where = self._spans(gone)
-        q.fog_note.setText(tr('Bộ ảnh này không có khung nào bị sương trùm kín.') if not gone else
+        q.fog_note.setText(tr('Không có khung nào bị sương trùm.') if not gone else
                            tr('Đã bỏ {n} khung: {p0}.').format(n=len(gone), p0=where) if self.ui_vals.get('drop_fog') else
-                           tr('Có {n} khung bị sương trùm kín: {p0}.').format(n=len(gone), p0=where))
+                           tr('{n} khung bị sương trùm kín: {p0}.').format(n=len(gone), p0=where))
         q.fog_note.setVisible(q.group.checkedId() == 1)
         lamps = prev.lamps(False) if self.ui_vals.get('drop_lamps') else None
         q.lamps_note.setText('' if lamps is None else tr('Đã sửa {n} khung bị đèn rọi.').format(n=len(lamps.lender)) if lamps.lender else
-                             tr('Bộ ảnh này không có khung nào bị đèn rọi vào cảnh.'))
+                             tr('Không có khung nào bị đèn rọi.'))
         q.lamps_note.setVisible(q.group.checkedId() == 1 and bool(q.lamps_note.text()))
 
     def _tl_track_note(self):
@@ -778,7 +773,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         name = trails.style_of(self.ui_vals)
         i = next((k for k, x in enumerate(TRAIL_STYLES) if x[0] == name), -1)
         q.look.setCurrentIndex(i)
-        q.look_hint.setText(TRAIL_STYLES[i][2] if i >= 0 else tr('Các thanh Vệt sao đang ở mức riêng của bạn.'))
+        q.look_hint.setText(TRAIL_STYLES[i][2] if i >= 0 else tr('Các thanh đang ở mức riêng.'))
 
     # ---------- 'Tự động' beside the name of a group (autotune.py)
     def _group_head(self, stage, gname, names):
@@ -796,7 +791,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         b.setObjectName('auto')
         b.setAccessibleName(tr('Tự động chỉnh nhóm {gname}').format(gname=gname))
         moved = [names[k] for k in autotune.GROUPS[stage][group] if k in names]
-        b.setToolTip(tr('Đo ảnh rồi đặt: {names}.\nCác thanh khác giữ nguyên. Ctrl+Z để trở lại.').format(names=', '.join(moved)))
+        b.setToolTip(tr('Đo ảnh rồi đặt {names}').format(names=', '.join(moved)))
         b.clicked.connect(lambda: self._auto(stage, gname))
         h.addWidget(b)
         w.auto = b
@@ -808,7 +803,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         if not self._mine() or getattr(self, '_auto_job', None):
             return
         if t is None or t.stage != stage or t.prev is None:
-            self._finish_note(tr('Ảnh xem trước chưa mở xong. Chờ một chút rồi bấm lại.'))
+            self._finish_note(tr('Ảnh xem trước chưa mở xong, chờ chút rồi bấm lại.'))
             return
         group = AUTO[stage][gname]
         if self._land():
@@ -830,11 +825,11 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             self._finish_note(tr('Không đo được ảnh: {p0}').format(p0=_plain_error(why)))
             return
         if self.ui_vals != job.was:                      # somebody went on dragging: the sliders are theirs
-            self._finish_note(tr('Bạn vừa kéo thanh trong lúc app đo. Bấm Tự động lần nữa.'))
+            self._finish_note(tr('Có thanh vừa bị kéo trong lúc đo. Bấm Tự động lần nữa.'))
             return
         new = {k: x for k, x in vals.items() if abs(x - float(self.ui_vals.get(k) or 0.0)) > .005}
         if not new:
-            self._finish_note(tr('{gname}: đã vừa, không cần chỉnh thêm.').format(gname=job.gname))
+            self._finish_note(tr('{gname}: đã vừa.').format(gname=job.gname))
             return
         self._settle.stop()                              # a step of its own for undo
         self._before_edit('auto')
@@ -895,7 +890,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         row = QHBoxLayout()
         row.addWidget(label(tr('Hoàn thiện'), 'title'), 1)
         box, self.f_mode = seg([tr('Cơ bản'), tr('Nâng cao')])
-        tight(self.f_mode, (tr('Chỉ các thanh hay dùng'), tr('Thêm các thanh ít dùng')), pad=6)
+        tight(self.f_mode, (tr('Các thanh hay dùng'), tr('Thêm các thanh ít dùng')), pad=6)
         for b, name in zip(self.f_mode.buttons(), (tr('Cơ bản: chỉ các thanh hay dùng'), tr('Nâng cao: mọi thanh'))):
             b.setAccessibleName(name)
         box.setFixedWidth(172)
@@ -928,7 +923,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         name.setStyleSheet('margin-top: 0px; padding-top: 0px;')     # beside its buttons, not above them
         row.addWidget(name)
         box, self.f_show = seg([tr('Cả ảnh'), tr('Chỉ lớp này')])
-        tight(self.f_show, (tr('Vừa kéo vừa thấy cả ảnh'), tr('Chỉ hiện lớp đang chỉnh. Ảnh xuất ra không bị ảnh hưởng')))
+        tight(self.f_show, (tr('Xem cả ảnh trong lúc kéo'), tr('Chỉ hiện lớp đang chỉnh')))
         self.f_show.idClicked.connect(lambda _: self._set_view(self.f_view.checkedId()))
         row.addWidget(box, 1)
         v.addWidget(self.f_show_box)
@@ -966,7 +961,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 self.f_flatten.toggled.connect(lambda on: self._slider_changed('flatten', on))
                 v.addWidget(self.f_flatten)
                 self.f_mask = QCheckBox(tr('Xem mask'))
-                self.f_mask.setToolTip(tr('Phủ đỏ lên vùng app coi là vật thể. Ảnh xuất ra không bị ảnh hưởng'))
+                self.f_mask.setToolTip(tr('Phủ đỏ vùng app coi là vật thể'))
                 self.f_mask.toggled.connect(lambda _: self._set_view(self.f_view.checkedId()))
                 v.addWidget(self.f_mask)
         v.addWidget(self._area_panel())
@@ -1124,9 +1119,9 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         self._last_final = None
         self.b_crop.setEnabled(False)
         self.b_dust.setEnabled(False)
-        text = self._gone_text() if done else tr('Chưa có ảnh để chỉnh. Bấm "Chạy tất cả" trước.')
+        text = self._gone_text() if done else tr('Chưa có ảnh. Bấm "Chạy tất cả".')
         if self.proc:
-            text = tr('App đang chạy các bước trước. Xong là chỉnh được.')
+            text = tr('Đang chạy các bước trước, xong là chỉnh được.')
         (q.miss_text if q else self.f_miss_text).setText(text)
         self._finish_note('')
         img = self._latest_preview()
@@ -1213,12 +1208,12 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         stamp = _file_stamps(key)
         if self.preview is None or self.preview.paths != key or self.preview.stage != stage or self.preview.stamp != stamp:
             self._stop_preview()
-            self._finish_note(tr('Đang mở ảnh để xem trước…'))
+            self._finish_note(tr('Đang mở ảnh xem trước…'))
             self._last_final = None
             self.b_crop.setEnabled(False)
             self.b_dust.setEnabled(False)
             img = self._cut(load_qimage(self._stage_dir(stage) / 'preview.jpg'))
-            self._show(img, tr('Đang mở bản xem trước…') if img else tr('Đang mở ảnh để xem trước…'))
+            self._show(img, tr('Đang mở ảnh xem trước…'))
             self.preview = PreviewThread(key, crops=[s.get('params', {}) for s in self.proj.data['pipeline']
                                                       if s['stage'] == 'crop'], stage=stage, stamp=stamp, root=self.proj.root)
             self.preview.loaded.connect(self._preview_loaded)
@@ -1233,7 +1228,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             self._request_preview()
 
     def _preview_loaded(self, before):
-        self._before = to_qimage(before)
+        self._compare_edits(to_qimage(before))
         self._request_preview()
 
     def _set_ui(self, ui):
@@ -1332,8 +1327,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         self.f_show_box.setVisible(0 < i != AREA_LAYER)
         self.f_area.setVisible(i == AREA_LAYER)
         dimmed = LAYERS[i][1] == 'sky' and self._alone() and not self.f_mask.isChecked()
-        self.f_view_hint.setText(self.VIEW_HINT[i] + (tr(' Đối tượng được làm tối bớt để dễ nhìn nền.') if dimmed else ''))
-        self.f_view_hint.setVisible(i > 0)
+        self.f_view_hint.setText(tr('Vật được làm tối cho dễ nhìn nền.') if dimmed else self.VIEW_HINT[i])
+        self.f_view_hint.setVisible(i > 0 and bool(self.f_view_hint.text()))
 
     def _mark_layers(self):
         """a dot on every layer that has been adjusted: its sliders are out of sight when another one is chosen"""
@@ -1421,7 +1416,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         b = QPushButton(tr('Chấm điểm trung tính'))
         b.setObjectName('small')
         b.setCheckable(True)
-        b.setToolTip(tr('Bấm vào chỗ trong ảnh đáng ra phải xám hoặc trắng: đá, mây, tuyết.\nApp đặt hai thanh Nhiệt độ màu và Cân lục – hồng để chỗ đó hết ám màu'))
+        b.setToolTip(tr('Bấm chỗ đáng ra màu xám hoặc trắng (đá, mây, tuyết) để hết ám màu'))
         b.clicked.connect(self._start_pick)
         return b
 
@@ -1434,14 +1429,14 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         ready = self._mine() and prev is not None and getattr(self, '_last_final', None) is not None
         if on and not ready:
             self._pick_btn().setChecked(False)
-            return self._finish_note(tr('Ảnh xem trước chưa mở xong. Chờ một chút rồi bấm lại.'))
+            return self._finish_note(tr('Ảnh xem trước chưa mở xong, chờ chút rồi bấm lại.'))
         if on:
             self.end_area(True)
             self.end_crop(False)
             self.end_dust(False)
             self._tl_stop_play()
         self.viewer.set_pick(on)
-        self._finish_note(tr('Bấm vào chỗ đáng ra phải xám hoặc trắng. Esc để thôi.') if on else '')
+        self._finish_note(tr('Bấm chỗ đáng ra màu xám hoặc trắng. Esc để thôi.') if on else '')
 
     def end_pick(self):
         if getattr(self, 'viewer', None) is None:
@@ -1465,7 +1460,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         rgb = np.median(raw[max(0, y - k):y + k + 1, max(0, x - k):x + k + 1].reshape(-1, 3), 0)
         got = curves.white_point(rgb, 'land' if self._land() else 'deep')
         if got is None:
-            return self._finish_note(tr('Chỗ này quá tối, không có màu để cân. Chọn chỗ sáng hơn.'))
+            return self._finish_note(tr('Chỗ này tối quá, chọn chỗ sáng hơn.'))
         temp, tint, reached = got
         self._settle.stop()                              # a step of its own for undo
         self._before_edit('pick')
@@ -1475,8 +1470,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             for key in ('temp', 'tint_gm'):
                 new['keyframes'] = timelapse.edit_keyframe(new, self._tl_frame(), key, new[key], self.tl_slider.maximum() + 1)
         (self._set_land_ui if self._land() else self._set_ui)(new)
-        self._auto_note = (tr('Đã cân theo điểm vừa chấm. Ctrl+Z để trở lại.') if reached else
-                           tr('Chỗ này ám màu quá mạnh, hai thanh đã kéo hết mức. Thử chấm chỗ khác.'))
+        self._auto_note = (tr('Đã cân. Ctrl+Z để trở lại.') if reached else
+                           tr('Chỗ này ám màu mạnh quá, chọn chỗ khác.'))
         self._finish_busy()
         self._debounce.start()
 
@@ -1524,7 +1519,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             return False
         wanted = prev.wants_band(self.ui_vals) or not self._area and self._land_view() == 'mw'
         if wanted:
-            self._finish_note(tr('Đang tìm Dải Ngân Hà theo sao, lần đầu mất khoảng nửa phút…'))
+            self._finish_note(tr('Đang tìm Dải Ngân Hà, lần đầu khoảng nửa phút…'))
         return wanted
 
     def _preview_ready(self, final, shown, ms):
@@ -1547,8 +1542,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         self.v_caption.setText(tr('{what}, bản thu nhỏ').format(what=what))
         note, self._auto_note = getattr(self, '_auto_note', ''), ''
         if note or not self._band_note():
-            self._finish_note(note or (tr('App đang chạy. Chờ xong mới xuất được.') if self.proc else
-                                       tr('Đây là bản xem trước thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.')))
+            self._finish_note(note or (tr('Đang chạy, xong mới xuất được.') if self.proc else
+                                       tr('Đây là bản thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.')))
 
     def _show_final(self, keep_view=True):
         """the last preview: dust removed before crop, or whole while cropping / placing dust circles"""
@@ -1738,7 +1733,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         if self.rail.current == 2 and self.viewer.unit and self._framing_shown():         # one pixel of the panorama for one on screen
             return self.viewer.look_closer(1 / self.viewer.unit)
         if self.rail.current == 6 and self._export_live:                     # no file has these edits yet: the small copy stays
-            self._caption(tr('Xem thử ảnh xuất, bản thu nhỏ'))
+            self._caption(tr('Xem thử, bản thu nhỏ'))
         elif self.rail.current in (5, 6) and self.proj:
             d = self._stage_dir(self._finish_stage())
             img, when = None, tr('lần xuất gần nhất')
@@ -1759,7 +1754,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 self.b_split.setChecked(False)
                 self.viewer.set_images(img, None, unit=1.0)
                 self.v_caption.setText(tr('Ảnh đầy đủ {p0}×{p1} ({when})').format(p0=img.width(), p1=img.height(), when=when)
-                                       + (tr(', chưa có các chỉnh sửa mới') if self.rail.current == 5 and self._edited() else ''))
+                                       + (tr(', chưa có chỉnh sửa mới') if self.rail.current == 5 and self._edited() else ''))
                 self._sync_view_bars()
         self.viewer.actual_size()
 

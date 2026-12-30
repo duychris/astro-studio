@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as 
     check('ticked: brush tools and a brush on the picture', b.tools.isVisible() and v.land is not None)
     shot('empty')
     w.b_create.click()
-    check('nothing painted: no project is made', not (d / 'p' / 'project.json').exists() and 'Giữ' in w.i_status.text() or os.environ['ASTRO_LANG'] == 'en')
+    check('nothing painted: no project is made', not (d / 'p' / 'project.json').exists() and 'Giữ tiền cảnh' in w.i_status.text() or os.environ['ASTRO_LANG'] == 'en')
     for y in (.8, .9, .98):
         drag([(.01, y), (.5, y), (.99, y)])
     s = b.share()

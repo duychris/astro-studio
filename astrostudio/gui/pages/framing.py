@@ -17,22 +17,22 @@ from .finish import PCT
 
 
 class FramingPageMixin:
-    QC_HELP = (tr('Các stack và trọng số khi ghép. Stack có sao to, mờ (FWHM cao) thì trọng số thấp hơn.'),
-               tr('Từng khung của pano: số sao dùng để định vị và sai số. Khung ít sao vẫn ghép được nhờ khung bên cạnh.'),
-               tr('Chọn phần đất cần giữ nét khi ghép.'),
-               tr('Thông tin của chuỗi ảnh. Vạch cam là ranh giới trời và đất: vệt sao chỉ nằm phía trên vạch.'))
+    QC_HELP = (tr('Stack có sao to, mờ (FWHM cao) thì trọng số thấp hơn.'),
+               tr('Số sao và sai số của từng khung.'),
+               tr('Chọn phần đất cần giữ nét.'),
+               tr('Vạch cam là ranh giới trời và đất, vệt sao chỉ nằm phía trên.'))
 
     # ---------- pano framing: projection, straightening, crop, size; the picture follows at once, the full one on request
-    PROJ = [('auto', tr('Tự chọn'), tr('App chọn theo phần trời đã chụp.')),
-            ('equirect', tr('Trải phẳng'), tr('Chân trời thẳng. Hợp với pano rộng và thấp; gần đỉnh trời bị kéo ngang.')),
-            ('mercator', tr('Giữ hình dạng'), tr('Chân trời thẳng, chòm sao và Dải Ngân Hà không bị bẹt. Phần trên cao to ra.')),
-            ('stereo', tr('Mắt cá mềm'), tr('Chân trời cong, trời cao tự nhiên hơn. Hợp với pano nhiều tầng.')),
-            ('allsky', tr('Toàn bầu trời'), tr('Đỉnh trời ở giữa, chân trời chạy vòng quanh. Hợp khi chụp gần kín bầu trời.'))]
+    PROJ = [('auto', tr('Tự chọn'), tr('Chọn theo phần trời đã chụp.')),
+            ('equirect', tr('Trải phẳng'), tr('Chân trời thẳng, hợp pano rộng và thấp. Gần đỉnh trời bị kéo ngang.')),
+            ('mercator', tr('Giữ hình dạng'), tr('Chân trời thẳng, Dải Ngân Hà không bị bẹt. Phần trên cao to ra.')),
+            ('stereo', tr('Mắt cá mềm'), tr('Chân trời cong, hợp pano nhiều tầng.')),
+            ('allsky', tr('Toàn bầu trời'), tr('Đỉnh trời ở giữa, chân trời vòng quanh. Hợp khi chụp gần kín trời.'))]
     SIZES = [(12.0, tr('Nhỏ, 12 MP')), (24.0, tr('Vừa, 24 MP')), (40.0, tr('Lớn, 40 MP')), (80.0, tr('Rất lớn, 80 MP'))]
-    FRAMING = [('az', tr('Hướng nhìn'), -180.0, 180.0, 1, tr('Đơn vị độ. Kéo phải: nhìn sang phải'), (1, 0)),
-               ('alt', tr('Độ cao tâm ảnh'), -10.0, 90.0, 1, tr('Đơn vị độ. 0: chân trời ở giữa · 90: đỉnh trời ở giữa'), (1, 0)),
-               ('roll', tr('Nghiêng chân trời'), -45.0, 45.0, 1, tr('Đơn vị độ. Kéo phải: bên phải ảnh hạ xuống'), (1, 0)),
-               ('pitch', tr('Cong chân trời'), -45.0, 45.0, 1, tr('Đơn vị độ. Kéo phải: giữa ảnh nhô lên, hai đầu hạ xuống'), (1, 0)),
+    FRAMING = [('az', tr('Hướng nhìn'), -180.0, 180.0, 1, tr('Tính bằng độ'), (1, 0)),
+               ('alt', tr('Độ cao tâm ảnh'), -10.0, 90.0, 1, tr('0: chân trời ở giữa · 90: đỉnh trời ở giữa'), (1, 0)),
+               ('roll', tr('Nghiêng chân trời'), -45.0, 45.0, 1, tr('Kéo phải: bên phải hạ xuống'), (1, 0)),
+               ('pitch', tr('Cong chân trời'), -45.0, 45.0, 1, tr('Kéo phải: giữa nhô lên, hai đầu hạ xuống'), (1, 0)),
                ('left', tr('Cắt bên trái'), 0.0, 0.8, 0, tr('Phần trăm bề ngang'), PCT), ('right', tr('Cắt bên phải'), 0.0, 0.8, 0, tr('Phần trăm bề ngang'), PCT),
                ('top', tr('Cắt phía trên'), 0.0, 0.8, 0, tr('Phần trăm chiều cao'), PCT), ('bottom', tr('Cắt phía dưới'), 0.0, 0.8, 0, tr('Phần trăm chiều cao'), PCT)]
 
@@ -53,8 +53,7 @@ class FramingPageMixin:
         self.q_note = label('', 'caption', wrap=True)
         v.addWidget(self.q_note)
         self.q_bad = BadFrames()
-        self.q_bad.help.setText(tr('Có ánh sáng lạ mà các ảnh chụp cạnh nó không có, nên có thể để lại vạch hay mảng sáng trong ảnh cuối. '
-                                'Bấm vào một ảnh để xem, tích để bỏ. Stack lại chạy từ đầu.'))
+        self.q_bad.help.setText(tr('Có ánh sáng lạ, dễ để lại vạch hay mảng sáng. Tích tấm muốn bỏ. Stack lại chạy từ đầu.'))
         self.q_bad.looked.connect(self._show_bad)
         self.q_restack = QPushButton(tr('Stack lại'))
         self.q_restack.clicked.connect(self._restack)
@@ -63,8 +62,7 @@ class FramingPageMixin:
         v.addWidget(self.q_bad)
         self.q_land = LandBrush(self.viewer, self.models)
         self.q_land.changed.connect(self._land_qc_changed)
-        self.q_land_old = label(tr('Dự án này làm theo cách cũ: app tự đoán vùng đất, tự cân màu và kéo sáng. Bấm nút dưới để ghép lại '
-                                   'theo cách mới: chỉ giữ vùng bạn tô, độ sáng đúng như máy chụp.'), 'secondary', wrap=True)
+        self.q_land_old = label(tr('Dự án này làm kiểu cũ, app tự đoán vùng đất và tự chỉnh màu. Bấm nút dưới để ghép lại, chỉ giữ vùng đã tô.'), 'secondary', wrap=True)
         self.q_land_go = QPushButton(tr('Lưu và ghép lại'))
         self.q_land_go.clicked.connect(self._apply_land)
         for x in (self.q_land_old, self.q_land):
@@ -79,18 +77,17 @@ class FramingPageMixin:
         pv.setSpacing(12)
         pv.addWidget(label(tr('Chân trời'), 'headline'))
         self.q_roll = SliderRow('roll', tr('Nghiêng chân trời'), -10.0, 10.0, 0.0, decimals=1,
-                                hint=tr('Đơn vị độ. Kéo phải: bên phải ảnh hạ xuống'))
+                                hint=tr('Kéo phải: bên phải hạ xuống'))
         self.q_pitch = SliderRow('pitch', tr('Cong chân trời'), -10.0, 10.0, 0.0, decimals=1,
-                                 hint=tr('Đơn vị độ. Kéo phải: giữa ảnh nhô lên, hai đầu hạ xuống'))
+                                 hint=tr('Kéo phải: giữa nhô lên, hai đầu hạ xuống'))
         pv.addWidget(self.q_roll)
         pv.addWidget(self.q_pitch)
-        pv.addWidget(label(tr('Chỉ cần chỉnh khi chân trời bị nghiêng hoặc uốn cong. Ghép lại chạy từ đầu bước Ghép pano.'),
+        pv.addWidget(label(tr('Chỉ cần khi chân trời nghiêng hoặc cong. Đổi xong phải ghép lại pano.'),
                            'caption', wrap=True))
         b = QPushButton(tr('Ghép lại'))
         b.clicked.connect(self._apply_pano)
         pv.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
-        pv.addWidget(label(tr('Dự án này ghép bằng cách cũ, chỉ có một kiểu trải ảnh. Cách mới cho chọn kiểu chiếu, khung hình, cỡ ảnh '
-                           'và chỉnh riêng từng vùng. App căn lại từ ảnh RAW; ảnh đã xuất vẫn giữ.'), 'secondary', wrap=True))
+        pv.addWidget(label(tr('Dự án này ghép kiểu cũ. Ghép lại từ RAW thì chọn được kiểu chiếu, khung hình, cỡ ảnh và chỉnh từng vùng. Ảnh đã xuất vẫn giữ.'), 'secondary', wrap=True))
         b = QPushButton(tr('Chuyển sang cách mới'))
         b.clicked.connect(self._upgrade_pano)
         pv.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
@@ -131,11 +128,11 @@ class FramingPageMixin:
         self.w_hint = label('', 'caption', wrap=True)
         v.addWidget(self.w_hint)
         v.addWidget(label(tr('Góc nhìn'), 'headline'))
-        v.addWidget(label(tr('Kéo ngay trên ảnh để xoay. Giữ Shift hoặc nút phải để nghiêng. Lăn chuột để phóng. Bấm một chỗ để biết nó thuộc tấm nào.'), 'caption', wrap=True))
+        v.addWidget(label(tr('Kéo ảnh để xoay, giữ Shift để nghiêng, lăn chuột để phóng. Bấm một chỗ để biết là tấm nào.'), 'caption', wrap=True))
         h = QHBoxLayout()
         h.setSpacing(6)
         self.w_level, self.w_mid, self.w_undo = (QPushButton(x) for x in (tr('Cân thẳng'), tr('Về giữa'), tr('Hoàn tác')))
-        for b, tip, do in ((self.w_level, tr('Bỏ mọi mức nghiêng và cong đã chỉnh tay'), self._level),
+        for b, tip, do in ((self.w_level, tr('Bỏ nghiêng và cong đã chỉnh tay'), self._level),
                            (self.w_mid, tr('Nhìn lại vào giữa phần đã chụp'), self._middle), (self.w_undo, native('Ctrl+Z'), self.undo)):
             b.setToolTip(tip)
             b.setStyleSheet('padding: 0 10px;')
@@ -144,14 +141,14 @@ class FramingPageMixin:
         h.addStretch()
         v.addLayout(h)
         self.w_horizon = QPushButton(tr('Cân theo chân trời…'))
-        self.w_horizon.setToolTip(tr('Bấm vài điểm dọc chân trời trên ảnh, pano tự thẳng lại. Phím G'))
+        self.w_horizon.setToolTip(tr('Bấm vài điểm dọc chân trời, pano tự thẳng lại (G)'))
         self.w_horizon.clicked.connect(lambda: self._start_level())
         v.addWidget(self.w_horizon, 0, Qt.AlignmentFlag.AlignLeft)
         rows('az', 'alt', 'roll', 'pitch')
         v.addWidget(label(tr('Khung hình'), 'headline'))
         b, self.w_frame = seg([tr('Không viền'), tr('Giữ hết ảnh'), tr('Tự do')])
-        for x, tip in zip(self.w_frame.buttons(), (tr('Khung lớn nhất không có góc trống'), tr('Mọi chỗ đã chụp, góc trống để đen'),
-                                                   tr('Khung bạn tự kéo và đặt cỡ, chỗ không có ảnh để đen'))):
+        for x, tip in zip(self.w_frame.buttons(), (tr('Khung lớn nhất không có góc trống'), tr('Đủ mọi chỗ đã chụp, góc trống để đen'),
+                                                   tr('Tự kéo khung, chỗ không có ảnh để đen'))):
             x.setToolTip(tip)
             x.setStyleSheet('padding: 0 5px;')
         self.w_frame.idClicked.connect(self._frame_picked)
@@ -178,15 +175,15 @@ class FramingPageMixin:
             self.w_fov.append(x)
         v.addLayout(h)
         self.w_crop = QPushButton(tr('Kéo khung cắt trên ảnh'))
-        self.w_crop.setToolTip(tr('Hiện mọi chỗ đã chụp, kéo cạnh, góc hoặc giữa khung để chọn phần giữ lại. Phím C'))
+        self.w_crop.setToolTip(tr('Kéo cạnh, góc hoặc giữa khung (C)'))
         self.w_crop.clicked.connect(self.start_crop)
         v.addWidget(self.w_crop, 0, Qt.AlignmentFlag.AlignLeft)
         rows('left', 'right', 'top', 'bottom')
         v.addWidget(label(tr('Khi xem'), 'headline'))
         self.w_line, self.w_edges = QCheckBox(tr('Đường chân trời')), QCheckBox(tr('Viền từng tấm'))
         self.w_line.setChecked(True)
-        self.w_line.setToolTip(tr('Nét đứt cam: chỗ cao 0 độ'))
-        self.w_edges.setToolTip(tr('Vẽ mép từng tấm và số cuối của tên tệp. Bấm một dòng trong bảng bên dưới để tô nổi tấm đó'))
+        self.w_line.setToolTip(tr('Nét đứt cam ở độ cao 0'))
+        self.w_edges.setToolTip(tr('Vẽ mép và số của từng tấm. Bấm một dòng trong bảng để tô nổi'))
         h = QHBoxLayout()
         for x in (self.w_line, self.w_edges):
             x.toggled.connect(lambda _: self._framing_timer.start())
@@ -194,7 +191,7 @@ class FramingPageMixin:
         h.addStretch()
         v.addLayout(h)
         self.w_bright = SliderRow('bright', tr('Xem sáng hơn'), 0.0, 1.0, 0.0, decimals=0, show=PCT,
-                                  hint=tr('Chỉ để dễ canh khung. Ảnh xuất ra không đổi.'))
+                                  hint=tr('Để dễ canh khung, ảnh xuất không đổi'))
         self.w_bright.valueChanged.connect(lambda *_: self._framing_timer.start())
         v.addWidget(self.w_bright)
         v.addWidget(label(tr('Ảnh xuất'), 'headline'))
@@ -205,13 +202,11 @@ class FramingPageMixin:
         self.w_size.activated.connect(lambda _: self._framing_changed())
         v.addWidget(self.w_size)
         self.w_match = QCheckBox(tr('Cân màu giữa các tấm'))
-        self.w_match.setToolTip(tr('Bật khi pano loang màu hoặc thấy vệt ghép, vì trời đổi sáng trong lúc chụp. '
-                                'Màu chung của cả pano giữ nguyên.'))
+        self.w_match.setToolTip(tr('Bật khi pano loang màu hoặc thấy vệt ghép'))
         self.w_match.clicked.connect(lambda _: self._framing_changed())
         v.addWidget(self.w_match)
         self.w_flat = QCheckBox(tr('San nền trời'))
-        self.w_flat.setToolTip(tr('Bớt loang màu và chênh sáng giữa các vùng trời. Tắt để giữ đúng ánh trời máy ghi được. '
-                               'Ảnh xem nhanh ở trang này không thể hiện tuỳ chọn này.'))
+        self.w_flat.setToolTip(tr('Bớt chênh sáng giữa các vùng trời. Ảnh xem nhanh này chưa có'))
         self.w_flat.clicked.connect(lambda _: self._framing_changed())
         v.addWidget(self.w_flat)
         self._framing_timer = QTimer(self)
@@ -521,7 +516,7 @@ class FramingPageMixin:
         try:
             view, q = panoview.plan(a.cg, a.covered, a.scene, self._framing(), a.native)
         except (RuntimeError, ValueError):
-            self.w_info.setText(tr('Không còn phần ảnh nào trong khung này. Giảm bớt mức nghiêng hoặc mức cắt.'))
+            self.w_info.setText(tr('Khung này không còn ảnh. Giảm nghiêng hoặc giảm cắt.'))
             self.w_apply.setEnabled(False)
             return self._show_next()
         self._pv = view
@@ -553,8 +548,8 @@ class FramingPageMixin:
         name = next(n for k, n, _ in self.PROJ if k == q['proj'])
         new = self._framing() != self.proj.data['pipeline'][self.proj.index_of('pano_view')].get('params', {})
         self.w_info.setText(tr('Ảnh xuất {p0}×{p1}, {p2:.0f} MP. ').format(p0=view.W, p1=view.H, p2=view.W * view.H / 1e6)
-                            + (tr('Khung này chưa được dựng.') if new else tr('Đây là khung đang dùng.'))
-                            + (tr(' Các điểm bấm trên chân trời lệch nhau {p0:.1f}°.').format(p0=self._off) if self._off and self._off > .3 else ''))
+                            + (tr('Chưa dựng khung này.') if new else tr('Đang dùng khung này.'))
+                            + (tr(' Các điểm trên chân trời lệch nhau {p0:.1f}°.').format(p0=self._off) if self._off and self._off > .3 else ''))
         self.w_apply.setEnabled(self.proc is None and new)
         self._show_next()
         if self._wide is not None:
@@ -589,7 +584,7 @@ class FramingPageMixin:
         old = self.proj.data['pipeline']
         p = old[self.proj.index_of('pano')].get('params', {})
         if not all(Path(f).exists() for f in p.get('lights', [])):
-            return self.q_note.setText(tr('Không tìm thấy ảnh RAW gốc của dự án này. Nối lại ổ đĩa hoặc trả thư mục ảnh về chỗ cũ rồi thử lại.'))
+            return self.q_note.setText(tr('Không thấy ảnh RAW gốc. Nối lại ổ đĩa hoặc trả thư mục ảnh về chỗ cũ.'))
         pl = presets.template('pano', lights=p['lights'], pixelsize=p.get('pixelsize'), focal=p.get('focal'))
         name = next((s.get('params', {}).get('name', 'final') for s in old if s['stage'] == 'export'), 'final')
         n = 2
@@ -640,20 +635,20 @@ class FramingPageMixin:
             self.q_view.setEnabled(False)
             self.w_foot.setEnabled(False)
             self.w_apply.setEnabled(False)
-            self.q_note.setText(tr('Chưa ghép pano. Bấm "Chạy tất cả" trước.'))
+            self.q_note.setText(tr('Chưa ghép pano. Bấm "Chạy tất cả".'))
             return self._show(None, tr('Chưa có ảnh pano'))
         if new:
             from ...stages_pano import open_align
             lost = [f['name'] for f in rows if not f.get('stars')]
-            self._note_text = (tr('Sai số tính bằng phút cung, càng nhỏ càng khớp. Cỡ sao tính bằng điểm ảnh của ảnh gốc, càng nhỏ càng nét.')
-                                + (tr(' Không định vị được nên bỏ: {p0}.').format(p0=", ".join(lost)) if lost else ''))
+            self._note_text = (tr('Sai số tính bằng phút cung, cỡ sao tính bằng điểm ảnh. Càng nhỏ càng tốt.')
+                                + (tr(' Bỏ vì không định vị được: {p0}.').format(p0=", ".join(lost)) if lost else ''))
             self.q_note.setText(self._note_text)
             f = Path(art.get('pano', ''))
             if not f.is_file():
                 self.q_view.setEnabled(False)
                 self.w_foot.setEnabled(False)
                 self.w_apply.setEnabled(False)
-                return self._show(None, tr('Tệp trung gian không còn. Bấm "Chạy tất cả" để tạo lại.'))
+                return self._show(None, tr('Thiếu file tạm. Bấm "Chạy tất cả" để tạo lại.'))
             key = (str(f), f.stat().st_mtime)
             if self._pano_align[0] != key:
                 self._release_pano_align()
@@ -666,27 +661,26 @@ class FramingPageMixin:
             self._open_photos(f.parent)
             self._rows_said()
             return self._draw_framing()
-        self.q_note.setText(tr('Sai số tính bằng phút cung, càng nhỏ càng khớp. Vạch cam trên ảnh giữa là ranh giới app '
-                            'dùng để tách trời và đất.'))
-        self._show_line('pano', art, tr('Pano đã ghép, chưa chỉnh màu'))
+        self.q_note.setText(tr('Sai số tính bằng phút cung, càng nhỏ càng khớp. Vạch cam là ranh giới trời và đất.'))
+        self._show_line('pano', art, tr('Pano đã ghép, chưa chỉnh'))
 
     def _fill_qc_trails(self):
         self.q_table.hide()
         art = self._art('star_trails') or {}
         t = art.get('trails_info')
         if not t:
-            self.q_note.setText(tr('Chưa ghép vệt sao. Bấm "Chạy tất cả" trước.'))
+            self.q_note.setText(tr('Chưa ghép vệt sao. Bấm "Chạy tất cả".'))
             return self._show(None, tr('Chưa có ảnh vệt sao'))
-        out = [tr('{n} ảnh trong {m:.0f} phút: vệt dài khoảng {d:.0f}°.').format(n=t['frames'], m=t['minutes'], d=t['degrees']),
-               tr('Máy nghỉ khoảng {s:.1f} giây giữa hai ảnh.').format(s=t['pause'])]
+        out = [tr('{n} ảnh trong {m:.0f} phút, vệt dài khoảng {d:.0f}°.').format(n=t['frames'], m=t['minutes'], d=t['degrees']),
+               tr('Nghỉ khoảng {s:.1f} giây giữa hai ảnh.').format(s=t['pause'])]
         if t['pause'] > .6 * t['exposure']:
-            out.append(tr('Nghỉ lâu như vậy vệt có thể bị đứt: lần sau tắt khử nhiễu phơi sáng lâu trong máy.'))
+            out.append(tr('Nghỉ lâu nên vệt dễ đứt. Lần sau tắt khử nhiễu phơi sáng lâu trong máy.'))
         if t['holes']:
-            out.append(tr('Có {n} chỗ máy ngừng chụp lâu hơn, vệt hở ở đó.').format(n=t['holes']))
+            out.append(tr('Vệt hở {n} chỗ do máy ngừng chụp.').format(n=t['holes']))
         if t['removed']:
             out.append(tr('Đã xoá {n} vệt vệ tinh, máy bay.').format(n=len(t['removed'])))
         self.q_note.setText('\n'.join(out))
-        self._show_line('star_trails', art, tr('Vệt sao đã ghép, chưa chỉnh màu'))
+        self._show_line('star_trails', art, tr('Vệt sao đã ghép, chưa chỉnh'))
 
     # ---------- the land to keep: painted by the user, never looked for
     def _land_params(self):
@@ -742,16 +736,16 @@ class FramingPageMixin:
             return self._caption(tr('Tô vùng đất cần giữ'))
         art = self._art('mw_split') or {}
         if not art.get('sky_mask'):
-            self.q_note.setText(tr('Chưa tách trời và đất. Bấm "Chạy tất cả" trước.'))
+            self.q_note.setText(tr('Chưa tách trời và đất. Bấm "Chạy tất cả".'))
             first = self._stage_dir('load') or self._stage_dir('combine')       # one opened picture, or a camera stack
             img = load_qimage(first / 'preview.jpg') if first else None
-            return self._show(img, tr('Ảnh chưa chỉnh (kéo sáng tự động)') if img else tr('Chưa có ảnh: bấm "Chạy tất cả"'))
-        self.q_note.setText(tr('App đã định vị được sao nên biết Dải Ngân Hà nằm ở đâu.') if art.get('meta', {}).get('solved') else
-                            tr('App không định vị được sao nên tìm Dải Ngân Hà theo độ sáng. Ảnh vẫn chỉnh được bình thường.'))
+            return self._show(img, tr('Ảnh chưa chỉnh (tự kéo sáng)') if img else tr('Chưa có ảnh: bấm "Chạy tất cả"'))
+        self.q_note.setText(tr('Đã tìm được Dải Ngân Hà theo sao.') if art.get('meta', {}).get('solved') else
+                            tr('Không định vị được sao, Dải Ngân Hà tìm theo độ sáng. Vẫn chỉnh được.'))
         if self._land_params().get('ground') == '':
             img = load_qimage(self._stage_dir('mw_split') / 'preview.jpg')
-            return self._show(img, tr('Ảnh đã ghép, chưa chỉnh gì') if img else tr('Không có ảnh xem nhanh'))
-        self._show_line('mw_split', art, tr('Ảnh đã mở, chưa chỉnh màu'))
+            return self._show(img, tr('Ảnh đã ghép, chưa chỉnh') if img else tr('Không có ảnh xem nhanh'))
+        self._show_line('mw_split', art, tr('Ảnh đã mở, chưa chỉnh'))
 
     def _show_line(self, stage, art, caption):
         f = self._stage_dir(stage) / 'preview.jpg'
@@ -806,7 +800,7 @@ class FramingPageMixin:
         self.q_table.setColumnCount(5 if self._has('pano_align') else 4)
         pano = self._is_pano()
         mw = self._has('mw_split')
-        self.q_sub.setText(tr('Chọn cách trải pano lên ảnh. Ảnh giữa đổi theo ngay; các tấm không phải căn lại.') if self._has('pano_align')
+        self.q_sub.setText(tr('Chọn cách trải pano, ảnh giữa đổi theo ngay.') if self._has('pano_align')
                            else self.QC_HELP[3 if self._has('star_trails') else 2 if mw else int(pano)])
         self.q_pano.setVisible(self._has('pano'))
         self.q_land.setVisible(mw)
@@ -846,22 +840,18 @@ class FramingPageMixin:
         single = 'combine' not in [s['stage'] for s in self.proj.data['pipeline']]
         self.q_table.setVisible(not single)
         if single:
-            self.q_note.setText(tr('Dự án này mở từ một ảnh đã stack sẵn nên không có stack nào để kiểm tra. Ảnh giữa là ảnh đã mở.'))
+            self.q_note.setText(tr('Mở từ ảnh đã stack nên không có stack để kiểm tra.'))
             img = load_qimage(self._stage_dir('load') / 'preview.jpg')
-            return self._show(img, tr('Ảnh đã mở (kéo sáng tự động, chưa xử lý)') if img else tr('Chưa mở ảnh'))
+            return self._show(img, tr('Ảnh đã mở (tự kéo sáng)') if img else tr('Chưa mở ảnh'))
         if self.q_table.rowCount() == 0:
-            self.q_note.setText(tr('Chưa có stack nào. Bấm "Chạy tất cả" để stack trước.'))
+            self.q_note.setText(tr('Chưa có stack. Bấm "Chạy tất cả".'))
         elif offs:
-            self.q_note.setText(tr('Ghép theo toạ độ sao (plate solve): sau khi khớp, sao của các stack lệch nhau '
-                                '{p0:.2f} px (trung vị). Trọng số tính theo nhiễu và độ nét đo bằng giây cung, '
-                                'nên so được giữa các máy. Ảnh giữa: độ phủ sau khi ghép.').format(p0=max(offs)))
+            self.q_note.setText(tr('Ghép theo toạ độ sao, lệch {p0:.2f} px (trung vị). Ảnh giữa là độ phủ.').format(p0=max(offs)))
             mo = art.get('mosaic') or {}
             if mo:
                 out = mo['of'] - mo.get('used', 1)
-                self.q_note.setText(tr("Mosaic {p0} ô, giữ {p1:.0f} % vùng trời đã chụp sau khi cắt viền trống. "
-                                    'Sao của các ô lệch nhau nhiều nhất {p2:.2f} px. Ảnh giữa: độ phủ sau khi ghép.').format(p0=mo['fields'], p1=100 * mo.get('kept', 1), p2=max(offs))
-                                    + (tr(' {out} stack không ghép vào được, xem lý do ở nhật ký trang Chạy.').format(out=out) if out else ''))
+                self.q_note.setText(tr('Mosaic {p0} ô, giữ {p1:.0f} % vùng trời đã chụp. Sao lệch nhiều nhất {p2:.2f} px. Ảnh giữa là độ phủ.').format(p0=mo['fields'], p1=100 * mo.get('kept', 1), p2=max(offs))
+                                    + (tr(' {out} stack không ghép được, lý do ở nhật ký trang Chạy.').format(out=out) if out else ''))
         else:
-            self.q_note.setText(tr('Ảnh giữa: độ phủ sau khi ghép (càng sáng càng nhiều khung chồng lên). Viền được cắt ở '
-                                'vùng phủ dưới 45%.') if cov else '')
+            self.q_note.setText(tr('Ảnh giữa là độ phủ, càng sáng càng nhiều khung. Viền phủ dưới 45% bị cắt.') if cov else '')
         self._show(cov, tr('Độ phủ của ảnh ghép') if cov else tr('Chưa có ảnh độ phủ'))
