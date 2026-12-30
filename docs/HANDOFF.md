@@ -15,9 +15,10 @@ Chủ dự án: "Ở phần mask ngân hà chưa thông minh như mask HA. Ngoà
 - VERIFIED: `region_mask_synthetic` 18, `plates_synthetic` 21, `milkyway_scene` 61, `as_shot` 20, `as_shot_more` 15, `milkyway_split` 11, `autotune_synthetic` 48, `trees_*` 52, `areas` 30, `rules` 139; `gui_region_mask` 26 trên bản sao `d600alc-2` và `oppo-cay-leu-050`; `gui_regions`, `gui_export_view` (phần `edit`), `gui_areas`, `gui_land`, `gui_auto`, `gui_round3`, `gui_timelapse`, `gui_trails project`, `i18n_check` đạt.
 - Trượt sẵn từ `main`, chưa sửa: `gui_dot3` đòi 26 thanh vệt sao trong khi `main` có 28; `gui_dot1` nút xanh khi thiếu `starnet` (đã ghi bên dưới), phần pano của bài này thiếu dữ liệu nên chưa chạy.
 - Còn sót: ảnh X-T5 (vùng Thiên Nga) có một cột hẹp ở mép trái bị nhận nhầm, vì stack sáng sẵn ở đó. Tẩy tay được.
-- PENDING: chủ dự án chưa tự tô thử. Chưa chạy gate đủ, M31, Orion (không đụng deep-sky), cần chạy trước khi gộp. Chưa thử trên Mac, Linux, và trên pano thật. Mở trang Hoàn thiện của dự án có bản đồ lâu thêm khoảng 2 giây.
+- VERIFIED (2026-12-31, commit 0dda1e9): gate đủ `run_parallel.py` 840 mục đạt, M31 và Orion lệch 0.
+- PENDING: chủ dự án chưa tự tô thử. Chưa thử trên Mac, Linux, và trên pano thật. Mở trang Hoàn thiện của dự án có bản đồ lâu thêm khoảng 2 giây.
 - App điện thoại (`Core/band.cpp`) CHƯA có `light_of_band`; `band()` giữ nguyên nên hai bên vẫn khớp phần cũ.
-- Nhánh `feat/nhap-anh-moi` đang sửa cùng `gui/en.py`, `gui/common.py`: gộp sau thì xem xung đột.
+- Gate trên chạy trước khi lấy `main` về. `main` nay ở 635402e (đã có `feat/nhap-anh-moi`), gộp thử vướng 7 tệp: `gui/en.py`, `gui/pages/areas.py`, `gui/pages/finish.py`, `project.py`, `gate/run_gate.py`, CHANGELOG, HANDOFF. `main` có đổi engine (`seethrough.py`, `see_through: 4`), nên gỡ xong phải chạy lại gate trên bản gộp.
 
 ## Máy ảnh Fujifilm, thử bằng RAF X-T5 thật (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
