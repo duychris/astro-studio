@@ -1,5 +1,12 @@
 # Changelog
 
+## Chưa phát hành: lần mở đầu theo ngôn ngữ của máy (Claude, 2026-12-31, nhánh `claude/project-thread-tlk0mv`)
+
+- **Người nước ngoài cài mới thì app mở bằng tiếng Anh.** Trước đây lần mở đầu luôn là tiếng Việt, kể cả khi chọn English lúc cài. Máy để tiếng Việt hoặc vùng Việt Nam thì vẫn tiếng Việt.
+  Bản đang dùng giữ nguyên ngôn ngữ, lựa chọn trong menu vẫn thắng.
+- **Bản Windows dựng tự động** trên máy của GitHub (`windows.yml`): bộ cài và `.zip`, cài thử, mở thử, chạy bộ kiểm. Cần cho việc xin ký số.
+- **Trang chủ tiếng Anh viết lại** bằng lời thường, đưa lý do nên dùng và cách làm lên đầu. Chưa đưa lên mạng.
+
 ## Chưa phát hành: máy ảnh Fujifilm, sao ở góc tối (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
 Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans đúng ngay, sáu chỗ sau thì sai và đã sửa:

@@ -136,19 +136,21 @@ def git(*a):
 # What people double-click. A .cmd cannot carry an icon and flashes a black window. The compiler comes with Windows.
 LAUNCHER = r"""using System; using System.Diagnostics; using System.IO; using System.Reflection; using System.Text; using System.Windows.Forms;
 [assembly: AssemblyTitle("SkyRadar Astro Studio")] [assembly: AssemblyProduct("SkyRadar Astro Studio")]
+[assembly: AssemblyCompany("SkyRadar")] [assembly: AssemblyVersion("@VERSION@")] [assembly: AssemblyInformationalVersion("@VERSION@")]
 static class P { [STAThread] static void Main(string[] a) {
   string d = AppDomain.CurrentDomain.BaseDirectory, py = Path.Combine(d, "python", "pythonw.exe");
   var s = new StringBuilder("-m astrostudio gui");
   foreach (string x in a) s.Append(" \"").Append(x.EndsWith("\\") ? x + "\\" : x).Append('"');
   try { Process.Start(new ProcessStartInfo(py, s.ToString()) { WorkingDirectory = d, UseShellExecute = false }); }
-  catch (Exception e) { MessageBox.Show("Không mở được app. Thư mục có thể bị thiếu file, hãy chép lại cả thư mục.\n\n" + e.Message, "SkyRadar Astro Studio"); } } }
+  catch (Exception e) { MessageBox.Show("The app could not be opened. Files may be missing from its folder: copy the whole folder again.\n\nKhông mở được app. Thư mục có thể bị thiếu file, hãy chép lại cả thư mục.\n\n" + e.Message, "SkyRadar Astro Studio"); } } }
 """
 
 
 def launcher(exe):
     csc = Path(os.environ['WINDIR']) / 'Microsoft.NET' / 'Framework64' / 'v4.0.30319' / 'csc.exe'
     src = exe.with_suffix('.cs')
-    src.write_text(LAUNCHER, encoding='utf-8-sig')
+    version = re.search(r"__version__ = '([\d.]+)", (REPO / 'astrostudio' / '__init__.py').read_text(encoding='utf-8')).group(1)
+    src.write_text(LAUNCHER.replace('@VERSION@', version), encoding='utf-8-sig')
     try:
         r = subprocess.run([str(csc), '/nologo', '/target:winexe', '/optimize', f'/win32icon:{REPO / "astrostudio" / "gui" / "icon.ico"}',
                             '/reference:System.Windows.Forms.dll', f'/out:{exe}', str(src)], capture_output=True, text=True)

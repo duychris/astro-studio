@@ -23,6 +23,7 @@ from astropy.io import fits
 GATE = Path(__file__).resolve().parent
 ROOT = GATE.parent
 # a second working folder of the repo (git worktree) has no gate/data: point ASTRO_GATE_DATA at the real one
+os.environ.setdefault('ASTRO_LANG', 'vi')         # the texts the checks look for, whatever this computer speaks
 DATA = Path(os.environ.get('ASTRO_GATE_DATA') or GATE / 'data')
 sys.path.insert(0, str(ROOT))
 

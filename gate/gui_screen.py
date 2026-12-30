@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+os.environ.setdefault('ASTRO_LANG', 'vi')         # the texts the checks look for, whatever this computer speaks
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from PyQt6.QtCore import QPointF, QRectF
