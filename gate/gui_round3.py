@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+os.environ.setdefault('ASTRO_LANG', 'vi')         # the texts the checks look for, whatever this computer speaks
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('QT_QPA_FONTDIR', 'C:/Windows/Fonts')
 

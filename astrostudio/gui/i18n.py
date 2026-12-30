@@ -13,15 +13,27 @@ import string
 import sys
 from functools import lru_cache
 
-from PyQt6.QtCore import QSettings
+from PyQt6.QtCore import QLocale, QSettings
 
 LANGS = {'vi': 'Tiếng Việt', 'en': 'English'}
 _MARKED = re.compile('[à-öø-ỹÀ-ÖØ-Ỹ]')              # letters with Vietnamese marks; × lies between them and is not one
 
 
+def of_system(system=None):
+    """the language of the first start: Vietnamese on a computer set to Vietnamese (its texts or its region), else English"""
+    system = system or QLocale.system()
+    return 'vi' if any(x.lower().split('-')[0] == 'vi' for x in (system.name().replace('_', '-'), *system.uiLanguages())) else 'en'
+
+
 def saved():
-    v = QSettings('AstroStudio', 'AstroStudio').value('language', 'vi')
-    return v if v in LANGS else 'vi'
+    s = QSettings('AstroStudio', 'AstroStudio')
+    v = s.value('language')
+    if v in LANGS:
+        return v
+    # nothing chosen: a copy already in use was Vietnamese until 0.5.0 and stays so; a new one asks the system, once
+    v = 'vi' if s.contains('version') or s.contains('recent') else of_system()
+    save(v)
+    return v
 
 
 def save(lang):

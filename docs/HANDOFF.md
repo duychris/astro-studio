@@ -2,6 +2,14 @@
 
 Cập nhật: 2026-12-30, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Lần mở đầu theo ngôn ngữ của máy (Claude, 2026-12-31, nhánh `claude/project-thread-tlk0mv`)
+
+Chủ dự án: "Quan trọng nhất - app này tao muốn đẩy quốc tế".
+
+- `i18n.saved`: chưa chọn ngôn ngữ thì hỏi hệ thống một lần rồi lưu. Có `version` hoặc `recent` trong cài đặt là bản đã dùng từ trước, giữ tiếng Việt.
+- VERIFIED: `gate/language_synthetic.py` 9 mục đạt với PyQt6 giả (máy mây không có PyQt6).
+- PENDING: chạy với PyQt6 thật, `i18n_check`, và mở thử bản cài mới trên máy để tiếng Anh. Trình cài chưa chuyển ngôn ngữ đã chọn sang app.
+
 ## Máy ảnh Fujifilm, thử bằng RAF X-T5 thật (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
 Chủ dự án: "Xử lý bộ ảnh XT5 trong download đi", rồi "fix đi", "Chuẩn bị gộp". Nhánh nằm chờ tới 2026-12-30, chủ dự án xem ảnh rồi cho gộp ("Gộp nhánh Fuji"). CHƯA phát hành. Bộ ảnh: thẻ `memory/bo-anh-xt5.md`.

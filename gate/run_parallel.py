@@ -2,6 +2,7 @@
 import os,subprocess,sys,time
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
+os.environ.setdefault('ASTRO_LANG', 'vi')         # the texts the checks look for, whatever this computer speaks
 repo=str(Path(__file__).resolve().parent.parent)
 T="import tempfile;from pathlib import Path\nwith tempfile.TemporaryDirectory(prefix='gate_',ignore_cleanup_errors=True) as d: "
 parts={n:f'G.{n}()' for n in ('rules','flatten','milkyway_scene','cloud_over_hill','sharpen_land','camera_colours','sky_and_land_balance')}

@@ -34,6 +34,7 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `camera_synthetic.py` | Ảnh bình minh không thành flat, ghép lại đất, `align.npz` không bị giữ, trời không có sao, ảnh xem trước trong RAW (thumbnail, ảnh phụ HDR, máy cầm dọc), định vị khi không biết cỡ điểm ảnh (`x9_stars.json`: sao thật của stack 58 tấm). Gate gọi sẵn |
 | `lens_synthetic.py` | Kiểm `lens.py`, vòng quanh sao, ám màu nền trên cảnh giả có đáp án. `run_gate.py` gọi trong phần luật |
 | `noise_detail.py` | Đo khử nhiễu và làm nét trên ba cảnh trời giả có đáp án, chưa tới 1 phút. Chạy khi sửa `detail.py` |
+| `language_synthetic.py` | Ngôn ngữ lần mở đầu: máy mới theo hệ thống, bản đang dùng giữ tiếng Việt, chọn trong menu thì theo menu. Không đụng cài đặt thật |
 | `gui_data.py <thư mục trống>` | Khối tải danh mục sao trong app: mời tải, tiến độ, dừng, tải tiếp, lỗi, xong rồi định vị lại (máy chủ giả, không ra mạng) |
 | `update_synthetic.py` | Bản mới của app: chữ ký, so số bản, tệp tải hỏng hoặc bị đổi, trang tải (máy chủ giả, khoá tạo riêng cho bài kiểm). Gate gọi sẵn |
 | `gui_update.py <vi\|en> <thư mục ra>` | Khối báo bản mới: tìm thấy, tải, dừng, tải tiếp, tệp hỏng, cài; mục trong menu Trợ giúp, số bản ở hộp Giới thiệu (offscreen, máy chủ giả) |
