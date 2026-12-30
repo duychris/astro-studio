@@ -220,7 +220,7 @@ def preview_rgb(path, width=1600):
     if ext in camera.RAW_EXT:
         import cv2
         jpg = camera.embedded_jpeg(p)
-        img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR) if jpg else None
+        img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION) if jpg else None
         if img is None:
             return None
         s = max(1, img.shape[1] // width)
@@ -261,7 +261,7 @@ def _view(path):
     import cv2
     import numpy as np
     jpg = camera.embedded_jpeg(path)
-    img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_REDUCED_GRAYSCALE_4) if jpg else None
+    img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_REDUCED_GRAYSCALE_4 | cv2.IMREAD_IGNORE_ORIENTATION) if jpg else None
     if img is None:
         return None
     size = (240, max(8, round(240 * img.shape[0] / img.shape[1])))

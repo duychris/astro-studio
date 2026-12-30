@@ -168,7 +168,7 @@ def _looks_flat(files):
             jpg = embedded_jpeg(files[i])
             if not jpg:
                 continue
-            img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_REDUCED_COLOR_4)
+            img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_REDUCED_COLOR_4 | cv2.IMREAD_IGNORE_ORIENTATION)
             if img is not None and not trails.is_flat((img[..., ::-1].astype(np.float32) / 255.0) ** 2.2):
                 return False
         except (OSError, TypeError, ValueError, cv2.error):
@@ -515,21 +515,57 @@ def lookup(name):
     return hits[0] if hits else None
 
 
+_AFTER_SCAN = re.compile(rb'\xff[^\x00\xd0-\xd7\xff]')       # the first marker that ends a run of coded picture data
+
+
+def _jpeg_at(data, i):
+    """Walk the JPEG that starts at byte i from marker to marker, so that what is stored inside its header (the EXIF thumbnail is a
+    whole JPEG of its own) does not count as its end. -> (end, True when it is a picture to look at), or None when it is no JPEG.
+    Not to look at: lossless data (the raw picture itself in DNG and CR2) and the gain map phones add for HDR screens."""
+    k, photo, gain = i + 2, False, False
+    while k + 4 <= len(data) and data[k] == 0xFF:
+        m = data[k + 1]
+        if m == 0xFF:                            # padding
+            k += 1
+            continue
+        if m == 0xD9:
+            return k + 2, photo and not gain
+        if m == 1 or 0xD0 <= m <= 0xD7:          # markers without a length
+            k += 2
+            continue
+        size = struct.unpack('>H', data[k + 2:k + 4])[0]
+        if m < 0xC0 or m == 0xD8 or size < 2:
+            return None
+        part = data[k + 4:k + 2 + size]
+        if m in (0xC0, 0xC1, 0xC2):
+            photo = part[:1] == b'\x08'
+        elif m == 0xC3:                          # lossless: only its end is of interest
+            j = data.find(b'\xff\xd9', k)
+            return (j + 2, False) if j > 0 else None
+        elif m == 0xE1 and b'GainMapMax' in part or m == 0xE2 and part.startswith(b'urn:iso:std:iso:ts:21496:-1\0') and len(part) > 40:
+            gain = True                          # its own numbers; the photo it belongs to only says that there is one
+        k += 2 + size
+        if m == 0xDA:
+            s = _AFTER_SCAN.search(data, k)
+            if not s:
+                return None
+            k = s.start()
+    return (k + 2, photo and not gain) if data[k:k + 2] == b'\xff\xd9' else None
+
+
 def embedded_jpeg(path, max_bytes=60 << 20):
     """Largest JPEG preview embedded in a RAW file (bytes) or None. Cameras store a full-size or
-    near-full-size preview, which is enough for a first look without demosaicing."""
+    near-full-size preview, which is enough for a first look without demosaicing.
+    It lies as the sensor does. Phones and Fujifilm write into it as well how the camera was held, and OpenCV turns such a picture
+    by itself: decode it with IMREAD_IGNORE_ORIENTATION, or it is turned twice."""
     p = Path(path)
     if p.suffix.lower() not in RAW_EXT:
         return None
     data = p.read_bytes()[:max_bytes]
-    best, i = None, data.find(b'\xff\xd8\xff')
+    best, i = (0, 0), data.find(b'\xff\xd8\xff')
     while i >= 0:
-        j = data.find(b'\xff\xd9', i)
-        while j > 0 and j - i < 1500:            # skip tiny thumbnails' early EOI
-            j = data.find(b'\xff\xd9', j + 2)
-        if j < 0:
-            break
-        if best is None or (j - i) > len(best):
-            best = data[i:j + 2]
-        i = data.find(b'\xff\xd8\xff', j)
-    return best if best and len(best) > 20000 else None
+        end, look = _jpeg_at(data, i) or (i + 2, False)
+        if look and end - i > best[1] - best[0]:
+            best = i, end
+        i = data.find(b'\xff\xd8\xff', end)
+    return data[best[0]:best[1]] if best[1] - best[0] > 20000 else None

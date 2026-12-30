@@ -121,9 +121,9 @@ def _look(path):
         if not jpg:
             return None
         buf = np.frombuffer(jpg, np.uint8)
-        img = cv2.imdecode(buf, cv2.IMREAD_REDUCED_GRAYSCALE_2)
+        img = cv2.imdecode(buf, cv2.IMREAD_REDUCED_GRAYSCALE_2 | cv2.IMREAD_IGNORE_ORIENTATION)
         if img is not None and max(img.shape) < 1200:
-            img = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
+            img = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE | cv2.IMREAD_IGNORE_ORIENTATION)
         return None if img is None else img.astype(np.float32)
     if Path(path).suffix.lower() in TIFF_EXT:                  # as it is, like the preview of a RAW file
         d = imread(path, cv2.IMREAD_ANYDEPTH)
