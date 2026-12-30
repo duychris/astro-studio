@@ -588,9 +588,21 @@ WINDOW = {
     'Các thanh của vùng: {gname}': 'Sliders of the region: {gname}',
     'Vùng {gname}': '{gname} region',
     'Vẽ ranh giới app dùng để tách trời và đất': 'Draw the border the app uses between sky and land',
-    'Làm tối các vùng khác': 'Dim the other regions',
-    'Chỉ để nhìn vùng đang chỉnh. Ảnh xuất ra không bị ảnh hưởng.':
-        'Only to help you see the region you are editing. The exported image is not affected.',
+    'Xem vùng đã chọn': 'Show the selected region',
+    'Phủ đỏ phần ảnh mà các thanh của vùng này chỉnh tới, càng đỏ càng nhiều. Ảnh xuất ra không bị ảnh hưởng.':
+        'Lays red over the part of the picture the sliders of this region reach: the redder, the more. The exported image is not affected.',
+    'Tô thêm hay tẩy bớt ngay trên ảnh. Mép mềm app tự làm lại sau mỗi nét.':
+        'Paint more on or wipe some off, right on the picture. The app makes the soft edge again after every stroke.',
+    'Khoanh lại cho sát': 'Fit to the light',
+    'Dự án này còn dùng vùng Ngân Hà kiểu cũ, một dải rộng. Bấm để app khoanh theo ánh sáng trong ảnh: '
+    'ôm từng đám sao, chừa khe bụi và mây. Hoàn tác được.':
+        'This project still uses the older Milky Way region, one wide stripe. Press to have the app follow the light in the picture: '
+        'every star cloud in, dust lanes and clouds out. You can undo it.',
+    'Vùng này đang theo chỗ bạn đã sửa.': 'This region follows what you painted.',
+    'Sao và mặt đất đã tách từ lúc ghép ảnh, ở đây chỉ xem được, không sửa được.':
+        'The stars and the land were separated when the photos were stacked. Here you can look at them, not change them.',
+    'Phần đỏ là vùng được chỉnh. Cọ: tô thêm · Tẩy: bỏ bớt · Mép tự mềm':
+        'Red is edited. Brush adds · Eraser removes · Edges stay soft',
     'Ảnh này hầu như không có Ha. Máy ảnh chưa độ thường không ghi được.':
         'This image has almost no Ha. Unmodified cameras usually cannot record it.',
     'Chọn màu để chỉnh: {gname}': 'Choose a color to adjust: {gname}',
@@ -1833,6 +1845,8 @@ ENGINE = {
     '{p0} khác cỡ ảnh với flat': '{p0} is not the same size as the flat',
     '   {p0} sao dùng để cân màu: đỏ x{p1:.3f}, lam x{p2:.3f} so với lục (sai số {p3:.3f}, {p4:.3f})':
         '   {p0} stars used for the color: red x{p1:.3f}, blue x{p2:.3f} against green (error {p3:.3f}, {p4:.3f})',
+    '   ! mất tệp vùng đã sửa {p0}, dùng vùng app tìm':
+        '   ! the file of your edited region is missing ({p0}); the region found by the app is used',
     '   ! chỉ định vị được gần đúng ({p0} sao, sai số {p1:.1f} px)':
         '   ! only roughly located ({p0} stars, error {p1:.1f} px)',
     '   dự án cũ dùng GraXpert: nay gỡ nền bằng cách của Astro Studio':

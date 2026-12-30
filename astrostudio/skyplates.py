@@ -21,6 +21,7 @@ FILE = Path(__file__).with_name('skyplates.bin')
 TO_GALACTIC = np.array([[-.0548755604, -.8734370902, -.4838350155], [.4941094279, -.4448296300, .7469822445],
                         [-.8676661490, -.1980763734, .4559837762]])               # J2000 -> galactic, rows: axes
 SIDE = 1024                                                                       # the size guide() works at
+LANES = .6                                                                        # how far a dark lane belongs to the band around it
 
 
 @functools.lru_cache(1)
@@ -108,6 +109,101 @@ def band(gal, S):
     least, top = min(float(np.percentile(v, 5)), .032), float(np.percentile(v, 97))
     some = float(_sm(top, .034, .046))                                            # away from the plane there is none
     return (some * S * _sm((whole - least) / max(top - least, 1e-4), .1, .48)).astype(np.float32)
+
+
+def light_of_band(sl, gal, S):
+    """Where the Milky Way shows in this picture, point by point: band() says where it lies, how far each star cloud, arm and dark
+    lane reaches is measured in the picture, as guide() does for hydrogen. sl: linear picture without its stars, H x W x 3, sky
+    level included; S: how much of every point is sky. -> (0-1, the size of S; how surely the picture shows it, 0-1), or None =
+    band() has to do.
+
+    The light of the picture is a slow surface (glow of the sky, a town, the lens) and the band as the plate has it; what is left
+    over at the size of a cloud or a lane is the picture's own word. What is left over and wider than that is glow the surface did
+    not catch, or haze: there the plate is right."""
+    h, w = S.shape
+    q = max(1., max(h, w) / SIDE)
+    W, H = int(round(w / q)), int(round(h / q))
+    u = max(W, H) / 1024
+    small = lambda x: cv2.resize(x.astype(np.float32), (W, H), interpolation=cv2.INTER_AREA)  # noqa: E731
+    a, s, gal = small(sl), small(S), small(gal)
+    told = band(gal, s)
+    if told is None or not told.max() > .05:
+        return None
+    a = np.dstack([cv2.medianBlur(np.minimum(cv2.medianBlur(c, 5), c), 5) for c in cv2.split(a)])             # what was left of the stars
+    clear = cv2.erode((s > .97).astype(np.float32), np.ones((3, 3), np.uint8)) * (a.min(2) > 0)
+    light, whole = plate(LIGHT, gal), plate(WHOLE, gal)
+
+    t = max(4, int(round(10 * u)))
+    gw, gh = W // t, H // t
+    tile = lambda x: x[:gh * t, :gw * t].reshape(gh, t, gw, t).transpose(0, 2, 1, 3).reshape(gh, gw, t * t)  # noqa: E731
+    use = tile(clear).mean(2) > .9
+    N = int(use.sum())
+    if N < 200:
+        return None
+    Y, X = np.nonzero(use)
+    slow = _terms(2 * (X + .5) / gw - 1, 2 * (Y + .5) / gh - 1)
+    top = float(np.percentile(light[s > .97], 97))
+    p = tile(light / top).mean(2)
+    T = np.c_[slow, p[use]]
+    mad = lambda x: 1.4826 * float(np.median(np.abs(x)))  # noqa: E731
+    seen, co, much, off = [], [], [], []
+    for c in range(3):
+        v = np.median(tile(a[..., c]), 2)[use].astype(np.float64)
+        wt, unit = np.ones(N), float(np.median(v))
+        for _ in range(12):
+            k = _fit(T, v, wt)
+            if k is None:
+                return None
+            e = v - T @ k
+            wt = 1 / (1 + (e / (3 * max(mad(e), 1e-4 * unit))) ** 2) ** 2
+        seen.append(v)
+        co.append(k[:10])
+        much.append(max(float(k[10]), 0.))
+        off.append(max(mad(e), 1e-4 * unit))
+    much, off = np.array(much), np.array(off)
+    if not much.max() > 0:
+        return None
+    each = much / off ** 2 / (much ** 2 / off ** 2).sum()                         # the colour that shows it best counts most; 1 = as the plate says
+
+    # as in guide(): the picture has to look more like the plate than like the plate moved about
+    e = sum(k * (v - slow @ b) for k, v, b in zip(each, seen, co))
+    e = e - slow @ np.linalg.lstsq(slow, e, rcond=None)[0]
+    e = np.clip(e, -6 * mad(e), 6 * mad(e))
+
+    def alike(dx, dy):
+        v = p[(Y + dy) % gh, (X + dx) % gw]
+        v = v - slow @ np.linalg.lstsq(slow, v, rcond=None)[0]
+        return float((v * e).sum() / np.sqrt(max((v * v).sum() * (e * e).sum(), 1e-300)))
+    here = alike(0, 0)
+    chance = np.sqrt(np.mean([alike(gw * i // 4, gh * j // 4) ** 2 for j in range(4) for i in range(4) if i or j]))
+    trust = float(_sm(here / max(float(chance), 1 / np.sqrt(N)), 1.2, 2.2) * _sm(here, .1, .3))
+    if not trust > .05:
+        return None
+
+    yy, xx = np.mgrid[0:H, 0:W]
+    A = _terms(2 * (xx + .5) / (gw * t) - 1, 2 * (yy + .5) / (gh * t) - 1)
+    own = sum(k * (a[..., c] - A @ co[c]) for c, k in enumerate(each)).astype(np.float32) - light / top
+    own = np.clip(own, -1.5, 1.5)
+    k = clear + 1e-4 * s
+    near, mid = _by(own, k, 2.5 * u), _by(own, k, 9 * u)
+    n = max(1, int(8 * u))
+    less = lambda x: cv2.resize(x, (max(1, W // n), max(1, H // n)), interpolation=cv2.INTER_AREA)  # noqa: E731
+    far = cv2.resize(_g(less(own * k), 75 * u / n) / np.maximum(_g(less(k), 75 * u / n), 1e-4), (W, H), interpolation=cv2.INTER_LINEAR)
+    plain = (clear > 0) & (told < .05)                                            # sky without any of it: what is seen there is grain
+    grain = max(mad((near - mid)[plain]), 1e-3) if plain.sum() > 500 else .05
+    d = (near - mid) ** 2
+    own = mid - far + (near - mid) * d / (d + 9 * grain * grain)                  # fine shape only where it stands out of the grain
+    # between branches the sky is not seen clearly: the plate again
+    sure = trust * _sm(_g(clear, 22 * u), .35, .85)
+    e = min(int(36 * u), W // 4, H // 4)                                          # nor at the rim of a stack, where fewer frames lie: what is seen beside it goes on
+    own = own[np.clip(yy, e, H - 1 - e), np.clip(xx, e, W - 1 - e)]
+    ref = whole[s > .97]
+    least, most = min(float(np.percentile(ref, 5)), .032) / top, float(np.percentile(ref, 97)) / top
+    own = np.minimum(own, 1.2 * np.maximum(whole / top - least, 0))               # more light than the plate has only where it has some: not a town
+    v = light / top + sure * own + LANES * (whole - light) / top                  # the plate knows its lanes: they are half closed
+    look = _sm(_g(told, 14 * u), .02, .5)
+    m = (_sm((v - least) / max(most - least, 1e-4), .04, .8) * look).astype(np.float32)
+    return np.clip(cv2.resize(m, (w, h), interpolation=cv2.INTER_CUBIC), 0, 1) * S, trust
 
 
 # ---------------------------------------------------------------- hydrogen

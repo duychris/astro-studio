@@ -1,5 +1,13 @@
 # Changelog
 
+## Chưa phát hành: vùng Ngân Hà ôm sát, xem và sửa được (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`)
+
+- **Vùng Ngân Hà ôm theo ánh sáng trong ảnh** như vùng Ha: lấy từng đám sao, chừa khe bụi, mây, cành cây, quầng đèn. Trước đây là một dải rộng phủ lên cả trời trống. Áp cho dự án Ngân Hà và pano mới đã định vị sao.
+- **Dự án cũ giữ nguyên ảnh.** Dự án làm bằng 0.5.0 trở đi có thêm nút **Khoanh lại cho sát** ở vùng Ngân Hà và Nền, hoàn tác được.
+- **"Làm tối các vùng khác" đổi thành "Xem vùng đã chọn"**: phủ đỏ đúng phần ảnh mà các thanh chỉnh tới, càng đỏ càng nhiều.
+- **Sửa vùng…** (Ngân Hà, Ha, Nền): tô thêm bằng Cọ, bỏ bớt bằng Tẩy. Mép mềm app tự làm lại sau mỗi nét, nét to mép rộng, nét nhỏ mép hẹp. Có Hoàn tác, Về vùng app tìm. Sao và Đất chỉ xem.
+- Bài kiểm mới: `gate/region_mask_synthetic.py`, `gate/gui_region_mask.py`.
+
 ## Chưa phát hành: máy ảnh Fujifilm, sao ở góc tối (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
 Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans đúng ngay, sáu chỗ sau thì sai và đã sửa:

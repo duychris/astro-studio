@@ -49,7 +49,7 @@ def to_remove(root, keep_output):
     """-> the paths that go when the project is deleted: the folder itself when nothing in it is to stay"""
     root = Path(root)
     there = {p.name for p in root.iterdir()}
-    marks = sorted(n for n in there if re.fullmatch(r'marks_.+_[0-9a-f]{10}\.png', n))         # painted on photos of a panorama
+    marks = sorted(n for n in there if re.fullmatch(r'(marks_.+|mw|ha)_[0-9a-f]{10}\.png', n))         # painted on photos of a panorama, on regions of the sky
     keep = keep_output and (root / 'output').is_dir() and any((root / 'output').iterdir())
     if there <= {*OWN, *marks} and not keep:
         return [root]

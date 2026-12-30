@@ -1,6 +1,23 @@
 # Bàn giao
 
-Cập nhật: 2026-12-30, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+
+## Vùng Ngân Hà ôm sát, xem và sửa mask (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`, tách từ `main` 2930c75, đã commit trên máy, CHƯA đẩy lên GitHub, CHƯA gộp)
+
+Chủ dự án: "Ở phần mask ngân hà chưa thông minh như mask HA. Ngoài ra, thay vì Làm tối các vùng khác thì đổi thành: Xem vùng đã chọn => hiển thị mask => có thể modify mask - tự tạo lại feather sau khi tẩy".
+
+- Nguyên nhân: từ 0.5.0 `skyplates.band()` (bản đồ, đã lấp khe bụi) thay hẳn phần đo trong ảnh, rồi `_feather` làm mềm thêm.
+- `skyplates.light_of_band()`: tách ảnh thành nền chậm + dải theo bản đồ, phần dư cỡ đám mây sao và khe bụi là tiếng nói của ảnh. Ảnh không khớp bản đồ (mây che, chưa định vị) thì trả `None`, dùng vùng cũ. `mwlayers._melt` làm mép mềm.
+- Tham số mới của `mw_layers` (`mwlayers.CHOICES`), mặc định không đổi gì, không tăng `version`: `mw_seen` (mẫu dự án mới đặt 1), `mask_mw`, `mask_ha` (tên PNG trong thư mục dự án). `masked(c, p)` chọn vùng theo ba khoá này; khoá `reach` là chỗ thanh Ngân Hà tác động.
+- PNG lưu nét cứng: 255 tô thêm, 0 đã tẩy, 128 theo app. `painted()` dựng mép mềm từ đó mỗi lần, nên tẩy đi tẩy lại không mòn mép. Nền trời sửa qua mask Ngân Hà đảo ngược. Ha tô thêm chỉ lấy ánh đỏ có thật trong ảnh.
+- Giao diện: `finish.py` (`_show_region`, `_see_band`), `areas.py` (kind `region`), `widgets.py` (`land_show`, `veil`). Xoá dự án thì xoá luôn `mw_*.png`, `ha_*.png` (`project.to_remove`).
+- VERIFIED: ảnh D4 và X-T5 với 24 tổ hợp cách mở, thanh trượt, cỡ ảnh: không bật gì thì trùng từng byte với `main`. Bước `mw_layers` thật trên ảnh OPPO 12 Mpx có tẩy: tệp xuất lệch bản xem trước 0,0009.
+- VERIFIED: `region_mask_synthetic` 18, `plates_synthetic` 21, `milkyway_scene` 61, `as_shot` 20, `as_shot_more` 15, `milkyway_split` 11, `autotune_synthetic` 48, `trees_*` 52, `areas` 30, `rules` 139; `gui_region_mask` 26 trên bản sao `d600alc-2` và `oppo-cay-leu-050`; `gui_regions`, `gui_export_view` (phần `edit`), `gui_areas`, `gui_land`, `gui_auto`, `gui_round3`, `gui_timelapse`, `gui_trails project`, `i18n_check` đạt.
+- Trượt sẵn từ `main`, chưa sửa: `gui_dot3` đòi 26 thanh vệt sao trong khi `main` có 28; `gui_dot1` nút xanh khi thiếu `starnet` (đã ghi bên dưới), phần pano của bài này thiếu dữ liệu nên chưa chạy.
+- Còn sót: ảnh X-T5 (vùng Thiên Nga) có một cột hẹp ở mép trái bị nhận nhầm, vì stack sáng sẵn ở đó. Tẩy tay được.
+- PENDING: chủ dự án chưa tự tô thử. Chưa chạy gate đủ, M31, Orion (không đụng deep-sky), cần chạy trước khi gộp. Chưa thử trên Mac, Linux, và trên pano thật. Mở trang Hoàn thiện của dự án có bản đồ lâu thêm khoảng 2 giây.
+- App điện thoại (`Core/band.cpp`) CHƯA có `light_of_band`; `band()` giữ nguyên nên hai bên vẫn khớp phần cũ.
+- Nhánh `feat/nhap-anh-moi` đang sửa cùng `gui/en.py`, `gui/common.py`: gộp sau thì xem xung đột.
 
 ## Máy ảnh Fujifilm, thử bằng RAF X-T5 thật (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
@@ -1181,7 +1198,7 @@ PENDING:
 ## Dải Ngân Hà: ảnh gốc trung tính, thanh trượt theo vùng (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
 
 Chủ dự án chốt: mặc định là ảnh trung tính như Sequator, người dùng tự sửa từng vùng. Bước mới `mw_layers` (`mwlayers.py`) thay `mw_finish`
-trong bộ mẫu dự án mới. Trang Hoàn thiện có nút chọn vùng: Ảnh, Ngân Hà, Ha, Nền, Sao, Đất; ô "Làm tối các vùng khác" để nhìn vùng đang chỉnh.
+trong bộ mẫu dự án mới. Trang Hoàn thiện có nút chọn vùng: Ảnh, Ngân Hà, Ha, Nền, Sao, Đất; ô "Làm tối các vùng khác" (từ 2026-12-31 là "Xem vùng đã chọn") để nhìn vùng đang chỉnh.
 Phần dưới (đất chung đường cong với trời ở kiểu "Màu thật") nay chỉ chạy với dự án `mw_finish` có `flatten`.
 
 VERIFIED:

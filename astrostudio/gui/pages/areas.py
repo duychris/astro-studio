@@ -1,7 +1,9 @@
-"""Finish page, painting a region on the picture. One bar under the picture, two uses:
+"""Finish page, painting a region on the picture. One bar under the picture, three uses:
 
 - the land of a timelapse or a star trail picture: the app finds it by itself, here it is corrected (skymask.corrected());
-- single objects of a deep-sky picture, each with a few sliders of its own (areas.py): layer 'Vật'.
+- single objects of a deep-sky picture, each with a few sliders of its own (areas.py): layer 'Vật';
+- the regions of a landscape the app measured (mwlayers.region): the user paints more on or wipes some off, hard strokes, and after
+  every stroke the soft edge is made anew from them (mwlayers.repaint). Kept is what was painted, not the mask that came of it.
 
 Nothing changes before 'Áp dụng', and that is one step for undo."""
 import hashlib
@@ -13,7 +15,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QListWidget, QMenu, QPushButton, QSlider, QVBoxLayout, QWidget
 
-from ... import areas, skymask
+from ... import areas, mwlayers, skymask
 from ...imageio import autostretch
 from ..common import label, seg
 from ..i18n import native, tr
@@ -88,7 +90,8 @@ class AreaMixin:
     def _area_says(self, text=''):
         a = self._area
         if a:
-            self.a_said.setText(text or (tr('Phần tô màu là đất. Cọ: thêm đất · Tẩy: trả lại cho trời · Giữ chuột phải để dời ảnh') if a.kind == 'land' else
+            self.a_said.setText(text or (tr('Phần đỏ là vùng được chỉnh. Cọ: tô thêm · Tẩy: bỏ bớt · Mép tự mềm') if a.kind == 'region' else
+                                         tr('Phần tô màu là đất. Cọ: thêm đất · Tẩy: trả lại cho trời · Giữ chuột phải để dời ảnh') if a.kind == 'land' else
                                          tr('Tô lên vật muốn chỉnh riêng · Giữ chuột phải để dời ảnh')))
 
     def _area_mode(self, i):
@@ -97,11 +100,14 @@ class AreaMixin:
 
     def _area_ui(self):
         if self._area and self._area.open:
+            if self._area.kind == 'region':
+                self._region_stroke(self._area)
             self.a_undo.setEnabled(bool(self.viewer.land_steps))
 
     def _area_clear(self):
         a = self._area
-        if a and a.kind == 'land':
+        if a and a.kind in ('land', 'region'):
+            a.back = True
             self.viewer.land_set(a.base)
         else:
             self.viewer.land_clear()
@@ -121,6 +127,15 @@ class AreaMixin:
         self._area = SimpleNamespace(kind='land', open=False, index=None, name='', mask=None, spot=None)
         self._finish_busy()
         self._request_preview()                      # a video is shown as it moves: the land is painted on the photo itself
+
+    def start_region_edit(self, name):
+        """correct the mask of a region of the landscape: 'mw', 'ha' or 'sky'"""
+        if not self._area_ready():
+            return
+        self.end_pick()
+        self._area = SimpleNamespace(kind='region', name=name, open=False)
+        self._finish_busy()
+        self._request_preview()                      # the picture may be shown under a red mask already
 
     def start_area(self, index=None, spot=None):
         """paint an object. index: one that is in the list already; spot: what the catalogue says about it"""
@@ -142,22 +157,26 @@ class AreaMixin:
             path, crop = self.preview.paths[-1], self.preview.prev._crop
             a.base = fit(1 - crop(skymask.corrected(path)))
             a.mask = fit(1 - crop(skymask.corrected(path, self.ui_vals.get('land') or '')))
+        elif a.kind == 'region':
+            self._region_open(a, w, h)
         elif a.mask is not None:
             a.mask = fit(self.preview.prev._crop(a.mask))
-        self.viewer.begin_land(a.mask, QColor(C['accent']))
-        a.start = self.viewer.land_mask()
+        self.viewer.begin_land(a.mask, *((QColor.fromRgbF(*mwlayers.RED), mwlayers.VEIL) if a.kind == 'region' else (QColor(C['accent']),)))
+        a.start = a.seen = self.viewer.land_mask()
         self.a_mode.button(0).setChecked(True)
         self.viewer.erase = False
         self.viewer.set_brush(self.a_size.value())
         self.a_bright.setVisible(a.kind == 'land')
-        self.a_clear.setText(tr('Về vùng app tìm') if a.kind == 'land' else tr('Xoá hết'))
+        self.a_clear.setText(tr('Xoá hết') if a.kind == 'object' else tr('Về vùng app tìm'))
+        for b in self.a_point.buttons:
+            b.setVisible(a.kind != 'region')         # it outlines things, and a stretch of sky is none
         self.a_clear.setToolTip(tr('Bỏ mọi chỗ bạn đã sửa. Hoàn tác được.'))
         self._area_shown(True)
         self._area_says()
         self.a_point.enter()
         self._area_ui()
         self.viewer.setFocus()
-        if a.spot:
+        if a.kind == 'object' and a.spot:
             o = a.spot
             if not self.a_point.ask(o['x'], o['y'], lambda found: areas.best_piece(found, o['r'], (img.height(), img.width())), self._area_disc):
                 self._area_disc()
@@ -183,7 +202,7 @@ class AreaMixin:
             self.a_bright.setChecked(False)
             self._area_shown(False)
         if keep and mask is not None and self._mine() and not np.array_equal(mask, a.start):
-            (self._keep_land if a.kind == 'land' else self._keep_object)(a, mask)
+            {'land': self._keep_land, 'region': self._keep_region, 'object': self._keep_object}[a.kind](a, mask)
         if getattr(self, '_last_final', None) is not None and self.rail.current == 5:
             self._show_final(keep_view=False)
             if self._mine():
@@ -193,6 +212,7 @@ class AreaMixin:
     def _area_shown(self, on):
         self.area_bar.setVisible(on)
         self.view_bar.setVisible(not on)
+        self.land['mw_layers'].tools.setEnabled(not on)
         self._show_next()
 
     def _area_step(self):
@@ -217,6 +237,51 @@ class AreaMixin:
         self.ui_vals['land'] = name
         self._land_note()
 
+    # ---------- a region of the landscape. a.paint: what was painted, 255 = put in, 0 = taken out, 128 = as the app has it
+    def _region_open(self, a, w, h):
+        prev, key = self.preview.prev, 'mask_ha' if a.name == 'ha' else 'mask_mw'
+        base, S, u = prev.region(a.name, self.ui_vals)
+        a.u = u * w / base.shape[1]
+        a.app, a.sky = (cv2.resize(x, (w, h), interpolation=cv2.INTER_AREA) for x in (base, S))
+        a.base = np.uint8(np.clip(a.app, 0, 1) * 255 + .5)
+        a.none = np.full((h, w), 128, np.uint8)
+        old = self._area_file(self.ui_vals[key]) if self.ui_vals.get(key) else None
+        if old is None:
+            a.paint = a.none
+        else:
+            a.paint = cv2.resize(np.uint8(prev._crop(old) * 255 + .5), (w, h), interpolation=cv2.INTER_NEAREST)
+            if a.name == 'sky':                      # the sky is what the Milky Way leaves: painted on one, wiped off the other
+                a.paint = 255 - a.paint
+        a.steps, a.count, a.back = [], 0, False
+        a.mask = self._region_mask(a)
+
+    def _region_mask(self, a):
+        if a.paint is a.none:
+            return a.base
+        return np.uint8(np.clip(mwlayers.repaint(a.app, a.sky, a.paint, a.u), 0, 1) * 255 + .5)
+
+    def _region_stroke(self, a):
+        """a stroke ended, or was taken back: what it says is kept hard, the soft edge is made anew"""
+        n, now = len(self.viewer.land_steps), self.viewer.land_mask()
+        if n < a.count:
+            a.paint = a.steps.pop() if a.steps else a.none
+        else:
+            was, x = a.seen.astype(np.int16), now.astype(np.int16)
+            on, off = (x - was > 2) & (2 * (255 - x) < 255 - was), (was - x > 2) & (2 * x < was)
+            paint = a.none if a.back else np.where(on, np.uint8(255), np.where(off, np.uint8(0), a.paint)) if on.any() or off.any() else a.paint
+            a.steps, a.paint = (a.steps + [a.paint])[-n:] if n else [], paint
+            now = self._region_mask(a)
+            self.viewer.land_show(now)
+        a.count, a.back, a.seen = n, False, now
+
+    def _keep_region(self, a, _):
+        key = 'mask_ha' if a.name == 'ha' else 'mask_mw'
+        paint = 255 - a.paint if a.name == 'sky' else a.paint
+        name = self._area_save(self._uncropped(paint, None, 128, cv2.INTER_NEAREST), key[5:]) if ((paint < 64) | (paint > 191)).any() else ''
+        self._area_step()
+        self.ui_vals[key] = name
+        self._show_region(self.land['mw_layers'])
+
     def _keep_object(self, a, mask):
         some = (mask > 127).any()
         if not some and a.index is None:
@@ -235,8 +300,8 @@ class AreaMixin:
         self.ui_vals['areas'] = rows
         self._area_list(len(rows) - 1 if a.index is None else a.index)
 
-    def _uncropped(self, mask, old):
-        """the mask of the picture before the crop steps of an older project; old: what was there (0..1), None = nothing"""
+    def _uncropped(self, mask, old, empty=0, how=cv2.INTER_AREA):
+        """the mask of the picture before the crop steps of an older project; old: what was there (0..1), None = empty"""
         prev = self.preview.prev
         if not prev.crops:
             return mask
@@ -245,8 +310,8 @@ class AreaMixin:
         H, W = round(H * k), round(W * k)
         at = prev._crop(np.arange(H * W).reshape(H, W, 1))
         y, x = divmod(int(at[0, 0, 0]), W)
-        out = np.zeros((H, W), np.uint8) if old is None else np.uint8(cv2.resize(old.astype(np.float32), (W, H), interpolation=cv2.INTER_AREA) * 255 + .5)
-        out[y:y + at.shape[0], x:x + at.shape[1]] = cv2.resize(mask, at.shape[1::-1], interpolation=cv2.INTER_AREA)
+        out = np.full((H, W), empty, np.uint8) if old is None else np.uint8(cv2.resize(old.astype(np.float32), (W, H), interpolation=cv2.INTER_AREA) * 255 + .5)
+        out[y:y + at.shape[0], x:x + at.shape[1]] = cv2.resize(mask, at.shape[1::-1], interpolation=how)
         return out
 
     def _area_image(self):

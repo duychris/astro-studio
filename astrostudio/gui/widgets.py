@@ -108,6 +108,7 @@ class ImageViewer(QWidget):
         self.turn = False         # a drag turns the panorama instead of moving its picture
         self.pick = False         # the next click names a point of the picture
         self.ink = None           # colour of the brush, None: the accent colour
+        self.veil = None          # how much of the picture the paint hides, None: as the colour needs
         self.line = None          # [[x, y], ...] as fractions while the points of the horizon are being set
         self.spot = None          # (x, y) as fractions: the place that was clicked
         self.detail = None        # (QImage, QRectF as fractions): a sharper piece laid over the picture
@@ -553,18 +554,26 @@ class ImageViewer(QWidget):
         k = min(1., self.LAND_MAX / max(self.after.width(), self.after.height()))
         return max(1, round(self.after.width() * k)), max(1, round(self.after.height() * k))
 
-    def begin_land(self, mask=None, ink=None):
-        """mask: what is painted already, uint8; or a QImage of what this gave, in several colours. ink: colour of the brush"""
+    def _land_paint(self, mask):
+        a = np.ascontiguousarray(mask)
+        paint = QImage(self.land.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        paint.fill(QColor(self.ink or C['accent']))
+        paint.setAlphaChannel(QImage(a.data, a.shape[1], a.shape[0], a.shape[1], QImage.Format.Format_Grayscale8))
+        return paint.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+
+    def begin_land(self, mask=None, ink=None, veil=None):
+        """mask: what is painted already, uint8; or a QImage of what this gave, in several colours. ink: colour of the brush.
+        veil: how much of the picture the paint hides, 0-1"""
         w, h = self.land_size()
         self.land, self.land_steps = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied), []
         self.land.fill(Qt.GlobalColor.transparent)
-        self.ink = ink
+        self.ink, self.veil = ink, veil
         if isinstance(mask, QImage):
             self.land = mask.scaled(w, h).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
         elif mask is not None:
             a = np.ascontiguousarray(mask)
             paint = QImage(self.land)
-            paint.fill(QColor(C['accent']))
+            paint.fill(QColor(ink or C['accent']))
             paint.setAlphaChannel(QImage(a.data, a.shape[1], a.shape[0], a.shape[1], QImage.Format.Format_Grayscale8).scaled(w, h))
             self.land = paint.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
         self.setCursor(self._land_cursor())
@@ -600,12 +609,13 @@ class ImageViewer(QWidget):
     def land_set(self, mask):
         """what is painted from now on, as one step the user can take back. mask: uint8 the size of land_mask()"""
         self._land_step()
-        a = np.ascontiguousarray(mask)
-        paint = QImage(self.land.size(), QImage.Format.Format_ARGB32_Premultiplied)
-        paint.fill(QColor(C['accent']))
-        paint.setAlphaChannel(QImage(a.data, a.shape[1], a.shape[0], a.shape[1], QImage.Format.Format_Grayscale8))
-        self.land = paint.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+        self.land = self._land_paint(mask)
         self.land_changed.emit()
+        self.update()
+
+    def land_show(self, mask):
+        """what the last stroke came to: it belongs to that step, and nobody is told"""
+        self.land = self._land_paint(mask)
         self.update()
 
     def set_brush(self, px):
@@ -626,7 +636,7 @@ class ImageViewer(QWidget):
         self.update()
 
     def _paint_land(self, p, r):
-        p.setOpacity(.35 if self.ink and self.ink != QColor(C['accent']) else .5)             # red and blue hide more of a dark photo than the accent colour does
+        p.setOpacity(self.veil or (.35 if self.ink and self.ink != QColor(C['accent']) else .5))             # red and blue hide more of a dark photo than the accent colour does
         p.drawImage(r, self.land)
         p.setOpacity(1)
         if self._last_pos is not None and self.underMouse() and not self.tap and not (self._drag and self._drag[0] == 'pan'):
