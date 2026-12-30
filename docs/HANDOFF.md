@@ -4,7 +4,7 @@ Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; l
 
 ## Trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, nhánh `feat/nhap-anh-moi`, worktree `nhap-anh`, tách từ `main` 2930c75)
 
-Chủ dự án: "Đưa cả bản mẫu vào app, bắt đầu từ hai lỗi lấy sai ảnh". Đã commit trên nhánh (2026-12-31); chưa đẩy lên GitHub, chưa gộp, chưa phát hành. Bản mẫu: `docs/nghien-cuu/mau-nhap-anh-moi.html` ở repo chính.
+Chủ dự án: "Đưa cả bản mẫu vào app, bắt đầu từ hai lỗi lấy sai ảnh". Đã gộp vào `main` trên máy 2026-12-31 ("Gộp vào main đi"). Nhánh đã đẩy lên GitHub, `main` thì chưa đẩy. CHƯA phát hành. Bản mẫu: `docs/nghien-cuu/mau-nhap-anh-moi.html` ở repo chính.
 
 - Đã chốt: "xoá file tạm" = xoá hẳn `cache/`, giữ `output/`; "Xoá toàn bộ" = vào Thùng rác.
 - File mới: `gui/pages/start.py` (đọc ảnh, các pha của trang), `gui/pages/importform.py` (dựng trang), `gui/projectlist.py` (bảng dự án, hộp hỏi xoá), `gui/runbar.py` (dải tiến độ), `gui/motion.py`, `gui/entry.py`, `gui/goals.jpg` (hình sáu mục tiêu, cắt từ ảnh đã công khai trong kho). Engine sửa ở `scan.py`, `camera.py`, `project.py`.
@@ -29,13 +29,13 @@ Chủ dự án: "Đưa cả bản mẫu vào app, bắt đầu từ hai lỗi l�
   Vì sao cần: dự án `D4-3` của chủ dự án (vệt sao 288 tấm qua `CHI_6365`) ra núi nhân đôi, đất vá mảng; `D4-4` (142 tấm trước đó) sạch.
   VERIFIED trên ảnh thật: thẻ D4 ra đúng `CHI_6365` ở mọi cách chia lượt; X9 (ba loạt, 283 tấm), X-T5 (90), D600 (11, tracker) không báo oan. Lệch giả từ 2 px trên ảnh 480 px nhận được, dưới mức đó thì không.
 - **Xoá toàn bộ** nay xoá cả mặt nạ do app tạo (`land_`, `sky_`, `area_` + mã): trước đó để sót, thư mục không mất hẳn. Ba thư mục sót từ trước (`D4-2`, `D4-2_v2`, `XT5-ngan-ha-v3`) đã vào Thùng rác theo lời chủ dự án (2026-12-31).
-- Gate engine đủ 840 PASS (2026-12-30 22:02), sau mọi sửa ở phần ghép và tách. Sau đó chỉ sửa `framecheck.py` và `project.to_remove`.
+- Gate đủ 857 PASS trên đúng bản đã gộp (955ce49, 2026-12-31 01:03), M31 và Orion lệch 0.
 - Chọn từng tấm RAW trong thẻ lớn đọc nhanh hơn: `scan._around` đưa file theo thứ tự chụp (288 tấm D4: 26 giây còn 6 giây). Trước đó danh sách bị xáo nên `camera.capped` mở gần hết các tấm dark.
 - Câu chữ trong app đã được một phiên khác rút gọn (31 file `gui`, bảng cũ/mới ở [cau-chu-trong-app.md](nghien-cuu/cau-chu-trong-app.md)); giữ lối viết đó khi thêm câu mới.
 - VERIFIED trên bản chữ cuối (offscreen, 2026-12-31): `framecheck_synthetic` 34 mục, `sets`, `i18n_check`, `gui_newimport` 98 mục, `gui_takes`, `gui_projects`, `gui_delete`, `gui_dot4_import`, `gui_timelapse`, `gui_round3`, `gui_auto`, `gui_compare`, `gui_land`, `gui_models`, `gui_stackfile`, `gui_update`, `gui_data`, `gui_screen`, `gui_next`, `gui_donate`, `gui_finish`, `gui_import`, `gui_badframes`, `gui_progress`, `gui_trails import` (D600, X9), `gui_mosaic`. Cảnh báo máy lệch đã xem ảnh chụp trên thẻ D4 thật: vệt sao (vi, en), Ngân Hà (vi, cửa sổ rộng và 1100 px).
 - Trượt sẵn, không do nhánh này: `gui_dot1` mục "m42 finish not ready". Phiên sửa chữ báo thêm `gui_dust`, `gui_export_view`, `gui_plaque`, `gui_turn`, `gui_photos`, `gui_older` trượt giống hệt trên bản chữ cũ (chưa đối chiếu với `main`). Chưa chạy: `gui_regions` (cần dự án còn cache).
 - PENDING: kéo thả thật từ File Explorer, nháy taskbar: cần người dùng thử.
-- Gộp dễ vướng: worktree `modest-visvesvaraya-67f4cc` cũng sửa `gui/pages/project.py`, `run.py`, `app.py`, `project.py`, `en.py`; `github-en` (`feat/ban-0.5.1`) cũng có việc dở.
+- Ba worktree đang sửa dở trên cùng file, phải gộp `main` vào trước khi làm tiếp: `mask-ngan-ha` (`en.py`, `areas.py`, `finish.py`, `retouch.py`, `presets.py`, `project.py`, `stages_milkyway.py`…), `xem-truoc-raw` (`camera.py`, `scan.py`, `landbrush.py`, `importing.py`, `en.py`), `modest-visvesvaraya-67f4cc` (`app.py`, `gui/pages/project.py`, `run.py`, `project.py`, `en.py`). `github-en` (`feat/ban-0.5.1`) chỉ trùng `CHANGELOG.md`.
 
 ## Máy ảnh Fujifilm, thử bằng RAF X-T5 thật (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 

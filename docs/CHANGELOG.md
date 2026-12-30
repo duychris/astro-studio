@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành: trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, nhánh `feat/nhap-anh-moi`, chưa gộp)
+## Chưa phát hành: trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, gộp 2026-12-31, nhánh `feat/nhap-anh-moi`)
 
 - **Bảng dự án** liệt kê mọi dự án trong thư mục Astro Studio, cuộn là thấy. Bấm một lần là chọn, bên dưới có nút Mở và Xoá. Xoá có hai lựa chọn: xoá file tạm (giữ ảnh đã xuất, muốn chỉnh tiếp phải chạy lại từ ảnh gốc) hoặc xoá toàn bộ (vào Thùng rác). Ảnh gốc không bị đụng.
 - **Nhập ảnh**: kéo ảnh vào hoặc chọn trước, app tự nhận loại rồi mới hỏi thêm vài ô. Sáu mục tiêu có hình minh hoạ.
