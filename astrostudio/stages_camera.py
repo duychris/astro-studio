@@ -278,7 +278,7 @@ def one_light(note, home, file, d):
         m = {k: home / 'masters' / f'{k}_stacked.fits' if note[k] else None for k in ('dark', 'bias', 'flat')}
         if not note['tif'] or any(m.values()):
             some = frames.calibrate(some, lambda f: d / f'pp_{f.name}', dark=m['dark'], bias=None if m['dark'] else m['bias'], flat=m['flat'],
-                                    search=not m['dark'] and not note['tif'], keep=False)
+                                    search=not m['dark'] and not note['tif'], keep=False, under=note.get('under') or 0.)
         if note['cuts']:
             _cut_burnt(some, np.array(note['cuts']))
         a = fits.getdata(some[0], memmap=False).astype(np.float32) - np.float32(note['black'])
@@ -443,6 +443,12 @@ def st_stack_camera(ctx, p, art):
                 ctx.log(f'   flats calibrated with synthetic offset {off} ({src})')
                 fcal = {'take': off}
         m_flat = master('flat', cal['flats'], **fcal)
+    under = 0.
+    if own_black and m_flat and not m_dark and not m_bias and lights[0].suffix.lower() in camera.RAW_EXT:
+        # nothing took the black level off the lights: divided by the flat with it, dark corners came out nearly 4 times too bright
+        under = float(shot[0] if shot else camera.raw_black(lights[0], True) or 0)
+        if under:
+            ctx.log(f'   có flat mà không có dark, bias: flat chỉ bù phần ánh sáng trên mức đen {under:.0f} của máy')
     dark0 = lift + (0. if not shot or m_dark or m_bias else shot[0])   # the black level still in the frames once they are calibrated
     noise = 0.
     if cut:                                      # black taken off in the camera: a dark holds no black level, only noise cut off at 0
@@ -505,7 +511,7 @@ def st_stack_camera(ctx, p, art):
         # without darks, hot and cold points are looked for in each frame, before the missing colours are worked out
         share('clean')
         some = frames.calibrate(some, lambda f: d / f'pp_{f.name}', dark=m_dark, bias=None if m_dark else m_bias, flat=m_flat,
-                                search=not m_dark and not tif, keep=False, tell=lambda v: share('clean', v))
+                                search=not m_dark and not tif, keep=False, tell=lambda v: share('clean', v), under=under)
         if shot and shot[2] is not None:
             _cut_burnt(some, shot[2] + dark0)
         return 'pp_light'
@@ -823,6 +829,6 @@ def st_stack_camera(ctx, p, art):
         note.write_text(json.dumps({
             **{k: sum((g[k] for g in got), []) for k in ('files', 't', 'maps')}, 'w': got[0]['w'], 'h': got[0]['h'], 'first': str(_files(p['lights'])[0]), 'orient': p.get('orient'),
             'tif': tif, 'lift': lift, 'black': dark0, 'level': shot[1], 'noise': noise, 'dark': bool(m_dark), 'bias': bool(m_bias),
-            'flat': bool(m_flat), 'cuts': None if shot[2] is None else [float(v) for v in shot[2] + dark0]}), encoding='utf-8')
+            'flat': bool(m_flat), **({'under': under} if under else {}), 'cuts': None if shot[2] is None else [float(v) for v in shot[2] + dark0]}), encoding='utf-8')
         out['frames_note'] = str(note)
     return out

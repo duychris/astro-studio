@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Mức đen của máy ảnh đời cũ (Claude, 2026-12-31, nhánh `fix/muc-den-raw`, tách từ `fix/xem-truoc-raw`, CHƯA gộp, CHƯA phát hành)
+## Mức đen của máy ảnh đời cũ, flat không có bias (Claude, 2026-12-31, nhánh `fix/muc-den-raw`, tách từ `fix/xem-truoc-raw`, CHƯA gộp, CHƯA phát hành)
 
 Tìm ra lúc thử ảnh xem trước bằng RAW mọi hãng; chủ dự án: "Commit, sửa mức đen".
 
@@ -15,7 +15,9 @@ Tìm ra lúc thử ảnh xem trước bằng RAW mọi hãng; chủ dự án: "C
 - VERIFIED: 78 file lấy đều trong mọi bộ RAW của chủ dự án (D600, D4, Z6 II, X-T5, X9 Ultra) cho mức đen y như cũ.
 - VERIFIED: 18 phần gate dính tới mức đen đạt hết, 437 mục (`camera_synthetic`, `dark_land`, `light_of_the_frames`, `as_shot`, vệt sao, timelapse…). `trails template` trong `run_gate.py` thêm `file_black` vào danh sách tham số chờ đợi.
 - PENDING: gate đủ trước khi gộp vào `main`. Chưa có bộ ảnh đêm thật nào chụp bằng Canon đời cũ để thử trọn dự án. Với file 5D thật, bước vệt sao chạy trọn; pano nhận đúng 128 rồi dừng ở bước tìm sao vì ảnh mẫu chụp ban ngày.
-- **CHƯA SỬA, chờ chủ dự án quyết: có flat mà không có dark, không có bias.** `frames.calibrate` chia flat khi mức đen còn trong ảnh, nên góc ảnh bị nâng quá tay, máy nào cũng vậy. Đo trên khung giả theo số của Z6 (góc còn 40 % sáng): trời 293 ra 1102 ở góc; có bias thì đúng 293. Sửa thì chỉ chia phần nằm trên mức đen.
+- **Có flat mà không có dark, không có bias** (chủ dự án: "Sửa flat rồi gộp"): `frames.calibrate` chia flat khi mức đen còn trong ảnh, nên góc bị nâng quá tay, máy nào cũng vậy. Nay có `under`: flat chỉ nhân phần nằm trên mức đen, mức đen để nguyên trong khung như trước. Đi cùng `file_black`, chỉ dự án mới. `frames.json` ghi `under` để `one_light` (tách cây) làm y như vậy.
+  VERIFIED trên khung giả theo số của Z6 (góc còn 40 % sáng): có bias thì trời 293 ở giữa và ở góc; chỉ có flat thì trước 276 và 991, nay 293 và 293. Deep-sky cũng hết. Chưa thử bằng bộ ảnh thật: máy này không có bộ nào kèm flat.
+  Vệt sao, timelapse trừ mức đen trước khi chia flat nên không dính. Dwarf thiếu bias (`stages.py`) còn chia flat chưa trừ bias, chưa đụng tới.
 - Còn sót: RAW 10-bit (vài điện thoại đời cũ, máy compact) có mức cháy sáng 1023, app tính theo 12-bit nên ảnh tối đi khoảng 4 lần; không mất chi tiết.
 
 ## Ảnh xem trước của RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`, tách từ `main` 2930c75, CHƯA gộp, CHƯA phát hành)

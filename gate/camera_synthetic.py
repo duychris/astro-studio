@@ -363,6 +363,23 @@ def _test_black(check, tmp):
         r, (sky, land) = stacked('k10d_new', {**ask, 'lights': lights, 'darks': darks})
         check('black level: 0, but darks that are not cut off at 0 (Pentax K10D) are taken off as they are', np.abs(sky - want).max() < 1.5 and np.abs(land - want).max() < 1.5,
               f'{sky.round(1).tolist()} {land.round(1).tolist()} for {want.tolist()}')
+        # flats, but nothing that takes the black level off the lights: the flat may only lift what the lens made darker
+        y, x = np.mgrid[:96, :144]
+        fall = (1 - .3 * (((x - 72) / 72) ** 2 + ((y - 48) / 48) ** 2))[..., None]
+        raw.black = lambda *_: 128.
+        even = np.zeros_like(real) + want[0]
+        lights, flats, bias = frames_of('v', even * fall, 8, 128), frames_of('v_flat', np.float64([900, 1800, 1200]) * fall, 6, 128), frames_of('v_bias', real * 0, 8, 128)
+
+        def flat_sky(name, p):
+            r, _ = stacked(name, {**p, 'lights': lights, 'flats': flats})
+            a = cv2.GaussianBlur(np.flipud(fits.getdata(r['stacks'][0]).transpose(1, 2, 0)).astype(np.float32), (0, 0), 4) * (.93 * 4096 - 128)
+            return max(abs(a[i, j] / want[0] - 1).max() for i, j in ((8, 8), (8, -8), (-8, 8), (-8, -8), (48, 72)))
+        off = [flat_sky('v_both', {**ask, 'bias': bias}), flat_sky('v_only', ask)]
+        check('flats without darks or bias: the sky is as even as with bias', max(off) < .04, np.round(off, 3).tolist())
+        note = {'lift': 0, 'tif': False, 'dark': False, 'bias': False, 'flat': True, 'under': 128., 'cuts': None, 'black': 128., 'noise': 0, 'level': 1.}
+        one = cv2.GaussianBlur(np.flipud(stages_camera.one_light(note, tmp / 'v_only', lights[0], tmp / 'v_one').transpose(1, 2, 0)), (0, 0), 6)
+        check('flats without darks or bias: one frame taken out again for the trees is even too', max(abs(one[i, j] / want[0] - 1).max() for i, j in ((9, 9), (-9, -9), (48, 72))) < .06,
+              str(one[9, 9].round(1).tolist()))
     finally:
         raw.black, raw.read, camera.read_exif, camera.white_level, colour.maker = keep
         back()
