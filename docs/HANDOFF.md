@@ -10,7 +10,9 @@ Chủ dự án báo trên bản cài 0.5.0, dự án D600: "Lỗi khi click sang
 - Chỉ sửa `gui/`, không đổi tham số, engine hay `version`.
 - VERIFIED (offscreen, bản chép dự án): `gui_export_view` trên D600, M31 (vi, en), timelapse D4, vệt sao dựng; cùng bài đó trên mã cũ trượt 11 mục. `gui_plaque`, `gui_next`, `gui_areas`, `gui_round3`, `gui_timelapse`, `gui_layers`, `gui_curve`, `gui_regions`, `i18n_check` đạt. Đã xem trên cửa sổ thật với bản chép D600: sang trang Xuất ảnh mất 0,8 giây, ảnh đúng như ở Hoàn thiện.
 - Tệp trung gian đã dọn thì không vẽ lại được: trang hiện "Ảnh đã xuất lần trước".
-- PENDING: chưa gộp `main`, chưa dựng bộ cài, nên bản 0.5.0 đang cài vẫn còn lỗi. Chưa thử pano thật (không có dự án còn tệp trung gian).
+- Đã gộp vào `main` trên máy 2026-12-30, chủ dự án đồng ý ("Gộp và cài thử"). CHƯA đẩy GitHub, CHƯA phát hành: số bản vẫn là 0.5.0, trang tải vẫn là tệp 960dde5 còn lỗi này.
+- VERIFIED: bộ cài dựng từ 221dad0 đã cài đè lên 0.5.0 trên máy chủ dự án; từng tệp giống bản dựng, `gate/portable.py` đạt 11/11, `gui_export_view` chạy bằng chính Python và mã của bản đã cài đạt.
+- PENDING: chưa thử pano thật (không có dự án còn tệp trung gian). Khi phát hành thì tăng số bản, vì app không tự cập nhật lên cùng số.
 
 ## README tiếng Anh và bản 0.5.0 trên GitHub (Claude, 2026-12-30, nhánh `docs/github-en`)
 
