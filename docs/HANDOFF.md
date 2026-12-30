@@ -8,6 +8,11 @@ Chủ dự án: "Dựng và kiểm bản có các lỗi vừa sửa; mày duyệ
 
 - Mã app trùng `main` 635402e, chỉ khác số bản và `setup/release_notes.json`. Ghi chú trong app phải ngắn: hộp báo bản mới rộng 308 điểm, quá 8 dòng là nút tải bị khuất.
 - CR2 của Canon: 0.5.0 không xem trước được file nào (0/25 file thật), bản này 25/25, tô đất được cả 31 file CR2, CR3 mẫu.
+- Đã dựng từ commit a493a17, nằm ở `dist/` của worktree `github-en` (không lên git): setup.exe, windows.zip, hai `.dmg`, AppImage. Bài phát hành GitHub soạn sẵn: `dist/release-0.5.1.md` (còn thiếu SHA-256).
+- VERIFIED: gate đủ 857 mục, M31 và Orion lệch 0. App đóng gói: `gate/portable.py`, `update_installer.py` đạt; CR2 của 350D, 600D, 750D và CR3 của R6 thả vào cửa sổ, tô được đất.
+  Mac hai chip và Linux: 850 mục mỗi bản, Mac đã ký và công chứng, Linux mở được trên bảy hệ (lượt GitHub 52809908041, 52809915648).
+- VERIFIED bằng app đóng gói trên ảnh thật: `kiem-0.5.1-cay-kho` (X9, 30 tấm) hết mảng nâu, cây sạch ở 100 %; `kiem-0.5.1-timelapse` (X-T5, 60 khung cuối) sáng đều qua chỗ đổi DR. Chưa dựng lại đủ 272 khung.
+- PENDING: kéo thả thật từ File Explorer; cài 0.5.1 đè lên bản 0.5.0 đang dùng; chủ dự án duyệt.
 - Không gồm: `fix/xem-truoc-raw` (CRW, máy hiếm, chưa commit) và `feat/mask-ngan-ha` (0dda1e9, chưa gộp).
 
 ## Trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, nhánh `feat/nhap-anh-moi`, worktree `nhap-anh`, tách từ `main` 2930c75)
