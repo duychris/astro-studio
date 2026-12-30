@@ -1302,7 +1302,7 @@ def star_trails(tmp):
     trails_synthetic.run(check, tmp)
     pl = presets.template('trails', lights=['a'], darks=['d'], clean=False)
     check('trails template', [s['stage'] for s in pl] == ['star_trails', 'trails_finish', 'export'] and not pl[1]['params']
-          and pl[0]['params'] == {'lights': ['a'], 'darks': ['d'], 'fringe': True, 'as_shot': True, 'upright': True, 'by_stars': True, 'plain': True, 'clean': False})
+          and pl[0]['params'] == {'lights': ['a'], 'darks': ['d'], 'fringe': True, 'as_shot': True, 'upright': True, 'by_stars': True, 'plain': True, 'file_black': True, 'clean': False})
     check('trail styles: each one found again from its sliders', all(trails.style_of(trails.style_values(n)) == n for n in trails.STYLES)
           and trails.style_of({}) == 'full' and trails.style_of({'comet': .33}) is None)
 

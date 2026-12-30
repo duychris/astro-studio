@@ -101,17 +101,17 @@ def _stack_land(some, out, land_mean, full, left=None):
         frames.finish(out, False, True)
 
 
-def _shot_light(files, cam, log):
+def _shot_light(files, cam, log, own_black=False):
     """`as_shot`: a stack in the light of the frames, nothing guessed from its brightest or darkest pixel.
     -> black level and light of a burnt pixel in the numbers of the file, and the light at which each colour is cut, so that a
-    burnt pixel is white; None: files that do not tell"""
+    burnt pixel is white; None: files that do not tell. own_black: see camera.raw_black"""
     ext = files[0].suffix.lower()
     if ext in TIFF_EXT:
         return 0., 65535., None
     if ext not in camera.RAW_EXT:
         return None
     from . import colour
-    black = camera.raw_black(files[0])
+    black = camera.raw_black(files[0], own_black)
     black = float((camera.black_level(cam) or 0) if black is None else black)
     white = camera.white_level(files[0]) or 16383
     level = .93 * 2 ** next((b for b in (12, 14, 16) if white < 1.25 * 2 ** b), 16) - black
@@ -136,6 +136,16 @@ def _cut_burnt(some, cuts):
                     ch[over] = int(cut - zero)
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(one, some))
+
+
+def _cut_at_zero(files):
+    """files: darks or bias. Did the camera take its black level off itself, so that the noise below it is gone (Nikon D4: over half of the
+    points are 0)? A black level of 0 alone does not say so: a Pentax K10D or a Sony A350 stands a few numbers above it"""
+    from . import raw
+    try:
+        return bool((raw.read(files[0])[0][::3, ::3] == 0).mean() > .2)
+    except (OSError, ValueError):                           # no RAW file: as before
+        return True
 
 
 LIFT = 256                     # added to every reading of the lights before the dark is taken off
@@ -379,13 +389,16 @@ def st_stack_camera(ctx, p, art):
     cam = p.get('camera') or ex.get('camera') or ''
     masters = ctx.work / 'masters'
     masters.mkdir(exist_ok=True)
-    shot = _shot_light(lights, cam, ctx.log) if p.get('as_shot') else None
+    own_black = bool(p.get('file_black'))        # new projects: the black level of the file itself, not one number for the maker
+    shot = _shot_light(lights, cam, ctx.log, own_black) if p.get('as_shot') else None
     full = not shot                              # older projects: the stack is scaled to 0..1
     true = bool(shot and p.get('below_black') and not tif)
     # flats would divide what was added too, unevenly: with them the frames stay as they are
     lift = LIFT if true and (cal['darks'] or cal['bias'] or not shot[0]) and not cal['flats'] else 0
     # half the points of such a dark are the same number, cut off at 0: the usual rejection takes the other half for faults
     cut = true and not shot[0] and bool(cal['darks'] or cal['bias'])
+    if cut and camera.raw_black(lights[0]):      # 0 is LibRaw's word for this file, the table had another number
+        cut = _cut_at_zero(cal['darks'] or cal['bias'])
 
     def master(kind, files, bias=None, take=0.):
         out = masters / f'{kind}_stacked.fits'
@@ -422,7 +435,7 @@ def st_stack_camera(ctx, p, art):
                 off = int(round(med * 65535 if med <= 1.0 else med))
                 src = 'median of the master dark'
             else:
-                off = camera.black_level(cam)
+                off = camera.raw_black(cal['flats'][0], True) if own_black and cal['flats'][0].suffix.lower() in camera.RAW_EXT else camera.black_level(cam)
                 src = f'black level of {cam or "unknown camera"}'
             if off is None:
                 ctx.log('   ! flats without bias and unknown black level: flats used uncalibrated')
@@ -465,7 +478,7 @@ def st_stack_camera(ctx, p, art):
     lamps = {}
     if p.get('lamps_out') and p.get('land') and p.get('land_mean') and lights[0].suffix.lower() in camera.RAW_EXT and \
             not (ctx.work / 'land_cam.fits').exists():
-        lamps = flashes.for_land(lights, ctx.log, int(p['lamps_out']) > 1)            # a torch, a car: only where they lit the land, only in those frames
+        lamps = flashes.for_land(lights, ctx.log, int(p['lamps_out']) > 1, own_black)            # a torch, a car: only where they lit the land, only in those frames
 
     def left_out(files):
         return [lamps.get(f) for f in files] if any(lamps.get(f) is not None for f in files) else None
@@ -798,6 +811,7 @@ def st_stack_camera(ctx, p, art):
         meta['colour_done'] = True
     meta['light'] = bool(shot) or None               # 1 = a burnt pixel, 0 = no light
     meta['below_black'] = bool(lift) or None         # its noise goes below 0, nothing was cut off
+    meta['file_black'] = own_black or None           # for the stars that set the white balance: they are measured in the RAW files again
     meta = {k: v for k, v in meta.items() if v not in (None, '')}
     out = {'stacks': stacks, 'stacks_aligned': True, 'stacks_info': info, 'meta': {**art.get('meta', {}), **meta}, **found}
     if land is not None:

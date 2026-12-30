@@ -2,6 +2,22 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Mức đen của máy ảnh đời cũ (Claude, 2026-12-31, nhánh `fix/muc-den-raw`, tách từ `fix/xem-truoc-raw`, CHƯA gộp, CHƯA phát hành)
+
+Tìm ra lúc thử ảnh xem trước bằng RAW mọi hãng; chủ dự án: "Commit, sửa mức đen".
+
+- **Nguyên nhân**: `camera.BLACK` ghi một số cho cả hãng (Canon 2048). Không có dark hay bias thì mọi bước ghép trừ số đó; file 5D mẫu có điểm sáng nhất là 1424 nên mất sạch.
+- **Sửa**: `camera.raw_black(path, own=True)` hỏi LibRaw mức đen của chính file (`raw.black`). Hai số lệch dưới 10 % thì giữ số cũ: số của LibRaw nhích theo từng tấm (X-T5 1020 tới 1023), có file còn sai (DNG đổi từ phim 5D Mark III: 2145, trong khi điểm tối nhất là 2063).
+- Tham số `file_black` ở `stack_camera`, `pano_align`, `star_trails`, `timelapse_prep`, chỉ dự án mới có. Không tăng `version`; dự án cũ giữ nguyên kết quả. `stack_camera` ghi nó vào `meta` để `mw_split` đo sao bằng cùng số đó.
+- `stages_camera._cut_at_zero`: LibRaw nói 0 chưa chắc máy đã cắt nhiễu ở 0 như Nikon D4 (Pentax K10D, Sony A350 vẫn đứng cao hơn 0 vài mức), nên với các máy đó phải nhìn dark rồi mới dùng cách tính của D4.
+- VERIFIED, RAW thật chép ra vài tấm rồi chạy bước ghép thật: 5D (Ngân Hà, timelapse) và 350D (timelapse) trước đen 100 %, Pentax K-x đen 92 %; nay sáng và đúng màu như JPEG của máy.
+- VERIFIED, `gate/raw_black.py`: 191 file mẫu, 0 file sai. Bảng cũ cắt mất hơn 20 % điểm ảnh ở 61 file của 54 đời máy.
+- VERIFIED: 78 file lấy đều trong mọi bộ RAW của chủ dự án (D600, D4, Z6 II, X-T5, X9 Ultra) cho mức đen y như cũ.
+- VERIFIED: 18 phần gate dính tới mức đen đạt hết, 437 mục (`camera_synthetic`, `dark_land`, `light_of_the_frames`, `as_shot`, vệt sao, timelapse…). `trails template` trong `run_gate.py` thêm `file_black` vào danh sách tham số chờ đợi.
+- PENDING: gate đủ trước khi gộp vào `main`. Chưa có bộ ảnh đêm thật nào chụp bằng Canon đời cũ để thử trọn dự án. Với file 5D thật, bước vệt sao chạy trọn; pano nhận đúng 128 rồi dừng ở bước tìm sao vì ảnh mẫu chụp ban ngày.
+- **CHƯA SỬA, chờ chủ dự án quyết: có flat mà không có dark, không có bias.** `frames.calibrate` chia flat khi mức đen còn trong ảnh, nên góc ảnh bị nâng quá tay, máy nào cũng vậy. Đo trên khung giả theo số của Z6 (góc còn 40 % sáng): trời 293 ra 1102 ở góc; có bias thì đúng 293. Sửa thì chỉ chia phần nằm trên mức đen.
+- Còn sót: RAW 10-bit (vài điện thoại đời cũ, máy compact) có mức cháy sáng 1023, app tính theo 12-bit nên ảnh tối đi khoảng 4 lần; không mất chi tiết.
+
 ## Ảnh xem trước của RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`, tách từ `main` 2930c75, CHƯA gộp, CHƯA phát hành)
 
 Người dùng báo 0.5.0 không hiện ảnh xem trước CR2 nên không tô được "Giữ tiền cảnh". Chủ dự án: tải RAW mẫu của mọi hãng, mọi đời về thử. File mẫu, nguồn tải, bẫy: thẻ [raw-mau-cac-hang](../memory/raw-mau-cac-hang.md).
@@ -16,8 +32,7 @@ Người dùng báo 0.5.0 không hiện ảnh xem trước CR2 nên không tô �
 - VERIFIED trong cửa sổ app (`gui_raw_preview.py`): 0.5.0 hỏng với 350D, 750D, G1 X II; bản này 25/25 mục đạt với 350D, 750D, G1 X II, G3, Sony A100.
 - VERIFIED: `run_parallel.py` 824 mục đạt, M31 và Orion lệch 0; `gui_land`, `i18n_check` đạt. Ảnh của D600, D4, X9 Ultra không đổi so với `main`; ảnh X-T5 lệch nhiều nhất 3 mức.
 - `gui_dot4_import.py` có 7 mục FAILED, trên `main` sạch cũng đúng 7 mục đó: có từ trước, chưa sửa.
-- **CHƯA SỬA, chờ chủ dự án quyết: mức đen khi ghép ảnh.** `camera.BLACK` ghi Canon 2048 cho mọi đời. Số thật: 5D, 20D, 30D là 128; 350D, 400D, 1000D khoảng 256; 40D, 1D III khoảng 1024. Theo code, không có dark hay bias thì app trừ số này, nên máy Canon đời cũ sẽ ra ảnh quá tối, mất vùng tối. Chưa chạy stack thật để xem.
-  Lệch ở cả Pentax K-x, K-50, Panasonic LX3, Sony A100, A330, Nikon D7500; nhiều máy không có số nào trong bảng. Sửa thì đổi kết quả stack, phải theo luật `version` và gate.
+- Mức đen khi ghép ảnh (Canon ghi 2048 cho mọi đời): đã sửa ở nhánh `fix/muc-den-raw`, xem mục trên.
 - Còn giới hạn: CRW và MRW không đọc được EXIF (hướng máy, phơi sáng); lưng số Leaf và Nikon E5700 chụp dọc thì ảnh nằm ngang; Nikon D1X có điểm ảnh không vuông nên ảnh bị bẹt; Sigma SD9 không đọc được (LibRaw không hỗ trợ).
 - PENDING: chưa thử trên Mac, Linux. Người dùng chỉ hết lỗi khi có bản phát hành mới.
 

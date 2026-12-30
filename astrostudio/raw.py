@@ -78,6 +78,30 @@ def read(path):
     return out, colour
 
 
+def _black(lib, f, four):
+    """What LibRaw takes off the readings as their black level, or None when nothing is left above it. four: the open file's own
+    memory, a few points of it are asked; it is black-free afterwards"""
+    some = four[::7, ::7].astype(np.int32)
+    lib.libraw_subtract_black(f)
+    left = four[::7, ::7]
+    return float(np.median((some - left)[left > 0])) if left.any() else None
+
+
+def black(path):
+    """The black level LibRaw has for this very file: from the notes of the camera, the covered edge of the sensor, or its own table.
+    None when it cannot tell"""
+    with opened(path) as (lib, f):
+        for step in (lib.libraw_unpack, lib.libraw_raw2image):
+            code = step(f)
+            if code:
+                raise ValueError(f'{Path(path).name}: {lib.libraw_strerror(code).decode()}')
+        w, h = lib.libraw_get_iwidth(f), lib.libraw_get_iheight(f)
+        at = C.cast(f, C.POINTER(C.c_void_p))[0]
+        if not at or w < 16 or h < 16:
+            return None
+        return _black(lib, f, np.ctypeslib.as_array(C.cast(at, C.POINTER(C.c_uint16)), (h, w, 4)))
+
+
 def _developed(path):
     """-> h x w x 3 or 4 readings above black (float32, as the sensor lies) of a small view, the light above black that is shown white,
     and whether the pixels stand in a diamond (Fujifilm SuperCCD: S3 Pro, S5 Pro). Half the size for Bayer, a third for X-Trans.
@@ -118,10 +142,7 @@ def _developed(path):
                     total[y // b::n // b, x // b::n // b] += four[y:h:n, x:w:n, which[y, x]]
                     count[y // b, x // b] += 1
                 out[..., c] = total / np.tile(count, (h // n, w // n))
-        some = four[::7, ::7].astype(np.int32)               # only what LibRaw takes off is wanted: it also cuts at 0, and dark land would come out lighter
-        lib.libraw_subtract_black(f)
-        left = four[::7, ::7]
-        black = float(np.median((some - left)[left > 0])) if left.any() else 0.
+        black = _black(lib, f, four) or 0.                   # only the number is wanted: LibRaw also cuts at 0, and dark land would come out lighter
         if out.shape[2] == 3 and not out[..., 1:].any():
             out[..., 1:] = out[..., :1]
     return out - black, .93 * (white + 1) - black, diamond

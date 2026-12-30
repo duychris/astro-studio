@@ -175,6 +175,7 @@ def template(kind, **kw):
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'bias', 'darkflats', 'target', 'ra', 'dec', 'pixelsize',
                                  'focal', 'camera', 'sensor') if kw.get(k) not in (None, '', [])}
         sp.update(_orient(kw['lights']))
+        sp['file_black'] = True                  # the black level of the file itself, not one number for the maker (camera.raw_black)
         if preset == 'milkyway':                 # the Milky Way above a landscape: the stack goes to mw_split
             sp['land'] = True                    # and the same frames stacked as shot, for a sharp land
             sp['lens_align'] = True              # stars followed with the bend of the lens (lens.py)
@@ -202,19 +203,19 @@ def template(kind, **kw):
         return set_flatten(pl, auto if kw.get('flatten') is None else bool(kw['flatten']))
     if kind == 'pano':                           # fixed-tripod Milky Way panorama, RAW frames
         sp = {k: kw[k] for k in ('lights', 'pixelsize', 'focal') if kw.get(k) not in (None, '', [])}
-        return [{'stage': 'pano_align', 'params': {**sp, 'as_shot': True}}, {'stage': 'pano_view', 'params': {'as_shot': True, 'plates': True}}, *copy.deepcopy(MW_TAIL[1:])]
+        return [{'stage': 'pano_align', 'params': {**sp, 'as_shot': True, 'file_black': True}}, {'stage': 'pano_view', 'params': {'as_shot': True, 'plates': True}}, *copy.deepcopy(MW_TAIL[1:])]
     if kind == 'trails':                         # star trails: one direction, many frames in a row
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
         # fringe: red and cyan sides of the trails closed; as_shot: colours and light as the camera shot them; upright: portrait frames turned first;
         # by_stars: the sky is where stars went by, so a beam or a branch above the horizon is land too (skymask.py);
-        # plain: the trails are the brightest moments as shot, lamps left out block by block (flashes.py)
-        sp.update(fringe=True, as_shot=True, upright=True, by_stars=True, plain=True)
+        # plain: the trails are the brightest moments as shot, lamps left out block by block (flashes.py); file_black: see camera.raw_black
+        sp.update(fringe=True, as_shot=True, upright=True, by_stars=True, plain=True, file_black=True)
         if kw.get('clean') is False:             # keep aircraft and satellites
             sp['clean'] = False
         return [{'stage': 'star_trails', 'params': sp}, {'stage': 'trails_finish', 'params': {}}, {'stage': 'export', 'params': {'name': 'final'}}]
     if kind == 'timelapse':                      # timelapse video (RAW or JPG/TIF sequence -> MP4)
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
-        sp.update(fringe=True, as_shot=True, by_stars=True)
+        sp.update(fringe=True, as_shot=True, by_stars=True, file_black=True)
         return [{'stage': 'timelapse_prep', 'params': sp}, {'stage': 'timelapse_finish', 'params': {}},
                 {'stage': 'timelapse_export', 'params': {'name': 'timelapse'}}]
     if kind in ('milkyway', 'linear'):

@@ -29,7 +29,7 @@ Người dùng cuối không cần biết các công cụ đó.
    Pano, vệt sao, timelapse và file TIF, JPG vẫn giữ màu có sẵn.
 3. **CẤM dìm tối, CẤM đẩy sáng, CẤM tự thêm tương phản.** Vùng tối là nơi stack có công nhất: không trừ mức đen, không ép bóng. Tiền cảnh không bao giờ tối hơn bản stack.
    Độ sáng tính theo mức cháy sáng của cảm biến, không theo điểm sáng nhất hay tối nhất trong bản stack: Siril (tới 0.3.8) co giãn theo hai điểm đó nên ảnh D4 từng tối mất 35 %.
-   "Không trừ mức đen" là nói về bóng của ảnh. Mức đen của **cảm biến** (số máy ghi khi không có ánh sáng: Z6 1008, Sony 512, Canon 2048, D4 0) thì phải trừ đúng bằng số đó trước khi cân trắng,
+   "Không trừ mức đen" là nói về bóng của ảnh. Mức đen của **cảm biến** (số máy ghi khi không có ánh sáng: Z6 1008, Sony 512, Canon 2048 nhưng 5D là 128, D4 0; dự án mới hỏi LibRaw cho đúng file, `camera.raw_black(own=True)`) thì phải trừ đúng bằng số đó trước khi cân trắng,
    như mọi phần mềm RAW; quên trừ thì vùng tối ra tím (`stages_camera._shot_light`, tham số `as_shot`).
 4. **BẮT BUỘC có, và chỉ được làm sạch:** gỡ tối góc, khử nhiễu, làm nét. Ba bước này không được làm đổi ánh sáng và màu sắc:
    gỡ tối góc chỉ bù phần ống kính làm tối, ba kênh nhân cùng một hệ số, áp đều cả khung như hồ sơ ống kính (không chỗ nào tối đi, giữa ảnh giữ nguyên); khử nhiễu và làm nét phải giữ nguyên độ sáng và màu trung bình của từng vùng.

@@ -119,7 +119,7 @@ def _load_shifts(path, w, h):
 def _prep_raw(ctx, p, files, exif, ex, pct):
     n = len(files)
     cam = ex[0].get('camera', '')
-    black = camera.raw_black(files[0])
+    black = camera.raw_black(files[0], bool(p.get('file_black')))
     if black is None:
         black = camera.black_level(cam) or 0.0
     mem = max(files[0].stat().st_size * 6, 1)

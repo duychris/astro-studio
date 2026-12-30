@@ -218,7 +218,7 @@ def _test_lamps(check, tmp):
     try:
         flashes.look = lambda files, tell=None: np.stack([maps[int(Path(f).stem)] for f in files])
         stages_camera.camera.read_exif = lambda f: {'date': f'2026:05:14 00:00:{int(Path(f).stem):02d}'}
-        stages_camera.camera.raw_black = lambda f: level
+        stages_camera.camera.raw_black = lambda *_: level
         said, lights = [], [Path(f'{i}.dng') for i in rng.permutation(n)]          # whatever order they come in
         found = flashes.for_land(lights, said.append)
         none = flashes.for_land(lights[:5], said.append)
@@ -287,7 +287,7 @@ def _test_fuji(check, tmp):
     try:
         raw._developed = lambda _f: (np.repeat(a[::3, ::3, None].astype(np.float32) - 1024, 3, 2), .93 * 16384 - 1024, False)
         raw.facts = lambda _f, _n=3: (np.eye(3, dtype=np.float32), np.ones(3, np.float32), 16383, np.ones(3, np.float32))
-        camera.raw_black = lambda _f: 1024.
+        camera.raw_black = lambda *_: 1024.
         q = raw.picture(f)
         want = [255 * (1.055 * (v / (.93 * 16384 - 1024)) ** (1 / 2.4) - .055) for v in (300, 6000)]
         check('Fujifilm: the picture for the brush lies on the readings, in the light of the frame', q.shape == (60, 80, 3) and
@@ -305,6 +305,67 @@ def _test_fuji(check, tmp):
     finally:
         raw._developed, raw.facts, camera.raw_black, camera.read_exif, flashes.look = old
     check('land without lamps: grain of land hardly above black is no lamp, a torch on it is', len(lit[0]) > 12 and lit[1] == {11}, str([sorted(x) for x in lit]))
+
+
+def _test_black(check, tmp):
+    """new projects take the black level off that the file has, not one number for the maker: a Canon 5D (128, the table says 2048) came
+    out black (2026-12-31); older projects keep theirs"""
+    import engine_synthetic as K
+    from astrostudio import colour, presets, raw
+    keep, back = (raw.black, raw.read, camera.read_exif, camera.white_level, colour.maker), K.no_stars_needed()
+    f = tmp / 'IMG_0001.CR2'
+    f.write_bytes(bytes(4000))
+    try:
+        got = []
+        for cam, real in (('Canon EOS 5D', 128.), ('Canon EOS 5D Mark III', 2145.), ('Fujifilm X-T5', 1020.), ('Nikon D7500', 100.), ('PENTAX K10D', 0.),
+                          ('Sigma fp', 256.), ('Canon EOS R6', None)):
+            camera.read_exif, raw.black = lambda *_, c=cam: {'camera': c}, lambda *_, b=real: b
+            got.append((camera.raw_black(f, True), camera.raw_black(f)))
+        check('black level: the file goes before the table, unless they nearly agree; without asking for it nothing changes',
+              got == [(128, 2048), (2048, 2048), (1024, 1024), (100, 600), (0, 512), (256, None), (2048, 2048)], str(got))
+        new = [presets.template(k, lights=['a.cr2'], **v)[0] for k, v in (('camera', {}), ('camera', {'preset': 'milkyway'}), ('pano', {}), ('trails', {}), ('timelapse', {}))]
+        check('black level: every kind of new project made of RAW files asks the file', all(s['params'].get('file_black') is True for s in new))
+        rng = np.random.default_rng(4)
+        gains = np.array([2., 1., 1.5], np.float32)
+        colour.maker, camera.read_exif, camera.white_level = lambda *_: (gains, np.eye(3, dtype=np.float32)), lambda *_: {'camera': 'Canon EOS 5D'}, lambda *_: 3692.
+        raw.read = lambda f: (np.load(f), np.array([[0, 1], [1, 2]]))
+        at = np.tile([[0, 1], [1, 2]], (48, 72))
+        real = np.zeros((96, 144, 3), np.float32) + [60, 140, 80]                # sky, land: readings above black of a night
+        real[60:] = [14, 30, 12]
+        ask = {k: v for k, v in new[1]['params'].items() if k in ('land', 'land_mean', 'guess_land', 'as_shot', 'below_black', 'file_black')}
+
+        def frames_of(name, light, n, black, noise=3.):
+            (tmp / name).mkdir()
+            out = []
+            for i in range(n):
+                a = np.take_along_axis(light, at[..., None], 2)[..., 0] + black + rng.normal(0, noise, at.shape)
+                out.append(str(tmp / name / f'f{i}.cr2'))
+                with open(out[-1], 'wb') as fh:
+                    np.save(fh, np.clip(np.rint(a), 0, 4095).astype(np.uint16))
+            return out
+
+        def stacked(name, p):
+            (tmp / name).mkdir()
+            r = stages_camera.st_stack_camera(stages.Context(root=tmp / name, work=tmp / name, tools={}, log=lambda *_: None), p, {})
+            level = .93 * 4096 - raw.black('')
+            return r, [np.array([np.median(np.flipud(fits.getdata(q).transpose(1, 2, 0))[box].reshape(-1, 3), 0) for box in (np.s_[8:50, 8:-8], np.s_[70:88, 8:-8])]) * level
+                       for q in (r['stacks'][0], r['land_stack'])]
+        want = real[[0, -1], 0]
+        raw.black = lambda *_: 128.
+        lights = frames_of('5d', real, 8, 128)
+        r, (sky, land) = stacked('5d_new', {**ask, 'lights': lights})
+        check('black level: a Canon 5D without darks keeps its light, sky and land', np.abs(sky - want).max() < 1.5 and np.abs(land - want).max() < 1.5 and
+              r['meta'].get('file_black') is True, f'{sky.round(1).tolist()} {land.round(1).tolist()} for {want.tolist()}')
+        r, (sky, _) = stacked('5d_old', {**{k: v for k, v in ask.items() if k != 'file_black'}, 'lights': lights})
+        check('black level: an older project is stacked as it was', np.abs(sky - want).max() > 100 and 'file_black' not in r['meta'], str(sky.round(1).tolist()))
+        raw.black = lambda *_: 0.                                                 # LibRaw says 0, the readings stand 12 above it and are not cut off there
+        lights, darks = frames_of('k10d', real, 8, 12), frames_of('k10d_dark', real * 0, 8, 12)
+        r, (sky, land) = stacked('k10d_new', {**ask, 'lights': lights, 'darks': darks})
+        check('black level: 0, but darks that are not cut off at 0 (Pentax K10D) are taken off as they are', np.abs(sky - want).max() < 1.5 and np.abs(land - want).max() < 1.5,
+              f'{sky.round(1).tolist()} {land.round(1).tolist()} for {want.tolist()}')
+    finally:
+        raw.black, raw.read, camera.read_exif, camera.white_level, colour.maker = keep
+        back()
 
 
 def _test_open_align(check, tmp):
@@ -518,6 +579,7 @@ def run(check):
         _test_rebuild_land(check, tmp)
         _test_lamps(check, tmp)
         _test_fuji(check, tmp)
+        _test_black(check, tmp)
         _test_open_align(check, tmp)
         _test_no_stars(check)
         _test_any_lens(check)

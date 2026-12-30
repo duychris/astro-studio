@@ -1,5 +1,12 @@
 # Changelog
 
+## Chưa phát hành: mức đen của máy ảnh đời cũ (Claude, 2026-12-31, nhánh `fix/muc-den-raw`)
+
+- **Ảnh chụp bằng Canon đời cũ không còn ra đen.** App từng trừ mức đen 2048 cho mọi máy Canon, trong khi 5D, 20D, 30D chỉ có 128, 350D và 400D khoảng 256, 40D và 5D Mark II khoảng 1024. Không có dark hay bias thì ảnh Ngân Hà, pano, vệt sao, timelapse từ những máy này đen một phần hoặc đen hết.
+  Pentax, Olympus, Sony DSLR, Fujifilm đời đầu, Panasonic compact, Nikon D7500 chụp RAW 12-bit cũng bị. App nay lấy mức đen của chính file RAW.
+- **Flat không có bias** cũng dùng số đó.
+- Chỉ áp cho dự án mới; dự án cũ giữ nguyên kết quả, muốn hết lỗi thì tạo lại.
+
 ## Chưa phát hành: ảnh xem trước của file RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`)
 
 Người dùng báo bản 0.5.0 không hiện ảnh xem trước của file CR2, nên không tô được "Giữ tiền cảnh". Đã tải RAW thật của các hãng về thử, sửa những chỗ sau:

@@ -127,7 +127,7 @@ def _aligned(ctx, p, share, whole=False):
         raise RuntimeError('file RAW không ghi tiêu cự: đặt tham số "focal" (mm) cho bước ghép pano')
     res = float(np.clip(p.get('res', 0.6), 0.1, 1.0))
     cam = exif[0].get('camera', '')
-    black = camera.raw_black(files[0])
+    black = camera.raw_black(files[0], bool(p.get('file_black')))
     if black is None:
         black = 0.0
         ctx.log(f'   ! không biết mức đen của {cam or "máy này"}: tối góc có thể cân chưa hết')

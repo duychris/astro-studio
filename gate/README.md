@@ -32,8 +32,9 @@ data/raw-mau/  <hãng>/<file RAW mẫu>, tải từ mạng, xoá được: xem m
 | `round3_synthetic.py` | Vệt sao chụp dọc, RAW cụt, chạy lại bước ghép, xoá dự án khi đang ghi, xuất lần đầu không ghi đè, xoá bụi. Gate gọi sẵn |
 | `speed_synthetic.py` | Khử nhiễu, làm nét, chuẩn bị pano: ảnh ra giống từng bit. Đặt `ASTRO_OLD` là thư mục code cũ thì so với code đó, kèm thời gian. Gate gọi sẵn |
 | `gui_round3.py <thư mục ra>` | Công thức chỉnh, Xoá bụi, Báo cháy trên dự án giả tự tạo, chụp màn hình (offscreen) |
-| `camera_synthetic.py` | Ảnh bình minh không thành flat, ghép lại đất, `align.npz` không bị giữ, trời không có sao, ảnh xem trước trong RAW (thumbnail, ảnh phụ HDR, máy cầm dọc, JPEG quá nhỏ hoặc bị cắt), định vị khi không biết cỡ điểm ảnh (`x9_stars.json`: sao thật của stack 58 tấm). Gate gọi sẵn |
+| `camera_synthetic.py` | Ảnh bình minh không thành flat, ghép lại đất, `align.npz` không bị giữ, trời không có sao, ảnh xem trước trong RAW (thumbnail, ảnh phụ HDR, máy cầm dọc, JPEG quá nhỏ hoặc bị cắt), mức đen theo từng file, định vị khi không biết cỡ điểm ảnh (`x9_stars.json`: sao thật của stack 58 tấm). Gate gọi sẵn |
 | `raw_preview.py [thư mục] [--only canon] [--csv] [--sheet]` | Mọi file RAW mẫu trong `gate/data/raw-mau`: ảnh xem trước ở "Mở ảnh" và cọ tô đất, so với một ảnh khác của chính file đó (cảnh, chiều, màu), khoảng 2 phút rưỡi. Chạy khi sửa `raw.look`, `camera.embedded_jpeg` hoặc thay LibRaw |
+| `raw_black.py [thư mục] [--only canon]` | Cũng các file đó: mức đen mà bước ghép trừ (`camera.raw_black`) có cắt mất vùng tối không, chưa tới 1 phút. Chạy khi sửa `camera.BLACK`, `raw_black` hoặc thay LibRaw |
 | `gui_raw_preview.py [thư mục ảnh ra] [tên file …]` | Vài file mẫu đó trong cửa sổ app thật: quét thư mục, tích "Giữ tiền cảnh", tô, rồi "Mở ảnh" |
 | `lens_synthetic.py` | Kiểm `lens.py`, vòng quanh sao, ám màu nền trên cảnh giả có đáp án. `run_gate.py` gọi trong phần luật |
 | `noise_detail.py` | Đo khử nhiễu và làm nét trên ba cảnh trời giả có đáp án, chưa tới 1 phút. Chạy khi sửa `detail.py` |
