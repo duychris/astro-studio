@@ -2,6 +2,21 @@
 
 Cập nhật: 2026-12-30, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## RAW điện thoại: ảnh xem trước và định vị sao (Claude, 2026-12-30, nhánh `claude/festive-robinson-448a6b`, tách từ `main` cf4a033, CHƯA gộp, chưa phát hành)
+
+Hai lỗi của 0.5.0 gặp khi làm ảnh README từ DNG của OPPO Find X9 Ultra.
+
+- **Ảnh xem trước** (`camera.embedded_jpeg`): đi theo từng marker của JPEG nên không bị cắt ở thumbnail EXIF; bỏ ảnh phụ HDR (nhận theo `GainMapMax` hoặc ISO 21496) và dữ liệu RAW nén không mất. Trong số còn lại vẫn lấy ảnh dài nhất như cũ.
+  Không chọn theo số điểm ảnh, vì như vậy đổi kết quả của D4 và DNG Z6 II. JPEG của điện thoại và Fujifilm tự ghi hướng máy: giải nén bằng `IMREAD_IGNORE_ORIENTATION`, không thì xoay hai lần.
+- **Định vị** (`widesolve.solve_loose`, tham số mới `mw_split.any_lens`, chỉ có trong mẫu dự án mới, không tăng `version`): cách cũ hỏng hết mới chạy, lưới thử giữ nguyên. Lý do và số đo ở thẻ [dinh-vi-sao](../memory/dinh-vi-sao.md).
+- Dự án vệt sao, timelapse kiểu cũ (chưa có `as_shot`) cân màu đất theo ảnh này: chạy lại với file X9 hoặc X-T5 thì màu đất có thể khác trước. Dự án mới không dùng tới.
+- Không thêm máy này vào `PIXEL_UM`: lý do ở thẻ [bo-anh-x9-ultra](../memory/bo-anh-x9-ultra.md).
+- VERIFIED, ảnh xem trước: D600 11 tấm, Z6 II 35 NEF và 20 DNG trùng từng byte với bản cũ. D4 59/60 và Z6 8/10 cũng trùng, ba tấm còn lại trước đây ra ảnh hỏng, nay đúng. X9 84 tấm và X-T5 24 tấm trước sai hoặc trống, nay đúng. Đã xem trang Nhập ảnh với bộ 00:08.
+- VERIFIED, định vị: 12 tấm RAW của D600, D4, Z6 II, X-T5, có và không có cỡ điểm ảnh: vị trí trùng bản cũ, hai tấm D4 vẫn không được như cũ. X9: 2 trong 6 tấm lẻ trước hỏng nay được. Trời giả 8 góc nhìn, 12 hướng mỗi góc: không lần nào ra vị trí sai.
+- VERIFIED, dự án thật: `Pictures/AstroStudio/thu-x9-khong-khai-diem-anh`, dùng lại stack 58 tấm và vùng đất đã làm app hỏng lúc 14:22, không khai cỡ điểm ảnh: 92 sao, vị trí và tiêu cự trùng bản khai 2,69 tới phần tỉ, trời sau cây dựng được, đã xem ảnh. Chạy trọn tới ảnh xuất. Dự án thử này nặng 1,7 GB, xoá được.
+- VERIFIED: `run_parallel.py` trên Windows 812 mục đạt, M31 và Orion lệch 0. `gui_land` vi 31 mục và `i18n_check` đạt.
+- PENDING: CR2 của Canon mới thử bằng file dựng. Timelapse, vệt sao và pano vẫn không biết cỡ điểm ảnh của điện thoại; theo code thì pano đoán cảm biến rộng 36 mm, nhiều khả năng sai với máy này (ASSUMPTION, chưa chạy).
+
 ## README tiếng Anh và bản 0.5.0 trên GitHub (Claude, 2026-12-30, nhánh `docs/github-en`)
 
 Chủ dự án: "Đưa README vào main, tạo bản 0.5.0 kèm năm file, đổi mô tả repo". Để người nước ngoài vào repo đọc được.

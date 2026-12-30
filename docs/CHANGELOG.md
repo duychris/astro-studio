@@ -1,5 +1,12 @@
 # Changelog
 
+## Chưa phát hành: ảnh xem trước và định vị sao với RAW điện thoại (Claude, 2026-12-30, nhánh `claude/festive-robinson-448a6b`)
+
+- **Ảnh xem trước đúng với DNG của điện thoại.** Trước đây trang Nhập ảnh, cọ tô đất và AI tìm trời nhận nhầm ảnh phụ dùng cho màn hình HDR (trời xám, đất nhiễu màu). Nay là ảnh chụp thật, đứng đúng chiều.
+  File RAF của Fujifilm X-T5 trước đây không hiện được ảnh, nay hiện được. Vài file Nikon hỏng ảnh xem trước cũng hết. Máy khác giữ nguyên.
+- **Định vị sao khi không biết cỡ điểm ảnh** (Dải Ngân Hà, dự án mới): dò như cũ mà không ra thì dò thêm một lượt không bỏ sót góc nhìn nào. Lúc không định vị được thì chờ lâu hơn khoảng 2 đến 9 giây.
+  Định vị được thì cây khô trước trời sao mới tách sạch. Dự án cũ giữ nguyên.
+
 ## 2026-12-30 (Claude, README tiếng Anh và GitHub Releases)
 
 - `README.md` viết bằng tiếng Anh, bản tiếng Việt ở `README.vi.md`. Có mục nói máy nào đã thử, máy nào chưa, và AI được dùng ở đâu.

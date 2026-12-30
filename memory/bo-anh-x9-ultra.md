@@ -5,7 +5,7 @@ metadata:
   type: reference
   status: active
   agent: Claude
-  last_verified: 2026-12-25
+  last_verified: 2026-12-30
 ---
 
 `C:\Users\admin\Downloads\X9 Ultra 2026-05\` (giải nén từ `Photos-1-001.zip`, zip vẫn còn). Chủ dự án tự chụp, đồi chè có cây khô và lều.
@@ -23,5 +23,8 @@ Tấm có ánh sáng lạ (chủ yếu đèn pin rọi), đo trên ảnh xem tr�
 - 00:08: 028, 042, 052, 064, 092, 127, 138, 139, 140, 158, 159, 166, 167, 168.
 
 Lọc theo dung lượng file chỉ ra 4 tấm, sót gần hết: phải so độ sáng từng vùng với các tấm lân cận.
+
+DNG của máy này có hai JPEG: ảnh chụp thật (thumbnail nằm trong phần đầu, tự ghi hướng máy) và ảnh phụ HDR đứng ngay sau. Ở ống tele ảnh phụ còn dài hơn ảnh thật, nên không chọn theo độ dài được.
+Cỡ điểm ảnh đo theo sao: 2,69 µm, chỉ đúng cho camera chính ở 4080 x 3064. **Đừng thêm vào `PIXEL_UM`**: bảng tra theo tên máy, mà tele 20,1 mm và RAW 8160 x 6120 cùng tên lại khác cỡ. EXIF ghi 23 mm tương đương cũng lệch 6 %.
 
 **How to apply:** cần thử RAW điện thoại, bộ dài hoặc máy cầm dọc thì lấy ở đây, chỉ đọc. Máy ảnh vẫn là luồng chính: xem [[camera-first]], [[local-files-first]].
