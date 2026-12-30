@@ -7,7 +7,8 @@ Cập nhật: 2026-12-30, Claude. Ghi đè file này khi trạng thái đổi; l
 - VERIFIED: Windows (.exe, .zip), Mac (hai loại chip), Linux 0.5.0 ở studio.skyradar.vn; tệp trên kho trùng mã kiểm với tệp đã dựng, `update.json` đọc được như app đọc. Tệp 0.4.0 còn nguyên.
 - Ảnh Orion 0.5.0 (`M42_A7_050_het_xanh`, chủ dự án chỉnh) thay ảnh 0.3.8 ở trang chủ, bài stack, ảnh chia sẻ link và README. Trên web dùng bản không có thanh thông tin.
 - `setup/other_pages.py`: sửa dòng Linux và `.zip` trên trang tải, trước đây sửa tay.
-- PENDING: `feat/ngang-mobile` chưa gộp `main`, nên README trên GitHub còn ảnh cũ. App điện thoại còn luật `sky_low` cũ và logo cũ, xem [so-sanh-dien-thoai.md](so-sanh-dien-thoai.md).
+- Đã gộp `main` 2026-12-30, chủ dự án đồng ý. Danh sách việc trên Windows xong hết nên đã xoá.
+- PENDING: mask vật thể ăn góc ảnh khi kéo "Nhận bụi mờ" từ khoảng 60 (xem mục dưới). App điện thoại còn luật `sky_low` cũ và logo cũ, xem [so-sanh-dien-thoai.md](so-sanh-dien-thoai.md).
 
 ## Ngang bản điện thoại (Claude, 2026-12-29, nhánh `feat/ngang-mobile`, tách từ `main` b5afa7f)
 
@@ -29,7 +30,7 @@ Chủ dự án: "Gộp bản đồ trời rồi làm lần lượt cả năm th�
   Chủ dự án đã duyệt màu M42 bằng bản cài 960dde5 (2026-12-30, "Chất lượng rồi"): `M42_A7_050_het_xanh`.
 - Mask vật thể trên M42: "Nhận bụi mờ" tới khoảng 30 thì sạch; từ 60 trên nền "Giữ bụi" thì ăn cả góc dưới bên trái và mép trên, do độ sáng còn dư ở đó, không phải do màu. Chưa sửa. Quầng của sao sáng cũng bị nhận ở mọi mức.
 - VERIFIED: bộ cài 0.5.0 (4b03eb5) cài đè lên 0.4.0 trên máy Windows của chủ dự án; `gate/portable.py` trên bản đã cài đạt 11/11, mã giống hệt nhánh.
-- PENDING: chữ của thanh thông tin trên Linux (Noto Sans); tấm lệch, xoay và luồng đèn mới thử trên ảnh dựng, chưa có bộ ảnh thật; bản Mac và Linux phải dựng lại để có logo app. Danh sách việc: [viec-tren-windows.md](viec-tren-windows.md).
+- PENDING: chữ của thanh thông tin trên Linux (Noto Sans) chưa soi bằng mắt; tấm lệch, xoay và luồng đèn mới thử trên ảnh dựng, chưa có bộ ảnh thật.
 
 ## Năm sửa đổi chép từ `feat/soi-anh-that` (Claude, 2026-12-29, nhánh `feat/soi-anh-phan-tot`, tách từ `main` f787b3e, đã gộp `main` 2026-12-29)
 
