@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Vùng Ngân Hà ôm sát, xem và sửa mask (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`, tách từ `main` 2930c75)
+## Vùng Ngân Hà ôm sát, xem và sửa mask (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`, tách từ `main` 2930c75, đã gộp vào `main` trên máy 2026-12-31, chủ dự án đồng ý, CHƯA đẩy lên GitHub, chưa phát hành)
 
 Chủ dự án: "Ở phần mask ngân hà chưa thông minh như mask HA. Ngoài ra, thay vì Làm tối các vùng khác thì đổi thành: Xem vùng đã chọn => hiển thị mask => có thể modify mask - tự tạo lại feather sau khi tẩy".
 
@@ -20,6 +20,7 @@ Chủ dự án: "Ở phần mask ngân hà chưa thông minh như mask HA. Ngoà
 - App điện thoại (`Core/band.cpp`) CHƯA có `light_of_band`; `band()` giữ nguyên nên hai bên vẫn khớp phần cũ.
 - Đã lấy `main` 635402e về (2026-12-31), gỡ vướng ở 7 tệp: giữ "Xem vùng đã chọn", lấy câu rút gọn của `main`, chữ mới viết lại cho ngắn; `project.to_remove` nhận cả `land_`, `sky_`, `area_`, `mw_`, `ha_`.
 - VERIFIED (bản gộp, offscreen): `gui_region_mask` 26 trên bản sao `d600alc-2` và `oppo-cay-leu-050`, `gui_regions`, `gui_export_view` (phần `edit`), `gui_areas`, `gui_land`, `gui_auto`, `gui_round3`, `gui_timelapse`, `gui_trails project`, `gui_compare`, `gui_projects`, `gui_newimport`, `gui_takes`, `gui_delete`, `i18n_check` đạt. Đã xem ảnh chụp cửa sổ 1440 và 1100, tiếng Việt và tiếng Anh. `gui_dot2`, `gui_dot3` trượt đúng các mục trượt sẵn.
+- VERIFIED (bản gộp 1ae7d3d, 2026-12-31 06:02): gate đủ `run_parallel.py` 875 mục đạt, M31 và Orion lệch 0.
 
 ## Trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, nhánh `feat/nhap-anh-moi`, worktree `nhap-anh`, tách từ `main` 2930c75)
 

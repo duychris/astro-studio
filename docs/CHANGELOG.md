@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành: vùng Ngân Hà ôm sát, xem và sửa được (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`)
+## Chưa phát hành: vùng Ngân Hà ôm sát, xem và sửa được (Claude, gộp 2026-12-31, nhánh `feat/mask-ngan-ha`)
 
 - **Vùng Ngân Hà ôm theo ánh sáng trong ảnh** như vùng Ha: lấy từng đám sao, chừa khe bụi, mây, cành cây, quầng đèn. Trước đây là một dải rộng phủ lên cả trời trống. Áp cho dự án Ngân Hà và pano mới đã định vị sao.
 - **Dự án cũ giữ nguyên ảnh.** Dự án làm bằng 0.5.0 trở đi có thêm nút **Khoanh lại cho sát** ở vùng Ngân Hà và Nền, hoàn tác được.
