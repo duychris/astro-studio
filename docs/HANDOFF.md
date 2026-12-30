@@ -2,6 +2,14 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Bản 0.5.1 (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, worktree `github-en`, tách từ `main` 635402e)
+
+Chủ dự án: "Dựng và kiểm bản có các lỗi vừa sửa; mày duyệt rồi mới phát hành", "đợi task ux". CHƯA phát hành. Phát hành chỉ khi chủ dự án nói rõ.
+
+- Mã app trùng `main` 635402e, chỉ khác số bản và `setup/release_notes.json`. Ghi chú trong app phải ngắn: hộp báo bản mới rộng 308 điểm, quá 8 dòng là nút tải bị khuất.
+- CR2 của Canon: 0.5.0 không xem trước được file nào (0/25 file thật), bản này 25/25, tô đất được cả 31 file CR2, CR3 mẫu.
+- Không gồm: `fix/xem-truoc-raw` (CRW, máy hiếm, chưa commit) và `feat/mask-ngan-ha` (0dda1e9, chưa gộp).
+
 ## Trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, nhánh `feat/nhap-anh-moi`, worktree `nhap-anh`, tách từ `main` 2930c75)
 
 Chủ dự án: "Đưa cả bản mẫu vào app, bắt đầu từ hai lỗi lấy sai ảnh". Đã gộp vào `main` trên máy 2026-12-31 ("Gộp vào main đi"). Nhánh đã đẩy lên GitHub, `main` thì chưa đẩy. CHƯA phát hành. Bản mẫu: `docs/nghien-cuu/mau-nhap-anh-moi.html` ở repo chính.

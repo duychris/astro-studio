@@ -1,6 +1,12 @@
 # Changelog
 
-## Chưa phát hành: trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, gộp 2026-12-31, nhánh `feat/nhap-anh-moi`)
+## 0.5.1 (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, chưa phát hành)
+
+Gồm bốn mục "0.5.1:" ngay dưới đây. Trong đó có một lỗi người dùng báo: **file CR2 của Canon không hiện ảnh xem trước**, nên cũng không tô được đất.
+Bản 0.5.0 lấy nhầm dữ liệu RAW trong CR2 làm ảnh xem trước. Cách đọc mới viết cho RAW điện thoại sửa luôn chỗ này: 25 file CR2 thật, 0.5.0 không mở được file nào, bản này mở đủ 25.
+Còn sót: file CRW của PowerShot G3, G5, G6, S45 vẫn ra ảnh nhiễu xám; đang sửa ở nhánh `fix/xem-truoc-raw`.
+
+## 0.5.1: trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, gộp 2026-12-31, nhánh `feat/nhap-anh-moi`)
 
 - **Bảng dự án** liệt kê mọi dự án trong thư mục Astro Studio, cuộn là thấy. Bấm một lần là chọn, bên dưới có nút Mở và Xoá. Xoá có hai lựa chọn: xoá file tạm (giữ ảnh đã xuất, muốn chỉnh tiếp phải chạy lại từ ảnh gốc) hoặc xoá toàn bộ (vào Thùng rác). Ảnh gốc không bị đụng.
 - **Nhập ảnh**: kéo ảnh vào hoặc chọn trước, app tự nhận loại rồi mới hỏi thêm vài ô. Sáu mục tiêu có hình minh hoạ.
@@ -18,7 +24,7 @@
 - **Bấm chạy là thấy ảnh ngay**: trang Chạy hiện một tấm ảnh gốc, xong bước nào thì đổi sang ảnh của bước đó.
 - **Trước / sau so với tấm ảnh gốc đó**, ở cả trang Chạy, Hoàn thiện và Xuất ảnh. Hai ảnh khớp nhau từng ngôi sao, kể cả khi đã cắt viền hay xoay. Pano và timelapse vẫn so với ảnh chưa chỉnh như trước.
 
-## Chưa phát hành: máy ảnh Fujifilm, sao ở góc tối (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
+## 0.5.1: máy ảnh Fujifilm, sao ở góc tối (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
 Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans đúng ngay, sáu chỗ sau thì sai và đã sửa:
 
@@ -30,14 +36,14 @@ Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans 
 - **Hết vệt sáng giữa các vật che ở góc tối của ảnh, thanh gỗ và tường được rọi sáng không còn ngả xám, lẫn sao** ở ảnh Ngân Hà có tô đất: app bù tối góc trước khi đo chỗ nào là trời. Chỉ áp cho dự án mới.
 - **Hết mảng nâu dán vào giữa trời cạnh ngọn cây** khi lõi Ngân Hà nằm sát cây: app từng tưởng chỗ trời sáng đó là đèn (gặp ở ảnh cây khô chụp bằng OPPO Find X9 Ultra). Chỉ áp cho dự án mới.
 
-## Chưa phát hành: ảnh xem trước và định vị sao với RAW điện thoại (Claude, 2026-12-30, nhánh `claude/festive-robinson-448a6b`)
+## 0.5.1: ảnh xem trước và định vị sao với RAW điện thoại (Claude, 2026-12-30, nhánh `claude/festive-robinson-448a6b`)
 
 - **Ảnh xem trước đúng với DNG của điện thoại.** Trước đây trang Nhập ảnh, cọ tô đất và AI tìm trời nhận nhầm ảnh phụ dùng cho màn hình HDR (trời xám, đất nhiễu màu). Nay là ảnh chụp thật, đứng đúng chiều.
   Vài file Nikon hỏng ảnh xem trước cũng hết. Máy khác giữ nguyên.
 - **Định vị sao khi không biết cỡ điểm ảnh** (Dải Ngân Hà, dự án mới): dò như cũ mà không ra thì dò thêm một lượt không bỏ sót góc nhìn nào. Lúc không định vị được thì chờ lâu hơn khoảng 2 đến 9 giây.
   Định vị được thì cây khô trước trời sao mới tách sạch. Dự án cũ giữ nguyên.
 
-## Chưa phát hành: trang Xuất ảnh hiện đúng ảnh đang chỉnh (Claude, 2026-12-30, nhánh `fix/xem-thu-anh-xuat`)
+## 0.5.1: trang Xuất ảnh hiện đúng ảnh đang chỉnh (Claude, 2026-12-30, nhánh `fix/xem-thu-anh-xuat`)
 
 - Kéo thanh ở Hoàn thiện rồi sang Xuất ảnh thì ảnh trở về như chưa chỉnh, vì trang này đọc ảnh nhỏ của lần chạy trước. Nay vẽ theo các thanh đang kéo, có cả khung cắt, xoá bụi, thanh thông tin và tên vật thể. Áp cho mọi loại ảnh và video timelapse.
   Tệp xuất ra trước đây không sai: app luôn chạy lại bước Hoàn thiện rồi mới xuất.
