@@ -10,10 +10,11 @@ from PyQt6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialo
                              QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
 
 from ... import plaque, skynames, timelapse, video
-from ...post import crop_box
+from ...post import crop_box, remove_dust
 from ...project import Project
 from ..common import _qimage_rgb, _short, app_attr, label, load_qimage, page, recent_projects, settings
 from ..i18n import LANG, engine_text, tr
+from ..widgets import to_qimage
 from .finish import VID_ASPECT
 
 WEB_SIZES = [
@@ -75,6 +76,7 @@ class ExportPageMixin:
         self._export_part = 1.0
         self._vid_meta = None
         self._vid_mp4 = None
+        self._export_live = False                        # the picture shown is drawn from the sliders: no file has it yet
         g = QGridLayout()
         g.setHorizontalSpacing(8)
         g.setVerticalSpacing(8)
@@ -374,14 +376,55 @@ class ExportPageMixin:
         self._bar_shown = True
         self._show(QImage(a.tobytes(), a.shape[1], a.shape[0], 3 * a.shape[1], QImage.Format.Format_RGB888).copy(), tr('Xem thử ảnh xuất'), rgb=_qimage_rgb(self._bar_plain))
 
-    def _plain_copy(self, crop):
-        """a small copy of the finished picture, cut as the export cuts it"""
+    def _plain_copy(self, crop, dust=()):
+        """a small copy of the finished picture, its dust removed and cut as the export does it"""
         f = self._export_src and Path(self._export_src).with_name('preview.jpg')
         img = load_qimage(f) if f else None
+        if img is not None and dust:
+            img = to_qimage(remove_dust(plaque.pixels(img) / 255, dust))
         if img is not None and crop:
             x0, y0, x1, y1 = crop_box(img.width(), img.height(), crop)
             img = img.copy(x0, y0, x1 - x0, y1 - y0)
         return img
+
+    def _draw_edits(self):
+        """The sliders were moved since the finish step last ran: the picture is drawn from them, as on the finish page, and comes
+        through _export_drawn. -> False when there is nothing to draw it from"""
+        self._export_live = True
+        self._enter_finish()
+        self._export_live = self.preview is not None
+        if self._export_live and self.preview.prev is None:                # still opening; what is in view is the picture before the edits
+            self._show(None, tr('Đang dựng ảnh xem thử…'))
+        return self._export_live
+
+    def _export_drawn(self):
+        if not self._export_live:
+            return
+        final = remove_dust(self._last_final, self.dust_spots) if self.dust_spots else self._last_final
+        img = to_qimage(final)
+        img = img if self._windowed() else self._cut(img)
+        if self._is_video_export():
+            return self._show(img, tr('Xem trước video'))
+        self._bar_plain, self._bar_shown = img, True     # shown with the bar, or as it is
+        self._show_bar()
+
+    def _show_still(self, p, outs, made):
+        """The picture as it would be exported now. made: the last export is that already, so its file is shown"""
+        edited = self._edited()
+        if edited and self._draw_edits():
+            return
+        self._bar_plain = self._plain_copy(p.get('crop'), p.get('dust') or ())
+        if self._bar_plain is not None and not made and not edited:        # another crop, or dust: only the export has to run
+            self._bar_shown = True
+            return self._show_bar()
+        f = (next((o for o in outs if o.endswith('_preview.jpg') and Path(o).exists()), None)
+             or next((o for o in outs if o.endswith('.jpg') and Path(o).exists()), None))
+        img = load_qimage(f) if f else None
+        if img is None and outs:
+            img = self._latest_preview()
+        self._show(img, (tr('Ảnh đã xuất') if made else tr('Ảnh đã xuất lần trước')) if img else tr('Chưa xuất ảnh'))
+        if self._bar_params() and not (made and p.get('plaque') == self._bar_params()):
+            self._show_bar()
 
     # ---------- several nights in one film. _nights: folders of timelapse projects in the order they play, '' is this one
     def _nights_box(self, v):
@@ -715,6 +758,8 @@ class ExportPageMixin:
             ei = self.proj.index_of(est_name)
         except KeyError:
             return
+        self._export_live = False
+        self._commit_finish()                                # edits made while a run had the project open
         rec = self.proj.data['state'].get(self.proj.stage_id(ei), {})
         outs = (rec.get('art') or {}).get('outputs') or []
         ok = rec.get('status') == 'done'
@@ -750,17 +795,12 @@ class ExportPageMixin:
             folders = [str(x.get('project') or '') for x in p.get('nights') or []]
             self._nights = folders if len(folders) > 1 and '' in folders else ['']
             self._show_nights()
-            img = self._latest_preview()
-            self._show(img, tr('Xem trước video') if img else tr('Chưa xuất video'))
+            if not (self._edited() and self._draw_edits()):
+                img = self._latest_preview()
+                self._show(img, tr('Xem trước video') if img else tr('Chưa xuất video'))
             self._update_export_estimate()
             self._show_next()
             return
-        prev = (next((o for o in outs if o.endswith('_preview.jpg') and Path(o).exists()), None)
-                or next((o for o in outs if o.endswith('.jpg') and Path(o).exists()), None))
-        img = load_qimage(prev) if ok and prev else None
-        if img is None and ok and outs:
-            img = self._latest_preview()
-        self._show(img, tr('Ảnh đã xuất') if img else tr('Chưa xuất ảnh'))
         self.e_name.setText(p.get('name', 'final'))
         self.e_q.blockSignals(True)
         self.e_q.setValue(int(p.get('quality', 95)))
@@ -792,12 +832,10 @@ class ExportPageMixin:
             box = x0 / whole[0], y0 / whole[1], x1 / whole[0], y1 / whole[1]
             self._export_part = (x1 - x0) * (y1 - y0) / (self._export_dims[0] * self._export_dims[1])
             self._export_dims = x1 - x0, y1 - y0
-        self._bar_plain, self._bar_shown = None, False                     # the picture that was exported stays in view
+        self._bar_plain, self._bar_shown = None, False                     # nothing is drawn until all fields are filled
         self._fill_bar(p, prev_art, whole, box)
         self._export_opts_changed()
-        self._bar_plain = self._plain_copy(p.get('crop'))
-        if self._bar_params() and not (ok and p.get('plaque') == self._bar_params()):
-            self._show_bar()
+        self._show_still(p, outs if ok else [], self.proj.status()[ei][1] == 'done')
 
     def _export(self):
         if not self.proj or self.proc:

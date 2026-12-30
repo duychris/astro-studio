@@ -2,6 +2,16 @@
 
 Cập nhật: 2026-12-30, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Trang Xuất ảnh hiện ảnh chưa chỉnh (Claude, 2026-12-30, nhánh `fix/xem-thu-anh-xuat`, tách từ `main` cf4a033)
+
+Chủ dự án báo trên bản cài 0.5.0, dự án D600: "Lỗi khi click sang xuất ảnh lại bay về chưa edit".
+
+- Nguyên nhân: `_plain_copy` và "Ảnh đã xuất" đọc tệp của lần chạy trước, còn thanh vừa kéo thì chưa chạy lại. Nay `_edited()` cho biết bước hoàn thiện có cũ hơn các thanh không; cũ thì `_draw_edits` mượn luồng xem trước của trang Hoàn thiện, ảnh về qua `_export_drawn`.
+- Chỉ sửa `gui/`, không đổi tham số, engine hay `version`.
+- VERIFIED (offscreen, bản chép dự án): `gui_export_view` trên D600, M31 (vi, en), timelapse D4, vệt sao dựng; cùng bài đó trên mã cũ trượt 11 mục. `gui_plaque`, `gui_next`, `gui_areas`, `gui_round3`, `gui_timelapse`, `gui_layers`, `gui_curve`, `gui_regions`, `i18n_check` đạt. Đã xem trên cửa sổ thật với bản chép D600: sang trang Xuất ảnh mất 0,8 giây, ảnh đúng như ở Hoàn thiện.
+- Tệp trung gian đã dọn thì không vẽ lại được: trang hiện "Ảnh đã xuất lần trước".
+- PENDING: chưa gộp `main`, chưa dựng bộ cài, nên bản 0.5.0 đang cài vẫn còn lỗi. Chưa thử pano thật (không có dự án còn tệp trung gian).
+
 ## README tiếng Anh và bản 0.5.0 trên GitHub (Claude, 2026-12-30, nhánh `docs/github-en`)
 
 Chủ dự án: "Đưa README vào main, tạo bản 0.5.0 kèm năm file, đổi mô tả repo". Để người nước ngoài vào repo đọc được.

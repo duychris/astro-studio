@@ -1,5 +1,13 @@
 # Changelog
 
+## Chưa phát hành: trang Xuất ảnh hiện đúng ảnh đang chỉnh (Claude, 2026-12-30, nhánh `fix/xem-thu-anh-xuat`)
+
+- Kéo thanh ở Hoàn thiện rồi sang Xuất ảnh thì ảnh trở về như chưa chỉnh, vì trang này đọc ảnh nhỏ của lần chạy trước. Nay vẽ theo các thanh đang kéo, có cả khung cắt, xoá bụi, thanh thông tin và tên vật thể. Áp cho mọi loại ảnh và video timelapse.
+  Tệp xuất ra trước đây không sai: app luôn chạy lại bước Hoàn thiện rồi mới xuất.
+- Chỉ đổi khung cắt hoặc xoá bụi thì trang Xuất ảnh cũng hiện theo, trước đây vẫn hiện ảnh đã xuất lần trước.
+- Bấm "100%" ở trang này khi có chỉnh sửa chưa xuất: giữ ảnh đang chỉnh (bản thu nhỏ), không nhảy về tệp cũ.
+- Bài kiểm mới: `gate/gui_export_view.py`.
+
 ## 2026-12-30 (Claude, README tiếng Anh và GitHub Releases)
 
 - `README.md` viết bằng tiếng Anh, bản tiếng Việt ở `README.vi.md`. Có mục nói máy nào đã thử, máy nào chưa, và AI được dùng ở đâu.
