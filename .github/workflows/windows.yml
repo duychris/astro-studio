@@ -1,0 +1,102 @@
+# The Windows app, built from this repository alone on GitHub's machine: the .exe installer and the .zip. Nothing is published:
+# both wait under "Artifacts" of the run for 14 days. A code signing service asks for builds like this one (docs/nghien-cuu/ky-so-windows.md).
+name: Windows
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/windows.yml', 'setup/build_portable.py', 'setup/build_installer.py', 'setup/installer/**', 'setup/requirements.txt']
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONUTF8: 1
+  FFMPEG: https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip      # the author's own copy of gyan.dev
+  FFMPEG_SHA256: f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: {python-version: 3.12.9}
+      - name: Libraries, FFmpeg, Inno Setup
+        run: |
+          python -m pip install -q -r setup/requirements.txt
+          curl -sSfL -o "$RUNNER_TEMP/ffmpeg.zip" "$FFMPEG"
+          echo "$FFMPEG_SHA256 *$RUNNER_TEMP/ffmpeg.zip" | sha256sum -c
+          7z x -y -o"$RUNNER_TEMP" "$RUNNER_TEMP/ffmpeg.zip" >/dev/null
+          test -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" || choco install innosetup -y --no-progress
+      - name: App
+        run: python -s setup/build_portable.py --ffmpeg "$RUNNER_TEMP/ffmpeg-9.1-full_build/bin/ffmpeg.exe"
+      - name: Check the app
+        run: python -s gate/portable.py
+      - name: The .zip
+        run: |
+          v=$(python -c "import re; print(re.search(r\"__version__ = '([^']+)'\", open('astrostudio/__init__.py', encoding='utf-8').read()).group(1))")
+          cd dist && 7z a -tzip -mx=7 "SkyRadar-Astro-Studio-$v-windows.zip" "SkyRadar Astro Studio" >/dev/null
+      - name: The installer
+        run: python -s setup/build_installer.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+          retention-days: 14
+          compression-level: 0
+  install:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: {python-version: 3.12.9}
+      - uses: actions/download-artifact@v8
+        with: {name: windows}
+      - name: Install as a user would
+        shell: pwsh
+        run: |
+          $setup = Get-Item *-setup.exe
+          Get-FileHash *.exe, *.zip | Format-List Hash, Path
+          $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/LANG=en' -Wait -PassThru
+          if ($p.ExitCode) { throw "setup ended with $($p.ExitCode)" }
+          "APP=$env:LOCALAPPDATA\Programs\SkyRadar Astro Studio" >> $env:GITHUB_ENV
+      - name: The installed app
+        run: python -s gate/portable.py "$APP"
+      - name: The first start is in the language of the computer
+        run: |
+          "$APP/python/python.exe" -c "from astrostudio.gui import i18n; print('first start:', i18n.LANG); assert i18n.LANG == 'en'"
+          "$APP/python/python.exe" -c "from astrostudio.gui import i18n; print('second start:', i18n.LANG); assert i18n.LANG == 'en'"
+      - name: The .exe people open
+        shell: pwsh
+        run: |
+          (Get-Item "$env:APP\SkyRadar Astro Studio.exe").VersionInfo | Format-List ProductName, ProductVersion, FileVersion
+          Start-Process "$env:APP\SkyRadar Astro Studio.exe"
+          Start-Sleep 25
+          $w = Get-Process pythonw -ErrorAction SilentlyContinue
+          if (-not $w) { throw 'the app did not stay open' }
+          $w | Format-List Id, MainWindowTitle
+          $w | Stop-Process -Force
+  engine:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: {python-version: 3.12.9}
+      - name: Libraries and FFmpeg
+        run: |
+          python -m pip install -q -r setup/requirements.txt pillow==13.0.0      # one check opens a file with it
+          curl -sSfL -o "$RUNNER_TEMP/ffmpeg.zip" "$FFMPEG"
+          echo "$FFMPEG_SHA256 *$RUNNER_TEMP/ffmpeg.zip" | sha256sum -c
+          7z x -y -o"$RUNNER_TEMP" "$RUNNER_TEMP/ffmpeg.zip" >/dev/null
+      - name: The engine
+        env: {ASTRO_GATE_JOBS: 3, QT_QPA_PLATFORM: offscreen}
+        run: PATH="$(cygpath "$RUNNER_TEMP")/ffmpeg-9.1-full_build/bin:$PATH" python -s gate/run_parallel.py
