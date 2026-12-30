@@ -96,7 +96,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `project.py` | `project.json`, cache từng bước, chạy tiếp. Khoá cache = khoá bước trước + tên bước + tham số + `version` |
 | `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `denoise`, `sharpen`, `starnet`, `flatten_bg`, `finish`, `export` |
 | `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có; ảnh TIF (đã có màu) thì đưa về tuyến tính theo hồ sơ màu rồi stack thẳng, không debayer |
-| `raw.py`, `libraw/` | Đọc RAW: gọi LibRaw 0.22.1 qua ctypes, trả về điểm ảnh thô, lưới màu, ma trận màu, cân trắng |
+| `raw.py`, `libraw/` | Đọc RAW: gọi LibRaw 0.22.1 qua ctypes, trả về điểm ảnh thô, lưới màu, ma trận màu, cân trắng. `look`: ảnh xem trước của mọi file RAW (JPEG của máy, không dùng được thì dựng từ RAW) |
 | `debayer.py` | Giải màu: RCD cho lưới Bayer, cách riêng cho X-Trans (đã thử bằng RAF X-T5 thật, 2026-12-26) |
 | `frames.py` | Mọi việc với một bộ ảnh: master dark/flat/bias, hiệu chuẩn, đo và căn sao, ghép deep-sky (`stack`), `colour_frames` đọc RAW có màu cho pano và vệt sao |
 | `ownstack.py` | Lõi ghép ảnh (numba, bắt buộc): khung đưa về mức trung bình của cả bộ, loại điểm chung ba kênh, khung nét tính nhiều hơn. `SHARP` = 6 cho trời Ngân Hà, `DEEP` = 3 cho deep-sky |

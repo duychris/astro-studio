@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox,
                              QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QSizePolicy, QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
-from ... import presets, scan
+from ... import presets, raw, scan
 from ...project import Project
 from ..common import (BadFrames, Worker, _dur, _fits_thumb, _plain_error, _solve_state, label, load_qimage, page, seg, settings)
 from ..i18n import engine_text, tr
@@ -1062,7 +1062,9 @@ class ImportPageMixin:
         self._import_view = None
         if r and r.get('kind') == 'linear':
             f, pv = r['file'], r.get('preview')
-            how = {'raw': tr('ảnh xem trước nhúng của máy'), 'tiff': tr('ảnh gốc') if f['stretched'] else None}.get(f['type'])
+            made = pv is not None and f['type'] == 'raw' and raw.look(f['file'])[1]            # it was kept when the file was read
+            how = {'raw': tr('dựng từ RAW') if made else tr('ảnh xem trước nhúng của máy'),
+                   'tiff': tr('ảnh gốc') if f['stretched'] else None}.get(f['type'])
             self._import_view = (to_qimage(pv), tr("{p0} ({p1}, chưa xử lý)").format(p0=f['name'], p1=how or tr('xem nhanh, kéo sáng tự động')), pv) \
                 if pv is not None else (None, tr("{p0}: không có ảnh xem trước").format(p0=f['name']), None)
         first = next((g['files'][0] for g in (r or {}).get('groups', []) if g['role'] == 'light'), None)
@@ -1072,10 +1074,10 @@ class ImportPageMixin:
                 if img is not None else (None, tr('{p0}: không có ảnh xem trước').format(p0=Path(first).name), None)
         elif first and r.get('kind') != 'dwarf':
             img = first_look(first)
-            own = str(first).lower().endswith('.raf')             # made from the readings, see first_look()
+            own = img is not None and raw.look(first)[1]
             self._import_view = (img, (tr('Ảnh light đầu tiên: {p0} (dựng từ RAW, chưa xử lý)') if own else
                                        tr('Ảnh light đầu tiên: {p0} (ảnh xem trước của máy, chưa xử lý)')).format(p0=Path(first).name), None) \
-                if img is not None else (None, tr('{p0}: không có ảnh xem trước nhúng').format(p0=Path(first).name), None)
+                if img is not None else (None, tr('{p0}: không có ảnh xem trước').format(p0=Path(first).name), None)
         if self._import_view:
             self._show(self._import_view[0], self._import_view[1], rgb=self._import_view[2])
         else:

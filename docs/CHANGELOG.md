@@ -1,5 +1,15 @@
 # Changelog
 
+## Chưa phát hành: ảnh xem trước của file RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`)
+
+Người dùng báo bản 0.5.0 không hiện ảnh xem trước của file CR2, nên không tô được "Giữ tiền cảnh". Đã tải RAW thật của các hãng về thử, sửa những chỗ sau:
+
+- **CR2 của Canon hiện ảnh xem trước**, tô đất được. Bản 0.5.0 lấy nhầm dữ liệu RAW trong file làm ảnh xem trước.
+- **Máy không có sẵn ảnh xem trước dùng được thì app dựng ảnh từ RAW**: file không có JPEG, JPEG quá nhỏ (nhiều máy đời cũ, DNG), hoặc JPEG bị máy cắt khác khung RAW (Canon G1 X Mark II, vài máy Sony). Trước đây trang Nhập ảnh trống, ảnh mờ, hoặc vùng đất tô bị lệch. Dòng chú thích dưới ảnh ghi "dựng từ RAW".
+- **"Mở ảnh" một file RAW** dùng cùng ảnh đó. File RAF của Fujifilm vì vậy cũng dựng từ RAW, khớp với ảnh ghép.
+- Nhận thêm đuôi file `.rwl` (Leica), `.fff` (Hasselblad), `.mrw` (Minolta), `.dcr`, `.kdc` (Kodak).
+- Vẫn chưa được: `.x3f` của Sigma SD9; `.gpr` của GoPro và `.raw` của Panasonic, Leica đời đầu.
+
 ## Chưa phát hành: máy ảnh Fujifilm, sao ở góc tối (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
 Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans đúng ngay, sáu chỗ sau thì sai và đã sửa:

@@ -723,12 +723,12 @@ WINDOW = {
     'Kéo thư mục ảnh vào cửa sổ, hoặc bấm "Chọn…"': 'Drag an image folder into the window, or click "Browse…"',
     'ảnh gốc': 'original image',
     'ảnh xem trước nhúng của máy': "the camera's embedded preview",
+    'dựng từ RAW': 'made from the RAW file',
     'xem nhanh, kéo sáng tự động': 'quick view, auto stretch',
     '{p0} ({p1}, chưa xử lý)': '{p0} ({p1}, unprocessed)',
     '{p0}: không có ảnh xem trước': '{p0}: no preview image',
     'Ảnh light đầu tiên: {p0} (ảnh xem trước của máy, chưa xử lý)': 'First light frame: {p0} (camera preview, unprocessed)',
     'Ảnh light đầu tiên: {p0} (dựng từ RAW, chưa xử lý)': 'First light frame: {p0} (made from the RAW file, unprocessed)',
-    '{p0}: không có ảnh xem trước nhúng': '{p0}: no embedded preview image',
     'Không có trong danh mục Messier/NGC/IC. Vẫn chạy được: app tự dò vị trí theo các sao trong ảnh.':
         'Not in the Messier/NGC/IC catalogs. It still works: the app finds the position from the stars in the image.',
     'Có thể để trống: app tự dò vị trí theo các sao trong ảnh.':

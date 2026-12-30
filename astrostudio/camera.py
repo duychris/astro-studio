@@ -9,7 +9,7 @@ import struct
 from pathlib import Path
 
 RAW_EXT = ('.nef', '.nrw', '.arw', '.srf', '.sr2', '.cr2', '.cr3', '.crw', '.raf', '.dng', '.orf', '.rw2', '.pef',
-           '.srw', '.3fr', '.iiq', '.erf', '.mef', '.mos', '.x3f')
+           '.srw', '.3fr', '.fff', '.iiq', '.erf', '.mef', '.mos', '.x3f', '.rwl', '.mrw', '.dcr', '.kdc')
 FITS_EXT = ('.fits', '.fit', '.fts')
 
 # ---------------------------------------------------------------- EXIF
@@ -559,7 +559,7 @@ def _jpeg_at(data, i):
             return None
         part = data[k + 4:k + 2 + size]
         if m in (0xC0, 0xC1, 0xC2):
-            photo = part[:1] == b'\x08'
+            photo = part[:1] == b'\x08' and part[5:6] == b'\x03'         # one channel: the readings of old PowerShots (G3) are kept that way
         elif m == 0xC3:                          # lossless: only its end is of interest
             j = data.find(b'\xff\xd9', k)
             return (j + 2, False) if j > 0 else None
@@ -600,8 +600,8 @@ def _raf_jpeg(path):
     return bytes(jpg)
 
 
-def embedded_jpeg(path, max_bytes=60 << 20):
-    """Largest JPEG preview embedded in a RAW file (bytes) or None. Cameras store a full-size or
+def embedded_jpeg(path):
+    """Largest JPEG preview embedded in a RAW file (bytes) or None; raw.look() is what the app shows. Cameras store a full-size or
     near-full-size preview, which is enough for a first look without demosaicing.
     It lies as the sensor does. Phones and Fujifilm write into it as well how the camera was held, and OpenCV turns such a picture
     by itself: decode it with IMREAD_IGNORE_ORIENTATION, or it is turned twice."""
@@ -612,7 +612,7 @@ def embedded_jpeg(path, max_bytes=60 << 20):
         jpg = _raf_jpeg(p)
         if jpg:
             return jpg
-    data = p.read_bytes()[:max_bytes]
+    data = p.read_bytes()
     best, i = (0, 0), data.find(b'\xff\xd8\xff')
     while i >= 0:
         end, look = _jpeg_at(data, i) or (i + 2, False)

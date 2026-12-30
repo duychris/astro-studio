@@ -283,10 +283,10 @@ def _test_fuji(check, tmp):
     at = np.array([[1, 1, 0, 1, 1, 2], [1, 1, 2, 1, 1, 0], [2, 0, 1, 0, 2, 1], [1, 1, 2, 1, 1, 0], [1, 1, 0, 1, 1, 2], [0, 2, 1, 2, 0, 1]])
     a = np.full((180, 240), 1024 + 300, np.uint16)
     a[60:, 150:] = 1024 + 6000
-    old = raw.read, raw.facts, camera.raw_black, camera.read_exif, flashes.look
+    old = raw._developed, raw.facts, camera.raw_black, camera.read_exif, flashes.look
     try:
-        raw.read = lambda _f: (a, at)
-        raw.facts = lambda _f: (np.eye(3, dtype=np.float32), np.ones(3, np.float32), 16383, np.ones(3, np.float32))
+        raw._developed = lambda _f: (np.repeat(a[::3, ::3, None].astype(np.float32) - 1024, 3, 2), .93 * 16384 - 1024, False)
+        raw.facts = lambda _f, _n=3: (np.eye(3, dtype=np.float32), np.ones(3, np.float32), 16383, np.ones(3, np.float32))
         camera.raw_black = lambda _f: 1024.
         q = raw.picture(f)
         want = [255 * (1.055 * (v / (.93 * 16384 - 1024)) ** (1 / 2.4) - .055) for v in (300, 6000)]
@@ -303,7 +303,7 @@ def _test_fuji(check, tmp):
         lights = [Path(f'{i}.raf') for i in range(n)]
         lit = [{i for i in range(n) if lights[i] in q and q[lights[i]][40:].mean() > .02} for q in (flashes.for_land(lights, lambda *_: None, g) for g in (False, True))]
     finally:
-        raw.read, raw.facts, camera.raw_black, camera.read_exif, flashes.look = old
+        raw._developed, raw.facts, camera.raw_black, camera.read_exif, flashes.look = old
     check('land without lamps: grain of land hardly above black is no lamp, a torch on it is', len(lit[0]) > 12 and lit[1] == {11}, str([sorted(x) for x in lit]))
 
 
@@ -416,6 +416,56 @@ def _test_preview_upright(check, tmp):
           all(v == want for v in got.values()), got)
 
 
+def _test_look(check, tmp):
+    """What is shown of a RAW file and painted on: the JPEG inside when it will do, the readings when it will not, never nothing"""
+    from astrostudio import raw
+    from astrostudio.gui.landbrush import first_look
+    rng = np.random.default_rng(6)
+
+    def jpg(w, h, mode=3):
+        return cv2.imencode('.jpg', rng.integers(0, 255, (h, w, 3)[:mode], np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 70])[1].tobytes()
+
+    def file(name, *parts):
+        f = tmp / name
+        f.write_bytes(b'II*\0' + bytes(200) + bytes(64).join(parts) + bytes(300))
+        return f
+    grey = jpg(1500, 1000, 2)                                # a PowerShot G3 keeps its readings as a JPEG of one channel
+    f = file('g3.crw', grey, jpg(480, 320))
+    got = cv2.imdecode(np.frombuffer(camera.embedded_jpeg(f), np.uint8), cv2.IMREAD_UNCHANGED)
+    check('preview in a RAW file: not the readings an old PowerShot keeps as a JPEG of one channel', got.shape == (320, 480, 3), got.shape)
+    old = raw.shape, raw._developed, raw.facts
+    sensor = np.full((1000, 1500, 3), 900., np.float32), 4000, False
+    want = {'large, same frame': (file('a.cr2', jpg(1536, 1024)), sensor, (1024, 1536), False),
+            'too small': (file('b.cr2', jpg(640, 427)), sensor, (1000, 1500), True),
+            'cut to another shape': (file('c.cr2', jpg(1600, 900)), sensor, (1000, 1500), True),
+            'none inside': (file('d.cr2'), sensor, (1000, 1500), True),
+            'pixels in a diamond': (file('e.raf', jpg(1280, 960)), (sensor[0], 4000, True), (960, 1280), False),
+            'small, and readings LibRaw cannot unpack': (file('f.cr2', jpg(640, 427)), None, (427, 640), False)}
+    told = {}
+    try:
+        raw.shape = lambda _f: (2000, 3000)
+        raw.facts = lambda _f, _n=3: (np.eye(3, dtype=np.float32), np.ones(3, np.float32), 4095, np.ones(3, np.float32))
+        for name, (f, gives, size, made) in want.items():
+            def developed(_f, gives=gives):
+                if gives is None:
+                    raise ValueError('no')
+                return gives
+            raw._developed = developed
+            a = raw.look(f)
+            q = first_look(f)
+            told[name] = a is not None and (a[0].shape[:2], a[1], (q.height(), q.width())) == (size, made, size)
+        nothing = file('g.cr2')
+        raw._developed = lambda _f: (_ for _ in ()).throw(ValueError('no'))
+        told['nothing at all'] = raw.look(nothing) is None and first_look(nothing) is None and raw.look(tmp / 'gone.cr2') is None
+        raw._developed = lambda _f: (np.stack([np.full((8, 8), v, np.float32) for v in (1000, 500, 250, 500)], 2), 1000, False)
+        raw.facts = lambda _f, n=3: (np.float32([[1, 0, 0, 0], [0, .5, 0, .5], [0, 0, 1, 0]])[:, :n], np.float32([0, 1, 0, 0])[:n], 1000, np.float32([1, 2, 4, 2])[:n])
+        a = raw.picture(nothing)[0, 0]
+        told['four colours, no white balance in the file: that of daylight'] = int(a.max()) - int(a.min()) <= 1 and a.min() > 200
+    finally:
+        raw.shape, raw._developed, raw.facts = old
+    check('the picture of a RAW file: the JPEG inside or the readings, as each file needs it', all(told.values()), str(told))
+
+
 def _test_any_lens(check):
     """A camera whose pixels nobody knows: every angle of view is found, not only those near one of the few that are tried"""
     from astrostudio import stages_milkyway as SM
@@ -462,6 +512,7 @@ def run(check):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         tmp = Path(d)
         _test_embedded_jpeg(check, tmp)
+        _test_look(check, tmp)
         _test_preview_upright(check, tmp)
         _test_scan_camera(check, tmp)
         _test_rebuild_land(check, tmp)

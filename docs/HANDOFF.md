@@ -1,6 +1,25 @@
 # Bàn giao
 
-Cập nhật: 2026-12-30, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+
+## Ảnh xem trước của RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`, tách từ `main` 2930c75, CHƯA gộp, CHƯA phát hành)
+
+Người dùng báo 0.5.0 không hiện ảnh xem trước CR2 nên không tô được "Giữ tiền cảnh". Chủ dự án: tải RAW mẫu của mọi hãng, mọi đời về thử. File mẫu, nguồn tải, bẫy: thẻ [raw-mau-cac-hang](../memory/raw-mau-cac-hang.md).
+
+- **Nguyên nhân**: `embedded_jpeg` của 0.5.0 lấy JPEG dài nhất, trong CR2 đó là dữ liệu RAW nén không mất. `main` đã hết lỗi này từ 878d278 nhưng chưa ai thử bằng CR2 thật và chưa phát hành.
+- `raw.look(path)`: một chỗ chọn ảnh cho cọ tô đất (`landbrush.first_look`) và "Mở ảnh" (`scan.preview_rgb`). JPEG của máy khi nó từ 1000 điểm ảnh, cùng tỉ lệ với RAW (lệch dưới 2 %) và không phải RAF; không thì dựng từ RAW; hỏng cả hai mới dùng JPEG còn lại.
+- `raw._developed`: đọc được Bayer, X-Trans, CMYG bốn màu, ảnh đủ màu mỗi điểm, đen trắng. Mức đen lấy của LibRaw cho đúng file, không dùng bảng `camera.BLACK`.
+- `camera._jpeg_at`: JPEG một kênh không phải ảnh chụp (PowerShot G3). `embedded_jpeg` bỏ giới hạn 60 MB. `RAW_EXT` thêm `.fff .rwl .mrw .dcr .kdc`.
+- VERIFIED, `raw_preview.py`, 222 file nguyên vẹn của khoảng 175 đời máy: 211 file thuộc loại app nhận, 210 hiện ảnh (chỉ Sigma SD9 không), 96 trong đó dựng từ RAW. Cả 40 file CR2 đều hiện. Các cặp bị đánh dấu đã soi mắt: đúng cảnh, chỉ khác khung cắt, viền đen, cân trắng.
+- VERIFIED một phần: thêm khoảng 130 đời máy chỉ tải 3 MB đầu (Nikon D3 tới Z 8, Z 6 III, Sony A7 V, Canon R5, OM-1, S5 II X…): lấy đúng JPEG của máy. Chưa đọc phần RAW của chúng.
+- Chưa thử trọn file: Pixel 8 Pro, DJI Air 3s, Mini 3 Pro, Hasselblad X2D, Leica M10-R, SL2, Pentax 645Z, K-1, Phase One IQ4, Galaxy S25, Ricoh GR IV. Nguồn mẫu giới hạn lượt tải.
+- VERIFIED trong cửa sổ app (`gui_raw_preview.py`): 0.5.0 hỏng với 350D, 750D, G1 X II; bản này 25/25 mục đạt với 350D, 750D, G1 X II, G3, Sony A100.
+- VERIFIED: `run_parallel.py` 824 mục đạt, M31 và Orion lệch 0; `gui_land`, `i18n_check` đạt. Ảnh của D600, D4, X9 Ultra không đổi so với `main`; ảnh X-T5 lệch nhiều nhất 3 mức.
+- `gui_dot4_import.py` có 7 mục FAILED, trên `main` sạch cũng đúng 7 mục đó: có từ trước, chưa sửa.
+- **CHƯA SỬA, chờ chủ dự án quyết: mức đen khi ghép ảnh.** `camera.BLACK` ghi Canon 2048 cho mọi đời. Số thật: 5D, 20D, 30D là 128; 350D, 400D, 1000D khoảng 256; 40D, 1D III khoảng 1024. Theo code, không có dark hay bias thì app trừ số này, nên máy Canon đời cũ sẽ ra ảnh quá tối, mất vùng tối. Chưa chạy stack thật để xem.
+  Lệch ở cả Pentax K-x, K-50, Panasonic LX3, Sony A100, A330, Nikon D7500; nhiều máy không có số nào trong bảng. Sửa thì đổi kết quả stack, phải theo luật `version` và gate.
+- Còn giới hạn: CRW và MRW không đọc được EXIF (hướng máy, phơi sáng); lưng số Leaf và Nikon E5700 chụp dọc thì ảnh nằm ngang; Nikon D1X có điểm ảnh không vuông nên ảnh bị bẹt; Sigma SD9 không đọc được (LibRaw không hỗ trợ).
+- PENDING: chưa thử trên Mac, Linux. Người dùng chỉ hết lỗi khi có bản phát hành mới.
 
 ## Máy ảnh Fujifilm, thử bằng RAF X-T5 thật (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
