@@ -304,14 +304,113 @@ def _test_no_stars(check):
     check('a sky with no stars goes on without them', ok, got)
 
 
+def _test_embedded_jpeg(check, tmp):
+    """The picture inside a RAW file: the photo itself, whole, whatever else is stored in its header or beside it"""
+    rng = np.random.default_rng(8)
+
+    def jpg(w, h, quality):
+        return cv2.imencode('.jpg', rng.integers(0, 255, (h, w, 3), np.uint8), [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
+
+    def part(marker, body):
+        return bytes([0xFF, marker]) + (len(body) + 2).to_bytes(2, 'big') + body
+
+    def inside(name, *parts):
+        f = tmp / name
+        f.write_bytes(b'II*\0' + bytes(200) + bytes(64).join(parts) + bytes(300))
+        return camera.embedded_jpeg(f)
+    small, preview, full = jpg(96, 64, 60), jpg(320, 200, 80), jpg(640, 480, 60)
+    xmp = b'http://ns.adobe.com/xap/1.0/\0<x:xmpmeta xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/" hdrgm:Version="1.0"'
+    photo = full[:2] + part(0xE1, b'Exif\0\0' + bytes(1500) + small + bytes(30)) + part(0xE1, xmp + b'/>') + full[2:]
+    gain = jpg(640, 480, 95)
+    by_xmp = gain[:2] + part(0xE1, xmp + b' hdrgm:GainMapMax="2.3"/>') + gain[2:]
+    by_iso = gain[:2] + part(0xE2, b'urn:iso:std:iso:ts:21496:-1\0' + bytes(61)) + gain[2:]
+    raw = b'\xff\xd8' + part(0xC3, b'\x0e' + bytes(14)) + part(0xDA, bytes(10)) + bytes(2 * len(gain)) + b'\xff\xd9'      # the sensor's own data
+    assert len(small) > 1500 and len(gain) > 1.5 * len(photo)
+    check('preview in a RAW file: a photo with a thumbnail in its header is not cut off there', inside('a.dng', photo) == photo)
+    check('preview in a RAW file: not the gain map of a phone, though it is longer',
+          inside('b.dng', photo, by_xmp) == photo and inside('c.dng', photo + by_iso) == photo)
+    check('preview in a RAW file: not the raw data, which DNG and CR2 keep as a JPEG too', inside('d.cr2', preview, raw, photo) == photo and inside('e.dng', raw) is None)
+    check('preview in a RAW file: of several plain ones the longest, as before', inside('f.nef', small, preview, full) == full and inside('g.nef', full, preview) == full)
+    check('preview in a RAW file: three bytes that only look like a start, a broken end',
+          inside('h.nef', b'\xff\xd8\xff\x12\x34', full) == full and inside('i.nef', preview, full[:-900]) == preview and inside('j.nef', small) is None)
+
+
+def _test_preview_upright(check, tmp):
+    """Held upright, and both the RAW file and the photo inside it say so: turned once, not twice"""
+    from PyQt6.QtGui import QImage
+
+    from astrostudio import mosaic, scan
+    from astrostudio.gui.landbrush import first_look
+    held = b'II*\0' + (8).to_bytes(4, 'little') + (1).to_bytes(2, 'little') + bytes([0x12, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0]) + bytes(4)
+    a = np.random.default_rng(2).integers(0, 60, (900, 1200, 3), np.uint8)
+    a[:, :300] += 180                                        # the left of the sensor is the top of the picture
+    jpg = cv2.imencode('.jpg', a)[1].tobytes()
+    inner = b'Exif\0\0' + held
+    got = {}
+    for name, photo in (('plain', jpg), ('says so too', jpg[:2] + b'\xff\xe1' + (len(inner) + 2).to_bytes(2, 'big') + inner + jpg[2:])):
+        f = tmp / 'upright.dng'
+        f.write_bytes(held + bytes(60) + photo)
+        rgb, q = scan.preview_rgb(f), first_look(f).convertToFormat(QImage.Format.Format_Grayscale8)
+        got[name] = (rgb.shape[:2], float(rgb[:250].mean()) > 2 * float(rgb[-250:].mean()), (q.height(), q.width()),
+                     q.pixelColor(450, 100).red() > 150 > q.pixelColor(450, 1100).red(), mosaic._look(f).shape, scan._view(f)[0].shape)
+    want = ((1200, 900), True, (1200, 900), True, (900, 1200), (180, 240))
+    check('preview of a camera held upright stands upright, on the import page and under the brush; the searches see it as the sensor lay',
+          all(v == want for v in got.values()), got)
+
+
+def _test_any_lens(check):
+    """A camera whose pixels nobody knows: every angle of view is found, not only those near one of the few that are tried"""
+    from astrostudio import stages_milkyway as SM
+    cat, index = widesolve.build_index()
+    # stars of the catalogue as such a camera sees them, one point in five is a lamp
+    rng = np.random.default_rng(4)
+    z = np.array([0., -np.cos(np.radians(29)), -np.sin(np.radians(29))])                       # the heart of the Milky Way
+    x = np.cross([.3, .2, 1], z) / np.linalg.norm(np.cross([.3, .2, 1], z))
+    R = np.stack([x, np.cross(z, x), z], 1)
+    w, h, got = 1532, 2040, []
+    for f in (.52 * w, .9385 * w, 1.7 * w):
+        v = cat[0] @ R
+        on = v[:, 2] > .2
+        xy = widesolve.vec2pix(v[on], w, h, f, .02)
+        keep = (xy > 5).all(1) & (xy < [w - 5, h - 5]).all(1)
+        xy = xy[keep][np.argsort(cat[1][on][keep])][:120] + rng.normal(0, .2, (min(120, int(keep.sum())), 2))
+        xy = np.insert(xy, np.arange(0, len(xy), 4), rng.random((len(range(0, len(xy), 4)), 2)) * [w, h], 0)
+        for off in (1 / 1.095, 1.095):                       # the most a lens can lie beside the nearest try
+            s = widesolve.solve_loose(xy, w, h, f * off, cat, index)
+            got.append((s['stars'], round(s['f'] / f, 4), round(float(np.degrees(np.arccos(np.clip(np.dot(np.array(s['R'])[:, 2], R[:, 2]), -1, 1)))), 3)))
+    check('a lens 9.5 % off the try is located all the same, wide to long', all(n >= SM.ENOUGH and abs(q - 1) < .003 and a < .05 for n, q, a in got), got)
+    s = [widesolve.solve_loose(rng.random((150, 2)) * [w, h], w, h, t * w, cat, index) for t in (.52, .9, 1.55)]
+    check('points that are no stars are not taken for a place in the sky', all(q is None or q['stars'] < SM.ENOUGH / 2 for q in s), [q and q['stars'] for q in s])
+    # the stack of the phone that was lost between two tries
+    real = json.loads((Path(__file__).parent / 'x9_stars.json').read_text(encoding='utf-8'))
+    xy, by, old = np.array(real['xy']), [], (SM.detect, SM.solve_frame, SM.solve_loose)
+    SM.detect = lambda *_: np.c_[xy, np.ones(len(xy))]
+    SM.solve_frame = lambda *a: (by.append('frame'), old[1](*a, (-1, 1), 16, 150))[1]          # few tries: quicker, and it is in vain anyway
+    SM.solve_loose = lambda *a: (by.append('loose'), old[2](*a))[1]
+    half, meta = np.zeros((real['h'], real['w']), np.float32), {'focal': 7.73}
+    try:
+        s = SM.solve_wide(half, meta, lambda *_: None, lambda *_: None, None, True)[0]
+        check('phone stack, pixel size unknown: located', s and s['stars'] > 80 and abs(s['f'] / real['f'] - 1) < .002 and by[-1] == 'loose', (s and s['stars'], len(by)))
+        by.clear()
+        SM.solve_frame = lambda *a: (by.append('frame'), old[1](*a))[1]
+        a, b = (SM.solve_wide(half, {**meta, 'pixelsize': 2.69}, lambda *_: None, lambda *_: None, None, q)[0] for q in (False, True))
+        check('pixel size known: found at the first try, the same to the last bit with and without the wider search',
+              by == ['frame', 'frame'] and {**a, 'seconds': 0} == {**b, 'seconds': 0}, by)
+    finally:
+        SM.detect, SM.solve_frame, SM.solve_loose = old
+
+
 def run(check):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         tmp = Path(d)
+        _test_embedded_jpeg(check, tmp)
+        _test_preview_upright(check, tmp)
         _test_scan_camera(check, tmp)
         _test_rebuild_land(check, tmp)
         _test_lamps(check, tmp)
         _test_open_align(check, tmp)
         _test_no_stars(check)
+        _test_any_lens(check)
 
 
 if __name__ == '__main__':

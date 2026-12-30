@@ -31,7 +31,7 @@ data/approved/ M31_16bit.tif  Orion_16bit.tif
 | `round3_synthetic.py` | Vệt sao chụp dọc, RAW cụt, chạy lại bước ghép, xoá dự án khi đang ghi, xuất lần đầu không ghi đè, xoá bụi. Gate gọi sẵn |
 | `speed_synthetic.py` | Khử nhiễu, làm nét, chuẩn bị pano: ảnh ra giống từng bit. Đặt `ASTRO_OLD` là thư mục code cũ thì so với code đó, kèm thời gian. Gate gọi sẵn |
 | `gui_round3.py <thư mục ra>` | Công thức chỉnh, Xoá bụi, Báo cháy trên dự án giả tự tạo, chụp màn hình (offscreen) |
-| `camera_synthetic.py` | Ảnh bình minh không thành flat, ghép lại đất, `align.npz` không bị giữ, trời không có sao. Gate gọi sẵn |
+| `camera_synthetic.py` | Ảnh bình minh không thành flat, ghép lại đất, `align.npz` không bị giữ, trời không có sao, ảnh xem trước trong RAW (thumbnail, ảnh phụ HDR, máy cầm dọc), định vị khi không biết cỡ điểm ảnh (`x9_stars.json`: sao thật của stack 58 tấm). Gate gọi sẵn |
 | `lens_synthetic.py` | Kiểm `lens.py`, vòng quanh sao, ám màu nền trên cảnh giả có đáp án. `run_gate.py` gọi trong phần luật |
 | `noise_detail.py` | Đo khử nhiễu và làm nét trên ba cảnh trời giả có đáp án, chưa tới 1 phút. Chạy khi sửa `detail.py` |
 | `gui_data.py <thư mục trống>` | Khối tải danh mục sao trong app: mời tải, tiến độ, dừng, tải tiếp, lỗi, xong rồi định vị lại (máy chủ giả, không ra mạng) |

@@ -736,8 +736,8 @@ def milkyway_split(tmp):
     cv2.imencode('.png', cv2.dilate(land.astype(np.uint8), np.ones((25, 25), np.uint8)) * 255)[1].tofile(str(tmp / 'land_t.png'))
     deep = stages.Context(root=tmp, work=tmp / 'cache' / 't', tools={}, log=lambda *_: None)
     deep.work.mkdir(parents=True)
-    wide, seen = SM.solve_wide, []
-    SM.solve_wide = lambda half, *q: (seen.append(half[450:456, 350:356].max() / np.median(half)), (None, np.zeros((0, 3))))[1]
+    wide, seen, how = SM.solve_wide, [], []
+    SM.solve_wide = lambda half, *q: (seen.append(half[450:456, 350:356].max() / np.median(half)), how.append(q[-1]), (None, np.zeros((0, 3))))[2]
     try:
         for name, q, want in (('older project', {**params, 'sky_first': False}, 1), ('land found by the app', {**params, 'sky_first': True}, 2),
                               ('land painted by the user', {'ground': 'land_t.png', 'colour': True, 'sky_first': True}, 2),
@@ -746,6 +746,9 @@ def milkyway_split(tmp):
             stages.REGISTRY['mw_split'](deep, q, {'linear': f, 'land_stack': f, 'meta': {'focal': 14.0}})
             check(f'mw_split, not located, {name}: searched {want} time(s)' + (', then with its lamps hidden' if want == 2 else ''),
                   len(seen) == want and seen[0] > 5 and seen[-1] == (1 if want == 2 else seen[0]), np.round(seen, 1).tolist())
+        older, how[:] = not any(how), []
+        stages.REGISTRY['mw_split'](deep, {'ground': 'land_t.png', 'colour': True, 'sky_first': True, 'any_lens': True}, {'linear': f, 'land_stack': f, 'meta': {'focal': 14.0}})
+        check('mw_split: every lens is searched for in new projects only, both times', older and how == [True, True], how)
     finally:
         SM.solve_wide = wide
     q = imageio.load_fits_rgb(out['linear'])
@@ -793,7 +796,7 @@ def as_shot(tmp):
         return 255 * float(np.percentile(np.abs(mwlayers.srgb(a) - mwlayers.srgb(b))[part], 99))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     p = {s['stage']: s['params'] for s in pl}
-    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'see_through': 2, 'sky_first': True, 'plates': True, 'flatten': True, 'balance': ['a.NEF']}
+    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'see_through': 2, 'sky_first': True, 'any_lens': True, 'plates': True, 'flatten': True, 'balance': ['a.NEF']}
           and p['stack_camera'].get('guess_land') is False and p['mw_layers'] == {}, p['mw_split'])
     check('as shot: corners, noise and sharpness are looked after without being asked', p['mw_split'].get('flatten') and not p['denoise'].get('off') and not p['sharpen'].get('off'))
     every, solve, SM.solve_frame = np.ones((h, w), bool), SM.solve_frame, lambda *_: None
