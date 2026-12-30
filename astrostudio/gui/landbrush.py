@@ -7,9 +7,10 @@ import cv2
 import numpy as np
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QImage, QTransform
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget
 
 from .. import camera, raw
+from . import motion
 from .common import label, load_qimage, seg
 from .data import _size
 from .i18n import native, tr
@@ -49,25 +50,37 @@ def brighter(img):
 class LandBrush(QWidget):
     """Ticked: the user paints the land, and nothing runs before that is done. Not ticked: the whole picture follows the stars."""
     changed = pyqtSignal()
+    settled = pyqtSignal()                              # the model has answered, or is not asked any more
 
     def __init__(self, viewer, models):
         super().__init__()
         # _key: the question the model is busy with; _auto: ticked, and the model has not painted this picture yet
         self.models, self._key, self._auto, self._why = models, None, False, ''
         self.viewer, self.picture, self.mask, self._bright, self._open = viewer, None, None, None, False
+        self._asked = False                             # the question was put with the button, with the brush at hand: it stays
+        self._shut = False                              # the model has painted: the brush stays away until it is asked for
         self.single = False                             # one opened picture: nothing is stacked, the land only gets sliders of its own
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(8)
-        self.tick = QCheckBox(tr('Giữ tiền cảnh'))
-        self.tick.setToolTip(tr('Đất lấy từ các ảnh ghép không theo sao nên giữ nét. Có model AI thì app tô sẵn vùng đất, bạn sửa lại bằng Cọ hoặc Tẩy.'))
+        self.tick = motion.Switch(tr('Giữ tiền cảnh'))
+        self.tick.setToolTip(tr('Đất ghép riêng nên giữ nét'))
         self.tick.clicked.connect(self._ticked)
         v.addWidget(self.tick)
-        self.note = label('', 'caption', wrap=True)
-        v.addWidget(self.note)
+        row = QHBoxLayout()
+        self.spin = motion.Spinner()
+        self.spin.hide()
+        row.addWidget(self.spin)
+        self.note = label('', 'note', wrap=True)
+        row.addWidget(self.note, 1)
+        self.b_fix = QPushButton()
+        self.b_fix.clicked.connect(lambda: self._shut_brush(not self._shut))
+        self.b_fix.hide()
+        row.addWidget(self.b_fix)
+        v.addLayout(row)
         self.tools = QWidget()
         t = QVBoxLayout(self.tools)
-        t.setContentsMargins(24, 0, 0, 0)               # under the tick box it belongs to
+        t.setContentsMargins(0, 0, 0, 0)
         t.setSpacing(8)
         self.hint = label('', 'secondary', wrap=True)
         t.addWidget(self.hint)
@@ -89,7 +102,7 @@ class LandBrush(QWidget):
         self.size.setValue(90)
         self.size.setPageStep(30)
         self.size.setAccessibleName(tr('Cỡ cọ'))
-        self.size.setToolTip(tr('Phím [ và ] cũng đổi cỡ cọ'))
+        self.size.setToolTip(tr('Phím [ và ] để đổi cỡ'))
         self.size.valueChanged.connect(viewer.set_brush)
         lab.setBuddy(self.size)
         row.addWidget(self.size, 1)
@@ -106,11 +119,11 @@ class LandBrush(QWidget):
         self.b_undo.setToolTip(native('Ctrl+Z'))
         self.b_undo.clicked.connect(viewer.land_undo)
         self.b_clear = QPushButton(tr('Xoá hết'))
-        self.b_clear.setToolTip(tr('Xoá mọi nét đã tô. Hoàn tác được.'))
+        self.b_clear.setToolTip(tr('Xoá mọi nét đã tô'))
         self.b_clear.clicked.connect(viewer.land_clear)
         self.b_bright = QPushButton(tr('Xem sáng hơn'))
         self.b_bright.setCheckable(True)
-        self.b_bright.setToolTip(tr('Chỉ để nhìn rõ mép đất lúc tô. Ảnh của bạn không bị đổi.'))
+        self.b_bright.setToolTip(tr('Để nhìn rõ lúc tô, ảnh không đổi'))
         self.b_bright.toggled.connect(lambda _: self._draw(True))
         for b in (self.b_undo, self.b_clear, self.b_bright):
             row.addWidget(b)
@@ -141,9 +154,13 @@ class LandBrush(QWidget):
         """another set of frames, or another project"""
         self.leave()
         self.picture, self.mask, self._bright = picture, mask, None
-        self._auto, self._why = bool(on) and not self.share(), ''
+        self._auto, self._why, self._shut = bool(on) and not self.share(), '', False
         self.tick.setChecked(bool(on))
         self._say()
+
+    def working(self):
+        """the model is looking for the land now, or is about to"""
+        return self._key is not None
 
     def name(self):
         """file name of the painted land inside the project folder; '' = no land is kept"""
@@ -163,6 +180,7 @@ class LandBrush(QWidget):
             self.viewer.begin_land(self.mask)
             self.viewer.erase = self.mode.checkedId() == 1
             self.viewer.set_brush(self.size.value())
+            self.viewer.set_land_lock(self._shut)
             self.pointer.enter()
         self._look()
         return self._open
@@ -174,6 +192,8 @@ class LandBrush(QWidget):
             self.viewer.end_land()
             if self._key:                               # the answer will come too late; back on the page it is asked again
                 self._key, self._auto = None, not self.share()
+                self.viewer.set_searching(False)
+                self.settled.emit()
 
     # ---------- the model finds the sky, on a thread of its own; everything else is painted as land
     def _look(self):
@@ -183,24 +203,36 @@ class LandBrush(QWidget):
         self._say()
 
     def _ask(self):
-        self._auto, self._why, self._key = False, '', object()
+        self._auto, self._why, self._key, self._asked = False, '', object(), False
+        self.viewer.set_searching(True)
         self.models.find_sky(self._key, self.picture, (self.viewer.land.width(), self.viewer.land.height()))
 
     def _ai_pressed(self):
         if not self.models.here:
             return self.models.show()
         self._ask()
+        self._asked = True
         self._say()
 
     def _found(self, key, sky, why):
         if key is not self._key or not key:
             return
         self._key, some = None, sky is not None and (sky < 128).mean() > .002
+        self.viewer.set_searching(False)
         if some:
             self.viewer.land_set(255 - sky)
-        self._why = why or (tr('AI tô phần không phải trời. Chỗ nào lem thì sửa bằng Cọ hoặc Tẩy.') if some else
-                            tr('AI không thấy đất trong ảnh này. Có đất thì tô bằng Cọ.') if sky is not None else
-                            tr('AI không tìm ra bầu trời trong ảnh này. Tô đất bằng Cọ.'))
+            self._shut = not self._asked
+            self.viewer.set_land_lock(self._shut)
+        self._why = why or (tr('Chỗ nào lem thì sửa bằng Cọ hoặc Tẩy.') if some else
+                            tr('AI không thấy đất. Có đất thì tô bằng Cọ.') if sky is not None else
+                            tr('AI không tìm ra bầu trời. Tô đất bằng Cọ.'))
+        self._say()
+        self.settled.emit()
+
+    def _shut_brush(self, on):
+        self._shut = on
+        if self._open:
+            self.viewer.set_land_lock(on)
         self._say()
 
     # ---------- inside
@@ -212,6 +244,7 @@ class LandBrush(QWidget):
         if not on:
             self.leave()
         self._auto, self._why = on and not self.share(), ''
+        self._shut = self._shut and bool(on) and self.share() > 0
         self._say()
         self.changed.emit()
 
@@ -236,24 +269,32 @@ class LandBrush(QWidget):
 
     def _say(self):
         on, s, here, coming = self.wanted(), self.share(), self.models.here, self.models.coming
-        self.tools.setVisible(on and self.picture is not None)
+        if self._shut and not self.ready():             # nothing left to look at: the brush is needed
+            self._shut = False
+            if self._open:
+                self.viewer.set_land_lock(False)
+        painted = on and self.picture is not None and self.ready() and not self._key
+        self.tools.setVisible(on and self.picture is not None and not self._shut and not self._key)
+        self.b_fix.setVisible(painted and here is not None)
+        self.b_fix.setText(tr('Sửa vùng đất') if self._shut else tr('Xong'))
+        self.spin.setVisible(self._key is not None)
         self.b_undo.setEnabled(self._open and bool(self.viewer.land_steps))
         self.b_clear.setEnabled(self.mask is not None and bool(self.mask.any()))
         self.b_ai.setText(tr('AI tô lại') if here and s else tr('AI tô đất') if here else tr('Xem và tải…'))
         self.b_ai.setAccessibleName(tr('AI tìm bầu trời rồi tô phần còn lại') if here else tr('Mở danh sách model AI'))
-        self.b_ai.setToolTip(tr('Thay mọi nét đã tô. Hoàn tác được.') if here and s else '')
+        self.b_ai.setToolTip(tr('Thay mọi nét đã tô') if here and s else '')
         self.b_ai.setEnabled(self._open and not self._key and not self.pointer.busy)
         hint = self._why if here or self._why else tr('Đang tải model. {p0}').format(p0=coming.text) if coming else \
-            tr('Có model AI thì app tô sẵn phần đất. Tải một lần, {p0}.').format(p0=_size(self.models.all[0].item.size))
+            tr('Model AI tô sẵn phần đất. Tải một lần, {p0}.').format(p0=_size(self.models.all[0].item.size))
         self.hint.setText(hint)
         self.hint.setVisible(bool(hint))
         self.note.setText(
-            (tr('Không tích: cả ảnh được chỉnh như bầu trời.') if self.single else
-             tr('Không tích: cả ảnh ghép theo sao, không tách và không dán gì. Đất trong khung sẽ hơi nhoè.')) if not on else
-            tr('Không có ảnh xem trước để tô. Bỏ tích để chạy.') if self.picture is None else
-            tr('AI đang tìm mép trời, vài giây…') if self._key else
-            tr('Tô kín phần đất cần giữ lên ảnh. Lăn chuột để phóng to, giữ chuột phải để kéo ảnh. Tô xong mới chạy được.') if s <= .002 else
-            tr('Đã tô gần hết ảnh, không còn trời để ghép. Tẩy bớt phần trời.') if s >= .98 else
-            (tr('Đã tô {p0:.0f} % ảnh. Phần này có thanh trượt riêng ở trang Hoàn thiện.') if self.single else
-             tr('Đã tô {p0:.0f} % ảnh. Phần này ghép riêng cho nét, phần còn lại ghép theo sao.')).format(p0=max(1, 100 * s)))
+            (tr('Bật khi ảnh có cây, núi, nhà. Tắt thì đất chỉnh chung với trời.') if self.single else
+             tr('Bật khi ảnh có cây, núi, nhà. Tắt thì đất hơi nhoè.')) if not on else
+            tr('Không có ảnh xem trước để tô. Tắt đi để chạy.') if self.picture is None else
+            tr('AI đang tìm mép trời…') if self._key else
+            tr('Tô kín phần đất cần giữ. Lăn chuột để phóng, giữ chuột phải để kéo ảnh.') if s <= .002 else
+            tr('Tô gần kín ảnh, không còn trời để ghép. Tẩy bớt.') if s >= .98 else
+            tr('AI chỉ thấy {p0:.0f} % là đất. Tắt đi cũng được.').format(p0=max(1, 100 * s)) if self._shut and s < .03 else
+            tr('Đã tô {p0:.0f} % ảnh.').format(p0=max(1, 100 * s)))
         self.note.setStyleSheet('' if self.ready() or self._key else f"color:{C['warn']}")

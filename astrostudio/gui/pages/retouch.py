@@ -79,7 +79,7 @@ class RetouchMixin:
         self.d_radius_lbl.setMinimumWidth(36)
         h.addWidget(self.d_radius_lbl)
         self.b_dust_clear = QPushButton(tr('Xoá hết'))
-        self.b_dust_clear.setToolTip(tr('Bỏ mọi vòng xoá bụi đang đặt'))
+        self.b_dust_clear.setToolTip(tr('Bỏ mọi vết đã đánh dấu'))
         self.b_dust_clear.clicked.connect(self.viewer.clear_dust)
         h.addWidget(self.b_dust_clear)
         b = QPushButton(tr('Huỷ'))
@@ -147,8 +147,8 @@ class RetouchMixin:
 
     def _dust_sync_ui(self):
         n = len(self.viewer.dust or ())
-        self.d_count.setText(tr('{n} vết bụi · bấm lại vòng để bỏ').format(n=n) if n
-                             else tr('Bấm lên vết bụi để xoá · lăn chuột để đổi cỡ'))
+        self.d_count.setText(tr('{n} vết bụi · bấm lại để bỏ').format(n=n) if n
+                             else tr('Bấm vết bụi để xoá · lăn chuột để đổi cỡ'))
         self.b_dust_clear.setEnabled(n > 0)
         u = self.viewer.unit
         if getattr(self, '_last_final', None) is not None and u:
@@ -191,7 +191,7 @@ class RetouchMixin:
         menu = QMenu(self)
         data, err = load_recipes()
         if err is not None:
-            self.say(tr('Tệp công thức bị hỏng, đã giữ nguyên tệp cũ ({p0}).').format(p0=err), error=True)
+            self.say(tr('Tệp công thức bị hỏng, tệp cũ vẫn giữ ({p0}).').format(p0=err), error=True)
         stage = self._finish_stage() if self.proj else 'finish'
         names = list((data.get(stage) or {}).keys()) if data is not None else []
         menu.addAction(tr('Lưu công thức hiện tại…'), self._save_recipe_dialog)
@@ -228,7 +228,7 @@ class RetouchMixin:
             return False
         data, err = load_recipes()
         if err is not None:
-            self.say(tr('Tệp công thức bị hỏng, đã giữ nguyên tệp cũ ({p0}).').format(p0=err), error=True)
+            self.say(tr('Tệp công thức bị hỏng, tệp cũ vẫn giữ ({p0}).').format(p0=err), error=True)
             return False
         stage = self._finish_stage()
         data.setdefault(stage, {})[name] = self._capture_recipe()
@@ -248,7 +248,7 @@ class RetouchMixin:
         if values is None:
             data, err = load_recipes()
             if err is not None:
-                self.say(tr('Tệp công thức bị hỏng, đã giữ nguyên tệp cũ ({p0}).').format(p0=err), error=True)
+                self.say(tr('Tệp công thức bị hỏng, tệp cũ vẫn giữ ({p0}).').format(p0=err), error=True)
                 return False
             values = (data.get(stage) or {}).get(name)
             if not isinstance(values, dict):
@@ -304,7 +304,7 @@ class RetouchMixin:
     def delete_recipe(self, name):
         data, err = load_recipes()
         if err is not None:
-            self.say(tr('Tệp công thức bị hỏng, đã giữ nguyên tệp cũ ({p0}).').format(p0=err), error=True)
+            self.say(tr('Tệp công thức bị hỏng, tệp cũ vẫn giữ ({p0}).').format(p0=err), error=True)
             return False
         stage = self._finish_stage() if self.proj else 'finish'
         bucket = data.get(stage)

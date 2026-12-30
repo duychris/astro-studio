@@ -9,8 +9,7 @@ from ..i18n import tr
 
 class ColourPageMixin:
     def _p_color(self):
-        sc, v = page(tr('Màu & nền'), tr('Ảnh giữa là phần nền sáng (ô nhiễm ánh sáng, gradient) đã được gỡ. Nếu thấy '
-                     'hình tinh vân hay thiên hà trong đó thì là đã gỡ quá tay: tăng độ mượt, giảm bậc hoặc đổi cách gỡ.'))
+        sc, v = page(tr('Màu & nền'), tr('Ảnh giữa là phần nền đã gỡ. Nếu thấy hình tinh vân hay thiên hà trong đó thì đã gỡ quá tay, nên tăng độ mượt hoặc giảm bậc.'))
         g = QGridLayout()
         g.setHorizontalSpacing(8)
         g.setVerticalSpacing(8)
@@ -39,9 +38,9 @@ class ColourPageMixin:
         v.addWidget(self.c_method_help)
         self.c_method.currentIndexChanged.connect(self._bge_method_changed)
         self.c_flat = QCheckBox(tr('San nền (ảnh chụp không có flat)'))
-        self.c_flat.setToolTip(tr('App tự bật khi ảnh máy ảnh không có flat'))
+        self.c_flat.setToolTip(tr('Tự bật khi không có flat'))
         v.addWidget(self.c_flat)
-        self.c_flat_help = label(tr('Khử tối góc còn sót. Nên tắt nếu tinh vân phủ gần kín khung, vì phần mờ có thể bị trừ theo.'), 'secondary', wrap=True)
+        self.c_flat_help = label(tr('Khử tối góc còn sót. Nên tắt khi tinh vân phủ gần kín khung.'), 'secondary', wrap=True)
         v.addWidget(self.c_flat_help)
         self._bge_method_changed()
         b = QPushButton(tr('Gỡ nền lại và chạy tiếp'))
@@ -51,9 +50,9 @@ class ColourPageMixin:
         self.c_info = label('', 'secondary', wrap=True)
         v.addWidget(self.c_info)
         self.c_true = QCheckBox(tr('Màu thật của máy ảnh'))
-        self.c_true.setToolTip(tr('Tách phần màu bị lẫn trong cảm biến, nên tinh vân và sao rực đúng màu'))
+        self.c_true.setToolTip(tr('Tách màu bị lẫn trong cảm biến, tinh vân và sao đúng màu hơn'))
         v.addWidget(self.c_true)
-        v.addWidget(label(tr('Tắt nếu ảnh đã được phần mềm khác chuyển màu. Bật cho dự án cũ sẽ đổi màu ảnh; các ảnh đã xuất vẫn giữ.'), 'secondary', wrap=True))
+        v.addWidget(label(tr('Tắt nếu phần mềm khác đã chuyển màu ảnh. Bật cho dự án cũ thì màu ảnh sẽ đổi.'), 'secondary', wrap=True))
         self.b_true = QPushButton(tr('Cân màu lại và chạy tiếp'))
         self.b_true.clicked.connect(self._apply_colour)
         v.addWidget(self.b_true, 0, Qt.AlignmentFlag.AlignLeft)
@@ -64,7 +63,7 @@ class ColourPageMixin:
         names = [s['stage'] for s in self.proj.data['pipeline']]
         self.stack.widget(4).setEnabled('bge' in names)
         self.stack.widget(4).widget().setVisible(not self._land())       # nothing here applies to a landscape
-        kept = tr('Màu giữ đúng như máy chụp hoặc như file gốc. Muốn đổi màu thì chỉnh ở trang Hoàn thiện.')
+        kept = tr('Màu giữ như ảnh gốc, chỉnh ở Hoàn thiện.')
 
         def given(stage):
             return self.proj.data['pipeline'][self.proj.index_of(stage)].get('params', {}) if self._has(stage) else {}
@@ -72,15 +71,15 @@ class ColourPageMixin:
             self.c_info.setText('')
             return self._show(load_qimage(self._stage_dir('mw_split') / 'preview.jpg'),
                               kept if 'ground' in given('mw_split') and not given('mw_split').get('balance') else
-                              tr('Ảnh này đã cân màu theo sao lúc tách trời và đất; màu chỉnh ở trang Hoàn thiện.'))
+                              tr('Đã cân màu lúc tách trời và đất, chỉnh tiếp ở Hoàn thiện.'))
         if self._has('star_trails'):
             self.c_info.setText('')
             return self._show(None, kept if given('star_trails').get('as_shot') else
-                              tr('Dự án vệt sao đã cân màu theo sao lúc ghép; màu chỉnh ở trang Hoàn thiện.'))
+                              tr('Đã cân màu lúc ghép, chỉnh tiếp ở Hoàn thiện.'))
         if self._is_pano():
             self.c_info.setText('')
             return self._show(None, kept if given('pano_view').get('as_shot') else
-                              tr('Dự án pano cân màu theo sao lúc ghép; quầng sáng chỉnh ở trang Hoàn thiện.'))
+                              tr('Đã cân màu lúc ghép, chỉnh tiếp ở Hoàn thiện.'))
         dust = presets.keeps_dust(self.proj.data['pipeline'])
         self.c_flat.setChecked('flatten_bg' in names and not dust)
         self.c_flat.setEnabled('starnet' in names and 'finish' in names)
@@ -89,7 +88,7 @@ class ColourPageMixin:
         self.c_true.setChecked('spcc' in names and bool(self.proj.data['pipeline'][names.index('spcc')].get('params', {}).get('colour')))
         d = self._stage_dir('flatten_bg' if dust else 'bge')
         img = load_qimage(d / 'removed_model.png') if d else None
-        self._show(img, tr('Phần nền đã gỡ: màu càng vàng là nền càng sáng (đã phóng đại)') if img else tr('Chưa chạy bước gỡ nền'),
+        self._show(img, tr('Phần nền đã gỡ, phóng đại lên. Càng vàng là nền càng sáng') if img else tr('Chưa chạy bước gỡ nền'),
                    hist=False)                  # false colours: their histogram says nothing about the picture
         try:
             p = self.proj.data['pipeline'][self.proj.index_of('bge')].get('params', {})
@@ -126,12 +125,9 @@ class ColourPageMixin:
         for w in (self.c_flat, self.c_flat_help):
             w.setVisible(m != 'dust')
         self.c_method_help.setText({
-            'dust': tr('Chỉ gỡ độ dốc của nền trời và độ tối góc của ống kính, đo sau khi đã tách sao. Bụi mờ và tinh vân rộng '
-                    'được giữ lại. Nền loang phức tạp thì dùng cách khác.'),
-            'astro': tr('Tự tìm vùng tinh vân, thiên hà rồi gỡ ánh sáng đô thị và tối góc quanh nó, kể cả nền cong. '
-                     'Chạy vài giây, không cần công cụ ngoài. Tinh vân phủ gần kín khung: tăng độ mượt.'),
-            'subsky': tr('Một mặt phẳng hoặc đa thức bậc thấp: an toàn khi vật thể phủ gần kín khung, '
-                      'nhưng không gỡ được tối góc hay nền cong.'),
+            'dust': tr('Chỉ gỡ dốc sáng và tối góc, giữ bụi mờ và tinh vân rộng. Nền loang phức tạp thì dùng cách khác.'),
+            'astro': tr('Chừa tinh vân, thiên hà ra rồi gỡ ánh đèn và tối góc. Tinh vân phủ gần kín khung thì tăng độ mượt.'),
+            'subsky': tr('An toàn khi vật phủ gần kín khung, nhưng không gỡ được tối góc hay nền cong.'),
         }.get(m, ''))
 
     def _apply_bge(self):

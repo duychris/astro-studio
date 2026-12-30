@@ -142,6 +142,7 @@ def run(check, only=''):
         edge(check)
         if not only or only == 'tripod':
             beams(check, seethrough)
+            foggy(check, seethrough)
         patched(check, seethrough)
         # points of the upright picture against a file turned upright by the camera step
         rng = np.random.default_rng(1)
@@ -211,6 +212,36 @@ def beams(check, seethrough):
     q = seethrough._glow(b, b > 1.35)
     check('trees: a bright cloud is no lamp', bool(q[80, 200]) and not q[202, 103])
     check('trees: a lit beam lets no sky through', float(now[wood].mean()) < .03 and float(was[wood].mean()) > .06, f'{float(now[wood].mean()):.3f}, before {float(was[wood].mean()):.3f}')
+
+
+def foggy(check, seethrough):
+    """a town under lit fog between two ridges, painted as land: its lamps are no stars, the fog stays land (Nikon D4, 2026-12-30)"""
+    w, h = 1600, 1066
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    g = np.random.default_rng(7)
+    sky = .02 * (1 + .25 * y / h)
+    far = np.interp(x[0], [0, 420, 620, 900, 1150, w], [430, 560, 640, 645, 600, 560])                 # the outline: ridge, open valley, ridge
+    slope = np.interp(x[0], [0, 500, w], [700, 760, 1010])                                              # dark land in front
+    land = y > far
+    haze = land & (y > 640)
+    lum = np.where(land, .8 * sky, sky)
+    glow = .02 * (1.3 + 3.2 * np.exp(-((x - 980) / 330) ** 2 - ((y - 820) / 110) ** 2))
+    lum = np.where(haze, glow, lum)
+    lum = np.where(y > slope, .0025, lum).astype(np.float32)
+    lum = cv2.GaussianBlur(lum, (0, 0), 1.5)
+    dots = np.zeros((h, w), np.float32)
+    for k in range(900):                                                                                # stars
+        a, b = g.integers(5, w - 5), g.integers(5, 640)
+        dots[b, a] += 0 if land[b, a] else g.uniform(.1, .5)
+    for k in range(260):                                                                                # lamps of the town
+        a, b = int(g.normal(980, 230)), int(g.normal(830, 60))
+        if 5 < a < w - 5 and 660 < b < slope[a] - 12:
+            dots[b, a] += g.uniform(.3, 2.)
+    lum = (lum + cv2.GaussianBlur(dots, (0, 0), 1.) + g.normal(0, 1.5e-4, (h, w))).astype(np.float32)
+    m, flat = 1 - land.astype(np.float32), np.ones((h, w), np.float32)
+    fog = cv2.erode((haze & (y < slope - 25)).astype(np.uint8), np.ones((25, 25), np.uint8)) > 0
+    was, now = (float((seethrough.through(lum, m, flat, t)[1][fog] > .5).mean()) for t in (False, True))
+    check('trees: lit fog over a town stays land, no box of sky in it', now < .002 and was > .05, f'{100 * now:.1f} % taken for sky, before {100 * was:.1f} %')
 
 
 def patched(check, seethrough):

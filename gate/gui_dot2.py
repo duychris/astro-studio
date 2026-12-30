@@ -29,9 +29,10 @@ sys.stdout.reconfigure(encoding='utf-8')
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 from PyQt6.QtCore import QTimer  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from astrostudio.gui import app as A, theme  # noqa: E402
+from astrostudio.gui.projectlist import AskDelete  # noqa: E402
 from astrostudio.project import Project  # noqa: E402
 
 bad = []
@@ -211,9 +212,9 @@ try:
 
     def accept_delete():
         m = app.activeModalWidget()
-        if not isinstance(m, QMessageBox):
+        if not isinstance(m, AskDelete):
             return QTimer.singleShot(30, accept_delete)
-        next(b for b in m.buttons() if b.text() == 'Xoá dự án').click()
+        m.b_all.click()
 
     QTimer.singleShot(30, accept_delete)
     w.delete_project(p1.root)

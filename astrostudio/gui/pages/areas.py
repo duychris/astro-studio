@@ -26,11 +26,11 @@ from ..widgets import ElidedLabel, SliderRow, to_qimage
 
 AREA_LAYER = 5                                       # place of 'Vật' among LAYERS
 AREA_SLIDERS = [
-    ('ev', tr('Độ sáng vật'), -2.0, 2.0, 2, tr('Chỉ vật đang chọn. Đơn vị EV: +1 là sáng gấp đôi. Nền trời quanh vật và sao giữ nguyên'), (1, 0), 'Exposure'),
-    ('sat', tr('Độ bão hoà vật'), -1.0, 1.0, 0, tr('Trái hết: vật đen trắng'), (100, 0), 'Saturation'),
-    ('temp', tr('Nhiệt độ màu vật'), -1.0, 1.0, 0, tr('Trái: xanh lạnh · Phải: vàng ấm'), (100, 0), 'Temperature'),
-    ('detail', tr('Chi tiết vật'), -1.0, 1.0, 0, tr('Phải: rõ vân khí, dải bụi, nhánh xoắn · Trái: mềm hơn'), (100, 0), 'Clarity'),
-    ('soft', tr('Mép mềm'), 0.0, 1.0, 0, tr('Phải: chỗ chỉnh tan dần ra xung quanh · Trái: sát mép vùng đã tô'), (100, 0), 'Feather')]
+    ('ev', tr('Độ sáng vật'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), (1, 0), 'Exposure'),
+    ('sat', tr('Độ bão hoà vật'), -1.0, 1.0, 0, tr('Trái hết: đen trắng'), (100, 0), 'Saturation'),
+    ('temp', tr('Nhiệt độ màu vật'), -1.0, 1.0, 0, tr('Trái: lạnh · Phải: ấm'), (100, 0), 'Temperature'),
+    ('detail', tr('Chi tiết vật'), -1.0, 1.0, 0, tr('Trái: mềm · Phải: rõ vân khí, dải bụi'), (100, 0), 'Clarity'),
+    ('soft', tr('Mép mềm'), 0.0, 1.0, 0, tr('Trái: sát mép đã tô · Phải: tan dần ra ngoài'), (100, 0), 'Feather')]
 
 
 class AreaMixin:
@@ -56,7 +56,7 @@ class AreaMixin:
             return b
         self.a_said = ElidedLabel('', 'secondary')
         rows[0].addWidget(self.a_said, 1)
-        self.a_bright = button(rows[0], tr('Xem sáng hơn'), tr('Chỉ để nhìn rõ mép đất lúc tô. Ảnh của bạn không bị đổi.'), lambda: self._show_final())
+        self.a_bright = button(rows[0], tr('Xem sáng hơn'), tr('Để nhìn rõ lúc tô, ảnh không đổi'), lambda: self._show_final())
         self.a_bright.setCheckable(True)
         button(rows[0], tr('Huỷ'), 'Esc', lambda: self.end_area(False))
         self.a_ok = button(rows[0], tr('Áp dụng'), 'Enter', lambda: self.end_area(True))
@@ -71,7 +71,7 @@ class AreaMixin:
         self.a_size.setMinimumWidth(36)
         self.a_size.setMaximumWidth(140)
         self.a_size.setAccessibleName(tr('Cỡ cọ'))
-        self.a_size.setToolTip(tr('Cỡ cọ. Phím [ và ] cũng đổi cỡ cọ'))
+        self.a_size.setToolTip(tr('Phím [ và ] để đổi cỡ'))
         self.a_size.valueChanged.connect(self.viewer.set_brush)
         rows[1].addWidget(self.a_size, 1)
         self.a_point = Pointer(self.viewer, self.models, self._area_image)
@@ -90,8 +90,8 @@ class AreaMixin:
     def _area_says(self, text=''):
         a = self._area
         if a:
-            self.a_said.setText(text or (tr('Phần đỏ là vùng được chỉnh. Cọ: tô thêm · Tẩy: bỏ bớt · Mép tự mềm') if a.kind == 'region' else
-                                         tr('Phần tô màu là đất. Cọ: thêm đất · Tẩy: trả lại cho trời · Giữ chuột phải để dời ảnh') if a.kind == 'land' else
+            self.a_said.setText(text or (tr('Phần đỏ là vùng được chỉnh · Cọ thêm, Tẩy bớt · Mép tự mềm') if a.kind == 'region' else
+                                         tr('Phần tô màu là đất · Cọ thêm, Tẩy bớt · Giữ chuột phải để dời ảnh') if a.kind == 'land' else
                                          tr('Tô lên vật muốn chỉnh riêng · Giữ chuột phải để dời ảnh')))
 
     def _area_mode(self, i):
@@ -168,9 +168,9 @@ class AreaMixin:
         self.viewer.set_brush(self.a_size.value())
         self.a_bright.setVisible(a.kind == 'land')
         self.a_clear.setText(tr('Xoá hết') if a.kind == 'object' else tr('Về vùng app tìm'))
+        self.a_clear.setToolTip(tr('Bỏ mọi chỗ đã sửa'))
         for b in self.a_point.buttons:
             b.setVisible(a.kind != 'region')         # it outlines things, and a stretch of sky is none
-        self.a_clear.setToolTip(tr('Bỏ mọi chỗ bạn đã sửa. Hoàn tác được.'))
         self._area_shown(True)
         self._area_says()
         self.a_point.enter()
@@ -187,7 +187,7 @@ class AreaMixin:
         m = np.zeros((h, w), np.uint8)
         cv2.circle(m, (round(o['x'] * w), round(o['y'] * h)), max(3, round(o['r'] * w)), 255, -1, cv2.LINE_AA)
         self.viewer.land_fill(m)
-        self._area_says(tr('Vòng tròn theo cỡ của {name} trong danh mục. Sửa bằng Cọ, Tẩy cho sát vật.').format(name=o['name']))
+        self._area_says(tr('Khoanh theo cỡ {name} trong danh mục. Sửa bằng Cọ, Tẩy.').format(name=o['name']))
 
     def end_area(self, keep):
         a = self._area
@@ -334,10 +334,10 @@ class AreaMixin:
     # ---------- the land, on the page of a timelapse or star trails
     def _land_row(self, v, q):
         q.b_land = QPushButton(tr('Sửa vùng đất…'))
-        q.b_land.setToolTip(tr('App lấy nhầm trời thành đất, hay sót mái nhà, cành cây? Tô lại ngay trên ảnh, không phải chạy lại.'))
+        q.b_land.setToolTip(tr('Tô lại chỗ app lấy nhầm trời thành đất, hay sót mái nhà, cành cây'))
         q.b_land.clicked.connect(self.start_land_edit)
         v.addWidget(q.b_land, 0, Qt.AlignmentFlag.AlignLeft)
-        q.land_note = label(tr('Vùng đất đang theo chỗ bạn đã tô.'), 'caption', wrap=True)
+        q.land_note = label(tr('Đang theo vùng đất đã tô tay.'), 'caption', wrap=True)
         q.land_note.hide()
         v.addWidget(q.land_note)
 
@@ -359,13 +359,13 @@ class AreaMixin:
         v.addWidget(self.a_list)
         row = QHBoxLayout()
         self.a_names = QPushButton(tr('Chọn theo tên'))
-        self.a_names.setToolTip(tr('Tên các tinh vân, thiên hà có trong ảnh, tra theo toạ độ. App khoanh sẵn, bạn sửa lại rồi bấm Áp dụng.'))
+        self.a_names.setToolTip(tr('Tinh vân, thiên hà có trong ảnh. App khoanh sẵn để sửa lại'))
         self.a_menu = QMenu(self.a_names)
         self.a_menu.aboutToShow.connect(self._fill_names)
         self.a_names.setMenu(self.a_menu)
         row.addWidget(self.a_names)
         b = QPushButton(tr('Tô trên ảnh…'))
-        b.setToolTip(tr('Tô vật bằng cọ, hoặc bấm một cái cho AI khoanh'))
+        b.setToolTip(tr('Tô bằng cọ, hoặc bấm cho AI khoanh'))
         b.clicked.connect(lambda: self.start_area())
         row.addWidget(b)
         row.addStretch()
@@ -377,8 +377,8 @@ class AreaMixin:
         row = QHBoxLayout()
         self.a_name = label('', 'headline')
         row.addWidget(self.a_name, 1)
-        for text, tip, do in ((tr('Sửa vùng…'), tr('Tô thêm hoặc tẩy bớt vùng của vật này'), lambda: self.start_area(self.a_list.currentRow())),
-                              (tr('Bỏ'), tr('Không chỉnh riêng vật này nữa. Hoàn tác được.'), self._area_remove)):
+        for text, tip, do in ((tr('Sửa vùng…'), tr('Tô thêm hoặc tẩy bớt'), lambda: self.start_area(self.a_list.currentRow())),
+                              (tr('Bỏ'), tr('Không chỉnh riêng vật này nữa'), self._area_remove)):
             b = QPushButton(text)
             b.setToolTip(tip)
             b.setAccessibleName(tip)
@@ -462,5 +462,5 @@ class AreaMixin:
             self.a_menu.addAction((o['name'] + (f'  {other}' if other else '')).replace('&', '&&'), lambda o=o: self.start_area(spot=o))
         if not found:
             self.a_menu.addAction(tr('Ảnh xem trước chưa mở xong') if self.preview is None or self.preview.prev is None else
-                                  tr('Ảnh chưa định vị theo sao nên chưa tra được tên') if found is None else
-                                  tr('Không có vật nào đủ lớn trong danh mục')).setEnabled(False)
+                                  tr('Ảnh chưa định vị nên chưa tra được tên') if found is None else
+                                  tr('Không có vật nào đủ lớn')).setEnabled(False)

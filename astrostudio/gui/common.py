@@ -1,5 +1,6 @@
 """Shared constants, helpers, background threads and small widgets for the GUI pages."""
 import json
+import os
 import re
 import sys
 import threading
@@ -137,15 +138,38 @@ def load_qimage(path):
     return None
 
 
+def library():
+    """where new projects go unless another place is chosen"""
+    return Path.home() / 'Pictures' / 'AstroStudio'
+
+
+def _projects_in(folder, depth=3):
+    try:
+        subs = [e.path for e in os.scandir(folder) if e.is_dir() and not e.name.startswith('.')]
+    except OSError:
+        return []
+    out = []
+    for p in subs:
+        out += [p] if os.path.exists(os.path.join(p, 'project.json')) else _projects_in(p, depth - 1) if depth > 1 else []
+    return out
+
+
 def recent_projects():
-    s = settings()
-    return [p for p in (s.value('recent', []) or []) if Path(p, 'project.json').exists()]
+    """every project of the library and those opened from elsewhere, the one changed last first"""
+    was = settings().value('recent', []) or []
+    seen = {}
+    for p in [*([was] if isinstance(was, str) else was), *_projects_in(library())]:
+        try:
+            seen.setdefault(os.path.normcase(os.path.abspath(p)), (os.stat(os.path.join(p, 'project.json')).st_mtime, str(p)))
+        except OSError:
+            pass
+    return [p for _t, p in sorted(seen.values(), reverse=True)]
 
 
 def remember_project(root):
     s = settings()
     r = [str(root)] + [p for p in (s.value('recent', []) or []) if p != str(root)]
-    s.setValue('recent', r[:10])
+    s.setValue('recent', r[:60])
 
 
 # ------------------------------------------------------------------ background helpers
@@ -439,7 +463,7 @@ def _set_main(b, on):
 def _plain_error(e):
     e = engine_text(str(e or ''))
     if 'Fitsio' in e or 'FITS' in e:
-        return tr('không đọc được một tệp ảnh (có thể tải dở). ') + e[:160]
+        return tr('không đọc được một tệp ảnh, có thể tải dở. ') + e[:160]
     if 'No such file' in e or 'FileNotFound' in e:
         return tr('thiếu tệp. ') + e[:160]
     return re.sub(r'^\w*(Error|Exception): ', '', e)[:240]

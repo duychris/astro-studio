@@ -26,3 +26,5 @@ metadata:
 - Lỗi trong slot khi chạy gate offscreen: tiến trình tắt với mã 127, không in gì. Đặt `sys.excepthook` ghi ra file là thấy.
 - App hiện sai màu so với Photos (chủ dự án báo 2026-12-25): Qt vẽ thẳng số của ảnh, không theo hồ sơ màu màn hình. Vẽ ảnh ở chỗ mới thì đi qua `ImageViewer.on_screen` hoặc `screen.translated`, và chỉ đổi bản để vẽ. So màu bằng mắt trên app trước ngày này là so trên màu đậm hơn file.
 - Kéo thanh xong, sang trang nào cũng phải thấy đúng ảnh đó (chủ dự án báo lỗi 2026-12-30: "sang xuất ảnh lại bay về chưa edit"). `preview.jpg` trong cache là ảnh của lần chạy trước: chỉ dùng khi `_edited()` trả về False.
+- **Trước / sau so với ảnh hiển thị đầu tiên** (chủ dự án, 2026-12-30: "Từ giờ, so sánh trước / sau sẽ dùng ảnh hiển thị đầu tiên"): ảnh "trước" là tấm ảnh gốc trang Chạy hiện ra lúc vừa bấm chạy, không phải bản stack chưa chỉnh. Phải căn theo sao (`gui/compare.py`) vì ảnh stack đã xoay, cắt.
+- Việc đang chạy phải có chuyển động cho người dùng để ý, và bấm chạy là phải thấy ảnh ngay, xong bước nào đổi ảnh bước đó (chủ dự án, 2026-12-30).

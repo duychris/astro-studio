@@ -51,5 +51,5 @@ w.r_stack_kinds['tif'].click(); print('none:', w.r_stack_note.text()); ok &= not
 w.resize(1100, 640); w.stack.currentWidget().verticalScrollBar().setValue(260); shot('3_small')
 i = A.stackfile.source_index(w.proj.data['pipeline'])
 w.proj.data['pipeline'][i].setdefault('params', {})['x_test'] = 1; w.proj.save(); w.refresh_step(); pump(0.2)
-print('settings changed:', w.r_stack_note.text().splitlines()[-1])
+print('settings changed:', w.r_stack_note.text().splitlines()[-1:])
 print('ok' if ok else 'FAILED'); sys.stdout.flush(); os._exit(0 if ok else 1)

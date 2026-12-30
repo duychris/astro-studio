@@ -334,7 +334,7 @@ with tempfile.TemporaryDirectory(prefix='gui_tl_', ignore_cleanup_errors=True) a
     pump(lambda: prev.lamps(False) is not None, sec=20)
     drawn(w)
     w._refresh_tl_ui()
-    check('lamps: ticked, none in these pictures, and it says so', w.ui_vals['drop_lamps'] == 2 and q.lamps_note.isVisible() and q.lamps_note.text() == A.tr('Bộ ảnh này không có khung nào bị đèn rọi vào cảnh.'), q.lamps_note.text())
+    check('lamps: ticked, none in these pictures, and it says so', w.ui_vals['drop_lamps'] == 2 and q.lamps_note.isVisible() and q.lamps_note.text() == A.tr('Không có khung nào bị đèn rọi.'), q.lamps_note.text())
     was, prev._lamps = prev._lamps, SimpleNamespace(lender={4: 3, 5: 6}, gone=None, borrow=lambda *_: None, hide=lambda *_: None, mend=lambda i, a, b, sky: a)
     w._refresh_tl_ui()
     check('lamps: the note counts the mended frames', '2' in q.lamps_note.text() and not cut_buttons(w), q.lamps_note.text())

@@ -4,12 +4,12 @@ import time
 
 import cv2
 import numpy as np
-from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QConicalGradient, QFont, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
                              QSlider, QVBoxLayout, QWidget)
 
-from . import screen
+from . import motion, screen
 from .i18n import LANG, tr
 from .theme import C, font
 
@@ -104,6 +104,11 @@ class ImageViewer(QWidget):
         self.land = None          # QImage the size of the painted mask while the land brush is on: opaque = land
         self.land_steps = []      # what it was before each stroke
         self.tap = False          # a press asks for the whole thing there, see set_tap()
+        self.land_lock = False    # the paint is shown, the brush is away: a drag moves the picture
+        self._search = QTimer(self)                   # runs while something here moves: the app looks for something, opens or draws a picture
+        self._search.setInterval(motion.FRAME)
+        self._search.timeout.connect(self.update)
+        self.searching = False
         self.brush, self.erase = 90, False            # brush width on screen, so zooming in makes it finer
         self.turn = False         # a drag turns the panorama instead of moving its picture
         self.pick = False         # the next click names a point of the picture
@@ -182,6 +187,17 @@ class ImageViewer(QWidget):
             self.busy = text
             self.update()
 
+    def set_searching(self, on):
+        """a light passes over the picture while the app looks for something in it"""
+        self.searching = bool(on)
+        self.update()
+
+    def set_land_lock(self, on):
+        self.land_lock = bool(on)
+        if self.land is not None:
+            self.setCursor(self._land_cursor())
+            self.update()
+
     def look_closer(self, zoom):
         """that size, about the middle of the window"""
         if self.after is not None:
@@ -222,8 +238,18 @@ class ImageViewer(QWidget):
             del self._shown[next(iter(self._shown))]
         return self._shown[k]
 
+    def _keep_moving(self):
+        on = (self.searching or bool(self.busy) if self.after is not None else motion.at_work(self.empty_text) and not self.brand) and not motion.still()
+        if on != self._search.isActive():
+            self._search.start() if on else self._search.stop()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self._search.stop()                          # the next painting starts it again
+
     def paintEvent(self, _):
         self._look_up_screen()
+        self._keep_moving()
         p = QPainter(self)
         p.fillRect(self.rect(), QColor(C['bg.viewer']))
         if self.after is None and self.brand:
@@ -232,6 +258,9 @@ class ImageViewer(QWidget):
             p.setPen(QColor(C['label3']))
             p.setFont(font(13))
             p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.empty_text)
+            if motion.at_work(self.empty_text):
+                h = p.fontMetrics().boundingRect(self.rect(), Qt.AlignmentFlag.AlignCenter, self.empty_text).height()
+                motion.ring(p, QRectF(self.width() / 2 - 13, (self.height() - h) / 2 - 42, 26, 26), motion.turned(), 2.5)
             return
         r, s = self._geom()
         if self._was != (r, self.width(), self.height()):
@@ -277,6 +306,8 @@ class ImageViewer(QWidget):
             self._paint_dust(p, r)
         if self.land is not None:
             self._paint_land(p, r)
+        if self.searching:
+            motion.sweep(p, r)
         if self.line is not None:
             self._paint_line(p, r)
         if self.spot is not None:
@@ -284,8 +315,12 @@ class ImageViewer(QWidget):
         if self.unit or self.busy:
             p.setFont(font(11))
             p.setPen(QColor(C['label2']))
-            p.drawText(QRectF(8, self.height() - 22, 400, 18), Qt.AlignmentFlag.AlignLeft,
-                       '  '.join(x for x in (f'{s * self.unit * 100:.0f}%' if self.unit else '', self.busy) if x))
+            size = f'{s * self.unit * 100:.0f}%' if self.unit else ''
+            x = 8 + (p.fontMetrics().horizontalAdvance(size) + 10 if size else 0)
+            p.drawText(QRectF(8, self.height() - 22, 400, 18), Qt.AlignmentFlag.AlignLeft, size)
+            if self.busy:
+                motion.ring(p, QRectF(x, self.height() - 21, 13, 13), motion.turned())
+                p.drawText(QRectF(x + 19, self.height() - 22, 400, 18), Qt.AlignmentFlag.AlignLeft, self.busy)
 
     # ---------- crop frame
     HANDLES = ('lt', 't', 'rt', 'r', 'rb', 'b', 'lb', 'l')
@@ -533,7 +568,7 @@ class ImageViewer(QWidget):
             self.update()
 
     def _land_cursor(self):
-        return Qt.CursorShape.CrossCursor if self.tap else Qt.CursorShape.BlankCursor
+        return Qt.CursorShape.ArrowCursor if self.land_lock else Qt.CursorShape.CrossCursor if self.tap else Qt.CursorShape.BlankCursor
 
     def land_fill(self, mask):
         """mask: uint8 the size of the land: painted with the brush in hand, or wiped with the eraser, as one step"""
@@ -581,7 +616,7 @@ class ImageViewer(QWidget):
 
     def end_land(self):
         self.land = self._drag = self.ink = None
-        self.land_steps, self.tap = [], False
+        self.land_steps, self.tap, self.land_lock = [], False, False
         self.setCursor(Qt.CursorShape.ArrowCursor)
         self.update()
 
@@ -639,7 +674,7 @@ class ImageViewer(QWidget):
         p.setOpacity(self.veil or (.35 if self.ink and self.ink != QColor(C['accent']) else .5))             # red and blue hide more of a dark photo than the accent colour does
         p.drawImage(r, self.land)
         p.setOpacity(1)
-        if self._last_pos is not None and self.underMouse() and not self.tap and not (self._drag and self._drag[0] == 'pan'):
+        if self._last_pos is not None and self.underMouse() and not self.tap and not self.land_lock and not (self._drag and self._drag[0] == 'pan'):
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             p.setBrush(Qt.BrushStyle.NoBrush)
             for colour, width in ((QColor(0, 0, 0, 200), 3), (QColor(C['label']), 1)):       # seen on dark and on bright parts
@@ -688,9 +723,9 @@ class ImageViewer(QWidget):
             self._drag = ('line' if e.button() == Qt.MouseButton.LeftButton else 'pan', e.position())
             return
         if self.land is not None:
-            if e.button() == Qt.MouseButton.LeftButton and self.tap:
+            if e.button() == Qt.MouseButton.LeftButton and self.tap and not self.land_lock:
                 self._drag = ('tap', e.position())
-            elif e.button() == Qt.MouseButton.LeftButton:
+            elif e.button() == Qt.MouseButton.LeftButton and not self.land_lock:
                 self._land_step()
                 self._drag = ('land', e.position())
                 self._stroke(e.position(), e.position())
@@ -1166,7 +1201,7 @@ class SliderRow(QWidget):
         self.default = float(d)
         self.sl.tick = self._to_pos(self._shown(d))
         value = f'{self._shown(d):.{self.decimals}f}'
-        tip = tr('Mặc định: {value}. Nhấp đúp vào thanh để trả về.').format(value=value)
+        tip = tr('Mặc định: {value}. Nhấp đúp để trả về').format(value=value)
         self.sl.setToolTip(f'{self.hint}\n{tip}' if self.hint else tip)
         self.lab.setToolTip(self.sl.toolTip())
         self._mark()
@@ -1367,6 +1402,11 @@ class StepRail(QWidget):
         self.notes = [''] * len(names)
         self.current = 0
         self.compact = False
+        self.bars = {}                              # page -> why it cannot be opened now; a press on it only says so
+        self._told = None                           # the page whose reason is being shown
+        self._beat = QTimer(self)                   # turns the ring of the step that runs
+        self._beat.setInterval(motion.FRAME)
+        self._beat.timeout.connect(self.update)
         self.setMinimumWidth(56)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -1405,10 +1445,27 @@ class StepRail(QWidget):
     def set_state(self, i, state, note=''):
         self.states[i] = state
         self.notes[i] = note
+        run = 'running' in self.states and not motion.still()
+        if run != self._beat.isActive():
+            self._beat.start() if run else self._beat.stop()
+        self.update()
+
+    def set_bars(self, bars):
+        self.bars = dict(bars)
+        if self._told not in self.bars:
+            self._told = None
+        self.update()
+
+    def _press(self, i):
+        """the user asks for a page: open it, or say what comes first"""
+        if i not in self.bars:
+            return self.select(i)
+        self._told = i
+        self.setAccessibleDescription(f'{self.names[i]}: {self.bars[i]}')
         self.update()
 
     def select(self, i):
-        self.current = i
+        self.current, self._told = i, None
         self.update()
         self.selected.emit(i)
 
@@ -1434,36 +1491,40 @@ class StepRail(QWidget):
                 p.setPen(Qt.PenStyle.NoPen)
                 p.drawRoundedRect(r, 8, 8)
             icon, col, word = STATE_STYLE[self.states[i]]
+            barred = i in self.bars
             p.setFont(font(15))
             p.setPen(QColor(C[col]))
+            if self.states[i] == 'running':             # a ring that turns, instead of a sign
+                icon = ''
+                motion.ring(p, QRectF(r.center().x() - 7, r.y() + 25, 14, 14) if compact else QRectF(r.x() + 10, r.center().y() - 8, 16, 16), motion.turned())
             if compact:                                 # the number tells the steps apart, the sign under it how far they are
                 p.drawText(QRectF(r.x(), r.y() + 22, r.width(), 20), Qt.AlignmentFlag.AlignCenter, icon)
                 p.setFont(font(13, 600 if i == lit else 400))
-                p.setPen(QColor(C['label']))
+                p.setPen(QColor(C['label3' if barred else 'label']))
                 p.drawText(QRectF(r.x(), r.y() + 4, r.width(), 20), Qt.AlignmentFlag.AlignCenter, str(k + 1))
                 continue
             p.drawText(QRectF(r.x() + 6, r.y(), 24, r.height()), Qt.AlignmentFlag.AlignCenter, icon)
             p.setFont(font(13, 600 if i == lit else 400))
-            p.setPen(QColor(C['label']))
-            note = self.notes[i] or word
+            p.setPen(QColor(C['label3' if barred else 'label']))
+            note = self.bars[i] if self._told == i else self.notes[i] or word
             p.drawText(QRectF(r.x() + 36, r.y() + 5 if note else r.y(), r.width() - 40, 20 if note else r.height()),
                        Qt.AlignmentFlag.AlignLeft if note else Qt.AlignmentFlag.AlignVCenter, f'{k + 1}  {name}')
             p.setFont(font(11))
-            p.setPen(QColor(C[col] if self.states[i] in ('failed', 'stale') else C['label3']))
+            p.setPen(QColor(C[col] if self.states[i] in ('failed', 'stale') else C['label2' if self._told == i or self.states[i] == 'running' else 'label3']))
             p.drawText(QRectF(r.x() + 36 + 14, r.y() + 25, r.width() - 54, 16), Qt.AlignmentFlag.AlignLeft,
                        p.fontMetrics().elidedText(note, Qt.TextElideMode.ElideRight, int(r.width() - 54)))
 
     def mousePressEvent(self, e):
         for k, i in enumerate(self.order):
             if self._row(k).contains(e.position()):
-                self.select(i)
+                self._press(i)
                 return
 
     def mouseMoveEvent(self, e):
         for k, i in enumerate(self.order):
             if self._row(k).contains(e.position()):
                 _, _, word = STATE_STYLE[self.states[i]]
-                note = self.notes[i] or word
+                note = self.bars.get(i) or self.notes[i] or word
                 tip = f'{k + 1}  {self.names[i]} — {note}' if note else f'{k + 1}  {self.names[i]}'
                 if self.toolTip() != tip:
                     self.setToolTip(tip)
@@ -1474,9 +1535,9 @@ class StepRail(QWidget):
     def keyPressEvent(self, e):
         k = self.order.index(self.current if self.current in self.order else self.home)
         if e.key() == Qt.Key.Key_Down:
-            self.select(self.order[min(k + 1, len(self.order) - 1)])
+            self._press(self.order[min(k + 1, len(self.order) - 1)])
         elif e.key() == Qt.Key.Key_Up:
-            self.select(self.order[max(k - 1, 0)])
+            self._press(self.order[max(k - 1, 0)])
         else:
             super().keyPressEvent(e)
 

@@ -130,7 +130,7 @@ with tempfile.TemporaryDirectory(prefix='gate_gui_up_', ignore_cleanup_errors=Tr
     shot(w, '4_ready')
     w.stars.job = object()
     box.go.click()
-    check('never while something else is running', w.setup is None and w.isVisible() and w.h_status.text() == tr('App đang chạy dở việc khác. Xong rồi bấm lại để cài bản mới.'))
+    check('never while something else is running', w.setup is None and w.isVisible() and w.h_status.text() == tr('App đang bận. Xong rồi bấm lại để cài.'))
     w.stars.job = None
     path, whole = w.updates.item.path, w.updates.item.path.read_bytes()
     path.write_bytes(bytes(len(whole)))

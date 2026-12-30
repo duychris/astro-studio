@@ -154,7 +154,7 @@ try:
     mine = prev._crop(mwlayers.region(mwlayers.masked(prev._core, prev._painted(w.ui_vals)), 'mw'))
     Y, X = (np.array([iy, py]) * mine.shape[0] / h).astype(int), (np.array([ix, px]) * mine.shape[1] / wd).astype(int)
     check('the sliders reach what was painted, not what was wiped', mine[Y[0], X[0]] < .03 and mine[Y[1], X[1]] > .97, np.round(mine[Y, X], 3).tolist())
-    check('the page says so', 'đã sửa' in q.mask_note.text() and q.mask_note.isVisible())
+    check('the page says so', 'đã tô tay' in q.mask_note.text() and q.mask_note.isVisible())
 
     q.view.button(3).click()                                         # the sky is what the Milky Way leaves
     settled()

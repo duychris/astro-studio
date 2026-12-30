@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QHeaderView, Q
 
 from ... import presets, stackfile, winjob
 from ...project import Project
+from .. import motion
 from ..common import (PKG_ROOT, STAGE_NAMES, STAGE_WEIGHT, Worker, _dur, _plain_error, _qcolor, _set_prop,
                       _short, app_attr, label, page, settings)
 from ..data import DataBox
@@ -20,7 +21,7 @@ from ..i18n import engine_text, tr
 
 class RunPageMixin:
     def _p_run(self):
-        sc, v = page(tr('Chạy'), tr('Bước đã xong được giữ lại. Đổi thiết lập của bước nào thì chỉ chạy lại từ bước đó.'))
+        sc, v = page(tr('Chạy'), tr('Đổi bước nào chỉ phải chạy lại từ bước đó.'))
         self.r_list = QTableWidget(0, 3)
         self.r_list.setHorizontalHeaderLabels([tr('Bước'), tr('Trạng thái'), tr('Thời gian')])
         self.r_list.verticalHeader().hide()
@@ -78,7 +79,7 @@ class RunPageMixin:
         sv.addWidget(self.r_stack_head)
         row = QHBoxLayout()
         self.r_stack_kinds = {}
-        for k, text, tip in (('fits', 'FITS 32-bit', tr('Đầy đủ dữ liệu nhất, cho Siril, PixInsight')),
+        for k, text, tip in (('fits', 'FITS 32-bit', tr('Nhiều dữ liệu nhất, cho Siril, PixInsight')),
                              ('tif', 'TIF 16-bit', tr('Cho Photoshop, Lightroom')), ('jpg', tr('JPG nhỏ'), tr('Đã kéo sáng, để xem nhanh'))):
             cb = self.r_stack_kinds[k] = QCheckBox(text)
             cb.setToolTip(tip)
@@ -99,13 +100,13 @@ class RunPageMixin:
         row.addWidget(self.b_stack_home)
         row.addStretch()
         sv.addLayout(row)
-        self.r_stack_note = label('', 'secondary', wrap=True)
+        self.r_stack_note = motion.WorkLabel()
         self.r_stack_note.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)     # long file names
         self.r_stack_note.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         sv.addWidget(self.r_stack_note)
         row = QHBoxLayout()
         self.b_stack = QPushButton(tr('Xuất ảnh đã ghép'))
-        self.b_stack.setToolTip(tr('Lưu ảnh ngay sau khi ghép, chưa chỉnh gì'))
+        self.b_stack.setToolTip(tr('Ảnh ngay sau khi ghép, chưa chỉnh'))
         self.b_stack.clicked.connect(self._export_stack)
         row.addWidget(self.b_stack)
         self.b_stack_dir = QPushButton(tr('Mở thư mục'))
@@ -126,27 +127,25 @@ class RunPageMixin:
             row.addSpacing(12)
         row.addStretch()
         v.addLayout(row)
-        self.r_ns_help = label(tr('Mỗi bước mất khoảng một phút với ảnh 24 MP. Tắt bước nào thì app bỏ qua bước đó và chạy lại các bước sau.'),
+        self.r_ns_help = label(tr('Mỗi bước khoảng một phút với ảnh 24 MP.'),
                                'caption', wrap=True)
         v.addWidget(self.r_ns_help)
         self.r_old_head = label(tr('Dự án cũ'), 'headline')       # made with Cosmic Clarity or StarNet2, which are gone
         v.addWidget(self.r_old_head)
-        self.r_old_help = label(tr('Dự án này khử nhiễu, làm nét hoặc tách sao bằng Cosmic Clarity, StarNet2. App không dùng hai công cụ đó nữa. '
-                                'Kết quả đã có vẫn dùng được; muốn làm lại bằng cách của Astro Studio thì bấm nút dưới, ảnh sẽ khác đi đôi chút. '
-                                'Ảnh đã xuất vẫn giữ.'), 'secondary', wrap=True)
+        self.r_old_help = label(tr('Dự án này dùng Cosmic Clarity, StarNet2, app không còn dùng nữa. Kết quả cũ vẫn giữ. Bấm nút dưới để làm lại bằng cách mới, ảnh sẽ khác đôi chút.'), 'secondary', wrap=True)
         v.addWidget(self.r_old_help)
         self.b_old = QPushButton(tr('Đổi sang cách của Astro Studio'))
         self.b_old.clicked.connect(self._own_steps)
         v.addWidget(self.b_old, 0, Qt.AlignmentFlag.AlignLeft)
         row = QHBoxLayout()
         b = self.b_from = QPushButton(tr('Chạy lại từ bước đã chọn'))
-        b.setToolTip(tr('Chọn một dòng trong bảng trên trước'))
+        b.setToolTip(tr('Chọn một bước trong bảng trên trước'))
         b.setEnabled(False)
         b.clicked.connect(self._run_from_selected)
         self.r_list.itemSelectionChanged.connect(lambda: self.b_from.setEnabled(bool(self.r_list.selectedItems()) and self.proc is None))
         row.addWidget(b)
         self.b_colour = QPushButton(tr('Màu & nền…').replace('&', '&&'))
-        self.b_colour.setToolTip(tr('Đổi cách gỡ nền, tắt San nền hoặc cân màu lại'))
+        self.b_colour.setToolTip(tr('Đổi cách gỡ nền, San nền, cân màu'))
         self.b_colour.clicked.connect(lambda: self.rail.select(4))
         row.addWidget(self.b_colour)
         row.addStretch()
@@ -180,18 +179,17 @@ class RunPageMixin:
             if s == 'FAILED':
                 solve = sid[3:] == 'solve'
                 err = tr('{p0} bị lỗi: {p1}').format(p0=STAGE_NAMES.get(sid[3:], sid), p1=_plain_error(e)) + ('' if solve else
-                      tr('\nSửa nguyên nhân rồi bấm "Chạy tất cả": các bước đã xong được giữ, app chạy tiếp từ bước lỗi.'))
+                      tr('\nSửa xong bấm "Chạy tất cả", app chạy tiếp từ bước lỗi.'))
         _set_prop(self.r_err, 'mild', lost and not err)
         _set_prop(self.r_err_text, 'mild', lost and not err)
         if lost and not err:
             solve = True
-            err = (tr('Chưa định vị được sao trong ảnh này. App vẫn chạy tiếp và cân màu theo các sao trong ảnh. '
-                   'Muốn màu chuẩn hơn: nhập tên đối tượng rồi bấm "Định vị lại".'))
+            err = (tr('Không định vị được sao nên app cân màu theo sao trong ảnh. Muốn chuẩn hơn thì nhập tên đối tượng rồi bấm "Định vị lại".'))
             if self._no_stars():                 # the picture is fine: there was nothing to compare it with
                 solve = not self.stars.missing
-                err = (tr('Lần chạy trước chưa có danh mục sao nên app cân màu theo các sao trong ảnh. ') +
-                       (tr('Tải danh mục ở dưới rồi định vị lại để có màu chuẩn hơn.') if self.stars.missing else
-                        tr('Danh mục đã có: bấm "Định vị lại" để có màu chuẩn hơn.')))
+                err = (tr('Lần trước chưa có danh mục sao nên app cân màu theo sao trong ảnh. ') +
+                       (tr('Tải danh mục ở dưới rồi định vị lại.') if self.stars.missing else
+                        tr('Giờ có rồi, bấm "Định vị lại".')))
         gone = self.proj.missing()
         if gone and not err and not self.proc:
             solve = False
@@ -206,7 +204,7 @@ class RunPageMixin:
         self.r_err.setVisible(bool(err))
         bad, skip = self._bad_frames()
         n = len(bad) - len(skip)
-        self.r_bad_text.setText(tr('{n} ảnh có ánh sáng lạ, có thể để lại vạch hay mảng sáng trong ảnh cuối.').format(n=n))
+        self.r_bad_text.setText(tr('{n} ảnh có ánh sáng lạ, dễ để lại vạch hay mảng sáng.').format(n=n))
         self.r_bad.setVisible(n > 0)
         self._fill_stack()
         self._fill_steps()
@@ -234,16 +232,17 @@ class RunPageMixin:
             if busy:
                 note = tr('Đang xuất…')
             elif not opt['kinds']:
-                note = tr('Không chọn loại tệp nào: app không xuất ở bước này.')
+                note = ''               # nothing ticked, nothing to tell
             elif files:
                 note = '\n'.join(Path(f).name for f in files if Path(f).parent == Path(files[0]).parent) + (
-                    tr('\nFITS và TIF chưa kéo sáng nên mở ra nhìn tối.') if fresh else tr('\nĐây là bản trước khi đổi thiết lập.'))
+                    tr('\nFITS và TIF chưa kéo sáng nên nhìn tối.') if fresh else tr('\nTệp có từ trước khi đổi thiết lập.'))
             elif ready:
                 note = tr('Chưa có tệp {what}.').format(what=what)
             else:
-                note = tr('Ghép xong là app xuất ngay các tệp đã chọn, chưa chỉnh gì, rồi chạy tiếp.')
+                note = tr('Ghép xong app tự xuất các tệp này.')
         self.r_stack_head.setText(tr('Pano đã ghép') if pano else tr('Ảnh đã stack'))
         self.r_stack_note.setText(note)
+        self.r_stack_note.setVisible(bool(note))
         self.r_stack_note.setToolTip('\n'.join(files))
         self.b_stack.setText(tr('Xuất pano đã ghép') if pano else tr('Xuất ảnh đã stack'))
         self.b_stack.setVisible(ready and bool(opt['kinds']) and not sf.complete(self.proj))
@@ -313,7 +312,7 @@ class RunPageMixin:
                 self.start_run(start=self.proj.stage_id(self.proj.index_of('solve')), force_from=True)
             return
         if not camera.lookup(name):
-            self.r_err_text.setText(tr('Không có "{name}" trong danh mục Messier/NGC/IC. Thử tên khác, vd. M42 hay NGC 7000.').format(name=name))
+            self.r_err_text.setText(tr('Không có "{name}" trong danh mục. Thử tên kiểu M42, NGC 7000.').format(name=name))
             return
         self.proj.data['pipeline'][self.proj.index_of('solve')].setdefault('params', {})['target'] = name
         self.proj.save()
@@ -367,10 +366,10 @@ class RunPageMixin:
         if not self.proj or self.proc:
             return
         if getattr(self, '_stack_busy', False):        # both write project.json
-            return self.say(tr('Đang xuất ảnh đã ghép. Chờ xong rồi bấm chạy lại.'))
+            return self.say(tr('Đang xuất ảnh đã ghép, xong rồi bấm lại.'))
         if self._land_missing():
             self.rail.select(2)
-            return self.say(tr('Đã tích "Giữ tiền cảnh" nhưng chưa tô xong vùng đất. Tô lên ảnh, hoặc bỏ tích, rồi bấm lại.'), error=True)
+            return self.say(tr('Chưa tô xong vùng đất. Tô lên ảnh hoặc bỏ tích "Giữ tiền cảnh".'), error=True)
         self._commit_finish()
         self._leave_photos()
         self._close_photos()                           # the run may write those files anew
@@ -391,7 +390,7 @@ class RunPageMixin:
         self._w_total = sum(self._w.values()) or 1.0
         self._w_done = 0.0
         self._sub, self._sub_label, self._stage_t0, self._real_pct = 0.0, '', time.time(), False
-        self._real_t0, self._real_s0 = time.time(), 0.0
+        self._real_t0, self._real_s0, self._sub_count = time.time(), 0.0, None
         if not hasattr(self, '_tick'):
             self._tick = QTimer(self)
             self._tick.setInterval(1000)
@@ -407,15 +406,15 @@ class RunPageMixin:
         self.proc.readyReadStandardOutput.connect(self._on_output)
         self.proc.finished.connect(self._on_finished)
         self.proc.start(sys.executable, args)
+        self._stopped = False                      # by the user's hand
         self.b_runall.setEnabled(False)
         for b in self._apply_btns:
             b.setEnabled(False)
         self.b_stop.setEnabled(True)
         self.h_prog.setRange(0, 1000)
         self.h_prog.setValue(0)
-        self.h_prog.show()
         self.h_pct.setText('0%')
-        self.h_pct.show()
+        self._run_begins()
         self.h_status.setText(tr('Đang chuẩn bị…'))
         self.update_rail(running_sid='')
 
@@ -423,8 +422,8 @@ class RunPageMixin:
         if self.proc and self.proc.state() != QProcess.ProcessState.NotRunning:
             pid = self.proc.processId()
             # kill the whole tree: the engine may have started helpers (FFmpeg)
+            self._stopped = True
             winjob.stop_tree(pid)
-            self.h_status.setText(tr('Đã dừng. Bước đang chạy dở sẽ chạy lại từ đầu lần sau.'))
 
     def _on_output(self):
         if self.proc is None:
@@ -442,7 +441,7 @@ class RunPageMixin:
                     continue
                 self._running_sid = m.group(1)
                 self._sub, self._sub_label, self._stage_t0, self._real_pct = 0.0, '', time.time(), False
-                self._real_t0, self._real_s0 = time.time(), 0.0
+                self._real_t0, self._real_s0, self._sub_count = time.time(), 0.0, None
                 self._set_run_status()
                 self.update_rail(running_sid=self._running_sid)
                 if self.rail.current == 3:
@@ -450,7 +449,7 @@ class RunPageMixin:
             elif '   done in ' in line:
                 self._run_done += 1
                 self._w_done += self._w.get(self._running_sid, 0.0)
-                self._sub, self._sub_label = 0.0, ''
+                self._sub, self._sub_label, self._sub_count = 0.0, '', None
                 self.update_rail(running_sid=self._running_sid)
                 self._running_sid = None
                 if self.rail.current in (3, 0):
@@ -461,17 +460,20 @@ class RunPageMixin:
                         self._show(img, self._preview_caption(''))
             elif re.search(r'\] !! \d\d_\w+ failed', line):
                 self.h_status.setText(tr('Có lỗi, xem trang Chạy'))
+                self.h_status.show()
             else:
                 q = re.search(r'\]\s+%% (\d+)\s*(.*)$', line)
                 p = re.search(r'(\d+)\s*/\s*(\d+)\s*(frame|frames|file)', line)
                 if q:
                     self._sub, self._sub_label = min(int(q.group(1)) / 100, 1.0), q.group(2).strip()
+                    self._sub_count = None
                     if not self._real_pct:                  # time left is measured from the first real %
                         self._real_t0, self._real_s0 = time.time(), self._sub
                     self._real_pct = True
                     self._set_run_status()
                 elif p and int(p.group(2)) > 0:
                     self._sub, self._sub_label = min(int(p.group(1)) / int(p.group(2)), 1.0), ''
+                    self._sub_count = int(p.group(1)), int(p.group(2))
                     if not self._real_pct:
                         self._real_t0, self._real_s0 = time.time(), self._sub
                     self._real_pct = True
@@ -479,10 +481,10 @@ class RunPageMixin:
             self._update_total()
 
     def _update_total(self):
-        cur = self._w.get(self._running_sid, 0.0) if self._running_sid else 0.0
-        frac = min((self._w_done + self._sub * cur) / self._w_total, 1.0)
+        frac = self._run_part()
         self.h_prog.setValue(int(frac * 1000))
         self.h_pct.setText(f'{int(frac * 100)}%')
+        self._run_state()
 
     def _tick_progress(self):
         """Steps that report no %: estimate from the last run's duration."""
@@ -522,8 +524,6 @@ class RunPageMixin:
         self._running_sid = None
         self.b_stop.setEnabled(False)
         self.b_runall.setEnabled(True)
-        self.h_prog.hide()
-        self.h_pct.hide()
         if hasattr(self, '_tick'):
             self._tick.stop()
         ok = code == 0
@@ -534,11 +534,14 @@ class RunPageMixin:
         rows = self.proj.status() if self.proj else []
         failed = any(r[1] == 'FAILED' for r in rows)
         if ok and not failed:
-            self.h_status.setText(tr('Đã xong tất cả các bước'))
+            self.h_status.setText(tr('Đã xong hết các bước'))
+        elif self._stopped:
+            self.h_status.setText(tr('Đã dừng. Lần sau chạy lại bước đang dở.'))
         elif failed:
-            self.h_status.setText(tr('Có bước bị lỗi, xem trang Chạy'))
+            self.h_status.setText(tr('Có lỗi, xem trang Chạy'))
         else:
             last = self.log_last.text()
             self.h_status.setText(tr('Chạy bị ngắt (mã {code}): {p1}').format(code=code, p1=last[-120:]) if last else tr('Chạy bị ngắt (mã {code})').format(code=code))
+        self._run_ends(ok and not failed, self._stopped)
         self.update_rail()
         self.refresh_step()

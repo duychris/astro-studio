@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import time
 import traceback
 from datetime import datetime
@@ -33,7 +34,7 @@ def _lock(fh):
 
 # what the app itself makes in a project folder; anything else there is the user's. project.json goes last: while it is
 # there the folder still opens as a project
-OWN = ('cache', 'output', 'run.log', 'run.lock', 'stack_export.json', 'project.json')
+OWN = ('cache', 'cache.old', 'output', 'run.log', 'run.lock', 'stack_export.json', 'project.json')
 
 
 def running(root):
@@ -49,11 +50,24 @@ def to_remove(root, keep_output):
     """-> the paths that go when the project is deleted: the folder itself when nothing in it is to stay"""
     root = Path(root)
     there = {p.name for p in root.iterdir()}
-    marks = sorted(n for n in there if re.fullmatch(r'(marks_.+|mw|ha)_[0-9a-f]{10}\.png', n))         # painted on photos of a panorama, on regions of the sky
+    marks = sorted(n for n in there if re.fullmatch(r'(marks_.+|land|sky|area|mw|ha)_[0-9a-f]{10}\.png', n))         # painted in the app: on photos of a panorama, land, a part, a region of the sky
     keep = keep_output and (root / 'output').is_dir() and any((root / 'output').iterdir())
     if there <= {*OWN, *marks} and not keep:
         return [root]
     return [root / n for n in (*marks, *OWN) if n in there and not (keep and n == 'output')]
+
+
+def drop_cache(root):
+    """Takes the files of all steps out of the way at once, or raises OSError with nothing lost: another program has one of them
+    open. -> the folder that is left to delete, None when there was none. project.json, the settings and output stay."""
+    root = Path(root)
+    src, to = root / 'cache', root / 'cache.old'
+    if to.exists():
+        shutil.rmtree(to)                                     # an earlier clean-up was cut short
+    if not src.exists():
+        return None
+    os.rename(src, to)
+    return to
 
 
 def clear_stack_cache(work, stage, params):
