@@ -116,6 +116,12 @@ def run():
                               ('light', 'a lamp', {'lamp': True})):
             got = F.judge(frames(n), {**base, 'f09.nef': looks([sky(9, **kw)])[0]})
             r[f'{name}: this frame and no other'] = list(got) == ['f09.nef'] and key in got['f09.nef']
+        # clouds for a third of the night: the frames next to them are clouded too
+        seen = lambda part: F.judge([(f'n{i:02d}.nef', i, {}) for i in range(len(part))], {f'n{i:02d}.nef': {**good[i % n], 'stars': int(s)} for i, s in enumerate(part)})  # noqa: E731
+        r['clouds that stay for long are told, the thin start and end of them not'] = sorted(k for k, w in seen(
+            [900, 950, 930, 910, 820, 700, 520, 480, 420, 400, 410, 470, 500, 530, 700, 850] + [1300, 1350, 1400, 1380, 1420, 1400, 1390, 1410, 1400] * 2).items() if w == ['few']) \
+            == [f'n{i:02d}.nef' for i in range(6, 14)]
+        r['a target that sinks to the horizon is no cloud'] = seen(np.linspace(1500, 640, 36)) == {}
         r['other settings'] = F.judge(frames(n, f04={'iso': 800}), base) == {'f04.nef': ['set']}
         r['half the set shot otherwise: no word'] = F.judge(frames(n, **{f'f{i:02d}': {'iso': 800} for i in range(10)}), base) == {}
         cut.add('f11.nef')

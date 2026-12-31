@@ -7,6 +7,7 @@
 - **Ảnh Ngân Hà có tường hay cây che một bên không còn vành tím quanh mép.** App tưởng chỗ tối đó là tối góc của ống kính nên đẩy sáng cả vành ngoài. Dự án cũ không đổi ảnh.
 - **Gỡ nền kiểu Tự động gỡ được quầng sáng ở góc ảnh** (đèn thành phố, ống kính). Trước đây app tưởng đó là tinh vân nên chừa lại một góc xanh. Tinh vân nằm sát góc vẫn giữ nguyên. Dự án cũ không đổi ảnh.
 - **Pano không còn bỏ tấm chụp vào vùng trời ít sao sáng** (gần thiên cực nam, nơi có hai đám mây Magellan). App dùng thêm sao mờ khi đã biết ống kính từ các tấm khác. Bộ 35 tấm chụp thử trước đây mất một tấm ở góc, nay đủ. Dự án cũ không đổi ảnh.
+- **Soi từng tấm lúc nhập nhận ra mây kéo qua lâu.** Trước đây tấm bị mây chỉ được chỉ ra khi các tấm sát bên quang hơn, nên mây dày nửa tiếng thì sót tấm ở giữa. Mục tiêu lặn dần về chân trời không bị báo nhầm.
 - **Sửa lời nhắc nền loang:** dự án đang gỡ nền kiểu Tự động không còn bị nhắc đổi sang Tự động.
 - **Sửa bước san nền bị mất:** ảnh không có flat, thử "Giữ bụi" rồi quay lại cách gỡ nền khác thì ô "San nền" tự bật lại như lúc đầu.
 - **Thanh mới "Khử mù"** (nhóm Ánh sáng) và **"Khử viền tím"** (lớp Sao). Cả hai có ở ảnh deep-sky, Ngân Hà và pano; Khử mù có thêm ở vệt sao. Ở 0 thì ảnh không đổi.

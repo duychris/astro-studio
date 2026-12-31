@@ -59,6 +59,7 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 | Bốn kiểu ảnh Ngân Hà (Màu thật, Xám đá, Xanh lam, Ấm) | |
 | Pano: chọn tấm cho từng chỗ, tô phần muốn giữ; cân màu giữa các tấm | |
 | Bảng từng khung khi ghép: lệch, cỡ sao, trọng số | |
+| Soi từng tấm lúc nhập: ít sao vì mây, mất nét, sao kéo vệt, file hỏng, chụp khác thông số | `framecheck.judge`. Điện thoại mới soi được vệt sáng lạ (`Core/spoilt.cpp`) và máy ảnh bị dịch (`Core/moved.cpp`) |
 
 ## Cố ý khác
 

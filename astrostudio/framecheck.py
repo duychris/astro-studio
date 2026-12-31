@@ -143,6 +143,16 @@ def _against(v, i):
     return v[i] / m if m > 0 else np.nan
 
 
+def _dip(v, i):
+    """v[i] as a multiple of what the set showed both before and after it, however long ago. Clouds that stay for half an hour are the
+    usual picture for the frames next to it; a target that sinks to the horizon loses stars too, but no better frames follow"""
+    sides = [np.sort(s[np.isfinite(s)])[-3:] for s in (v[:i], v[i + 1:])]
+    if min(len(s) for s in sides) < 3:
+        return np.nan
+    m = min(float(np.median(s)) for s in sides)
+    return v[i] / m if m > 0 else np.nan
+
+
 def _odd_set(facts):
     """which frames were shot with another exposure, ISO, aperture or focal length than most of them"""
     out = set()
@@ -193,7 +203,7 @@ def judge(frames, looks, stop=lambda: False):
     for i in fine:
         if maps[i] or _against(v['level'], i) > LIGHT:
             found['light'].add(i)
-        if starry and (_against(v['stars'], i) < FEW or v['stars'][i] < FEWEST * best):
+        if starry and (_against(v['stars'], i) < FEW or _dip(v['stars'], i) < FEW or v['stars'][i] < FEWEST * best):
             found['few'].add(i)
         for key, most in (('size', SOFT), ('long', LONG)):
             if _against(v[key], i) > most:
