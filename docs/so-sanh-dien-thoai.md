@@ -36,7 +36,9 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 |---|---|
 | Thanh "Khử mù" (2026-12-31) | `tone.dehaze`: bỏ lớp sáng phủ đều lên ảnh. Điện thoại: có ở nhánh `feat/thanh-moi-a73`, chưa thử trên máy |
 | "Vùng sáng", "Vùng tối" theo ánh sáng quanh điểm, deep-sky (2026-12-31) | `tone.local`. Điện thoại: có ở nhánh `feat/thanh-moi-a73`, chưa thử trên máy |
-| "Vùng sáng", "Vùng tối" theo ánh sáng quanh điểm, Ngân Hà và pano (2027-01-01) | `tone.night`. Chưa có ở điện thoại: kéo "Vùng tối" thì trời sáng lên cùng đất |
+| "Vùng sáng", "Vùng tối" theo ánh sáng quanh điểm, Ngân Hà và pano (2027-01-01) | `tone.night`. Điện thoại: có ở nhánh `feat/thanh-moi-a73` (179db43), chưa gộp, chưa chạy trên máy |
+| Ghép khi có tường, cây bị đèn rọi lọt vào góc khung (2027-01-01) | `ownstack.level_out(wall=True)`. Điện thoại: có ở nhánh `feat/thanh-moi-a73`, chưa gộp |
+| Để riêng ảnh của máy khác cỡ cảm biến khi nhập (2027-01-01) | `scan.other_size`. Điện thoại: bỏ qua khung khác cỡ với khung đầu tiên lúc ghép; nếu chính khung đầu là tấm lạc thì chưa xử lý |
 | Thanh "Khử viền tím" cho sao (2026-12-31) | `tone.defringe`: bỏ phần đỏ và lam cùng cao hơn lục ở lớp sao. Điện thoại: có cho deep-sky ở nhánh `feat/thanh-moi-a73`, chưa có cho Ngân Hà |
 | Cắt rìa theo số tấm phủ thật (2026-12-31) | `frames.count_cover`. Chưa so với cách cắt của `Core/` |
 | Nhắc khi nền còn loang màu (2026-12-31) | `background.uneven`, `presets.sky_uneven`. Điện thoại gỡ nền cách khác, chưa xem có cần không |

@@ -15,7 +15,7 @@ Chủ dự án: "Bỏ ra làm hết để test app đi", "nghiên cứu lại UX
 - Cắt khung, bộ NGC 8/11: bản cũ còn 6024x1965 trên 4024 hàng.
 - VERIFIED: `tone_synthetic`, `lean_synthetic`, `robust_synthetic`, `camera_synthetic`, `framecheck_synthetic`, `curves_synthetic`, `keeplight_synthetic`, `autotune_synthetic`, `seethrough_synthetic`, `i18n_check`, `gui_dust`, `gui_takes`, `gui_newimport`, `gui_folds`, `gui_layers`, `gui_auto`, `gui_curve`, `gui_dot4_import`, `trails_synthetic`, `pano_synthetic`.
 - Đánh giá trang Hoàn thiện theo mức: [danh-gia-trang-hoan-thien.md](nghien-cuu/danh-gia-trang-hoan-thien.md).
-- Bản điện thoại: nhánh `feat/thanh-moi-a73` (02cff97, repo `astro-studio-ipad`) có Khử mù, Khử viền tím, Vùng sáng và Vùng tối của deep-sky. COMPLETED_UNVERIFIED: mã dịch sạch, chưa chạy trên máy ảo.
+- Bản điện thoại: nhánh `feat/thanh-moi-a73` (02cff97, 179db43 và commit sau đó, repo `astro-studio-ipad`) có Khử mù, Khử viền tím (chỉ deep-sky), Vùng sáng và Vùng tối của mọi loại ảnh, cân nền bỏ qua tường sáng. COMPLETED_UNVERIFIED: mã dịch sạch, chưa chạy trên máy ảo.
 - PENDING: gate đủ trước khi xin gộp `main`; thử "Khử mù", "Vùng sáng", "Vùng tối" trên ảnh Ngân Hà và pano thật; thử bản điện thoại trên máy ảo (xem [so-sanh-dien-thoai.md](so-sanh-dien-thoai.md)).
 
 ## Kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, 2026-12-31, nhánh `feat/kho-mask-ha`, tách từ `main` c97d265, đã gộp vào `main` 2026-12-31, chủ dự án đồng ý, chưa phát hành)
