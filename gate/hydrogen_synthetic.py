@@ -1,6 +1,6 @@
 """Synthetic check of astrostudio.hydrogen, our own drawing of the hydrogen clouds: the table can be read and lies where the
 catalogues say, a cloud is found where the picture shows it, and neither red dust nor a drawing in the wrong place is taken for one.
-A trial, not in run_gate.py yet. No data files needed. python -s gate/hydrogen_synthetic.py"""
+No data files needed. python -s gate/hydrogen_synthetic.py"""
 import csv
 import sys
 from pathlib import Path
@@ -71,7 +71,7 @@ def run(check=None):
         sky = float(np.median(cv2.resize(a[..., 1], (w, h), interpolation=cv2.INTER_AREA)[m]))
         got = float(k['ha'][m].mean()) / sky
         ok('find: the light is that of the picture, not of the drawing', .5 < got / SHOWN['Lambda Orionis'] < 1.3, f"{got:.4f} of {SHOWN['Lambda Orionis']}")
-        ok('find: what is not drawn is left as it was', (k['stays'] == 1).all() and float(k['ha'][k['sure'] == 0].max()) == 0)
+        ok('find: what is not drawn is left as it was', 'stays' not in k and float(k['ha'][k['sure'] == 0].max()) == 0)
     yellow = [(n + ' dust' if n == DUST else n, *x) for n, *x in hy.shapes()]
     q = hy.find(a, where, drawing=yellow)
     ok('find: yellow light is taken only where the table says dust', q and q['seen'].get(DUST + ' dust', 0) > .6, q and q['seen'].get(DUST + ' dust'))

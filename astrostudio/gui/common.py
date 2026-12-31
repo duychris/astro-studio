@@ -221,9 +221,8 @@ class PreviewThread(QThread):
     failed = pyqtSignal(str)
     tuned = pyqtSignal(object, object, str)      # what was asked, {slider: value} or None, why not
 
-    def __init__(self, paths, crops=(), stage='finish', stamp=None, root=None, own_map=False):
+    def __init__(self, paths, crops=(), stage='finish', stamp=None, root=None):
         super().__init__()
-        self.own_map = own_map                   # hydrogen by our own drawing: hydrogen.py
         self.root, self.drawn = root, {}         # project folder; values of the last fine picture
         self.paths = tuple(paths)                # what they are depends on the stage: see _enter_finish and LAND
         self.stamp = _file_stamps(self.paths) if stamp is None else stamp
@@ -274,7 +273,6 @@ class PreviewThread(QThread):
             prev = kind(*self.paths, crops=self.crops)
             if self.stage in ('finish', 'mw_layers'):
                 prev.root = self.root
-            prev.own_map = self.own_map
             self.prev = prev
             before = self.prev.linear_view()
             self.loaded.emit(before)

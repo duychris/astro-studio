@@ -103,7 +103,7 @@ def split(sl, ref, local=False, scale=1.0, cut=1.0, known=None, strength=0.0):
     """-> (ha, rgb): Ha amount per pixel (HxW, red units) and the RGB part (HxWx3), both linear.
     local: continuum colour from the surroundings (galaxies) instead of the stars (nebulae).
     cut: multiplies the continuum colour; > 1 counts only redder light as Ha.
-    known: skyplates.guide() of this picture; where hydrogen is known to lie the red light needs less proof.
+    known: hydrogen.guide() of this picture; where hydrogen is known to lie the red light needs less proof.
     strength: 'ha_span', -1 ... 1: how much counts as Ha, see span()"""
     b = np.asarray(ref['b'], np.float32)
     x = sl - b
@@ -125,7 +125,7 @@ def split(sl, ref, local=False, scale=1.0, cut=1.0, known=None, strength=0.0):
     w = _weight(d, sky, scale)
     if known:
         big = lambda x: cv2.resize(x, w.shape[::-1], interpolation=cv2.INTER_LINEAR)  # noqa: E731
-        w = np.maximum(w * big(known['stays']), big(known['sure']))
+        w = np.maximum(w, big(known['sure']))
     ha = np.clip(a, 0, None) * w
     if strength:
         ha = span(ha.astype(np.float32), np.clip(_blur(a, 3 * scale + .7), 0, None), strength, 10 * float(ref['noise'][0]), scale)

@@ -415,8 +415,7 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     """Linear picture, the same without stars, sky mask, plate solution or None -> the maps no slider changes.
     own: the mask is what the user painted, taken as it is; no trees or skyline are looked for.
     through: the mask is measured point by point (seethrough.py): branches are in it, nothing is drawn onto edges any more
-    plates: projects made since 2026-12-29, the band and the hydrogen are helped by what is known of the sky (skyplates.py);
-    2: the hydrogen by our own drawing of it (hydrogen.py)
+    plates: projects made since 2026-12-29, the band and the hydrogen are helped by what is known of the sky (skyplates.py, hydrogen.py)
     seen: also work out the band as this picture shows it, for masked()"""
     fh, fw = mask.shape
     W = min(work, fw)
@@ -511,15 +510,14 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     ha = ha * pink
     town = 1 - _sm(_gm(raw, S, 12 * u) / s0, 3, 6)                               # no: cloud lit by a town
     ha = ha * town
-    known = None if gal is None else (hydrogen if plates == 2 else skyplates).guide(sl, lambda a, b: cv2.resize(gal, (a, b), interpolation=cv2.INTER_AREA), 1 - S)
+    known = None if gal is None else hydrogen.guide(sl, lambda a, b: cv2.resize(gal, (a, b), interpolation=cv2.INTER_AREA), 1 - S)
     drawn = {}
     if known is not None:                        # where hydrogen is known to lie the red light needs less proof; all of it is still the picture's own
         big = lambda x: cv2.resize(x, (W, H), interpolation=cv2.INTER_LINEAR)  # noqa: E731
-        ha = np.maximum(big(known['ha']) * _sm(S, .9, .99) + .01 * s0 * _sm(big(known['sure']), 0, .5), ha * big(known['stays']))
-        if 'most' in known:
-            more = np.maximum(more * pink, big(known['most']))
-            pink, drawn = 1, {'ha_drawn': big(known['drawn'])}
-        log(f'   Ha theo bản đồ hydro: ảnh khớp {100 * known["trust"]:.0f} %')
+        ha = np.maximum(big(known['ha']) * _sm(S, .9, .99) + .01 * s0 * _sm(big(known['sure']), 0, .5), ha)
+        more = np.maximum(more * pink, big(known['most']))
+        pink, drawn = 1, {'ha_drawn': big(known['drawn'])}
+        log(f'   Ha theo hình tinh vân đã vẽ: ảnh khớp {100 * known["trust"]:.0f} %')
     if ground.any():
         ha = ha * _sm(up / H, .02, .10)
         more = more * _sm(up / H, .06, .25)                                      # haze and cloud low in the sky are red as well

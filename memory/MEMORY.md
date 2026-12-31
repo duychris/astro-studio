@@ -47,4 +47,4 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Trang studio.skyradar.vn và SEO](trang-studio-seo.md) — hai thứ tiếng, tám cặp bài; sửa một bên thì sửa cả bên kia, đừng ghi điều chưa kiểm
 - [So với bản điện thoại](ngang-ban-dien-thoai.md) — so hai chiều từng nút; tối góc một đường cong chung ba màu; lưới hướng đừng kéo giãn
 - [Số tấm Ngân Hà](so-tam-ngan-ha.md) — ghép 30, 60, 100, 200 tấm: trời mịn hơn, chỗ giáp núi nhoè; lượt trên 45 tấm mặc định lấy 30
-- [Kho mask Ha tự vẽ](kho-mask-ha.md) — bản đồ Hα đang kèm app vướng SHASSA; vẽ từ danh mục và ảnh của mình, không lấy từ bản đồ nào
+- [Kho mask Ha tự vẽ](kho-mask-ha.md) — bản đồ Hα đã gỡ khỏi cả hai app vì vướng SHASSA; vẽ từ danh mục và ảnh của mình, không lấy từ bản đồ nào

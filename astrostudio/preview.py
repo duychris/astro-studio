@@ -92,7 +92,6 @@ class FinishPreview(Live):
         self._big = (full, sl)        # kept until the Ha / RGB reference is measured on the full-size pair
         self._stars = self._star_pixels(full, sl)
         self.ha_ref = self.ha_known = None
-        self.own_map = False                               # set by the window: hydrogen by hydrogen.py
         self._linear = linear_path
         self._clean = self._core_key = self._split_key = self._big_last = self._big_key = self._of = None
         self.width = width
@@ -137,7 +136,7 @@ class FinishPreview(Live):
             self._clean_pair()
             with self._lock:
                 if self.ha_ref is None:
-                    self.ha_known = skyplates.known_hydrogen(self._big[1], self._linear, own=self.own_map)        # first: whoever sees ha_ref does not wait here
+                    self.ha_known = skyplates.known_hydrogen(self._big[1], self._linear)        # first: whoever sees ha_ref does not wait here
                     self.ha_ref = components.reference(*self._big, log=lambda *_: None)
                     self._big = None
         return self.ha_ref

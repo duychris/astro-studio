@@ -1,10 +1,10 @@
 # Kho mask Ha tự vẽ, thay bản đồ Hα của Finkbeiner
 
-2026-12-31, Claude, nhánh `feat/kho-mask-ha`. Bản thử: dự án mới tạo trên nhánh này dùng mask mới (`plates: 2`), dự án cũ giữ nguyên. Chưa gộp.
+2026-12-31, Claude, nhánh `feat/kho-mask-ha`. Mọi dự án có định vị sao dùng mask này, dự án cũ cũng vậy (chủ dự án quyết cùng ngày). Chưa gộp.
 
 ## Vì sao
 
-`skyplates.bin` có một lớp Hα thu nhỏ từ bản đồ Finkbeiner 2003, và tệp này đi kèm bộ cài. Bản đồ đó ghép từ WHAM, VTSS và SHASSA.
+**Đã gỡ ngày 2026-12-31, cả bản máy tính lẫn app điện thoại.** Trước đó `skyplates.bin` có một lớp Hα thu nhỏ từ bản đồ Finkbeiner 2003, và tệp này đi kèm bộ cài. Bản đồ đó ghép từ WHAM, VTSS và SHASSA.
 [SHASSA](https://amundsen.swarthmore.edu/ack.html) thuộc bản quyền Las Cumbres Observatory: khoa học và giáo dục được dùng tự do,
 dùng thương mại phải xin phép. Bản điện thoại có bán, còn GPL cho người khác bán lại bản máy tính.
 
@@ -78,6 +78,4 @@ hụt lam, tức là ánh sao bị bụi làm đỏ. Đĩa Zeta Ophiuchi thì R 
 ## Chưa làm được
 
 - Chưa có ảnh thật cho Thiên Nga, Tiên Hậu, Thiên Vương, Thuyền Để, Thuyền Phàm: các hình ở đó mới chỉ đối chiếu vị trí.
-- Bản đồ Hα cũ còn nằm trong `skyplates.bin` vì dự án cũ vẫn đọc nó. Muốn khỏi vướng SHASSA thì phải bỏ hẳn lớp đó khỏi tệp.
-- App điện thoại (`Core/guide.cpp`, `App/stars.bin`) chưa có gì.
 - Trước khi gộp phải chạy gate đủ một lần.

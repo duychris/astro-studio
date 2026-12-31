@@ -1,12 +1,11 @@
-"""Real pictures: how much hydrogen the app finds with no map, with the H-alpha plate of skyplates.bin and with our own drawing
-(astrostudio/hydrogen.py). Reads finished projects, writes nothing into them.
+"""Real pictures: how much hydrogen the app finds by the colour of the light alone and with our own drawing (astrostudio/hydrogen.py).
+Reads finished projects, writes nothing into them.
 python -s gate/compare_hydrogen.py <folder for the pictures> <project folder or solved pair> ...
 A pair is 'linear.fits|starless.fits': the linear one solved. Not part of the gate: the pictures lie on the owner's machine only.
 
-  none   the plate says nothing      old   the plate of skyplates.bin ('plates': True)      new   hydrogen.guide(), as projects with 'plates': 2
-kept: how much of the light 'old' finds is found too; more: light 'old' does not have, against the same sum. 'old' is not the truth:
-in a bright Milky Way it takes starlight behind dust for hydrogen. 'in place' and 'moved': which clouds find() sees, and how many it
-sees when the drawing is pushed 7 and 13 degrees along the Milky Way, where there is nothing of the kind."""
+  none   nothing is drawn      drawn   hydrogen.guide(), as the app asks it
+'in place' and 'moved': which clouds find() sees, and how many it sees when the drawing is pushed 7 and 13 degrees along the Milky Way,
+where there is nothing of the kind. Until 2026-12-31 a map of hydrogen was compared here too: git show b884d3a:gate/compare_hydrogen.py"""
 import json
 import sys
 import time
@@ -19,29 +18,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from astrostudio import components, hydrogen, mwlayers, skyplates as sp  # noqa: E402
 from astrostudio.imageio import load_fits_rgb  # noqa: E402
 
-PLATE, GUIDE = sp.plate, sp.guide
-WAYS = ('none', 'old', 'new')
+GUIDE = hydrogen.guide
+WAYS = ('none', 'drawn')
 MOVES = (7, -7, 13)
 QUIET = lambda *_: None  # noqa: E731
 
 
-def use(way):
-    other = {'none': lambda gal: np.full(gal.shape[:-1], hydrogen.NONE, np.float32)}.get(way)
-    sp.plate = PLATE if other is None else lambda k, gal: other(gal) if k == sp.HYDROGEN else PLATE(k, gal)
-    told = {}
-
-    def guide(*a):
-        g = check(*a) if way == 'new' else GUIDE(*a)
-        told['trust'] = 0. if g is None else g['trust']
-        return g
-    sp.guide = guide
-    return told
-
-
 def check(*a):
-    was, sp.guide = sp.guide, GUIDE                                               # hydrogen.guide() asks it
-    g, tried, false = hydrogen.guide(*a), [], []
-    sp.guide = was
+    g, tried, false = GUIDE(*a), [], []
     for d in MOVES:
         x = hydrogen.find(*a, log=tried.append, drawing=hydrogen.moved(d))
         false += [n for n, v in (x or {}).get('seen', {}).items() if v >= .3]
@@ -66,11 +50,10 @@ def milky_way(art):
     W = mwlayers.WORK
     small = lambda x: mwlayers._fit(x, W, int(round(W * a.shape[0] / a.shape[1])))  # noqa: E731
     a, sl, mask = small(a), small(sl), small(mask)
-    use('none')
-    asked, plain = [], sp.guide
-    sp.guide = lambda *q: asked.append(q)                                         # all but the hydrogen is the same for every way: made once
+    asked = []
+    hydrogen.guide = lambda *q: asked.append(q)                                   # all but the hydrogen is the same for both ways: made once
     c = mwlayers.prepare(a, sl, mask, sol['sol'], own=True, plates=True, through=bool(sol.get('see_through')))
-    sp.guide = plain
+    hydrogen.guide = GUIDE
     S, s0, first, out = c['S'], c['s0'], c['ha'], {}
     big = lambda x: cv2.resize(x, S.shape[::-1], interpolation=cv2.INTER_LINEAR)  # noqa: E731
     land = (S < .5).astype(np.uint8)
@@ -78,14 +61,13 @@ def milky_way(art):
         land = cv2.morphologyEx(land, cv2.MORPH_OPEN, np.ones((max(3, int(40 * c['u'])),) * 2, np.uint8))
     low = mwlayers._sm(cv2.distanceTransform(1 - land, cv2.DIST_L2, 5) / S.shape[0], .02, .10) if land.any() else 1
     for way in WAYS:
-        told = use(way)
-        k = sp.guide(*asked[0])
+        k = check(*asked[0]) if way == 'drawn' else None
         ha = first
         if k is not None:                                                         # as mwlayers.prepare lays it in
             less = .01 * s0
-            ha = np.maximum(big(k['ha']) * mwlayers._sm(S, .9, .99) + less * mwlayers._sm(big(k['sure']), 0, .5), (first + less * (first > 0)) * big(k['stays']))
+            ha = np.maximum(big(k['ha']) * mwlayers._sm(S, .9, .99) + less * mwlayers._sm(big(k['sure']), 0, .5), first + less * (first > 0))
             ha = np.maximum(np.where(ha > first, ha * low, ha) - less, 0)
-        out[way] = ha / s0, told['trust']
+        out[way] = ha / s0, k['trust'] if k else 0.
     return c['sl'] / c['s0'], out, c['S']
 
 
@@ -98,9 +80,8 @@ def deep_sky(linear, starless, head):
     ref, h = components.reference(full, sl, QUIET), fits.getheader(head)
     out = {}
     for way in WAYS:
-        told = use(way)
-        known = sp.guide(sl, lambda w, y: sp.of_header(h, w, y))
-        out[way] = components.split(sl, ref, scale=1 / q, known=known)[0] / (ref['noise'][0] * 10), told['trust']
+        known = check(sl, lambda w, y: sp.of_header(h, w, y)) if way == 'drawn' else None
+        out[way] = components.split(sl, ref, scale=1 / q, known=known)[0] / (ref['noise'][0] * 10), known['trust'] if known else 0.
     x = np.maximum(sl - np.float32(ref['b']), 0)
     return x / max(float(np.percentile(x, 99)), 1e-6) * 3 + .4, out, np.ones(sl.shape[:2], np.float32)
 
@@ -125,18 +106,15 @@ def main(to, names):
             label, art = Path(name).name, art_of(Path(name))
             got = milky_way(art) if 'sky_info' in art else deep_sky(art['linear'], art['starless'], art['linear'])
         x, out, S = got
-        old = out['old'][0]
-        total = float(old.sum()) + 1e-9
         print(f'## {label}  {x.shape[1]}x{x.shape[0]}')
         for way in WAYS:
             ha, trust = out[way]
-            print(f"  {way:6s} trust {trust:4.2f}  covers {100 * float((ha > .06).sum()) / max(float((S > .99).sum()), 1):6.3f} % of the sky  "
-                  f"kept {100 * float(np.minimum(ha, old).sum()) / total:4.0f} %  more {100 * float(np.maximum(ha - old, 0).sum()) / total:4.0f} %")
+            print(f"  {way:6s} trust {trust:4.2f}  covers {100 * float((ha > .06).sum()) / max(float((S > .99).sum()), 1):6.3f} % of the sky")
         np.savez_compressed(to / f'{label}.npz', x=x.astype(np.float16), S=S.astype(np.float16), **{w: out[w][0].astype(np.float16) for w in WAYS})
         tiles = [look(x)] + [look(x, out[w][0]) for w in WAYS]
-        for im, text in zip(tiles, ('picture', 'no map', 'old map', 'new')):
+        for im, text in zip(tiles, ('picture', 'colour alone', 'with the drawing')):
             cv2.putText(im, text, (24, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.6, (255, 255, 255), 3, cv2.LINE_AA)
-        sheet = np.vstack([np.hstack(tiles[:2]), np.hstack(tiles[2:])])
+        sheet = np.hstack(tiles)
         k = 2400 / max(sheet.shape)
         cv2.imwrite(str(to / f'{label}.jpg'), cv2.resize(sheet, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 90])
         print(f'  {time.time() - t:.0f} s', flush=True)

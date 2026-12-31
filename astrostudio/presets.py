@@ -108,7 +108,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
         {'stage': 'denoise', 'params': dict(STARLESS)},
         {'stage': 'sharpen', 'params': dict(STARLESS)},
         {'stage': 'starnet', 'params': {**STARLESS, 'nuclei': True}},
-        {'stage': 'finish', 'params': {'preset': preset, 'plates': 2}},      # plates: skyplates.py helps the Ha sliders
+        {'stage': 'finish', 'params': {'preset': preset, 'plates': 2}},      # plates: hydrogen.py helps the Ha sliders
         {'stage': 'export', 'params': {'name': 'final'}},
     ]
     return set_ground(pl, bge) if bge == 'dust' else pl
@@ -125,7 +125,7 @@ def _mw_tail(source, flatten, lights=()):
     picture follows the stars; else the file with the land the user painted. flatten: no flats, so take off the lens's dark corners.
     lights: RAW frames whose stars set the white balance of the sky; the land gets its own. Other files
     (TIF, JPG) keep the colours they have. own_band: see stages_milkyway.how_shown; see_through: see seethrough.py, 2 = with the join eased, 3 = also
-    measured with the corners evened out, beams told from branches, 4 = also lamps under fog are no stars; sky_first: not located, so searched once more without the land; any_lens: see stages_milkyway.solve_wide; plates: the band and Ha helped by skyplates.py, 2 = Ha by our own drawing, hydrogen.py"""
+    measured with the corners evened out, beams told from branches, 4 = also lamps under fog are no stars; sky_first: not located, so searched once more without the land; any_lens: see stages_milkyway.solve_wide; plates: the band and Ha helped by skyplates.py and hydrogen.py; True in projects made while Ha still went by a map, see Project.keys"""
     from .camera import RAW_EXT
     lights = [str(f) for f in lights if str(f).lower().endswith(RAW_EXT) or Path(f).is_dir()]
     tail = copy.deepcopy(MW_TAIL)

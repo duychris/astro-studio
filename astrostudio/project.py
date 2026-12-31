@@ -168,11 +168,15 @@ class Project:
         raise KeyError(f'no stage {name}')
 
     def keys(self):
+        """'plates': True is a project made while hydrogen still went by a map (2026-12-29 to 31). Where that shows in the picture,
+        finishing has to run again; the steps before it, and every other project, keep their keys"""
         prev, out = '', []
+        by_map = any(st.get('params', {}).get('plates') is True for st in self.data['pipeline'])
         for st in self.data['pipeline']:
             fn = S.REGISTRY[st['stage']]
             own = getattr(fn, 'own', None) if st.get('params', {}).get('method') == 'own' else None
-            h = hashlib.sha1(json.dumps([prev, st['stage'], st.get('params', {}), own or fn.version],
+            drawn = ['drawn'] if by_map and S.shows_hydrogen(st['stage'], st.get('params', {})) else []
+            h = hashlib.sha1(json.dumps([prev, st['stage'], st.get('params', {}), own or fn.version, *drawn],
                                         sort_keys=True).encode()).hexdigest()[:12]
             out.append(h)
             prev = h

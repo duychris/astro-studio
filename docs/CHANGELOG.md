@@ -3,7 +3,8 @@
 ## Bản thử, chưa gộp: kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, 2026-12-31, nhánh `feat/kho-mask-ha`)
 
 - **Thanh "Độ mạnh của mask"** cho vùng Ngân Hà và vùng Ha, cả ảnh deep sky (ở nhóm Tách Ha). Kéo trái: bỏ dần từ phần mờ, cuối cùng còn chỗ sáng nhất. Kéo phải: nhận thêm dần phần mờ. Để ở 0 thì ảnh không đổi.
-- **Mask Ha của dự án mới không còn dựa vào bản đồ Hα của Finkbeiner**, mà dựa vào hình các tinh vân app tự vẽ. Dự án cũ giữ nguyên.
+- **Gỡ hẳn bản đồ Hα của Finkbeiner.** Mask Ha dựa vào hình các tinh vân app tự vẽ, cho cả dự án mới lẫn dự án cũ.
+- **Dự án tạo từ 29 tới 31/12/2026 đổi mask Ha khi mở lại.** Nếu có kéo thanh Ha thì bước hoàn thiện báo cần chạy lại, ảnh sẽ khác đôi chút; các bước trước không phải chạy lại. Thanh Ha ở 0 thì ảnh không đổi. Dự án cũ hơn chưa từng dùng bản đồ này nên giữ nguyên.
 - **Mask Ha chỉ còn tinh vân, không lẫn dải Ngân Hà.** Cụm bụi quanh Antares, Rho Ophiuchi có riêng trong mask này.
 
 ## Chưa phát hành: vùng Ngân Hà ôm sát, xem và sửa được (Claude, gộp 2026-12-31, nhánh `feat/mask-ngan-ha`)

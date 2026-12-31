@@ -251,7 +251,7 @@ def ui_from_params(p):
     ui['flatten'] = bool(p.get('flatten', True))
     ui['hsl'] = {k: list(v) for k, v in (p.get('hsl') or {}).items()}
     ui['ha_local'] = bool(p.get('ha_local', False))     # not a slider: galaxies split Ha by the light around
-    ui['plates'] = p.get('plates') or False             # nor this: projects made since 2026-12-29 ask skyplates.py; 2: hydrogen.py
+    ui['plates'] = p.get('plates') or False             # nor this: projects made since 2026-12-29 ask hydrogen.py
     ui['look'] = p.get('look', '')
     ui['curve'] = curves.clean(p.get('curve'))
     ui['areas'] = areas.clean(p.get('areas'))
@@ -1255,8 +1255,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             img = self._cut(load_qimage(self._stage_dir(stage) / 'preview.jpg'))
             self._show(img, tr('Đang mở ảnh xem trước…'))
             self.preview = PreviewThread(key, crops=[s.get('params', {}) for s in self.proj.data['pipeline']
-                                                      if s['stage'] == 'crop'], stage=stage, stamp=stamp, root=self.proj.root,
-                                         own_map=any(s['stage'] == 'finish' and s.get('params', {}).get('plates') == 2 for s in self.proj.data['pipeline']))
+                                                      if s['stage'] == 'crop'], stage=stage, stamp=stamp, root=self.proj.root)
             self.preview.loaded.connect(self._preview_loaded)
             self.preview.ready.connect(self._preview_ready)
             self.preview.failed.connect(lambda m: self._finish_note(tr('Không tạo được ảnh xem trước: {p0}').format(p0=_plain_error(m))))

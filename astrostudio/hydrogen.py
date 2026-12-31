@@ -1,5 +1,5 @@
-"""Our own drawing of where hydrogen lies (data/hydrogen.tsv), to stand in for the H-alpha plate of skyplates.bin in
-projects with 'plates': 2. gate/compare_hydrogen.py lays both under real pictures. How the table was made, and why: docs/nghien-cuu/kho-mask-ha.md
+"""Our own drawing of where hydrogen lies (data/hydrogen.tsv). gate/compare_hydrogen.py lays it under real pictures. How the table was
+made, and why no map is used: docs/nghien-cuu/kho-mask-ha.md
 
 It says where to look, never what is seen: no light in a picture comes from here. What is not drawn is not known; it does not say
 that there is no hydrogen."""
@@ -13,7 +13,7 @@ from . import skyplates
 from .skyplates import TO_GALACTIC
 
 FILE = Path(__file__).with_name('data') / 'hydrogen.tsv'
-NONE = .3                                                                         # rayleighs, the least the old plate has too
+NONE = .3                                                                         # rayleighs, where nothing is drawn
 SIDE = 1024                                                                       # the size find() works at, as skyplates.guide()
 LEAST = 7                                                                         # points across: what is smaller the app finds by itself
 SOFT = .3                                                                         # how wide a rim is, as a share of the half width
@@ -84,23 +84,24 @@ def _reach(shape, size, points):
 
 
 def plate(gal):
-    """What stands in for the H-alpha plate of skyplates: the drawn clouds and nothing between them. The Milky Way itself is not in
+    """What skyplates.guide() holds the picture against: the drawn clouds and nothing between them. The Milky Way itself is not in
     it: red light along it is mostly starlight behind dust, which has a region of its own. gal: galactic unit vectors"""
     return np.minimum(drawing(gal), 300)
 
 
 def guide(sl, gal_of, land=None, log=None):
-    """skyplates.guide() without its H-alpha plate: the whole picture held against plate(), and every drawn cloud by itself, find()"""
+    """What components.split and mwlayers.prepare take as 'known': the whole picture held against plate(), skyplates.guide(), and every
+    drawn cloud by itself, find(). What is not drawn is not known: nothing is taken away there"""
     b = find(sl, gal_of, land, log)
     a = b and b['trust'] >= .05 and skyplates.guide(sl, gal_of, land, plate) or None                          # no cloud shows: the camera is blind to hydrogen
     if a is None:
         return b
-    return {'trust': max(a['trust'], b['trust']), 'stays': np.ones_like(a['stays']), 'most': b['most'], 'drawn': b['drawn'], 'seen': b['seen'],     # what is not drawn is not known: nothing is taken away
+    return {'trust': max(a['trust'], b['trust']), 'most': b['most'], 'drawn': b['drawn'], 'seen': b['seen'],
             **{k: np.maximum(a[k], b[k]) for k in ('sure', 'ha')}}
 
 
 def drawing(gal):
-    """how much hydrogen is drawn at every point of gal (galactic unit vectors, ... x 3), in the units of skyplates' HYDROGEN"""
+    """how much hydrogen is drawn at every point of gal (galactic unit vectors, ... x 3), in rayleighs"""
     v = (gal.reshape(-1, 3) / np.maximum(np.linalg.norm(gal.reshape(-1, 3), axis=1, keepdims=True), 1e-6)).astype(np.float64) @ TO_GALACTIC
     out = np.full(len(v), NONE)
     for name, shape, light, size, points in shapes():
@@ -145,7 +146,7 @@ def _robust(T, v):
 def find(sl, gal_of, land=None, log=None, drawing=None):
     """What skyplates.guide() is asked, answered with the drawing: every cloud is looked for by itself, against the sky right around
     it. sl: linear picture without its stars, H x W x 3; gal_of(w, h): the directions of a w x h copy; land: 0-1, or None; drawing: instead of shapes().
-    -> {'trust', 'sure', 'stays', 'ha'} as guide() gives them, 'most': their light with its faint rim, unweighed,
+    -> {'trust', 'sure', 'ha'} as guide() gives them, 'most': their light with its faint rim, unweighed,
     'drawn': 0-1 where the table has anything at all, small clouds too, and 'seen': {name: 0-1}; None = the picture shows none of them.
 
     A cloud counts when red light fills its shape better than the same shape moved about, and when that light is pink: hydrogen
@@ -231,7 +232,7 @@ def find(sl, gal_of, land=None, log=None, drawing=None):
         most[on] = np.maximum(most[on], np.maximum(wide, more * s) * P[on] * sharp)
     if not seen or max(seen.values()) < .05:
         return None
-    return {'trust': max([0., *(x for n, x in seen.items() if not n.endswith(' dust'))]), 'sure': sure.reshape(H, W), 'stays': np.ones((H, W), np.float32), 'ha': (ha * unit).reshape(H, W),
+    return {'trust': max([0., *(x for n, x in seen.items() if not n.endswith(' dust'))]), 'sure': sure.reshape(H, W), 'ha': (ha * unit).reshape(H, W),
             'most': (most * unit).reshape(H, W), 'drawn': np.maximum(np.clip(plate(gal) / 10, 0, 1), sure.reshape(H, W)), 'seen': seen}
 
 
