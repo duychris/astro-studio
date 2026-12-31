@@ -99,6 +99,21 @@ def night(check):
           seen(clear, top) < seen(was, top) - .03 and seen(was, bottom) - seen(clear, bottom) >= seen(was, top) - seen(clear, top) - .01 and seen(clear, top) > .005,
           (seen(was, top), seen(clear, top), seen(was, bottom), seen(clear, bottom)))
     check('tone, Milky Way: the land keeps its shape', np.ptp(np.median(clear[340:390], (0, 2))[40:-40]) > .7 * np.ptp(np.median(was[340:390], (0, 2))[40:-40]))
+    # highlights and shadows by the light around a point (local_tone): before, the band hardly moved and the empty sky went up with the land
+    wide = cv2.GaussianBlur(was.mean(2), (0, 0), 6)
+    band = ~land & (wide > np.percentile(wide[~land], 97))                                 # the brightest of the sky: the band down where it is widest
+    empty, ground = np.s_[20:60, 430:560], np.s_[345:390, 200:400]
+    at = lambda q: np.array([seen(q, z) for z in (band, empty, ground)])  # noqa: E731
+    old, one = [at(draw(highlights=-1.)), at(draw(shadows=1.))], at(was)
+    new, up = at(draw(local_tone=1., highlights=-1.)), at(draw(local_tone=1., shadows=1.))
+    check('tone, Milky Way: the choice alone changes nothing', np.array_equal(was, draw(local_tone=1.)))
+    check("tone, Milky Way: 'Vùng sáng' holds the band back and leaves the sky and the land", one[0] - new[0] > max(.05, 2 * (one[0] - old[0][0])) and np.abs(new - one)[1:].max() < .02, (one, old[0], new))
+    check("tone, Milky Way: 'Vùng tối' lifts the land and not the empty sky", up[2] > one[2] * 1.4 and up[1] - one[1] < .25 * (old[1][1] - one[1]) and old[1][1] - one[1] > .05, (one, old[1], up))
+    peak = lambda q: float(np.median(q.max(2)[dots]))  # noqa: E731
+    dots = ((a - sl).max(2) > .2) & (wide < .3)
+    check("tone, Milky Way: 'Vùng sáng' leaves the stars their light", peak(draw(local_tone=1., highlights=-1.)) > .97 * peak(was), (peak(was), peak(draw(local_tone=1., highlights=-1.))))
+    lut = [tone.night_curve(.15, .2, .5, h, s) for h in (-1., 0., 1.) for s in (-1., 0., 1.)]
+    check('tone, Milky Way: what was brighter stays brighter, white stays near white', all((np.diff(q) >= 0).all() and .7 < q[-1] <= 1 for q in lut), [round(float(q[-1]), 2) for q in lut])
     dots = (a - sl).max(2) > .05
     more = lambda q: float(np.median((np.minimum(q[..., 0], q[..., 2]) - q[..., 1])[dots]))  # noqa: E731
     clean = draw(star_fringe=1.)

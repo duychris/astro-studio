@@ -41,7 +41,8 @@ DEFAULTS |= {f'{k}_{h}': 0.0 for k in HUE_SLIDERS for h in HUES}
 DEFAULTS |= {'mw_guard': 0.0, 'ground_guard': 0.0}                               # colour is added only above the background
 # no sliders: which region the Milky Way sliders reach. mw_seen, projects made since 2026-12-31: it follows the light in the picture
 # (skyplates.light_of_band) instead of being one wide soft stripe. mask_*: what the user painted on a region, see repaint(); file in the project folder
-CHOICES = {'mw_seen': 0.0, 'mask_mw': '', 'mask_ha': ''}
+# local_tone, projects made since 2027-01-01: 'highlights' and 'shadows' go by the light around a point, see tone.night
+CHOICES = {'mw_seen': 0.0, 'mask_mw': '', 'mask_ha': '', 'local_tone': 0.0}
 DEFAULTS |= CHOICES
 SPANS = {'mw_span': 0.0, 'ha_span': 0.0}                                         # how much a region holds: -1 = only its brightest parts, dust and faint light leave first; +1 = faint light too
 DEFAULTS |= SPANS
@@ -777,7 +778,10 @@ def develop(c, params, full=None, view='final'):
     x = (sky * share + land * (1 - share)) * 2. ** p['exposure']
     draw = curve_colour if p.get('keep_colour') else curve
     y = srgb(x, p['unit']) if p.get('unit') else draw(x, c['s0'], c['white']).astype(np.float32)
-    y = curves.apply(nightscape.grade(np.minimum(y, 1), p), p, S)
+    y = np.minimum(y, 1)
+    if p['local_tone'] and (p['highlights'] or p['shadows']):
+        y, p = tone.night(y, S, p['highlights'], p['shadows']), {**p, 'highlights': 0.0, 'shadows': 0.0}
+    y = curves.apply(nightscape.grade(y, p), p, S)
     if view in REGIONS:
         w = VEIL * fit(region(c, view))[..., None]
         y = (y * (1 - w) + w * np.array(RED, np.float32)).astype(np.float32)

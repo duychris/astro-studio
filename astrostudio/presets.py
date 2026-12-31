@@ -127,7 +127,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
 # sharpening of the stars only ('nebula': 0): the picture is to come out as it was shot, contrast is for the sliders (AGENTS.md 0.1)
 MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'denoise', 'params': dict(STARLESS)},
            {'stage': 'sharpen', 'params': {**STARLESS, 'nebula': 0, 'sky_only': True}}, {'stage': 'starnet', 'params': dict(STARLESS)},
-           {'stage': 'mw_layers', 'params': {'mw_seen': 1.0}}, {'stage': 'export', 'params': {'name': 'final'}}]      # see mwlayers.CHOICES
+           {'stage': 'mw_layers', 'params': {'mw_seen': 1.0, 'local_tone': 1.0}}, {'stage': 'export', 'params': {'name': 'final'}}]      # see mwlayers.CHOICES
 
 
 def _mw_tail(source, flatten, lights=()):

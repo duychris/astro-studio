@@ -83,6 +83,47 @@ def local(neb, m, highlights=0., shadows=0.):
     return np.clip(out / np.maximum(over, 1)[..., None], 0, 1).astype(np.float32)
 
 
+def night_curve(low, sky, top, highlights=0., shadows=0., n=4096):
+    """the same for a night sky over land. low, sky: the darkest and the usual sky; top: the brightest part of the Milky Way"""
+    x = np.linspace(0, 1, n)
+    y = x.copy()
+    if highlights < 0:                           # the band gives way; lamps and clouds beyond it stay the brightest there is, and near white
+        a = low + .3 * max(top - low, .05)
+        d = max(top - a, .1)
+        t = np.maximum(x - a, 0) / d
+        far = _step(top, 1, x)
+        y = np.where(x > a, (a + d * t / (1 - 1.2 * highlights * t)) * (1 - far) + x * (1 + .25 * highlights) * far, x)
+    elif highlights > 0:
+        a = low + .3 * max(top - low, .05)
+        t = np.clip((x - a) / max(1 - a, .05), 0, 1)
+        y += (1 - a) * .95 * highlights * t ** 1.25 * (1 - t)
+    if shadows > 0:                              # what is darker than the sky, that is the land, and a little the faint light over the sky; the sky stays
+        y *= 2. ** (1.5 * shadows * (1 - _step(0, max(low, .02), x)))
+        e = min(max(top, sky + .3), .95)
+        t = np.clip((x - sky) / (e - sky), 0, 1)
+        y += (e - sky) * .9 * shadows * _step(0, .12, t) * t * (1 - t) ** 2
+    elif shadows < 0:
+        y *= 2. ** (.9 * shadows * (1 - _step(0, .45, x)))
+    return np.maximum.accumulate(np.clip(y, 0, 1)).astype(np.float32)
+
+
+def night(img, sky, highlights=0., shadows=0.):
+    """local() for a picture of the Milky Way, with or without land. sky: mask, 1 = sky"""
+    if not (highlights or shadows):
+        return img
+    s = np.clip(_copy(img.astype(np.float32)), 0, 1)
+    Y = s @ LUM
+    far = cv2.medianBlur((Y * 255 + .5).astype(np.uint8), max(5, round(.02 * max(Y.shape)) | 1)).astype(np.float32) / 255
+    base = np.clip(np.minimum(guided(Y, max(2, round(.006 * max(Y.shape))), 1.5e-3), far + .04), 0, 1)      # a star is no bright region: it goes with the sky around it
+    up = _copy(np.asarray(sky, np.float32).reshape(img.shape[:2])) > .99
+    seen = far[up] if up.mean() > .02 else far
+    low, mid, top = (float(v) for v in np.percentile(seen, (10, 35, 99.5)))
+    lut = night_curve(low, mid, top, highlights, shadows)
+    out = img * _back(lut[(base * (lut.size - 1) + .5).astype(np.int32)] / np.maximum(base, 1e-4), img.shape)[..., None]
+    over = np.maximum(np.maximum(out[..., 0], out[..., 1]), out[..., 2])
+    return np.clip(out / np.maximum(over, 1)[..., None], 0, 1).astype(np.float32)
+
+
 def defringe(stars, amount):
     """The violet rim a lens leaves around bright stars, taken off the star layer. No star is violet: whatever its heat, its green lies
     between its red and its blue. What red and blue both have over green comes from the lens. 0 = as it was."""

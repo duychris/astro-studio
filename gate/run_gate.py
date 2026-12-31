@@ -429,7 +429,7 @@ def milkyway_scene():
     check('milky way, level sky: the preview shows what the full render gives',
           np.abs(cv2.resize(big, small.shape[1::-1], interpolation=cv2.INTER_AREA) - small).mean() < .01)
     check('new milky way projects start neutral: no slider set', next(s for s in presets.template('milkyway', linear='a')
-                                                                              if s['stage'] == 'mw_layers')['params'] == {'mw_seen': 1.0})
+                                                                              if s['stage'] == 'mw_layers')['params'] == {'mw_seen': 1.0, 'local_tone': 1.0})
     regions(lrgb, lsl, up)
     milkyway_region()
     sky_glow()
@@ -836,7 +836,7 @@ def as_shot(tmp):
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     p = {s['stage']: s['params'] for s in pl}
     check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'see_through': 4, 'sky_first': True, 'any_lens': True, 'plates': 2, 'flatten': True, 'balance': ['a.NEF']}
-          and p['stack_camera'].get('guess_land') is False and p['mw_layers'] == {'mw_seen': 1.0}, p['mw_split'])
+          and p['stack_camera'].get('guess_land') is False and p['mw_layers'] == {'mw_seen': 1.0, 'local_tone': 1.0}, p['mw_split'])
     check('as shot: corners, noise and sharpness are looked after without being asked', p['mw_split'].get('flatten') and not p['denoise'].get('off') and not p['sharpen'].get('off'))
     every, solve, SM.solve_frame = np.ones((h, w), bool), SM.solve_frame, lambda *_: None
     try:
@@ -1171,7 +1171,7 @@ def as_shot_more(tmp):
     at = {k: {s['stage']: s['params'] for s in presets.template(k, lights=['a'])} for k in ('trails', 'timelapse', 'pano')}
     own = [at['trails']['star_trails'], at['timelapse']['timelapse_prep'], at['pano']['pano_align'], at['pano']['pano_view']]
     check('as shot: trails, timelapse and panorama of a new project add no colour and no light',
-          all(p.get('as_shot') and not p.get('even') for p in own) and not at['trails']['trails_finish'] and not at['timelapse']['timelapse_finish'] and at['pano']['mw_layers'] == {'mw_seen': 1.0}
+          all(p.get('as_shot') and not p.get('even') for p in own) and not at['trails']['trails_finish'] and not at['timelapse']['timelapse_finish'] and at['pano']['mw_layers'] == {'mw_seen': 1.0, 'local_tone': 1.0}
           and not at['pano']['denoise'].get('off') and not at['pano']['sharpen'].get('off'))
     check('as shot: trails and timelapse offer no balance on the stars', 'star_wb' not in trails.DEFAULTS and 'star_wb' not in timelapse.DEFAULTS)
     frames, truth = T.scene()
