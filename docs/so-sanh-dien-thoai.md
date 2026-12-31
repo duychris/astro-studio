@@ -42,8 +42,8 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 | Gỡ nền Tự động nhận ra quầng sáng ở góc (2027-01-01) | `background._corner_glow`. Điện thoại: `corner_glow` trong `Core/clean.cpp`, nhánh `feat/thanh-moi-a73`, chưa chạy trên máy thật |
 | Tường, cây che một bên không bị tính là tối góc (2027-01-01) | `milkyway._one_sided`, khoá `walls`. Điện thoại: `one_sided` trong `Core/clean.cpp`, nhánh `feat/thanh-moi-a73`, chưa chạy trên máy thật |
 | Thanh "Khử viền tím" cho sao (2026-12-31) | `tone.defringe`: bỏ phần đỏ và lam cùng cao hơn lục ở lớp sao. Điện thoại: có cho deep-sky, Ngân Hà và pano ở nhánh `feat/thanh-moi-a73`, chưa chạy trên máy ảo |
-| Cắt rìa theo số tấm phủ thật (2026-12-31) | `frames.count_cover`. Chưa so với cách cắt của `Core/` |
-| Nhắc khi nền còn loang màu (2026-12-31) | `background.uneven`, `presets.sky_uneven`. Điện thoại gỡ nền cách khác, chưa xem có cần không |
+| Cắt rìa theo số tấm phủ thật (2026-12-31) | `frames.count_cover`. Điện thoại không cần: không cắt ảnh ghép của mình theo độ nhiễu nên không có lỗi mất nửa khung; ảnh ghép từ app khác thì cắt nhiều nhất 8 % mỗi cạnh (`froth`) |
+| Nhắc khi nền còn loang màu (2026-12-31) | `background.uneven`, `presets.sky_uneven`. Điện thoại: `sky_left` trong `Core/clean.cpp`, nhắc ở nhóm Nền trời và bảng Xử lý, nhánh `feat/thanh-moi-a73`, chưa chạy trên máy thật |
 | Gập nhóm thanh ở trang chỉnh (2026-12-31) | Điện thoại chia thanh theo thẻ nên có thể không cần |
 | Logo app trên thanh thông tin | Chủ dự án đổi 2026-12-29: máy tính dùng `gui/logo.png`. Bản điện thoại (`Plaque.kt`) còn vẽ ngôi sao bốn cánh, phải đổi theo |
 | "Giữ bụi" gỡ tối góc theo từng màu | Điện thoại còn luật cũ (`sky_low` ở `Core/clean.cpp`): ảnh không flat có thể xanh lục ở giữa, tím ở rìa. Chép từ `background.low()` |
