@@ -605,7 +605,7 @@ class ImportPageMixin(ImportFormMixin):
             t.setHorizontalHeaderLabels([tr('Loại'), tr('Nhóm'), tr('Số tấm')])
             self._fill_groups(r['groups'])
             t.blockSignals(True)
-            cams = sorted({gr['camera'] for gr in r['groups'] if gr['camera']})
+            cams = sorted({gr['camera'] for gr in r['groups'] if gr['camera'] and gr['role'] != 'skip'})
             roles = {}
             for gr in r['groups']:
                 roles[gr['role']] = roles.get(gr['role'], 0) + gr['n']
