@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from astrostudio import detail, lens, starless  # noqa: E402
+from astrostudio import detail, lens, milkyway, starless  # noqa: E402
 from astrostudio.widesolve import vec2pix  # noqa: E402
 
 W, H, F = 1500, 1000, 620.                 # a very wide lens, 100 degrees across
@@ -50,6 +50,23 @@ def frames(n=21, step=.24, seed=3):
         x3 = np.stack([L + rng.normal(0, .002, L.shape) for _ in range(3)])
         out.append((x3.clip(0, 1) * 65535).astype(np.uint16))
     return out, where, hot
+
+
+def wall():
+    """milkyway.lens_shade: a dark wall on one side, its edge smeared by a stack that follows the stars, is no dark corner of the lens"""
+    H, W = 800, 1200
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    q = np.hypot(x - W / 2, y - H / 2) / np.hypot(W / 2, H / 2)
+    noise = np.random.default_rng(2).normal(1, .03, (H, W))
+    edge = np.clip((x - W * (.8 - .1 * y / H)) / (.14 * W), 0, 1)
+    dark = 1 - .85 * edge * edge * (3 - 2 * edge)
+    fall, sky, m = np.exp(-(.3 * q ** 2 + .25 * q ** 4)), .01 * (1 + 1.5 * (y / H) ** 2), np.ones((H, W), np.float32)
+    out = {}
+    for name, a in (('wall', sky * fall * dark), ('plain', sky * fall), ('town', sky * fall * (1 + 3 * np.exp(-np.hypot(x / W, (y - H) / H) / .2)))):
+        a = (a * noise).astype(np.float32)
+        out[name] = [milkyway.lens_shade(a, m, None, k) for k in (False, True)]
+    left = [float(abs((g * fall)[4:H // 2, :W // 2] / (g * fall)[H // 2 - 5:H // 2 + 5, W // 2 - 5:W // 2 + 5].mean() - 1).max()) for g in out['wall']]
+    return left, all(np.array_equal(*out[k]) for k in ('plain', 'town'))
 
 
 def follow():
@@ -233,5 +250,6 @@ if __name__ == '__main__':
     print('cast: spread %.3f -> %.3f, band colour kept %.2f, brightness %.3f, land %.6f' % cast())
     print('follow: fit %d/%d, bent %.2f px, flat %.2f px, hot found %.2f, marked %d' % follow())
     print('dark corners: a bend for each frame %.2f px, one lens %.2f px, middle %.2f px, still mount left alone %s' % corners())
+    print('wall: corners off by %.2f, with the wall left out %.2f; no wall, nothing changes %s' % (*wall()[0], wall()[1]))
     print('fringes: %.2f -> %.2f px, grey picture untouched %s' % fringes())
     print('halo: grain x%.2f, heart/rim %.2f, width %.2f -> %.2f' % halo())

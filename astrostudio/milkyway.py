@@ -296,11 +296,23 @@ def trees(sl, m, u):
     return (t * keep).astype(np.float32), L / np.maximum(ref, 1e-6)
 
 
-def lens_shade(lum, m, lat=None):
+def _one_sided(L, use):
+    """Something dark that stands in the picture and that nobody painted: a wall, a tree close by. Its edge is smeared when the frames
+    are laid on the stars, so no step gives it away. But a lens takes the same light on both sides: here one side falls away
+    within an eighth of the frame, and the mirrored place does not. L: log brightness; use: where it is known"""
+    w = L.shape[1]
+    both = use & use[:, ::-1]
+    D = np.where(both, L - L[:, ::-1], 0).astype(np.float32)
+    box = np.ones((3, 2 * int(.12 * w) + 1), np.uint8)
+    low = np.where(use, L, L[use].min() if use.any() else 0).astype(np.float32)
+    return (D < -np.log(1.4)) & (cv2.dilate(D, box) - D > np.log(1.5)) & (cv2.dilate(low, box) - L > np.log(1.5))
+
+
+def lens_shade(lum, m, lat=None, walls=False):
     """No flats: how much light the lens takes off towards the corners -> gain h x w, 1 in the middle, the same for all channels, so
     no colour changes. The whole frame gets it, like the lens profile of a RAW converter: the land has no rim, nowhere gets darker.
     lum: brightness; m: 1 = sky, the only part measured; lat: degrees from the plane of the galaxy, when the stars told: the Milky Way
-    hardly counts.
+    hardly counts; walls: dark things on one side that nobody painted are found and left out, see _one_sided.
     log(sky) = one level for each row + a slope to the side + one curve that only falls with the distance from the middle, solved
     together. A sky that brightens towards the horizon or to one side is no lens and stays. (Until 2026-12-24 every point was
     compared with the one opposite the middle: the bright horizon hid the lens, the hill next to it did not, and the step
@@ -315,6 +327,8 @@ def lens_shade(lum, m, lat=None):
     L = np.log(np.maximum(small, 1e-9)).astype(np.float32)
     box = np.ones((5, 5), np.uint8)
     use &= cv2.dilate(L, box) - cv2.erode(L, box) < np.log(1.6)                  # no lens has edges: a hill nobody painted has
+    if walls:
+        use &= ~cv2.dilate(_one_sided(L, use).astype(np.uint8), box).astype(bool)
     part = cv2.connectedComponentsWithStats(use.astype(np.uint8), connectivity=4)
     use = part[1] == 1 + np.argmax(part[2][1:, cv2.CC_STAT_AREA]) if part[0] > 1 else use         # the sky is the largest part
     use[1::2], use[:, 1::2] = False, False                                       # every other point is plenty

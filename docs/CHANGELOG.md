@@ -4,6 +4,7 @@
 
 - **Hoàn thiện, deep-sky:** thanh "Vùng sáng" nay lấy lại được lõi tinh vân mà sao vẫn trắng; "Vùng tối" nâng phần mờ mà không nâng nền trời thành mù. Áp cho dự án mới, dự án cũ giữ nguyên ảnh (bấm "Về mặc định" để dùng cách mới).
 - **Hoàn thiện, Ngân Hà:** "Vùng sáng" nay kéo được dải sáng xuống mà trời và sao giữ nguyên; "Vùng tối" nâng đất mà trời không mù. Chỉ dự án mới.
+- **Ảnh Ngân Hà có tường hay cây che một bên không còn vành tím quanh mép.** App tưởng chỗ tối đó là tối góc của ống kính nên đẩy sáng cả vành ngoài. Dự án cũ không đổi ảnh.
 - **Gỡ nền kiểu Tự động gỡ được quầng sáng ở góc ảnh** (đèn thành phố, ống kính). Trước đây app tưởng đó là tinh vân nên chừa lại một góc xanh. Tinh vân nằm sát góc vẫn giữ nguyên. Dự án cũ không đổi ảnh.
 - **Sửa lời nhắc nền loang:** dự án đang gỡ nền kiểu Tự động không còn bị nhắc đổi sang Tự động.
 - **Sửa bước san nền bị mất:** ảnh không có flat, thử "Giữ bụi" rồi quay lại cách gỡ nền khác thì ô "San nền" tự bật lại như lúc đầu.

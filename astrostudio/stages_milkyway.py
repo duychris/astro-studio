@@ -361,7 +361,7 @@ def st_mw_split(ctx, p, art):
     if p.get('fringe'):                          # red and cyan sides of the stars
         a, _ = lens.align_colours(a, m > .9, ctx.log)
     if p.get('flatten') and own:
-        g = milkyway.lens_shade(a.mean(2), m, milkyway.galactic_latitude(sol, w // 4, h // 4) if sol else None)
+        g = milkyway.lens_shade(a.mean(2), m, milkyway.galactic_latitude(sol, w // 4, h // 4) if sol else None, bool(p.get('walls')))
         ctx.log(f'   gỡ tối góc: ống kính làm góc tối nhất còn {100 / float(g.max()):.0f} % sáng so với giữa, bù đều cả ba kênh màu')
         a = a * g[..., None]
     elif p.get('flatten'):

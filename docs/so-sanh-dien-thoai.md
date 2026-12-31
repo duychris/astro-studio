@@ -39,7 +39,8 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 | "Vùng sáng", "Vùng tối" theo ánh sáng quanh điểm, Ngân Hà và pano (2027-01-01) | `tone.night`. Điện thoại: có ở nhánh `feat/thanh-moi-a73` (179db43), chưa gộp, chưa chạy trên máy |
 | Ghép khi có tường, cây bị đèn rọi lọt vào góc khung (2027-01-01) | `ownstack.level_out(wall=True)`. Điện thoại: có ở nhánh `feat/thanh-moi-a73`, chưa gộp |
 | Để riêng ảnh của máy khác cỡ cảm biến khi nhập (2027-01-01) | `scan.other_size`. Điện thoại: lúc ghép lấy cỡ khung của số đông, bỏ qua tấm khác cỡ (nhánh `feat/thanh-moi-a73`, a92c703) |
-| Gỡ nền Tự động nhận ra quầng sáng ở góc (2027-01-01) | `background._corner_glow`. Điện thoại: chưa có |
+| Gỡ nền Tự động nhận ra quầng sáng ở góc (2027-01-01) | `background._corner_glow`. Điện thoại: `corner_glow` trong `Core/clean.cpp`, nhánh `feat/thanh-moi-a73`, chưa chạy trên máy thật |
+| Tường, cây che một bên không bị tính là tối góc (2027-01-01) | `milkyway._one_sided`, khoá `walls`. Điện thoại: `one_sided` trong `Core/clean.cpp`, nhánh `feat/thanh-moi-a73`, chưa chạy trên máy thật |
 | Thanh "Khử viền tím" cho sao (2026-12-31) | `tone.defringe`: bỏ phần đỏ và lam cùng cao hơn lục ở lớp sao. Điện thoại: có cho deep-sky, Ngân Hà và pano ở nhánh `feat/thanh-moi-a73`, chưa chạy trên máy ảo |
 | Cắt rìa theo số tấm phủ thật (2026-12-31) | `frames.count_cover`. Chưa so với cách cắt của `Core/` |
 | Nhắc khi nền còn loang màu (2026-12-31) | `background.uneven`, `presets.sky_uneven`. Điện thoại gỡ nền cách khác, chưa xem có cần không |
