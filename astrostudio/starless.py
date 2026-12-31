@@ -539,6 +539,19 @@ def peaks(cur, shape, k):
     return y, x, d[y, x] / sig[y, x]
 
 
+def on_even(fine, y, x):
+    """Which places lie on ground as smooth as most of the block, not on torn edges."""
+    return fine[y, x] < 3 * np.percentile(fine[::4, ::4], 25)
+
+
+def usual(size, i, ground=None):
+    """Light in the wider surroundings of a usual star per brightness: galaxies have far more. i: which to ask. ground: on_even();
+    the specks beside a wall have none, and with them in it real stars passed for the hearts of galaxies and stayed"""
+    if ground is not None and (i & ground).sum() >= 25:
+        i = i & ground
+    return float(np.median(size[i])) if i.sum() >= 25 else .13
+
+
 def learn(left, st, psf, fine, even=False):
     """Star shape from the clear, lonely ones; left has all stars taken off. even: not from those on rough ground. Beside a wall that
     drifts through the frame the edges of the frames lie like stairs, specks there pass for stars, and with them in the lesson every
@@ -548,7 +561,7 @@ def learn(left, st, psf, fine, even=False):
     if len(i) < 25:
         return
     if even:
-        ok = fine[st.y[i], st.x[i]] < 3 * np.percentile(fine[::4, ::4], 25)
+        ok = on_even(fine, st.y[i], st.x[i])
         i = i[ok] if ok.sum() >= 60 else i
     m = np.zeros((H, W), np.float32)
     m[st.y, st.x] = st.amp.mean(1)             # light of neighbours within reach
@@ -738,9 +751,8 @@ def small_stars(cur, gone0, hole, ban, fine, med, sc, k, nuclei=False, even=Fals
         clear = lum / np.maximum(wave[new.y, new.x], 1e-12)
         f = (new.fw / shape.fwhm) ** 2         # wider stars fill the same surroundings more
         size = np.maximum(wide[new.y, new.x], 0) / np.maximum(lum, 1e-12) / (f / (f + 8) - f / (f + 89)) * (1 / 9 - 1 / 90)
-        if one is None:                        # light in the wider surroundings per brightness: galaxies have far more
-            i = (odd < 1) & (new.snr > 8)
-            one = float(np.median(size[i])) if i.sum() >= 25 else .13
+        if one is None:
+            one = usual(size, (odd < 1) & (new.snr > 8), on_even(fine, new.y, new.x) if even else None)
         good = (odd < np.where(clear > 6, 4, 1)) & (clear > 2) & ((size < 2.5 * one) | (odd < np.where(clear > 10, 1, .7)))   # a tight cluster has light around too
         strong = lum > 100 * fine[new.y, new.x]        # too bright to have been missed before, unless it is no star
         good &= ~strong | (size < 1.8 * one) | (odd < .7)

@@ -1474,6 +1474,9 @@ def own_stars(tmp):
         starless.hearts = was
     check('own star removal: torn stairs beside a wall do not spoil the shape of the stars', spoilt[1] < .4 < spoilt[0] and on < .4 * off,
           f'stray {spoilt[0]:.2f} -> {spoilt[1]:.2f}, sky off {off:.1f} -> {on:.1f} %')
+    size, ground = np.r_[np.full(300, .002), rng.normal(.11, .01, 60)], np.r_[np.zeros(300, bool), np.ones(60, bool)]
+    got = [starless.usual(size, np.ones(360, bool), g) for g in (None, ground)]
+    check('own star removal: specks do not lower the halo a usual star has', got[0] < .01 and abs(got[1] - .11) < .01, got)
 
 
 def seen_by_eye(tmp):
