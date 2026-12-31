@@ -48,7 +48,8 @@ def set_flatten(pipeline, on):
         return pipeline
     fin = pipeline[names.index('finish')].setdefault('params', {})
     if on:
-        pipeline.insert(names.index('starnet') + 1, {'stage': 'flatten_bg', 'params': {}})
+        # lens: the colour of the lens goes first (stages.st_flatten_bg). keep_light tells a project made since 2026-12-31: older ones stay
+        pipeline.insert(names.index('starnet') + 1, {'stage': 'flatten_bg', 'params': {'lens': True} if fin.get('keep_light') else {}})
         for k, v in FLAT_SKY_FINISH.items() if fin.get('preset') != 'clean' else ():      # that look measures the noise itself
             fin.setdefault(k, v)
     else:
@@ -108,7 +109,8 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
         {'stage': 'denoise', 'params': dict(STARLESS)},
         {'stage': 'sharpen', 'params': dict(STARLESS)},
         {'stage': 'starnet', 'params': {**STARLESS, 'nuclei': True}},
-        {'stage': 'finish', 'params': {'preset': preset, 'plates': True}},      # plates: skyplates.py helps the Ha sliders
+        # plates: skyplates.py helps the Ha sliders; keep_light: halos, dust and star clouds are no noise (cleanlook.py)
+        {'stage': 'finish', 'params': {'preset': preset, 'plates': True, 'keep_light': True}},
         {'stage': 'export', 'params': {'name': 'final'}},
     ]
     return set_ground(pl, bge) if bge == 'dust' else pl

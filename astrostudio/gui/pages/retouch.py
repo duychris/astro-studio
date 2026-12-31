@@ -277,7 +277,8 @@ class RetouchMixin:
         else:
             base = self._default_ui(self._preset)
             base['_rest'] = dict(self.ui_vals.get('_rest') or {})
-            base['ha_local'], base['plates'] = self.ui_vals.get('ha_local', False), self.ui_vals.get('plates', False)
+            for k in ('ha_local', 'plates', 'keep_light'):
+                base[k] = self.ui_vals.get(k, False)
             base['look'], base['areas'] = self.ui_vals.get('look', ''), self._areas()
             base['hsl'], base['curve'] = {}, curves.clean(values.get('curve'))
             valid_bands = {b[0] for b in HueBands.BANDS}

@@ -134,6 +134,47 @@ def run(check):
     b[:60, :60] = 1000
     check('keep dust: hardly any picture, nothing is done', background.low(b / 65535, log=QUIET) is None)
     _steps(check)
+    _lens_first(check)
+
+
+def _lens_first(check):
+    """flatten_bg with 'lens', the usual way of new projects without flats: the curved surface takes a nebula for what it is and knows
+    nothing of the sky under it, so the colour of the lens stayed there (M42 of a Sony A7, 2026-12-31: a green patch in the middle)"""
+    def level(a, **p):
+        with tempfile.TemporaryDirectory(prefix='lens_', ignore_cleanup_errors=True) as t:
+            t = Path(t)
+            write_fits_rgb(t / 'a.fits', np.clip(a / 65535, 0, 1).astype(np.float32))
+            out = stages.st_flatten_bg(SimpleNamespace(work=t / 'w', log=QUIET, root=t), p, dict.fromkeys(('linear', 'starless'), str(t / 'a.fits'))) if not (t / 'w').mkdir() else 0
+            return load_fits_rgb(out['starless']) * 65535
+    rng = np.random.default_rng(5)
+    r = np.hypot(X - 900, Y - 600) / 1082
+    sharp = np.stack([1 - .07 + .1 * r + .06 * r * r, 1 + .07 - .1 * r - .06 * r * r, 1 + 0 * r], -1)
+    neb = 260 * np.exp(-(((X - 640) / 230) ** 2 + ((Y - 640) / 200) ** 2) ** 2) * (.55 + .45 * WAVY)              # grey, reaching into the middle
+    sky = ((1 - .4 * (.75 * r ** 2 + .25 * r ** 4)) * 1200 + 60 * np.exp(-(r / .3) ** 2))[..., None] * sharp
+    a = sky + neb[..., None] + rng.normal(0, 8, (H, W, 3))
+    old, new = (y - np.median(y[r > .5]) - neb[..., None] for y in (level(a), level(a, lens=True)))
+    green = [[float(np.median((y[..., 1] - (y[..., 0] + y[..., 2]) / 2)[(r >= q) & (r < q + .15)])) for q in np.arange(0, .95, .15)] for y in (old, new)]
+    check('lens first: no green patch in the middle, with a nebula there', green[0][0] > 15 and max(map(abs, green[1])) < 3, f'green in the middle {green[0][0]:.1f} -> {green[1][0]:.1f} of a sky of 1200')
+    k = neb > 40
+    kept = float(np.polyfit(neb[k][::9], (new.mean(2) + neb)[k][::9], 1)[0])
+    check('lens first: and the nebula stays', kept > .95, f'{100 * kept:.0f} % of its light')
+    a, d, R = middle_scene(2)
+    t = np.float32([1.25, 1, .7])
+    lit = (d * (1 - .62 * R ** 2 + .05 * R ** 4))[..., None]
+    a = a + lit * (t - 1)
+    k = (d > 100) & (d < 1500)
+    off_by = [np.median((y - np.median(y[d < 8], 0) - lit * t)[k], 0) for y in (level(a), level(a, lens=True))]
+    check('lens first: a galaxy in the middle keeps its light and its colour, no worse than before', np.abs(off_by[1]).max() < np.abs(off_by[0]).max() + 1 and np.ptp(off_by[1]) < 4,
+          f'off by {np.round(off_by[0], 1).tolist()} -> {np.round(off_by[1], 1).tolist()}, a sky of 1200')
+    s = np.clip(a / 65535, 0, 1).astype(np.float32)
+    m = stages.fit_background(s)[0]
+    check('lens first: without the key the step is what it was', np.abs(level(a) - np.clip(s - (m - float(np.median(m))), 0, None) * 65535).max() < .02)
+    has = lambda p: next((s['params'] for s in p if s['stage'] == 'flatten_bg'), None)  # noqa: E731
+    pl = presets.template('camera', lights=['a'])
+    was = presets.template('camera', lights=['a'], flatten=False)
+    next(s for s in was if s['stage'] == 'finish')['params'].pop('keep_light')                 # as saved before 2026-12-31
+    check('lens first: new projects without flats have it, older ones and those with flats do not', has(pl) == {'lens': True} and has(presets.set_flatten(was, True)) == {}
+          and has(presets.template('camera', lights=['a'], flats=['f'])) is None and has(presets.set_flatten(presets.set_flatten(pl, False), True)) == {'lens': True})
 
 
 def _steps(check):

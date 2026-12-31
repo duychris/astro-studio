@@ -5,7 +5,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 
 - [Tự làm hết trừ đăng nhập](do-it-yourself-except-login.md) — kể cả bấm GUI
 - [Làm gì cũng mở cho xem](lam-gi-cung-mo-cho-xem.md) — không chạy ẩn; tiến trình ở Terminal, ảnh và app mở ra màn hình
-- [Gu ảnh của chủ dự án](gu-anh-cua-chu-du-an.md) — DSO chỉ còn nền tối mịn (mẫu 2026-12-19; bỏ chọn kiểu 2026-12-22); ít sao nhỏ, SPCC; Milky Way màu thật, sáng, mép mượt (mẫu 2026-12-21)
+- [Gu ảnh của chủ dự án](gu-anh-cua-chu-du-an.md) — DSO một kiểu, nền mịn, từ 2026-12-31 sáng khoảng 56/255 (bỏ chọn kiểu 2026-12-22); ít sao nhỏ, SPCC; Milky Way màu thật, sáng, mép mượt (mẫu 2026-12-21)
 - [Máy ảnh trước](camera-first.md) — Dwarf/Seestar chỉ là tuỳ chọn
 - [File trên máy trước](local-files-first.md) — ảnh để thử nằm ở `C:\Users\admin\Downloads`, quét ở đó; không tối ưu cho NAS, không dùng ổ Z:
 - [Bộ ảnh X9 Ultra](bo-anh-x9-ultra.md) — RAW điện thoại để thử app; hai loạt tripod có cây thật; danh sách tấm bị đèn rọi
@@ -36,6 +36,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Vệt sao](vet-sao.md) — ghép vệt thật từ nhiều tấm, không dựng giả; kiểu vệt tính từ lớp `when`; sao chổi đầu chỉ nhỉnh hơn vệt, bỏ Xoáy; thử lại bằng bộ X9 có cây
 - [CẤM tự đổi màu, dìm tối, đẩy sáng](ket-qua-trung-tinh.md) — màu của cảm biến/hồ sơ hãng, đất sáng đúng bản stack, chỉ áp cho phần xử lý trước, Hoàn thiện và nút Tự động được cân WB; đọc trước khi đụng màu hay độ sáng
 - [Vòng tròn quanh sao](vong-tron-quanh-sao.md) — tách sao để sót sao; soi ảnh cuối ở 100 %
+- [Quầng sao và bụi không phải nhiễu](quang-sao-va-bui-khong-phai-nhieu.md) — Hoàn thiện DSO từng xoá quầng kính soft và dải bụi; đo nhiễu bằng điểm gần nhau; thử cả khung đầy Ngân Hà
 - [Chấm ảnh bằng Gemini](cham-anh-bang-gemini.md) — thấy đúng triệu chứng, hay sai nguyên nhân; đo lại từng bước
 - [Timelapse](timelapse.md) — 3 bước prep/finish/export, FFmpeg tuỳ chọn, proxy 16-bit, deflicker giữ dốc sáng, Holy Grail + PCHIP, sao chổi trên nền trời, bám lõi Ngân Hà, nối nhiều đêm, ô bỏ khung sương trùm; file dở không để ở output
 - [Ngừng dài là set khác](ngung-dai-la-set-khac.md) — không ghép qua chỗ ngừng dài, cũng không qua chỗ máy bị lệch; kiểm từng tấm dark

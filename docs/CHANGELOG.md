@@ -1,5 +1,14 @@
 # Changelog
 
+## Chưa phát hành: Hoàn thiện giữ quầng sao và dải bụi (Claude, 2026-12-31, nhánh `fix/hoan-thien-giu-quang-sao`)
+
+- Sửa: ảnh deep-sky chụp qua kính soft filter mất quầng sao ở bước Hoàn thiện, còn lại một đĩa xanh có mép. Quầng nay liền mạch như sau bước San nền.
+- Sửa: khung đầy Ngân Hà bị coi là trời trống nên dải bụi và mây sao bị san mất.
+- Nền trời ảnh deep-sky mặc định sáng gần bằng ảnh sau bước San nền, không dìm tối nữa. Muốn tối thì kéo thanh Độ sáng nền sang trái.
+- Sửa: ảnh deep-sky không chụp flat còn mảng xanh lá ở giữa khung. Bước San nền nay gỡ phần tối góc của ống kính theo từng màu trước khi san. Tự chạy ở dự án mới không có flat.
+- Nút Tự động theo nền sáng này, không kéo tối lại.
+- Áp cho dự án mới. Dự án cũ giữ nguyên ảnh; bấm "Về mặc định" ở trang Hoàn thiện để dùng cách mới, hoàn tác được.
+
 ## Trang studio.skyradar.vn: đếm lượt tải xong và hệ máy người bấm (Claude, 2026-12-31, nhánh `feat/dem-ky`, đã đưa lên)
 
 - Kho đếm ghi thêm mỗi file có bao nhiêu lượt **tải tới hết**, và người bấm đang dùng Windows, Mac, Linux, Android hay iPhone. Trước đây chỉ biết lượt bắt đầu tải.

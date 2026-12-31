@@ -2,6 +2,27 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Hoàn thiện DSO mất quầng sao và bụi (Claude, 2026-12-31, worktree `hoan-thien`, nhánh `fix/hoan-thien-giu-quang-sao`, tách từ `main` e67c2ba, chưa gộp)
+
+Chủ dự án, dự án `11-20261231T032104Z-1-001`: "vùng sao có soft star filter rất đẹp lại khử mất, nền tối đen mất hết chi tiết". Nguyên nhân và cách sửa: thẻ `memory/quang-sao-va-bui-khong-phai-nhieu.md`.
+
+- Khoá mới của `finish`: `keep_light` (mẫu dự án mới bật; "Về mặc định" bật cho dự án cũ, hoàn tác được). Không tăng `version`.
+- Chủ dự án chọn nền trời số 3 trong bảng bốn phương án: "Sáng như bước 9", vẫn làm mờ bớt sao nhỏ. `keep_light` không trừ mức trời nữa (`cleanlook.core`, `toe`), nền ra khoảng 56/255.
+- Nút Tự động có ngưỡng riêng khi `keep_light` bật (`autotune.KEPT`); trước đó nó kéo nền từ 56 về 35–44.
+- VERIFIED: không có khoá thì ảnh trùng từng byte với `main` trên ba dự án thật (Deneb, M42 A7, M31). M31, Orion đã duyệt lệch 0.
+- VERIFIED: ảnh Deneb cỡ gốc, soi 100 %: quầng Deneb, Sadr mượt, không vòng, không mép; tương phản dải bụi rộng 120–330 điểm ảnh gấp 1,74 lần. Bản xem trước khớp bản cỡ gốc.
+- VERIFIED, gate: `keeplight_synthetic` (mới) 6, `rules`, `seen_by_eye`, `sliders`, `objmask`, `autotune`, `plates`, `dust`, `speed`, `gui_dot4_import`, `i18n_check` đạt. Cửa sổ app (offscreen) trên bản sao: mở, "Về mặc định", hoàn tác đúng.
+  Sau khi đổi nền sáng, chạy lại: trùng byte ba dự án, `keeplight_synthetic`, `autotune` (thêm một mục), `rules`, `gui_dot4_import`, `i18n_check`, cửa sổ app, `seen_by_eye`, `sliders`, `objmask`, `plates`, `dust`, `speed`, M31 và Orion lệch 0.
+- Xuất cỡ gốc 24 Mpx: 43 giây thành 68 giây.
+- **Tâm xanh lá của ảnh không flat, gỡ nền kiểu mặc định: đã sửa.** Chủ dự án thấy trên `M42_A7_050`: "Sao cái M42 vẫn bị tâm xanh lá?", rồi chọn "Gộp vào San nền", tự chạy khi không có flat, chỉ dự án mới, không thêm bước.
+  Phần sửa ngày 2026-12-29 chỉ nằm trong "Giữ bụi". Kiểu mặc định (`subsky` rồi `flatten_bg`) coi vùng giữa là vật thể nên chừa lại màu của ống kính. Nay `flatten_bg` có khoá `lens`: `background.lens()` gỡ tối góc theo từng màu trước, đọc màu trên các ô chắc chắn là trời, rồi mới san như cũ.
+  `set_flatten` chỉ ghi `lens` khi `finish` có `keep_light` (dự án tạo từ 2026-12-31). Không tăng `version`.
+  Là do thiết bị, không phải quang sai màu: trên stack gốc `Orion_A7.fit`, lục/đỏ của trời 1,149 ở tâm, 1,097 ở rìa; bốn góc 1,114 đến 1,115.
+  VERIFIED: chạy bước thật ở cỡ gốc trên M42 và Deneb, đã xem ảnh. Tâm M42 dư lục 1,75 % xuống -0,19 %. M31 Dwarf (nửa cỡ) gần như không đổi. Ảnh giả có tinh vân giữa khung: dư lục 31 xuống 0 trên trời 1200; thiên hà giữa khung gần đáp án hơn cách cũ. Bước San nền 24 Mpx: 8 giây thành 13–15 giây.
+  D600 không thử: mọi dự án D600 trên máy là ảnh Ngân Hà, không đi qua bước này.
+- PENDING: gate đủ trước khi gộp hay phát hành; `gui_look` đã sửa câu kiểm nhưng chưa chạy (cần một dự án kiểu `nebula` hay `galaxy` còn đủ file). App điện thoại (`Core/edit.cpp`, `Core/clean.cpp`) chưa có phần này.
+- Thư mục repo chính vẫn ở `feat/timelapse` với phần chưa commit còn nguyên (chủ dự án chọn mở `main` ở thư mục riêng).
+
 ## 0.5.1 đã phát hành (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, worktree `github-en`)
 
 Chủ dự án: "build bản 0.5.1 cho PC rồi update đi", "Phát hành cả ba", "deploy windows bản exe và zip trước đi".

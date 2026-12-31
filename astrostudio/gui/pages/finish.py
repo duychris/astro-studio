@@ -248,6 +248,7 @@ def ui_from_params(p):
     ui['hsl'] = {k: list(v) for k, v in (p.get('hsl') or {}).items()}
     ui['ha_local'] = bool(p.get('ha_local', False))     # not a slider: galaxies split Ha by the light around
     ui['plates'] = bool(p.get('plates', False))         # nor this: projects made since 2026-12-29 ask skyplates.py
+    ui['keep_light'] = bool(p.get('keep_light', False))  # nor this: projects made since 2026-12-31, see cleanlook.py
     ui['look'] = p.get('look', '')
     ui['curve'] = curves.clean(p.get('curve'))
     ui['areas'] = areas.clean(p.get('areas'))
@@ -278,7 +279,7 @@ BASE = {'neb_k': 0.25, 'sky_target': 0.0, 'sat': 1.6, 'small_keep': 1.0, 'star_s
         'lc_eps': 1e-3, 'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0,
         'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'vibrance': 0.0, 'saturation': 0.0, 'obj_lift': 0.0,
         'bg_dark': 0.0, 'bg_smooth': 0.0, 'faint_smooth': 0.0, 'black_sigma': 2.0, 'star_reduce': 0.0, 'star_color': 1.1, 'hsl': None,
-        'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_cut': 1.0, 'ha_local': False, 'plates': False, 'look': '',
+        'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_cut': 1.0, 'ha_local': False, 'plates': False, 'keep_light': False, 'look': '',
         'obj_faint': 0.0, 'obj_edge': 0.0,
         'soft': 0.0, 'soft_edge': 0.5, 'areas': None}
 
@@ -1299,11 +1300,11 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 r.set_default(ui[k])
 
     def _load_defaults(self):
-        """also the way out of the older looks, which can no longer be chosen"""
+        """also the way out of the older looks, which can no longer be chosen, and into keep_light for projects made before it"""
         self._before_edit('preset')
         self._preset = presets.DEFAULT
         self._set_defaults(self._preset)
-        self._set_ui({**self._default_ui(self._preset), 'ha_local': self.ui_vals.get('ha_local', False), 'plates': self.ui_vals.get('plates', False),
+        self._set_ui({**self._default_ui(self._preset), 'ha_local': self.ui_vals.get('ha_local', False), 'plates': self.ui_vals.get('plates', False), 'keep_light': True,
                       'areas': [{'name': a['name'], 'file': a['file']} for a in self._areas()]})       # what was painted stays, untouched by any slider
         self._finish_busy()
         self._debounce.start()

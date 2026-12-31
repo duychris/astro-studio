@@ -128,6 +128,13 @@ def deep_sky(check, tmp):
     s = press(prev, 'sky', lit)
     was, now = (float(np.median(lum(prev.render(page.params_from_ui(q))[0])[prev._core['m'] < .1])) * 255 for q in (lit, {**lit, **s}))
     check('auto, deep sky: a sky too bright goes back into its range', was > 38 and 30 < now < 36, f'{was:.0f} -> {now:.0f} of 255, {s}')
+    new = {**ui0, 'keep_light': True}                       # its sky is meant to be lighter: the owner's choice, 2026-12-31
+    prev.render(page.params_from_ui(new))
+    s, q = press(prev, 'sky', new), press(prev, 'light', new, full_set)
+    was, now = (float(np.median(lum(prev.render(page.params_from_ui(v))[0])[prev._core['m'] < .1])) * 255 for v in (new, {**new, **q}))
+    check('auto, deep sky: the lighter sky of keep_light is not darkened again', 48 < was < 62 and not s['bg_dark'] and now > was - 1.5 and now < 66 and q['blacks'] == 0,
+          f'{was:.0f} -> {now:.0f} of 255, {s}, {q}')
+    prev.render(page.params_from_ui(ui0))
     s = {'temp': .4, 'tint_gm': -.3}
     check('auto, deep sky: colour starts from its own zero', press(prev, 'colour', {**ui0, **s}) == press(prev, 'colour', ui0))
     away = press(prev, 'light', ui0, basic, cut=[.78, 0, 0, 0])
