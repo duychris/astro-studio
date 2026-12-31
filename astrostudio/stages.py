@@ -992,7 +992,7 @@ def st_starnet(ctx, p, art):
     if art.get('sky_mask'):                      # lamps and windows on the land are no stars
         m = cv2.imdecode(np.fromfile(art['sky_mask'], np.uint8), cv2.IMREAD_GRAYSCALE)
         keep |= cv2.resize(m, (W, H), interpolation=cv2.INTER_LINEAR) < 128
-    sl, _ = starless.remove_stars(rgb, log=ctx.log, keep=keep if keep.any() else None, nuclei=bool(p.get('nuclei')),
+    sl, _ = starless.remove_stars(rgb, log=ctx.log, keep=keep if keep.any() else None, nuclei=bool(p.get('nuclei')), even=bool(p.get('even')),
                                   progress=lambda pct: ctx.log(f'   %% {pct} tách sao'))
     if art.get('nebula'):
         rgb, sl = detail.sharpen_nebula(rgb, sl, art['nebula'], ctx.log)

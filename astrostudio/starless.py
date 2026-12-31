@@ -539,12 +539,17 @@ def peaks(cur, shape, k):
     return y, x, d[y, x] / sig[y, x]
 
 
-def learn(left, st, psf, fine):
-    """Star shape from the clear, lonely ones; left has all stars taken off."""
+def learn(left, st, psf, fine, even=False):
+    """Star shape from the clear, lonely ones; left has all stars taken off. even: not from those on rough ground. Beside a wall that
+    drifts through the frame the edges of the frames lie like stairs, specks there pass for stars, and with them in the lesson every
+    star seems to stray from the shape: a whole block was filled with the light of the wall (Orion 28/11, 2027-01-01)"""
     H, W = left.shape[:2]
     i = np.nonzero((st.snr > 20) & (st.y > 20) & (st.x > 20) & (st.y < H - 21) & (st.x < W - 21))[0]
     if len(i) < 25:
         return
+    if even:
+        ok = fine[st.y[i], st.x[i]] < 3 * np.percentile(fine[::4, ::4], 25)
+        i = i[ok] if ok.sum() >= 60 else i
     m = np.zeros((H, W), np.float32)
     m[st.y, st.x] = st.amp.mean(1)             # light of neighbours within reach
     near = cv2.blur(m, (9, 9)) * 81
@@ -708,7 +713,7 @@ def cusp(l, y, x, fw, sky):
     return float(np.percentile(edge, 15) - np.median(v[(r > 3.6) & (r < 4.4)]))
 
 
-def small_stars(cur, gone0, hole, ban, fine, med, sc, k, nuclei=False):
+def small_stars(cur, gone0, hole, ban, fine, med, sc, k, nuclei=False, even=False):
     """One block of the picture: find and take off all stars that big_stars left; -> (picture, places to fill, count).
     The star shape is learned here, from this block alone: the corners of a lens draw stars unlike those of the middle.
     gone0: light big_stars took off."""
@@ -763,7 +768,7 @@ def small_stars(cur, gone0, hole, ban, fine, med, sc, k, nuclei=False):
                 if n in (0, 1):
                     shape.again(left, st, psf)
                     st.place(shape)
-                learn(left, st, psf, fine)
+                learn(left, st, psf, fine, even)
                 left = cur - light(st, psf, H, W)
             fit(left, st, psf, own=True, move=i == 2)
             st.amp = np.maximum(st.amp, 0)
@@ -784,9 +789,9 @@ def small_stars(cur, gone0, hole, ban, fine, med, sc, k, nuclei=False):
 BLOCK, EDGE = 900, 60
 
 
-def remove_stars(rgb, k=4.0, log=print, keep=None, progress=lambda pct: None, nuclei=False):
+def remove_stars(rgb, k=4.0, log=print, keep=None, progress=lambda pct: None, nuclei=False, even=False):
     """-> (starless, filled places). keep: bool mask of places never touched (the land). nuclei: leave the star-like nucleus
-    of a small galaxy where it is (projects made before 2026-12-23 do without)."""
+    of a small galaxy where it is (projects made before 2026-12-23 do without). even: see learn() (projects since 2027-01-01)."""
     t0 = time.time()
     rgb = np.asarray(rgb, np.float32)
     H, W = rgb.shape[:2]
@@ -824,7 +829,7 @@ def remove_stars(rgb, k=4.0, log=print, keep=None, progress=lambda pct: None, nu
 
     def run(j):
         s = slice(j[0], j[1]), slice(j[2], j[3])
-        return small_stars(cur[s], rgb[s] - cur[s], hole[s], ban[s], fine[s], med, sc, k, nuclei)
+        return small_stars(cur[s], rgb[s] - cur[s], hole[s], ban[s], fine[s], med, sc, k, nuclei, even)
     left, weight, more, count = np.zeros_like(cur), np.zeros((H, W), np.float32), np.zeros((H, W), np.float32), 0
     finished = 0
     with ThreadPoolExecutor(WORKERS) as pool:

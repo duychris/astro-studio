@@ -117,7 +117,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
         {'stage': 'spcc', 'params': spcc},
         {'stage': 'denoise', 'params': dict(STARLESS)},
         {'stage': 'sharpen', 'params': dict(STARLESS)},
-        {'stage': 'starnet', 'params': {**STARLESS, 'nuclei': True}},
+        {'stage': 'starnet', 'params': {**STARLESS, 'nuclei': True, 'even': True}},
         # plates: hydrogen.py helps the Ha sliders; keep_light: halos, dust and star clouds are no noise (cleanlook.py);
         # local_tone: tone.py
         {'stage': 'finish', 'params': {'preset': preset, 'plates': 2, 'keep_light': True, 'local_tone': True}},
@@ -128,7 +128,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
 
 # sharpening of the stars only ('nebula': 0): the picture is to come out as it was shot, contrast is for the sliders (AGENTS.md 0.1)
 MW_TAIL = [{'stage': 'mw_split', 'params': {}}, {'stage': 'denoise', 'params': dict(STARLESS)},
-           {'stage': 'sharpen', 'params': {**STARLESS, 'nebula': 0, 'sky_only': True}}, {'stage': 'starnet', 'params': dict(STARLESS)},
+           {'stage': 'sharpen', 'params': {**STARLESS, 'nebula': 0, 'sky_only': True}}, {'stage': 'starnet', 'params': {**STARLESS, 'even': True}},
            {'stage': 'mw_layers', 'params': {'mw_seen': 1.0, 'local_tone': 1.0}}, {'stage': 'export', 'params': {'name': 'final'}}]      # see mwlayers.CHOICES
 
 

@@ -1452,6 +1452,28 @@ def own_stars(tmp):
     psf.learn(rho, ring, np.full(60, .01), np.repeat([0, 1], 30))
     check('own star removal: a ring without a heart is not taken for the shape of a star',
           np.isfinite(psf.p).all() and np.isfinite(psf.err).all() and np.allclose(psf.p[:, :, 0], 1), psf.p[:, 0, 0])
+    # a lit wall that drifts through the frame leaves torn stairs beside it; specks there are no stars to learn from (Orion 28/11)
+    rng, (H, W) = np.random.default_rng(11), (700, 800)
+    yy, xx = np.mgrid[:H, :W].astype(np.float32)
+    sky = np.full((H, W), .03, np.float32)
+    for k in range(6):
+        e = 150 + k * 45 - .05 * yy
+        torn = rng.random((H, W)) < .15 * np.exp(-np.abs(xx - e) / 9)
+        sky += .0012 * (6 - k) / 6 * (xx < e) + .016 * (6 - k) / 6 * torn
+    sky = np.where(xx < 120 - .05 * yy, .4, sky).astype(np.float32)
+    a, n = sky.copy(), 900
+    for y, x, f in zip(rng.integers(12, H - 12, n), rng.integers(12, W - 12, n), np.minimum(.0012 * (rng.pareto(1., n) + 1), .3)):
+        r = slice(max(0, y - 12), y + 13), slice(max(0, x - 12), x + 13)
+        a[r] += f * np.exp(-((yy[r] - y) ** 2 + (xx[r] - x) ** 2) / 2.9)
+    a = (np.repeat(a[..., None], 3, 2) + rng.normal(0, 1.2e-4, (H, W, 3))).astype(np.float32)
+    was, spoilt = starless.hearts, []
+    starless.hearts = lambda st, psf, H, W: spoilt.append(float(psf.err.max())) or was(st, psf, H, W)
+    try:
+        off, on = ((np.abs(starless.remove_stars(a, log=lambda *_: None, even=q)[0].mean(2) - sky)[:, 330:] > 6e-4).mean() * 100 for q in (False, True))
+    finally:
+        starless.hearts = was
+    check('own star removal: torn stairs beside a wall do not spoil the shape of the stars', spoilt[1] < .4 < spoilt[0] and on < .4 * off,
+          f'stray {spoilt[0]:.2f} -> {spoilt[1]:.2f}, sky off {off:.1f} -> {on:.1f} %')
 
 
 def seen_by_eye(tmp):
