@@ -465,6 +465,8 @@ WINDOW = {
     'Khử tối góc còn sót. Nên tắt khi tinh vân phủ gần kín khung.': 'Removes leftover dark corners. Turn off when a nebula almost fills the frame.',
     'Gỡ nền lại và chạy tiếp': 'Redo gradient and continue',
     'Nền trời còn loang màu. Gỡ nền kiểu Tự động thường sạch hơn.': 'The sky still changes color across the picture. The Automatic method usually leaves it cleaner.',
+    'Khử viền tím': 'Defringe',
+    'Bỏ quầng tím của ống kính quanh sao sáng': 'Takes the violet rim of the lens off bright stars',
     'Đổi cách gỡ nền': 'Change how the gradient is removed',
     'Định vị & cân màu': 'Plate solve & color',
     'Màu thật của máy ảnh': 'True camera colors',

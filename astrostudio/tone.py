@@ -83,6 +83,19 @@ def local(neb, m, highlights=0., shadows=0.):
     return np.clip(out / np.maximum(over, 1)[..., None], 0, 1).astype(np.float32)
 
 
+def defringe(stars, amount):
+    """The violet rim a lens leaves around bright stars, taken off the star layer. No star is violet: whatever its heat, its green lies
+    between its red and its blue. What red and blue both have over green comes from the lens. 0 = as it was."""
+    if not amount:
+        return stars
+    g = stars[..., 1]
+    over = np.clip(np.minimum(stars[..., 0], stars[..., 2]) - g, 0, None) * np.float32(min(amount, 1.))
+    out = stars.copy()
+    out[..., 0] -= over
+    out[..., 2] -= over
+    return out
+
+
 def dehaze(img, amount):
     """The veil is the wide light that lies over dark and bright parts alike: the darkest of each neighbourhood, following the edges of the
     picture. Taken off the way light was added, (x - v) / (1 - v), so colours come back as well. Never more than what lies over most

@@ -45,6 +45,7 @@ DEFAULTS = {
     'bg_smooth': 0.0,       # 0..1, smooth sky noise outside the object
     'star_reduce': 0.0,     # 0..1, make stars smaller (morphological)
     'star_color': 1.1,      # star colour saturation
+    'star_fringe': 0.0,     # 0..1, takes the violet rim of the lens off the stars (tone.defringe)
     'hsl': None,            # {'red': [hue, sat, lum], ...} per hue band, each -1..+1 (nebula colours)
     'obj_faint': 0.0,       # 0..1, how faint a dust still counts as object ('clean' look)
     'obj_edge': 0.0,        # -1..+1, how wide the edge of the object mask fades, a quarter to four times ('clean' look)
@@ -100,7 +101,7 @@ def _curve(x, toe=0.06, gamma=1.15):
 # parameters that only post() reads: moving them never needs the expensive first half
 POST_KEYS = {'exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'vibrance',
              'saturation', 'obj_lift', 'bg_dark', 'bg_smooth', 'star_reduce', 'star_color', 'hsl', 'small_keep',
-             'star_scale', 'sky_target', 'soft', 'soft_edge', 'curve', 'areas', 'tap', 'dehaze', 'local_tone'}
+             'star_scale', 'sky_target', 'soft', 'soft_edge', 'curve', 'areas', 'tap', 'dehaze', 'local_tone', 'star_fringe'}
 
 
 def finish(full, sl, params=None, log=print):
@@ -289,7 +290,7 @@ def post(core, params=None, log=print, layers=None):
         stars = shrink_stars(stars, sr * STAR_SHRINK * stars.shape[1] * (1 + 0.7 * (1 - min(s, 1.0))))
     if core.get('halo') is not None:                    # 'clean' look, keep_light: never thinned out or shrunk with the small stars
         stars = 1 - (1 - stars) * (1 - core['halo'])
-    stars = stars * float(p['star_scale'])
+    stars = tone.defringe(stars, float(p['star_fringe'])) * float(p['star_scale'])
     sl_lab = cv2.cvtColor(stars.astype(np.float32), cv2.COLOR_RGB2Lab)
     sl_lab[..., 1:] *= float(p['star_color'])
     stars = np.clip(cv2.cvtColor(sl_lab, cv2.COLOR_Lab2RGB), 0, 1)

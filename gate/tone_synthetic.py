@@ -42,7 +42,7 @@ def run(check):
     bad = [(h, s, sky) for h in (-1, -.5, 0, .5, 1) for s in (-1, -.5, 0, .5, 1) for sky in (.05, .2, .4) for top in (sky + .05, .6, 1.)
            if (np.diff(tone.curve(sky, .01, top, h, s)) < -1e-7).any() or np.abs(tone.curve(sky, .01, top) - x).max() > 1e-6]
     check('tone: the curves only ever rise, and change nothing at 0', not bad, bad[:3])
-    for k, v in (('highlights', 0.), ('shadows', 0.), ('dehaze', 0.)):
+    for k, v in (('highlights', 0.), ('shadows', 0.), ('dehaze', 0.), ('star_fringe', 0.)):
         check(f'tone: {k} at 0 gives the same bits', np.array_equal(draw(**{k: v}), draw()))
     up, down = at(draw(shadows=1.)), at(draw(shadows=-1.))
     check("tone: 'Vùng tối' to the right shows the faint cloud", up['faint'] > was['faint'] + .4 * (was['faint'] - was['sky']), f"{was['faint']:.3f} -> {up['faint']:.3f}, sky {was['sky']:.3f}")
@@ -60,6 +60,14 @@ def run(check):
     z = [at(draw(dehaze=a)) for a in (.5, 1.)]
     check("tone: 'Khử mù' takes the veil off, more with every step", was['sky'] > z[0]['sky'] + .05 > z[1]['sky'] + .1 and z[1]['sky'] > 0, (was['sky'], z[0]['sky'], z[1]['sky']))
     check("tone: and leaves the object", z[1]['body'] - z[1]['sky'] > was['body'] - was['sky'] and z[1]['core'] > .85 * was['core'], (was, z[1]))
+    s = np.zeros((40, 200, 3), np.float32)                                       # stars by their heat, blue to red, and a violet rim
+    heat = np.array([(.6, .75, 1.), (.85, .9, 1.), (1., 1., 1.), (1., .9, .7), (1., .7, .4)], np.float32)
+    for i, h in enumerate(heat):
+        s[:, i * 30:i * 30 + 30] = h * .8
+    s[:, 150:] = (.7, .4, .9)
+    one, half = tone.defringe(s, 1.), tone.defringe(s, .5)
+    check("tone: 'Khử viền tím' leaves the colour of every real star", np.array_equal(one[:, :150], s[:, :150]) and tone.defringe(s, 0.) is s)
+    check('tone: and takes the violet, halfway at 50', np.allclose(one[0, 160], (.4, .4, .6), atol=1e-6) and np.allclose(half[0, 160], (.55, .4, .75), atol=1e-6), one[0, 160])
     old = {k: draw(False, **{k: v}) for k, v in (('highlights', -1.), ('shadows', 1.))}
     lut = {k: finishing._develop(finishing.post(core, {'star_scale': 1., 'star_color': 1.}, lambda *_: None)[0], {**finishing.DEFAULTS, k: v}, m) @ tone.LUM for k, v in (('highlights', -1.), ('shadows', 1.))}
     check('tone: a project made before it keeps its two sliders', all(np.array_equal(old[k], lut[k]) for k in old))

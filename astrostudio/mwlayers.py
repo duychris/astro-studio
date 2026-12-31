@@ -11,7 +11,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import components, curves, hydrogen, nightscape, skyplates
+from . import components, curves, hydrogen, nightscape, skyplates, tone
 from .milkyway import PEDESTAL, WORK, _fit, _g, _gm, _sm, galactic_latitude, trees
 from .strips import strips
 
@@ -20,7 +20,7 @@ DEFAULTS = {
     'mw': 0.0, 'mw_detail': 0.0, 'mw_sat': 0.0,                                  # Milky Way
     'ha_gain': 0.0, 'ha_hue': 0.0,                                               # hydrogen
     'sky_ev': 0.0, 'cool': 0.0, 'bg_sat': 0.0, 'haze': 0.0, 'bg_smooth': 0.0,    # the sky around it
-    'stars': 1.0, 'small_stars': 1.0, 'star_sat': 0.0,
+    'stars': 1.0, 'small_stars': 1.0, 'star_sat': 0.0, 'star_fringe': 0.0,
     'ground_ev': 0.0, 'ground_shadows': 0.0, 'ground_highlights': 0.0, 'ground_temp': 0.0, 'ground_sat': 0.0,
     'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0, 'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
 }
@@ -757,6 +757,7 @@ def develop(c, params, full=None, view='final'):
     sky = sky if off is None else sky + off
     sky = sky if add is None else sky + add
     sky = sky if G is None else sky * G
+    st = tone.defringe(st, p['star_fringe'])
     if p['small_stars'] != 1 or p['star_sat'] or p['stars'] != 1:
         q = np.maximum(st, 0).mean(2)
         g = p['stars']

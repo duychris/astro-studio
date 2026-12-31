@@ -75,6 +75,7 @@ SLIDERS = [
     ('small_keep', tr('Sao nhỏ'), 0.0, 1.0, 0, False, tr('0: bỏ hết · 100: giữ nguyên'), PCT, ''),
     ('star_scale', tr('Độ sáng sao'), 0.5, 1.2, 0, False, tr('100: giữ nguyên'), PCT, ''),
     ('star_color', tr('Độ bão hoà sao'), 0.0, 2.0, 0, True, tr('0: sao trắng · 100: đúng màu'), PCT, ''),
+    ('star_fringe', tr('Khử viền tím'), 0.0, 1.0, 0, False, tr('Bỏ quầng tím của ống kính quanh sao sáng'), PCT, 'Defringe'),
     ('star_k', tr('Kéo sáng sao mờ'), 0.0, 0.3, 0, True, tr('Càng cao càng thấy nhiều sao mờ'), PCT, ''),
 ]
 # the layer buttons, and the sliders shown under each: picking a layer is picking what to adjust
@@ -92,7 +93,7 @@ GROUPS = {tr('Ánh sáng'): ['exposure', 'contrast', 'highlights', 'shadows', 'd
           'RGB': ['rgb_gain', 'rgb_sat'],
           tr('Tách Ha'): ['ha_span', 'ha_cut'],
           tr('Nền trời'): ['bg_dark', 'cool', 'bg_smooth', 'bg_keep', 'obj_faint', 'obj_edge'],
-          tr('Sao'): ['star_reduce', 'small_keep', 'star_scale', 'star_color', 'star_k']}
+          tr('Sao'): ['star_reduce', 'small_keep', 'star_scale', 'star_fringe', 'star_color', 'star_k']}
 # night landscape ('pano_finish'): keys and defaults of nightscape.py; the same columns without 'advanced'
 PANO_SLIDERS = [
     (tr('Bầu trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
@@ -154,6 +155,7 @@ REGION_SLIDERS = [
                   ('bg_smooth', tr('Khử nhiễu nền trời'), 0.0, 1.0, 0, tr('Dải Ngân Hà và sao giữ nguyên'), PCT, '')]),
     (tr('Sao'), [('stars', tr('Độ sáng sao'), 0.0, 2.0, 0, tr('100: giữ nguyên'), PCT, ''),
              ('small_stars', tr('Sao nhỏ'), 0.0, 1.0, 0, tr('0: bỏ hết · 100: giữ nguyên'), PCT, ''),
+             ('star_fringe', tr('Khử viền tím'), 0.0, 1.0, 0, tr('Bỏ quầng tím của ống kính quanh sao sáng'), PCT, 'Defringe'),
              ('star_sat', tr('Độ bão hoà sao'), -1.0, 1.0, 0, tr('Trái hết: sao trắng'), PCT, 'Saturation')]),
     (tr('Mặt đất'), [('ground_ev', tr('Độ sáng mặt đất'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi, nhiễu cũng rõ hơn'), EV, 'Exposure'),
                  ('ground_shadows', tr('Vùng tối'), -1.0, 1.0, 0, tr('Kéo phải để thấy chi tiết ở núi, cây'), PCT, 'Shadows'),
@@ -287,7 +289,7 @@ BASE = {'neb_k': 0.25, 'sky_target': 0.0, 'sat': 1.6, 'small_keep': 1.0, 'star_s
         'bg_dark': 0.0, 'bg_smooth': 0.0, 'faint_smooth': 0.0, 'black_sigma': 2.0, 'star_reduce': 0.0, 'star_color': 1.1, 'hsl': None,
         'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_span': 0.0, 'ha_cut': 1.0, 'ha_local': False, 'plates': False, 'keep_light': False, 'local_tone': False, 'look': '',
         'obj_faint': 0.0, 'obj_edge': 0.0,
-        'soft': 0.0, 'soft_edge': 0.5, 'areas': None, 'dehaze': 0.0}
+        'soft': 0.0, 'soft_edge': 0.5, 'areas': None, 'dehaze': 0.0, 'star_fringe': 0.0}
 
 
 def preset_params(name):
