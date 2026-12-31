@@ -11,7 +11,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import components, curves, nightscape, skyplates
+from . import components, curves, hydrogen, nightscape, skyplates
 from .milkyway import PEDESTAL, WORK, _fit, _g, _gm, _sm, galactic_latitude, trees
 from .strips import strips
 
@@ -42,6 +42,8 @@ DEFAULTS |= {'mw_guard': 0.0, 'ground_guard': 0.0}                              
 # (skyplates.light_of_band) instead of being one wide soft stripe. mask_*: what the user painted on a region, see repaint(); file in the project folder
 CHOICES = {'mw_seen': 0.0, 'mask_mw': '', 'mask_ha': ''}
 DEFAULTS |= CHOICES
+SPANS = {'mw_span': 0.0, 'ha_span': 0.0}                                         # how much a region holds: -1 = only its brightest parts, dust and faint light leave first; +1 = faint light too
+DEFAULTS |= SPANS
 MELT = 1.7                             # how far paint fades out beside itself, against half its own width
 RED, VEIL = (1, .16, .12), .6          # a region is shown in this colour, as finishing.mask_view does
 DEFAULTS |= {'bge': 0.0, 'bge_amount': 1.0}                                      # background extraction: a switch (0 or 1), and how much of it
@@ -329,18 +331,61 @@ def load_masks(root, p, log=lambda *_: None):
     return out or None
 
 
+def spanned(c, q, mw, ha):
+    """the regions of q drawn in or let out: see SPANS. c: the maps as prepare() made them. Every step is a little more or less of
+    the last one: nothing jumps, and at 0 nothing changes"""
+    S, out = c['S'], {}
+    if mw:                                       # all of it is soft: worked out on a small copy, quick enough to follow the hand
+        f = min(1., 700 / max(S.shape))
+        less = lambda x: cv2.resize(x.astype(np.float32), (max(1, round(c['W'] * f)), max(1, round(c['H'] * f))), interpolation=cv2.INTER_AREA)  # noqa: E731
+        back = lambda x: cv2.resize(x, (c['W'], c['H']), interpolation=cv2.INTER_LINEAR)  # noqa: E731
+        raw, sky, u = less(np.maximum(c.get('bare', c['sl']).mean(2), 1e-6)), less(S), c['u'] * f
+        if mw < 0:                               # its light over the sky it lies on: lanes and the faint rim have least
+            where = less(np.clip(q['where'], 0, 1))
+            light = np.maximum(_gm(raw, sky, 30 * u) / np.maximum(less(q['alone']), 1e-6) - 1, 0) * where          # wide: or haze by the skyline comes out in holes
+            k = _g(components.brightest(light, where > .05, -.97 * mw, .7), 14 * u)                                  # the edge melts as that of the region itself does
+            k = back((1 - min(-mw / .2, 1) * (1 - k)).astype(np.float32))
+            new = {n: q[n] * k for n in ('band', 'where', 'reach') if n in q}
+        else:                                    # its own rim and lanes fill up first, then all that lies near the plane
+            wide = np.maximum(c['band'], .9 * c['near']) if 'reach' not in q else c['band']
+            k = wide * _sm(wide, 1 - mw, 1.5 - mw) * _sm(mw, 0, .12) * S
+            new, had = {}, {}
+            for n in ('band', 'where', 'reach'):
+                if n in q:                       # 'band' and 'reach' are often the same map
+                    had.setdefault(id(q[n]), np.maximum(cv2.pow(np.clip(q[n], 0, 1).astype(np.float32), 1 - .7 * mw), k))
+                    new[n] = had[id(q[n])]
+        out = {n: x.astype(np.float32) for n, x in new.items()}
+        out['alone'] = back(_gm(raw, sky * (1 - less(out['where'])) + .02 * sky, 60 * u).astype(np.float32))
+    if ha:
+        full = .12 * c['s0']
+        out['ha'] = x = components.span(c['ha'], c['ha_more'], ha, full, c['u'])
+        if ha > 0:                               # nearly all of its light is in already: what is faint counts for more. 'ha_lit': the light there is
+            f = min(1., 1000 / max(x.shape))
+            v = c['u'] * f
+            thin = _g(cv2.resize(x, None, fx=f, fy=f, interpolation=cv2.INTER_AREA), 6 * v) / full
+            r = max(1, int(60 * v))              # by the brightest light around: a cloud is raised as a whole, its rim stays as soft as it is
+            thin = _g(cv2.dilate(thin, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)), 40 * v)
+            out['ha_lit'], lift = x, 1 + (np.clip(thin, .1, 1) ** (-.8 * ha) - 1) * _sm(thin, .06, .2)           # not the last traces, nor specks of a star cloud where no nebula is known
+            if 'ha_drawn' in c:
+                lift = 1 + (lift - 1) * cv2.resize(c['ha_drawn'], lift.shape[::-1], interpolation=cv2.INTER_AREA)
+            out['ha'] = (x * cv2.resize(lift.astype(np.float32), x.shape[::-1], interpolation=cv2.INTER_LINEAR)).astype(np.float32)
+    return out
+
+
 def masked(c, p):
     """the maps with the regions this project wants: see CHOICES. p['masks']: from load_masks()"""
     if 'as' in c:
         return c                                                                  # chosen already
-    want = bool(p.get('mw_seen')) and bool(c.get('lit')), p.get('mask_mw') or '', p.get('mask_ha') or ''
-    if want == (False, '', ''):
+    want = bool(p.get('mw_seen')) and bool(c.get('lit')), p.get('mask_mw') or '', p.get('mask_ha') or '', float(p.get('mw_span') or 0), float(p.get('ha_span') or 0)
+    if want == (False, '', '', 0, 0):
         return c
     if c.get('chosen', (None,))[0] == want:
         return c['chosen'][1]
     q = {**{k: v for k, v in c.items() if k not in ('lev', 'chosen', 'lit')}, 'as': want}
     if want[0]:
         q.update(c['lit'])
+    if want[3] or want[4]:
+        q.update(spanned(c, q, *want[3:]))
     got, S, u = p.get('masks') or {}, c['S'], c['u']
     if want[1] and got.get('mw') is not None:
         keep, put = painted(got['mw'], (c['W'], c['H']), u)
@@ -349,7 +394,8 @@ def masked(c, p):
         q['alone'] = _gm(np.maximum(c.get('bare', c['sl']).mean(2), 1e-6).astype(np.float32), S * (1 - q['where']) + .02 * S, 60 * u)
     if want[2] and got.get('ha') is not None:         # put in: all the red light there is, without asking whether it is hydrogen
         keep, put = painted(got['ha'], (c['W'], c['H']), u)
-        q['ha'], q['ha_on'] = (c['ha'] * keep + np.maximum(c['ha'], c['ha_all']) * put).astype(np.float32), (put * S).astype(np.float32)
+        q.update({n: (q[n] * keep + np.maximum(q[n], c['ha_all']) * put).astype(np.float32) for n in ('ha', 'ha_lit') if n in q})
+        q['ha_on'] = (put * S).astype(np.float32)
     c['chosen'] = want, q
     return q
 
@@ -369,7 +415,7 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     """Linear picture, the same without stars, sky mask, plate solution or None -> the maps no slider changes.
     own: the mask is what the user painted, taken as it is; no trees or skyline are looked for.
     through: the mask is measured point by point (seethrough.py): branches are in it, nothing is drawn onto edges any more
-    plates: projects made since 2026-12-29, the band and the hydrogen are helped by what is known of the sky (skyplates.py)
+    plates: projects made since 2026-12-29, the band and the hydrogen are helped by what is known of the sky (skyplates.py, hydrogen.py)
     seen: also work out the band as this picture shows it, for masked()"""
     fh, fw = mask.shape
     W = min(work, fw)
@@ -452,6 +498,7 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     x = (sl * k + fill * (1 - k)).astype(np.float32)
     ref = components.reference(x + stars * k, x, lambda *_: None)
     ha, _ = components.split(x, ref, local=True, scale=u)
+    more = _g(ha, 3 * u)
     ha = _g(ha, 1.2 * u)
     red = np.maximum(ha * S - .01 * s0, 0).astype(np.float32)                     # all of it, for a region the user paints: masked()
     ha = ha * cv2.erode((~ground if through else S > .99).astype(np.float32), np.ones((max(3, int(40 * u)),) * 2, np.uint8)) * (S if through else 1)
@@ -459,23 +506,33 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     ha = ha * _sm(_gm(raw, S, 4 * u) / np.maximum(_gm(raw, S, 45 * u), .2 * s0), 1.02, 1.10)
     # hydrogen shines in blue-green too, so its light is pink; starlight reddened by dust lacks blue most of all
     dr, dg, db = (_gm(sl[..., i], S, 4 * u) - _gm(sl[..., i], S, 45 * u) for i in range(3))
-    ha = ha * _sm((db - dg) / np.maximum(dr - dg, .005 * s0), -.42, -.15)
-    ha = ha * (1 - _sm(_gm(raw, S, 12 * u) / s0, 3, 6))                          # no: cloud lit by a town
-    known = None if gal is None else skyplates.guide(sl, lambda a, b: cv2.resize(gal, (a, b), interpolation=cv2.INTER_AREA), 1 - S)
+    pink = _sm((db - dg) / np.maximum(dr - dg, .005 * s0), -.42, -.15)
+    ha = ha * pink
+    town = 1 - _sm(_gm(raw, S, 12 * u) / s0, 3, 6)                               # no: cloud lit by a town
+    ha = ha * town
+    known = None if gal is None else hydrogen.guide(sl, lambda a, b: cv2.resize(gal, (a, b), interpolation=cv2.INTER_AREA), 1 - S)
+    drawn = {}
     if known is not None:                        # where hydrogen is known to lie the red light needs less proof; all of it is still the picture's own
         big = lambda x: cv2.resize(x, (W, H), interpolation=cv2.INTER_LINEAR)  # noqa: E731
-        ha = np.maximum(big(known['ha']) * _sm(S, .9, .99) + .01 * s0 * _sm(big(known['sure']), 0, .5), ha * big(known['stays']))
-        log(f'   Ha theo bản đồ hydro: ảnh khớp {100 * known["trust"]:.0f} %')
+        ha = np.maximum(big(known['ha']) * _sm(S, .9, .99) + .01 * s0 * _sm(big(known['sure']), 0, .5), ha)
+        more = np.maximum(more * pink, big(known['most']))
+        pink, drawn = 1, {'ha_drawn': big(known['drawn'])}
+        log(f'   Ha theo hình tinh vân đã vẽ: ảnh khớp {100 * known["trust"]:.0f} %')
     if ground.any():
         ha = ha * _sm(up / H, .02, .10)
+        more = more * _sm(up / H, .06, .25)                                      # haze and cloud low in the sky are red as well
     ha = np.maximum(ha - .01 * s0, 0).astype(np.float32)
+    # what 'ha_span' lets in: pink light around the clouds that were found, never that of the Milky Way at large
+    none = (ha < .03 * s0).astype(np.uint8)
+    far = 99 if none.all() else cv2.distanceTransform(none, cv2.DIST_L2, 5) / u
+    more = np.maximum(np.maximum(more * pink * town * (1 - _sm(far, 15, 60)) * _sm(S, .9, .99) - .01 * s0, 0), ha).astype(np.float32)
     found = float((ha > .06 * s0).sum()) / max(int(sky.sum()), 1)
     log(f'   mức trời {s0:.4f}; {"dải Ngân Hà theo định vị sao" if sol is not None else "dải Ngân Hà theo độ sáng"}; '
         f'khí hydro (Ha) phủ {100 * found:.3f} % bầu trời')
     lum = np.maximum(a.mean(2), 0).astype(np.float32)
     return {**({'bare': sl} if through else {}), 'W': W, 'H': H, 'u': u, 'a': a, 'sl': shown, 'S': S, 'through': through, 's0': s0, 'sky0': s0, 'away': away, 'model': model, 'near': near, 'band': band, 'where': where, 'around': around, 'D': D,
             'layers': _layers(D, around, S, u) if own else (),
-            'lit': lit, 'alone': alone, 'ha': ha, 'ha_all': red, 'has_ha': found > 1e-5, 'C': _chroma(sl, raw, 5 * u), 'Ca': _chroma(a, lum, 3 * u),
+            'lit': lit, 'alone': alone, 'ha': ha, 'ha_all': red, 'ha_more': more, **drawn, 'has_ha': found > 1e-5, 'C': _chroma(sl, raw, 5 * u), 'Ca': _chroma(a, lum, 3 * u),
             'Lg': np.maximum(_g(lum, 2 * u), .02 * s0),
             'white': float(np.clip(np.percentile(_g(lum, 2 * u), 99.9) / s0, 12, WHITE))}
 
@@ -615,7 +672,9 @@ def _maps(c, p):
         v = (front - front.mean(2, keepdims=True)) * np.minimum(D, 1)[..., None]            # green over it is no grey sky
         add = add + (v * (np.minimum(kg, 0) * c['band'])[..., None]).astype(np.float32)
     if p['ha_gain'] or p['ha_hue']:
-        d = c['ha'][..., None] * (components.gain(p['ha_gain'], 6.) * components.ha_colour(p['ha_hue']) - components.H_ALPHA)
+        g = components.gain(p['ha_gain'], 6.)
+        x = c['ha'] if g >= 1 else np.minimum(c['ha'], c.get('ha_lit', c['ha']))                                      # no more is taken away than there is
+        d = x[..., None] * (g * components.ha_colour(p['ha_hue']) - components.H_ALPHA)
         add = d if add is None else add + d
     r = c['Lg'] / s0
     if p['ground_ev']:
@@ -725,7 +784,7 @@ def develop(c, params, full=None, view='final'):
 
 def finish(rgb, starless, mask, sol, params, log=lambda *_: None, flat=False):
     through = bool(params.get('see_through'))
-    y = develop(prepare(rgb, starless, mask, sol, flat, log, own=bool(params.get('unit')), through=through, plates=bool(params.get('plates')), seen=bool(params.get('mw_seen'))), params,
+    y = develop(prepare(rgb, starless, mask, sol, flat, log, own=bool(params.get('unit')), through=through, plates=params.get('plates') or False, seen=bool(params.get('mw_seen'))), params,
                 (rgb, starless, mask) if through else (rgb, starless))
     if params.get('unit'):                       # this file is for editing: no grain added to its shadows
         return y

@@ -134,7 +134,7 @@ class Deep:
 
 class Bands:
     """'mw_layers' at SIZE px"""
-    REGION = {k: v for k, v in mwlayers.DEFAULTS.items() if k not in GROUPS['mw_layers']['whole'] and k != 'saturation' and k not in mwlayers.CHOICES}
+    REGION = {k: v for k, v in mwlayers.DEFAULTS.items() if k not in GROUPS['mw_layers']['whole'] and k != 'saturation' and k not in {**mwlayers.CHOICES, **mwlayers.SPANS}}
 
     def __init__(self, prev, params, cut=None):
         c = mwlayers.masked(prev._core, prev._painted(params)) if hasattr(prev, '_painted') else prev._core

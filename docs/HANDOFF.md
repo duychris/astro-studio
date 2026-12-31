@@ -2,6 +2,29 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, 2026-12-31, nhánh `feat/kho-mask-ha`, tách từ `main` c97d265, đã gộp vào `main` 2026-12-31, chủ dự án đồng ý, chưa phát hành)
+
+Chủ dự án chọn "vẽ thử trên nhánh riêng, chưa gộp", rồi: "Tao muốn mask đầu ra chất lượng như bản đồ cũ", "Có thanh tăng giảm độ mạnh của mask - kéo thì giảm dần từ bụi tới vật thể".
+
+- **Bản đồ Hα Finkbeiner đã gỡ hẳn** (chủ dự án: "Bỏ bản đồ Hα cũ khỏi bản máy tính; dự án cũ ở đó cũng đổi mask"). `skyplates.bin` còn ba lớp (ánh sáng Ngân Hà, Ngân Hà không khe tối, bụi), số hiệu 2, trùng từng byte với phần sau danh mục sao trong `App/stars.bin` của app điện thoại (e781903). Lịch sử Git vẫn còn file cũ.
+- Ha luôn tìm bằng `astrostudio/hydrogen.py`. `plates: True` (dự án từ 29 tới 31/12/2026) và `plates: 2` (mẫu dự án mới) nay tính như nhau; giá trị `True` chỉ còn để `Project.keys` biết ảnh cũ làm bằng bản đồ cũ: bước `finish`, `mw_layers` có kéo thanh Ha (`stages.shows_hydrogen`) thì phải chạy lại, còn lại giữ cache. Đừng đổi `plates` trong mẫu dự án. Dự án không có `plates` không dính gì.
+- `mw_span`, `ha_span` (`mw_layers`), `ha_span` (`finish`): -1 tới 1, 0 là không đổi. `components.span`, `components.brightest`, `mwlayers.spanned`. Có thêm bản đồ `ha_more` trong `mwlayers.prepare`.
+- Cách làm, số đo, luật nguồn dữ liệu: [nghien-cuu/kho-mask-ha.md](nghien-cuu/kho-mask-ha.md). Xem trên ảnh thật: `gate/compare_hydrogen.py` (bản có so với bản đồ cũ nằm ở b884d3a).
+- **Đã gỡ dải Ngân Hà khỏi mask Ha** (chủ dự án: "Mask H-alpha đang bị lẫn với mask milky way"): bỏ lớp nền `spread()`. Phần dải bị tô thành Ha: D600 38,9 % còn 0,4 %, d600alc-2 26,8 % còn 0,4 %. Cụm Antares là mục riêng trong bảng (đuôi ` dust`).
+- VERIFIED: mask Ngân Hà trùng bản cũ 100 % trên 4 ảnh thật. Mask Ha trùng bản cũ 85 % (M42 A7), 87 % (Orion D600). Dời bảng vẽ sang chỗ sai trên 4 ảnh: nhận nhầm 0 trên 103 đám hydro, 0 trên 49 lần thử mục bụi.
+- VERIFIED sau khi gỡ dải: `rules` 173, `components_synthetic`, `plates_synthetic`, `hydrogen_synthetic` 11, `autotune_synthetic`, `region_mask_synthetic` 35, `milkyway_scene` 61, `milkyway_split` 11, `as_shot` 20, `as_shot_more` 15, `sliders` 10, `camera_landscape` 6, `trees_tripod` 29, `i18n_check`: không mục nào sai.
+- VERIFIED (cửa sổ, offscreen, bản sao dự án) sau khi gỡ dải: kéo hai thanh ở `D600` qua 7 nấc, vùng tô tăng đều; `gui_region_mask`. Chạy trước khi gỡ dải, chưa chạy lại: `gui_layers`, `gui_land`, `gui_regions`.
+- Kéo phải thì nâng cả đám cùng một mức (`mwlayers.spanned`): nâng từng điểm mờ làm tinh vân thành mảng phẳng, mép như dán.
+- COMPLETED_UNVERIFIED: tốc độ kéo thanh mới đo lúc máy bận, ngang thanh "Làm nổi". Thanh ở ảnh deep sky mới kiểm bằng phép tính, chưa kéo trong cửa sổ.
+- VERIFIED sau khi gỡ bản đồ: `rules` 173, `milkyway_scene` 61, `autotune_synthetic` 48, `region_mask_synthetic` 35, `gui_dot4_import` 32, `gui_land` 31, `plates_synthetic` 22, `as_shot` 20, `as_shot_more` 15, `milkyway_split` 11, `hydrogen_synthetic` 11, `sliders` 10, `camera_landscape` 6, `i18n_check`: không mục nào sai.
+- VERIFIED trên D600, d600alc-2, M42_A7_050_het_xanh: dự án mới (`plates: 2`) trùng từng bit với b884d3a, dự án cũ (`plates: True`) nay trùng từng bit với dự án mới, mask Ngân Hà không đổi. Soát 34 dự án trên máy bằng mã cũ và mã mới: chỉ D600 (và bản sao thử của nó) đổi từ xong sang cần chạy lại hai bước cuối.
+- VERIFIED (cửa sổ, offscreen, bản sao dự án): mở D600 và M42_A7_050_het_xanh, chỉ hai bước cuối báo cần chạy lại, chạy xong không lỗi, ảnh mới lưu thành `_v2`, không đè ảnh cũ. `gui_region_mask` 27, `gui_regions`, `gui_layers` 30 đạt. `gui_layers` cần `PYTHONPATH` là gốc repo và dự án có "Độ mềm chi tiết" bằng 0.
+- Chạy nhiều bài ảnh lớn cùng lúc với máy ảo điện thoại thì hết RAM (`MemoryError` ở `mw_layers`), không phải lỗi mã: chạy lần lượt.
+- `cache` của mọi dự án trong `Pictures\AstroStudio` bị xoá lúc 18:50 ngày 2026-12-31, không phải do phiên này, chưa rõ ai làm. Muốn thử trên ảnh thật thì phải chạy lại dự án từ đầu.
+- VERIFIED (2026-12-31, commit 13b3a38, đã có `main` ddc466d): gate đủ `run_parallel.py` 47 phần, 931 mục đạt, M31 và Orion lệch 0. Thêm `gui_dot4_import` 32, `gui_layers` 30, `i18n_check`.
+- Gộp với hai sửa deep-sky cùng ngày: dự án deep-sky mới có `plates: 2` và `keep_light` cùng lúc.
+- PENDING: bản 0.5.1 đang phát hành vẫn kèm bản đồ Hα cũ; bản phát hành sau mới hết. App điện thoại đã làm xong phần này ở nhánh `feat/kho-mask-ha` của repo đó, chưa gộp.
+
 ## Rìa M31 ngả lục (Claude, 2026-12-31, worktree `hoan-thien`, nhánh `fix/am-luc-ria-thien-ha`, tách từ `fix/hoan-thien-giu-quang-sao` 67cdd02, đã gộp vào `main` 2026-12-31, chủ dự án đồng ý, chưa phát hành)
 
 Chủ dự án chọn "Sửa ở nhánh riêng", "chỉ dự án mới; thử M31, M42, Deneb". Nguyên nhân và bài học: thẻ `memory/mau-that-cua-may-anh.md`.

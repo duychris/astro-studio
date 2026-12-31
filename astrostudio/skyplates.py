@@ -1,13 +1,14 @@
-"""The sky as it always is, laid under a picture whose place is known: the light of the Milky Way, hydrogen and dust.
+"""The sky as it always is, laid under a picture whose place is known: the light of the Milky Way and its dust.
 
-skyplates.bin holds four small all-sky plates in galactic coordinates, made by tools/heaven.py of the mobile app; the same bytes
-lie behind the list of stars there (Core/sky.cpp, Core/band.cpp, Core/guide.cpp: change both or neither).
+skyplates.bin holds three small all-sky plates in galactic coordinates, made by tools/heaven.py of the mobile app; the same bytes
+lie behind the list of stars there (Core/sky.cpp, Core/band.cpp, Core/guide.cpp: change both or neither). Where hydrogen lies is
+our own drawing, hydrogen.py; until 2026-12-31 a plate of it lay here, and files marked 1 still hold it.
   LIGHT  the Milky Way as a camera sees it      WHOLE  the same with its dark lanes closed
-  HYDROGEN  H-alpha in rayleighs                DUST   reddening in magnitudes
+  DUST   reddening in magnitudes
 
 band()   where the Milky Way is: its known shape, however little of it shows. A mask, never light.
-guide()  where hydrogen is known to lie the red light of the picture needs less proof. What is written is measured in the picture;
-         nothing of the plate gets into it, and a picture that does not show that hydrogen is left as it is."""
+guide()  where hydrogen is drawn the red light of the picture needs less proof. What is written is measured in the picture;
+         nothing of the drawing gets into it, and a picture that does not show that hydrogen is left as it is."""
 import functools
 import struct
 import zlib
@@ -16,7 +17,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-LIGHT, WHOLE, HYDROGEN, DUST = range(4)
+LIGHT, WHOLE, DUST = range(3)
 FILE = Path(__file__).with_name('skyplates.bin')
 TO_GALACTIC = np.array([[-.0548755604, -.8734370902, -.4838350155], [.4941094279, -.4448296300, .7469822445],
                         [-.8676661490, -.1980763734, .4559837762]])               # J2000 -> galactic, rows: axes
@@ -27,7 +28,7 @@ LANES = .6                                                                      
 @functools.lru_cache(1)
 def _sheets():
     b = FILE.read_bytes()
-    if b[:4] != b'ASTG' or struct.unpack_from('<i', b, 4)[0] != 1:
+    if b[:4] != b'ASTG' or struct.unpack_from('<i', b, 4)[0] != 2:
         raise RuntimeError(f'{FILE.name}: không đọc được')
     n, at, out = struct.unpack_from('<i', b, 8)[0], 12, []
     for _ in range(n):
@@ -225,10 +226,11 @@ def _fit(T, r, wt):
     return _solve(K, V)
 
 
-def guide(sl, gal_of, land=None):
+def guide(sl, gal_of, land, drawing):
     """sl: linear picture without its stars, H x W x 3, in its true colours. gal_of(w, h): the directions of a w x h copy of it.
-    land: 0-1, or None. -> {'trust': 0-1, 'sure': how surely a point holds hydrogen, 'stays': what is left of any earlier belief,
-    'ha': red light of hydrogen, in the units of sl}, maps SIDE points long; None = the picture does not show what the plate has"""
+    land: 0-1, or None. drawing: gal -> how much hydrogen lies where (hydrogen.plate), called the plate below. -> {'trust': 0-1,
+    'sure': how surely a point holds hydrogen, 'ha': its red light, in the units of sl}, maps SIDE points long; None = the picture
+    does not show what the plate has"""
     h, w = sl.shape[:2]
     q = max(1., max(h, w) / SIDE)
     W, H = int(round(w / q)), int(round(h / q))
@@ -248,7 +250,7 @@ def guide(sl, gal_of, land=None):
     S = cv2.erode(S, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, int(3 * u)) + 1,) * 2), borderType=cv2.BORDER_REFLECT)
     if S.mean() < .05:
         return None
-    R, G, C = a[..., 0], a[..., 1], plate(HYDROGEN, gal)
+    R, G, C = a[..., 0], a[..., 1], drawing(gal)
     seen = C[S > .5]
     full, none = float(np.percentile(seen, 99.5)), float(np.percentile(seen, 30))
     if not full - none > .5:                                                      # half a rayleigh: nothing to look for here
@@ -344,7 +346,7 @@ def guide(sl, gal_of, land=None):
     sharp = d / (d + 16 * n2 * n2)
     sure = _g((d / (d + need * n1 * n1) * S).astype(np.float32), max(.8, 3 * u)) * S
     ha = np.maximum(wide + rest * sharp, 0) * sure / (1 - .05 * min(k, 10.))
-    return {'trust': trust, 'sure': sure.astype(np.float32), 'stays': (1 - .5 * trust / (1 + p * p)).astype(np.float32), 'ha': ha.astype(np.float32)}
+    return {'trust': trust, 'sure': sure.astype(np.float32), 'ha': ha.astype(np.float32)}
 
 
 def wanted(p):
@@ -358,13 +360,14 @@ def fits_header(path):
 
 
 def known_hydrogen(sl, fits_path, log=lambda *_: None):
-    """guide() for a deep sky picture: what components.split takes as 'known'. None = not solved, or the picture shows none of it"""
+    """hydrogen.guide() for a deep sky picture: what components.split takes as 'known'. None = not solved, or the picture shows none of it"""
+    from . import hydrogen
     try:
         header = fits_header(fits_path)
-        k = guide(sl, lambda w, h: of_header(header, w, h))
+        k = hydrogen.guide(sl, lambda w, h: of_header(header, w, h))
     except Exception as e:  # noqa: BLE001 - a help, never a reason to stop
-        log(f'   bản đồ hydro: bỏ qua ({e})')
+        log(f'   hình tinh vân đã vẽ: bỏ qua ({e})')
         return None
     if k is not None:
-        log(f'   Ha theo bản đồ hydro: ảnh khớp {100 * k["trust"]:.0f} %')
+        log(f'   Ha theo hình tinh vân đã vẽ: ảnh khớp {100 * k["trust"]:.0f} %')
     return k

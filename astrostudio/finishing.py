@@ -55,6 +55,7 @@ DEFAULTS = {
     'ha_hue': 0.0,          # -1..+1: orange-red .. pink
     'rgb_gain': 0.0,        # -1..+1: dust, reflection nebulae, galaxy disks (-1 removes, +1 doubles)
     'rgb_sat': 0.0,         # -1..+1
+    'ha_span': 0.0,         # -1..+1, how much counts as Ha: left, faint light leaves first; right, more of it comes in
     'ha_cut': 1.0,          # > 1: only redder light counts as Ha (when dust or a galaxy core leaks in)
     'ha_local': False,      # galaxies: compare with the colour of the light around, not the stars
     'ha_ref': None,         # preview: components.reference() measured on the full-size pair

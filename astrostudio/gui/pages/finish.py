@@ -30,6 +30,7 @@ from ..widgets import DeflickerPlot, HueBands, SliderRow, SwitchRow, to_qimage
 # (key, label, lo, hi, decimals shown, advanced, hint, (a, b), English name)
 # lo, hi: range of the value the engine reads; the number shown is a * value + b
 EV, PCT, FLIP, COOL = (1, 0), (100, 0), (-100, 0), (-50, 0)
+SPAN = tr('Kéo trái: bỏ dần từ bụi mờ, còn lại vật thể sáng · Kéo phải: nhận thêm phần mờ')
 SLIDERS = [
     # Ánh sáng
     ('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, False, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
@@ -59,6 +60,7 @@ SLIDERS = [
     ('ha_hue', tr('Sắc đỏ Ha'), -1.0, 1.0, 0, False, tr('Trái: đỏ cam · Phải: đỏ hồng'), PCT, ''),
     ('rgb_gain', tr('Độ sáng RGB'), -1.0, 1.0, 0, False, tr('Trái hết: tắt · Phải hết: sáng gấp đôi'), PCT, ''),
     ('rgb_sat', tr('Độ bão hoà RGB'), -1.0, 1.0, 0, False, tr('Bụi, tinh vân phản xạ, thân thiên hà'), PCT, ''),
+    ('ha_span', tr('Độ mạnh của mask'), -1.0, 1.0, 0, False, SPAN, PCT, 'Mask strength'),
     ('ha_cut', tr('Ngưỡng tách Ha'), 0.8, 1.4, 0, True, tr('Kéo phải nếu bụi hoặc lõi thiên hà bị tính nhầm là Ha'), (100, -100), ''),
     # Nền trời
     ('bg_dark', tr('Độ sáng nền'), -1.0, 1.0, 0, False, '', FLIP, ''),
@@ -87,7 +89,7 @@ GROUPS = {tr('Ánh sáng'): ['exposure', 'contrast', 'highlights', 'shadows', 'o
           tr('Chi tiết'): ['soft', 'soft_edge', 'lc', 'hdr'],
           'Ha': ['ha_gain', 'ha_hue'],
           'RGB': ['rgb_gain', 'rgb_sat'],
-          tr('Tách Ha'): ['ha_cut'],
+          tr('Tách Ha'): ['ha_span', 'ha_cut'],
           tr('Nền trời'): ['bg_dark', 'cool', 'bg_smooth', 'bg_keep', 'obj_faint', 'obj_edge'],
           tr('Sao'): ['star_reduce', 'small_keep', 'star_scale', 'star_color', 'star_k']}
 # night landscape ('pano_finish'): keys and defaults of nightscape.py; the same columns without 'advanced'
@@ -134,11 +136,13 @@ GUARD = tr('Kéo phải để nhiễu ở nền không bị nhuộm màu')
 REGION_SLIDERS = [
     (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 4.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
                 *PANO_SLIDERS[2][1]]),
-    (tr('Ngân Hà'), [('mw', tr('Làm nổi Dải Ngân Hà'), -1.0, 1.0, 0, tr('Trái hết: chìm vào nền · Phải: nổi hơn'), PCT, ''),
+    (tr('Ngân Hà'), [('mw_span', tr('Độ mạnh của mask'), -1.0, 1.0, 0, SPAN, PCT, 'Mask strength'),
+                 ('mw', tr('Làm nổi Dải Ngân Hà'), -1.0, 1.0, 0, tr('Trái hết: chìm vào nền · Phải: nổi hơn'), PCT, ''),
                  ('mw_detail', tr('Độ nổi chi tiết'), -1.0, 1.0, 0, tr('Trái: mềm · Phải: rõ dải bụi, đám sao'), PCT, 'Clarity'),
                  *hue_rows('mw_sat', tr('Trái hết: xám')),
                  ('mw_guard', tr('Bảo vệ nền'), 0.0, 1.0, 0, GUARD, PCT, '')]),
-    ('Ha', [('ha_gain', tr('Độ sáng Ha'), -1.0, 1.0, 0, tr('Trái hết: tắt · Phải hết: sáng gấp 6'), PCT, ''),
+    ('Ha', [('ha_span', tr('Độ mạnh của mask'), -1.0, 1.0, 0, SPAN, PCT, 'Mask strength'),
+            ('ha_gain', tr('Độ sáng Ha'), -1.0, 1.0, 0, tr('Trái hết: tắt · Phải hết: sáng gấp 6'), PCT, ''),
             ('ha_hue', tr('Sắc đỏ Ha'), -1.0, 1.0, 0, tr('Trái: đỏ cam · Phải: đỏ hồng'), PCT, '')]),
     (tr('Nền trời'), [('bge', tr('Gỡ nền'), 0.0, 1.0, 0, tr('Trừ ánh đèn đô thị và mảng loang. Dải, sao và đất giữ nguyên'), PCT, ''),
                   ('bge_amount', tr('Mức gỡ nền'), 0.0, 1.0, 0, tr('100: nền đều hẳn'), PCT, ''),
@@ -247,7 +251,7 @@ def ui_from_params(p):
     ui['flatten'] = bool(p.get('flatten', True))
     ui['hsl'] = {k: list(v) for k, v in (p.get('hsl') or {}).items()}
     ui['ha_local'] = bool(p.get('ha_local', False))     # not a slider: galaxies split Ha by the light around
-    ui['plates'] = bool(p.get('plates', False))         # nor this: projects made since 2026-12-29 ask skyplates.py
+    ui['plates'] = p.get('plates') or False             # nor this: projects made since 2026-12-29 ask hydrogen.py
     ui['keep_light'] = bool(p.get('keep_light', False))  # nor this: projects made since 2026-12-31, see cleanlook.py
     ui['look'] = p.get('look', '')
     ui['curve'] = curves.clean(p.get('curve'))
@@ -279,7 +283,7 @@ BASE = {'neb_k': 0.25, 'sky_target': 0.0, 'sat': 1.6, 'small_keep': 1.0, 'star_s
         'lc_eps': 1e-3, 'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0,
         'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'vibrance': 0.0, 'saturation': 0.0, 'obj_lift': 0.0,
         'bg_dark': 0.0, 'bg_smooth': 0.0, 'faint_smooth': 0.0, 'black_sigma': 2.0, 'star_reduce': 0.0, 'star_color': 1.1, 'hsl': None,
-        'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_cut': 1.0, 'ha_local': False, 'plates': False, 'keep_light': False, 'look': '',
+        'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_span': 0.0, 'ha_cut': 1.0, 'ha_local': False, 'plates': False, 'keep_light': False, 'look': '',
         'obj_faint': 0.0, 'obj_edge': 0.0,
         'soft': 0.0, 'soft_edge': 0.5, 'areas': None}
 
@@ -1312,8 +1316,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
     def _depends(self):
         """a slider that has nothing to work on yet is greyed out instead of silently doing nothing"""
         u = self.ui_vals
-        self.f_rows['ha_cut'].setEnabled(self._view() in ('ha', 'rgb')
-                                         or any(u.get(k) for k in ('ha_gain', 'ha_hue', 'rgb_gain', 'rgb_sat')))
+        for name in ('ha_span', 'ha_cut'):
+            self.f_rows[name].setEnabled(self._view() in ('ha', 'rgb') or any(u.get(k) for k in ('ha_gain', 'ha_hue', 'rgb_gain', 'rgb_sat')))
         self.f_rows['soft_edge'].setEnabled(bool(u.get('soft')))
         self._mark_layers()
 

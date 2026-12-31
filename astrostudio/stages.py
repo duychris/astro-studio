@@ -1127,6 +1127,15 @@ def st_flatten_bg(ctx, p, art):
 
 
 # ---------------------------------------------------------------- finishing
+def shows_hydrogen(name, p):
+    """Does the picture this finishing step makes depend on where hydrogen was found? With its sliders at rest it does not"""
+    from .presets import FINISH
+    if name == 'mw_layers':
+        return bool(p.get('ha_gain') or p.get('ha_hue'))
+    p = {**FINISH.get(p.get('preset', ''), {}), **p}
+    return name == 'finish' and skyplates.wanted(p) and components.active(p)
+
+
 @stage('finish', version=2)
 def st_finish(ctx, p, art):
     from .presets import FINISH
@@ -1136,7 +1145,7 @@ def st_finish(ctx, p, art):
     params.update({k: v for k, v in p.items() if k != 'preset'})
     if params.get('areas'):
         params['areas'] = areas.load(ctx.root, params['areas'], ctx.log)
-    if skyplates.wanted(params) and components.active(params):
+    if shows_hydrogen('finish', params):
         params['ha_known'] = skyplates.known_hydrogen(sl, art['linear'], ctx.log)
     final, neb = finishing.finish(full, sl, params, log=ctx.log)
     out = ctx.work / 'finish.tif'

@@ -86,6 +86,53 @@ def run(ok):
     said = []
     ok('painted: a lost file is said, the region of the app is used', M.load_masks('.', {'mask_mw': 'gone.png'}, said.append) is None and said)
 
+    spans(ok, c, now, light, hill, S1, (rgb, sl, m), few)
+
+
+def at_rest(c):
+    """where the light let in by the slider is that of before"""
+    return c['ha_more'] <= c['ha'] * 1.001
+
+
+def spans(ok, c, now, light, hill, S1, full, few):
+    """the strength of a mask ('mw_span', 'ha_span'): dust leaves first, objects last, and nothing jumps"""
+    H, W, s0 = *now.shape, c['s0']
+    yy, xx = np.mgrid[0:H, 0:W]
+    blob = lambda x, y, r, v: v * np.exp(-(np.hypot(xx - x, yy - y) / r) ** 2)  # noqa: E731
+    glow, cloud, core = (int(W * .3), int(H * .3)), (int(W * .5), int(H * .4)), (int(W * .7), int(H * .3))
+    ha = (blob(*glow, 90, .03) + blob(*cloud, 50, .12) + blob(*core, 25, .9)) * s0 * ~hill
+    unsure = ha + blob(int(W * .15), int(H * .5), 60, .05) * s0 * ~hill
+    c = {**c, 'ha': ha.astype(np.float32), 'ha_all': unsure.astype(np.float32), 'ha_more': unsure.astype(np.float32)}
+    c.pop('chosen', None)
+    at = lambda q, p: float(q['ha'][p[1], p[0]] / c['ha'][p[1], p[0]])  # noqa: E731
+    get = lambda **k: M.masked({**c}, {'mw_seen': 1, **k})  # noqa: E731
+    ok('strength: at rest the regions are as they were, to the bit', np.array_equal(get(mw_span=0, ha_span=0)['band'], now) and np.array_equal(get(mw_span=0.)['ha'], c['ha']))
+    ks = np.round(np.arange(-1, 1.01, .1), 2)
+    A = [get(mw_span=k, ha_span=k) for k in ks]
+    band, red = (np.float32([q['band'].mean() for q in A]), np.float32([M.region(q, 'ha').mean() for q in A]))
+    for name, v, half in (('Milky Way', band, now.mean()), ('Ha', red, M.region(c, 'ha').mean())):
+        d = np.diff(v)
+        ok(f'strength, {name}: further right always holds more', d.min() > -1e-4 * half, ' '.join(f'{x:.2f}' for x in v / half))
+        ok(f'strength, {name}: evenly, no step jumps', d.max() < .3 * (v[-1] - v[0]), f'largest of 20 steps {100 * d.max() / (v[-1] - v[0]):.0f} % of the way')
+        ok(f'strength, {name}: every step shows, none is dead', d.min() > .008 * (v[-1] - v[0]), f'smallest {100 * d.min() / (v[-1] - v[0]):.1f} %')
+        ok(f'strength, {name}: the far left leaves a little, the far right adds', 0 < v[0] < .35 * half and v[-1] > 1.1 * half, f'{v[0] / half:.2f} {v[-1] / half:.2f}')
+    gone = [next((k for k in ks[::-1] if k <= 0 and at(get(ha_span=k), p) < .5), -2) for p in (glow, cloud, core)]
+    ok('strength, Ha: the faint glow leaves first, then the cloud, the bright core stays', gone[0] > gone[1] > gone[2] == -2, ' '.join(f'{x:.1f}' for x in gone))
+    bright, faint = now * (light > np.percentile(light[now > .5], 80)) * (now > .5) > 0, (now > .3) & (light < np.percentile(light[now > .3], 20))
+    q = get(mw_span=-.5)['band'] / np.maximum(now, 1e-3)
+    ok('strength, Milky Way: its faint parts leave before its bright clouds', q[faint].mean() < .6 * q[bright].mean(), f'{q[faint].mean():.2f} {q[bright].mean():.2f}')
+    ok('strength: the land never comes in', max(max(q['band'][hill].max(), q['ha'][hill].max()) for q in A) < .02)
+    few_ha, most_ha = M.develop(get(), {'unit': 4., 'mw_seen': 1, 'ha_gain': -1}), M.develop(get(), {'unit': 4., 'mw_seen': 1, 'ha_gain': -1, 'ha_span': 1})
+    ok('strength, Ha: far right, no more red is taken away than there is', np.abs(few_ha - most_ha)[at_rest(c)].max() < .02, f'{np.abs(few_ha - most_ha)[at_rest(c)].max():.4f}')
+    tiny = np.abs(get(mw_span=-.02)['band'] - now).max(), np.abs(get(mw_span=.02)['band'] - now).max()
+    ok('strength: a touch of the slider is a touch, both ways', max(tiny) < .15, np.round(tiny, 3).tolist())
+    ok('strength: with the other sliders at rest the picture is the same', np.array_equal(M.develop(c, {'unit': 4., 'mw_seen': 1}), M.develop(c, {'unit': 4., 'mw_seen': 1, 'mw_span': -.5, 'ha_span': .5})))
+    for k in (-.6, .6):
+        p = {**S1, 'mw_seen': 1, 'mw_span': k, 'ha_span': k, 'ha_gain': .5}
+        big = cv2.resize(M.develop(few, p, full), (few['W'], few['H']), interpolation=cv2.INTER_AREA)
+        off = float(np.abs(big - M.develop(few, p)).mean())
+        ok(f'strength {k:+}: the full render shows what the preview shows', off < .006, f'{off:.4f}')
+
 
 if __name__ == '__main__':
     bad = []

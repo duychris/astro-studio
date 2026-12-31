@@ -50,7 +50,7 @@ def rules():
     fin = {k: next(s['params'] for s in t('camera', lights=['a'], **kw) if s['stage'] == 'finish')
            for k, kw in (('new', {}), ('nebula', {'preset': 'nebula'}))}
     check('new projects take the dark-sky look; the bright one keeps its flat-sky values',
-          fin == {'new': {'preset': 'clean', 'plates': True, 'keep_light': True}, 'nebula': {'preset': 'nebula', 'plates': True, 'keep_light': True, **presets.FLAT_SKY_FINISH}}, fin)
+          fin == {'new': {'preset': 'clean', 'plates': 2, 'keep_light': True}, 'nebula': {'preset': 'nebula', 'plates': 2, 'keep_light': True, **presets.FLAT_SKY_FINISH}}, fin)
     fi = {'type': 'fits', 'iso': 1600, 'flat_used': False}
     check('an opened camera stack gets flatten_bg; smart telescopes, flats and TIFF do not',
           [scan.needs_flatten({**fi, **x}) for x in ({}, {'iso': 0}, {'flat_used': True}, {'type': 'tiff'})] ==
@@ -492,7 +492,7 @@ def regions(rgb, sl, mask):
     check('regions: the guard keeps the background, not the light over it', g[:20].min() == 1 and g[20:].mean() < .05)
     bad, idle, off = [], [], 0.
     for k, d in R.DEFAULTS.items():
-        if k.endswith('_guard') or k.rsplit('_', 1)[-1] in R.HUES or k.startswith('bge') or k in R.CHOICES:             # hue by hue: checked above; bge: sky_glow(); no sliders: plates_synthetic
+        if k.endswith('_guard') or k.rsplit('_', 1)[-1] in R.HUES or k.startswith('bge') or k in R.CHOICES or k in R.SPANS:             # hue by hue: checked above; bge: sky_glow(); no sliders: plates_synthetic
             continue
         p = {k: {'cool': 1.5, 'stars': .3, 'small_stars': 0.}.get(k, .8)}
         q = R.develop(c, p)
@@ -835,7 +835,7 @@ def as_shot(tmp):
         return 255 * float(np.percentile(np.abs(mwlayers.srgb(a) - mwlayers.srgb(b))[part], 99))
     pl = presets.template('camera', lights=['a.NEF'], preset='milkyway')
     p = {s['stage']: s['params'] for s in pl}
-    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'see_through': 4, 'sky_first': True, 'any_lens': True, 'plates': True, 'flatten': True, 'balance': ['a.NEF']}
+    check('as shot: a new Milky Way project guesses no land and touches no light or colour', p['mw_split'] == {'ground': '', 'fringe': True, 'colour': 'a.NEF', 'own_band': True, 'see_through': 4, 'sky_first': True, 'any_lens': True, 'plates': 2, 'flatten': True, 'balance': ['a.NEF']}
           and p['stack_camera'].get('guess_land') is False and p['mw_layers'] == {'mw_seen': 1.0}, p['mw_split'])
     check('as shot: corners, noise and sharpness are looked after without being asked', p['mw_split'].get('flatten') and not p['denoise'].get('off') and not p['sharpen'].get('off'))
     every, solve, SM.solve_frame = np.ones((h, w), bool), SM.solve_frame, lambda *_: None
@@ -1635,7 +1635,7 @@ def chain(tmp, name, ref, limit):
 
 if __name__ == '__main__':
     rules()
-    for m in ('engine_synthetic', 'robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'timelapse_nights', 'autotune_synthetic', 'curves_synthetic', 'plates_synthetic', 'region_mask_synthetic', 'dust_synthetic', 'objmask_synthetic', 'keeplight_synthetic', 'lean_synthetic', 'plaque_synthetic', 'seethrough_synthetic'):
+    for m in ('engine_synthetic', 'robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'timelapse_nights', 'autotune_synthetic', 'curves_synthetic', 'plates_synthetic', 'hydrogen_synthetic', 'region_mask_synthetic', 'dust_synthetic', 'objmask_synthetic', 'keeplight_synthetic', 'lean_synthetic', 'plaque_synthetic', 'seethrough_synthetic'):
         __import__(m).run(check)
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         __import__('skymask_synthetic').run(check, d)
