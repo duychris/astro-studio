@@ -1,17 +1,23 @@
 // How many times the pages were opened and the installers were fetched, shown to everyone on the two first pages.
-// Only sums by day are kept: no address, no cookie, nothing about the visitor. Counting must never stop the page or a download.
+// Only sums by day are kept: no address, no cookie, nothing that tells one visitor from another. Counting must never stop the page or a download.
+// Kinds: view; win, mac, linux (a download from the page has started) and update (the app fetching its own new version); 'linux done' (its last byte
+// was taken); 'linux from android' (what the device that asked runs). The page shows the first four only, the rest is read with wrangler (setup/README.md).
 const ROBOT = /bot|google-|googleother|crawl|spider|slurp|preview|externalhit|monitor|headless|lighthouse|curl|wget|python|^$/i;
 
 const person = (req) => !ROBOT.test(req.headers.get('User-Agent') ?? '') && !/prefetch|prerender/i.test(req.headers.get('Sec-Purpose') ?? req.headers.get('Purpose') ?? '');
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);      // Vietnam has one time zone and no summer time
+const device = (ua) => /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) ? 'ios' : /windows/i.test(ua) ? 'windows' : /mac os|macintosh/i.test(ua) ? 'mac' : /linux/i.test(ua) ? 'linux' : 'other';      // an iPad may say it is a Mac
 const add = (db, what) => db.prepare('INSERT INTO counts (day, what, n) VALUES (?1, ?2, 1) ON CONFLICT (day, what) DO UPDATE SET n = n + 1').bind(today(), what);
 
-// A download is counted when it starts. Pieces fetched later (a resumed download, a download manager) are the same download.
-export function download(req, env, ctx, name) {
-  const range = req.headers.get('Range');
-  if (range && range !== 'bytes=0-') return;
-  const what = req.headers.get('User-Agent') === 'AstroStudio' ? 'update' : !person(req) ? null : /\.(exe|zip)$/.test(name) ? 'win' : name.endsWith('.dmg') ? 'mac' : name.endsWith('.AppImage') ? 'linux' : null;
-  if (what) ctx.waitUntil((async () => add(env.DB, what).run())().catch((e) => console.error('count', e)));
+// A download is counted when it starts. Pieces fetched later (a resumed download, a download manager) are the same download: they can only finish it.
+// toEnd: settles when this answer is sent, null when the answer stops before the end of the file.
+export function download(req, env, ctx, name, toEnd) {
+  const ua = req.headers.get('User-Agent') ?? '', range = req.headers.get('Range');
+  const what = ua === 'AstroStudio' ? 'update' : !person(req) ? null : /\.(exe|zip)$/.test(name) ? 'win' : name.endsWith('.dmg') ? 'mac' : name.endsWith('.AppImage') ? 'linux' : null;
+  if (!what) return;
+  const save = async (...kinds) => { try { await env.DB.batch(kinds.map((k) => add(env.DB, k))); } catch (e) { console.error('count', e); } };
+  if (!range || range === 'bytes=0-') ctx.waitUntil(save(what, ...(what === 'update' ? [] : [`${what} from ${device(ua)}`])));
+  if (toEnd) ctx.waitUntil(toEnd.then(() => save(`${what} done`), () => {}));      // asked for now: after the last byte it is too late to ask. The visitor may stop the download
 }
 
 async function totals(req, env) {

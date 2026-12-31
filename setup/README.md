@@ -78,6 +78,7 @@ ghi vào `astrostudio/updates.py` (`KEY`). Phải chép khoá riêng ra chỗ an
 
 Lượt xem trang và lượt tải hiện ở dưới nút tải (`site/src/counts.js`, kho D1 `astro-studio-counts`). Xem theo ngày, chạy trong `site/`:
 `npx wrangler d1 execute astro-studio-counts --remote --command "SELECT * FROM counts ORDER BY day DESC, what"`. Sửa phần này thì chạy `gate/site_counts.mjs` với bản thử trên máy.
+Trang chỉ hiện `view`, `win`, `mac`, `linux` (lượt bắt đầu tải). Trong kho còn có `linux done` (đã lấy tới byte cuối) và `linux from android` (máy của người bấm: `windows`, `mac`, `linux`, `android`, `ios`, `other`; iPad có thể tự nhận là Mac), `win` và `mac` cũng vậy; `update`, `update done` là app tự tải bản mới. Không lưu IP hay gì nhận ra được từng người.
 
 **Trang hướng dẫn và tiếng Anh.** Trang chủ hai thứ tiếng viết tay: `site/public/index.html` và `site/public/en/index.html`; sửa bên này thì sửa cả bên kia.
 Các bài hướng dẫn viết ở `site/pages/vi/` và `site/pages/en/`, mỗi bài có một bài cặp. `python setup/site_pages.py` dựng ra `site/public/huong-dan/`, `site/public/en/` và `sitemap.xml`; đừng sửa thẳng các tệp đó.

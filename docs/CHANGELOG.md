@@ -1,5 +1,10 @@
 # Changelog
 
+## Trang studio.skyradar.vn: đếm lượt tải xong và hệ máy người bấm (Claude, 2026-12-31, nhánh `feat/dem-ky`, đã đưa lên)
+
+- Kho đếm ghi thêm mỗi file có bao nhiêu lượt **tải tới hết**, và người bấm đang dùng Windows, Mac, Linux, Android hay iPhone. Trước đây chỉ biết lượt bắt đầu tải.
+- Tải dở rồi tải tiếp chỉ tính một lượt xong. Vẫn không lưu IP, không cookie. Dòng số trên trang giữ nguyên; xem số mới bằng lệnh trong `setup/README.md`.
+
 ## 0.5.1 (Claude, phát hành 2026-12-31, nhánh `feat/ban-0.5.1`)
 
 Gồm mọi mục "0.5.1:" ngay dưới đây. Trong đó có một lỗi người dùng báo: **file CR2 của Canon không hiện ảnh xem trước**, nên cũng không tô được đất.
