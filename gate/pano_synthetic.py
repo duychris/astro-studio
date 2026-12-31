@@ -52,6 +52,35 @@ def solve(n=7, step=28.0, alt=24.0):
     return len(ok), float(err), max(x.sol['resid_arcsec'] for x in ok)
 
 
+def near_the_pole(faint):
+    """a 50 mm lens on a star tracker: six frames along the southern Milky Way, then one of its own at the south celestial pole, where
+    hardly a star is brighter than magnitude 3.5 and the Magellanic Cloud adds points that are no stars -> frames solved of 7, how far off the last one is in degrees"""
+    cat, mag, _ = catalogue()
+    rng = np.random.default_rng(5)
+    w, h, f, frames = 3032, 2020, 4100.0, []
+    for i, (ra, dec) in enumerate([(150, -58), (165, -60), (180, -62), (195, -62), (210, -60), (225, -58), (46, -79)]):
+        fwd = np.array([np.cos(rad(dec)) * np.cos(rad(ra)), np.cos(rad(dec)) * np.sin(rad(ra)), np.sin(rad(dec))])
+        right = np.cross(fwd, [0, 0, 1.0])
+        right /= np.linalg.norm(right)
+        R = np.stack([right, np.cross(right, fwd), fwd], 1) @ Rz(rad(17.0 * i))
+        R[:, 0] *= np.linalg.det(R)
+        v = cat @ R
+        k = (v[:, 2] > 0.5) & (mag < 6.2)
+        xy = vec2pix(v[k], w, h, f, k1=-0.02, parity=-1)
+        inside = (xy > 5).all(1) & (xy[:, 0] < w - 5) & (xy[:, 1] < h - 5)
+        xy, m = xy[inside] + rng.normal(0, 0.3, (inside.sum(), 2)), mag[k][inside]
+        xy = xy[np.argsort(m + rng.normal(0, 0.3, len(m)))]
+        if i == 6:                                                   # the clusters of the Large Magellanic Cloud, as bright as its stars
+            xy = np.concatenate([np.c_[rng.uniform(2450, 2950, 14), rng.uniform(450, 900, 14)], xy])
+        fr = Frame(f'f{i}', 90.0 * i + 900 * (i == 6), xy, w, h)
+        fr.exp, fr.fwd = 60.0, fwd
+        frames.append(fr)
+    panosolve.solve_frames(frames, f * 1.02, lambda *_: None, faint=faint)
+    last = frames[-1]
+    off = float(np.degrees(np.arccos(np.clip(last.R_sky()[:, 2] @ last.fwd, -1, 1)))) if last.sol else None
+    return sum(x.sol is not None for x in frames), off
+
+
 def stacked_burst(rows=(24.0, 50.0), panels=5, burst=4, step=28.0):
     """Multi-frame-per-panel pano (2 rows x 5 panels x 4 exposures, 3 s burst idle, 30 s pan idle, 60 s row pause),
     with 3/4 of one panel and all 4/4 of another panel blinded by town lights.
@@ -402,6 +431,7 @@ if __name__ == '__main__':
     print(finish())
     print(solve())
     print(stacked_burst())
+    print(near_the_pole(False), near_the_pole(True))
     print(zenith_of_rows(), views(), same_as_before())
     if len(sys.argv) > 1:
         a, m, *_ = scene()

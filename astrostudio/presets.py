@@ -216,7 +216,7 @@ def template(kind, **kw):
         return set_flatten(pl, auto if kw.get('flatten') is None else bool(kw['flatten']))
     if kind == 'pano':                           # fixed-tripod Milky Way panorama, RAW frames
         sp = {k: kw[k] for k in ('lights', 'pixelsize', 'focal') if kw.get(k) not in (None, '', [])}
-        return [{'stage': 'pano_align', 'params': {**sp, 'as_shot': True, 'file_black': True}}, {'stage': 'pano_view', 'params': {'as_shot': True, 'plates': 2}}, *copy.deepcopy(MW_TAIL[1:])]
+        return [{'stage': 'pano_align', 'params': {**sp, 'as_shot': True, 'file_black': True, 'faint': True}}, {'stage': 'pano_view', 'params': {'as_shot': True, 'plates': 2}}, *copy.deepcopy(MW_TAIL[1:])]
     if kind == 'trails':                         # star trails: one direction, many frames in a row
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
         # fringe: red and cyan sides of the trails closed; as_shot: colours and light as the camera shot them; upright: portrait frames turned first;

@@ -138,7 +138,7 @@ def _aligned(ctx, p, share, whole=False):
     focal = p.get('focal') or focal
     f_half = focal / ((pix or 36000.0 / size[0]) * 1e-3 * size[0] / frames[0].w)
     lens, t_ref = panosolve.solve_frames(frames, f_half, ctx.log,
-                                         lambda k, n: share(45 + 10 * k / n, f'định vị sao {k}/{n}'))
+                                         lambda k, n: share(45 + 10 * k / n, f'định vị sao {k}/{n}'), bool(p.get('faint')))
     good = [f for f in frames if f.sol]
     shorts = [f for f in good if f.short]
     if len(shorts) < 2:

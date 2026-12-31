@@ -41,6 +41,7 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 | Để riêng ảnh của máy khác cỡ cảm biến khi nhập (2027-01-01) | `scan.other_size`. Điện thoại: lúc ghép lấy cỡ khung của số đông, bỏ qua tấm khác cỡ (nhánh `feat/thanh-moi-a73`, a92c703) |
 | Gỡ nền Tự động nhận ra quầng sáng ở góc (2027-01-01) | `background._corner_glow`. Điện thoại: `corner_glow` trong `Core/clean.cpp`, nhánh `feat/thanh-moi-a73`, chưa chạy trên máy thật |
 | Tường, cây che một bên không bị tính là tối góc (2027-01-01) | `milkyway._one_sided`, khoá `walls`. Điện thoại: `one_sided` trong `Core/clean.cpp`, nhánh `feat/thanh-moi-a73`, chưa chạy trên máy thật |
+| Pano: định vị tấm chụp vào vùng ít sao sáng (2027-01-01) | `panosolve._solve_known`, khoá `faint`. Điện thoại không cần: ghép bằng cách so sao giữa các tấm với nhau (`solve_views` trong `Core/pano.cpp`), không tra danh mục sao sáng |
 | Thanh "Khử viền tím" cho sao (2026-12-31) | `tone.defringe`: bỏ phần đỏ và lam cùng cao hơn lục ở lớp sao. Điện thoại: có cho deep-sky, Ngân Hà và pano ở nhánh `feat/thanh-moi-a73`, chưa chạy trên máy ảo |
 | Cắt rìa theo số tấm phủ thật (2026-12-31) | `frames.count_cover`. Điện thoại không cần: không cắt ảnh ghép của mình theo độ nhiễu nên không có lỗi mất nửa khung; ảnh ghép từ app khác thì cắt nhiều nhất 8 % mỗi cạnh (`froth`) |
 | Nhắc khi nền còn loang màu (2026-12-31) | `background.uneven`, `presets.sky_uneven`. Điện thoại: `sky_left` trong `Core/clean.cpp`, nhắc ở nhóm Nền trời và bảng Xử lý, nhánh `feat/thanh-moi-a73`, chưa chạy trên máy thật |

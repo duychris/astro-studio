@@ -188,6 +188,8 @@ def rules():
     check('pano+stack: multi-frame bursts solved across blinded panels, zenith found',
           n_ok == n_tot and n_sw <= 2 and b_err < 0.5 and fb_err < 0.5 and raised,
           f'{n_ok}/{n_tot} solved, {n_sw} sweeps, zenith off {b_err:.3f} deg, fallback off {fb_err:.3f} deg, stationary raised={raised}')
+    was, now = pano_synthetic.near_the_pole(False), pano_synthetic.near_the_pole(True)
+    check('pano: a frame without bright stars is placed by fainter ones (new projects)', was == (6, None) and now[0] == 7 and now[1] < .1, f'{was} -> {now}')
     vs, lev = pano_synthetic.views()
     for k, x in vs.items():
         check(f'pano view: {k} fills the frame, is not mirrored, crops and keeps to the size', x['filled'] > 0.99 and x['way'] and
@@ -501,7 +503,7 @@ def regions(rgb, sl, mask):
         diff = np.abs(q - base).max(2)
         if diff.max() < .01:
             idle.append(k)
-        whole = k in ('exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'saturation')
+        whole = k in ('exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'saturation', 'dehaze')
         if not whole and diff[S if k.startswith('ground') else land].max() > 1e-6:
             bad.append(k)
         off = max(off, float(np.abs(R.develop(c, p, (rgb, sl)) - q).mean()))

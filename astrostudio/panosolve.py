@@ -13,7 +13,7 @@ from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
-from .widesolve import build_index, pix2vec, solve_frame, vec2pix
+from .widesolve import build_index, kabsch, pix2vec, solve_frame, sorted_tri, tri_index, vec2pix
 
 SID = 2 * np.pi / 86164.0905          # sidereal rate, rad / s
 LENS = ('f', 'k1', 'k2', 'parity', 'k3', 'cx', 'cy', 'p1', 'p2')          # arguments of pix2vec / vec2pix
@@ -190,8 +190,40 @@ def _refine_guided(fr, R, lens, tree, fullv):
             'ra': float(deg(np.arctan2(c[1], c[0])) % 360), 'dec': float(deg(np.arcsin(c[2]))), 'guided': True}
 
 
-def solve_frames(frames, f0, log=print, progress=lambda *_: None):
-    """Fills frame.sol. f0: focal length in pixels of the solve image. Returns (lens, t_ref)."""
+def _faint_index(cat, side=25.0):
+    """Triangles of stars down to magnitude 4.5 (solve_frame knows those down to 3.5): (tree of their three sides in degrees, stars)"""
+    near = cat[0][cat[1] < 4.5]
+    _, S, V = tri_index(near, rad(side), rad(4))
+    return cKDTree(deg(S)), near[V]
+
+
+def _solve_known(fr, lens, faint, tree, fullv, n=20):
+    """A frame that shows a part of the sky without bright stars, such as the south celestial pole: three stars above magnitude 3.5 in
+    40 x 28 degrees make one triangle, and one of them is not among the 16 brightest points. The lens is known from the other
+    frames, so a triangle fits to a tenth of a degree and fainter stars can be used without false matches."""
+    if len(fr.xy) < n:
+        return None
+    v = pix2vec(fr.xy, fr.w, fr.h, **lens)
+    a, b, c = np.array([(a, b, c) for a in range(n) for b in range(a + 1, n) for c in range(b + 1, n)]).T
+    s, o = sorted_tri(v, a, b, c)
+    s = deg(s)
+    ok = (s[:, 0] > 4) & (s[:, 2] < 25) & (np.diff(s, axis=1).min(1) > 0.3)           # the order of the sides must be certain
+    best = (0, None)
+    for corners, hits in zip(o[ok], faint[0].query_ball_point(s[ok], 0.15)):
+        for q in hits:
+            R = kabsch(v[corners], faint[1][q])
+            m = int(np.isfinite(tree.query(v[:60] @ R.T, distance_upper_bound=rad(0.3))[0]).sum())       # chance: 2 of 60
+            if m > best[0]:
+                best = (m, R)
+        if best[0] >= 30:
+            break
+    sol = _refine_guided(fr, best[1], lens, tree, fullv) if best[0] >= 12 else None
+    return sol if sol and sol['stars'] >= MIN_STARS else None
+
+
+def solve_frames(frames, f0, log=print, progress=lambda *_: None, faint=False):
+    """Fills frame.sol. f0: focal length in pixels of the solve image. faint: frames that nothing else can place are tried with
+    fainter stars. Returns (lens, t_ref)."""
     cat, index = build_index()
     for k, fr in enumerate(frames):
         s = solve_frame(fr.xy[:150], fr.w, fr.h, f0, cat, index) if len(fr.xy) >= 20 else None
@@ -227,6 +259,14 @@ def solve_frames(frames, f0, log=print, progress=lambda *_: None):
                     log(f"   {fr.name}: định vị theo tấm bên cạnh, {sol['stars']} sao")
                     break
         left = [i for i, f in enumerate(frames) if not f.sol]
+        if left and not done and faint:
+            index = _faint_index(cat)
+            for i in left:
+                frames[i].sol = _solve_known(frames[i], lens, index, tree, fullv)
+                if frames[i].sol:
+                    done.append(i)
+                    log(f"   {frames[i].name}: định vị theo sao mờ, {frames[i].sol['stars']} sao")
+            faint, left = False, [i for i, f in enumerate(frames) if not f.sol]                # once: the lens does not change
         if not done:
             break
     for i in left:
