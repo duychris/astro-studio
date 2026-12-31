@@ -9,7 +9,7 @@ import numpy as np
 from astropy.io import fits
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from astrostudio import frames, ownstack, presets  # noqa: E402
+from astrostudio import camera, frames, ownstack, presets, stages  # noqa: E402
 
 W, H = 1440, 960
 
@@ -66,9 +66,46 @@ def run(check):
             a, b = (made(files, lean=k)[0] for k in (False, True))
             check(f'leaning frames: {n} that cover the same are stacked as ever', np.array_equal(a, b))
         check('leaning frames: nothing to level where all cover the same', ownstack.level_out(np.zeros((5, 3, 20, 30))) is None)
+        covered(t, check)
     at = lambda kind, **k: presets.template(kind, **k)[0]['params'].get('lean')  # noqa: E731
     check('leaning frames: asked for by new deep-sky projects alone', at('camera', lights=['a.nef']) is True and at('dwarf', sessions=['a'], calib_dir='') is True
           and at('camera', lights=['a.nef'], preset='milkyway') is None)
+
+
+def covered(t, check):
+    """frames.count_cover: the border is cut where frames are missing, not where the lens made the picture noisy"""
+    d, h, w, n = t / 'cover', 400, 640, 10
+    d.mkdir()
+    rng = np.random.default_rng(3)
+    y, x = np.mgrid[:h, :w].astype(np.float32)
+    far = np.hypot((x - w / 2) / (w / 2), (y - h / 2) / (h / 2))
+    dark = 1 + 4 * np.clip(far - .7, 0, 1)                                      # corners lifted by the flat: every frame there, more noise
+    files = []
+    for k in range(n):
+        a = 3000 + rng.normal(0, 40, (3, h, w)) * dark
+        a[:, :, :60] = 0 if k >= 5 else a[:, :, :60]                            # half of the frames end 60 px from the left
+        files.append(d / f'r_x_{k + 1:05d}.fits')
+        fits.writeto(files[-1], np.clip(a, 0, 65535).round().astype(np.uint16))
+    out = d / 'stk.fits'
+    stack = np.mean([fits.getdata(f) for f in files], 0).astype(np.float32) / 65535
+    fits.writeto(out, stack, fits.Header({'STACKCNT': n}))
+    frames.count_cover(files, out)
+    c = frames.cover(out, (h, w))
+    check('cover: half of the frames read as half, the noisy corner as all', abs(c[200, 20] - .5) < .02 and c[5, w - 5] > .99 and c[200, 300] > .99, f'{c[200, 20]:.2f} {c[5, w - 5]:.2f}')
+    size = {}
+    for counted in (False, True):
+        work = d / f'w{counted:d}'
+        work.mkdir()
+        p = dict(presets.COMBINE, counted=counted)
+        r = stages.st_combine(stages.Context(root=d, work=work, tools={}, log=lambda *_: None), p, {'stacks': [str(out)], 'stacks_aligned': True})
+        size[counted] = fits.getdata(r['linear']).shape[1:]
+    check('cover: only the side with half of the frames is cut away', size[True][0] >= h - 20 and w - 80 <= size[True][1] <= w - 58, f'{size[False]} before, {size[True]} now')
+    camera.upright_fits(str(out), 6)
+    c = frames.cover(out, fits.getdata(out).shape[1:])
+    thin, light = ([float(np.mean(z)) for z in (a[:20], a[-20:])] for a in (c, fits.getdata(out)[1]))          # 0 in half of the frames: half the light
+    check('cover: turned with the picture', c.shape == (w, h) and abs(min(thin) - .5) < .02 and max(thin) > .99 and np.argmin(thin) == np.argmin(light), f'{thin}')
+    p = lambda **k: next(s for s in presets.template('camera', lights=['a.nef'], **k) if s['stage'] == 'combine')['params'].get('counted')  # noqa: E731
+    check('cover: asked for by new deep-sky projects alone', p() is True and p(preset='milkyway') is None and 'counted' not in presets.COMBINE)
 
 
 if __name__ == '__main__':

@@ -354,6 +354,8 @@ def _join(ctx, some, out, full, share, wide=False, lean=False):
     """aligned frames -> the stack; full: see frames.finish"""
     share('stack')
     frames.stack(some, out, lambda v: share('stack', v / 100), full=full, log=ctx.log, wide=wide, lean=lean)
+    if lean:
+        frames.count_cover(some, out)
 
 
 @stage('stack_camera', version=2)

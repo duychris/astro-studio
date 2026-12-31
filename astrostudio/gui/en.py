@@ -464,6 +464,8 @@ WINDOW = {
     'Tự bật khi không có flat': 'On by itself when there are no flats',
     'Khử tối góc còn sót. Nên tắt khi tinh vân phủ gần kín khung.': 'Removes leftover dark corners. Turn off when a nebula almost fills the frame.',
     'Gỡ nền lại và chạy tiếp': 'Redo gradient and continue',
+    'Nền trời còn loang màu. Gỡ nền kiểu Tự động thường sạch hơn.': 'The sky still changes color across the picture. The Automatic method usually leaves it cleaner.',
+    'Đổi cách gỡ nền': 'Change how the gradient is removed',
     'Định vị & cân màu': 'Plate solve & color',
     'Màu thật của máy ảnh': 'True camera colors',
     'Tách màu bị lẫn trong cảm biến, tinh vân và sao đúng màu hơn': 'Separates colors mixed in the sensor, for truer nebulae and stars',
@@ -2195,6 +2197,7 @@ ENGINE = {
         '   fogged-in frames left out: {p0}/{n}',
     '   {p0} ảnh lệch khung nhau: cân nền từng ảnh, nhạt dần ở mép':
         '   {p0} frames cover different parts: each sky levelled, fading towards the edges',
+    '   nền còn lệch: sáng {light:.1f} %, màu {colour:.1f} %': '   sky still uneven: light {light:.1f} %, color {colour:.1f} %',
     '   giữ bụi: nền sáng được gỡ sau khi tách sao':
         '   keep dust: the background is taken off once the stars are out',
     '   ! ảnh có quá ít nền để đo: giữ nguyên nền':

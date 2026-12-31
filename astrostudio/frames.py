@@ -724,6 +724,40 @@ def stack(files, out, say=None, even=False, full=False, log=lambda *_: None, wid
     return Path(out)
 
 
+def cover_file(stack):
+    return Path(stack).with_suffix('.cover.png')
+
+
+def count_cover(files, out, step=4):
+    """How many of the aligned frames reach each place of the picture, 255 = all of them, one value for step x step pixels, rows as in the
+    FITS file. Written beside the stack: noise cannot tell it, corners the lens darkened are noisier with every frame there."""
+    n, seen = 0, None
+    for f in files:
+        with fits.open(f, memmap=True, do_not_scale_image_data=True) as hl:
+            d, zero = hl[0].data, hl[0].header.get('BZERO', 0)
+            a = np.asarray(d[..., step // 2::step, step // 2::step])
+            has = a != (-zero if a.dtype.kind == 'i' and zero else 0)      # 0 is "nothing there"; 16 bit files keep it as -32768
+            has = has.all(0) if has.ndim == 3 else has
+        seen = has.astype(np.uint16) if seen is None else seen + has
+        n += 1
+    cv2.imencode('.png', np.round(255. * seen / max(n, 1)).astype(np.uint8))[1].tofile(str(cover_file(out)))
+
+
+def cover(stack, shape):
+    """0..1 as count_cover() wrote it, on the pixels of this stack (turned upright with it), or None"""
+    f = cover_file(stack)
+    if not f.exists():
+        return None
+    c = cv2.imdecode(np.fromfile(str(f), np.uint8), cv2.IMREAD_GRAYSCALE)
+    if c is None:
+        return None
+    from .camera import upright
+    c = np.ascontiguousarray(upright(c, fits.getheader(stack).get('ASUPRIGH')))
+    if abs(c.shape[0] / c.shape[1] - shape[0] / shape[1]) > .02:
+        return None                                                        # not the cover of this picture
+    return cv2.resize(c, (shape[1], shape[0]), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255
+
+
 def finish(path, even, full):
     with fits.open(path, memmap=False) as hl:
         a, hdr = np.array(hl[0].data, F32), hl[0].header.copy()

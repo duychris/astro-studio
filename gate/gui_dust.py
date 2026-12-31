@@ -119,6 +119,24 @@ w.ui_vals = old
 w.f_view.button(sky).click()
 w._show_rows()
 check('object mask: not offered in the looks of older projects, which do not read it', not faint.isVisible() and not w.f_mask.isVisible())
+# ---- the note about a sky that still changes colour
+rec = w.proj.data['state'][w.proj.stage_id(w.proj.index_of('finish') - 1)]['art']
+line = w.proj.data['pipeline']
+keep = [s for s in line if s['stage'] != 'flatten_bg']
+seen = {}
+for name, pl, left in (('uneven', keep, [16.8, 13.5]), ('even', keep, [4.6, 2.2]), ('older', keep, None), ('flattened', keep[:-2] + [{'stage': 'flatten_bg', 'params': {}}] + keep[-2:], [16.8, 13.5])):
+    seen[name] = presets.sky_uneven(pl, {'sky_left': left} if left else {})
+check('sky note: only where colour was left and nothing flattens it later', seen == {'uneven': True, 'even': False, 'older': False, 'flattened': False}, str(seen))
+if len(keep) == len(line):
+    for left in ([4.6, 2.2], [16.8, 13.5]):
+        rec['sky_left'] = left
+        w._enter_finish()
+        pump(.5)
+        check(f'sky note: {left}', w.f_sky.isVisible() == (left[1] > 6))
+    shots('sky_note')
+    w.f_sky.findChild(type(w.b_colour)).click()
+    pump(.4)
+    check('sky note: its button opens the colour page', w.stack.currentIndex() == 4)
 print(len(bad), 'failed')
 w.close()
 sys.stdout.flush()

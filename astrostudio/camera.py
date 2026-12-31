@@ -382,6 +382,15 @@ def orientation(files):
     return None
 
 
+def upright(d, orient):
+    """rows as in a FITS file (bottom-up) turned as the camera was held"""
+    import numpy as np
+    if orient not in (3, 6, 8):
+        return d
+    k = {3: 2, 6: -1, 8: 1}[orient]                         # turns, counter-clockwise, of the picture as seen
+    return np.flip(np.rot90(np.flip(d, -2), k, axes=(-2, -1)), -2)
+
+
 def upright_fits(path, orient, log=lambda *_: None):
     """Turn a FITS made of a RAW file so that it stands as the camera held it (once: the header remembers)."""
     import numpy as np
@@ -392,8 +401,7 @@ def upright_fits(path, orient, log=lambda *_: None):
         h, d = hl[0].header.copy(), np.array(hl[0].data)
     if h.get('ASUPRIGH'):
         return
-    k = {3: 2, 6: -1, 8: 1}[orient]                         # turns, counter-clockwise, of the picture as seen
-    d = np.flip(np.rot90(np.flip(d, -2), k, axes=(-2, -1)), -2)         # FITS rows run bottom-up
+    d = upright(d, orient)
     h['ASUPRIGH'] = (orient, 'turned upright from EXIF')
     fits.writeto(path, np.ascontiguousarray(d), h, overwrite=True)
     log(f'   ảnh chụp {"ngược" if orient == 3 else "dọc"}: đã xoay cho đứng như lúc cầm máy')

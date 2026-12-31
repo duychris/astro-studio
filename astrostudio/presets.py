@@ -96,6 +96,12 @@ def modernise(pipeline, stages=OWN_STEPS):
     return pipeline
 
 
+def sky_uneven(pipeline, art):
+    """the plane took the gradient off, yet the sky still changes colour from corner to corner (background.uneven)"""
+    left = (art or {}).get('sky_left')
+    return bool(left) and left[1] > 6 and not any(s['stage'] == 'flatten_bg' for s in pipeline)
+
+
 def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
     # real colours (colour.py); older projects have no key and stay as they are. grain: the rim of a wide galaxy is not left green
     spcc = {'colour': True, 'fringe': True, 'grain': True}
@@ -196,7 +202,7 @@ def template(kind, **kw):
         sp['check_frames'] = True                # names frames with a lamp or a lit band in them; changes no pixel
         if kw.get('skip'):
             sp['skip'] = list(kw['skip'])
-        comb = dict(COMBINE)
+        comb = dict(COMBINE, counted=True)       # how many frames reach a place is counted (frames.count_cover), not guessed from the noise
         if kw.get('mosaic'):                     # several fields: a stack for each, joined by plate solve (mosaic.py)
             sp['mosaic'] = True
             comb.update(align='wcs', frame='auto', **({} if sp.get('flats') else {'level_sky': True}))

@@ -220,6 +220,16 @@ def plane(img, degree=1, samples=20, tolerance=1., log=print):
     return out, keep
 
 
+def uneven(img):
+    """How much of the sky a plane left behind: (light, colour), the span of a gently bent surface over the picture in % of the sky.
+    Measured on finished stacks: 5 of light and 2 of colour look even, 9 of colour shows as a blue and a green corner."""
+    surf, _ = plane(img, 2, log=lambda *_: None)
+    s = surf[:, ::16, ::16]
+    d = s / np.maximum(np.median(img[:, ::16, ::16], axis=(1, 2)), 1e-9)[:, None, None]
+    span = lambda a: float(np.percentile(a, 98) - np.percentile(a, 2)) * 100  # noqa: E731
+    return span(d.mean(0)), max(span(d[0] - d[1]), span(d[2] - d[1])) if len(d) == 3 else 0.
+
+
 def _step(x, lo, hi):
     t = np.clip((x - lo) / (hi - lo), 0, 1)
     return t * t * (3 - 2 * t)

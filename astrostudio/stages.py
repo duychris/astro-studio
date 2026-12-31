@@ -516,6 +516,7 @@ def st_combine(ctx, p, art):
     if len(stacks) == 1 or (art.get('stacks_aligned') and not p.get('register')):
         ps = [str(d / f'stk_{i:05d}.fits') for i in range(1, len(stacks) + 1)]
         ctx.log('   stacks share one reference: no re-registration')
+        moved = False
         fw_auto = None
         if not p.get('fwhm'):
             fw_auto = [m['fwhm'] if np.isfinite(m['fwhm']) else 1.0 for m in frames.measure(ps)]       # star width of each stack
@@ -523,6 +524,7 @@ def st_combine(ctx, p, art):
         src = [d / f'stk_{i:05d}.fits' for i in range(1, len(stacks) + 1)]
         ms = frames.measure(src)
         laid = frames.apply(src, frames.align(ms), lambda f: d / f'r_{f.name}')
+        moved = True
         if len(laid) < len(src):
             ctx.log(f'   ! {len(src) - len(laid)} stack không canh được theo sao nên không ghép vào')
         ps = [str(o) for _, o in laid]
@@ -555,7 +557,8 @@ def st_combine(ctx, p, art):
         m = cv2.erode(val[i].astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32)
         m = cv2.GaussianBlur(m, (0, 0), 6) * m
         if p.get('edge_depth'):
-            m = m * _edge_depth(s, val[i])
+            c = frames.cover(stacks[i], s.shape[1:]) if p.get('counted') and not moved else None
+            m = m * (_edge_depth(s, val[i]) if c is None else c)
         out += n * m * wgt
         wsum += m * wgt
         ctx.log(f'   {Path(ps[i]).name}: {cnt[i]} frames, FWHM {fw[i]:.2f}, weight {wgt:.2f}')
@@ -634,7 +637,9 @@ def _bge(ctx, p, src, method):
     imwrite(ctx.work / 'removed_model.png',
             cv2.applyColorMap((mm * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS)[::4, ::4])
     imwrite(ctx.work / 'sky_tiles.png', np.kron(keep[::-1], np.ones((8, 8))).astype(np.uint8) * 255)
-    return {'linear': str(out)}
+    light, colour = background.uneven(res)
+    ctx.log(f'   nền còn lệch: sáng {light:.1f} %, màu {colour:.1f} %')
+    return {'linear': str(out), 'sky_left': [round(light, 2), round(colour, 2)]}
 
 
 @stage('bge', version=1)

@@ -503,7 +503,7 @@ def join(ctx, p, items):
     Brightness and colour follow the stars two stacks share, the sky level the empty sky they share. `level_sky` (stacks
     made without flats): each stack's own sky is flattened first, or the dark corners would show as a grid."""
     from astropy.io import fits
-    from . import background, wcsalign
+    from . import background, frames, wcsalign
     from .stages import _edge_depth
     ref = max(range(len(items)), key=lambda i: (items[i]['frames'], items[i]['shape'][0] * items[i]['shape'][1]))
     if isinstance(p.get('ref'), int) and 0 <= p['ref'] < len(items):
@@ -544,7 +544,9 @@ def join(ctx, p, items):
         # the rim holds only some of the frames (dither, field rotation)
         valid = cv2.erode(valid.astype(np.uint8), np.ones((9, 9), np.uint8), borderValue=0) > 0
         # part of the frames only means another sky level too, which showed as a line where the next field takes over
-        depth = _edge_depth(a, valid)
+        depth = frames.cover(it['file'], a.shape[1:]) if p.get('counted') else None
+        if depth is None:
+            depth = _edge_depth(a, valid)
         full = valid & (depth > 0.8)
         valid = full if full.sum() > 0.8 * valid.sum() else valid & (depth > 0.5)
         del depth, full

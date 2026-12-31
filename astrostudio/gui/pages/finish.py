@@ -959,6 +959,17 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         v.setContentsMargins(16, 0, 16, 16)
         v.setSpacing(8)
         steady(sc, v)
+        self.f_sky = QWidget()                  # the sky is still blue in one corner and green in another: no slider takes that off
+        row = QVBoxLayout(self.f_sky)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        row.addWidget(label(tr('Nền trời còn loang màu. Gỡ nền kiểu Tự động thường sạch hơn.'), 'caption', wrap=True))
+        b = QPushButton(tr('Màu & nền…').replace('&', '&&'))
+        b.setToolTip(tr('Đổi cách gỡ nền'))
+        b.clicked.connect(lambda: self.rail.select(4))
+        row.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
+        self.f_sky.hide()
+        v.addWidget(self.f_sky)
         self.f_show_box = QWidget()             # picking a layer keeps the whole picture: seeing it alone is asked for here
         row = QHBoxLayout(self.f_show_box)
         row.setContentsMargins(0, 0, 0, 0)
@@ -1041,6 +1052,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             return
         self._load_saved_finish()
         rec = self.proj.data['state'].get(self.proj.stage_id(fi - 1), {})
+        self.f_sky.setVisible(presets.sky_uneven(self.proj.data['pipeline'], rec.get('art')))
         if self._finish_ready(rec, ('linear', 'starless')):
             self._start_preview((rec['art']['linear'], rec['art']['starless']), 'finish')
 
