@@ -345,7 +345,7 @@ def st_mw_split(ctx, p, art):
             if p.get('balance'):                 # the sky by its stars, the land by itself
                 pct(80, 'cân màu theo sao')
                 file = p['ground'] and ctx.work.parent.parent / p['ground']
-                star = starwhite.by_stars(ctx, p['balance'], (lambda W, H: painted_sky(file, W, H)) if file else None)
+                star = starwhite.by_stars(ctx, p['balance'], (lambda W, H: painted_sky(file, W, H)) if file else None, bool(meta.get('file_black')))
                 a = starwhite.develop(a, got, burnt, m, star, camera.daylight(raw), ctx.log)
             else:
                 a = camera.maker_colour(a, *got, burnt) / np.float32(burnt)
@@ -429,7 +429,7 @@ def st_mw_finish(ctx, p, art):
 
 @stage('mw_layers', version=3)
 def st_mw_layers(ctx, p, art):
-    return _finish(ctx, {**p, **how_shown(_need(art, 'sky_info', 'mw_layers'))}, art, 'mw_layers', mwlayers.finish)
+    return _finish(ctx, {**p, **how_shown(_need(art, 'sky_info', 'mw_layers')), 'masks': mwlayers.load_masks(ctx.root, p, ctx.log)}, art, 'mw_layers', mwlayers.finish)
 
 
 def _finish(ctx, p, art, name, make):

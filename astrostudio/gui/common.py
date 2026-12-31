@@ -271,7 +271,7 @@ class PreviewThread(QThread):
             kind = {'pano_finish': PanoPreview, 'mw_finish': MilkyWayPreview, 'mw_layers': LayersPreview,
                     'trails_finish': TrailsPreview, 'timelapse_finish': TimelapsePreview}.get(self.stage, FinishPreview)
             prev = kind(*self.paths, crops=self.crops)
-            if self.stage == 'finish':
+            if self.stage in ('finish', 'mw_layers'):
                 prev.root = self.root
             self.prev = prev
             before = self.prev.linear_view()

@@ -84,7 +84,7 @@ def stack(tmp, frames, pause=0, clean=True, orient=1, step='star_trails', **more
         f.write_bytes(b'x' * 1000)
     lines = []
     stages_trails._decode = lambda ctx, fs, black, size: (frames[int(f.stem[4:])].copy() for f in fs)
-    camera.raw_black = lambda f: BLACK
+    camera.raw_black = lambda *_: BLACK
     flashes.look = lambda fs, tell: np.stack([flashes.small(bare(frames[int(f.stem[4:])]), GRID) for f in fs])
     stages_trails.colour.find = lambda *_: None
     stages_trails.sensor.readings = lambda *_: None                               # these frames never lay on a sensor

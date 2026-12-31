@@ -397,10 +397,26 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             q.group.idClicked.connect(lambda _: self._show_tl_group(q) if tl_tabs else self._show_trail_group(q))
             v.addWidget(gbox)
         if regions:
-            q.solo = QCheckBox(tr('Làm tối các vùng khác'))
-            q.solo.setToolTip(tr('Để nhìn rõ vùng đang chỉnh, ảnh xuất không đổi'))
+            q.solo = QCheckBox(tr('Xem vùng đã chọn'))
+            q.solo.setToolTip(tr('Phủ đỏ chỗ các thanh chỉnh tới, ảnh xuất không đổi'))
             q.solo.toggled.connect(lambda _: self._set_view(q.view.checkedId()))
             v.addWidget(q.solo)
+            q.tools = QWidget()
+            h = QHBoxLayout(q.tools)
+            h.setContentsMargins(0, 0, 0, 0)
+            h.setSpacing(8)
+            q.b_mask = QPushButton(tr('Sửa vùng…'))
+            q.b_mask.setToolTip(tr('Tô thêm hoặc tẩy bớt, mép tự mềm lại'))
+            q.b_mask.clicked.connect(lambda: self.start_region_edit(REGION_VIEWS[max(0, q.view.checkedId())][1]))
+            h.addWidget(q.b_mask)
+            q.b_seen = QPushButton(tr('Khoanh lại cho sát'))
+            q.b_seen.setToolTip(tr('Ôm từng đám sao, chừa khe bụi và mây, thay cho dải rộng kiểu cũ'))
+            q.b_seen.clicked.connect(self._see_band)
+            h.addWidget(q.b_seen)
+            h.addStretch()
+            v.addWidget(q.tools)
+            q.mask_note = label('', 'caption', wrap=True)
+            v.addWidget(q.mask_note)
             q.note = label(tr('Ảnh gần như không có Ha. Máy chưa độ thường không ghi được.'), 'caption', wrap=True)
             v.addWidget(q.note)
         sliders, defaults, _ = LAND[stage]
@@ -577,6 +593,14 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                     b.set_edited(n for n, *_ in HUE_BANDS if not q.rows[f'{base}_{n}' if n else base].is_default())
         q.solo.setVisible(i > 0)
         prev = self.preview.prev if getattr(self, 'preview', None) else None
+        name, vals = REGION_VIEWS[i][1], getattr(self, 'ui_vals', None) or {}
+        band = name in ('mw', 'sky')                 # one is what the other leaves
+        q.tools.setVisible(band or name == 'ha')
+        q.b_seen.setVisible(band and bool(getattr(prev, 'can_see', False)) and not vals.get('mw_seen'))
+        note = tr('Đang theo vùng đã tô tay.') if vals.get('mask_mw' if band else f'mask_{name}') else \
+            tr('Sao và đất đã tách lúc ghép, chỉ xem được.') if name in ('stars', 'land') and q.solo.isChecked() else ''
+        q.mask_note.setText(note)
+        q.mask_note.setVisible(bool(note))
         q.view.button(5).setVisible(getattr(prev, 'has_land', True))
         on = bool(q.rows['bge'].value())
         q.rows['bge_amount'].setEnabled(on)
@@ -584,6 +608,18 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         q.note.setVisible(REGION_VIEWS[i][1] == 'ha' and not getattr(prev, 'has_ha', True))
         for b, (name, _), (_, keys, _) in zip(q.view.buttons(), REGION_VIEWS, q.groups):
             b.setText(f'{name} •' if self._group_moved(q, keys) else name)
+
+    def _see_band(self):
+        """a project from before the band was measured point by point"""
+        if not self._mine():
+            return
+        self._settle.stop()                          # a step of its own for undo
+        self._before_edit('mw_seen')
+        self._settle.stop()
+        self.ui_vals['mw_seen'] = 1.0
+        self._show_region(self.land['mw_layers'])
+        self._finish_busy()
+        self._debounce.start()
 
     def _land_view(self):
         """what the preview of a landscape draws"""
@@ -1189,7 +1225,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             return
         if self._land():
             self._before_edit('defaults')
-            self._set_land_ui({k: self.ui_vals[k] for k in ('style', 'land') if k in self.ui_vals})     # what was painted is no slider
+            self._set_land_ui({k: self.ui_vals[k] for k in ('style', 'land', *mwlayers.CHOICES) if k in self.ui_vals})     # what was painted is no slider
             self._debounce.start()
         else:
             self._load_defaults()

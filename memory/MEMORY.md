@@ -10,6 +10,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [File trên máy trước](local-files-first.md) — ảnh để thử nằm ở `C:\Users\admin\Downloads`, quét ở đó; không tối ưu cho NAS, không dùng ổ Z:
 - [Bộ ảnh X9 Ultra](bo-anh-x9-ultra.md) — RAW điện thoại để thử app; hai loạt tripod có cây thật; danh sách tấm bị đèn rọi
 - [Bộ ảnh X-T5](bo-anh-xt5.md) — RAF X-Trans để thử app; tấm nào dùng cho việc gì; JPEG trong RAF lệch RAW
+- [RAW mẫu các hãng](raw-mau-cac-hang.md) — file mẫu, nguồn tải, cách thử ảnh xem trước; bẫy của CR2; mức đen mỗi đời máy một khác
 - [Bộ cài kèm công cụ, gửi bản mới](phat-hanh-bo-cai.md) — đích phát hành; app tự cập nhật, phát hành chỉ bằng `setup/release.py`, giữ khoá ký
 - [San nền tự bật](san-nen-tu-dong.md) — máy ảnh không có flat
 - [Gate và cache](gate-va-cache.md) — chỉ gate khi cần, đúng phần vừa sửa; gate đủ một lần trước khi gộp; khi nào tăng version
@@ -39,7 +40,7 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Timelapse](timelapse.md) — 3 bước prep/finish/export, FFmpeg tuỳ chọn, proxy 16-bit, deflicker giữ dốc sáng, Holy Grail + PCHIP, sao chổi trên nền trời, bám lõi Ngân Hà, nối nhiều đêm, ô bỏ khung sương trùm; file dở không để ở output
 - [Ngừng dài là set khác](ngung-dai-la-set-khac.md) — không ghép qua chỗ ngừng dài, cũng không qua chỗ máy bị lệch; kiểm từng tấm dark
 - [AI là phần tải thêm](ai-tai-them.md) — người dùng tự tải model; tích "Giữ tiền cảnh" là AI tìm trời, phần còn lại thành đất, sửa bằng cọ
-- [Mask Ngân Hà](mask-ngan-ha.md) — viền tan thật rộng, giáp đất sát mép; AI không khoanh được dải
+- [Mask Ngân Hà](mask-ngan-ha.md) — ôm theo ánh sáng trong ảnh, mép mềm, giáp đất sát mép; nét tô, tẩy lưu cứng, app tự làm lại mép; AI không khoanh được dải
 - [Tripod và tracker](tripod-va-tracker.md) — hai kiểu chụp, đất xử lý khác nhau; tách cây bằng trời sạch x bóng cây
 - [Dải nhạt màu khi làm nổi](dai-nhat-mau-khi-lam-noi.md) — thanh từng nhân sáng cả lớp trời xám trước dải; nay ánh sáng thêm vào mang màu của dải (`own_band`, dự án mới)
 - [Không còn Siril](thu-stack-rieng.md) — từ 0.3.9 mọi bước là code của app (raw, debayer, frames, ownstack, platesolve, spcc); số đo so với Siril, bẫy; đừng đưa Siril trở lại

@@ -61,15 +61,15 @@ def some(files, n=3):
     return [files[i] for i in sorted({round(k * (len(files) - 1) / max(n - 1, 1)) for k in range(n)})] if files else []
 
 
-def by_stars(ctx, files, sky=None):
+def by_stars(ctx, files, sky=None, own_black=False):
     """RAW frames of the set -> gains (R, G = 1, B) on the sensor's own colours that make a star like the sun white, or None.
-    sky: function (width, height) -> sky mask of the whole upright frame"""
+    sky: function (width, height) -> sky mask of the whole upright frame; own_black: see camera.raw_black"""
     light = []
     for f in some(files):
         got, burnt = sensor.readings(f), camera.white_level(f)
         if got is None or not burnt:
             continue
-        black = camera.raw_black(f) or 0
+        black = camera.raw_black(f, own_black) or 0
         m = None
         if sky is not None:
             turn = {3: 2, 6: -1, 8: 1}.get(camera.orientation([f]), 0)

@@ -2,22 +2,76 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Bản 0.5.1 (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, worktree `github-en`, tách từ `main` 635402e)
+## Bản 0.5.1 (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, worktree `github-en`)
 
-Chủ dự án: "Dựng và kiểm bản có các lỗi vừa sửa; mày duyệt rồi mới phát hành", "đợi task ux". CHƯA phát hành. Phát hành chỉ khi chủ dự án nói rõ.
+Chủ dự án: "build bản 0.5.1 cho PC rồi update đi". CHƯA phát hành. Phát hành chỉ khi chủ dự án nói rõ.
 
-- Mã app trùng `main` 635402e, chỉ khác số bản và `setup/release_notes.json`. Ghi chú trong app phải ngắn: hộp báo bản mới rộng 308 điểm, quá 8 dòng là nút tải bị khuất.
-- CR2 của Canon: 0.5.0 không xem trước được file nào (0/25 file thật), bản này 25/25, tô đất được cả 31 file CR2, CR3 mẫu.
-- Đã dựng từ commit a493a17, nằm ở `dist/` của worktree `github-en` (không lên git): setup.exe, windows.zip, hai `.dmg`, AppImage. Bài phát hành GitHub soạn sẵn: `dist/release-0.5.1.md` (còn thiếu SHA-256).
-- VERIFIED: gate đủ 857 mục, M31 và Orion lệch 0. App đóng gói: `gate/portable.py`, `update_installer.py` đạt; CR2 của 350D, 600D, 750D và CR3 của R6 thả vào cửa sổ, tô được đất.
-  Mac hai chip và Linux: 850 mục mỗi bản, Mac đã ký và công chứng, Linux mở được trên bảy hệ (lượt GitHub 52809908041, 52809915648).
-- VERIFIED bằng app đóng gói trên ảnh thật: `kiem-0.5.1-cay-kho` (X9, 30 tấm) hết mảng nâu, cây sạch ở 100 %; `kiem-0.5.1-timelapse` (X-T5, 60 khung cuối) sáng đều qua chỗ đổi DR. Chưa dựng lại đủ 272 khung.
-- PENDING: kéo thả thật từ File Explorer; cài 0.5.1 đè lên bản 0.5.0 đang dùng; chủ dự án duyệt.
-- Không gồm: `fix/xem-truoc-raw` (CRW, máy hiếm, chưa commit) và `feat/mask-ngan-ha` (0dda1e9, chưa gộp).
+- Đã gộp `main` c97d265 vào nhánh: mã app trùng `main`, chỉ khác số bản và `setup/release_notes.json`. Ghi chú trong app phải ngắn: hộp báo bản mới rộng 308 điểm, quá 8 dòng là nút tải bị khuất.
+- Bản dựng lúc 01:10 từ a493a17 (thiếu vùng Ngân Hà ôm sát, mức đen theo file, ảnh xem trước dựng từ RAW) đã thay. Bản Mac, Linux trong `dist/` vẫn là bản a493a17: muốn phát hành thì phải dựng lại.
+
+## Vùng Ngân Hà ôm sát, xem và sửa mask (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`, tách từ `main` 2930c75, đã gộp vào `main` và đẩy lên GitHub 2026-12-31, chủ dự án đồng ý, chưa phát hành)
+
+Chủ dự án: "Ở phần mask ngân hà chưa thông minh như mask HA. Ngoài ra, thay vì Làm tối các vùng khác thì đổi thành: Xem vùng đã chọn => hiển thị mask => có thể modify mask - tự tạo lại feather sau khi tẩy".
+
+- Nguyên nhân: từ 0.5.0 `skyplates.band()` (bản đồ, đã lấp khe bụi) thay hẳn phần đo trong ảnh, rồi `_feather` làm mềm thêm.
+- `skyplates.light_of_band()`: tách ảnh thành nền chậm + dải theo bản đồ, phần dư cỡ đám mây sao và khe bụi là tiếng nói của ảnh. Ảnh không khớp bản đồ (mây che, chưa định vị) thì trả `None`, dùng vùng cũ. `mwlayers._melt` làm mép mềm.
+- Tham số mới của `mw_layers` (`mwlayers.CHOICES`), mặc định không đổi gì, không tăng `version`: `mw_seen` (mẫu dự án mới đặt 1), `mask_mw`, `mask_ha` (tên PNG trong thư mục dự án). `masked(c, p)` chọn vùng theo ba khoá này; khoá `reach` là chỗ thanh Ngân Hà tác động.
+- PNG lưu nét cứng: 255 tô thêm, 0 đã tẩy, 128 theo app. `painted()` dựng mép mềm từ đó mỗi lần, nên tẩy đi tẩy lại không mòn mép. Nền trời sửa qua mask Ngân Hà đảo ngược. Ha tô thêm chỉ lấy ánh đỏ có thật trong ảnh.
+- Giao diện: `finish.py` (`_show_region`, `_see_band`), `areas.py` (kind `region`), `widgets.py` (`land_show`, `veil`). Xoá dự án thì xoá luôn `mw_*.png`, `ha_*.png` (`project.to_remove`).
+- VERIFIED: ảnh D4 và X-T5 với 24 tổ hợp cách mở, thanh trượt, cỡ ảnh: không bật gì thì trùng từng byte với `main`. Bước `mw_layers` thật trên ảnh OPPO 12 Mpx có tẩy: tệp xuất lệch bản xem trước 0,0009.
+- VERIFIED: `region_mask_synthetic` 18, `plates_synthetic` 21, `milkyway_scene` 61, `as_shot` 20, `as_shot_more` 15, `milkyway_split` 11, `autotune_synthetic` 48, `trees_*` 52, `areas` 30, `rules` 139; `gui_region_mask` 26 trên bản sao `d600alc-2` và `oppo-cay-leu-050`; `gui_regions`, `gui_export_view` (phần `edit`), `gui_areas`, `gui_land`, `gui_auto`, `gui_round3`, `gui_timelapse`, `gui_trails project`, `i18n_check` đạt.
+- Trượt sẵn từ `main`, chưa sửa: `gui_dot3` đòi 26 thanh vệt sao trong khi `main` có 28; `gui_dot1` nút xanh khi thiếu `starnet` (đã ghi bên dưới), phần pano của bài này thiếu dữ liệu nên chưa chạy.
+- Còn sót: ảnh X-T5 (vùng Thiên Nga) có một cột hẹp ở mép trái bị nhận nhầm, vì stack sáng sẵn ở đó. Tẩy tay được.
+- VERIFIED (2026-12-31, commit 0dda1e9): gate đủ `run_parallel.py` 840 mục đạt, M31 và Orion lệch 0.
+- PENDING: chủ dự án chưa tự tô thử. Chưa thử trên Mac, Linux, và trên pano thật. Mở trang Hoàn thiện của dự án có bản đồ lâu thêm khoảng 2 giây.
+- App điện thoại (`Core/band.cpp`) CHƯA có `light_of_band`; `band()` giữ nguyên nên hai bên vẫn khớp phần cũ.
+- Đã lấy `main` 635402e về (2026-12-31), gỡ vướng ở 7 tệp: giữ "Xem vùng đã chọn", lấy câu rút gọn của `main`, chữ mới viết lại cho ngắn; `project.to_remove` nhận cả `land_`, `sky_`, `area_`, `mw_`, `ha_`.
+- VERIFIED (bản gộp, offscreen): `gui_region_mask` 26 trên bản sao `d600alc-2` và `oppo-cay-leu-050`, `gui_regions`, `gui_export_view` (phần `edit`), `gui_areas`, `gui_land`, `gui_auto`, `gui_round3`, `gui_timelapse`, `gui_trails project`, `gui_compare`, `gui_projects`, `gui_newimport`, `gui_takes`, `gui_delete`, `i18n_check` đạt. Đã xem ảnh chụp cửa sổ 1440 và 1100, tiếng Việt và tiếng Anh. `gui_dot2`, `gui_dot3` trượt đúng các mục trượt sẵn.
+- VERIFIED (bản gộp 1ae7d3d, 2026-12-31 06:02): gate đủ `run_parallel.py` 875 mục đạt, M31 và Orion lệch 0.
+- `main` tiến tiếp lên ad3ccaa (ba bản sửa RAW) trong lúc gate chạy: đã lấy về lần nữa, chỉ vướng CHANGELOG và HANDOFF. `gui_region_mask`, `gui_land`, `gui_newimport`, `gui_takes`, `gui_dot4_import` (thêm `mw_seen` vào `SINCE`), `i18n_check` đạt trên bản này.
+- VERIFIED (bản đã gộp, 33328a1): gate đủ `run_parallel.py` 884 mục đạt, M31 và Orion lệch 0.
+
+## Mức đen của máy ảnh đời cũ, flat không có bias (Claude, 2026-12-31, nhánh `fix/muc-den-raw`, tách từ `fix/xem-truoc-raw`, đã gộp vào `main` và đẩy lên GitHub 2026-12-31, CHƯA phát hành)
+
+Tìm ra lúc thử ảnh xem trước bằng RAW mọi hãng; chủ dự án: "Commit, sửa mức đen".
+
+- **Nguyên nhân**: `camera.BLACK` ghi một số cho cả hãng (Canon 2048). Không có dark hay bias thì mọi bước ghép trừ số đó; file 5D mẫu có điểm sáng nhất là 1424 nên mất sạch.
+- **Sửa**: `camera.raw_black(path, own=True)` hỏi LibRaw mức đen của chính file (`raw.black`). Hai số lệch dưới 10 % thì giữ số cũ: số của LibRaw nhích theo từng tấm (X-T5 1020 tới 1023), có file còn sai (DNG đổi từ phim 5D Mark III: 2145, trong khi điểm tối nhất là 2063).
+- Tham số `file_black` ở `stack_camera`, `pano_align`, `star_trails`, `timelapse_prep`, chỉ dự án mới có. Không tăng `version`; dự án cũ giữ nguyên kết quả. `stack_camera` ghi nó vào `meta` để `mw_split` đo sao bằng cùng số đó.
+- `stages_camera._cut_at_zero`: LibRaw nói 0 chưa chắc máy đã cắt nhiễu ở 0 như Nikon D4 (Pentax K10D, Sony A350 vẫn đứng cao hơn 0 vài mức), nên với các máy đó phải nhìn dark rồi mới dùng cách tính của D4.
+- VERIFIED, RAW thật chép ra vài tấm rồi chạy bước ghép thật: 5D (Ngân Hà, timelapse) và 350D (timelapse) trước đen 100 %, Pentax K-x đen 92 %; nay sáng và đúng màu như JPEG của máy.
+- VERIFIED, `gate/raw_black.py`: 191 file mẫu, 0 file sai. Bảng cũ cắt mất hơn 20 % điểm ảnh ở 61 file của 54 đời máy.
+- VERIFIED: 78 file lấy đều trong mọi bộ RAW của chủ dự án (D600, D4, Z6 II, X-T5, X9 Ultra) cho mức đen y như cũ.
+- VERIFIED: 18 phần gate dính tới mức đen đạt hết, 437 mục (`camera_synthetic`, `dark_land`, `light_of_the_frames`, `as_shot`, vệt sao, timelapse…). `trails template` trong `run_gate.py` thêm `file_black` vào danh sách tham số chờ đợi.
+- VERIFIED, bản đã gộp với `main` 635402e: gate đủ (`run_parallel.py`) 866 mục đạt, M31 và Orion lệch 0.
+- PENDING: chưa có bộ ảnh đêm thật nào chụp bằng Canon đời cũ để thử trọn dự án. Với file 5D thật, bước vệt sao chạy trọn; pano nhận đúng 128 rồi dừng ở bước tìm sao vì ảnh mẫu chụp ban ngày.
+- **Có flat mà không có dark, không có bias** (chủ dự án: "Sửa flat rồi gộp"): `frames.calibrate` chia flat khi mức đen còn trong ảnh, nên góc bị nâng quá tay, máy nào cũng vậy. Nay có `under`: flat chỉ nhân phần nằm trên mức đen, mức đen để nguyên trong khung như trước. Đi cùng `file_black`, chỉ dự án mới. `frames.json` ghi `under` để `one_light` (tách cây) làm y như vậy.
+  VERIFIED trên khung giả theo số của Z6 (góc còn 40 % sáng): có bias thì trời 293 ở giữa và ở góc; chỉ có flat thì trước 276 và 991, nay 293 và 293. Deep-sky cũng hết. Chưa thử bằng bộ ảnh thật: máy này không có bộ nào kèm flat.
+  Vệt sao, timelapse trừ mức đen trước khi chia flat nên không dính. Dwarf thiếu bias (`stages.py`) còn chia flat chưa trừ bias, chưa đụng tới.
+- Còn sót: RAW 10-bit (vài điện thoại đời cũ, máy compact) có mức cháy sáng 1023, app tính theo 12-bit nên ảnh tối đi khoảng 4 lần; không mất chi tiết.
+
+## Ảnh xem trước của RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`, tách từ `main` 2930c75, đã gộp và đẩy lên GitHub cùng `fix/muc-den-raw`, CHƯA phát hành)
+
+Người dùng báo 0.5.0 không hiện ảnh xem trước CR2 nên không tô được "Giữ tiền cảnh". Chủ dự án: tải RAW mẫu của mọi hãng, mọi đời về thử. File mẫu, nguồn tải, bẫy: thẻ [raw-mau-cac-hang](../memory/raw-mau-cac-hang.md).
+
+- **Nguyên nhân**: `embedded_jpeg` của 0.5.0 lấy JPEG dài nhất, trong CR2 đó là dữ liệu RAW nén không mất. `main` đã hết lỗi này từ 878d278 nhưng chưa ai thử bằng CR2 thật và chưa phát hành.
+- `raw.look(path)`: một chỗ chọn ảnh cho cọ tô đất (`landbrush.first_look`) và "Mở ảnh" (`scan.preview_rgb`). JPEG của máy khi nó từ 1000 điểm ảnh, cùng tỉ lệ với RAW (lệch dưới 2 %) và không phải RAF; không thì dựng từ RAW; hỏng cả hai mới dùng JPEG còn lại.
+- `raw._developed`: đọc được Bayer, X-Trans, CMYG bốn màu, ảnh đủ màu mỗi điểm, đen trắng. Mức đen lấy của LibRaw cho đúng file, không dùng bảng `camera.BLACK`.
+- `camera._jpeg_at`: JPEG một kênh không phải ảnh chụp (PowerShot G3). `embedded_jpeg` bỏ giới hạn 60 MB. `RAW_EXT` thêm `.fff .rwl .mrw .dcr .kdc`.
+- VERIFIED, `raw_preview.py`, 222 file nguyên vẹn của khoảng 175 đời máy: 211 file thuộc loại app nhận, 210 hiện ảnh (chỉ Sigma SD9 không), 96 trong đó dựng từ RAW. Cả 40 file CR2 đều hiện. Các cặp bị đánh dấu đã soi mắt: đúng cảnh, chỉ khác khung cắt, viền đen, cân trắng.
+- VERIFIED một phần: thêm khoảng 130 đời máy chỉ tải 3 MB đầu (Nikon D3 tới Z 8, Z 6 III, Sony A7 V, Canon R5, OM-1, S5 II X…): lấy đúng JPEG của máy. Chưa đọc phần RAW của chúng.
+- Chưa thử trọn file: Pixel 8 Pro, DJI Air 3s, Mini 3 Pro, Hasselblad X2D, Leica M10-R, SL2, Pentax 645Z, K-1, Phase One IQ4, Galaxy S25, Ricoh GR IV. Nguồn mẫu giới hạn lượt tải.
+- VERIFIED trong cửa sổ app (`gui_raw_preview.py`): 0.5.0 hỏng với 350D, 750D, G1 X II; bản này 25/25 mục đạt với 350D, 750D, G1 X II, G3, Sony A100.
+- VERIFIED: `run_parallel.py` 824 mục đạt, M31 và Orion lệch 0; `gui_land`, `i18n_check` đạt. Ảnh của D600, D4, X9 Ultra không đổi so với `main`; ảnh X-T5 lệch nhiều nhất 3 mức.
+- Gộp với trang Nhập ảnh mới của `main`: ảnh nhỏ của từng lượt chụp (`start.small`) và lưới ảnh (`framecheck._picture`) cũng dùng `raw.look` khi file không có JPEG. 53 file mẫu loại đó đều có ảnh, trừ Sigma SD9. `landbrush.from_readings` cho dòng chú thích "dựng từ RAW".
+- VERIFIED (code gộp): `gui_raw_preview`, `gui_land`, `gui_newimport`, `gui_takes`, `gui_projects`, `gui_compare`, `gui_dot4_import` (thêm `file_black` vào `SINCE`), `sets`, `framecheck_synthetic`, `i18n_check` đạt; đã xem ảnh chụp cửa sổ.
+- Mức đen khi ghép ảnh (Canon ghi 2048 cho mọi đời): đã sửa ở nhánh `fix/muc-den-raw`, xem mục trên.
+- Còn giới hạn: CRW và MRW không đọc được EXIF (hướng máy, phơi sáng); lưng số Leaf và Nikon E5700 chụp dọc thì ảnh nằm ngang; Nikon D1X có điểm ảnh không vuông nên ảnh bị bẹt; Sigma SD9 không đọc được (LibRaw không hỗ trợ).
+- PENDING: chưa thử trên Mac, Linux. Người dùng chỉ hết lỗi khi có bản phát hành mới.
 
 ## Trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, nhánh `feat/nhap-anh-moi`, worktree `nhap-anh`, tách từ `main` 2930c75)
 
-Chủ dự án: "Đưa cả bản mẫu vào app, bắt đầu từ hai lỗi lấy sai ảnh". Đã gộp vào `main` trên máy 2026-12-31 ("Gộp vào main đi"). Nhánh đã đẩy lên GitHub, `main` thì chưa đẩy. CHƯA phát hành. Bản mẫu: `docs/nghien-cuu/mau-nhap-anh-moi.html` ở repo chính.
+Chủ dự án: "Đưa cả bản mẫu vào app, bắt đầu từ hai lỗi lấy sai ảnh". Đã gộp vào `main` trên máy 2026-12-31 ("Gộp vào main đi"), `main` đã đẩy lên GitHub. CHƯA phát hành. Bản mẫu: `docs/nghien-cuu/mau-nhap-anh-moi.html` ở repo chính.
 
 - Đã chốt: "xoá file tạm" = xoá hẳn `cache/`, giữ `output/`; "Xoá toàn bộ" = vào Thùng rác.
 - File mới: `gui/pages/start.py` (đọc ảnh, các pha của trang), `gui/pages/importform.py` (dựng trang), `gui/projectlist.py` (bảng dự án, hộp hỏi xoá), `gui/runbar.py` (dải tiến độ), `gui/motion.py`, `gui/entry.py`, `gui/goals.jpg` (hình sáu mục tiêu, cắt từ ảnh đã công khai trong kho). Engine sửa ở `scan.py`, `camera.py`, `project.py`.
@@ -48,7 +102,7 @@ Chủ dự án: "Đưa cả bản mẫu vào app, bắt đầu từ hai lỗi l�
 - VERIFIED trên bản chữ cuối (offscreen, 2026-12-31): `framecheck_synthetic` 34 mục, `sets`, `i18n_check`, `gui_newimport` 98 mục, `gui_takes`, `gui_projects`, `gui_delete`, `gui_dot4_import`, `gui_timelapse`, `gui_round3`, `gui_auto`, `gui_compare`, `gui_land`, `gui_models`, `gui_stackfile`, `gui_update`, `gui_data`, `gui_screen`, `gui_next`, `gui_donate`, `gui_finish`, `gui_import`, `gui_badframes`, `gui_progress`, `gui_trails import` (D600, X9), `gui_mosaic`. Cảnh báo máy lệch đã xem ảnh chụp trên thẻ D4 thật: vệt sao (vi, en), Ngân Hà (vi, cửa sổ rộng và 1100 px).
 - Trượt sẵn, không do nhánh này: `gui_dot1` mục "m42 finish not ready". Phiên sửa chữ báo thêm `gui_dust`, `gui_export_view`, `gui_plaque`, `gui_turn`, `gui_photos`, `gui_older` trượt giống hệt trên bản chữ cũ (chưa đối chiếu với `main`). Chưa chạy: `gui_regions` (cần dự án còn cache).
 - PENDING: kéo thả thật từ File Explorer, nháy taskbar: cần người dùng thử.
-- Ba worktree đang sửa dở trên cùng file, phải gộp `main` vào trước khi làm tiếp: `mask-ngan-ha` (`en.py`, `areas.py`, `finish.py`, `retouch.py`, `presets.py`, `project.py`, `stages_milkyway.py`…), `xem-truoc-raw` (`camera.py`, `scan.py`, `landbrush.py`, `importing.py`, `en.py`), `modest-visvesvaraya-67f4cc` (`app.py`, `gui/pages/project.py`, `run.py`, `project.py`, `en.py`). `github-en` (`feat/ban-0.5.1`) chỉ trùng `CHANGELOG.md`.
+- Một worktree đang sửa dở trên cùng file, phải gộp `main` vào trước khi làm tiếp (`mask-ngan-ha`, `xem-truoc-raw` đã xong): `modest-visvesvaraya-67f4cc` (`app.py`, `gui/pages/project.py`, `run.py`, `project.py`, `en.py`). `github-en` (`feat/ban-0.5.1`) chỉ trùng `CHANGELOG.md`.
 
 ## Máy ảnh Fujifilm, thử bằng RAF X-T5 thật (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
@@ -101,7 +155,7 @@ Chủ dự án báo trên bản cài 0.5.0, dự án D600: "Lỗi khi click sang
 - Chỉ sửa `gui/`, không đổi tham số, engine hay `version`.
 - VERIFIED (offscreen, bản chép dự án): `gui_export_view` trên D600, M31 (vi, en), timelapse D4, vệt sao dựng; cùng bài đó trên mã cũ trượt 11 mục. `gui_plaque`, `gui_next`, `gui_areas`, `gui_round3`, `gui_timelapse`, `gui_layers`, `gui_curve`, `gui_regions`, `i18n_check` đạt. Đã xem trên cửa sổ thật với bản chép D600: sang trang Xuất ảnh mất 0,8 giây, ảnh đúng như ở Hoàn thiện.
 - Tệp trung gian đã dọn thì không vẽ lại được: trang hiện "Ảnh đã xuất lần trước".
-- Đã gộp vào `main` trên máy 2026-12-30, chủ dự án đồng ý ("Gộp và cài thử"). CHƯA đẩy GitHub, CHƯA phát hành: số bản vẫn là 0.5.0, trang tải vẫn là tệp 960dde5 còn lỗi này.
+- Đã gộp vào `main` trên máy 2026-12-30, chủ dự án đồng ý ("Gộp và cài thử"), đã đẩy lên GitHub. CHƯA phát hành: số bản vẫn là 0.5.0, trang tải vẫn là tệp 960dde5 còn lỗi này.
 - VERIFIED: bộ cài dựng từ 221dad0 đã cài đè lên 0.5.0 trên máy chủ dự án; từng tệp giống bản dựng, `gate/portable.py` đạt 11/11, `gui_export_view` chạy bằng chính Python và mã của bản đã cài đạt.
 - PENDING: chưa thử pano thật (không có dự án còn tệp trung gian). Khi phát hành thì tăng số bản, vì app không tự cập nhật lên cùng số.
 
@@ -224,7 +278,7 @@ Chủ dự án: "Sửa code trên nhánh mới từ main, chạy gate, chưa mer
 - PENDING: chưa xuất trọn một video có bật "Bỏ đèn rọi vào đất". Chủ dự án chưa xem trong app.
 - `camera.embedded_jpeg` lấy nhầm bản đồ độ sáng (gain map) trong DNG của X9 thay vì ảnh xem trước: chưa sửa.
 
-## AI chọn vùng dùng chung; đường chân trời timelapse (Claude, 2026-12-25, nhánh `fix/chan-troi-timelapse`, worktree `chan-troi-tl`, đã gộp vào `main` trên máy, chưa đẩy GitHub)
+## AI chọn vùng dùng chung; đường chân trời timelapse (Claude, 2026-12-25, nhánh `fix/chan-troi-timelapse`, worktree `chan-troi-tl`, đã gộp vào `main`, đã đẩy lên GitHub)
 
 - Người dùng báo timelapse (Fuji X-T5, có thanh gỗ chìa từ góc trên) vẽ sai đường chân trời. Nguyên nhân: `milkyway.skyline` chỉ cho mỗi cột một điểm ranh; vệt sao dùng chung `stages_trails._skyline` nên cùng lỗi.
 - Chủ dự án chọn "Làm cả 3", cả ba đã viết: `skymask.py` nối vào `star_trails`, `timelapse_prep` (tham số `by_stars`, chỉ dự án mới); nút "Sửa vùng đất…"; "Khoanh cả vật" ở mọi cọ; lớp "Vật" cho deep-sky (`areas.py`). Lý do và số đo: [nghien-cuu/ai-chon-vung.md](nghien-cuu/ai-chon-vung.md).
@@ -239,7 +293,7 @@ Chủ dự án: "Sửa code trên nhánh mới từ main, chạy gate, chưa mer
 
 ## Tách cây khỏi trời (Claude, 2026-12-25, nhánh `feat/timelapse-bam-loi`, worktree `stack-tif`)
 
-Chủ dự án: "Đưa vào app / Làm cho cả tripod và tracker, app tự nhận kiểu chụp, dự án cũ giữ nguyên ảnh". Đã gộp vào `main` trên máy (2026-12-25), chưa đẩy GitHub, chưa phát hành, nằm chung nhánh với phần timelapse bên dưới.
+Chủ dự án: "Đưa vào app / Làm cho cả tripod và tracker, app tự nhận kiểu chụp, dự án cũ giữ nguyên ảnh". Đã gộp vào `main` (2026-12-25), đã đẩy lên GitHub, chưa phát hành, nằm chung nhánh với phần timelapse bên dưới.
 
 - `seethrough.py` (mới) chạy trong `mw_split` khi có `see_through` (chỉ dự án tạo mới). `stack_camera` ghi `frames.json` và các phép căn; `mwlayers.py` chia ánh sáng ở mép theo lượng sáng. Cách làm, số đo, chỗ khác lúc nghiên cứu: [nghien-cuu/tach-cay.md](nghien-cuu/tach-cay.md).
 - Thiếu ảnh gốc, giờ chụp hay định vị sao thì về cách ghép cũ và ghi lý do vào nhật ký.
@@ -249,11 +303,11 @@ Chủ dự án: "Đưa vào app / Làm cho cả tripod và tracker, app tự nh�
 - Còn sót: gợn nhẹ trong mây sáng sát thân cây; vài sao sát mép đồi hơi méo; cột tối mảnh ở mép trái ảnh d600alc có sẵn trong bản ghép. Bước tách lâu hơn khoảng 1 đến 5 phút.
 - **Gộp với `fix/loi-0.3.9`** (đã có trên `main` ở GitHub, 20ee449): Gỡ nền và tách cây cùng sửa `mwlayers.py`. Gỡ nền nay đo trời như trời sau cây (`bare`), không thì viền sáng quay lại khi bật kèm Bớt sương (cảnh vẽ: 1,077, nay 0,998; `seethrough_synthetic.py` có mục kiểm).
   VERIFIED trên bản gộp: `run_parallel.py` 604 PASS, M31 và Orion lệch 0; ba dự án cũ giống từng bit so với 20ee449; d600alc tạo lại từ RAW giống từng bit trước khi gộp; bật Gỡ nền trên d600alc cỡ đầy đủ không có viền; `gui_land`, `gui_dot4_import`, `gui_regions`, `gui_auto`, `gui_next`, `gui_timelapse`, `gui_progress`, `gui_screen`, `i18n_check` đạt.
-- Phiên làm bản Mac (`feat/mac`) đang chờ phần này: lấy từ `main` trên máy (chưa đẩy). Thử gộp sẽ vướng ở `mwlayers.py`, `stages_camera.py`, AGENTS, CHANGELOG, HANDOFF; hai tệp mã đã gỡ sẵn ở bản gộp này.
+- Phiên làm bản Mac (`feat/mac`) đang chờ phần này: lấy từ `main`. Thử gộp sẽ vướng ở `mwlayers.py`, `stages_camera.py`, AGENTS, CHANGELOG, HANDOFF; hai tệp mã đã gỡ sẵn ở bản gộp này.
 
 ## Timelapse bám lõi Ngân Hà và nối nhiều đêm (Claude, 2026-12-25, nhánh `feat/timelapse-bam-loi`, worktree `stack-tif`, tách từ e1b4968)
 
-Chủ dự án: "đưa bám lõi Ngân Hà và nối nhiều đêm vào app đi". Đã gộp vào `main` trên máy (2026-12-25), chưa đẩy GitHub, chưa phát hành.
+Chủ dự án: "đưa bám lõi Ngân Hà và nối nhiều đêm vào app đi". Đã gộp vào `main` (2026-12-25), đã đẩy lên GitHub, chưa phát hành.
 
 - `skytrack.py` (mới) tìm lõi trong từng khung; `timelapse.track_boxes`, `meet` tính khung hình; `stages_timelapse.py` xuất nhiều đêm (`nights`, `join`); khung `tall` 9:16 trong `video.py`. Trang Hoàn thiện nhóm Động và trang Xuất có phần điều khiển.
   Tham số mới mặc định là không đổi gì, không tăng `version`. Lý do và bẫy: [memory/timelapse.md](../memory/timelapse.md).
@@ -1229,7 +1283,7 @@ PENDING:
 ## Dải Ngân Hà: ảnh gốc trung tính, thanh trượt theo vùng (Claude, 2026-12-22, nhánh feat/mw-mau-that, CHƯA gộp main, chưa push)
 
 Chủ dự án chốt: mặc định là ảnh trung tính như Sequator, người dùng tự sửa từng vùng. Bước mới `mw_layers` (`mwlayers.py`) thay `mw_finish`
-trong bộ mẫu dự án mới. Trang Hoàn thiện có nút chọn vùng: Ảnh, Ngân Hà, Ha, Nền, Sao, Đất; ô "Làm tối các vùng khác" để nhìn vùng đang chỉnh.
+trong bộ mẫu dự án mới. Trang Hoàn thiện có nút chọn vùng: Ảnh, Ngân Hà, Ha, Nền, Sao, Đất; ô "Làm tối các vùng khác" (từ 2026-12-31 là "Xem vùng đã chọn") để nhìn vùng đang chỉnh.
 Phần dưới (đất chung đường cong với trời ở kiểu "Màu thật") nay chỉ chạy với dự án `mw_finish` có `flatten`.
 
 VERIFIED:

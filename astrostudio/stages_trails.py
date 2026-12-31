@@ -144,7 +144,7 @@ def st_star_trails(ctx, p, art):
     if max(expo) > 1.5 * max(min(expo), 1e-3):
         ctx.log('   ! các tấm có thời gian phơi khác nhau: vệt có thể sáng tối không đều')
 
-    black = camera.raw_black(files[0])
+    black = camera.raw_black(files[0], bool(p.get('file_black')))
     if black is None:
         black = camera.black_level(cam) or 0.0
     mem = files[0].stat().st_size * 6

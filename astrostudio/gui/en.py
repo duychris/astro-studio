@@ -471,8 +471,15 @@ WINDOW = {
     'Thanh của vùng {gname}': 'Sliders for {gname}',
     'Vùng {gname}': '{gname} region',
     'Ranh giới trời và đất': 'Where sky and ground meet',
-    'Làm tối các vùng khác': 'Dim the other regions',
-    'Để nhìn rõ vùng đang chỉnh, ảnh xuất không đổi': 'To see the edited area better, the export does not change',
+    'Xem vùng đã chọn': 'Show the selected region',
+    'Phủ đỏ chỗ các thanh chỉnh tới, ảnh xuất không đổi': 'Red shows what the sliders reach, the export does not change',
+    'Tô thêm hoặc tẩy bớt, mép tự mềm lại': 'Paint more on or wipe some off, the edge stays soft',
+    'Khoanh lại cho sát': 'Fit to the light',
+    'Ôm từng đám sao, chừa khe bụi và mây, thay cho dải rộng kiểu cũ':
+        'Follows each star cloud and leaves out dust lanes and clouds, instead of the older wide stripe',
+    'Đang theo vùng đã tô tay.': 'Uses the region you painted.',
+    'Sao và đất đã tách lúc ghép, chỉ xem được.': 'Stars and land were separated while stacking, view only.',
+    'Phần đỏ là vùng được chỉnh · Cọ thêm, Tẩy bớt · Mép tự mềm': 'Red is edited · Brush adds, Eraser removes · Soft edge',
     'Ảnh gần như không có Ha. Máy chưa độ thường không ghi được.': 'Almost no Ha here. Unmodified cameras rarely record it.',
     'Chọn màu để chỉnh: {gname}': 'Choose a color to adjust: {gname}',
     'Bỏ chỉnh sửa vừa rồi (Ctrl+Z)': 'Undo the last edit (Ctrl+Z)',
@@ -571,6 +578,7 @@ WINDOW = {
         ' The file does not say how many frames it holds. If it is a single frame, choose the raw folder.',
     'ảnh gốc': 'original image',
     'ảnh xem trước nhúng của máy': "the camera's embedded preview",
+    'dựng từ RAW': 'made from the RAW file',
     'xem nhanh, kéo sáng tự động': 'quick view, auto stretch',
     '{p0} ({p1}, chưa xử lý)': '{p0} ({p1}, unprocessed)',
     '{p0}: không có ảnh xem trước': '{p0}: no preview image',
@@ -1716,6 +1724,8 @@ ENGINE = {
     '{p0} khác cỡ ảnh với flat': '{p0} is not the same size as the flat',
     '   {p0} sao dùng để cân màu: đỏ x{p1:.3f}, lam x{p2:.3f} so với lục (sai số {p3:.3f}, {p4:.3f})':
         '   {p0} stars used for the color: red x{p1:.3f}, blue x{p2:.3f} against green (error {p3:.3f}, {p4:.3f})',
+    '   ! mất tệp vùng đã sửa {p0}, dùng vùng app tìm':
+        '   ! the file of your edited region is missing ({p0}); the region found by the app is used',
     '   ! chỉ định vị được gần đúng ({p0} sao, sai số {p1:.1f} px)':
         '   ! only roughly located ({p0} stars, error {p1:.1f} px)',
     '   dự án cũ dùng GraXpert: nay gỡ nền bằng cách của Astro Studio':
@@ -1797,6 +1807,8 @@ ENGINE = {
     '   cân màu đất riêng: bớt ngả hồng, G x{p0}': '   land balanced on its own: less pink, G x{p0}',
     '   ! không so được độ sáng bản stack với tấm RAW: lấy điểm sáng nhất làm mức cháy sáng':
         '   ! the brightness of the stack could not be compared with the RAW frame: its brightest point counts as burnt',
+    '   có flat mà không có dark, bias: flat chỉ bù phần ánh sáng trên mức đen {p0} của máy':
+        '   flats but no darks or bias: the flat only evens out the light above the camera\'s black level of {p0}',
     '   ánh sáng giữ đúng như file RAW: trừ mức đen {p0} của máy, cháy sáng ở {p1}':
         '   light kept as in the RAW file: black level {p0} of the camera taken off, burnt at {p1}',
     '   độ sáng: đúng như tấm RAW lúc chụp, mức cháy sáng của cảm biến nằm ở {p0} trong bản stack':

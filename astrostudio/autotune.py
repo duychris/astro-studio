@@ -132,13 +132,13 @@ class Deep:
 
 class Bands:
     """'mw_layers' at SIZE px"""
-    REGION = {k: v for k, v in mwlayers.DEFAULTS.items() if k not in GROUPS['mw_layers']['whole'] and k != 'saturation'}
+    REGION = {k: v for k, v in mwlayers.DEFAULTS.items() if k not in GROUPS['mw_layers']['whole'] and k != 'saturation' and k not in mwlayers.CHOICES}
 
     def __init__(self, prev, params, cut=None):
-        c = prev._core
+        c = mwlayers.masked(prev._core, prev._painted(params)) if hasattr(prev, '_painted') else prev._core
         w, h = c['W'], c['H']
         size = _size(w, h)
-        self.c = {k: _all_small(v, size, (h, w)) for k, v in c.items() if k != 'lev'}      # 'lev' is worked out again at this size
+        self.c = {k: _all_small(v, size, (h, w)) for k, v in c.items() if k not in ('lev', 'chosen')}      # 'lev' is worked out again at this size
         self.c.update(W=size[0], H=size[1], u=c['u'] * size[0] / w)
         self.how, self.cut = prev.how, lambda a: _cut(a, prev, cut)
         S, band = self.cut(self.c['S']), self.cut(self.c['where'])

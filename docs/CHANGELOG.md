@@ -2,9 +2,32 @@
 
 ## 0.5.1 (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, chưa phát hành)
 
-Gồm bốn mục "0.5.1:" ngay dưới đây. Trong đó có một lỗi người dùng báo: **file CR2 của Canon không hiện ảnh xem trước**, nên cũng không tô được đất.
-Bản 0.5.0 lấy nhầm dữ liệu RAW trong CR2 làm ảnh xem trước. Cách đọc mới viết cho RAW điện thoại sửa luôn chỗ này: 25 file CR2 thật, 0.5.0 không mở được file nào, bản này mở đủ 25.
-Còn sót: file CRW của PowerShot G3, G5, G6, S45 vẫn ra ảnh nhiễu xám; đang sửa ở nhánh `fix/xem-truoc-raw`.
+Gồm mọi mục "0.5.1:" ngay dưới đây. Trong đó có một lỗi người dùng báo: **file CR2 của Canon không hiện ảnh xem trước**, nên cũng không tô được đất.
+
+## 0.5.1: vùng Ngân Hà ôm sát, xem và sửa được (Claude, gộp 2026-12-31, nhánh `feat/mask-ngan-ha`)
+
+- **Vùng Ngân Hà ôm theo ánh sáng trong ảnh** như vùng Ha: lấy từng đám sao, chừa khe bụi, mây, cành cây, quầng đèn. Trước đây là một dải rộng phủ lên cả trời trống. Áp cho dự án Ngân Hà và pano mới đã định vị sao.
+- **Dự án cũ giữ nguyên ảnh.** Dự án làm bằng 0.5.0 trở đi có thêm nút **Khoanh lại cho sát** ở vùng Ngân Hà và Nền, hoàn tác được.
+- **"Làm tối các vùng khác" đổi thành "Xem vùng đã chọn"**: phủ đỏ đúng phần ảnh mà các thanh chỉnh tới, càng đỏ càng nhiều.
+- **Sửa vùng…** (Ngân Hà, Ha, Nền): tô thêm bằng Cọ, bỏ bớt bằng Tẩy. Mép mềm app tự làm lại sau mỗi nét, nét to mép rộng, nét nhỏ mép hẹp. Có Hoàn tác, Về vùng app tìm. Sao và Đất chỉ xem.
+- Bài kiểm mới: `gate/region_mask_synthetic.py`, `gate/gui_region_mask.py`.
+
+## 0.5.1: mức đen của máy ảnh đời cũ, flat không có bias (Claude, 2026-12-31, nhánh `fix/muc-den-raw`)
+
+- **Ảnh chụp bằng Canon đời cũ không còn ra đen.** App từng trừ mức đen 2048 cho mọi máy Canon, trong khi 5D, 20D, 30D chỉ có 128, 350D và 400D khoảng 256, 40D và 5D Mark II khoảng 1024. Không có dark hay bias thì ảnh Ngân Hà, pano, vệt sao, timelapse từ những máy này đen một phần hoặc đen hết.
+  Pentax, Olympus, Sony DSLR, Fujifilm đời đầu, Panasonic compact, Nikon D7500 chụp RAW 12-bit cũng bị. App nay lấy mức đen của chính file RAW.
+- **Có flat mà không có dark, không có bias: góc ảnh không còn bị nâng sáng quá tay.** App từng chia flat khi mức đen của máy còn trong ảnh, nên góc ảnh sáng gấp 3 đến 4 lần thật, máy hãng nào cũng vậy, cả ảnh Ngân Hà lẫn deep-sky. Nay flat chỉ bù phần ánh sáng.
+- Chỉ áp cho dự án mới; dự án cũ giữ nguyên kết quả, muốn hết lỗi thì tạo lại.
+
+## 0.5.1: ảnh xem trước của file RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`)
+
+Người dùng báo bản 0.5.0 không hiện ảnh xem trước của file CR2, nên không tô được "Giữ tiền cảnh". Đã tải RAW thật của các hãng về thử, sửa những chỗ sau:
+
+- **CR2 của Canon hiện ảnh xem trước**, tô đất được. Bản 0.5.0 lấy nhầm dữ liệu RAW trong file làm ảnh xem trước.
+- **Máy không có sẵn ảnh xem trước dùng được thì app dựng ảnh từ RAW**: file không có JPEG, JPEG quá nhỏ (nhiều máy đời cũ, DNG), hoặc JPEG bị máy cắt khác khung RAW (Canon G1 X Mark II, vài máy Sony). Trước đây trang Nhập ảnh trống, ảnh mờ, hoặc vùng đất tô bị lệch. Dòng chú thích dưới ảnh ghi "dựng từ RAW".
+- **"Mở ảnh" một file RAW** dùng cùng ảnh đó. File RAF của Fujifilm vì vậy cũng dựng từ RAW, khớp với ảnh ghép.
+- Nhận thêm đuôi file `.rwl` (Leica), `.fff` (Hasselblad), `.mrw` (Minolta), `.dcr`, `.kdc` (Kodak).
+- Vẫn chưa được: `.x3f` của Sigma SD9; `.gpr` của GoPro và `.raw` của Panasonic, Leica đời đầu.
 
 ## 0.5.1: trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, gộp 2026-12-31, nhánh `feat/nhap-anh-moi`)
 

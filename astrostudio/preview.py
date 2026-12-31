@@ -357,9 +357,10 @@ class MilkyWayPreview:
 
 
 class LayersPreview(Live):
-    """The same picture edited region by region ('mw_layers'). view: the picture, or one region with the rest dark"""
+    """The same picture edited region by region ('mw_layers'). view: the picture, or one region laid over it in red"""
+    root = None                                          # project folder: what the user painted on the regions lies there
     VIEWS = ('final', *mwlayers.REGIONS)
-    no_sky = property(lambda self: self._core.get('glow') is False)        # background extraction was asked for, with too little sky to do it
+    no_sky = property(lambda self: any(c.get('glow') is False for c in (self._core, self._core.get('chosen', (0, {}))[1])))     # background extraction was asked for, with too little sky to do it
 
     def __init__(self, linear, starless, mask, info, crops=(), width=1600):
         from .stages_milkyway import how_shown, load_inputs
@@ -371,7 +372,8 @@ class LayersPreview(Live):
         self.scale = min(1.0, width / w)
         self.full = cv2.resize(rgb, (min(width, w), int(round(min(width, w) * h / w))), interpolation=cv2.INTER_AREA)
         self._core = mwlayers.prepare(rgb, sl, m, sol, flat, work=width, own=bool(self.how['unit']), through=bool(self.how.get('see_through')),
-                                      plates=bool(self.how.get('plates')))
+                                      plates=bool(self.how.get('plates')), seen=bool(self.how.get('plates')))
+        self.can_see = bool(self._core['lit'])         # the band is known point by point: a project from before may ask for it
         self.has_ha = self._core['has_ha']
         self.has_land = bool(m.min() < .5)
         self.last_ms = 0
@@ -384,17 +386,32 @@ class LayersPreview(Live):
 
     def smaller(self, f):
         q, c = copy.copy(self), self._core
-        q._core = _smaller({k: v for k, v in c.items() if k != 'lev'}, f, (c['H'], c['W']))      # 'lev' is worked out again at the new size
+        q._core = _smaller({k: v for k, v in c.items() if k not in ('lev', 'chosen')}, f, (c['H'], c['W']))      # these are worked out again at the new size
         h, w = q._core['S'].shape
         q._core.update(W=w, H=h, u=c['u'] * w / c['W'])
         return q
 
     def render(self, params, view='final'):
         t0, tap = time.time(), {}
-        y = self._crop(mwlayers.develop(self._core, {**params, **self.how, 'tap': tap}, view=view))
+        y = self._crop(mwlayers.develop(self._core, self._painted({**params, **self.how, 'tap': tap}), view=view))
         self._tapped(tap)
         self.last_ms = int((time.time() - t0) * 1000)
         return y, y
+
+    def _painted(self, params):
+        """the values with what the user painted on the regions; the files are read once"""
+        names = tuple(params.get(k) or '' for k in ('mask_mw', 'mask_ha'))
+        if not any(names) or not self.root:
+            return params
+        kept = self.__dict__.setdefault('_paint', {})
+        if names not in kept:
+            kept[names] = mwlayers.load_masks(self.root, params)
+        return {**params, 'masks': kept[names]}
+
+    def region(self, name, params):
+        """a region as the app finds it, nothing painted on it; how much of every point is sky; the unit of size there (see repaint)"""
+        c = mwlayers.masked(self._core, {'mw_seen': params.get('mw_seen')})
+        return self._crop(mwlayers.region(c, name)), self._crop(c['S']), c['u']
 
 
 class TrailsPreview(Live):

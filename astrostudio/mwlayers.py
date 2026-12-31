@@ -6,6 +6,8 @@ writes); taste belongs to the sliders. Each region has its own: Milky Way, Ha, s
 
 Everything a slider does is a smooth map worked out at WORK px wide: a gain, or a little light added. The full picture is
 multiplied by the same maps, enlarged, so the preview and the export agree and the detail of the file is never redrawn."""
+from pathlib import Path
+
 import cv2
 import numpy as np
 
@@ -36,6 +38,12 @@ HUES = {'red': (346, 20), 'orange': (20, 60), 'green': (60, 170), 'cyan': (170, 
 HUE_SLIDERS = ('mw_sat', 'bg_sat', 'ground_sat')                                 # each also as <name>_<hue>
 DEFAULTS |= {f'{k}_{h}': 0.0 for k in HUE_SLIDERS for h in HUES}
 DEFAULTS |= {'mw_guard': 0.0, 'ground_guard': 0.0}                               # colour is added only above the background
+# no sliders: which region the Milky Way sliders reach. mw_seen, projects made since 2026-12-31: it follows the light in the picture
+# (skyplates.light_of_band) instead of being one wide soft stripe. mask_*: what the user painted on a region, see repaint(); file in the project folder
+CHOICES = {'mw_seen': 0.0, 'mask_mw': '', 'mask_ha': ''}
+DEFAULTS |= CHOICES
+MELT = 1.7                             # how far paint fades out beside itself, against half its own width
+RED, VEIL = (1, .16, .12), .6          # a region is shown in this colour, as finishing.mask_view does
 DEFAULTS |= {'bge': 0.0, 'bge_amount': 1.0}                                      # background extraction: a switch (0 or 1), and how much of it
 
 
@@ -259,11 +267,110 @@ def _feather(band, S, up, u):
     return np.clip(b, 0, 1).astype(np.float32)
 
 
-def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work=WORK, own=False, through=False, plates=False):
+def _melt(band, S, up, u):
+    """A band measured point by point -> the mask the sliders use: star clouds whole, the lanes between them in part, and all round it a
+    wide fade, so no slider shows where it ends (see _feather). The edge towards the land stays where it is."""
+    H, W = S.shape
+    f = max(1, int(6 * u))
+    r = max(1, int(50 * u / f))
+    e = cv2.resize(band, (max(1, W // f), max(1, H // f)), interpolation=cv2.INTER_AREA)
+    e = cv2.morphologyEx(e, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2), borderType=cv2.BORDER_REFLECT)
+    around = np.clip(cv2.resize(_g(e, 55 * u / f), (W, H), interpolation=cv2.INTER_CUBIC), 0, 1)
+    b = 1 - (1 - band) * (1 - .6 * around)
+    if (S < .5).any():
+        b = b * _sm(up / H, 0, .04) * (1 - (1 - _sm(up / H, 0, .1)) * (1 - _sm(_gm(band, S, 60 * u), .05, .5)))
+    return np.clip(b * S, 0, 1).astype(np.float32)
+
+
+def painted(e, size, u):
+    """What the user painted on a region, uint8: 255 = put in, 0 = taken out, about 128 = as the app has it. -> (how much of the region
+    of the app is kept, how much is put in), both 0-1. Paint is hard and does all it says; the soft edge is made here and lies beside it,
+    as wide as the paint is: a dab gets a narrow one, half a sky a wide one. So the edge is never painted, and never worn by painting twice."""
+    def reach(on):
+        if not on.any():
+            return np.zeros(on.shape, np.float32)
+        deep = cv2.distanceTransform(cv2.copyMakeBorder(on.astype(np.uint8), 1, 1, 1, 1, cv2.BORDER_REPLICATE), cv2.DIST_L2, 5)[1:-1, 1:-1]
+        n, lab = cv2.connectedComponents(on.astype(np.uint8))
+        most = np.zeros(n, np.float32)
+        np.maximum.at(most, lab.ravel(), np.minimum(deep, 1e5).ravel())
+        away, who = cv2.distanceTransformWithLabels((~on).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+        width = np.zeros(int(who.max()) + 1, np.float32)
+        width[who[on]] = np.clip(MELT * most[lab[on]], 12 * u, 220 * u)
+        width = cv2.blur(width[who], (2 * max(1, int(8 * u)) + 1,) * 2)
+        return (1 - _sm(away / np.maximum(width, 1e-3), 0, 1)).astype(np.float32)
+    f = min(1., 900 / max(size))                                                  # the edge is soft: found on a small copy, quick enough to follow the hand
+    u = u * f
+    e = cv2.resize(e, (max(1, round(size[0] * f)), max(1, round(size[1] * f))), interpolation=cv2.INTER_NEAREST)
+    out, put = (reach(x) for x in (e < 64, e > 191))
+    out, put = out / (1.0001 - out), put / (1.0001 - put)                         # beside each other they share the ground between them
+    n = 1 + out + put
+    back = lambda x: np.clip(cv2.resize(_g(x.astype(np.float32), 2 * u), size, interpolation=cv2.INTER_LINEAR), 0, 1)  # noqa: E731
+    return back(1 / n), back(put / n)
+
+
+def repaint(m, S, e, u):
+    """region m (0-1) as the user painted it: see painted(). S: how much of every point is sky, it holds no more than that"""
+    keep, put = painted(e, m.shape[1::-1], u)
+    return (m * keep + S * put).astype(np.float32)
+
+
+def load_masks(root, p, log=lambda *_: None):
+    """-> {'mw': uint8, 'ha': uint8}, what the user painted on the regions named in p; None = nothing"""
+    out = {}
+    for k in ('mw', 'ha'):
+        name = Path(str(p.get(f'mask_{k}') or '')).name
+        if name and root:
+            f = Path(root) / name
+            m = cv2.imdecode(np.fromfile(str(f), np.uint8), cv2.IMREAD_GRAYSCALE) if f.is_file() else None
+            if m is None:
+                log(f'   ! mất tệp vùng đã sửa {name}, dùng vùng app tìm')
+            else:
+                out[k] = m
+    return out or None
+
+
+def masked(c, p):
+    """the maps with the regions this project wants: see CHOICES. p['masks']: from load_masks()"""
+    if 'as' in c:
+        return c                                                                  # chosen already
+    want = bool(p.get('mw_seen')) and bool(c.get('lit')), p.get('mask_mw') or '', p.get('mask_ha') or ''
+    if want == (False, '', ''):
+        return c
+    if c.get('chosen', (None,))[0] == want:
+        return c['chosen'][1]
+    q = {**{k: v for k, v in c.items() if k not in ('lev', 'chosen', 'lit')}, 'as': want}
+    if want[0]:
+        q.update(c['lit'])
+    got, S, u = p.get('masks') or {}, c['S'], c['u']
+    if want[1] and got.get('mw') is not None:
+        keep, put = painted(got['mw'], (c['W'], c['H']), u)
+        for k in ('band', 'where', 'reach'):
+            q[k] = (q.get(k, c['near']) * keep + S * put).astype(np.float32)
+        q['alone'] = _gm(np.maximum(c.get('bare', c['sl']).mean(2), 1e-6).astype(np.float32), S * (1 - q['where']) + .02 * S, 60 * u)
+    if want[2] and got.get('ha') is not None:         # put in: all the red light there is, without asking whether it is hydrogen
+        keep, put = painted(got['ha'], (c['W'], c['H']), u)
+        q['ha'], q['ha_on'] = (c['ha'] * keep + np.maximum(c['ha'], c['ha_all']) * put).astype(np.float32), (put * S).astype(np.float32)
+    c['chosen'] = want, q
+    return q
+
+
+def region(c, name):
+    """0-1: what the sliders of a region reach"""
+    if name == 'mw':
+        return c['band']
+    if name == 'ha':
+        return np.maximum(np.clip(c['ha'] / (.12 * c['s0']), 0, 1), c.get('ha_on', 0)).astype(np.float32)
+    if name == 'stars':
+        return (_sm(np.maximum(c['a'] - c['sl'], 0).mean(2) / c['s0'], .3, 1.) * c['S']).astype(np.float32)
+    return (1 - c['S'] if name == 'land' else c['S'] * (1 - c['band'])).astype(np.float32)
+
+
+def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work=WORK, own=False, through=False, plates=False, seen=False):
     """Linear picture, the same without stars, sky mask, plate solution or None -> the maps no slider changes.
     own: the mask is what the user painted, taken as it is; no trees or skyline are looked for.
     through: the mask is measured point by point (seethrough.py): branches are in it, nothing is drawn onto edges any more
-    plates: projects made since 2026-12-29, the band and the hydrogen are helped by what is known of the sky (skyplates.py)"""
+    plates: projects made since 2026-12-29, the band and the hydrogen are helped by what is known of the sky (skyplates.py)
+    seen: also work out the band as this picture shows it, for masked()"""
     fh, fw = mask.shape
     W = min(work, fw)
     H = int(round(W * fh / fw))
@@ -332,6 +439,11 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     if own:
         band = _feather(band, S, up, u)
     alone = _gm(raw, S * (1 - where) + .02 * S, 60 * u)
+    lit = skyplates.light_of_band(sl, gal, S) if seen and told is not None else None
+    if lit is not None:
+        w = np.clip(lit[0] * _sm(r, .4, .7) * (1 - _sm(r, 3.5, 5)), 0, 1).astype(np.float32)
+        b = _melt(w, S, up, u)
+        lit = {'band': b, 'where': w, 'reach': b, 'alone': _gm(raw, S * (1 - w) + .02 * S, 60 * u)}
 
     # hydrogen: red beyond the colour of the light around it. The land is filled with sky, or its lamps would count
     pick = sl[sky & (raw <= np.percentile(raw[sky], 40))]
@@ -340,7 +452,9 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     x = (sl * k + fill * (1 - k)).astype(np.float32)
     ref = components.reference(x + stars * k, x, lambda *_: None)
     ha, _ = components.split(x, ref, local=True, scale=u)
-    ha = _g(ha, 1.2 * u) * cv2.erode((~ground if through else S > .99).astype(np.float32), np.ones((max(3, int(40 * u)),) * 2, np.uint8)) * (S if through else 1)
+    ha = _g(ha, 1.2 * u)
+    red = np.maximum(ha * S - .01 * s0, 0).astype(np.float32)                     # all of it, for a region the user paints: masked()
+    ha = ha * cv2.erode((~ground if through else S > .99).astype(np.float32), np.ones((max(3, int(40 * u)),) * 2, np.uint8)) * (S if through else 1)
     # a cloud of hydrogen adds light; the rim of a dark cloud only changes colour
     ha = ha * _sm(_gm(raw, S, 4 * u) / np.maximum(_gm(raw, S, 45 * u), .2 * s0), 1.02, 1.10)
     # hydrogen shines in blue-green too, so its light is pink; starlight reddened by dust lacks blue most of all
@@ -361,7 +475,7 @@ def prepare(rgb, starless, mask, sol=None, flat=False, log=lambda *_: None, work
     lum = np.maximum(a.mean(2), 0).astype(np.float32)
     return {**({'bare': sl} if through else {}), 'W': W, 'H': H, 'u': u, 'a': a, 'sl': shown, 'S': S, 'through': through, 's0': s0, 'sky0': s0, 'away': away, 'model': model, 'near': near, 'band': band, 'where': where, 'around': around, 'D': D,
             'layers': _layers(D, around, S, u) if own else (),
-            'alone': alone, 'ha': ha, 'has_ha': found > 1e-5, 'C': _chroma(sl, raw, 5 * u), 'Ca': _chroma(a, lum, 3 * u),
+            'lit': lit, 'alone': alone, 'ha': ha, 'ha_all': red, 'has_ha': found > 1e-5, 'C': _chroma(sl, raw, 5 * u), 'Ca': _chroma(a, lum, 3 * u),
             'Lg': np.maximum(_g(lum, 2 * u), .02 * s0),
             'white': float(np.clip(np.percentile(_g(lum, 2 * u), 99.9) / s0, 12, WHITE))}
 
@@ -418,14 +532,14 @@ def _glow(c, v):
     The lanes sink half as far as the light rises, and the brightest part bends over instead of burning out."""
     t = sum(k * x for k, x in zip(BAND_LIGHT, c['layers']))
     t = v * (1 + .5 * v) * np.where(t > 0, t, .4 * t)                            # gentle at first, far at the end
-    return np.where(t > 0, t / (1 + np.maximum(t, 0) / 3), t) * c['near']
+    return np.where(t > 0, t / (1 + np.maximum(t, 0) / 3), t) * c.get('reach', c['near'])
 
 
 def _relief(c, v):
     """Detail slider -> gain, in logarithms. Every size bends over at its own limit: a faint lane shows, a hard edge is not driven
     harder and gets no rim; the finest size, where the grain is, takes the smallest part."""
     t = sum(k * m * np.tanh(x / m) for (k, m), x in zip(BAND_RELIEF, c['layers']))
-    return v * t * c['near']
+    return v * t * c.get('reach', c['near'])
 
 
 def _band_colour(d, r, L, p):
@@ -460,9 +574,9 @@ def _maps(c, p):
         G = mul(G, np.exp(t).astype(np.float32))
     if p['mw'] and not (c['layers'] and p['mw'] > 0):                                    # a power of the brightness against the sky around: it never reaches black
         e = 2. * p['mw'] if p['mw'] > 0 else p['mw']
-        G = mul(G, np.clip(c['D'] / c['around'], .3, 12) ** (e * c['near']))
+        G = mul(G, np.clip(c['D'] / c['around'], .3, 12) ** (e * c.get('reach', c['near'])))
     if p['mw_detail'] and not c['layers']:
-        G = mul(G, np.clip(c['D'] / np.maximum(_gm(c['D'], S, 24 * u), .05 * sky0), .4, 2.5) ** (1.6 * p['mw_detail'] * c['near']))
+        G = mul(G, np.clip(c['D'] / np.maximum(_gm(c['D'], S, 24 * u), .05 * sky0), .4, 2.5) ** (1.6 * p['mw_detail'] * c.get('reach', c['near'])))
     # where the mask is measured point by point develop() shares the light out itself: the sky behind a branch gets the whole
     # change. Weakened there once more, every edge kept a line of the old brightness
     full = np.ones_like(S) if c.get('through') else S
@@ -550,8 +664,9 @@ def curve_colour(x, s0, white=WHITE):
 
 def develop(c, params, full=None, view='final'):
     """Sliders -> picture in [0, 1], at working size, or at full size when full = (picture, starless).
-    view: 'final', or a name of REGIONS: that region as it is, the rest of the picture dark"""
+    view: 'final', or a name of REGIONS: the picture with that region laid over it in red"""
     p = {**DEFAULTS, **{k: v for k, v in params.items() if v is not None}}
+    c = masked(c, p)
     a, sl, u = c['a'], c['sl'], c['u']
     fit = lambda x: x  # noqa: E731
     if full is not None:
@@ -603,15 +718,14 @@ def develop(c, params, full=None, view='final'):
     y = srgb(x, p['unit']) if p.get('unit') else draw(x, c['s0'], c['white']).astype(np.float32)
     y = curves.apply(nightscape.grade(np.minimum(y, 1), p), p, S)
     if view in REGIONS:
-        w = {'mw': c['band'], 'ha': np.clip(c['ha'] / (.12 * c['s0']), 0, 1), 'sky': bg, 'land': 1 - c['S'],
-             'stars': _sm(np.maximum(c['a'] - c['sl'], 0).mean(2) / c['s0'], .3, 1.) * c['S']}[view]
-        y = y * (.18 + .82 * fit(w.astype(np.float32))[..., None])
+        w = VEIL * fit(region(c, view))[..., None]
+        y = (y * (1 - w) + w * np.array(RED, np.float32)).astype(np.float32)
     return y
 
 
 def finish(rgb, starless, mask, sol, params, log=lambda *_: None, flat=False):
     through = bool(params.get('see_through'))
-    y = develop(prepare(rgb, starless, mask, sol, flat, log, own=bool(params.get('unit')), through=through, plates=bool(params.get('plates'))), params,
+    y = develop(prepare(rgb, starless, mask, sol, flat, log, own=bool(params.get('unit')), through=through, plates=bool(params.get('plates')), seen=bool(params.get('mw_seen'))), params,
                 (rgb, starless, mask) if through else (rgb, starless))
     if params.get('unit'):                       # this file is for editing: no grain added to its shadows
         return y

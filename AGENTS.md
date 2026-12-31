@@ -29,7 +29,7 @@ Người dùng cuối không cần biết các công cụ đó.
    Pano, vệt sao, timelapse và file TIF, JPG vẫn giữ màu có sẵn.
 3. **CẤM dìm tối, CẤM đẩy sáng, CẤM tự thêm tương phản.** Vùng tối là nơi stack có công nhất: không trừ mức đen, không ép bóng. Tiền cảnh không bao giờ tối hơn bản stack.
    Độ sáng tính theo mức cháy sáng của cảm biến, không theo điểm sáng nhất hay tối nhất trong bản stack: Siril (tới 0.3.8) co giãn theo hai điểm đó nên ảnh D4 từng tối mất 35 %.
-   "Không trừ mức đen" là nói về bóng của ảnh. Mức đen của **cảm biến** (số máy ghi khi không có ánh sáng: Z6 1008, Sony 512, Canon 2048, D4 0) thì phải trừ đúng bằng số đó trước khi cân trắng,
+   "Không trừ mức đen" là nói về bóng của ảnh. Mức đen của **cảm biến** (số máy ghi khi không có ánh sáng: Z6 1008, Sony 512, Canon 2048 nhưng 5D là 128, D4 0; dự án mới hỏi LibRaw cho đúng file, `camera.raw_black(own=True)`) thì phải trừ đúng bằng số đó trước khi cân trắng,
    như mọi phần mềm RAW; quên trừ thì vùng tối ra tím (`stages_camera._shot_light`, tham số `as_shot`).
 4. **BẮT BUỘC có, và chỉ được làm sạch:** gỡ tối góc, khử nhiễu, làm nét. Ba bước này không được làm đổi ánh sáng và màu sắc:
    gỡ tối góc chỉ bù phần ống kính làm tối, ba kênh nhân cùng một hệ số, áp đều cả khung như hồ sơ ống kính (không chỗ nào tối đi, giữa ảnh giữ nguyên); khử nhiễu và làm nét phải giữ nguyên độ sáng và màu trung bình của từng vùng.
@@ -96,7 +96,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `project.py` | `project.json`, cache từng bước, chạy tiếp. Khoá cache = khoá bước trước + tên bước + tham số + `version` |
 | `stages.py` | Các bước chung, gồm `combine`, `bge`, `solve`, `spcc`, `denoise`, `sharpen`, `starnet`, `flatten_bg`, `finish`, `export` |
 | `stages_camera.py` | `stack_camera`: RAW máy ảnh + dark/flat/bias tuỳ có; ảnh TIF (đã có màu) thì đưa về tuyến tính theo hồ sơ màu rồi stack thẳng, không debayer |
-| `raw.py`, `libraw/` | Đọc RAW: gọi LibRaw 0.22.1 qua ctypes, trả về điểm ảnh thô, lưới màu, ma trận màu, cân trắng |
+| `raw.py`, `libraw/` | Đọc RAW: gọi LibRaw 0.22.1 qua ctypes, trả về điểm ảnh thô, lưới màu, ma trận màu, cân trắng. `look`: ảnh xem trước của mọi file RAW (JPEG của máy, không dùng được thì dựng từ RAW) |
 | `debayer.py` | Giải màu: RCD cho lưới Bayer, cách riêng cho X-Trans (đã thử bằng RAF X-T5 thật, 2026-12-26) |
 | `frames.py` | Mọi việc với một bộ ảnh: master dark/flat/bias, hiệu chuẩn, đo và căn sao, ghép deep-sky (`stack`), `colour_frames` đọc RAW có màu cho pano và vệt sao |
 | `ownstack.py` | Lõi ghép ảnh (numba, bắt buộc): khung đưa về mức trung bình của cả bộ, loại điểm chung ba kênh, khung nét tính nhiều hơn. `SHARP` = 6 cho trời Ngân Hà, `DEEP` = 3 cho deep-sky |
@@ -112,7 +112,7 @@ Dòng chảy: GUI hoặc CLI → `Project` → từng bước trong `stages*.py`
 | `widesolve.py`, `panosolve.py`, `pano.py` | Phần tính của pano: định vị sao khung rất rộng không cần toạ độ; tách lượt, trục xoay, lưới phương vị / độ cao; cân sáng, đường chân trời, ghép trời theo sao và đất theo hiệu giờ chụp |
 | `stages_milkyway.py`, `milkyway.py` | Một ảnh Dải Ngân Hà có tiền cảnh: `mw_split` (tìm chân trời, định vị, cân màu) và `mw_finish` (ba kiểu ảnh; màu trời là màu nhuộm theo kiểu, không phải màu đo). Dự án mới có khoá `ground` (vùng đất người dùng tô, trống = không có đất): không đoán đất, không đổi màu hay độ sáng |
 | `seethrough.py` | Tách cây khỏi trời trong `mw_split` (dự án mới, `see_through`): nhận máy đứng trên chân hay đặt trên tracker, bóng cây T, trời sạch dựng lại từ từng tấm. Cần `frames.json` do `stack_camera` ghi, định vị sao và giờ chụp; thiếu thì về `with_land` như cũ |
-| `mwlayers.py` | Bước `mw_layers`, mặc định cho dự án Dải Ngân Hà mới: mọi thanh ở 0 thì ảnh chỉ qua một đường cong chung (trung tính như Sequator); thanh trượt riêng cho Ngân Hà, Ha, nền trời, sao, mặt đất. `mw_finish` (bốn kiểu ảnh) chỉ còn cho dự án cũ. Có `unit` (dự án mới) thì ảnh xem bằng đường sRGB chuẩn, đúng độ sáng bản stack |
+| `mwlayers.py` | Bước `mw_layers`, mặc định cho dự án Dải Ngân Hà mới: mọi thanh ở 0 thì ảnh chỉ qua một đường cong chung (trung tính như Sequator); thanh trượt riêng cho Ngân Hà, Ha, nền trời, sao, mặt đất. `mw_finish` (bốn kiểu ảnh) chỉ còn cho dự án cũ. Có `unit` (dự án mới) thì ảnh xem bằng đường sRGB chuẩn, đúng độ sáng bản stack. Vùng Ngân Hà của dự án mới đo trong ảnh (`skyplates.light_of_band`); vùng người dùng tô, tẩy: `CHOICES`, `painted`, `masked` |
 | `autotune.py` | Nút Tự động cạnh tên nhóm thanh trượt: đo ảnh xem trước (nền trời, đối tượng, chỗ sáng nhất, ám màu, nhiễu) rồi trả về số cho các thanh của nhóm. Chỉ chạy khi bấm, không đụng điểm ảnh; mức nhắm tới ở `LEVELS` |
 | `nightscape.py` | Hoàn thiện ảnh phong cảnh đêm (pano): chỉnh trời và đất riêng, sát chân trời thì hai phần chịu cùng một mức để không lộ ranh |
 | `stages_wcs.py`, `wcsalign.py` | Bước `combine` với `align: wcs`: ghép stack từ mọi máy, mọi đêm theo plate solve. Chiếu lên một lưới pixel, độ sáng và màu cân theo sao, chênh lệch nền khớp trên vùng trời trống |

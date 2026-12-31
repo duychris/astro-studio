@@ -6,7 +6,7 @@ import os
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QMenu, QPushButton, QSlider, QWidget
 
-from ... import cleanlook, curves, timelapse, tools
+from ... import cleanlook, curves, mwlayers, timelapse, tools
 from ..common import label
 from ..i18n import tr
 from ..theme import C
@@ -259,7 +259,7 @@ class RetouchMixin:
         self._before_edit('recipe')
         self._settle.stop()
         if stage in LAND:
-            new_vals = {**LAND[stage][1], **{k: self.ui_vals[k] for k in ('style', 'trail_mode', 'track_core', 'drop_fog', 'drop_lamps', 'land') if k in self.ui_vals}}
+            new_vals = {**LAND[stage][1], **{k: self.ui_vals[k] for k in ('style', 'trail_mode', 'track_core', 'drop_fog', 'drop_lamps', 'land', *mwlayers.CHOICES) if k in self.ui_vals}}
             for k, v in values.items():
                 if k in bounds and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
                     lo, hi = bounds[k]

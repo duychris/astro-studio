@@ -9,7 +9,7 @@ import struct
 from pathlib import Path
 
 RAW_EXT = ('.nef', '.nrw', '.arw', '.srf', '.sr2', '.cr2', '.cr3', '.crw', '.raf', '.dng', '.orf', '.rw2', '.pef',
-           '.srw', '.3fr', '.iiq', '.erf', '.mef', '.mos', '.x3f')
+           '.srw', '.3fr', '.fff', '.iiq', '.erf', '.mef', '.mos', '.x3f', '.rwl', '.mrw', '.dcr', '.kdc')
 FITS_EXT = ('.fits', '.fit', '.fts')
 
 # ---------------------------------------------------------------- EXIF
@@ -357,7 +357,8 @@ SPCC_DSLR = ['Canon EOS 1D Mark III', 'Canon EOS 20D', 'Canon EOS 300D', 'Canon 
              'Canon EOS 50D', 'Canon EOS 600D', 'Canon EOS 60D', 'Nikon D200', 'Nikon D3', 'Nikon D300s', 'Nikon D3X',
              'Nikon D40', 'Nikon D50', 'Nikon D500', 'Nikon D5100', 'Nikon D700', 'Nikon D7200', 'Nikon D750',
              'Nikon D80', 'Nikon D90']
-# raw black level (raw.py does not take it off); only used to calibrate flats when no bias exists
+# raw black level (raw.py does not take it off), one number for a whole maker: right for the cameras of today, wrong for many older
+# ones (Canon 5D 128, 40D 1024). New projects ask the file itself: raw_black(own=True)
 BLACK = {'canon': 2048, 'sony': 512, 'fujifilm': 1024, 'olympus': 256, 'panasonic': 128, 'pentax': 512}
 NIKON_BLACK600 = ('D750', 'D780', 'D810', 'D850', 'D500', 'D7500', 'D5600', 'Z ')
 
@@ -421,8 +422,24 @@ def black_level(camera):
     return BLACK.get(make)
 
 
-def raw_black(path):
-    """Black level the camera wrote into this RAW file (Nikon maker note, tag 0x3D), else the table above, else None."""
+def raw_black(path, own=False):
+    """Black level the camera wrote into this RAW file (Nikon maker note, tag 0x3D), else the table above, else None.
+    own (new projects, `file_black`): what LibRaw has for this very file goes first. With 2048 taken off a Canon 5D, which has 128, whole
+    pictures came out black. Where the two nearly agree the number above stays: LibRaw's wavers from frame to frame (Fujifilm X-T5
+    1020 to 1023), and once it was wrong (2145 in a DNG made of 5D Mark III video, its darkest readings are 2063)"""
+    said = _said_black(path)
+    if own:
+        from . import raw
+        try:
+            real = raw.black(path)
+        except (OSError, ValueError, AttributeError):
+            real = None
+        if real is not None and not (said and abs(real - said) < said / 10):
+            return real
+    return said
+
+
+def _said_black(path):
     with open(path, 'rb') as fh:
         buf = fh.read(1 << 20)
     i = buf.find(b'Nikon\0\2')
@@ -651,7 +668,7 @@ def _jpeg_at(data, i):
             return None
         part = data[k + 4:k + 2 + size]
         if m in (0xC0, 0xC1, 0xC2):
-            photo = part[:1] == b'\x08'
+            photo = part[:1] == b'\x08' and part[5:6] == b'\x03'         # one channel: the readings of old PowerShots (G3) are kept that way
         elif m == 0xC3:                          # lossless: only its end is of interest
             j = data.find(b'\xff\xd9', k)
             return (j + 2, False) if j > 0 else None
@@ -692,8 +709,8 @@ def _raf_jpeg(path):
     return bytes(jpg)
 
 
-def embedded_jpeg(path, max_bytes=60 << 20):
-    """Largest JPEG preview embedded in a RAW file (bytes) or None. Cameras store a full-size or
+def embedded_jpeg(path):
+    """Largest JPEG preview embedded in a RAW file (bytes) or None; raw.look() is what the app shows. Cameras store a full-size or
     near-full-size preview, which is enough for a first look without demosaicing.
     It lies as the sensor does. Phones and Fujifilm write into it as well how the camera was held, and OpenCV turns such a picture
     by itself: decode it with IMREAD_IGNORE_ORIENTATION, or it is turned twice."""
@@ -704,7 +721,7 @@ def embedded_jpeg(path, max_bytes=60 << 20):
         jpg = _raf_jpeg(p)
         if jpg:
             return jpg
-    data = p.read_bytes()[:max_bytes]
+    data = p.read_bytes()
     best, i = (0, 0), data.find(b'\xff\xd8\xff')
     while i >= 0:
         end, look = _jpeg_at(data, i) or (i + 2, False)

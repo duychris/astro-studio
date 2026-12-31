@@ -30,7 +30,11 @@ def _picture(path):
     p = Path(path)
     if p.suffix.lower() in camera.RAW_EXT:
         jpg = camera.embedded_jpeg(p)
-        return cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION) if jpg else None
+        if not jpg:                                         # some DNG files, old cameras: made from the readings
+            from . import raw
+            got = raw.look(p)
+            return None if got is None else np.ascontiguousarray(got[0][..., ::-1])
+        return cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
     from .scan import preview_rgb
     a = preview_rgb(p)
     return None if a is None else np.ascontiguousarray((np.clip(a, 0, 1) * 255 if a.dtype.kind == 'f' else a).astype(np.uint8)[..., ::-1])
