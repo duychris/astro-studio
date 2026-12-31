@@ -292,12 +292,14 @@ def few_rows(chunk, y0, off, ig, bend, deep, out):
                 out[c, y0 + r, x] = s / low if low > 0 else 0.
 
 
-def level_out(rel):
+def level_out(rel, wall=False):
     """Frames turned or moved against each other cover different parts of the picture, and the sky of each leans its own way: where one
     of them ends the level would step. A curved plane for each frame makes them agree wherever they overlap (all planes together are
     nothing: the picture keeps its own slope), and each counts for less towards its own edge. The same rule as in the mobile app
     (Core/core.cpp). rel: frames x colours x tiles, levelled, nan = outside the frame -> what to add to each, 0..1 how deep inside its
-    frame each tile lies; None when they all cover the same but for a few points of drift"""
+    frame each tile lies; None when they all cover the same but for a few points of drift. wall: tiles where the frames differ far
+    more than elsewhere are no sky and are left out: a lit wall that moved into a quarter of the picture bent every plane, and the
+    far edge came out brighter than the sky beside it"""
     n, c, gh, gw = rel.shape
     seen = np.isfinite(rel).all(1)
     if n < 2 or min(gh, gw) < 4 or (seen.any(0) & ~seen.all(0)).sum() * 33 <= gh * gw:
@@ -315,10 +317,18 @@ def level_out(rel):
         d = np.where(on, d, 0)
         on &= on.sum(0) > 1
         many = np.maximum(on.sum(0), 1)
+        there = on
         p, loose = np.zeros((n, 6)), np.inf
         for turn in range(120):
             now = d + p @ B.T
             r = np.where(on, (now * on).sum(0) / many - now, 0)
+            if wall and turn % 20 == 0 and there.any():
+                known = there.any(0)                                        # every tile is judged anew each time, also those left out before
+                far = np.sqrt((np.where(there, (now * there).sum(0) / np.maximum(there.sum(0), 1) - now, 0) ** 2).sum(0) / np.maximum(there.sum(0), 1))
+                sky = known & (far < 6 * np.median(far[known]))
+                on = there & sky if sky.sum() > .25 * known.sum() else there
+                many = np.maximum(on.sum(0), 1)
+                r = np.where(on, (now * on).sum(0) / many - now, 0)
             if turn % 20 == 0:
                 loose = 4 * 1.4826 * float(np.median(np.abs(r[on]))) + 1e-6 if on.any() else np.inf     # a cloud, or a lamp in one frame, does not bend it
             w = on * np.minimum(1, loose / np.maximum(np.abs(r), 1e-12))
@@ -399,6 +409,8 @@ def shape_of(l, q):
     b = _boxes(l, q)
     b = b - np.median(b[:, OUT], 1)[:, None, None]
     f = b[:, IN].sum(1)
+    if not (f > 0).any():                                                   # the rim of a lit wall, no stars
+        return np.nan, np.nan
     b = np.median(b[f > 0] / f[f > 0][:, None, None], 0)
     b = b / b.max()
 
@@ -423,7 +435,7 @@ def _seen(l, q, f0):
 
 def _facts(fr, sharp=SHARP, tell=None, lean=False):
     """offsets n x c, gains, softness, weights, how the sky of each frame differs from place to place. Gains (another ISO, thin cloud) are
-    read off the stars, one for all colours; a spread within 5 % is left alone. lean: the last is level_out() of the frames"""
+    read off the stars, one for all colours; a spread within 5 % is left alone. lean: the last is level_out() of the frames, 2: with its `wall`"""
     from .frames import told
     c, h, w = fr.shape
     ref = np.empty(fr.shape, np.float32)
@@ -461,7 +473,7 @@ def _facts(fr, sharp=SHARP, tell=None, lean=False):
     wt = 1 / (noise / noise.mean(0)).mean(1) ** 2 / soft ** sharp
     # against the middle frame, not the mean: a tree in some frames must not count as sky
     rel = bg / gain[:, None, None, None] + off[:, :, None, None]
-    apart = level_out(rel) if lean else None
+    apart = level_out(rel, lean > 1) if lean else None
     if apart:
         rel = rel + apart[0]
     with warnings.catch_warnings():

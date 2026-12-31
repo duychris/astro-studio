@@ -1979,6 +1979,8 @@ ENGINE = {
     '   ! {p0} ảnh có ánh sáng lạ, nên xem ở trang Kiểm tra khung: {p1}{p2}':
         '   ! {p0} frames have unusual light in them, see the Check frames page: {p1}{p2}',
     'không tạo được master {kind}': 'could not create the master {kind}',
+    'ảnh {kind} của {name} (ví dụ {p0}) có cỡ khung khác các ảnh còn lại nên không ghép chung được. Bỏ các ảnh đó ra ở trang Nhập ảnh rồi chạy lại':
+        '{kind} frames from the {name} (such as {p0}) have another frame size than the rest, so they cannot be stacked together. Take them out on the Import page and run again',
     'ảnh TIF chỉ stack được với dark, flat, bias cũng là TIF': 'TIF frames can only be stacked with darks, flats and bias that are TIF too',
     '   {p0} ảnh TIF đã có màu sẵn: stack thẳng, không debayer': '   {p0} TIF frames already in colour: stacked as they are, no debayering',
     '   ! không tách được đất trước khi căn sao': '   ! the land could not be separated before star alignment',

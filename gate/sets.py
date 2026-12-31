@@ -145,6 +145,17 @@ some = c.shoot(3, iso=12800) + c.shoot(2, exp=5., pause=40)
 real = c.shoot(30, pause=60)
 r, got = look(c)
 check('one real set: the test shots are put aside, not lost', got == [] and role(r, 'light') == real and role(r, 'skip') == sorted(some) and r['loose'] == 5, role(r, 'light'))
+c = Card('two bodies')
+slow = [c.shoot(k, exp=180., pause=240)[0:] for k in (3, 2, 8)]                  # the largest run is just half of the folder: no set of its own
+other = c.shoot(3, exp=1.6, pause=600, cam='Nikon Z8')
+real_shape, raw.shape = raw.shape, lambda f: (5504, 8256) if EXIF[str(f)]['camera'] == 'Nikon Z8' else (3280, 4928)
+r, got = look(c)
+check('a few frames of a second body with a larger sensor are put aside', got == [] and role(r, 'light') == sorted(sum(slow, [])) and role(r, 'skip') == sorted(other) and r['loose'] == 3, role(r, 'light'))
+check('told by name when they are mixed all the same', list(scan.other_size([str(c.home / n) for n in slow[2] + other])) == ['Nikon Z8']
+      and list(scan.other_size([str(c.home / n) for n in other], [str(c.home / n) for n in slow[2]])) == ['Nikon Z8'] and scan.other_size([str(c.home / n) for n in slow[2]]) == {})
+raw.shape = lambda f: (3280, 4928)
+check('a second body with the same sensor stays', role(look(c)[0], 'light') == sorted(sum(slow, []) + other))
+raw.shape = real_shape
 c = Card('black')
 c.shoot(12, cap=True)
 check('nothing but black frames: nothing is decided', role(look(c)[0], 'dark') == [])

@@ -690,11 +690,11 @@ def apply(files, al, out, only=None, keep=True, tell=None):
 LEAST = 8                                                  # fewer frames do not show what does not belong: the middle one is taken
 
 
-def _few_apart(files, out, say):
+def _few_apart(files, out, say, lean=True):
     """a handful of frames that cover different parts -> stacked without a step where one ends; False: they do not, or cannot be read so"""
     from . import ownstack
     try:
-        return ownstack.stack_file(files, out, say, ownstack.DEEP, True) is not None
+        return ownstack.stack_file(files, out, say, ownstack.DEEP, lean) is not None
     except ValueError:                                     # not 16 bit, or no place in common
         return False
 
@@ -702,13 +702,13 @@ def _few_apart(files, out, say):
 def stack(files, out, say=None, even=False, full=False, log=lambda *_: None, wide=False, lean=False):
     """Aligned frames -> the picture (ownstack.py; with fewer than 8 frames, their median). wide: a Milky Way; even: the sky of the three colours on one
     level; full: scaled to 0..1 by its darkest and brightest point, as older projects expect; lean: frames that cover different
-    parts of the picture are levelled against each other and fade towards their edges (new deep-sky projects)"""
+    parts of the picture are levelled against each other and fade towards their edges (new deep-sky projects; 2, since 2027-01-01: see `wall` of ownstack.level_out)"""
     files = sorted(Path(f) for f in files)
     if len(files) == 1:
         a, hdr = load(files[0])
         save(out, a, hdr, whole=False)
     elif len(files) < LEAST or fits.getheader(files[0])['NAXIS'] != 3:
-        if lean and _few_apart(files, out, say):
+        if lean and _few_apart(files, out, say, lean):
             log(f'   {len(files)} ảnh lệch khung nhau: cân nền từng ảnh, nhạt dần ở mép')
         else:
             average(files, out, norm='add', median=len(files) < LEAST, clip=3., zero=False)

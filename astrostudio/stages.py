@@ -446,7 +446,7 @@ def _stack_batches(ctx, p, art, plan, ref, sample, k, dk, ir, masters, fetch, dr
             laid = [o for _, o in frames.apply([ref, *some], al, lambda f: f.with_name('r_' + f.name), use)]
             for f in some:
                 f.unlink()
-            frames.stack(laid, out, lambda v: ctx.log(f'   %% {int(v)} ghép ảnh'), even=True, full=True, log=ctx.log, lean=bool(p.get('lean')))
+            frames.stack(laid, out, lambda v: ctx.log(f'   %% {int(v)} ghép ảnh'), even=True, full=True, log=ctx.log, lean=p.get('lean') or False)
             shutil.rmtree(d, ignore_errors=True)
         stacks.append(str(out))
         info_out.append({'file': str(out), 'filter': b['filter'], 'frames': len(b['files']), 'dark': b['dark']})

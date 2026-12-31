@@ -370,7 +370,31 @@ def _camera(r, folder, split=True):
                        for x, role in ((a, g['role']), (b, 'skip')) if x]
         r = {**r, 'groups': groups, 'loose': len(every) - sets[0]['n']}
     sets = sets if len(sets) > 1 else []
+    odd = other_size([f for g in r['groups'] if g['role'] == 'light' for f in g['files']]) if split and not sets else {}
+    if odd:                                      # a few frames of a second body: they cannot be laid on the others. The list still has them
+        r = {**r, 'groups': [{**g, 'role': 'skip'} if g['role'] == 'light' and g.get('camera') in odd else g for g in r['groups']],
+             'loose': r.get('loose', 0) + sum(g['n'] for g in r['groups'] if g['role'] == 'light' and g.get('camera') in odd)}
     return {**r, 'takes': sets, 'groups': r['groups'] if sets else own_darks(r['groups'])}
+
+
+def other_size(files, like=()):
+    """RAW frames of several cameras -> {camera: its first file} of those whose frames have another size than those of the camera most of
+    them come from, or that `like` come from. {} for one camera, and where a file does not tell"""
+    from . import raw
+    by = [{}, {}]
+    for some, out in zip((files, like), by):
+        for f in some:
+            if Path(f).suffix.lower() in camera.RAW_EXT:
+                out.setdefault(camera.read_exif(f).get('camera') or '', []).append(f)
+    by, most = by[0], by[1] or by[0]
+    if len({*by, *most}) < 2:
+        return {}
+    try:
+        size = {c: raw.shape(v[0]) for c, v in {**by, **most}.items()}
+    except (OSError, ValueError):
+        return {}
+    main = max(most, key=lambda c: len(most[c]))
+    return {c: v[0] for c, v in by.items() if size[c] != size[main]}
 
 
 def calibration(paths, role):

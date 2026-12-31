@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 from astropy.io import fits
 
-from . import badframes, camera, flashes, frames
+from . import badframes, camera, flashes, frames, scan
 from .imageio import TIFF_EXT, has_profile, read_tiff_linear
 from .stages import _chunk, _link_or_copy, stage
 
@@ -402,6 +402,12 @@ def st_stack_camera(ctx, p, art):
     tif = lights[0].suffix.lower() in TIFF_EXT             # developed by another program: in colour already, its black level is gone
     if tif and any(f.suffix.lower() not in TIFF_EXT for v in (lights, *cal.values()) for f in v):
         raise RuntimeError('ảnh TIF chỉ stack được với dark, flat, bias cũng là TIF')
+    for kind, files in (('light', lights), *((k[:-1] if k != 'bias' else k, v) for k, v in cal.items() if v)):
+        odd = scan.other_size(files, () if kind == 'light' else lights)
+        if odd:                                            # said at once and in words, not by numpy after a minute of work
+            name, first = next(iter(odd.items()))
+            raise RuntimeError(f'ảnh {kind} của {name} (ví dụ {Path(first).name}) có cỡ khung khác các ảnh còn lại nên không ghép chung được. '
+                               'Bỏ các ảnh đó ra ở trang Nhập ảnh rồi chạy lại')
     ex = {} if lights[0].suffix.lower() in camera.FITS_EXT else camera.read_exif(lights[0])
     cam = p.get('camera') or ex.get('camera') or ''
     masters = ctx.work / 'masters'
@@ -744,7 +750,7 @@ def st_stack_camera(ctx, p, art):
                 ctx.log(f"   canh sao được {sum(H is not None for H in al['maps'])}/{n} ảnh, dùng {len(use)}")
                 laid(some, al, use, d)
             _clean(d, f'{seq}_*')
-            _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, share, bool(shot), bool(p.get('lean')))
+            _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, share, bool(shot), p.get('lean') or False)
             shutil.rmtree(d, ignore_errors=True)
         stacks.append(str(out))
         info.append({'file': str(out), 'filter': '', 'frames': n})
@@ -796,7 +802,7 @@ def st_stack_camera(ctx, p, art):
                     al['maps'][0] = None
                     laid(some, al, frames.pick(al, filt), d)
                 _clean(d, f'{seq}_*')
-                _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, share, bool(shot), bool(p.get('lean')))
+                _join(ctx, sorted(d.glob(f'r_{seq}_*.fits')), out, full, share, bool(shot), p.get('lean') or False)
                 shutil.rmtree(d, ignore_errors=True)
                 if not out.exists():
                     raise RuntimeError(f'batch {j} was not stacked')

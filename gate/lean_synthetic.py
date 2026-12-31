@@ -53,7 +53,8 @@ def run(check):
             return fits.getdata(t / 'o.fits') * 65535, ' '.join(said)
         for n in (4, 10):
             files, stars = scene(t / f's{n}', n, streak=n > 8)
-            old, new = (made(files, lean=k) for k in (False, True))
+            old, first, new = (made(files, lean=k) for k in (False, True, 2))
+            check(f'leaning frames: {n} of them, as projects before 2027 ask for it', step(first[0]) < 3, f'{step(first[0]):.1f}')
             check(f'leaning frames: {n} of them join without a step', step(new[0]) < 3 < step(old[0]) and 'lệch khung' in new[1] and 'lệch khung' not in old[1], f'{step(old[0]):.1f} before, {step(new[0]):.1f} of a sky of 1000')
             bright = stars > 3000
             k = float(np.median((new[0][1] - np.median(new[0][1]))[bright] / stars[bright]))
@@ -63,13 +64,39 @@ def run(check):
                 check('leaning frames: and what crossed one of them is still left out', abs(np.median(new[0][1, 500:506, 400:1000][bare]) - np.median(new[0][1, 520:540, 400:1000])) < 8)
         for n in (4, 9):
             files, _ = scene(t / f'f{n}', n, apart=False)
-            a, b = (made(files, lean=k)[0] for k in (False, True))
+            a, b = (made(files, lean=k)[0] for k in (False, 2))
             check(f'leaning frames: {n} that cover the same are stacked as ever', np.array_equal(a, b))
         check('leaning frames: nothing to level where all cover the same', ownstack.level_out(np.zeros((5, 3, 20, 30))) is None)
+        walled(t, check)
         covered(t, check)
     at = lambda kind, **k: presets.template(kind, **k)[0]['params'].get('lean')  # noqa: E731
-    check('leaning frames: asked for by new deep-sky projects alone', at('camera', lights=['a.nef']) is True and at('dwarf', sessions=['a'], calib_dir='') is True
+    check('leaning frames: asked for by new deep-sky projects alone', at('camera', lights=['a.nef']) == 2 and at('dwarf', sessions=['a'], calib_dir='') == 2
           and at('camera', lights=['a.nef'], preset='milkyway') is None)
+
+
+def walled(t, check):
+    """a wall lit by a lamp that moves into the picture from the left while the mount follows the stars, as on 28 November 2025"""
+    d, n = t / 'wall', 12
+    d.mkdir()
+    rng = np.random.default_rng(8)
+    y, x = np.mgrid[:H, :W].astype(np.float32)
+    stars, files = np.zeros((H, W), np.float32), []
+    for cx, cy in zip(rng.integers(500, W - 200, 90), rng.integers(15, H - 15, 90)):
+        q = np.s_[cy - 9:cy + 10, cx - 9:cx + 10]
+        stars[q] += 2500 * np.exp(-((x[q] - cx) ** 2 + (y[q] - cy) ** 2) / 4.5)
+    for k in range(n):
+        a = 1000 + 40 * (k % 3 - 1) * (2 * x / W - 1) + rng.normal(0, 12, (3, H, W)).astype(np.float32)
+        a += stars + 8000 / (1 + np.exp(np.clip((x - 30 * k - 40) / 8, -50, 50)))
+        a[:, x >= W - 10 * k] = 0                                          # the field drifts: every frame ends a little earlier
+        files.append(d / f'r_x_{k + 1:05d}.fits')
+        fits.writeto(files[-1], np.clip(a, 0, 65535).round().astype(np.uint16), fits.Header({'ROWORDER': 'BOTTOM-UP'}))
+    off = {}
+    for lean in (1, 2):
+        s = ownstack.stack(files, None, ownstack.DEEP, lean)[0][1]
+        off[lean] = float(np.abs(np.median(s[200:700, W - 100:].reshape(500, 10, 10), (0, 2)) - 1000).max())
+    dip = 1000 - 500 * np.exp(-(np.hypot(*np.mgrid[-20:21, -20:21]) / 3) ** 2)
+    check('leaning frames: where nothing but the rim of a wall is found, no width of stars', np.isnan(ownstack.shape_of(dip, np.array([[20, 20]] * 30))[0]))
+    check('leaning frames: a wall in a part of them does not lift the far edge', off[2] < 12 and off[1] > 3 * off[2], f'{off[1]:.0f} before, {off[2]:.0f} now, sky 1000')
 
 
 def covered(t, check):
