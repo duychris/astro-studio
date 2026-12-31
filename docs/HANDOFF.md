@@ -260,7 +260,7 @@ Chủ dự án: "Thêm đo lượt truy cập / lượt tải của astro studio
   VERIFIED trên máy: `gate/site_counts.mjs` đạt hết (thêm phần đọc thẳng kho D1 của bản thử, có ca tải dở rồi tải tiếp); hỏng bảng đếm thì trang và file 60 MB vẫn tải đủ, đúng từng byte.
   VERIFIED trên trang thật: tải trọn setup.exe thì `win done` tăng 1, đúng từng byte; dừng lúc mới tải, dừng khi còn khoảng 7 MB cuối đều không tính là xong; bấm từ Android ghi `linux from android`; bot không tính. Đã trừ lại các lượt thử.
   Số `done` và `from` chỉ có từ lúc đưa lên, nên tổng của chúng nhỏ hơn `win`, `mac`, `linux`.
-  **PENDING: gộp `feat/dem-ky` vào `main`.** Chưa gộp mà đưa trang lên từ nhánh khác thì bộ đếm lùi về bản cũ (số đã đếm vẫn còn), vì `wrangler deploy` đưa cả thư mục `site/`. Cũng vì vậy đừng sửa `site/` trong worktree mà phiên khác đang phát hành.
+  Đã gộp vào `main` và đẩy lên GitHub 2026-12-31, chủ dự án đồng ý. Đưa trang lên từ nhánh chưa có phần này thì bộ đếm lùi về bản cũ (số đã đếm vẫn còn), vì `wrangler deploy` đưa cả thư mục `site/`: lấy `main` về nhánh trước. Cũng vì vậy đừng sửa `site/` trong worktree mà phiên khác đang phát hành.
 - VERIFIED trên máy: `gate/site_counts.mjs` đạt hết; mất bảng đếm thì trang và file tải vẫn chạy, dòng số tự ẩn; đã xem ở khổ 1280 và 375.
 - VERIFIED trên trang thật: mở trang và tải file thì số tăng đúng, `update.json` khớp repo; đã trừ lại lượt tải thử.
 - Bản đưa lên lấy cả phần bản Mac đã ký của `feat/mac` (61509b2, riêng `site/public/index.html`), vì trang thật lúc đó mới hơn `main`.
