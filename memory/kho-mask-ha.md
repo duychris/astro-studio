@@ -17,8 +17,9 @@ Bản điện thoại có bán. Câu "không thấy giấy phép ghi rõ" trong 
 
 **How to apply:**
 - Vẽ từ vị trí, kích thước trong danh mục và ảnh của chủ dự án. Không cắt, đồ hay đo từ bản đồ Hα nào; dữ liệu của ESA (Planck) là CC BY-NC nên cũng không dùng.
-- Bản đồ cũ không phải chuẩn để chấm: ở ảnh D600 nó tô cả ánh sao bị bụi làm đỏ. Muốn biết đúng sai thì đo màu (hydro có lam, ánh sao sau bụi hụt lam) và dời chỗ bảng vẽ.
-- Mask mới phải phủ ngang bản cũ, không chỉ các tinh vân có hình. Thanh kéo phải đổi đều ở mọi nấc, cả hai chiều, mặc định không đổi gì.
+- Bản đồ cũ không phải chuẩn để chấm: ở ảnh D600 nó tô cả ánh sao bị bụi làm đỏ. Muốn biết đúng sai thì đo màu (hydro có lam, ánh sao sau bụi hụt lam), đo phần dải bị tô, và dời chỗ bảng vẽ.
+- **Mask Ha không được lẫn dải Ngân Hà.** Mình từng thêm Ha mỏng tính từ bụi và sao cho phủ ngang bản cũ; xem trong app chủ dự án nói "Mask H-alpha đang bị lẫn với mask milky way". Yêu cầu "như bản đồ cũ" là về chất lượng và đủ tinh vân, không phải tô cả dải.
+- Thanh độ mạnh phải đổi đều ở mọi nấc, cả hai chiều, mặc định không đổi gì.
 - Cụm Rho Ophiuchi, Antares là bụi phản chiếu chứ không phải hydro, nhưng chủ dự án muốn có trong mask Ha như bản cũ: đừng gỡ.
 - Cho xem mask thì tô đỏ như nút "Xem vùng đã chọn", mỗi vùng một hình. Tấm so tô Ngân Hà xanh, Ha đỏ đã làm chủ dự án tưởng mask khác nhau.
 - Số đo và phần chưa làm: `docs/nghien-cuu/kho-mask-ha.md`.

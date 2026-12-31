@@ -50,6 +50,12 @@ def run(check=None):
                 off.append(f'{name} {d:.2f}')
     ok('drawing: what bears the name of a catalogue lies where the catalogue says', n > 40 and not off, f'{n} looked up {off}')
 
+    t = np.radians(np.arange(0, 360, .5))                                         # the owner, 2026-12-31: the Ha mask is mixed with that of the Milky Way
+    way = np.stack([np.cos(t), np.sin(t), 0 * t], 1).astype(np.float32)
+    v = way.astype(np.float64) @ sp.TO_GALACTIC
+    free = np.max([hy._drawn(shape, size, points, v) for _, shape, _, size, points in hy.shapes()], axis=0) == 0
+    ok('plate: the Milky Way itself is not in it, only what is drawn', free.sum() > 200 and np.allclose(hy.plate(way)[free], hy.NONE), f'{free.sum()} of {len(t)} points free')
+
     a, where = picture(1), lambda w, h: sp.of_solution(SKY, w, h)
     k = hy.find(a, where)
     seen = {} if k is None else k['seen']
@@ -66,6 +72,11 @@ def run(check=None):
         got = float(k['ha'][m].mean()) / sky
         ok('find: the light is that of the picture, not of the drawing', .5 < got / SHOWN['Lambda Orionis'] < 1.3, f"{got:.4f} of {SHOWN['Lambda Orionis']}")
         ok('find: what is not drawn is left as it was', (k['stays'] == 1).all() and float(k['ha'][k['sure'] == 0].max()) == 0)
+    yellow = [(n + ' dust' if n == DUST else n, *x) for n, *x in hy.shapes()]
+    q = hy.find(a, where, drawing=yellow)
+    ok('find: yellow light is taken only where the table says dust', q and q['seen'].get(DUST + ' dust', 0) > .6, q and q['seen'].get(DUST + ' dust'))
+    q = hy.find(a, where, drawing=[x for x in yellow if x[0].endswith(' dust')])
+    ok('find: dust alone does not say that the camera sees hydrogen', q and q['trust'] == 0 and q['sure'].max() > .5, q and q['trust'])
     wrong = [n for d in (6, -6, 11) for n, s in (hy.find(a, where, drawing=hy.moved(d)) or {}).get('seen', {}).items() if s >= .3]
     ok('find: a drawing in the wrong place finds next to nothing', len(wrong) <= 1, wrong)
     land = np.zeros((H, W), np.float32)

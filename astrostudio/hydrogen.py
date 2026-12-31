@@ -83,27 +83,19 @@ def _reach(shape, size, points):
     return c, _apart(p, c).max() + half * (1 + SOFT) + .1
 
 
-def spread(gal):
-    """The hydrogen nobody can draw cloud by cloud: thin and everywhere along the Milky Way. Gas shines where there are young stars and
-    dust, so it is reckoned from those two plates (our own count of stars; Schlegel, Finkbeiner & Davis), neither of which is
-    an H-alpha survey"""
-    dust = skyplates.plate(skyplates.DUST, gal)
-    stars = np.minimum(skyplates.plate(skyplates.LIGHT, gal) / .15, 2)
-    return 90 * (1 - np.exp(-dust)) * stars ** 3 + 12 * (1 - np.exp(-2.3 * dust))
-
-
 def plate(gal):
-    """What stands in for the H-alpha plate of skyplates: the thin hydrogen with the drawn clouds on it. gal: galactic unit vectors"""
-    return (np.minimum(drawing(gal), 300) + spread(gal)).astype(np.float32)
+    """What stands in for the H-alpha plate of skyplates: the drawn clouds and nothing between them. The Milky Way itself is not in
+    it: red light along it is mostly starlight behind dust, which has a region of its own. gal: galactic unit vectors"""
+    return np.minimum(drawing(gal), 300)
 
 
 def guide(sl, gal_of, land=None, log=None):
     """skyplates.guide() without its H-alpha plate: the whole picture held against plate(), and every drawn cloud by itself, find()"""
     b = find(sl, gal_of, land, log)
-    a = b and skyplates.guide(sl, gal_of, land, plate)                            # no cloud shows: the camera is blind to hydrogen, and what goes with the Milky Way is reddened starlight
+    a = b and b['trust'] >= .05 and skyplates.guide(sl, gal_of, land, plate) or None                          # no cloud shows: the camera is blind to hydrogen
     if a is None:
         return b
-    return {'trust': max(a['trust'], b['trust']), 'stays': np.ones_like(a['stays']), 'seen': b['seen'],     # what is not drawn is not known: nothing is taken away
+    return {'trust': max(a['trust'], b['trust']), 'stays': np.ones_like(a['stays']), 'most': b['most'], 'drawn': b['drawn'], 'seen': b['seen'],     # what is not drawn is not known: nothing is taken away
             **{k: np.maximum(a[k], b[k]) for k in ('sure', 'ha')}}
 
 
@@ -111,7 +103,9 @@ def drawing(gal):
     """how much hydrogen is drawn at every point of gal (galactic unit vectors, ... x 3), in the units of skyplates' HYDROGEN"""
     v = (gal.reshape(-1, 3) / np.maximum(np.linalg.norm(gal.reshape(-1, 3), axis=1, keepdims=True), 1e-6)).astype(np.float64) @ TO_GALACTIC
     out = np.full(len(v), NONE)
-    for _, shape, light, size, points in shapes():
+    for name, shape, light, size, points in shapes():
+        if name.endswith(' dust'):
+            continue
         c, r = _reach(shape, size, points)
         near = np.flatnonzero(v @ c > np.cos(np.radians(min(r, 180))))
         if len(near):
@@ -151,10 +145,12 @@ def _robust(T, v):
 def find(sl, gal_of, land=None, log=None, drawing=None):
     """What skyplates.guide() is asked, answered with the drawing: every cloud is looked for by itself, against the sky right around
     it. sl: linear picture without its stars, H x W x 3; gal_of(w, h): the directions of a w x h copy; land: 0-1, or None; drawing: instead of shapes().
-    -> {'trust', 'sure', 'stays', 'ha'} as guide() gives them, and 'seen': {name: 0-1}; None = the picture shows none of them.
+    -> {'trust', 'sure', 'stays', 'ha'} as guide() gives them, 'most': their light with its faint rim, unweighed,
+    'drawn': 0-1 where the table has anything at all, small clouds too, and 'seen': {name: 0-1}; None = the picture shows none of them.
 
     A cloud counts when red light fills its shape better than the same shape moved about, and when that light is pink: hydrogen
-    shines in blue-green too, starlight behind dust lacks blue most of all."""
+    shines in blue-green too, starlight behind dust lacks blue most of all. Only a shape named '... dust' may be yellow; it says
+    nothing about whether the camera sees hydrogen."""
     h, w = sl.shape[:2]
     q = max(1., max(h, w) / SIDE)
     W, H = int(round(w / q)), int(round(h / q))
@@ -182,7 +178,7 @@ def find(sl, gal_of, land=None, log=None, drawing=None):
         return None
     drawn = [(name, light, _reach(shape, size, points), shape, size, points) for name, shape, light, size, points in drawing or shapes() if not name.endswith(' glow')]      # a glow has no edge to look for
     drawn = [(*x, _drawn(*x[3:], v)) for x in drawn if x[2][1] > LEAST * px and (v @ x[2][0]).max() > np.cos(np.radians(min(x[2][1], 180)))]
-    ha, sure, seen = np.zeros(H * W, np.float32), np.zeros(H * W, np.float32), {}
+    ha, sure, most, seen = np.zeros(H * W, np.float32), np.zeros(H * W, np.float32), np.zeros(H * W, np.float32), {}
     flat = [np.log(np.maximum(cv2.GaussianBlur(a[..., i], (0, 0), 1.2), 1e-3)).ravel() for i in range(3)]       # colours are ratios: thin haze or a glow leaves them be
     yy, xx = (x.ravel() for x in np.mgrid[0:H, 0:W])
     for name, light, (c, r), shape, size, points, P in drawn:
@@ -216,7 +212,7 @@ def find(sl, gal_of, land=None, log=None, drawing=None):
         if len(chance) < 3:
             continue
         chance = max(float(np.sqrt(np.mean(np.square(chance)))), .002)
-        sharp = _smooth(red / chance, 2., 4.) * _smooth(red, .004, .012) * _smooth(blue / max(red, 1e-6), -.35, -.05)
+        sharp = _smooth(red / chance, 2., 4.) * _smooth(red, .004, .012) * (1 if name.endswith(' dust') else _smooth(blue / max(red, 1e-6), -.35, -.05))
         if log:
             log(f'   {name}: red {red:+.4f}, blue {blue:+.4f}, by chance {chance:.4f} -> {sharp:.2f}')
         seen[name] = max(sharp, seen.get(name, 0.))
@@ -232,9 +228,11 @@ def find(sl, gal_of, land=None, log=None, drawing=None):
         more, wide = np.maximum(more[on], 0), np.maximum(wide[on], 0)
         s = P[on] * sharp * wide ** 2 / (wide ** 2 + 4 * n1 ** 2)
         ha[on], sure[on] = np.maximum(ha[on], more * s), np.maximum(sure[on], s)
+        most[on] = np.maximum(most[on], np.maximum(wide, more * s) * P[on] * sharp)
     if not seen or max(seen.values()) < .05:
         return None
-    return {'trust': max(seen.values()), 'sure': sure.reshape(H, W), 'stays': np.ones((H, W), np.float32), 'ha': (ha * unit).reshape(H, W), 'seen': seen}
+    return {'trust': max([0., *(x for n, x in seen.items() if not n.endswith(' dust'))]), 'sure': sure.reshape(H, W), 'stays': np.ones((H, W), np.float32), 'ha': (ha * unit).reshape(H, W),
+            'most': (most * unit).reshape(H, W), 'drawn': np.maximum(np.clip(plate(gal) / 10, 0, 1), sure.reshape(H, W)), 'seen': seen}
 
 
 def _smooth(x, lo, hi):

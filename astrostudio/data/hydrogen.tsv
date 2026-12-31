@@ -74,8 +74,8 @@ NGC 6820	disc	50	0.7x0.6@0	295.75,23.30
 Zeta Ophiuchi	disc	20	9.5x8.5@0	249.30,-10.60
 Sigma Scorpii	disc	35	1.8x1.4@0	245.30,-25.60
 # dust lit by Antares, yellow, no hydrogen: in because the owner wants the region by Rho Ophiuchi in this mask; size and light from two pictures of the owner's
-Antares glow	disc	120	3.2x3.6@0	247.10,-26.40
-Antares wide glow	disc	60	6.0x6.4@0	247.00,-26.40
+Antares dust	disc	120	3.2x3.6@0	247.10,-26.40
+Antares wide dust	disc	60	6.0x6.4@0	247.00,-26.40
 Delta Scorpii	disc	15	4.0x3.5@0	240.10,-22.60
 NGC 6334	disc	160	0.7x0.5@45	260.20,-36.10
 NGC 6357	disc	200	0.8x0.7@0	261.25,-34.25

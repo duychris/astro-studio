@@ -9,10 +9,11 @@ Chủ dự án chọn "vẽ thử trên nhánh riêng, chưa gộp", rồi: "Tao
 - `plates: 2` (mẫu dự án mới của Ngân Hà, pano, deep sky): Ha tìm bằng `astrostudio/hydrogen.py` thay lớp Hα Finkbeiner. `plates: True` (dự án cũ) giữ nguyên. Mask Ngân Hà không đổi.
 - `mw_span`, `ha_span` (`mw_layers`), `ha_span` (`finish`): -1 tới 1, 0 là không đổi. `components.span`, `components.brightest`, `mwlayers.spanned`. Có thêm bản đồ `ha_more` trong `mwlayers.prepare`.
 - Cách làm, số đo, luật nguồn dữ liệu: [nghien-cuu/kho-mask-ha.md](nghien-cuu/kho-mask-ha.md). So hai bên trên ảnh thật: `gate/compare_hydrogen.py`.
-- VERIFIED: mask Ngân Hà trùng bản cũ 100 % trên 4 ảnh thật. Mask Ha trùng 79 % (D600), 90 % (M42 A7), 83 % (Orion D600). Dời bảng vẽ sang chỗ sai: nhận nhầm 0 trên 93.
-- VERIFIED: `rules`, `components_synthetic`, `plates_synthetic`, `hydrogen_synthetic` 8, `autotune_synthetic`, `region_mask_synthetic` 34, `milkyway_scene` 61, `milkyway_split` 11, `as_shot` 20, `as_shot_more` 15, `sliders` 10, `camera_landscape` 6, `trees_tripod` 29, `i18n_check`.
-- VERIFIED (cửa sổ, offscreen, bản sao dự án): kéo hai thanh ở `D600` qua 7 nấc, vùng tô tăng đều; `gui_region_mask`, `gui_layers`, `gui_land`, `gui_regions`.
-- Sau các bài trên, phần tính của hai thanh đổi sang làm trên bản thu nhỏ cho kịp tay; chạy lại `region_mask_synthetic` 34, `components_synthetic`, đo lại mask D600 và M42: số không đổi.
+- **Đã gỡ dải Ngân Hà khỏi mask Ha** (chủ dự án: "Mask H-alpha đang bị lẫn với mask milky way"): bỏ lớp nền `spread()`. Phần dải bị tô thành Ha: D600 38,9 % còn 0,4 %, d600alc-2 26,8 % còn 0,4 %. Cụm Antares là mục riêng trong bảng (đuôi ` dust`).
+- VERIFIED: mask Ngân Hà trùng bản cũ 100 % trên 4 ảnh thật. Mask Ha trùng bản cũ 85 % (M42 A7), 87 % (Orion D600). Dời bảng vẽ sang chỗ sai trên 4 ảnh: nhận nhầm 0 trên 103 đám hydro, 0 trên 49 lần thử mục bụi.
+- VERIFIED sau khi gỡ dải: `rules` 173, `components_synthetic`, `plates_synthetic`, `hydrogen_synthetic` 11, `autotune_synthetic`, `region_mask_synthetic` 35, `milkyway_scene` 61, `milkyway_split` 11, `as_shot` 20, `as_shot_more` 15, `sliders` 10, `camera_landscape` 6, `trees_tripod` 29, `i18n_check`: không mục nào sai.
+- VERIFIED (cửa sổ, offscreen, bản sao dự án) sau khi gỡ dải: kéo hai thanh ở `D600` qua 7 nấc, vùng tô tăng đều; `gui_region_mask`. Chạy trước khi gỡ dải, chưa chạy lại: `gui_layers`, `gui_land`, `gui_regions`.
+- Kéo phải thì nâng cả đám cùng một mức (`mwlayers.spanned`): nâng từng điểm mờ làm tinh vân thành mảng phẳng, mép như dán.
 - COMPLETED_UNVERIFIED: tốc độ kéo thanh mới đo lúc máy bận, ngang thanh "Làm nổi". Thanh ở ảnh deep sky mới kiểm bằng phép tính, chưa kéo trong cửa sổ.
 - `hydrogen_synthetic` chưa có trong `run_gate.py`, `run_parallel.py`: thêm vào khi gộp.
 - PENDING: gate đủ (`run_parallel.py`) trước khi gộp. Lớp Hα cũ còn nằm trong `skyplates.bin` cho dự án cũ, nên chưa hết vướng SHASSA. App điện thoại chưa đụng. `THIRD_PARTY.md` chưa sửa.

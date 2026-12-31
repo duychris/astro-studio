@@ -89,6 +89,11 @@ def run(ok):
     spans(ok, c, now, light, hill, S1, (rgb, sl, m), few)
 
 
+def at_rest(c):
+    """where the light let in by the slider is that of before"""
+    return c['ha_more'] <= c['ha'] * 1.001
+
+
 def spans(ok, c, now, light, hill, S1, full, few):
     """the strength of a mask ('mw_span', 'ha_span'): dust leaves first, objects last, and nothing jumps"""
     H, W, s0 = *now.shape, c['s0']
@@ -117,6 +122,8 @@ def spans(ok, c, now, light, hill, S1, full, few):
     q = get(mw_span=-.5)['band'] / np.maximum(now, 1e-3)
     ok('strength, Milky Way: its faint parts leave before its bright clouds', q[faint].mean() < .6 * q[bright].mean(), f'{q[faint].mean():.2f} {q[bright].mean():.2f}')
     ok('strength: the land never comes in', max(max(q['band'][hill].max(), q['ha'][hill].max()) for q in A) < .02)
+    few_ha, most_ha = M.develop(get(), {'unit': 4., 'mw_seen': 1, 'ha_gain': -1}), M.develop(get(), {'unit': 4., 'mw_seen': 1, 'ha_gain': -1, 'ha_span': 1})
+    ok('strength, Ha: far right, no more red is taken away than there is', np.abs(few_ha - most_ha)[at_rest(c)].max() < .02, f'{np.abs(few_ha - most_ha)[at_rest(c)].max():.4f}')
     tiny = np.abs(get(mw_span=-.02)['band'] - now).max(), np.abs(get(mw_span=.02)['band'] - now).max()
     ok('strength: a touch of the slider is a touch, both ways', max(tiny) < .15, np.round(tiny, 3).tolist())
     ok('strength: with the other sliders at rest the picture is the same', np.array_equal(M.develop(c, {'unit': 4., 'mw_seen': 1}), M.develop(c, {'unit': 4., 'mw_seen': 1, 'mw_span': -.5, 'ha_span': .5})))
