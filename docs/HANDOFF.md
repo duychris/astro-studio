@@ -23,6 +23,61 @@ Chủ dự án chọn "vẽ thử trên nhánh riêng, chưa gộp", rồi: "Tao
 - `cache` của mọi dự án trong `Pictures\AstroStudio` bị xoá lúc 18:50 ngày 2026-12-31, không phải do phiên này, chưa rõ ai làm. Muốn thử trên ảnh thật thì phải chạy lại dự án từ đầu.
 - PENDING: gate đủ (`run_parallel.py`, nay có thêm `hydrogen_synthetic`) trước khi gộp. App điện thoại đã làm xong phần này ở nhánh `feat/kho-mask-ha` của repo đó, chưa gộp.
 
+## Rìa M31 ngả lục (Claude, 2026-12-31, worktree `hoan-thien`, nhánh `fix/am-luc-ria-thien-ha`, tách từ `fix/hoan-thien-giu-quang-sao` 67cdd02, đã gộp vào `main` 2026-12-31, chủ dự án đồng ý, chưa phát hành)
+
+Chủ dự án chọn "Sửa ở nhánh riêng", "chỉ dự án mới; thử M31, M42, Deneb". Nguyên nhân và bài học: thẻ `memory/mau-that-cua-may-anh.md`.
+
+- Khoá mới của `spcc`: `grain` (mẫu dự án mới bật, `presets.linear_chain`). Không có khoá thì không đổi gì; không tăng `version`. Mã ở `camera._wide_green`, gọi từ `_no_green`.
+- VERIFIED: không có khoá thì `colour.fits` trùng tệp cũ của app trên cả ba dự án thật (lệch 0,0).
+- VERIFIED, M31 Dwarf chạy trọn bằng app: dư lục ở rìa 8,2 xuống -0,9 % (6 đến 12 lần nhiễu), 5,4 xuống -4,8 % (12 đến 25 lần); lõi gần như không đổi (-4,0 thành -4,5 %).
+- VERIFIED, M42 Sony A7 (`Orion_A7.fit`) chạy trọn bằng app, so với bản đối chứng tắt khoá: 1,2 % khung đổi quá 3/255, 0,07 % quá 8/255; soi gần không có vòng quanh sao, tinh vân đỏ giữ màu.
+- VERIFIED, Deneb (áp hàm lên `pcc.fits` rồi dựng bước Hoàn thiện ở 1/3 cỡ): ảnh cuối lệch nhiều nhất 2/255.
+- Hai bản đầu hỏng ở M42, đã bỏ: bản một làm tinh vân đỏ hoá hồng, bản hai vẽ vòng tím quanh sao. `camera_colours` nay có cảnh giả của cả hai lỗi, đã thử: hai bản đó trượt, bản này đạt.
+- VERIFIED, gate: `camera_colours` 14 (sáu mục mới), `rules` 173, `dust` 22, `gui_dot4_import`, `i18n_check` đạt; M31 và Orion đã duyệt lệch 0.
+- Giới hạn: rìa mờ dưới khoảng 6 lần nhiễu còn hơi lục. Vật thể sáng phủ quá nửa khung thì mốc trời (trung vị) nằm trong vật, chỉ đỡ một phần. Dự án M31 không ghi tên máy nên dùng ma trận trung bình.
+- VERIFIED (2026-12-31, commit 201a9a8): gate đủ `run_parallel.py` 902 mục, M31 và Orion lệch 0. Lượt đầu trượt một mục tính giờ của `nights_core`
+  (77 giây, mức 60) khi máy đang kín CPU vì hai máy ảo điện thoại; chạy riêng lại trên cùng commit còn 16 giây, đạt hết. Không sửa mã hay ngưỡng.
+- PENDING: app điện thoại (`Core`) chưa có phần này.
+
+## Hoàn thiện DSO mất quầng sao và bụi (Claude, 2026-12-31, worktree `hoan-thien`, nhánh `fix/hoan-thien-giu-quang-sao`, tách từ `main` e67c2ba, đã gộp vào `main` 2026-12-31 cùng nhánh trên, chưa phát hành)
+
+Chủ dự án, dự án `11-20261231T032104Z-1-001`: "vùng sao có soft star filter rất đẹp lại khử mất, nền tối đen mất hết chi tiết". Nguyên nhân và cách sửa: thẻ `memory/quang-sao-va-bui-khong-phai-nhieu.md`.
+
+- Khoá mới của `finish`: `keep_light` (mẫu dự án mới bật; "Về mặc định" bật cho dự án cũ, hoàn tác được). Không tăng `version`.
+- Chủ dự án chọn nền trời số 3 trong bảng bốn phương án: "Sáng như bước 9", vẫn làm mờ bớt sao nhỏ. `keep_light` không trừ mức trời nữa (`cleanlook.core`, `toe`), nền ra khoảng 56/255.
+- Nút Tự động có ngưỡng riêng khi `keep_light` bật (`autotune.KEPT`); trước đó nó kéo nền từ 56 về 35–44.
+- VERIFIED: không có khoá thì ảnh trùng từng byte với `main` trên ba dự án thật (Deneb, M42 A7, M31). M31, Orion đã duyệt lệch 0.
+- VERIFIED: ảnh Deneb cỡ gốc, soi 100 %: quầng Deneb, Sadr mượt, không vòng, không mép; tương phản dải bụi rộng 120–330 điểm ảnh gấp 1,74 lần. Bản xem trước khớp bản cỡ gốc.
+- VERIFIED, gate: `keeplight_synthetic` (mới) 6, `rules`, `seen_by_eye`, `sliders`, `objmask`, `autotune`, `plates`, `dust`, `speed`, `gui_dot4_import`, `i18n_check` đạt. Cửa sổ app (offscreen) trên bản sao: mở, "Về mặc định", hoàn tác đúng.
+  Sau khi đổi nền sáng, chạy lại: trùng byte ba dự án, `keeplight_synthetic`, `autotune` (thêm một mục), `rules`, `gui_dot4_import`, `i18n_check`, cửa sổ app, `seen_by_eye`, `sliders`, `objmask`, `plates`, `dust`, `speed`, M31 và Orion lệch 0.
+- Xuất cỡ gốc 24 Mpx: 43 giây thành 68 giây.
+- **Tâm xanh lá của ảnh không flat, gỡ nền kiểu mặc định: đã sửa.** Chủ dự án thấy trên `M42_A7_050`: "Sao cái M42 vẫn bị tâm xanh lá?", rồi chọn "Gộp vào San nền", tự chạy khi không có flat, chỉ dự án mới, không thêm bước.
+  Phần sửa ngày 2026-12-29 chỉ nằm trong "Giữ bụi". Kiểu mặc định (`subsky` rồi `flatten_bg`) coi vùng giữa là vật thể nên chừa lại màu của ống kính. Nay `flatten_bg` có khoá `lens`: `background.lens()` gỡ tối góc theo từng màu trước, đọc màu trên các ô chắc chắn là trời, rồi mới san như cũ.
+  `set_flatten` chỉ ghi `lens` khi `finish` có `keep_light` (dự án tạo từ 2026-12-31). Không tăng `version`.
+  Là do thiết bị, không phải quang sai màu: trên stack gốc `Orion_A7.fit`, lục/đỏ của trời 1,149 ở tâm, 1,097 ở rìa; bốn góc 1,114 đến 1,115.
+  VERIFIED: chạy bước thật ở cỡ gốc trên M42 và Deneb, đã xem ảnh. Tâm M42 dư lục 1,75 % xuống -0,19 %. M31 Dwarf (nửa cỡ) gần như không đổi. Ảnh giả có tinh vân giữa khung: dư lục 31 xuống 0 trên trời 1200; thiên hà giữa khung gần đáp án hơn cách cũ. Bước San nền 24 Mpx: 8 giây thành 13–15 giây.
+  D600 không thử: mọi dự án D600 trên máy là ảnh Ngân Hà, không đi qua bước này.
+- VERIFIED: gate đủ, xem mục trên. `gui_look` đạt hết với dự án kiểu `nebula`; kiểu `galaxy` trượt mục "defaults lead to the one look", trượt y như vậy trên `main` e67c2ba: app cố ý giữ `ha_local`, câu kiểm viết thiếu trường hợp đó, chưa sửa.
+- PENDING: app điện thoại (`Core/edit.cpp`, `Core/clean.cpp`) chưa có phần này.
+- Thư mục repo chính vẫn ở `feat/timelapse` với phần chưa commit còn nguyên (chủ dự án chọn mở `main` ở thư mục riêng).
+
+## 0.5.1 đã phát hành (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, worktree `github-en`)
+
+Chủ dự án: "build bản 0.5.1 cho PC rồi update đi", "Phát hành cả ba", "deploy windows bản exe và zip trước đi".
+
+- Có ở studio.skyradar.vn: Windows (.exe, .zip), Mac (hai loại chip), Linux. Code app trùng `main` c97d265, chỉ khác số bản và `setup/release_notes.json`.
+- Tệp nằm ở `dist/` của worktree `github-en` (không lên git). Windows dựng từ b1423bb; Mac, Linux dựng từ ebeb4f0 (lượt GitHub 52887005664, 52887010329). Bản dựng đêm trước (a493a17, không phát hành) ở `dist/cu-a493a17/`.
+- VERIFIED: năm tệp trên trang trùng cỡ và mã kiểm với tệp đã dựng, ở cả hai thứ tiếng; code app 0.5.0 hỏi trang thật thì thấy 0.5.1 trên Windows, Mac, Linux; bản Windows tải về bằng code đó và kiểm chữ ký đạt.
+- VERIFIED, Windows: `gate/portable.py`, `update_installer.py`, `update_synthetic.py`, `gui_update.py` (vi, en), `i18n_check`, phần `rules` đạt. Gate đủ không chạy lại: 884 mục đã đạt trên 33328a1, code app y hệt trừ số bản.
+  Đã cài đè lên 0.5.0 trên máy chủ dự án: 6.970 tệp trùng bản dựng, app tự mở lại đúng dự án `d600alc-2`.
+- VERIFIED, Mac và Linux: 877 mục mỗi bản, cửa sổ mở được trên hai loại chip và bảy bản Linux, Mac đã ký và công chứng. Phần cửa sổ chip Apple phải chạy lại một lần vì GitHub hết máy.
+- Ghi chú trong app rút còn 6 dòng ngắn: bản 8 dòng làm nút tải bị khuất trong app 0.5.0 ở cửa sổ 1100×680 (đo bằng ghi chú thật; `gui_update.py` chỉ dùng câu giả nên không bắt được).
+- `setup/release.py publish` chỉ đưa setup.exe lên kho; `.zip`, `.dmg`, AppImage phải tự đưa bằng `wrangler r2 object put` trước khi chạy nó.
+- Đã gộp vào `main` và đăng GitHub Releases `v0.5.1` (chủ dự án: "Làm cả hai"), tag ở ebeb4f0. VERIFIED: năm tệp trùng SHA-256 với studio.skyradar.vn, tải được khi không đăng nhập.
+  Cách làm: `gh release create --draft`, đưa tệp lên song song, so `digest`, rồi mới `gh release edit --draft=false --latest`.
+- PENDING: chưa bấm nút cập nhật trong một app 0.5.0 thật. Chưa thử kéo thả thật từ File Explorer.
+- Trong danh sách app của Windows còn một mục 0.3.9 mồ côi từ lần cài thử 2026-12-25 (thư mục đã mất); chưa xoá.
+
 ## Vùng Ngân Hà ôm sát, xem và sửa mask (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`, tách từ `main` 2930c75, đã gộp vào `main` và đẩy lên GitHub 2026-12-31, chủ dự án đồng ý, chưa phát hành)
 
 Chủ dự án: "Ở phần mask ngân hà chưa thông minh như mask HA. Ngoài ra, thay vì Làm tối các vùng khác thì đổi thành: Xem vùng đã chọn => hiển thị mask => có thể modify mask - tự tạo lại feather sau khi tẩy".
@@ -262,6 +317,11 @@ Chủ dự án: "Thêm đo lượt truy cập / lượt tải của astro studio
 
 - `site/src/counts.js` đếm trên máy chủ và viết số thẳng vào `#dem` của trang, không thêm JavaScript cho người xem. Kho D1 `astro-studio-counts`, bảng `counts` (ngày giờ VN, loại, số): `view`, `win`, `mac`, `update`.
 - Lượt xem là số lần mở trang, không phải số người. Lượt tải tính lúc bắt đầu tải, chưa chắc tải xong. Không có số của những ngày trước khi đưa lên.
+- **Đếm kỹ hơn (2026-12-31, nhánh `feat/dem-ky` tách từ 6488876, worktree `dem-ky`), ĐÃ đưa lên 2026-12-31 (Version `d4f826d4`, bản trước `b7a5fe7e`).** Chủ dự án thấy 18 lượt tải Linux và muốn biết có người dùng thật không. Ghi thêm `<loại> done` (tới byte cuối) và `<loại> from <hệ máy>` vào cùng bảng, không cần migration, dòng số trên trang không đổi.
+  VERIFIED trên máy: `gate/site_counts.mjs` đạt hết (thêm phần đọc thẳng kho D1 của bản thử, có ca tải dở rồi tải tiếp); hỏng bảng đếm thì trang và file 60 MB vẫn tải đủ, đúng từng byte.
+  VERIFIED trên trang thật: tải trọn setup.exe thì `win done` tăng 1, đúng từng byte; dừng lúc mới tải, dừng khi còn khoảng 7 MB cuối đều không tính là xong; bấm từ Android ghi `linux from android`; bot không tính. Đã trừ lại các lượt thử.
+  Số `done` và `from` chỉ có từ lúc đưa lên, nên tổng của chúng nhỏ hơn `win`, `mac`, `linux`.
+  Đã gộp vào `main` và đẩy lên GitHub 2026-12-31, chủ dự án đồng ý. Đưa trang lên từ nhánh chưa có phần này thì bộ đếm lùi về bản cũ (số đã đếm vẫn còn), vì `wrangler deploy` đưa cả thư mục `site/`: lấy `main` về nhánh trước. Cũng vì vậy đừng sửa `site/` trong worktree mà phiên khác đang phát hành.
 - VERIFIED trên máy: `gate/site_counts.mjs` đạt hết; mất bảng đếm thì trang và file tải vẫn chạy, dòng số tự ẩn; đã xem ở khổ 1280 và 375.
 - VERIFIED trên trang thật: mở trang và tải file thì số tăng đúng, `update.json` khớp repo; đã trừ lại lượt tải thử.
 - Bản đưa lên lấy cả phần bản Mac đã ký của `feat/mac` (61509b2, riêng `site/public/index.html`), vì trang thật lúc đó mới hơn `main`.

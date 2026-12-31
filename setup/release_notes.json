@@ -1,23 +1,19 @@
 {
- "version": "0.5.0",
+ "version": "0.5.1",
  "vi": [
-  "Ảnh JPG xuất ra có thể kèm thanh thông tin: tên ảnh, máy, tiêu cự, số tấm, ISO, ngày, nơi chụp, người chụp, logo. Mặc định tắt.",
-  "Ảnh đã định vị sao thì ghi được tên thiên hà, tinh vân, cụm sao và sao sáng lên ảnh, kèm vòng tròn đúng cỡ.",
-  "Vùng Ngân Hà ở dự án mới lấy theo bản đồ trời cài sẵn nên phủ cả khe bụi tối và phần dải mờ.",
-  "Cách gỡ nền mới Giữ bụi: chỉ trừ độ dốc của trời và tối góc, bụi mờ phủ rộng gần như còn nguyên.",
-  "Lớp Nền có thanh Nhận bụi mờ, Độ mềm mép mask và nút Xem mask.",
-  "Timelapse: bỏ hoặc dùng lại từng khung bằng tay. Bỏ đèn rọi vào cảnh giờ gỡ cả luồng đèn chiếu lên trời.",
-  "Ghép deep-sky khi các tấm lệch hoặc xoay: nền đều hơn, bớt vệt nối ở mép.",
-  "Biểu tượng app mới. Dự án cũ giữ nguyên ảnh."
+  "Ảnh xem trước đúng với CR2 của Canon, RAW điện thoại và Fujifilm.",
+  "Canon đời cũ không còn ra ảnh đen.",
+  "Trang Dự án và Nhập ảnh mới, tự tách các lượt chụp trong thẻ nhớ.",
+  "App báo tấm hỏng, mất nét, có mây.",
+  "Vùng Ngân Hà ôm sát dải sao, tô thêm hoặc tẩy bớt được.",
+  "Dự án cũ giữ nguyên ảnh."
  ],
  "en": [
-  "Exported JPGs can carry an info bar: title, camera, focal length, number of images, ISO, date, place, photographer, logo. Off by default.",
-  "When the app has located the image in the sky, it can write the names of galaxies, nebulae, clusters and bright stars on it, with circles of their true size.",
-  "In new projects the Milky Way area follows a built-in sky map, so it covers the dark dust lanes and the faint parts of the band.",
-  "A new way to remove the background, Keep dust: it takes off only the slope of the sky and the dark corners, and wide faint dust stays almost whole.",
-  "The Background layer has sliders for faint dust and for how soft the mask edge is, and a button to see the mask.",
-  "Timelapse: leave out or bring back single frames by hand. The lamp option now also removes beams shining up into the sky.",
-  "Deep-sky stacks of shifted or turned frames: a more even sky and fewer seams near the edges.",
-  "New app icon. Older projects keep their images."
+  "Right previews for Canon CR2, phone and Fujifilm RAW files.",
+  "Older Canon cameras no longer give a black image.",
+  "New Projects and Import pages; sets on a card are split for you.",
+  "Damaged, blurred and cloudy frames are pointed out.",
+  "The Milky Way area follows the band; paint or erase it.",
+  "Older projects keep their images."
  ]
 }

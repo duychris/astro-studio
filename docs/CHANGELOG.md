@@ -7,7 +7,30 @@
 - **Dự án tạo từ 29 tới 31/12/2026 đổi mask Ha khi mở lại.** Nếu có kéo thanh Ha thì bước hoàn thiện báo cần chạy lại, ảnh sẽ khác đôi chút; các bước trước không phải chạy lại. Thanh Ha ở 0 thì ảnh không đổi. Dự án cũ hơn chưa từng dùng bản đồ này nên giữ nguyên.
 - **Mask Ha chỉ còn tinh vân, không lẫn dải Ngân Hà.** Cụm bụi quanh Antares, Rho Ophiuchi có riêng trong mask này.
 
-## Chưa phát hành: vùng Ngân Hà ôm sát, xem và sửa được (Claude, gộp 2026-12-31, nhánh `feat/mask-ngan-ha`)
+## Chưa phát hành: rìa thiên hà lớn hết ngả lục (Claude, 2026-12-31, nhánh `fix/am-luc-ria-thien-ha`)
+
+- Sửa: thiên hà phủ gần kín khung (M31) có lõi đúng màu nhưng rìa ngả xanh lục. Nay rìa mang màu ấm như phần trong, chỗ mờ nhất còn hơi lục nhẹ.
+- Tinh vân đỏ và oxy xanh lam giữ nguyên màu. Áp cho dự án mới; dự án cũ giữ nguyên ảnh.
+
+## Chưa phát hành: Hoàn thiện giữ quầng sao và dải bụi (Claude, 2026-12-31, nhánh `fix/hoan-thien-giu-quang-sao`)
+
+- Sửa: ảnh deep-sky chụp qua kính soft filter mất quầng sao ở bước Hoàn thiện, còn lại một đĩa xanh có mép. Quầng nay liền mạch như sau bước San nền.
+- Sửa: khung đầy Ngân Hà bị coi là trời trống nên dải bụi và mây sao bị san mất.
+- Nền trời ảnh deep-sky mặc định sáng gần bằng ảnh sau bước San nền, không dìm tối nữa. Muốn tối thì kéo thanh Độ sáng nền sang trái.
+- Sửa: ảnh deep-sky không chụp flat còn mảng xanh lá ở giữa khung. Bước San nền nay gỡ phần tối góc của ống kính theo từng màu trước khi san. Tự chạy ở dự án mới không có flat.
+- Nút Tự động theo nền sáng này, không kéo tối lại.
+- Áp cho dự án mới. Dự án cũ giữ nguyên ảnh; bấm "Về mặc định" ở trang Hoàn thiện để dùng cách mới, hoàn tác được.
+
+## Trang studio.skyradar.vn: đếm lượt tải xong và hệ máy người bấm (Claude, 2026-12-31, nhánh `feat/dem-ky`, đã đưa lên)
+
+- Kho đếm ghi thêm mỗi file có bao nhiêu lượt **tải tới hết**, và người bấm đang dùng Windows, Mac, Linux, Android hay iPhone. Trước đây chỉ biết lượt bắt đầu tải.
+- Tải dở rồi tải tiếp chỉ tính một lượt xong. Vẫn không lưu IP, không cookie. Dòng số trên trang giữ nguyên; xem số mới bằng lệnh trong `setup/README.md`.
+
+## 0.5.1 (Claude, phát hành 2026-12-31, nhánh `feat/ban-0.5.1`)
+
+Gồm mọi mục "0.5.1:" ngay dưới đây. Trong đó có một lỗi người dùng báo: **file CR2 của Canon không hiện ảnh xem trước**, nên cũng không tô được đất.
+
+## 0.5.1: vùng Ngân Hà ôm sát, xem và sửa được (Claude, gộp 2026-12-31, nhánh `feat/mask-ngan-ha`)
 
 - **Vùng Ngân Hà ôm theo ánh sáng trong ảnh** như vùng Ha: lấy từng đám sao, chừa khe bụi, mây, cành cây, quầng đèn. Trước đây là một dải rộng phủ lên cả trời trống. Áp cho dự án Ngân Hà và pano mới đã định vị sao.
 - **Dự án cũ giữ nguyên ảnh.** Dự án làm bằng 0.5.0 trở đi có thêm nút **Khoanh lại cho sát** ở vùng Ngân Hà và Nền, hoàn tác được.
@@ -15,14 +38,14 @@
 - **Sửa vùng…** (Ngân Hà, Ha, Nền): tô thêm bằng Cọ, bỏ bớt bằng Tẩy. Mép mềm app tự làm lại sau mỗi nét, nét to mép rộng, nét nhỏ mép hẹp. Có Hoàn tác, Về vùng app tìm. Sao và Đất chỉ xem.
 - Bài kiểm mới: `gate/region_mask_synthetic.py`, `gate/gui_region_mask.py`.
 
-## Chưa phát hành: mức đen của máy ảnh đời cũ, flat không có bias (Claude, 2026-12-31, nhánh `fix/muc-den-raw`)
+## 0.5.1: mức đen của máy ảnh đời cũ, flat không có bias (Claude, 2026-12-31, nhánh `fix/muc-den-raw`)
 
 - **Ảnh chụp bằng Canon đời cũ không còn ra đen.** App từng trừ mức đen 2048 cho mọi máy Canon, trong khi 5D, 20D, 30D chỉ có 128, 350D và 400D khoảng 256, 40D và 5D Mark II khoảng 1024. Không có dark hay bias thì ảnh Ngân Hà, pano, vệt sao, timelapse từ những máy này đen một phần hoặc đen hết.
   Pentax, Olympus, Sony DSLR, Fujifilm đời đầu, Panasonic compact, Nikon D7500 chụp RAW 12-bit cũng bị. App nay lấy mức đen của chính file RAW.
 - **Có flat mà không có dark, không có bias: góc ảnh không còn bị nâng sáng quá tay.** App từng chia flat khi mức đen của máy còn trong ảnh, nên góc ảnh sáng gấp 3 đến 4 lần thật, máy hãng nào cũng vậy, cả ảnh Ngân Hà lẫn deep-sky. Nay flat chỉ bù phần ánh sáng.
 - Chỉ áp cho dự án mới; dự án cũ giữ nguyên kết quả, muốn hết lỗi thì tạo lại.
 
-## Chưa phát hành: ảnh xem trước của file RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`)
+## 0.5.1: ảnh xem trước của file RAW mọi hãng (Claude, 2026-12-31, nhánh `fix/xem-truoc-raw`)
 
 Người dùng báo bản 0.5.0 không hiện ảnh xem trước của file CR2, nên không tô được "Giữ tiền cảnh". Đã tải RAW thật của các hãng về thử, sửa những chỗ sau:
 
@@ -32,7 +55,7 @@ Người dùng báo bản 0.5.0 không hiện ảnh xem trước của file CR2,
 - Nhận thêm đuôi file `.rwl` (Leica), `.fff` (Hasselblad), `.mrw` (Minolta), `.dcr`, `.kdc` (Kodak).
 - Vẫn chưa được: `.x3f` của Sigma SD9; `.gpr` của GoPro và `.raw` của Panasonic, Leica đời đầu.
 
-## Chưa phát hành: trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, gộp 2026-12-31, nhánh `feat/nhap-anh-moi`)
+## 0.5.1: trang Dự án và Nhập ảnh mới (Claude, 2026-12-30, gộp 2026-12-31, nhánh `feat/nhap-anh-moi`)
 
 - **Bảng dự án** liệt kê mọi dự án trong thư mục Astro Studio, cuộn là thấy. Bấm một lần là chọn, bên dưới có nút Mở và Xoá. Xoá có hai lựa chọn: xoá file tạm (giữ ảnh đã xuất, muốn chỉnh tiếp phải chạy lại từ ảnh gốc) hoặc xoá toàn bộ (vào Thùng rác). Ảnh gốc không bị đụng.
 - **Nhập ảnh**: kéo ảnh vào hoặc chọn trước, app tự nhận loại rồi mới hỏi thêm vài ô. Sáu mục tiêu có hình minh hoạ.
@@ -50,7 +73,7 @@ Người dùng báo bản 0.5.0 không hiện ảnh xem trước của file CR2,
 - **Bấm chạy là thấy ảnh ngay**: trang Chạy hiện một tấm ảnh gốc, xong bước nào thì đổi sang ảnh của bước đó.
 - **Trước / sau so với tấm ảnh gốc đó**, ở cả trang Chạy, Hoàn thiện và Xuất ảnh. Hai ảnh khớp nhau từng ngôi sao, kể cả khi đã cắt viền hay xoay. Pano và timelapse vẫn so với ảnh chưa chỉnh như trước.
 
-## Chưa phát hành: máy ảnh Fujifilm, sao ở góc tối (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
+## 0.5.1: máy ảnh Fujifilm, sao ở góc tối (Claude, làm 2026-12-26, gộp 2026-12-30, nhánh `fix/fuji-raf`)
 
 Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans đúng ngay, sáu chỗ sau thì sai và đã sửa:
 
@@ -62,14 +85,14 @@ Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans 
 - **Hết vệt sáng giữa các vật che ở góc tối của ảnh, thanh gỗ và tường được rọi sáng không còn ngả xám, lẫn sao** ở ảnh Ngân Hà có tô đất: app bù tối góc trước khi đo chỗ nào là trời. Chỉ áp cho dự án mới.
 - **Hết mảng nâu dán vào giữa trời cạnh ngọn cây** khi lõi Ngân Hà nằm sát cây: app từng tưởng chỗ trời sáng đó là đèn (gặp ở ảnh cây khô chụp bằng OPPO Find X9 Ultra). Chỉ áp cho dự án mới.
 
-## Chưa phát hành: ảnh xem trước và định vị sao với RAW điện thoại (Claude, 2026-12-30, nhánh `claude/festive-robinson-448a6b`)
+## 0.5.1: ảnh xem trước và định vị sao với RAW điện thoại (Claude, 2026-12-30, nhánh `claude/festive-robinson-448a6b`)
 
 - **Ảnh xem trước đúng với DNG của điện thoại.** Trước đây trang Nhập ảnh, cọ tô đất và AI tìm trời nhận nhầm ảnh phụ dùng cho màn hình HDR (trời xám, đất nhiễu màu). Nay là ảnh chụp thật, đứng đúng chiều.
   Vài file Nikon hỏng ảnh xem trước cũng hết. Máy khác giữ nguyên.
 - **Định vị sao khi không biết cỡ điểm ảnh** (Dải Ngân Hà, dự án mới): dò như cũ mà không ra thì dò thêm một lượt không bỏ sót góc nhìn nào. Lúc không định vị được thì chờ lâu hơn khoảng 2 đến 9 giây.
   Định vị được thì cây khô trước trời sao mới tách sạch. Dự án cũ giữ nguyên.
 
-## Chưa phát hành: trang Xuất ảnh hiện đúng ảnh đang chỉnh (Claude, 2026-12-30, nhánh `fix/xem-thu-anh-xuat`)
+## 0.5.1: trang Xuất ảnh hiện đúng ảnh đang chỉnh (Claude, 2026-12-30, nhánh `fix/xem-thu-anh-xuat`)
 
 - Kéo thanh ở Hoàn thiện rồi sang Xuất ảnh thì ảnh trở về như chưa chỉnh, vì trang này đọc ảnh nhỏ của lần chạy trước. Nay vẽ theo các thanh đang kéo, có cả khung cắt, xoá bụi, thanh thông tin và tên vật thể. Áp cho mọi loại ảnh và video timelapse.
   Tệp xuất ra trước đây không sai: app luôn chạy lại bước Hoàn thiện rồi mới xuất.

@@ -809,7 +809,7 @@ def st_spcc(ctx, p, art):
     if d.ndim != 3 or d.shape[0] != 3:
         return out
     dst = ctx.work / 'colour.fits'
-    fits.writeto(dst, np.moveaxis(camera.true_sky_colour(np.moveaxis(d, 0, -1), m), -1, 0), h, overwrite=True)
+    fits.writeto(dst, np.moveaxis(camera.true_sky_colour(np.moveaxis(d, 0, -1), m, bool(p.get('grain'))), -1, 0), h, overwrite=True)
     return {**out, 'linear': str(dst)}
 
 
@@ -1084,7 +1084,9 @@ def _dust_shadow(a, cx, cy, r, log=print):
 @stage('flatten_bg', version=2)
 def st_flatten_bg(ctx, p, art):
     """Subtract the remaining sky surface (vignetting without flats, light pollution) from the image and its starless layer.
-    method 'dust': background.low(), all of the background removal in one; else the curved surface of fit_background()"""
+    method 'dust': background.low(), all of the background removal in one; else the curved surface of fit_background().
+    lens: what the lens does, measured by background.low(), goes first. The curved surface knows nothing of the area it takes for a
+    nebula: M42 of a Sony A7 without flats kept the colour of the lens there, a green patch in the middle"""
     f_full, f_sl = _need(art, 'linear', 'flatten_bg'), _need(art, 'starless', 'flatten_bg')
     sl = load_fits_rgb(f_sl)
     if p.get('method') == 'dust':
@@ -1095,7 +1097,16 @@ def st_flatten_bg(ctx, p, art):
             found = np.zeros_like(sl), np.zeros((1, 1), bool), np.zeros(3, np.float32)
         model, keep, ped = found                 # each colour keeps its own level
     else:
-        model, keep = fit_background(sl, int(p.get('degree', 5)), protect=float(p.get('protect', 2.5)))
+        lens = None
+        if p.get('lens'):
+            from . import background
+            found = background.lens(sl, fit_background)
+            if found is not None:
+                lens, at = found
+                ctx.log(f'   lens: {100 * float(np.ptp(lens.mean(2))) / max(float(at.mean()), 1e-9):.0f} % of falloff goes first, colour by colour')
+        model, keep = fit_background(sl if lens is None else sl - lens, int(p.get('degree', 5)), protect=float(p.get('protect', 2.5)))
+        if lens is not None:
+            model = model + lens
         ped = float(np.median(model))
     for cx, cy, r in p.get('dust', []):          # sensor dust shadows: [x, y, radius] in image pixels
         model += _dust_shadow(sl - model, cx, cy, r, ctx.log)

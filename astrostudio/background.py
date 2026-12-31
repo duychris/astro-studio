@@ -225,13 +225,14 @@ def _step(x, lo, hi):
     return t * t * (3 - 2 * t)
 
 
-def low(sl, grid=64, log=print):
+def low(sl, grid=64, log=print, sky_map=None):
     """The sky as optics and air make it, for the 'dust' way: a slope, and a lens that darkens round the middle by a curve of the
     distance that is held smooth, so nothing bends after a cloud of dust. fit() and stages.fit_background() take two thirds of wide
     faint dust along, because dust that covers half the picture looks like sky to them.
     Light only ever adds to the sky, so the surface runs along the dark side of the tiles, a tenth of them below it. What a lens
     throws on the middle is smooth and faint; where the middle is uneven or bright a nebula or a galaxy stands there, and the curve
     is told by the ring around it, unless that one runs higher still.
+    sky_map: a map of what is surely bare sky, any size: the colour of the lens is then read there alone, see lens().
     sl (H, W, 3): linear, without its stars -> (surface (H, W, 3), tiles that hold a picture, middle of the surface per channel), or
     None: too little picture. The same rule as sky_low in the mobile app (Core/clean.cpp)."""
     H, W = sl.shape[:2]
@@ -320,10 +321,27 @@ def low(sl, grid=64, log=print):
         r = np.hypot(u, v)
         return np.stack([np.ones_like(u), u, v, r * r, r], -1)
     A = hue(xs.ravel(), ys.ravel())
+    if sky_map is not None:
+        bare = cv2.resize(sky_map.astype(np.float32), (gw, gh), interpolation=cv2.INTER_AREA).ravel() > .99
+        if (bare & has).sum() > 200:
+            w = np.where(bare, w, 0) / np.where(bare, w, 0).sum()
+            there = 0.                                               # the object is out of it: nothing to hide the second number
     tint = np.linalg.solve((A * w[:, None]).T @ A + np.diag([0, 0, 0, 0, there + 1e-9]), (A * w[:, None]).T @ (tile / under[:, None]))
     m = ((base(gx, gy) @ shape)[..., None] * (hue(gx, gy) @ tint) * unit).astype(np.float32)
     log(f'   giữ bụi: nền chênh {100 * float(np.ptp(m.mean(2))) / max(float(np.median(m)), 1e-9):.0f} %, giữa ảnh là vật thể {100 * there:.0f} %')
     return cv2.resize(m, (W, H), interpolation=cv2.INTER_CUBIC), has.reshape(gh, gw), np.median(m, (0, 1))
+
+
+def lens(sl, surface):
+    """What the lens does to the sky, for the curved surface to go on from: low(), its colour read off the bare sky only. A nebula in
+    the middle of the frame, where most people put it, would hide the colour of the lens there.
+    surface: sl -> (surface, tiles used as sky), stages.fit_background. -> (what to take off, (H, W, 3); level of the sky per channel), or None: too little picture"""
+    found = low(sl, log=lambda *_: None)
+    if found is None:
+        return None
+    sky = surface(sl - (found[0] - found[2]))[1]
+    found = low(sl, log=lambda *_: None, sky_map=sky)
+    return found[0] - found[2], found[2]
 
 
 def remove(img, surface):

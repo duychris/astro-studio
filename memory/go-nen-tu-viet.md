@@ -5,7 +5,7 @@ metadata:
   type: project
   status: active
   agent: Claude
-  last_verified: 2026-12-18
+  last_verified: 2026-12-31
 ---
 
 Chủ dự án bảo (2026-12-18): "Làm gỡ nền tự viết thay GraXpert". Code ở `astrostudio/background.py`, gọi qua `bge` với
@@ -28,4 +28,7 @@ và gỡ được tối góc + nền cong mà `subsky` bậc 1 bỏ sót (ảnh 
   Ảnh thử có đáp án và script so với GraXpert nằm ở scratchpad của phiên, không trong repo: muốn chỉnh tiếp thì dựng lại.
 - "Giữ bụi" (`background.low`): ống kính không làm tối mọi màu như nhau (Sony A7 200 mm không flat: lục hơn đỏ 11 % ở giữa, kém 13 % ở rìa). Đo lệch màu theo từng vòng quanh tâm, cả ở ảnh xuất ra:
   nền tối mà ba màu lệch 2 % là chủ dự án thấy ngay ("vẫn thấy trung tâm ảnh ám xanh lá nhẹ", 2026-12-29). Ám tròn, đúng tâm khung, bốn hướng như nhau là của ống kính; còn lại là bụi thật, giữ.
+- "Giữ bụi" không thay được mặc định: khung đầy Ngân Hà (Deneb, Sony A7 III 130 mm) thì giữa ảnh ra mảng nâu, tinh vân nhạt đi (2026-12-31, thử nhanh). Ngược lại mặc định từng để sót màu ống kính trong vùng nó coi là vật thể: M42 A7 ra tâm xanh lá.
+  Chủ dự án chọn gộp phần gỡ màu ống kính vào San nền (2026-12-31, khoá `flatten_bg.lens`, chỉ dự án mới). Chỉ gỡ màu mà không gỡ sáng thì còn mảng xám. Đo màu bằng ô trời trống, không tắt phép đo khi giữa khung có vật thể.
+- Hồ sơ ống kính Adobe (`.lcp`) không gỡ được tâm xanh: cả 3.436 hồ sơ trên máy chủ dự án chỉ có một đường tối góc chung cho mọi màu, số riêng từng màu chỉ dành cho viền màu (đếm thẻ, 2026-12-31).
 - Thử trên 4 ảnh: M42 Dwarf, M31 (`gate/data/m31/stack_b1.fits`), D600 và Orion A7 (không flat). Liên quan [[san-nen-tu-dong]], [[gate-va-cache]].

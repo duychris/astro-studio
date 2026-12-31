@@ -60,6 +60,7 @@ DEFAULTS = {
     'ha_local': False,      # galaxies: compare with the colour of the light around, not the stars
     'ha_ref': None,         # preview: components.reference() measured on the full-size pair
     'look': '',             # 'clean' = dark smooth sky, deep colour (cleanlook.py)
+    'keep_light': False,    # 'clean' look: halos of bright stars, dust and star clouds are no noise, the sky is not darkened (projects made since 2026-12-31)
     'areas': None,          # single objects with sliders of their own, their masks loaded (areas.load())
     'curve': None,          # drawn by the user, after everything else (curves.py); None = straight
     'tap': None,            # preview: a dict that learns what the picture was before white balance, tone and curve
@@ -281,6 +282,8 @@ def post(core, params=None, log=print, layers=None):
     if sr > 0:
         # less than a pixel on the small preview, where a star is already blurred by its size: measured against the full render
         stars = shrink_stars(stars, sr * STAR_SHRINK * stars.shape[1] * (1 + 0.7 * (1 - min(s, 1.0))))
+    if core.get('halo') is not None:                    # 'clean' look, keep_light: never thinned out or shrunk with the small stars
+        stars = 1 - (1 - stars) * (1 - core['halo'])
     stars = stars * float(p['star_scale'])
     sl_lab = cv2.cvtColor(stars.astype(np.float32), cv2.COLOR_RGB2Lab)
     sl_lab[..., 1:] *= float(p['star_color'])

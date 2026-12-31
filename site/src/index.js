@@ -41,18 +41,20 @@ export default {
     h.set('Accept-Ranges', 'bytes');
     h.set('X-Content-Type-Options', 'nosniff');
     h.set('Cache-Control', 'public, max-age=3600');
-    let length = obj.size, status = 200;
+    let length = obj.size, status = 200, toEnd = true;
     if (range && obj.range) {
       const from = obj.range.offset ?? obj.size - obj.range.suffix;
       length = obj.range.length ?? obj.size - from;
       h.set('Content-Range', `bytes ${from}-${from + length - 1}/${obj.size}`);
       status = 206;
+      toEnd = Boolean(range[1]) && from + length === obj.size;      // not the last few bytes alone (bytes=-N)
     }
     h.set('Content-Length', String(length));
     if (req.method === 'HEAD') return new Response(null, { headers: h });
-    download(req, env, ctx, name);
     const { readable, writable } = new FixedLengthStream(length);
-    obj.body.pipeTo(writable).catch(() => {});      // the visitor may stop the download
+    const sent = obj.body.pipeTo(writable);
+    sent.catch(() => {});      // the visitor may stop the download
+    download(req, env, ctx, name, toEnd ? sent : null);
     return new Response(readable, { status, headers: h });
   },
 };

@@ -50,7 +50,7 @@ def rules():
     fin = {k: next(s['params'] for s in t('camera', lights=['a'], **kw) if s['stage'] == 'finish')
            for k, kw in (('new', {}), ('nebula', {'preset': 'nebula'}))}
     check('new projects take the dark-sky look; the bright one keeps its flat-sky values',
-          fin == {'new': {'preset': 'clean', 'plates': 2}, 'nebula': {'preset': 'nebula', 'plates': 2, **presets.FLAT_SKY_FINISH}}, fin)
+          fin == {'new': {'preset': 'clean', 'plates': 2, 'keep_light': True}, 'nebula': {'preset': 'nebula', 'plates': 2, 'keep_light': True, **presets.FLAT_SKY_FINISH}}, fin)
     fi = {'type': 'fits', 'iso': 1600, 'flat_used': False}
     check('an opened camera stack gets flatten_bg; smart telescopes, flats and TIFF do not',
           [scan.needs_flatten({**fi, **x}) for x in ({}, {'iso': 0}, {'flat_used': True}, {'type': 'tiff'})] ==
@@ -695,6 +695,39 @@ def camera_colours():
     check('camera colours: the violet fringe of a star is no bluer than a hot star', fringe[2] < 2.7 * fringe[0], np.round(fringe, 3).tolist())
     check('camera colours: a galaxy does not turn green, oxygen stays teal', f(old)[0] > f(old)[1] > f(old)[2] and
           f(teal)[1] > 1.8 * max(f(teal)[0], 1e-9), np.round([f(old), f(teal)], 4).tolist())
+    # a galaxy that fills the frame: its own light is no noise, so the rim loses at least half its green too. Its colour after the
+    # balance and its noise are those of M31 of a Dwarf 3 (2026-12-31), where the rim went from 8.2 to -0.9 % and from 5.4 to -4.8 %
+    H, W = 1440, 2400                                          # wide against the 24 px between two points of the measure, as a real one is
+    yy, xx = np.mgrid[:H, :W]
+    disc = np.maximum(np.exp(-np.hypot((xx - 1200) / 260, (yy - 720) / 156)) * .004 - 4e-5, 0)[..., None]
+    rng = np.random.default_rng(2)
+    blot = cv2.GaussianBlur(rng.normal(0, 1, (H, W, 3)).astype(np.float32), (0, 0), 10)              # a stack has fine grain and wide blotches
+    wide = (.02 + disc * np.array([1.015, 1, .89]) + rng.normal(0, 5e-5, (H, W, 3)) + blot / blot.std() * 2e-5).astype(np.float32)
+    rim, corner = (disc[..., 0] > .0002) & (disc[..., 0] < .0004), disc[..., 0] == 0
+    light = lambda z: z[rim].mean(0, dtype=float) - z[corner].mean(0, dtype=float)  # noqa: E731   32 bits lose the light in so long a sum
+    green = lambda v: float(v[1] / np.sqrt(v[0] * v[2]) * np.exp(np.interp(np.log(v[2] / v[0]), [-1.15, -.40, .14], [-.31, -.10, .04]) / 2) - 1)  # noqa: E731
+    was, now = (green(light(camera.true_sky_colour(wide, colour.TYPICAL, k))) for k in (False, True))
+    check('camera colours: nor does the rim of one that fills the frame', was > .08 and -.05 < now < .5 * was, f'green over starlight {100 * was:.1f} % -> {100 * now:.1f} %')
+    oxy = wide + (np.exp(-np.hypot(xx - 190, yy - 180) / 60)[..., None] * np.array([.0008, .003, .0027])).astype(np.float32)
+    k = np.hypot(xx - 190, yy - 180) < 35
+    x = [(camera.true_sky_colour(oxy, colour.TYPICAL, g) - .02)[k].mean(0) for g in (False, True)]
+    check('camera colours: and oxygen beside it stays teal', np.abs(x[1] / x[0] - 1)[1:].max() < .03 and x[1][1] > 1.8 * max(x[1][0], 1e-9), np.round(x, 5).tolist())
+    # M42 without flats: hydrogen in a sky the lens made green in the middle. The first cure for M31 turned it magenta
+    # (as measured there, over the middle value of the frame: red over green .88, blue over red 1.03)
+    r2 = np.minimum(np.hypot((xx - 1200) / 1200, (yy - 720) / 720) ** 2, 1.5)
+    red = np.exp(-(np.hypot(xx - 1000, yy - 800) / 330) ** 4)
+    glow = (1.5 - r2)[..., None] * np.array([.0022, .0028, .00255]) + red[..., None] * np.array([.00013, .00001, .00001])
+    glow = (.02 + glow @ np.linalg.inv(colour.TYPICAL).T + rng.normal(0, 5e-5, (H, W, 3)) + blot / blot.std() * 2e-5).astype(np.float32)
+    lost = [camera.true_sky_colour(glow, colour.TYPICAL, g)[red > .5][:, 1].mean(dtype=float) for g in (False, True)]
+    check('camera colours: hydrogen in a sky the lens made green does not turn magenta', abs(lost[1] - lost[0]) < 3e-5, f'green changed by {1e5 * (lost[1] - lost[0]):+.1f}e-5, the hydrogen has 13e-5 of red')
+    # a warm star in there kept its light but lost the green around it: a violet ring, 12 to 18 px out
+    for cy, cx in ((700, 900), (820, 1100), (900, 960), (560, 1500), (300, 420)):
+        glow += (np.exp(-(np.hypot(xx - cx, yy - cy) / 2.2) ** 2)[..., None] * np.array([.3, .27, .2])).astype(np.float32)
+    x = [camera.true_sky_colour(glow, colour.TYPICAL, g)[..., 1] for g in (False, True)]
+    ring = np.min([np.mean((x[1] - x[0])[(q > 10) & (q < 20)]) for cy, cx in ((700, 900), (820, 1100), (900, 960), (560, 1500), (300, 420)) for q in [np.hypot(xx - cx, yy - cy)]])
+    check('camera colours: nor does a star in it get a violet ring', ring > -3e-5, f'green around the stars changed by {1e5 * ring:+.1f}e-5')
+    check('camera colours: an empty sky is left as it was', np.abs(camera.true_sky_colour(patch, m, True) - camera.true_sky_colour(patch, m)).max() < 2e-5)
+    check('camera colours: new projects measure it that way', dso.get('grain') is True)
     check('camera colours: unknown camera, finished picture', np.allclose(colour.find(True, {}, lambda *_: None), colour.TYPICAL) and
           colour.find(True, {'colour_done': True}, lambda *_: None) is None and np.abs(colour.TYPICAL.sum(1) - 1).max() < 1e-5)
     check('camera colours: astronomy cameras by name', [colour.chip(n) for n in ('ZWO ASI2600MC Pro', 'Seestar S50', 'Nikon D600', 'Sony ILCE-7')] ==
@@ -1602,7 +1635,7 @@ def chain(tmp, name, ref, limit):
 
 if __name__ == '__main__':
     rules()
-    for m in ('engine_synthetic', 'robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'timelapse_nights', 'autotune_synthetic', 'curves_synthetic', 'plates_synthetic', 'hydrogen_synthetic', 'region_mask_synthetic', 'dust_synthetic', 'objmask_synthetic', 'lean_synthetic', 'plaque_synthetic', 'seethrough_synthetic'):
+    for m in ('engine_synthetic', 'robust_synthetic', 'camera_synthetic', 'round3_synthetic', 'speed_synthetic', 'timelapse_synthetic', 'timelapse_nights', 'autotune_synthetic', 'curves_synthetic', 'plates_synthetic', 'hydrogen_synthetic', 'region_mask_synthetic', 'dust_synthetic', 'objmask_synthetic', 'keeplight_synthetic', 'lean_synthetic', 'plaque_synthetic', 'seethrough_synthetic'):
         __import__(m).run(check)
     with tempfile.TemporaryDirectory(prefix='gate_', ignore_cleanup_errors=True) as d:
         __import__('skymask_synthetic').run(check, d)

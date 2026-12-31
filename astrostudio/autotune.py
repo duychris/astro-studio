@@ -30,6 +30,8 @@ LEVELS = {
     'mw_layers': {'sky': (26 / 255, 87 / 255), 'mid': 58 / 255, 'top': 222 / 255, 'land': 20 / 255, 'bright': 200 / 255},
 }
 LEVELS['trails_finish'] = LEVELS['mw_layers']
+# keep_light (cleanlook.py): the owner chose a sky of about 56 for it (2026-12-31), so the button must not darken it again
+KEPT = {**LEVELS['finish'], 'sky': (16 / 255, 66 / 255), 'lift': 62 / 255}
 QUIET = 1.1 / 255                       # noise of the sky that no longer shows at the size of the preview
 RIDGE = .8                              # hills on the skyline against the sky right over them, at most
 GREENEST = 97                           # per cent of the sky that must not be greener than grey,
@@ -358,7 +360,7 @@ def group(prev, stage, name, params, defaults, keys=None, cut=None):
     keys: the sliders in sight (others stay); cut: the crop [left, top, right, bottom]. -> {slider: value} for all of the group"""
     keys = [k for k in GROUPS[stage][name] if keys is None or k in keys]
     out = {k: float(defaults[k]) for k in keys}
-    lv, kind = LEVELS[stage], PROBES[stage]
+    lv, kind = KEPT if stage == 'finish' and params.get('keep_light') else LEVELS[stage], PROBES[stage]
     params = {k: x for k, x in params.items() if k not in curves.KEYS}     # a curve is the user's own, and may turn the picture round
     m = _Meter(kind(prev, params, cut), {**params, **out}, kind.REGION if name in ('light', 'colour', 'whole') else {})
     alone = 'bg_sat' in out and m.seen('land', .02)

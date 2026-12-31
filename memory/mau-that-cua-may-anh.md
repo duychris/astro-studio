@@ -18,6 +18,12 @@ máy ảnh → sRGB. App thiếu bước này tới 2026-12-22. Chủ dự án l
 - `colour.py`: RAW → tên máy (nhét tên vào một DNG tí hon rồi hỏi libraw) → đường cong cảm biến SPCC → `TYPICAL`. Cách tính từ đường cong
   lệch libraw khoảng 0,1 đến 0,3 trên 9 máy có cả hai nguồn.
 - Ma trận phóng to cả lệch cân trắng vài %: M31 Dwarf từng ngả xanh lục dù sao cân đúng. `_no_green` hạ lục xuống đường màu của sao.
+- Rìa M31 vẫn lục tới 2026-12-31: `_no_green` chỉ chạy ở chỗ sáng hơn nhiễu, mà nhiễu đo bằng độ tản cả khung, thiên hà phủ kín khung nên đo ra
+  gấp 3,4 lần thật (cùng loại lỗi với [[quang-sao-va-bui-khong-phai-nhieu]]). Khoá `spcc.grain` đo bằng `_grain`, chỉ dự án mới.
+- Hạ lục ở chỗ mờ có hai bẫy, đều lộ ở M42 khi số đo M31 đã đẹp và bài kiểm đã đạt (`_wide_green`):
+  tinh vân đỏ hoá hồng cánh sen, nên chỉ hạ ánh sáng mang màu sao già (đỏ/lục dưới khoảng 1,1, lam/đỏ dưới khoảng 0,9);
+  ánh sao ấm loang ra bị nhận là thiên hà, thành vòng tím cách sao 12–18 điểm ảnh, nên phải bỏ sao trước rồi trừ một lượng mượt ([[vong-tron-quanh-sao]]).
+- Sửa màu thì phải nhìn ảnh M42 và Deneb ở cả khung lẫn soi gần, không chỉ ảnh đang lỗi.
 - Viền tím của ống kính bị ma trận đẩy thành lam điện: `_no_deep_blue` chặn ở mức sao nóng nhất (lam gấp 2,6 lần đỏ).
 - TIFF có ICC đã được chuyển màu: không áp nữa.
 
