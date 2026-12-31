@@ -18,7 +18,7 @@ import copy
 import cv2
 import numpy as np
 
-from . import curves, finishing, mwlayers, post, trails
+from . import curves, finishing, mwlayers, post, tone, trails
 
 SIZE = 400                              # px wide: the copy the levels are read from
 LUM = np.array([.2126, .7152, .0722], np.float32)
@@ -118,6 +118,7 @@ class Deep:
         star = _small((final - neb).max(2) > .05, self.size) > .1 if not float(p.get('sky_target') or 0) else np.zeros(self.m.shape, bool)
         self.sky, self.obj = (self.m < .1) & ~star, (self.m > .5) & ~star
         self.was = np.array(params.get('tint') or (1, 1, 1), np.float32)
+        self.local = bool(params.get('local_tone'))
         self.noise = None if params.get('look') == 'clean' else lambda q: _noise(post_cut(prev.render(
             {**params, **{k: v for k, v in q.items() if k != 'cool'}})[0], cut), m < .1)
 
@@ -128,8 +129,10 @@ class Deep:
         if np.abs(a - b).max() > 1e-5:
             w = (1 - self.m)[..., None]
             x = np.clip(x * (1 + (a - 1) * w) / (1 + (b - 1) * w), 0, 1)
+        if self.local:
+            x = tone.local(x, self.m, float(p.get('highlights') or 0), float(p.get('shadows') or 0))
         x = finishing._bg_level(x, self.m, p, lambda v: float(v) * self.scale)
-        return finishing._develop(x, {**finishing.DEFAULTS, **{k: p[k] for k in self.LAST if k in p}}, self.m)
+        return finishing._develop(x, {**finishing.DEFAULTS, 'local_tone': self.local, **{k: p[k] for k in self.LAST if k in p}}, self.m)
 
 
 class Bands:

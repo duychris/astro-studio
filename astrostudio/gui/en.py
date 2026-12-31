@@ -88,6 +88,8 @@ WINDOW = {
     'Kéo phải để thấy phần mờ': 'Right shows the faint parts',
     'Vùng tối': 'Shadows',
     'Nền trời giữ nguyên': 'The background stays as it is',
+    'Khử mù': 'Dehaze',
+    'Bỏ lớp sáng phủ đều lên ảnh, màu đậm lại': 'Takes off the veil over the whole picture, colours come back',
     'Làm nổi đối tượng': 'Lift object',
     'Chỗ sáng nhất của ảnh': 'The brightest parts of the image',
     'Vùng trắng': 'Whites',

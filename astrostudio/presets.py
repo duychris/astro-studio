@@ -110,8 +110,9 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
         {'stage': 'denoise', 'params': dict(STARLESS)},
         {'stage': 'sharpen', 'params': dict(STARLESS)},
         {'stage': 'starnet', 'params': {**STARLESS, 'nuclei': True}},
-        # plates: hydrogen.py helps the Ha sliders; keep_light: halos, dust and star clouds are no noise (cleanlook.py)
-        {'stage': 'finish', 'params': {'preset': preset, 'plates': 2, 'keep_light': True}},
+        # plates: hydrogen.py helps the Ha sliders; keep_light: halos, dust and star clouds are no noise (cleanlook.py);
+        # local_tone: tone.py
+        {'stage': 'finish', 'params': {'preset': preset, 'plates': 2, 'keep_light': True, 'local_tone': True}},
         {'stage': 'export', 'params': {'name': 'final'}},
     ]
     return set_ground(pl, bge) if bge == 'dust' else pl

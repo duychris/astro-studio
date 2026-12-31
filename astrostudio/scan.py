@@ -3,6 +3,7 @@
 Main path: camera RAW (DSLR / mirrorless) with optional darks / flats / bias / dark-flats.
 Options: Dwarf 3 sessions (shotsInfo.json + CALI_FRAME) and Seestar sub folders (CFA FITS)."""
 import json
+import os
 import re
 from pathlib import Path
 
@@ -79,10 +80,11 @@ def seestar_groups(folder):
 
 
 def guess_target(paths):
-    """Object name from folder/file names that the catalogues know (e.g. 'M42_Orion' -> M42)."""
+    """Object name from folder/file names that the catalogues know (e.g. 'M42_Orion' -> M42). One digit before it: the name of a
+    camera ('7m3', 'R6m2'), no object; a date ('20241101M42') may stand there."""
     for p in paths:
         for part in [Path(p).stem, Path(p).name] + [q.name for q in Path(p).parents][:3]:
-            for tok in re.findall(r'(?<![a-z])(?:M|NGC|IC|Sh2-?)\s?\d+(?!\d)', part, re.I):
+            for tok in re.findall(r'(?<![a-z])(?<!(?<!\d)\d)(?:M|NGC|IC|Sh2-?)\s?\d+(?!\d)', part, re.I):
                 hit = camera.lookup(tok)
                 if hit:
                     return hit[2]
@@ -382,7 +384,8 @@ def calibration(paths, role):
 
 def own_darks(groups):
     """Darks the app found by looking serve only lights of the same exposure and ISO: others would take off a wrong pattern. They are
-    left out, not lost ('skip'). What a name called a dark stays one; what the user did too, unless better ones lie beside it."""
+    left out, not lost ('skip'). What a name or the user called a dark stays one, unless better ones lie beside it: a 30 s frame or a
+    bias in the folder of the 120 s darks."""
     count = {}
     for g in groups:
         if g['role'] == 'light':
@@ -391,7 +394,7 @@ def own_darks(groups):
         return groups
     exp, iso = max(count, key=count.get)
     fits = {id(g) for g in groups if g['role'] == 'dark' and g['iso'] == iso and abs(g['exp'] - exp) <= .1 * exp}
-    return [{**g, 'role': 'skip'} if g['role'] == 'dark' and id(g) not in fits and (fits and g.get('hand') or g.get('seen') and not g.get('hand'))
+    return [{**g, 'role': 'skip'} if g['role'] == 'dark' and id(g) not in fits and (fits or g.get('seen') and not g.get('hand'))
             else g for g in groups]
 
 
@@ -615,7 +618,33 @@ def _with(r, take):
             files = g['files'] if (g.get('camera') or cam) == cam else []
         if files:                                       # a group of a card may hold several focal lengths
             groups.append({**g, 'files': files, 'n': len(files)} | ({'focal': take['focal']} if g['role'] == 'light' else {}))
-    return groups
+    return _of_this_night(groups, take, homes, {g['folder'] for g in r['groups'] if g['role'] == 'light'} - homes)
+
+
+def _of_this_night(groups, take, homes, others=()):
+    """A folder with several nights holds darks, flats and bias of each: only those that lie nearest to the lights are used, of those as
+    near as each other the ones of the same days. Flats of another night have other dust, darks another warmth. Frames the user named stay.
+    others: folders of other lights. A flat that lies nearer to those was shot through their lens, so it is none of ours at all."""
+    def near(g, places=homes):
+        return max((len(os.path.commonprefix([Path(g['folder']).parts, Path(h).parts])) for h in places), default=0)
+
+    def days(g):
+        """days between the frames and the lights, 0 = within a day of them; None: no date to go by"""
+        t = _in_order(g['files'][:1])[0][0][0]
+        if t is None or not take.get('start') or not take.get('end'):
+            return None
+        return int(max((take['start'] - t).total_seconds(), (t - take['end']).total_seconds(), 0) // 86400)
+    out = [g for g in groups if g['role'] in ('flat', 'darkflat') and not g.get('hand') and near(g, others) > near(g)]
+    for role in ('dark', 'flat', 'bias', 'darkflat'):
+        mine = [g for g in groups if g['role'] == role and not g.get('hand') and not any(g is x for x in out)]
+        if len({g['folder'] for g in mine}) > 1:
+            best = max(map(near, mine))
+            away = [g for g in mine if near(g) < best]
+            rest = [(g, days(g)) for g in mine if near(g) == best]
+            told = [d for _, d in rest if d is not None]
+            away += [g for g, d in rest if told and d is not None and d > min(told)]
+            out += away
+    return [g for g in groups if not any(g is x for x in out)]
 
 
 def beside(groups, take=None):

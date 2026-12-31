@@ -306,7 +306,12 @@ def split(files, catalogue=None, focal=None, pixelsize=None, sample=None, log=pr
             else:
                 merged[k] = {**g, 'apart': i in lay['apart']}
         good = [g for g in merged.values() if not g.get('apart')]
-        out['mosaic'] = lay['mosaic']
+        # one or two frames beside a long set: the camera was still being pointed. A mosaic has its fields in like numbers, or three frames of each
+        most = max((len(g['frames']) for g in good), default=0)
+        stray = [g for g in good if len(g['frames']) < 3 and 8 * len(g['frames']) <= most]
+        lost += [f for g in stray for f in g['frames']]
+        good = [g for g in good if not any(g is s for s in stray)]
+        out['mosaic'] = lay['mosaic'] and len(good) > 1
         out['unsure'] = any('ra' not in g for g in good) and len(good) > 1
         out['fields'] = [field(g) for g in good]
         out['apart'] = [field(g) for g in merged.values() if g.get('apart')]

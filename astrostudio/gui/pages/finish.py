@@ -37,6 +37,7 @@ SLIDERS = [
     ('contrast', tr('Tương phản'), -1.0, 1.0, 0, False, tr('Lấy nền trời làm mốc'), PCT, 'Contrast'),
     ('highlights', tr('Vùng sáng'), -1.0, 1.0, 0, False, tr('Kéo trái để lấy lại chi tiết ở lõi quá sáng'), PCT, 'Highlights'),
     ('shadows', tr('Vùng tối'), -1.0, 1.0, 0, False, tr('Kéo phải để thấy phần mờ'), PCT, 'Shadows'),
+    ('dehaze', tr('Khử mù'), 0.0, 1.0, 0, False, tr('Bỏ lớp sáng phủ đều lên ảnh, màu đậm lại'), PCT, 'Dehaze'),
     ('obj_lift', tr('Làm nổi đối tượng'), 0.0, 1.0, 0, False, tr('Nền trời giữ nguyên'), PCT, ''),
     ('whites', tr('Vùng trắng'), -1.0, 1.0, 0, True, tr('Chỗ sáng nhất của ảnh'), PCT, 'Whites'),
     ('blacks', tr('Vùng đen'), -1.0, 1.0, 0, True, tr('Chỗ tối nhất của ảnh'), FLIP, 'Blacks'),
@@ -83,7 +84,7 @@ LAYERS = [(tr('Ảnh'), 'final', [tr('Ánh sáng'), tr('Màu'), tr('Màu từng 
           (tr('Nền'), 'sky', [tr('Nền trời')]),
           (tr('Sao'), 'stars', [tr('Sao')]),
           (tr('Vật'), 'area', [])]                    # sliders of its own: areas.py beside this file
-GROUPS = {tr('Ánh sáng'): ['exposure', 'contrast', 'highlights', 'shadows', 'obj_lift', 'whites', 'blacks', 'neb_k'],
+GROUPS = {tr('Ánh sáng'): ['exposure', 'contrast', 'highlights', 'shadows', 'dehaze', 'obj_lift', 'whites', 'blacks', 'neb_k'],
           tr('Màu'): ['temp', 'tint_gm', 'vibrance', 'saturation'],
           tr('Màu từng dải'): ['hsl_h', 'hsl_s', 'hsl_l'],
           tr('Chi tiết'): ['soft', 'soft_edge', 'lc', 'hdr'],
@@ -253,6 +254,7 @@ def ui_from_params(p):
     ui['ha_local'] = bool(p.get('ha_local', False))     # not a slider: galaxies split Ha by the light around
     ui['plates'] = p.get('plates') or False             # nor this: projects made since 2026-12-29 ask hydrogen.py
     ui['keep_light'] = bool(p.get('keep_light', False))  # nor this: projects made since 2026-12-31, see cleanlook.py
+    ui['local_tone'] = bool(p.get('local_tone', False))  # nor this: the same, see tone.py
     ui['look'] = p.get('look', '')
     ui['curve'] = curves.clean(p.get('curve'))
     ui['areas'] = areas.clean(p.get('areas'))
@@ -283,9 +285,9 @@ BASE = {'neb_k': 0.25, 'sky_target': 0.0, 'sat': 1.6, 'small_keep': 1.0, 'star_s
         'lc_eps': 1e-3, 'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0,
         'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'vibrance': 0.0, 'saturation': 0.0, 'obj_lift': 0.0,
         'bg_dark': 0.0, 'bg_smooth': 0.0, 'faint_smooth': 0.0, 'black_sigma': 2.0, 'star_reduce': 0.0, 'star_color': 1.1, 'hsl': None,
-        'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_span': 0.0, 'ha_cut': 1.0, 'ha_local': False, 'plates': False, 'keep_light': False, 'look': '',
+        'ha_gain': 0.0, 'ha_hue': 0.0, 'rgb_gain': 0.0, 'rgb_sat': 0.0, 'ha_span': 0.0, 'ha_cut': 1.0, 'ha_local': False, 'plates': False, 'keep_light': False, 'local_tone': False, 'look': '',
         'obj_faint': 0.0, 'obj_edge': 0.0,
-        'soft': 0.0, 'soft_edge': 0.5, 'areas': None}
+        'soft': 0.0, 'soft_edge': 0.5, 'areas': None, 'dehaze': 0.0}
 
 
 def preset_params(name):
@@ -1308,7 +1310,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         self._before_edit('preset')
         self._preset = presets.DEFAULT
         self._set_defaults(self._preset)
-        self._set_ui({**self._default_ui(self._preset), 'ha_local': self.ui_vals.get('ha_local', False), 'plates': self.ui_vals.get('plates', False), 'keep_light': True,
+        self._set_ui({**self._default_ui(self._preset), 'ha_local': self.ui_vals.get('ha_local', False), 'plates': self.ui_vals.get('plates', False), 'keep_light': True, 'local_tone': True,
                       'areas': [{'name': a['name'], 'file': a['file']} for a in self._areas()]})       # what was painted stays, untouched by any slider
         self._finish_busy()
         self._debounce.start()

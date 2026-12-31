@@ -277,7 +277,7 @@ class RetouchMixin:
         else:
             base = self._default_ui(self._preset)
             base['_rest'] = dict(self.ui_vals.get('_rest') or {})
-            for k in ('ha_local', 'plates', 'keep_light'):
+            for k in ('ha_local', 'plates', 'keep_light', 'local_tone'):
                 base[k] = self.ui_vals.get(k, False)
             base['look'], base['areas'] = self.ui_vals.get('look', ''), self._areas()
             base['hsl'], base['curve'] = {}, curves.clean(values.get('curve'))

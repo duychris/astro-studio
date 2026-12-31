@@ -161,7 +161,8 @@ def guess_role(path, root=None):
     return None
 
 
-def find_frames(folder, max_depth=2, exts=RAW_EXT + FITS_EXT):
+def find_frames(folder, max_depth=5, exts=RAW_EXT + FITS_EXT):
+    """max_depth: a folder of nights holds target / night / camera / kind; two levels left whole nights out without a word"""
     folder = Path(folder)
     out = []
 
@@ -221,7 +222,9 @@ def thumbnail(path):
 
 
 def has_stars(readings):
-    """Points of light in the readings of a sensor (h x w, 2 x 2 colours)? A hot pixel stands alone; a star lies over several."""
+    """Points of light in the readings of a sensor (h x w, 2 x 2 colours)? A hot pixel stands alone; a star lies over several. Two minutes
+    on a warm sensor leave some hundred spots that get past the median (27 to 145, Sony A7 III), nearly all of 1 to 3 points: only the
+    larger ones count. The same camera under the sky: thousands."""
     import cv2
     import numpy as np
     h, w = readings.shape[0] // 2 * 2, readings.shape[1] // 2 * 2
@@ -229,8 +232,8 @@ def has_stars(readings):
     a = cv2.medianBlur((a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4, 3)
     a = a - cv2.blur(a, (31, 31))                            # dark corners, the glow of the electronics
     s = 1.4826 * float(np.median(np.abs(a - np.median(a)))) + .05
-    n, _ = cv2.connectedComponents((a > 8 * s).astype(np.uint8))
-    return n - 1 >= 25
+    _, _, st, _ = cv2.connectedComponentsWithStats((a > 8 * s).astype(np.uint8))
+    return int((st[1:, cv2.CC_STAT_AREA] >= 4).sum()) >= 25
 
 
 def capped(files):
@@ -297,7 +300,7 @@ def scan_camera(folder, skip=(), exts=RAW_EXT + FITS_EXT, tick=None, files=None)
         if tick:
             tick(i, len(files))
         ex = read_exif(f) if f.suffix.lower() not in FITS_EXT else {}
-        exp = round(float(ex.get('exposure') or 0), 4)
+        exp = round(float(ex.get('exposure') or 0), 6)         # 1/8000 s stays 1/8000
         key = (str(f.parent), guess_role(f, folder), ex.get('camera', ''), exp, int(ex.get('iso') or 0))
         g = groups.setdefault(key, {'folder': str(f.parent), 'role': key[1], 'camera': key[2], 'exp': exp,
                                      'iso': key[4], 'focal': ex.get('focal'), 'files': [], 'date': ex.get('date', '')})

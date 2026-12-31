@@ -284,7 +284,8 @@ class Project:
                                        'finished': datetime.now().isoformat(timespec='seconds'),
                                        'art': {k: v for k, v in art.items()}}
             self.save()
-            _write_preview(work, out, self.log, scene=any(x['stage'] in ('mw_split', 'pano_view') for x in self.data['pipeline']))
+            _write_preview(work, out, self.log, scene=any(x['stage'] in ('mw_split', 'pano_view') for x in self.data['pipeline']),
+                           raw=any(x['stage'] == 'spcc' for x in self.data['pipeline'][i + 1:]))
             if i == stackfile.source_index(pl):
                 self._export_stack()
             self.log(f'   done in {time.time() - t0:.1f}s')
@@ -352,8 +353,8 @@ class Project:
         self.save()
 
 
-def _write_preview(work, out, log, width=1600, scene=False):
-    """Small JPG of what this stage produced, so the app can show every step as it finishes."""
+def _write_preview(work, out, log, width=1600, scene=False, raw=False):
+    """Small JPG of what this stage produced, so the app can show every step as it finishes. raw: the colours are only measured later on."""
     try:
         import cv2
         import numpy as np
@@ -370,9 +371,9 @@ def _write_preview(work, out, log, width=1600, scene=False):
         h, w = a.shape[:2]
         cut = max(1, w // width)
         a = cv2.resize(a, (w // cut, h // cut), interpolation=cv2.INTER_AREA).astype(np.float32)
-        if out.get('linear') and not out.get('image'):
+        if (out.get('linear') or out.get('stacks')) and not out.get('image'):          # stacks alone: dark as they are, nothing to see
             step = Path(work).name.split('_', 1)[-1]
-            if step in ('stack_camera', 'combine'):
+            if step in ('stack_camera', 'combine') or raw and step in ('bge', 'solve'):
                 # as the sensor counts light, green twice as strong as red: only this look is balanced, the file is not touched
                 a = a - np.percentile(a[::3, ::3], .1, axis=(0, 1))
                 mid = np.maximum(np.median(a[::3, ::3], (0, 1)), 1e-9)

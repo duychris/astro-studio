@@ -3,7 +3,7 @@ Port of the script that produced the approved M31 and Orion finals; defaults rep
 import numpy as np
 import cv2
 
-from . import areas, cleanlook, components, curves
+from . import areas, cleanlook, components, curves, tone
 
 DEFAULTS = {
     'neb_k': 60.0,          # starless stretch: k (>= 1) or target median (< 1)
@@ -32,6 +32,8 @@ DEFAULTS = {
     'contrast': 0.0,        # -1..+1, S-curve around the sky level
     'highlights': 0.0,      # -1..+1
     'shadows': 0.0,         # -1..+1
+    'dehaze': 0.0,          # 0..1, takes off the veil that lies over dark and bright parts alike (tone.py)
+    'local_tone': False,    # highlights and shadows by the light around a point, on the picture without its stars (tone.py; projects made since 2026-12-31)
     'whites': 0.0,          # -1..+1, white point
     'blacks': 0.0,          # -1..+1, black point (+ = deeper black)
     'temp': 0.0,            # -1..+1, cool (blue) .. warm (yellow)
@@ -98,7 +100,7 @@ def _curve(x, toe=0.06, gamma=1.15):
 # parameters that only post() reads: moving them never needs the expensive first half
 POST_KEYS = {'exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'vibrance',
              'saturation', 'obj_lift', 'bg_dark', 'bg_smooth', 'star_reduce', 'star_color', 'hsl', 'small_keep',
-             'star_scale', 'sky_target', 'soft', 'soft_edge', 'curve', 'areas', 'tap'}
+             'star_scale', 'sky_target', 'soft', 'soft_edge', 'curve', 'areas', 'tap', 'dehaze', 'local_tone'}
 
 
 def finish(full, sl, params=None, log=print):
@@ -270,6 +272,9 @@ def post(core, params=None, log=print, layers=None):
         neb = _hsl(neb, p['hsl'])
     if p.get('areas'):
         neb = areas.apply(neb, p['areas'], m < 0.1)
+    neb = tone.dehaze(neb, float(p['dehaze']))
+    if p['local_tone']:
+        neb = tone.local(neb, m, float(p['highlights']), float(p['shadows']))
     small_keep = float(p['small_keep'])
     if small_keep < 1.0:
         big = core.get('big_stars')                    # preview: found on the full-size image, see big_stars()
@@ -390,6 +395,8 @@ def tone_lut(p, pivot=0.2, n=4096):
 
 
 def _develop(img, p, m=None):
+    if p.get('local_tone'):                                     # done before the stars came back, see post()
+        p = {**p, 'highlights': 0.0, 'shadows': 0.0}
     keys = ('exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint_gm', 'vibrance',
             'saturation')
     if not any(float(p.get(k, 0)) for k in keys):
