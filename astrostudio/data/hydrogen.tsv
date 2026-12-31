@@ -1,0 +1,105 @@
+# Where the large clouds of hydrogen lie, drawn by hand for Astro Studio (GPL-3.0-or-later, as the code). Read by hydrogen.py.
+# Drawn from positions and rounded sizes that any catalogue of nebulae gives; the way of Barnard's Loop,
+# and how bright the clouds around it are against the Rosette, from the owner's own picture. Nothing here is copied, traced or measured from a survey
+# picture or an H-alpha map; keep it so (SHASSA and the Planck archive forbid commercial use): see docs/nghien-cuu/kho-mask-ha.md.
+# name, shape, light (how bright, roughly: 10 faint, 100 bright, 1000 Orion), size in degrees, points "right ascension,declination" J2000
+#   disc  size = long x short @ position angle (north through east) of an ellipse, one point
+#   ring  size = diameter x thickness, one point
+#   line  size = thickness, two points or more
+# Orion, Monoceros, Canis Major
+M 42	disc	900	0.7x0.6@0	83.82,-5.39
+M 42 around	disc	120	1.4x1.2@0	83.75,-5.45
+NGC 1977	disc	90	0.6x0.4@90	83.83,-4.82
+IC 434	line	110	0.25	85.20,-1.75 85.25,-2.45 85.15,-3.10
+IC 434 around	disc	40	1.8x1.4@0	84.80,-2.60
+NGC 2024	disc	200	0.5x0.4@0	85.43,-1.88
+Barnard's Loop	line	35	1.2	85.0,3.0 86.3,1.8 87.3,1.0 88.1,0.4 88.6,-1.0 89.0,-2.0 89.5,-3.4 89.3,-5.0 88.5,-6.3 87.6,-7.8 85.7,-8.9 84.0,-9.7 82.4,-9.4 81.1,-9.0 80.4,-7.6 79.9,-5.9
+Barnard's Loop north glow	line	90	1.2	86.3,1.8 87.3,1.0 88.1,0.4 88.6,-1.0 89.0,-2.0 89.5,-3.4 89.3,-5.0
+Barnard's Loop glow	line	25	2.6	85.0,3.0 88.1,0.4 89.5,-3.4 88.5,-6.3 85.7,-8.9 82.4,-9.4 79.9,-7.0
+Barnard's Loop inside glow	disc	14	12.0x12.0@0	84.00,-3.40
+M 42 glow	disc	65	2.6x2.4@0	84.00,-5.70
+Orion's sword glow	disc	28	3.4x5.4@0	84.50,-4.80
+IC 434 glow	disc	90	2.8x2.6@0	84.80,-2.70
+Orion's belt glow	disc	40	4.2x3.8@0	84.80,-2.70
+Loop to Betelgeuse glow	line	20	1.0	88.1,0.6 88.6,3.0 88.7,5.6
+Lambda Orionis glow	disc	30	9.5x9.0@0	83.80,9.90
+Orion-Eridanus glow	disc	12	24.0x20.0@0	78.50,-5.00
+Lambda Orionis	disc	100	6.2x6.0@0	83.80,9.90
+Rosette	ring	220	0.95x0.45	97.98,4.95
+Rosette around	disc	40	2.4x2.2@0	97.98,4.95
+NGC 2264	disc	50	2.2x1.8@0	100.10,9.80
+Sh2-280	disc	90	0.7x0.7@0	98.55,2.50
+Sh2-282	disc	60	0.6x0.6@0	99.60,1.55
+Sh2-284	disc	60	1.3x1.3@0	101.25,0.25
+IC 2177	line	60	0.6	106.0,-12.3 106.6,-11.4 106.4,-10.5 106.9,-9.6
+NGC 2359	disc	50	0.25x0.2@0	109.62,-13.23
+NGC 2467	disc	90	0.3x0.3@0	118.10,-26.40
+# Taurus, Gemini, Auriga, Perseus
+Monkey Head	disc	90	0.7x0.6@0	92.40,20.50
+Sh2-261	disc	30	0.7x0.5@0	92.20,15.80
+IC 443	disc	60	0.75x0.7@0	94.15,22.52
+Sh2-249	disc	35	1.3x0.8@90	95.40,23.05
+IC 405	disc	70	0.8x0.5@90	79.10,34.35
+IC 410	disc	90	0.7x0.6@0	80.65,33.42
+IC 417	disc	50	0.4x0.4@0	82.02,34.42
+California	disc	90	2.6x0.7@115	60.30,36.40
+NGC 1491	disc	60	0.35x0.3@0	60.85,51.30
+Sh2-205	disc	20	2.0x1.6@0	59.00,53.20
+# Cassiopeia, Cepheus
+Heart	disc	70	2.4x2.2@0	38.20,61.45
+Soul	disc	70	2.3x1.2@90	42.90,60.40
+NGC 281	disc	90	0.6x0.5@0	13.20,56.60
+Sh2-171	disc	60	2.4x1.8@0	0.90,67.30
+IC 1396	disc	55	2.8x2.6@0	324.75,57.45
+Sh2-129	disc	25	2.2x1.6@0	317.95,59.95
+Cave	disc	50	0.8x0.6@0	344.20,62.55
+Sh2-132	disc	50	1.0x0.7@90	334.80,56.10
+NGC 7380	disc	70	0.45x0.45@0	341.80,58.10
+Sh2-157	disc	45	1.1x0.9@0	349.00,60.20
+Bubble	disc	70	0.6x0.5@0	350.20,61.20
+NGC 7538	disc	90	0.2x0.2@0	348.40,61.50
+# Cygnus, Lacerta, Vulpecula
+North America	disc	110	2.0x1.6@0	314.80,44.45
+Pelican	disc	80	1.0x0.9@0	312.70,44.35
+Gamma Cygni	disc	90	3.2x2.2@45	305.60,40.40
+Cygnus X	disc	35	9.0x5.0@40	307.50,40.50
+Crescent	disc	60	0.3x0.2@45	303.03,38.35
+Tulip	disc	60	0.3x0.25@0	299.95,35.30
+Sh2-119	disc	30	2.4x2.0@0	319.60,43.90
+Sh2-115	disc	30	0.8x0.6@0	308.70,46.85
+Veil	ring	60	2.9x0.5	312.75,30.80
+Cocoon	disc	60	0.2x0.2@0	328.38,47.27
+NGC 6820	disc	50	0.7x0.6@0	295.75,23.30
+# Ophiuchus, Scorpius
+Zeta Ophiuchi	disc	20	9.5x8.5@0	249.30,-10.60
+Sigma Scorpii	disc	35	1.8x1.4@0	245.30,-25.60
+# dust lit by Antares, yellow, no hydrogen: in because the owner wants the region by Rho Ophiuchi in this mask; size and light from two pictures of the owner's
+Antares glow	disc	120	3.2x3.6@0	247.10,-26.40
+Antares wide glow	disc	60	6.0x6.4@0	247.00,-26.40
+Delta Scorpii	disc	15	4.0x3.5@0	240.10,-22.60
+NGC 6334	disc	160	0.7x0.5@45	260.20,-36.10
+NGC 6357	disc	200	0.8x0.7@0	261.25,-34.25
+IC 4628	disc	120	1.5x1.0@90	254.25,-40.35
+NGC 6188	disc	110	1.8x1.2@90	250.10,-48.75
+# Sagittarius, Serpens, Scutum
+M 8	disc	450	1.0x0.6@90	270.95,-24.38
+M 8 around	disc	70	1.8x1.4@90	270.95,-24.30
+M 20	disc	160	0.35x0.35@0	270.62,-23.00
+Sh2-29	disc	60	0.7x0.5@0	272.60,-24.00
+M 17	disc	350	0.6x0.5@0	275.20,-16.17
+M 17 around	disc	60	1.6x1.2@0	275.15,-16.10
+M 16	disc	160	1.0x0.8@0	274.70,-13.80
+Sh2-54	disc	70	2.2x1.8@0	274.60,-11.80
+W 40	disc	40	0.4x0.3@0	277.90,-1.92
+# Carina, Centaurus, Vela, Puppis, Magellanic Clouds
+Carina	disc	900	1.2x1.0@0	161.25,-59.80
+Carina around	disc	160	3.0x2.4@0	161.00,-59.70
+IC 2944	disc	130	1.4x1.1@90	173.95,-63.05
+NGC 3576	disc	180	0.8x0.6@0	168.00,-61.30
+RCW 49	disc	130	1.2x1.0@0	156.00,-57.75
+RCW 38	disc	100	0.6x0.5@0	134.80,-47.50
+Vela	disc	40	7.5x7.0@0	128.50,-45.20
+Gum	ring	30	34.0x6.0	125.00,-43.00
+Tarantula	disc	600	0.6x0.5@0	84.68,-69.10
+LMC	disc	30	5.0x3.5@0	81.00,-68.80
+NGC 346	disc	90	0.3x0.3@0	14.77,-72.18

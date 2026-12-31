@@ -2,6 +2,19 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, 2026-12-31, nhánh `feat/kho-mask-ha`, tách từ `main` c97d265, CHƯA gộp, chưa đẩy lên GitHub)
+
+Chủ dự án chọn "vẽ thử trên nhánh riêng, chưa gộp", rồi: "Tao muốn mask đầu ra chất lượng như bản đồ cũ", "Có thanh tăng giảm độ mạnh của mask - kéo thì giảm dần từ bụi tới vật thể".
+
+- `plates: 2` (mẫu dự án mới của Ngân Hà, pano, deep sky): Ha tìm bằng `astrostudio/hydrogen.py` thay lớp Hα Finkbeiner. `plates: True` (dự án cũ) giữ nguyên. Mask Ngân Hà không đổi.
+- `mw_span`, `ha_span` (`mw_layers`), `ha_span` (`finish`): -1 tới 1, 0 là không đổi. `components.span`, `components.brightest`, `mwlayers.spanned`. Có thêm bản đồ `ha_more` trong `mwlayers.prepare`.
+- Cách làm, số đo, luật nguồn dữ liệu: [nghien-cuu/kho-mask-ha.md](nghien-cuu/kho-mask-ha.md). So hai bên trên ảnh thật: `gate/compare_hydrogen.py`.
+- VERIFIED: mask Ngân Hà trùng bản cũ 100 % trên 4 ảnh thật. Mask Ha trùng 79 % (D600), 90 % (M42 A7), 83 % (Orion D600). Dời bảng vẽ sang chỗ sai: nhận nhầm 0 trên 93.
+- VERIFIED: `rules`, `components_synthetic`, `plates_synthetic`, `hydrogen_synthetic` 8, `autotune_synthetic`, `region_mask_synthetic` 34, `milkyway_scene` 61, `milkyway_split` 11, `as_shot` 20, `as_shot_more` 15, `sliders` 10, `camera_landscape` 6, `trees_tripod` 29, `i18n_check`.
+- VERIFIED (cửa sổ, offscreen, bản sao dự án): kéo hai thanh ở `D600` qua 7 nấc, vùng tô tăng đều; `gui_region_mask`, `gui_layers`, `gui_land`.
+- `hydrogen_synthetic` chưa có trong `run_gate.py`, `run_parallel.py`: thêm vào khi gộp.
+- PENDING: gate đủ (`run_parallel.py`) trước khi gộp. Lớp Hα cũ còn nằm trong `skyplates.bin` cho dự án cũ, nên chưa hết vướng SHASSA. App điện thoại chưa đụng. `THIRD_PARTY.md` chưa sửa.
+
 ## Vùng Ngân Hà ôm sát, xem và sửa mask (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`, tách từ `main` 2930c75, đã gộp vào `main` và đẩy lên GitHub 2026-12-31, chủ dự án đồng ý, chưa phát hành)
 
 Chủ dự án: "Ở phần mask ngân hà chưa thông minh như mask HA. Ngoài ra, thay vì Làm tối các vùng khác thì đổi thành: Xem vùng đã chọn => hiển thị mask => có thể modify mask - tự tạo lại feather sau khi tẩy".

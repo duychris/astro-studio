@@ -225,9 +225,9 @@ def _fit(T, r, wt):
     return _solve(K, V)
 
 
-def guide(sl, gal_of, land=None):
+def guide(sl, gal_of, land=None, hydrogen=None):
     """sl: linear picture without its stars, H x W x 3, in its true colours. gal_of(w, h): the directions of a w x h copy of it.
-    land: 0-1, or None. -> {'trust': 0-1, 'sure': how surely a point holds hydrogen, 'stays': what is left of any earlier belief,
+    land: 0-1, or None. hydrogen: gal -> what lies where, in place of the plate. -> {'trust': 0-1, 'sure': how surely a point holds hydrogen, 'stays': what is left of any earlier belief,
     'ha': red light of hydrogen, in the units of sl}, maps SIDE points long; None = the picture does not show what the plate has"""
     h, w = sl.shape[:2]
     q = max(1., max(h, w) / SIDE)
@@ -248,7 +248,7 @@ def guide(sl, gal_of, land=None):
     S = cv2.erode(S, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, int(3 * u)) + 1,) * 2), borderType=cv2.BORDER_REFLECT)
     if S.mean() < .05:
         return None
-    R, G, C = a[..., 0], a[..., 1], plate(HYDROGEN, gal)
+    R, G, C = a[..., 0], a[..., 1], plate(HYDROGEN, gal) if hydrogen is None else hydrogen(gal)
     seen = C[S > .5]
     full, none = float(np.percentile(seen, 99.5)), float(np.percentile(seen, 30))
     if not full - none > .5:                                                      # half a rayleigh: nothing to look for here
@@ -357,11 +357,14 @@ def fits_header(path):
     return fits.getheader(path)
 
 
-def known_hydrogen(sl, fits_path, log=lambda *_: None):
-    """guide() for a deep sky picture: what components.split takes as 'known'. None = not solved, or the picture shows none of it"""
+def known_hydrogen(sl, fits_path, log=lambda *_: None, own=False):
+    """guide() for a deep sky picture: what components.split takes as 'known'. None = not solved, or the picture shows none of it.
+    own: by our own drawing (hydrogen.py), not by the plate: projects with 'plates' 2"""
     try:
         header = fits_header(fits_path)
-        k = guide(sl, lambda w, h: of_header(header, w, h))
+        if own:
+            from . import hydrogen
+        k = (hydrogen.guide if own else guide)(sl, lambda w, h: of_header(header, w, h))
     except Exception as e:  # noqa: BLE001 - a help, never a reason to stop
         log(f'   bản đồ hydro: bỏ qua ({e})')
         return None

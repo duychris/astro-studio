@@ -1,0 +1,26 @@
+---
+name: kho-mask-ha
+description: "Bản đồ Hα trong skyplates.bin vướng SHASSA (cấm thương mại); chủ dự án chọn tự vẽ kho mask, không lấy từ bản đồ nào"
+metadata:
+  type: project
+  status: active
+  agent: Claude
+  last_verified: 2026-12-31
+---
+
+Chủ dự án 2026-12-31: "Mình có thể tạo thành kho mask sẵn mà?", rồi chọn vẽ thử các tinh vân lớn trên nhánh riêng, chưa gộp.
+Xem bản đầu thì nói: "Mask ko chỉ H-alpha mà phải giữ mask như bản đồ cũ chứ", "Tao muốn mask đầu ra chất lượng như bản đồ cũ",
+"Có thanh tăng giảm độ mạnh của mask - kéo thì giảm dần từ bụi tới vật thể".
+
+**Why:** lớp Hα của `skyplates.bin` (và `App/stars.bin` bản điện thoại) ghép từ SHASSA, bản quyền Las Cumbres Observatory, dùng thương mại phải xin phép.
+Bản điện thoại có bán. Câu "không thấy giấy phép ghi rõ" trong `THIRD_PARTY.md` viết trước khi đọc trang của SHASSA.
+
+**How to apply:**
+- Vẽ từ vị trí, kích thước trong danh mục và ảnh của chủ dự án. Không cắt, đồ hay đo từ bản đồ Hα nào; dữ liệu của ESA (Planck) là CC BY-NC nên cũng không dùng.
+- Bản đồ cũ không phải chuẩn để chấm: ở ảnh D600 nó tô cả ánh sao bị bụi làm đỏ. Muốn biết đúng sai thì đo màu (hydro có lam, ánh sao sau bụi hụt lam) và dời chỗ bảng vẽ.
+- Mask mới phải phủ ngang bản cũ, không chỉ các tinh vân có hình. Thanh kéo phải đổi đều ở mọi nấc, cả hai chiều, mặc định không đổi gì.
+- Cụm Rho Ophiuchi, Antares là bụi phản chiếu chứ không phải hydro, nhưng chủ dự án muốn có trong mask Ha như bản cũ: đừng gỡ.
+- Cho xem mask thì tô đỏ như nút "Xem vùng đã chọn", mỗi vùng một hình. Tấm so tô Ngân Hà xanh, Ha đỏ đã làm chủ dự án tưởng mask khác nhau.
+- Số đo và phần chưa làm: `docs/nghien-cuu/kho-mask-ha.md`.
+
+Liên quan [[mien-phi-ma-nguon-mo]], [[tach-ha-rgb]], [[milkyway-pre-stretch]].

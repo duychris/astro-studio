@@ -63,11 +63,43 @@ def reference(full, sl, log=print):
     return {'k': k, 'k_spread': list(spread), 'stars': n, 'b': [float(x) for x in b], 'noise': noise}
 
 
-def split(sl, ref, local=False, scale=1.0, cut=1.0, known=None):
+def _step(t):
+    t = np.clip(t, 0, 1)
+    return (t * t * (3 - 2 * t)).astype(np.float32)
+
+
+def brightest(light, among, k, soft=.35, shown=None):
+    """0-1: what of a light is brighter than the faintest k (0-1) of the points named in among; shown: k is a share not of the points
+    but of what is seen of them, which is full at this light. So every step of a slider takes or gives as much as the last one,
+    whatever the picture holds; the edge is a slope in brightness, not a line"""
+    some = light[among]
+    if some.size < 100:
+        return np.zeros_like(light)
+    some = np.sort(some[::max(1, some.size // 200000)])
+    sums = np.cumsum(np.minimum(some, shown) if shown else np.ones_like(some), dtype=np.float64)
+    bar = max(float(some[min(np.searchsorted(sums, min(max(k, 0), 1) * sums[-1]), some.size - 1)]), 1e-6)
+    return _step((np.log(np.maximum(light, 1e-9) / bar) + soft) / (2 * soft))
+
+
+def span(ha, more, k, full, u):
+    """The strength of the Ha mask. k < 0: the faintest of its light leaves first, at -1 only the brightest is left; k > 0: light that
+    may be hydrogen too (more) comes in, the brightest first. full: the light that is shown as wholly inside; u: size of a point"""
+    if k < 0:
+        light = _blur(ha, 5 * u + .5)
+        k, part = -k, _blur(brightest(light, light > .03 * full, .97 * -k, shown=full), 4 * u + .5)
+        return (ha * (1 - min(k / .2, 1) * (1 - part))).astype(np.float32)
+    light = _blur(more, 6 * u + .5)
+    part = _blur(brightest(light, (light > .03 * full) & (ha < .5 * more), 1 - k, shown=full), 4 * u + .5)
+    part = np.maximum(np.clip(ha / np.maximum(more, 1e-9), 0, 1) ** (1 - .7 * k), part * min(k / .1, 1))
+    return np.maximum(ha, more * part).astype(np.float32)
+
+
+def split(sl, ref, local=False, scale=1.0, cut=1.0, known=None, strength=0.0):
     """-> (ha, rgb): Ha amount per pixel (HxW, red units) and the RGB part (HxWx3), both linear.
     local: continuum colour from the surroundings (galaxies) instead of the stars (nebulae).
     cut: multiplies the continuum colour; > 1 counts only redder light as Ha.
-    known: skyplates.guide() of this picture; where hydrogen is known to lie the red light needs less proof."""
+    known: skyplates.guide() of this picture; where hydrogen is known to lie the red light needs less proof.
+    strength: 'ha_span', -1 ... 1: how much counts as Ha, see span()"""
     b = np.asarray(ref['b'], np.float32)
     x = sl - b
     k = float(ref['k']) * float(cut)
@@ -90,6 +122,8 @@ def split(sl, ref, local=False, scale=1.0, cut=1.0, known=None):
         big = lambda x: cv2.resize(x, w.shape[::-1], interpolation=cv2.INTER_LINEAR)  # noqa: E731
         w = np.maximum(w * big(known['stays']), big(known['sure']))
     ha = np.clip(a, 0, None) * w
+    if strength:
+        ha = span(ha.astype(np.float32), np.clip(_blur(a, 3 * scale + .7), 0, None), strength, 10 * float(ref['noise'][0]), scale)
     cont = x - ha[..., None] * H_ALPHA
     rgb = cont * _weight(cont.mean(2), sky, scale)[..., None]
     return ha.astype(np.float32), rgb.astype(np.float32)
@@ -130,7 +164,7 @@ def adjust_rgb(rgb, p):
 def apply(full, sl, p, ref, scale=1.0, parts=None):
     """Rebuild full and starless with the Ha and RGB parts changed; the star layer (full - starless) is kept.
     parts: dict to receive the weight of the RGB part."""
-    ha, rgb = split(sl, ref, local=bool(p.get('ha_local')), scale=scale, cut=float(p.get('ha_cut') or 1.0), known=p.get('ha_known'))
+    ha, rgb = split(sl, ref, local=bool(p.get('ha_local')), scale=scale, cut=float(p.get('ha_cut') or 1.0), known=p.get('ha_known'), strength=float(p.get('ha_span') or 0))
     ha_new, rgb_new = adjust_ha(ha, p), adjust_rgb(rgb, p)
     delta = (ha_new - ha[..., None] * H_ALPHA) + (rgb_new - rgb)
     if parts is not None:

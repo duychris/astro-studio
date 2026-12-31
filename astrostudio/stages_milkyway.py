@@ -389,7 +389,7 @@ def st_mw_split(ctx, p, art):
     info.write_text(json.dumps({'sol': sol, 'line': [round(float(v), 4) for v in row], 'clear': [round(float(v), 2) for v in clear],
                                 **({'flat': True} if p.get('flatten') and not own else {}), **({'colour': True} if p.get('colour') else {}), **({'own': True, 'unit': unit} if own else {}),
                                 **({'own_band': True} if p.get('own_band') and own else {}),
-                                **({'plates': True} if p.get('plates') and own else {}),
+                                **({'plates': p['plates']} if p.get('plates') and own else {}),
                                 **({'see_through': True} if built is not None else {})}),
                     encoding='utf-8')
     pct(100, '')
@@ -419,7 +419,7 @@ def how_shown(info):
         d = json.load(fh)
     own = bool(d.get('own'))
     return {'keep_colour': bool(d.get('colour')), 'unit': float(d['unit']) if own else None, **({'own_band': True} if d.get('own_band') else {}),
-            **({'plates': True} if d.get('plates') else {}), **({'see_through': True} if d.get('see_through') else {})}
+            **({'plates': d['plates']} if d.get('plates') else {}), **({'see_through': True} if d.get('see_through') else {})}
 
 
 @stage('mw_finish', version=1)

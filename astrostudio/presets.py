@@ -108,7 +108,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
         {'stage': 'denoise', 'params': dict(STARLESS)},
         {'stage': 'sharpen', 'params': dict(STARLESS)},
         {'stage': 'starnet', 'params': {**STARLESS, 'nuclei': True}},
-        {'stage': 'finish', 'params': {'preset': preset, 'plates': True}},      # plates: skyplates.py helps the Ha sliders
+        {'stage': 'finish', 'params': {'preset': preset, 'plates': 2}},      # plates: skyplates.py helps the Ha sliders
         {'stage': 'export', 'params': {'name': 'final'}},
     ]
     return set_ground(pl, bge) if bge == 'dust' else pl
@@ -125,11 +125,11 @@ def _mw_tail(source, flatten, lights=()):
     picture follows the stars; else the file with the land the user painted. flatten: no flats, so take off the lens's dark corners.
     lights: RAW frames whose stars set the white balance of the sky; the land gets its own. Other files
     (TIF, JPG) keep the colours they have. own_band: see stages_milkyway.how_shown; see_through: see seethrough.py, 2 = with the join eased, 3 = also
-    measured with the corners evened out, beams told from branches, 4 = also lamps under fog are no stars; sky_first: not located, so searched once more without the land; any_lens: see stages_milkyway.solve_wide; plates: the band and Ha helped by skyplates.py"""
+    measured with the corners evened out, beams told from branches, 4 = also lamps under fog are no stars; sky_first: not located, so searched once more without the land; any_lens: see stages_milkyway.solve_wide; plates: the band and Ha helped by skyplates.py, 2 = Ha by our own drawing, hydrogen.py"""
     from .camera import RAW_EXT
     lights = [str(f) for f in lights if str(f).lower().endswith(RAW_EXT) or Path(f).is_dir()]
     tail = copy.deepcopy(MW_TAIL)
-    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, 'own_band': True, 'see_through': 4, 'sky_first': True, 'any_lens': True, 'plates': True, **({'flatten': True} if flatten else {}),
+    tail[0]['params'] = {'ground': '', 'fringe': True, 'colour': source, 'own_band': True, 'see_through': 4, 'sky_first': True, 'any_lens': True, 'plates': 2, **({'flatten': True} if flatten else {}),
                          **({'balance': lights} if lights else {})}
     return tail
 
@@ -203,7 +203,7 @@ def template(kind, **kw):
         return set_flatten(pl, auto if kw.get('flatten') is None else bool(kw['flatten']))
     if kind == 'pano':                           # fixed-tripod Milky Way panorama, RAW frames
         sp = {k: kw[k] for k in ('lights', 'pixelsize', 'focal') if kw.get(k) not in (None, '', [])}
-        return [{'stage': 'pano_align', 'params': {**sp, 'as_shot': True, 'file_black': True}}, {'stage': 'pano_view', 'params': {'as_shot': True, 'plates': True}}, *copy.deepcopy(MW_TAIL[1:])]
+        return [{'stage': 'pano_align', 'params': {**sp, 'as_shot': True, 'file_black': True}}, {'stage': 'pano_view', 'params': {'as_shot': True, 'plates': 2}}, *copy.deepcopy(MW_TAIL[1:])]
     if kind == 'trails':                         # star trails: one direction, many frames in a row
         sp = {k: kw[k] for k in ('lights', 'darks', 'flats', 'pixelsize', 'focal', 'skip') if kw.get(k) not in (None, '', [])}
         # fringe: red and cyan sides of the trails closed; as_shot: colours and light as the camera shot them; upright: portrait frames turned first;

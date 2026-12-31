@@ -116,6 +116,9 @@ WINDOW = {
     'Thấp: mềm cả vân khí · Cao: chỉ mịn chỗ mờ': 'Low: softens gas texture too · High: only the faint parts',
     'Trái hết: tắt · Phải hết: sáng gấp 3': 'Far left: off · Far right: 3× brighter',
     'Độ sáng Ha': 'Ha brightness',
+    'Độ mạnh của mask': 'Mask strength',
+    'Kéo trái: bỏ dần từ bụi mờ, còn lại vật thể sáng · Kéo phải: nhận thêm phần mờ':
+        'Left: lets go of faint dust first, down to the bright objects · Right: takes in fainter light',
     'Sắc đỏ Ha': 'Ha red tone',
     'Trái: đỏ cam · Phải: đỏ hồng': 'Left: orange red · Right: pinkish red',
     'Trái hết: tắt · Phải hết: sáng gấp đôi': 'Far left: off · Far right: twice as bright',

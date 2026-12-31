@@ -92,6 +92,7 @@ class FinishPreview(Live):
         self._big = (full, sl)        # kept until the Ha / RGB reference is measured on the full-size pair
         self._stars = self._star_pixels(full, sl)
         self.ha_ref = self.ha_known = None
+        self.own_map = False                               # set by the window: hydrogen by hydrogen.py
         self._linear = linear_path
         self._clean = self._core_key = self._split_key = self._big_last = self._big_key = self._of = None
         self.width = width
@@ -136,7 +137,7 @@ class FinishPreview(Live):
             self._clean_pair()
             with self._lock:
                 if self.ha_ref is None:
-                    self.ha_known = skyplates.known_hydrogen(self._big[1], self._linear)        # first: whoever sees ha_ref does not wait here
+                    self.ha_known = skyplates.known_hydrogen(self._big[1], self._linear, own=self.own_map)        # first: whoever sees ha_ref does not wait here
                     self.ha_ref = components.reference(*self._big, log=lambda *_: None)
                     self._big = None
         return self.ha_ref
@@ -216,9 +217,9 @@ class FinishPreview(Live):
     def _layer(self, p, view, sl):
         """The Ha or RGB part alone. The split is kept, so its sliders only scale it."""
         ref = self.ensure_ref()
-        key = (skyplates.wanted(p), bool(p.get('ha_local')), float(p.get('ha_cut') or 1.0))
+        key = (skyplates.wanted(p), bool(p.get('ha_local')), float(p.get('ha_cut') or 1.0), float(p.get('ha_span') or 0))
         if key != self._split_key:
-            self._split = components.split(sl, ref, local=key[1], scale=self.scale, cut=key[2], known=self.ha_known if key[0] else None)
+            self._split = components.split(sl, ref, local=key[1], scale=self.scale, cut=key[2], known=self.ha_known if key[0] else None, strength=key[3])
             self._split_key = key
         part = components.adjust_ha(self._split[0], p) if view == 'ha' else components.adjust_rgb(self._split[1], p)
         return finishing.part_view(part, ref, p, self.anchor, float(p.get('rgb_sat') or 0) if view == 'rgb' else 0.0)
@@ -372,7 +373,7 @@ class LayersPreview(Live):
         self.scale = min(1.0, width / w)
         self.full = cv2.resize(rgb, (min(width, w), int(round(min(width, w) * h / w))), interpolation=cv2.INTER_AREA)
         self._core = mwlayers.prepare(rgb, sl, m, sol, flat, work=width, own=bool(self.how['unit']), through=bool(self.how.get('see_through')),
-                                      plates=bool(self.how.get('plates')), seen=bool(self.how.get('plates')))
+                                      plates=self.how.get('plates') or False, seen=bool(self.how.get('plates')))
         self.can_see = bool(self._core['lit'])         # the band is known point by point: a project from before may ask for it
         self.has_ha = self._core['has_ha']
         self.has_land = bool(m.min() < .5)
@@ -410,7 +411,7 @@ class LayersPreview(Live):
 
     def region(self, name, params):
         """a region as the app finds it, nothing painted on it; how much of every point is sky; the unit of size there (see repaint)"""
-        c = mwlayers.masked(self._core, {'mw_seen': params.get('mw_seen')})
+        c = mwlayers.masked(self._core, {k: params.get(k) for k in ('mw_seen', *mwlayers.SPANS)})
         return self._crop(mwlayers.region(c, name)), self._crop(c['S']), c['u']
 
 
