@@ -1,5 +1,10 @@
 # Changelog
 
+## Chưa phát hành: M31 hết ngả lục cả khi ảnh ghi tên máy (Claude, 2026-12-31, nhánh `fix/ria-luc-co-ten-may`)
+
+- Sửa: ảnh có ghi tên máy (DWARF 3) thì rìa M31 và thiên hà nhỏ M110 vẫn ngả xanh lục, dù ảnh không ghi tên máy đã hết. Nay cả hai mang màu ấm của sao.
+- Tinh vân đỏ và oxy giữ nguyên màu. Áp cho dự án mới; dự án cũ giữ nguyên ảnh.
+
 ## Chưa phát hành: kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, gộp 2026-12-31, nhánh `feat/kho-mask-ha`)
 
 - **Thanh "Độ mạnh của mask"** cho vùng Ngân Hà và vùng Ha, cả ảnh deep sky (ở nhóm Tách Ha). Kéo trái: bỏ dần từ phần mờ, cuối cùng còn chỗ sáng nhất. Kéo phải: nhận thêm dần phần mờ. Để ở 0 thì ảnh không đổi.

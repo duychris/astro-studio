@@ -2,13 +2,24 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Rìa M31 ngả lục khi ảnh có ghi tên máy (Claude, 2026-12-31, worktree `hoan-thien`, nhánh `fix/ria-luc-co-ten-may`, tách từ `fix/am-luc-ria-thien-ha` 2d3a27f, chưa gộp)
+
+Chủ dự án chọn "Sửa rìa lục".
+
+- Nguyên nhân: mốc trời là trung vị cả khung. M31 phủ kín khung nên mốc đó lẫn ánh sáng thiên hà, mỗi màu lệch một kiểu. Ma trận của máy có tên (DWARF 3, IMX678) phóng to độ lệch: rìa ra đỏ/lục 0,64 đến 0,81, bị `_wide_green` coi là khí oxy nên bỏ qua.
+- Sửa ở `camera._wide_green`: `spcc.grain` = 2 (mẫu dự án mới) đếm ánh sáng từ phần năm tối nhất của khung. `True` (dự án tạo trong ngày 31/12/2026) và không có khoá thì giữ cách cũ.
+- VERIFIED: `True` và không có khoá cho kết quả trùng từng byte với mã trước (M31); `True` trùng cả ở M42, Deneb.
+- VERIFIED, M31 DWARF 3 chạy trọn bằng app, dư lục trên 255 ở ảnh cuối: chỗ lục nhất của rìa 5,8 xuống 1,6; M110 8,0 xuống 2,8; nhân 2,3, là màu ấm của sao, không đổi; trời 0,1 không đổi.
+- VERIFIED, bước cân màu ở cỡ gốc: M42 (A7) trừ lục quá nửa hạt nhiễu trên 0,02 % khung, cách cũ 0,51 %; soi 100 % quanh sao vàng không có vòng tím. Deneb (ghép lại từ 22 ARW) lệch cách cũ nhiều nhất 0,33 lần nhiễu. Hai ảnh này chưa chạy lại tới bước cuối.
+- Ba bản thử hỏng, đã bỏ: nới chốt đỏ/lục với mốc cũ làm rìa M31 ngả hồng; đổi mốc cho cả chốt chặn hydro làm Đầu Ngựa mất lục; hạ chốt đỏ/lục mà không chặn lam/đỏ thì vẽ vòng tím. Hai bản sau trượt `camera_colours`.
+- VERIFIED: `camera_colours` 15 mục (một mục mới dùng ma trận IMX678, ba mục cũ thử thêm khoá 2), `gui_dot4_import` đạt; M31 và Orion đã duyệt lệch 0. Gate cả bộ: xem dòng PENDING.
+- PENDING: gate đủ `run_parallel.py`, rồi gộp vào `main` (hỏi chủ dự án).
+
 ## Bản thử cả hai máy (Claude, 2026-12-31, worktree `hoan-thien`, chưa phát hành)
 
 Chủ dự án chọn "Cả hai, mở khoá": gộp, tải Gradle, dựng điện thoại mở khoá xuất và máy tính.
 
-- **CÒN LỖI, chưa sửa: M31 vẫn ngả lục khi ảnh có ghi tên máy.** Mở FITS của DWARF 3 bằng dự án mới: rìa dưới dư lục 4,5 mức, M110 dư 6,5 mức trên 255. Lần báo đạt trước đó chỉ thử dự án không ghi tên máy, dùng ma trận trung bình.
-  Có tên máy thì app áp ma trận màu của IMX678, ánh sáng mờ xanh hơn: đỏ/lục của M110 còn 0,84, mà `camera._wide_green` chỉ chạy hết sức từ 0,9. Đó là nguyên nhân nhiều khả năng nhất, chưa thử sửa. Không do gộp mask Ha: mã ddc466d cho ảnh trùng hoàn toàn.
-  Sửa thì thử lại cả M31 có tên máy, M42 và Deneb.
+- Lần thử này lộ ra M31 vẫn ngả lục khi ảnh có ghi tên máy. Đã sửa, xem mục dưới.
 - Máy tính, dựng từ `main` 94e4662 (c643606 chỉ thêm tài liệu), nằm ở `dist/` của worktree. VERIFIED: `gate/portable.py` đạt cả 11 mục; chạy trọn một ảnh M31 trong 230 giây. Bộ cài chưa cài thử. Số bản vẫn 0.5.1 và cùng `AppId` với bản phát hành, nên cài vào là đè lên bản đang có.
 - Điện thoại: `main` của repo `astro-studio-ipad` ở 1de117d đã có phần deep-sky. APK thử nằm cùng chỗ, tên "Astro thử", cài song song với app thật. Chi tiết: `Android/BAN-GIAO.md` của repo đó.
 

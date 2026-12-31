@@ -574,16 +574,20 @@ def _no_green(d, grain=False):
     out = d.copy()
     out[..., 1] *= 1 + (keep - 1) * w
     if grain:
-        out[..., 1] -= _wide_green(s, lum, w)
+        out[..., 1] -= _wide_green(s, lum, w, grain >= 2)
     return out
 
 
-def _wide_green(s, lum, done):
+def _wide_green(s, lum, done, dark=False):
     """The green _no_green() leaves in the faint rim of a wide galaxy. The noise of a picture is measured by its spread, and M31 fills
     the frame, so that was the galaxy: 3.4 times the noise. Here it is what points a little apart differ by. Faint light has two traps,
     both seen on M42. Hydrogen in a sky the lens made green turned magenta: so only light as warm as old stars and no redder (red over
     green tells hydrogen, blue over red such sky; M31's rim has .8 to 1.1 and .5 to .85). And the glow of a warm star passed for a
-    galaxy, which drew violet rings: so stars are taken out first, and what is subtracted is as smooth as the wide light itself"""
+    galaxy, which drew violet rings: so stars are taken out first, and what is subtracted is as smooth as the wide light itself.
+    dark (grain: 2): the light is counted from the darkest fifth of the frame. The middle value of a frame full of M31 is not the sky, and
+    is off by another amount in each colour: with the matrix of a Dwarf 3 the rim had .64 to .81 of red over green and passed for
+    oxygen. From the dark part the rim has .82 to .99 and M110 .81, with .67 to .94 of blue over red; the hydrogen of Orion in its
+    green sky has .70 to .84 and 1.03 to 1.19, and must keep its green. So must what the two limits from the middle value hold back"""
     import cv2
     import numpy as np
     from .cleanlook import _grain
@@ -591,11 +595,16 @@ def _wide_green(s, lum, done):
     size = (max(1, round(W / 12)), max(1, round(H / 12)))
     a = cv2.resize(s, size, interpolation=cv2.INTER_AREA)
     a = cv2.GaussianBlur(cv2.medianBlur(a, 5), (0, 0), 1)      # 60 px wide: a star and its glow are less than half of that
+    red, blue = (np.maximum(a[..., i], 1e-9) / np.maximum(a[..., j], 1e-9) for i, j in ((0, 1), (2, 0)))
+    if dark:
+        y = a.mean(2)
+        a = a - np.median(a[y <= np.percentile(y, 20)], 0)
     r, g, b = (np.maximum(a[..., i], 1e-9) for i in range(3))
     warm = np.interp(np.log(b / r), [-1.15, -.40, .14, .52, .78, .97], [-.31, -.10, .04, .12, .20, .25])
     keep = np.minimum(np.sqrt(r * b) * np.exp(-warm / 2) / g, 1)
     step = lambda v, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((v - lo) / (hi - lo), 0, 1))  # noqa: E731
-    star = step(r / g, .7, .9) * (1 - step(r / g, 1.05, 1.2)) * (1 - step(b / r, .85, 1.05)) * step(keep, .6, .7)
+    star = (step(r / g, .65, .8) * (1 - step(b / r, .92, 1.04))) if dark else step(r / g, .7, .9)
+    star = star * (1 - step(red, 1.05, 1.2)) * (1 - step(blue, .85, 1.05)) * step(keep, .6, .7)
     off = g * (1 - keep) * star * step(a.mean(2) / _grain(lum), 2, 8) * (1 - cv2.resize(done, size, interpolation=cv2.INTER_AREA))
     return cv2.resize(cv2.GaussianBlur(off.astype(np.float32), (0, 0), 1), (W, H), interpolation=cv2.INTER_LINEAR)
 

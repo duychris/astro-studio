@@ -98,7 +98,7 @@ def modernise(pipeline, stages=OWN_STEPS):
 
 def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
     # real colours (colour.py); older projects have no key and stay as they are. grain: the rim of a wide galaxy is not left green
-    spcc = {'colour': True, 'fringe': True, 'grain': True}
+    spcc = {'colour': True, 'fringe': True, 'grain': 2}
     if sensor:
         spcc['sensor'] = sensor
     if spcc_filter:
