@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.1 (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, chưa phát hành)
+## 0.5.1 (Claude, phát hành 2026-12-31, nhánh `feat/ban-0.5.1`)
 
 Gồm mọi mục "0.5.1:" ngay dưới đây. Trong đó có một lỗi người dùng báo: **file CR2 của Canon không hiện ảnh xem trước**, nên cũng không tô được đất.
 
