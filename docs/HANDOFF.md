@@ -14,7 +14,9 @@ Chủ dự án: "build bản 0.5.1 cho PC rồi update đi", "Phát hành cả b
 - VERIFIED, Mac và Linux: 877 mục mỗi bản, cửa sổ mở được trên hai loại chip và bảy bản Linux, Mac đã ký và công chứng. Phần cửa sổ chip Apple phải chạy lại một lần vì GitHub hết máy.
 - Ghi chú trong app rút còn 6 dòng ngắn: bản 8 dòng làm nút tải bị khuất trong app 0.5.0 ở cửa sổ 1100×680 (đo bằng ghi chú thật; `gui_update.py` chỉ dùng câu giả nên không bắt được).
 - `setup/release.py publish` chỉ đưa setup.exe lên kho; `.zip`, `.dmg`, AppImage phải tự đưa bằng `wrangler r2 object put` trước khi chạy nó.
-- PENDING: gộp nhánh vào `main`; GitHub Releases còn ở 0.5.0, bài soạn sẵn ở `dist/release-0.5.1.md` (đủ SHA-256). Chưa bấm nút cập nhật trong một app 0.5.0 thật. Chưa thử kéo thả thật từ File Explorer.
+- Đã gộp vào `main` và đăng GitHub Releases `v0.5.1` (chủ dự án: "Làm cả hai"), tag ở ebeb4f0. VERIFIED: năm tệp trùng SHA-256 với studio.skyradar.vn, tải được khi không đăng nhập.
+  Cách làm: `gh release create --draft`, đưa tệp lên song song, so `digest`, rồi mới `gh release edit --draft=false --latest`.
+- PENDING: chưa bấm nút cập nhật trong một app 0.5.0 thật. Chưa thử kéo thả thật từ File Explorer.
 - Trong danh sách app của Windows còn một mục 0.3.9 mồ côi từ lần cài thử 2026-12-25 (thư mục đã mất); chưa xoá.
 
 ## Vùng Ngân Hà ôm sát, xem và sửa mask (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`, tách từ `main` 2930c75, đã gộp vào `main` và đẩy lên GitHub 2026-12-31, chủ dự án đồng ý, chưa phát hành)
