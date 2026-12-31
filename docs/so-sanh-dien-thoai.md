@@ -1,7 +1,7 @@
 # So bản máy tính với bản điện thoại
 
 Rà 2026-12-29 (Claude) bằng cách đọc nút, thanh trượt của từng màn ở hai bên rồi tra trong mã. Bản điện thoại là Android và iPhone, chung một giao diện.
-Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), Linux, Android, iOS đều nhận, trừ thứ không chuyển được. Sửa bên nào thì sửa bảng này.
+Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), Linux, Android, iOS đều nhận, trừ thứ không chuyển được. Sửa bên nào thì sửa bảng này. Rà lại lần cuối 2026-12-31.
 
 ## Vừa thêm vào bản máy tính (nhánh `feat/ngang-mobile`)
 
@@ -15,6 +15,19 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 | Ghép deep-sky khi các tấm lệch, xoay | Tự chạy ở dự án mới |
 | Thanh thông tin, tên vật thể trên ảnh JPG | Xuất ảnh |
 | Biểu tượng mới | Cả app |
+
+## Vừa thêm vào bản điện thoại (nhánh `feat/ngang-pc-sau-050` của repo mobile, 2026-12-31, chưa gộp)
+
+Các việc bản máy tính làm sau 0.5.0, chủ dự án chọn cả sáu. Tới đâu, còn gì chưa thử: `Android/BAN-GIAO.md` bên đó.
+
+| Tính năng | Máy tính | Điện thoại |
+|---|---|---|
+| Tách cây khỏi trời theo từng vùng, đèn rọi trong sương không bị coi là trời | `seethrough.py` | `Core/through.cpp` |
+| "Giữ bụi" gỡ tối góc theo từng màu | `background.low()` | `sky_low` trong `Core/clean.cpp` |
+| Vùng Ngân Hà ôm theo ánh sáng, nút "Xem vùng đã chọn" | `skyplates.light_of_band()` | `Core/band.cpp`, `Editor.kt` |
+| Một độ méo ống kính chung cho mọi tấm | `lens.one_lens` | `Core/lens.cpp` |
+| Báo máy bị lệch giữa lượt chụp | `framecheck.moved` | `Core/moved.cpp`, `Stacker.kt` |
+| Logo app trên thanh thông tin | `gui/logo.png` | `App/logo.png`, `Plaque.kt` |
 
 ## Điện thoại có, máy tính còn thiếu
 
@@ -34,10 +47,14 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 
 | Tính năng | Ghi chú |
 |---|---|
-| Logo app trên thanh thông tin | Chủ dự án đổi 2026-12-29: máy tính dùng `gui/logo.png`. Bản điện thoại (`Plaque.kt`) còn vẽ ngôi sao bốn cánh, phải đổi theo |
-| "Giữ bụi" gỡ tối góc theo từng màu | Điện thoại còn luật cũ (`sky_low` ở `Core/clean.cpp`): ảnh không flat có thể xanh lục ở giữa, tím ở rìa. Chép từ `background.low()` |
 | Tiếng Anh | Điện thoại chỉ có tiếng Việt |
 | Dark, flat, bias | |
+| Nút "Khoanh lại cho sát" cho dự án cũ | Điện thoại: dự án cũ giữ vùng rộng, muốn vùng sát thì ghép lại |
+| Tách nhiều lượt chụp trong một thẻ nhớ | |
+| Ngân Hà mặc định lấy 30 tấm | |
+| Kiểm mây, nhoè, rung từng tấm | Điện thoại có báo khung dính đèn, mây và báo máy bị lệch |
+| Bước DR200 của Fuji khi làm timelapse | |
+| Đuôi file `.fff`, `.mrw`, `.dcr`, `.kdc` | |
 | Nhiều bộ lọc, máy đơn sắc | |
 | Tên vật thể không hiện đè lên đất | Điện thoại có thể ghi tên vật nằm sau núi |
 | Chất lượng JPG, cỡ JPG web tuỳ chọn | Điện thoại cố định chất lượng 95, hai cỡ |
