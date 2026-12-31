@@ -84,13 +84,18 @@ def brightest(light, among, k, soft=.35, shown=None):
 def span(ha, more, k, full, u):
     """The strength of the Ha mask. k < 0: the faintest of its light leaves first, at -1 only the brightest is left; k > 0: light that
     may be hydrogen too (more) comes in, the brightest first. full: the light that is shown as wholly inside; u: size of a point"""
+    f = min(1., 1000 / max(ha.shape))            # which light is in is soft: found on a small copy, quick enough to follow the hand
+    less = lambda x: cv2.resize(x.astype(np.float32), None, fx=f, fy=f, interpolation=cv2.INTER_AREA)  # noqa: E731
+    back = lambda x: cv2.resize(x, ha.shape[::-1], interpolation=cv2.INTER_LINEAR)  # noqa: E731
+    u = u * f
     if k < 0:
-        light = _blur(ha, 5 * u + .5)
-        k, part = -k, _blur(brightest(light, light > .03 * full, .97 * -k, shown=full), 4 * u + .5)
-        return (ha * (1 - min(k / .2, 1) * (1 - part))).astype(np.float32)
-    light = _blur(more, 6 * u + .5)
-    part = _blur(brightest(light, (light > .03 * full) & (ha < .5 * more), 1 - k, shown=full), 4 * u + .5)
-    part = np.maximum(np.clip(ha / np.maximum(more, 1e-9), 0, 1) ** (1 - .7 * k), part * min(k / .1, 1))
+        light = _blur(less(ha), 5 * u + .5)
+        part = back(_blur(brightest(light, light > .03 * full, -.97 * k, shown=full), 4 * u + .5))
+        return (ha * (1 - min(-k / .2, 1) * (1 - part))).astype(np.float32)
+    few = less(more)
+    light = _blur(few, 6 * u + .5)
+    part = back(_blur(brightest(light, (light > .03 * full) & (less(ha) < .5 * few), 1 - k, shown=full), 4 * u + .5))
+    part = np.maximum(cv2.pow(np.clip(ha / np.maximum(more, 1e-9), 0, 1).astype(np.float32), 1 - .7 * k), part * min(k / .1, 1))
     return np.maximum(ha, more * part).astype(np.float32)
 
 

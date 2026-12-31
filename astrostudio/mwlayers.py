@@ -334,22 +334,30 @@ def load_masks(root, p, log=lambda *_: None):
 def spanned(c, q, mw, ha):
     """the regions of q drawn in or let out: see SPANS. c: the maps as prepare() made them. Every step is a little more or less of
     the last one: nothing jumps, and at 0 nothing changes"""
-    S, u, s0, out = c['S'], c['u'], c['s0'], {}
-    if mw:
-        raw = np.maximum(c.get('bare', c['sl']).mean(2), 1e-6).astype(np.float32)
+    S, out = c['S'], {}
+    if mw:                                       # all of it is soft: worked out on a small copy, quick enough to follow the hand
+        f = min(1., 700 / max(S.shape))
+        less = lambda x: cv2.resize(x.astype(np.float32), (max(1, round(c['W'] * f)), max(1, round(c['H'] * f))), interpolation=cv2.INTER_AREA)  # noqa: E731
+        back = lambda x: cv2.resize(x, (c['W'], c['H']), interpolation=cv2.INTER_LINEAR)  # noqa: E731
+        raw, sky, u = less(np.maximum(c.get('bare', c['sl']).mean(2), 1e-6)), less(S), c['u'] * f
         if mw < 0:                               # its light over the sky it lies on: lanes and the faint rim have least
-            light = np.maximum(_gm(raw, S, 30 * u) / np.maximum(q['alone'], 1e-6) - 1, 0) * np.clip(q['where'], 0, 1)      # wide: or haze by the skyline comes out in holes
-            k = _g(components.brightest(light, q['where'] > .05, -.97 * mw, .7), 14 * u)    # the edge melts as that of the region itself does
-            k = 1 - min(-mw / .2, 1) * (1 - k)
+            where = less(np.clip(q['where'], 0, 1))
+            light = np.maximum(_gm(raw, sky, 30 * u) / np.maximum(less(q['alone']), 1e-6) - 1, 0) * where          # wide: or haze by the skyline comes out in holes
+            k = _g(components.brightest(light, where > .05, -.97 * mw, .7), 14 * u)                                  # the edge melts as that of the region itself does
+            k = back((1 - min(-mw / .2, 1) * (1 - k)).astype(np.float32))
             new = {n: q[n] * k for n in ('band', 'where', 'reach') if n in q}
         else:                                    # its own rim and lanes fill up first, then all that lies near the plane
             wide = np.maximum(c['band'], .9 * c['near']) if 'reach' not in q else c['band']
-            k = _sm(wide, 1 - mw, 1.5 - mw) * _sm(mw, 0, .12) * S
-            new = {n: np.maximum(np.clip(q[n], 0, 1) ** (1 - .7 * mw), wide * k) for n in ('band', 'where', 'reach') if n in q}
+            k = wide * _sm(wide, 1 - mw, 1.5 - mw) * _sm(mw, 0, .12) * S
+            new, had = {}, {}
+            for n in ('band', 'where', 'reach'):
+                if n in q:                       # 'band' and 'reach' are often the same map
+                    had.setdefault(id(q[n]), np.maximum(cv2.pow(np.clip(q[n], 0, 1).astype(np.float32), 1 - .7 * mw), k))
+                    new[n] = had[id(q[n])]
         out = {n: x.astype(np.float32) for n, x in new.items()}
-        out['alone'] = _gm(raw, S * (1 - out['where']) + .02 * S, 60 * u)
+        out['alone'] = back(_gm(raw, sky * (1 - less(out['where'])) + .02 * sky, 60 * u).astype(np.float32))
     if ha:
-        out['ha'] = components.span(c['ha'], c['ha_more'], ha, .12 * s0, u)
+        out['ha'] = components.span(c['ha'], c['ha_more'], ha, .12 * c['s0'], c['u'])
     return out
 
 
