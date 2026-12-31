@@ -256,10 +256,11 @@ Chủ dự án: "Thêm đo lượt truy cập / lượt tải của astro studio
 
 - `site/src/counts.js` đếm trên máy chủ và viết số thẳng vào `#dem` của trang, không thêm JavaScript cho người xem. Kho D1 `astro-studio-counts`, bảng `counts` (ngày giờ VN, loại, số): `view`, `win`, `mac`, `update`.
 - Lượt xem là số lần mở trang, không phải số người. Lượt tải tính lúc bắt đầu tải, chưa chắc tải xong. Không có số của những ngày trước khi đưa lên.
-- **Đếm kỹ hơn (2026-12-31, nhánh `feat/dem-ky` tách từ 6488876, worktree `dem-ky`), CHƯA đưa lên trang.** Chủ dự án thấy 18 lượt tải Linux và muốn biết có người dùng thật không. Ghi thêm `<loại> done` (tới byte cuối) và `<loại> from <hệ máy>` vào cùng bảng, không cần migration, dòng số trên trang không đổi.
+- **Đếm kỹ hơn (2026-12-31, nhánh `feat/dem-ky` tách từ 6488876, worktree `dem-ky`), ĐÃ đưa lên 2026-12-31 (Version `d4f826d4`, bản trước `b7a5fe7e`).** Chủ dự án thấy 18 lượt tải Linux và muốn biết có người dùng thật không. Ghi thêm `<loại> done` (tới byte cuối) và `<loại> from <hệ máy>` vào cùng bảng, không cần migration, dòng số trên trang không đổi.
   VERIFIED trên máy: `gate/site_counts.mjs` đạt hết (thêm phần đọc thẳng kho D1 của bản thử, có ca tải dở rồi tải tiếp); hỏng bảng đếm thì trang và file 60 MB vẫn tải đủ, đúng từng byte.
-  PENDING: đưa lên (cần chủ dự án đồng ý), rồi thử tải dở trên trang thật: chưa biết Cloudflare có giữ sẵn phần cuối file cho máy tải chậm không, nếu có thì `done` cao hơn thật một chút.
-  Đưa lên sau khi bản 0.5.1 phát hành xong: gộp nhánh đó vào trước, vì `wrangler deploy` đưa cả thư mục `site/`. Cũng vì vậy đừng sửa `site/` trong worktree mà phiên khác đang phát hành.
+  VERIFIED trên trang thật: tải trọn setup.exe thì `win done` tăng 1, đúng từng byte; dừng lúc mới tải, dừng khi còn khoảng 7 MB cuối đều không tính là xong; bấm từ Android ghi `linux from android`; bot không tính. Đã trừ lại các lượt thử.
+  Số `done` và `from` chỉ có từ lúc đưa lên, nên tổng của chúng nhỏ hơn `win`, `mac`, `linux`.
+  **PENDING: gộp `feat/dem-ky` vào `main`.** Chưa gộp mà đưa trang lên từ nhánh khác thì bộ đếm lùi về bản cũ (số đã đếm vẫn còn), vì `wrangler deploy` đưa cả thư mục `site/`. Cũng vì vậy đừng sửa `site/` trong worktree mà phiên khác đang phát hành.
 - VERIFIED trên máy: `gate/site_counts.mjs` đạt hết; mất bảng đếm thì trang và file tải vẫn chạy, dòng số tự ẩn; đã xem ở khổ 1280 và 375.
 - VERIFIED trên trang thật: mở trang và tải file thì số tăng đúng, `update.json` khớp repo; đã trừ lại lượt tải thử.
 - Bản đưa lên lấy cả phần bản Mac đã ký của `feat/mac` (61509b2, riêng `site/public/index.html`), vì trang thật lúc đó mới hơn `main`.

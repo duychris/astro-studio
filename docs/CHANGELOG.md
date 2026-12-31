@@ -1,6 +1,6 @@
 # Changelog
 
-## Trang studio.skyradar.vn: đếm lượt tải xong và hệ máy người bấm (Claude, 2026-12-31, nhánh `feat/dem-ky`, chưa đưa lên)
+## Trang studio.skyradar.vn: đếm lượt tải xong và hệ máy người bấm (Claude, 2026-12-31, nhánh `feat/dem-ky`, đã đưa lên)
 
 - Kho đếm ghi thêm mỗi file có bao nhiêu lượt **tải tới hết**, và người bấm đang dùng Windows, Mac, Linux, Android hay iPhone. Trước đây chỉ biết lượt bắt đầu tải.
 - Tải dở rồi tải tiếp chỉ tính một lượt xong. Vẫn không lưu IP, không cookie. Dòng số trên trang giữ nguyên; xem số mới bằng lệnh trong `setup/README.md`.
