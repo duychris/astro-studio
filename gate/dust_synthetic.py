@@ -55,7 +55,37 @@ def off(a, m, ped):
     return a - m + np.asarray(ped, np.float32)
 
 
+def corner_scene(kind, seed=5):
+    """kind 'town': a dome of light over one corner; 'red', 'cloud': a nebula of hydrogen and an uneven cloud of dust in the same place.
+    A small nebula stands in the middle of each -> (picture, what lies in the corner)"""
+    rng, d = np.random.default_rng(seed), np.hypot(X - W, Y - H)
+    dome = 260 * np.exp(-(d / 420) ** 2)
+    c = {'town': dome[..., None] * [.6, 1, .85], 'red': dome[..., None] * [3.5, .6, .8], 'cloud': (dome * 2 * WAVY)[..., None] * [1, 1, 1]}[kind]
+    a = 1000 * (1 + .04 * (X / W - .5)) + 500 * np.exp(-((X - 800) / 70) ** 2 - ((Y - 500) / 70) ** 2)
+    return (a[..., None] + c + rng.normal(0, 8, (H, W, 3))).astype(np.float32), c
+
+
+def corners(check):
+    """background.fit, glow: smooth light in a corner is the sky's, a nebula there is not"""
+    for kind in ('town', 'red', 'cloud'):
+        a, c = corner_scene(kind)
+        x = a.transpose(2, 0, 1) / 65535
+        kept = []
+        for how in ({}, {'glow': True}):
+            s, _ = background.fit(x, log=QUIET, **how)
+            y = background.remove(x, s).transpose(1, 2, 0) * 65535
+            here = (slice(H - 60, H - 10), slice(W - 60, W - 10))
+            kept.append(float((y[here] - np.median(y[100:300, 100:500], (0, 1))).max(-1).mean() / c[here].max(-1).mean()))
+        if kind == 'town':
+            check('automatic background: the light of a town in a corner goes', kept[1] < .2 < kept[0], f'{100 * kept[0]:.0f} % left without the rule, {100 * kept[1]:.0f} % with it')
+        else:
+            check(f'automatic background: what is in the corner is no town ({kind}), it stays as it was', kept[0] == kept[1], f'{100 * kept[1]:.0f} % left')
+    pl = presets.linear_chain('astro')
+    check('automatic background: new projects take the corners along, a project made before keeps its picture', pl[0]['params'].get('glow') is True and background.DEFAULTS['glow'] is False)
+
+
 def run(check):
+    corners(check)
     a, dust = dusty_field()
     m, has, ped = background.low(a / 65535, log=QUIET)
     new = off(a, m * 65535, ped * 65535)

@@ -70,7 +70,7 @@ def set_ground(pipeline, method, flat=False, **params):
     at = {s['stage']: s.setdefault('params', {}) for s in pipeline}
     dust, was = method == 'dust', keeps_dust(pipeline)
     at['bge'].clear()
-    at['bge'].update(method=method, **params)
+    at['bge'].update(method=method, **({'glow': True, **params} if method == 'astro' else params))
     if dust and 'starnet' in at and 'finish' in at:
         pipeline[:] = [s for s in pipeline if s['stage'] != 'flatten_bg']
         pipeline.insert([s['stage'] for s in pipeline].index('starnet') + 1, {'stage': 'flatten_bg', 'params': {'method': 'dust'}})
@@ -112,7 +112,7 @@ def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
     if spcc_filter:
         spcc['filter'] = spcc_filter
     pl = [
-        {'stage': 'bge', 'params': {'method': bge}},
+        {'stage': 'bge', 'params': {'method': bge, **({'glow': True} if bge == 'astro' else {})}},
         {'stage': 'solve', 'params': {}},
         {'stage': 'spcc', 'params': spcc},
         {'stage': 'denoise', 'params': dict(STARLESS)},

@@ -18,6 +18,7 @@ DEFAULTS = {
     'degree': 3,        # polynomial part (3 beat 2 on all four test images and on the synthetic test)
     'grid': 64,         # tiles across the long side
     'protect': 2.5,     # tiles brighter than the surface by this many sigma count as object
+    'glow': False,      # smooth light in a corner of the frame is a town or the lens, not an object, see _corner_glow (projects since 2027-01-01)
 }
 
 
@@ -102,7 +103,29 @@ class Surface:
         return poly + a
 
 
-def fit(img, smoothing=0.5, degree=3, grid=64, protect=2.5, log=print, trace=False):
+def _corner_glow(m, sky, base, textured):
+    """Is what fills a corner of the frame (tiles m) the light of a town or of the lens? Such light bends as one: a surface of second
+    degree tells it all, it is brightest at the edge of the frame, and it is not the red of hydrogen. Measured on seven stacks of a
+    Sony A7 III: the surface tells 97 to 99 % of the glows, 3 to 85 % of nebulae, star clouds and a lit wall. base: the sky, a level
+    for each channel"""
+    gh, gw = m.shape
+    if not (m[0, 0] or m[0, -1] or m[-1, 0] or m[-1, -1]) or textured[m].mean() > .15:
+        return False
+    yy, xx = np.nonzero(m)
+    z = sky[:, m].mean(0)
+    if len(z) < 8:                               # next to nothing: the margin of tiles beside it says as much
+        return False
+    y, x = yy / gh - .5, xx / gw - .5
+    A = np.stack([np.ones(len(z)), y, x, y * y, x * x, x * y], -1)
+    left = z - A @ np.linalg.lstsq(A, z, rcond=None)[0]
+    top = int(np.argmax(z))
+    if left.var() > .05 * z.var() or min(yy[top], gh - 1 - yy[top], xx[top], gw - 1 - xx[top]) > 1:
+        return False
+    more = np.percentile(sky[:, m], 90, axis=1) - base
+    return len(more) < 3 or more[0] < 2 * max(more[1], 1e-12)
+
+
+def fit(img, smoothing=0.5, degree=3, grid=64, protect=2.5, glow=False, log=print, trace=False):
     """Sky surface of img (C, H, W) -> (surface (C, H, W) float32, keep (gh, gw) bool of the sky tiles)."""
     C, H, W = img.shape
     L = float(max(H, W))
@@ -164,6 +187,10 @@ def fit(img, smoothing=0.5, degree=3, grid=64, protect=2.5, log=print, trace=Fal
             obj[m] = 0
             if trace:
                 log(f'      band across the frame ({m.mean() * 100:.0f} % of tiles) taken as sky glow')
+        elif glow and _corner_glow(m, sky, np.median(sky[:, keep], 1), textured):
+            obj[m] = 0
+            if trace:
+                log(f'      corner ({m.mean() * 100:.0f} % of tiles) taken as the glow of a town or the lens')
     new = settle(obj, r)
     if new.sum() >= nmin:
         keep = new

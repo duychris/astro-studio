@@ -145,10 +145,12 @@ class ColourPageMixin:
         p['method'] = new
         if p['method'] == 'subsky':
             p['degree'] = self.c_degree.value()
+            p.pop('glow', None)
         elif p['method'] == 'astro':
             # 'degree' and 'smoothing' mean other things to the other method (and to GraXpert, once): never carry them over
             if old != 'astro':
                 p.pop('degree', None)
+                p['glow'] = True                # see background._corner_glow; a project that was on this way already keeps its picture
             s = self.c_smooth.value() / 100
             if s == 0.5:
                 p.pop('smoothing', None)        # default: no key, so the cache key does not change
