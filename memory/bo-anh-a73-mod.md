@@ -13,12 +13,14 @@ metadata:
 | Buổi | Ảnh sáng | Dùng để thử |
 |---|---|---|
 | ORION 30_11 | 72 | M42 gần, đủ dark, flat, bias; lẫn một tấm 1/8000 trong DARK; sao có viền tím rõ |
-| orion 20_10 | 30 | đường dẫn có "7m3" (từng bị hiểu là M3); góc tối nặng |
+| orion 20_10 | 30 | đường dẫn có "7m3" (từng bị hiểu là M3); góc tối nặng; góc trên trái có vật sáng che, 11 tấm có ánh sáng lạ |
 | Orion 31_10 | 42 | khung rộng, nền cong: thử gỡ nền |
 | NGC/8_11 | 29 | Deneb, khung đầy tinh vân mờ; từng bị cắt mất nửa khung |
 | NGC/14_11, NGC/10_11 | | có vài tấm ngắm thử, từng bị nhận nhầm là mosaic |
-| ORION 28_11 | | |
-| MKW 8_11, 18_12, 19_12 | | Ngân Hà có đất; dark nằm lẫn trong thư mục ảnh |
+| ORION 28_11 | 15 | tường bị đèn rọi trôi dần vào mép trái: thử cân nền từng ảnh (`ownstack.level_out`); mép trái phải cắt bằng tay |
+| MKW 8_11 | | Ngân Hà mùa hè, 24 mm, góc ảnh ám tím thật (kênh lục tụt nhiều ở góc, RAW cũng vậy) |
+| 18_12 | | Ngân Hà mùa đông, quầng đèn thành phố góc dưới trái: thử "Vùng sáng", "Khử mù", "Gỡ nền" |
+| 19_12 | 22 | dark nằm lẫn trong thư mục; có 4 tấm `_TUH` của máy A7R III khác cỡ cảm biến: thử để riêng ảnh khác máy |
 
 - Thả cả thư mục mẹ vào app là bài thử khó nhất cho phần nhập: mỗi buổi phải nhận đúng dark, flat, bias của mình.
 - App chưa có dữ liệu phổ sao (SPCC) cho vùng Deneb trên máy này nên cân màu bằng PCC.
