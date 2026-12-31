@@ -18,3 +18,4 @@ metadata:
 - `gate/data/` chỉ có trên PC Windows của chủ dự án, không lên git.
 - Nhiều phiên cùng sửa một thư mục: file đổi giữa lúc gate chạy là gate báo lỗi giả (gặp hai lần 2026-12-22). Muốn kết quả chắc và commit đúng
   phần mình: tạo worktree tạm ở HEAD, chỉ đưa các đoạn của mình vào, chạy gate ở đó với `ASTRO_GATE_DATA`, rồi mới commit.
+- Đang sửa mã mà chạy lại dự án thử thì dùng `run --from <bước> --force`. Chạy tiếp không `--force` sẽ lấy file của bản mã trước ở các bước sau (`cached, skip`), ảnh cuối trộn hai bản mã: M42 hiện mảng hồng giả ngày 2026-12-31.
