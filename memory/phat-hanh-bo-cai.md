@@ -29,3 +29,6 @@ Chốt 2026-12-18: bản phát hành là bộ cài kèm sẵn công cụ ("hư�
   và phần của họ vào đầu `robots.txt`: hai file này lệch so với repo là bình thường. Kiểm trang phải hỏi nhiều lượt tới khi khớp hết, rồi mới mở trình duyệt.
 - Mạng đứt giữa chừng khi `publish` thì trang vẫn là bản cũ, chạy lại lệnh là được. Đứt sau "Upload complete" thì đợi mạng khoẻ, tự tải file về so mã băm trước rồi mới chạy lại:
   script mà lại đứt lúc so thì tưởng kho chưa có file và tải lên lại 242 MB. Trang không cho tải nối (`Range` trả về 200), phải tải một lần từ đầu.
+
+**2026-12-31, cài thử trên máy chủ dự án:** chạy trình cài trong tab Terminal, không chạy từ shell của agent: app Claude có bản sao riêng của HKCU nên sổ đăng ký sẽ lệch (đọc từ shell của agent vẫn thấy 0.5.0 sau khi đã lên 0.5.1).
+Đừng dùng `Start-Process -Wait` cùng `/REOPEN=1`: nó chờ tới khi người dùng đóng app. Cài xong thì so tệp với `dist/SkyRadar Astro Studio`.

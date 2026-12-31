@@ -1,23 +1,19 @@
 {
  "version": "0.5.1",
  "vi": [
-  "Ảnh xem trước hiện đúng với CR2 của Canon, RAW của điện thoại và Fujifilm, nên tô được đất.",
-  "Canon đời cũ không còn ra ảnh đen khi thiếu dark và bias.",
-  "Trang Dự án và Nhập ảnh mới. Thẻ nhớ có nhiều lượt chụp thì app tách ra rồi hỏi dùng lượt nào.",
-  "Lưới ảnh để bỏ từng tấm. App báo tấm hỏng, mất nét, có mây và lúc máy bị lệch.",
-  "Bấm chạy là thấy ảnh ngay. Trước / sau so với ảnh gốc.",
-  "Vùng Ngân Hà ôm sát dải sao. Xem được vùng đang chỉnh, tô thêm hoặc tẩy bớt.",
-  "Dải Ngân Hà: hết sao kéo vệt ở góc tối, vệt sáng giữa thanh gỗ, mảng nâu cạnh ngọn cây.",
-  "Dự án cũ giữ nguyên ảnh. Muốn có các sửa ở Dải Ngân Hà thì tạo dự án mới."
+  "Ảnh xem trước đúng với CR2 của Canon, RAW điện thoại và Fujifilm.",
+  "Canon đời cũ không còn ra ảnh đen.",
+  "Trang Dự án và Nhập ảnh mới, tự tách các lượt chụp trong thẻ nhớ.",
+  "App báo tấm hỏng, mất nét, có mây.",
+  "Vùng Ngân Hà ôm sát dải sao, tô thêm hoặc tẩy bớt được.",
+  "Dự án cũ giữ nguyên ảnh."
  ],
  "en": [
-  "Previews are right for Canon CR2 and for RAW files from phones and Fujifilm cameras, so you can paint the land on them.",
-  "Older Canon cameras no longer give a black image when there are no darks or bias frames.",
-  "New Projects and Import pages. When a card holds several sets, the app splits them and asks which one to use.",
-  "A photo grid to leave out single frames. The app points out damaged, blurred and cloudy ones, and a camera that got knocked.",
-  "You see a picture as soon as a run starts. Before / after compares with the original.",
-  "The Milky Way area follows the band closely. See the area you are editing, paint more or erase some.",
-  "Milky Way: no more smeared stars in dark corners, streaks between wooden bars, or brown patch beside a treetop.",
-  "Older projects keep their images. To get the Milky Way fixes, make a new project."
+  "Right previews for Canon CR2, phone and Fujifilm RAW files.",
+  "Older Canon cameras no longer give a black image.",
+  "New Projects and Import pages; sets on a card are split for you.",
+  "Damaged, blurred and cloudy frames are pointed out.",
+  "The Milky Way area follows the band; paint or erase it.",
+  "Older projects keep their images."
  ]
 }

@@ -6,8 +6,13 @@ Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; l
 
 Chủ dự án: "build bản 0.5.1 cho PC rồi update đi". CHƯA phát hành. Phát hành chỉ khi chủ dự án nói rõ.
 
-- Đã gộp `main` c97d265 vào nhánh: mã app trùng `main`, chỉ khác số bản và `setup/release_notes.json`. Ghi chú trong app phải ngắn: hộp báo bản mới rộng 308 điểm, quá 8 dòng là nút tải bị khuất.
-- Bản dựng lúc 01:10 từ a493a17 (thiếu vùng Ngân Hà ôm sát, mức đen theo file, ảnh xem trước dựng từ RAW) đã thay. Bản Mac, Linux trong `dist/` vẫn là bản a493a17: muốn phát hành thì phải dựng lại.
+- Đã gộp `main` c97d265 vào nhánh: mã app trùng `main`, chỉ khác số bản và `setup/release_notes.json`.
+- Bản Windows dựng từ b1423bb, nằm ở `dist/` của worktree `github-en` (không lên git): setup.exe (199 MB, SHA-256 0957cb55…), windows.zip (287 MB, 4934aa45…). Bản dựng đêm trước từ a493a17 để ở `dist/cu-a493a17/`.
+- VERIFIED: `gate/portable.py`, `update_installer.py`, `update_synthetic.py`, `gui_update.py` (vi, en), `i18n_check`, phần `rules` đạt. Gate đủ không chạy lại: 884 mục đã đạt trên 33328a1, code app y hệt trừ số bản.
+- VERIFIED: đã cài đè lên 0.5.0 trên máy chủ dự án (2026-12-31 09:25). 6.970 tệp trùng bản dựng, app tự mở lại đúng dự án `d600alc-2`, lối tắt trỏ đúng.
+- Ghi chú trong app rút còn 6 dòng ngắn: bản 8 dòng làm nút tải bị khuất trong app 0.5.0 ở cửa sổ 1100×680 (đo bằng ghi chú thật; `gui_update.py` chỉ dùng câu giả nên không bắt được).
+- PENDING: chủ dự án dùng thử, kéo thả thật từ File Explorer. Bản Mac, Linux và `dist/release-0.5.1.md` vẫn theo a493a17: phát hành thì phải dựng lại, sửa lại. Nhánh chưa gộp vào `main`, commit mới chưa đẩy lên GitHub.
+- Trong danh sách app của Windows còn một mục 0.3.9 mồ côi từ lần cài thử 2026-12-25 (thư mục đã mất); chưa xoá.
 
 ## Vùng Ngân Hà ôm sát, xem và sửa mask (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`, tách từ `main` 2930c75, đã gộp vào `main` và đẩy lên GitHub 2026-12-31, chủ dự án đồng ý, chưa phát hành)
 
