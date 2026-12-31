@@ -105,6 +105,7 @@ PANO_SLIDERS = [
     (tr('Cả ảnh'), [('contrast', tr('Tương phản'), -1.0, 1.0, 0, '', PCT, 'Contrast'),
                 ('highlights', tr('Vùng sáng'), -1.0, 1.0, 0, tr('Kéo trái để lấy lại chỗ quá sáng'), PCT, 'Highlights'),
                 ('shadows', tr('Vùng tối'), -1.0, 1.0, 0, tr('Kéo phải để thấy chi tiết chỗ tối'), PCT, 'Shadows'),
+                ('dehaze', tr('Khử mù'), 0.0, 1.0, 0, tr('Bỏ lớp sáng phủ đều lên ảnh, màu đậm lại'), PCT, 'Dehaze'),
                 ('whites', tr('Vùng trắng'), -1.0, 1.0, 0, tr('Chỗ sáng nhất của ảnh'), PCT, 'Whites'),
                 ('blacks', tr('Vùng đen'), -1.0, 1.0, 0, tr('Chỗ tối nhất của ảnh'), FLIP, 'Blacks'),
                 ('temp', tr('Nhiệt độ màu'), -1.0, 1.0, 0, tr('Trái: lạnh · Phải: ấm'), PCT, 'Temperature'),
@@ -137,9 +138,7 @@ def hue_rows(key, hint):
 GUARD = tr('Kéo phải để nhiễu ở nền không bị nhuộm màu')
 REGION_SLIDERS = [
     (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 4.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
-                *PANO_SLIDERS[2][1][:3],
-                ('dehaze', tr('Khử mù'), 0.0, 1.0, 0, tr('Bỏ lớp sáng phủ đều lên ảnh, màu đậm lại'), PCT, 'Dehaze'),
-                *PANO_SLIDERS[2][1][3:]]),
+                *PANO_SLIDERS[2][1]]),
     (tr('Ngân Hà'), [('mw_span', tr('Độ mạnh của mask'), -1.0, 1.0, 0, SPAN, PCT, 'Mask strength'),
                  ('mw', tr('Làm nổi Dải Ngân Hà'), -1.0, 1.0, 0, tr('Trái hết: chìm vào nền · Phải: nổi hơn'), PCT, ''),
                  ('mw_detail', tr('Độ nổi chi tiết'), -1.0, 1.0, 0, tr('Trái: mềm · Phải: rõ dải bụi, đám sao'), PCT, 'Clarity'),
@@ -224,7 +223,7 @@ TIMELAPSE_SLIDERS = [
                        ('holy_grail', tr('Khử bước nhảy sáng'), 0.0, 1.0, 0, tr('Cân chỗ đổi phơi sáng, ISO (Holy Grail)'), PCT, ''),
                        ('deflicker_wb', tr('Ổn định cân trắng'), 0.0, 1.0, 0, tr('Bớt nháy màu trời giữa các khung'), PCT, '')]),
     (tr('Ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
-                 *PANO_SLIDERS[2][1]]),
+                 *(s for s in PANO_SLIDERS[2][1] if s[0] != 'dehaze')]),      # worked out anew for every frame it would flicker
     (tr('Trời'), [('sky_ev', tr('Độ sáng bầu trời'), -2.0, 2.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
                   ('sky_sat', tr('Độ bão hoà bầu trời'), -1.0, 1.0, 0, tr('Trái hết: đen trắng'), PCT, 'Saturation'),
                   ('sky_temp', tr('Nhiệt độ màu trời'), -1.0, 1.0, 0, tr('Trái: lạnh · Phải: ấm'), PCT, 'Temperature'),

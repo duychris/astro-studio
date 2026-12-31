@@ -5,6 +5,7 @@ Every radius is a fraction of the image width, so the small preview shows the sa
 import cv2
 import numpy as np
 
+from . import tone
 from .presets import COOL_SKY
 from .strips import strips
 
@@ -19,7 +20,7 @@ DEFAULTS = {
     'small_stars': 0.4,     # 0 = keep every star, 1 = only the bright ones stay
     'cool': 1.0,            # 1 = the approved cool sky tone (presets.COOL_SKY), 0 = neutral, below 0 = warm
     'contrast': 0.0, 'blacks': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0,
-    'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
+    'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0, 'dehaze': 0.0,
 }
 SKY_TARGET = 0.25           # brightness of the empty sky after the stretch
 LAND_TARGET = 0.20          # brightness of the typical land
@@ -222,6 +223,8 @@ def develop(core, params):
 
 def grade(y, p):
     """Sliders for the whole picture, on a developed one."""
+    if p.get('dehaze'):                                # over the whole picture at once, not in strips
+        y = tone.dehaze(y, p['dehaze'])
     if p.get('tap') is not None:                       # see curves.py
         p['tap']['raw'] = y
     return strips(lambda y: _grade(y, p), y)

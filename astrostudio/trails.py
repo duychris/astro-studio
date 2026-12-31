@@ -21,7 +21,7 @@ DEFAULTS = {
     'trail_ev': 0.0, 'faint': 1.0, 'comet': 0.0, 'ends': 0.0, 'taper': 0.0, 'dash': 0.0, 'head': 0.0, 'big': 0.0, 'sky_temp': 0.0, 'sky_tint': 0.0, 'ground_temp': 0.0, 'ground_tint': 0.0, 'trail_sat': 0.0, 'star_tint': 0.0,    # trails
     'sky_ev': 0.0, 'sky_sat': 0.0,                                                                    # the sky behind them
     'ground_ev': 0.0, 'ground_sat': 0.0, 'paint': 0.0,                                                # land
-    'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0, 'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0,
+    'exposure': 0.0, 'contrast': 0.0, 'highlights': 0.0, 'shadows': 0.0, 'whites': 0.0, 'blacks': 0.0, 'temp': 0.0, 'tint_gm': 0.0, 'saturation': 0.0, 'dehaze': 0.0,
     'land': '',                                   # the land as the user corrected it: file in the project folder (skymask.corrected)
 }
 
