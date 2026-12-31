@@ -4,7 +4,7 @@
 
 - **Hoàn thiện, deep-sky:** thanh "Vùng sáng" nay lấy lại được lõi tinh vân mà sao vẫn trắng; "Vùng tối" nâng phần mờ mà không nâng nền trời thành mù. Áp cho dự án mới, dự án cũ giữ nguyên ảnh (bấm "Về mặc định" để dùng cách mới).
 - **Hoàn thiện, Ngân Hà:** "Vùng sáng" nay kéo được dải sáng xuống mà trời và sao giữ nguyên; "Vùng tối" nâng đất mà trời không mù. Chỉ dự án mới.
-- **Thanh mới "Khử mù"** (nhóm Ánh sáng) và **"Khử viền tím"** (lớp Sao). Cả hai có ở ảnh deep-sky và ảnh Ngân Hà; Khử mù có thêm ở pano và vệt sao. Ở 0 thì ảnh không đổi.
+- **Thanh mới "Khử mù"** (nhóm Ánh sáng) và **"Khử viền tím"** (lớp Sao). Cả hai có ở ảnh deep-sky, Ngân Hà và pano; Khử mù có thêm ở vệt sao. Ở 0 thì ảnh không đổi.
 - **Gập được từng nhóm thanh** ở trang Hoàn thiện, app nhớ nhóm đã gập. Thanh bị mờ nói rõ phải kéo thanh nào trước.
 - Sửa: ảnh ghép bị cắt mất phần rìa dù đủ tấm. App từng đoán chỗ thiếu tấm bằng độ nhiễu, góc tối của ống kính bị nhầm là thiếu tấm. Nay đếm số tấm phủ thật. Áp cho dự án mới.
 - Sửa: tường, cây hay mái nhà bị đèn rọi lọt vào một góc khung làm mép ảnh ở phía bên kia sáng lên và lấm tấm. Áp cho dự án mới.
