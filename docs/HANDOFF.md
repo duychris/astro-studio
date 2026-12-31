@@ -2,16 +2,19 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Bản 0.5.1 (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, worktree `github-en`)
+## 0.5.1 đã phát hành (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, worktree `github-en`)
 
-Chủ dự án: "build bản 0.5.1 cho PC rồi update đi". CHƯA phát hành. Phát hành chỉ khi chủ dự án nói rõ.
+Chủ dự án: "build bản 0.5.1 cho PC rồi update đi", "Phát hành cả ba", "deploy windows bản exe và zip trước đi".
 
-- Đã gộp `main` c97d265 vào nhánh: mã app trùng `main`, chỉ khác số bản và `setup/release_notes.json`.
-- Bản Windows dựng từ b1423bb, nằm ở `dist/` của worktree `github-en` (không lên git): setup.exe (199 MB, SHA-256 0957cb55…), windows.zip (287 MB, 4934aa45…). Bản dựng đêm trước từ a493a17 để ở `dist/cu-a493a17/`.
-- VERIFIED: `gate/portable.py`, `update_installer.py`, `update_synthetic.py`, `gui_update.py` (vi, en), `i18n_check`, phần `rules` đạt. Gate đủ không chạy lại: 884 mục đã đạt trên 33328a1, code app y hệt trừ số bản.
-- VERIFIED: đã cài đè lên 0.5.0 trên máy chủ dự án (2026-12-31 09:25). 6.970 tệp trùng bản dựng, app tự mở lại đúng dự án `d600alc-2`, lối tắt trỏ đúng.
+- Có ở studio.skyradar.vn: Windows (.exe, .zip), Mac (hai loại chip), Linux. Code app trùng `main` c97d265, chỉ khác số bản và `setup/release_notes.json`.
+- Tệp nằm ở `dist/` của worktree `github-en` (không lên git). Windows dựng từ b1423bb; Mac, Linux dựng từ ebeb4f0 (lượt GitHub 52887005664, 52887010329). Bản dựng đêm trước (a493a17, không phát hành) ở `dist/cu-a493a17/`.
+- VERIFIED: năm tệp trên trang trùng cỡ và mã kiểm với tệp đã dựng, ở cả hai thứ tiếng; code app 0.5.0 hỏi trang thật thì thấy 0.5.1 trên Windows, Mac, Linux; bản Windows tải về bằng code đó và kiểm chữ ký đạt.
+- VERIFIED, Windows: `gate/portable.py`, `update_installer.py`, `update_synthetic.py`, `gui_update.py` (vi, en), `i18n_check`, phần `rules` đạt. Gate đủ không chạy lại: 884 mục đã đạt trên 33328a1, code app y hệt trừ số bản.
+  Đã cài đè lên 0.5.0 trên máy chủ dự án: 6.970 tệp trùng bản dựng, app tự mở lại đúng dự án `d600alc-2`.
+- VERIFIED, Mac và Linux: 877 mục mỗi bản, cửa sổ mở được trên hai loại chip và bảy bản Linux, Mac đã ký và công chứng. Phần cửa sổ chip Apple phải chạy lại một lần vì GitHub hết máy.
 - Ghi chú trong app rút còn 6 dòng ngắn: bản 8 dòng làm nút tải bị khuất trong app 0.5.0 ở cửa sổ 1100×680 (đo bằng ghi chú thật; `gui_update.py` chỉ dùng câu giả nên không bắt được).
-- PENDING: chủ dự án dùng thử, kéo thả thật từ File Explorer. Bản Mac, Linux và `dist/release-0.5.1.md` vẫn theo a493a17: phát hành thì phải dựng lại, sửa lại. Nhánh chưa gộp vào `main`, commit mới chưa đẩy lên GitHub.
+- `setup/release.py publish` chỉ đưa setup.exe lên kho; `.zip`, `.dmg`, AppImage phải tự đưa bằng `wrangler r2 object put` trước khi chạy nó.
+- PENDING: gộp nhánh vào `main`; GitHub Releases còn ở 0.5.0, bài soạn sẵn ở `dist/release-0.5.1.md` (đủ SHA-256). Chưa bấm nút cập nhật trong một app 0.5.0 thật. Chưa thử kéo thả thật từ File Explorer.
 - Trong danh sách app của Windows còn một mục 0.3.9 mồ côi từ lần cài thử 2026-12-25 (thư mục đã mất); chưa xoá.
 
 ## Vùng Ngân Hà ôm sát, xem và sửa mask (Claude, 2026-12-31, nhánh `feat/mask-ngan-ha`, tách từ `main` 2930c75, đã gộp vào `main` và đẩy lên GitHub 2026-12-31, chủ dự án đồng ý, chưa phát hành)

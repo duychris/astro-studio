@@ -32,3 +32,5 @@ Chốt 2026-12-18: bản phát hành là bộ cài kèm sẵn công cụ ("hư�
 
 **2026-12-31, cài thử trên máy chủ dự án:** chạy trình cài trong tab Terminal, không chạy từ shell của agent: app Claude có bản sao riêng của HKCU nên sổ đăng ký sẽ lệch (đọc từ shell của agent vẫn thấy 0.5.0 sau khi đã lên 0.5.1).
 Đừng dùng `Start-Process -Wait` cùng `/REOPEN=1`: nó chờ tới khi người dùng đóng app. Cài xong thì so tệp với `dist/SkyRadar Astro Studio`.
+
+**2026-12-31, bản `.zip`:** chủ dự án bỏ ý tự cập nhật trong app cho bản `.zip` ("nhắc tải như cũ là ok"): app báo có bản mới và mở trang tải. Đừng đề xuất lại.
