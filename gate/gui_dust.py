@@ -79,7 +79,7 @@ n = names()
 check('keep dust: written into the project, after the stars are out', runs and at('bge') == {'method': 'dust'} and n[n.index('starnet') + 1] == 'flatten_bg'
       and at('flatten_bg') == {'method': 'dust'} and at('finish').get('flatten') is False)
 w._fill_color()
-check('keep dust: and shown again', w.c_method.currentData() == 'dust' and not w.c_flat.isChecked())
+check('keep dust: and shown again', w.c_method.currentData() == 'dust' and w.c_flat.isChecked() == any(s['stage'] == 'flatten_bg' for s in was) and not w.c_flat.isVisible())
 w._apply_bge()
 check('keep dust: pressed twice, one step', names().count('flatten_bg') == 1)
 was[names().index('bge')]['params'].setdefault('degree', 1)                                    # what the button writes down for this way
@@ -123,10 +123,13 @@ check('object mask: not offered in the looks of older projects, which do not rea
 rec = w.proj.data['state'][w.proj.stage_id(w.proj.index_of('finish') - 1)]['art']
 line = w.proj.data['pipeline']
 keep = [s for s in line if s['stage'] != 'flatten_bg']
+way = next(s for s in line if s['stage'] == 'bge')['params']
+way['method'] = 'subsky'
+auto = [{'stage': 'bge', 'params': {'method': 'astro'}} if s['stage'] == 'bge' else s for s in keep]
 seen = {}
-for name, pl, left in (('uneven', keep, [16.8, 13.5]), ('even', keep, [4.6, 2.2]), ('older', keep, None), ('flattened', keep[:-2] + [{'stage': 'flatten_bg', 'params': {}}] + keep[-2:], [16.8, 13.5])):
+for name, pl, left in (('uneven', keep, [16.8, 13.5]), ('even', keep, [4.6, 2.2]), ('older', keep, None), ('astro', auto, [4.3, 7.8]), ('flattened', keep[:-2] + [{'stage': 'flatten_bg', 'params': {}}] + keep[-2:], [16.8, 13.5])):
     seen[name] = presets.sky_uneven(pl, {'sky_left': left} if left else {})
-check('sky note: only where colour was left and nothing flattens it later', seen == {'uneven': True, 'even': False, 'older': False, 'flattened': False}, str(seen))
+check('sky note: only where colour was left and nothing flattens it later, and not to a project on that way already', seen == {'uneven': True, 'even': False, 'older': False, 'astro': False, 'flattened': False}, str(seen))
 if len(keep) == len(line):
     for left in ([4.6, 2.2], [16.8, 13.5]):
         rec['sky_left'] = left

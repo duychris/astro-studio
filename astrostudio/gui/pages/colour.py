@@ -81,7 +81,10 @@ class ColourPageMixin:
             return self._show(None, kept if given('pano_view').get('as_shot') else
                               tr('Đã cân màu lúc ghép, chỉnh tiếp ở Hoàn thiện.'))
         dust = presets.keeps_dust(self.proj.data['pipeline'])
-        self.c_flat.setChecked('flatten_bg' in names and not dust)
+        # 'dust' has no flattening of its own and hides the box: whoever goes back to another way without flats gets it again
+        first = self.proj.data['pipeline'][0]
+        bare = first['stage'] == 'stack_camera' and not first.get('params', {}).get('flats')
+        self.c_flat.setChecked(bare if dust else 'flatten_bg' in names)
         self.c_flat.setEnabled('starnet' in names and 'finish' in names)
         self.c_true.setEnabled('spcc' in names)
         self.b_true.setEnabled('spcc' in names)

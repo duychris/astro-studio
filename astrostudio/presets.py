@@ -97,9 +97,11 @@ def modernise(pipeline, stages=OWN_STEPS):
 
 
 def sky_uneven(pipeline, art):
-    """the plane took the gradient off, yet the sky still changes colour from corner to corner (background.uneven)"""
+    """the plane took the gradient off, yet the sky still changes colour from corner to corner (background.uneven). The app then
+    advises the way 'astro': a project that takes the sky off that way already is not told to change to it"""
     left = (art or {}).get('sky_left')
-    return bool(left) and left[1] > 6 and not any(s['stage'] == 'flatten_bg' for s in pipeline)
+    plane = any(s['stage'] == 'bge' and s.get('params', {}).get('method') == 'subsky' for s in pipeline)
+    return plane and bool(left) and left[1] > 6 and not any(s['stage'] == 'flatten_bg' for s in pipeline)
 
 
 def linear_chain(bge='subsky', sensor=None, spcc_filter=None, preset=DEFAULT):
