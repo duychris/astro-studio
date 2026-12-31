@@ -1,6 +1,6 @@
 # Changelog
 
-## Bản thử, chưa gộp: kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, 2026-12-31, nhánh `feat/kho-mask-ha`)
+## Chưa phát hành: kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, gộp 2026-12-31, nhánh `feat/kho-mask-ha`)
 
 - **Thanh "Độ mạnh của mask"** cho vùng Ngân Hà và vùng Ha, cả ảnh deep sky (ở nhóm Tách Ha). Kéo trái: bỏ dần từ phần mờ, cuối cùng còn chỗ sáng nhất. Kéo phải: nhận thêm dần phần mờ. Để ở 0 thì ảnh không đổi.
 - **Gỡ hẳn bản đồ Hα của Finkbeiner.** Mask Ha dựa vào hình các tinh vân app tự vẽ, cho cả dự án mới lẫn dự án cũ.

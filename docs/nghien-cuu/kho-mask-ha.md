@@ -1,6 +1,6 @@
 # Kho mask Ha tự vẽ, thay bản đồ Hα của Finkbeiner
 
-2026-12-31, Claude, nhánh `feat/kho-mask-ha`. Mọi dự án có định vị sao dùng mask này, dự án cũ cũng vậy (chủ dự án quyết cùng ngày). Chưa gộp.
+2026-12-31, Claude, nhánh `feat/kho-mask-ha`. Mọi dự án có định vị sao dùng mask này, dự án cũ cũng vậy (chủ dự án quyết cùng ngày). Đã gộp vào `main` cùng ngày, chưa phát hành.
 
 ## Vì sao
 

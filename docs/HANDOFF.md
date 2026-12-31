@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, 2026-12-31, nhánh `feat/kho-mask-ha`, tách từ `main` c97d265, đã đẩy nhánh lên GitHub, CHƯA gộp)
+## Kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, 2026-12-31, nhánh `feat/kho-mask-ha`, tách từ `main` c97d265, đã gộp vào `main` 2026-12-31, chủ dự án đồng ý, chưa phát hành)
 
 Chủ dự án chọn "vẽ thử trên nhánh riêng, chưa gộp", rồi: "Tao muốn mask đầu ra chất lượng như bản đồ cũ", "Có thanh tăng giảm độ mạnh của mask - kéo thì giảm dần từ bụi tới vật thể".
 
@@ -21,7 +21,9 @@ Chủ dự án chọn "vẽ thử trên nhánh riêng, chưa gộp", rồi: "Tao
 - VERIFIED (cửa sổ, offscreen, bản sao dự án): mở D600 và M42_A7_050_het_xanh, chỉ hai bước cuối báo cần chạy lại, chạy xong không lỗi, ảnh mới lưu thành `_v2`, không đè ảnh cũ. `gui_region_mask` 27, `gui_regions`, `gui_layers` 30 đạt. `gui_layers` cần `PYTHONPATH` là gốc repo và dự án có "Độ mềm chi tiết" bằng 0.
 - Chạy nhiều bài ảnh lớn cùng lúc với máy ảo điện thoại thì hết RAM (`MemoryError` ở `mw_layers`), không phải lỗi mã: chạy lần lượt.
 - `cache` của mọi dự án trong `Pictures\AstroStudio` bị xoá lúc 18:50 ngày 2026-12-31, không phải do phiên này, chưa rõ ai làm. Muốn thử trên ảnh thật thì phải chạy lại dự án từ đầu.
-- PENDING: gate đủ (`run_parallel.py`, nay có thêm `hydrogen_synthetic`) trước khi gộp. App điện thoại đã làm xong phần này ở nhánh `feat/kho-mask-ha` của repo đó, chưa gộp.
+- VERIFIED (2026-12-31, commit 13b3a38, đã có `main` ddc466d): gate đủ `run_parallel.py` 47 phần, 931 mục đạt, M31 và Orion lệch 0. Thêm `gui_dot4_import` 32, `gui_layers` 30, `i18n_check`.
+- Gộp với hai sửa deep-sky cùng ngày: dự án deep-sky mới có `plates: 2` và `keep_light` cùng lúc.
+- PENDING: bản 0.5.1 đang phát hành vẫn kèm bản đồ Hα cũ; bản phát hành sau mới hết. App điện thoại đã làm xong phần này ở nhánh `feat/kho-mask-ha` của repo đó, chưa gộp.
 
 ## Rìa M31 ngả lục (Claude, 2026-12-31, worktree `hoan-thien`, nhánh `fix/am-luc-ria-thien-ha`, tách từ `fix/hoan-thien-giu-quang-sao` 67cdd02, đã gộp vào `main` 2026-12-31, chủ dự án đồng ý, chưa phát hành)
 
