@@ -35,8 +35,8 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 | Tính năng | Ghi chú |
 |---|---|
 | Logo app trên thanh thông tin | Chủ dự án đổi 2026-12-29: máy tính dùng `gui/logo.png`. Bản điện thoại (`Plaque.kt`) còn vẽ ngôi sao bốn cánh, phải đổi theo |
-| "Giữ bụi" gỡ tối góc theo từng màu | Điện thoại đã có từ 2026-12-31 (`sky_low` ở `Core/clean.cpp`, nhánh `feat/ngang-pc-sau-050`, chưa gộp) |
-| Deep-sky giữ bụi, màu quầng sao, nền sáng 56/255 (`keep_light`) | Điện thoại đã có từ 2026-12-31 (nhánh `fix/quang-sao-ria-luc` của repo `astro-studio-ipad`, chưa gộp). Khác bản máy tính: app chừa gấp 3 độ tản của trời thay vì 6, nên tương phản cao hơn; sao nhỏ không bị làm mờ |
+| "Giữ bụi" gỡ tối góc theo từng màu | Điện thoại đã có từ 2026-12-31 (`sky_low` ở `Core/clean.cpp`, đã vào `main`) |
+| Deep-sky giữ bụi, màu quầng sao, nền sáng 56/255 (`keep_light`) | Điện thoại đã có từ 2026-12-31 (`main` của repo `astro-studio-ipad`). Khác bản máy tính: app chừa gấp 3 độ tản của trời thay vì 6, nên tương phản cao hơn; sao nhỏ không bị làm mờ |
 | Tiếng Anh | Điện thoại chỉ có tiếng Việt |
 | Dark, flat, bias | |
 | Nhiều bộ lọc, máy đơn sắc | |

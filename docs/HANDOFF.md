@@ -2,6 +2,16 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Bản thử cả hai máy (Claude, 2026-12-31, worktree `hoan-thien`, chưa phát hành)
+
+Chủ dự án chọn "Cả hai, mở khoá": gộp, tải Gradle, dựng điện thoại mở khoá xuất và máy tính.
+
+- **CÒN LỖI, chưa sửa: M31 vẫn ngả lục khi ảnh có ghi tên máy.** Mở FITS của DWARF 3 bằng dự án mới: rìa dưới dư lục 4,5 mức, M110 dư 6,5 mức trên 255. Lần báo đạt trước đó chỉ thử dự án không ghi tên máy, dùng ma trận trung bình.
+  Có tên máy thì app áp ma trận màu của IMX678, ánh sáng mờ xanh hơn: đỏ/lục của M110 còn 0,84, mà `camera._wide_green` chỉ chạy hết sức từ 0,9. Đó là nguyên nhân nhiều khả năng nhất, chưa thử sửa. Không do gộp mask Ha: mã ddc466d cho ảnh trùng hoàn toàn.
+  Sửa thì thử lại cả M31 có tên máy, M42 và Deneb.
+- Máy tính, dựng từ `main` 94e4662 (c643606 chỉ thêm tài liệu), nằm ở `dist/` của worktree. VERIFIED: `gate/portable.py` đạt cả 11 mục; chạy trọn một ảnh M31 trong 230 giây. Bộ cài chưa cài thử. Số bản vẫn 0.5.1 và cùng `AppId` với bản phát hành, nên cài vào là đè lên bản đang có.
+- Điện thoại: `main` của repo `astro-studio-ipad` ở 1de117d đã có phần deep-sky. APK thử nằm cùng chỗ, tên "Astro thử", cài song song với app thật. Chi tiết: `Android/BAN-GIAO.md` của repo đó.
+
 ## Kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, 2026-12-31, nhánh `feat/kho-mask-ha`, tách từ `main` c97d265, đã gộp vào `main` 2026-12-31, chủ dự án đồng ý, chưa phát hành)
 
 Chủ dự án chọn "vẽ thử trên nhánh riêng, chưa gộp", rồi: "Tao muốn mask đầu ra chất lượng như bản đồ cũ", "Có thanh tăng giảm độ mạnh của mask - kéo thì giảm dần từ bụi tới vật thể".
@@ -60,7 +70,7 @@ Chủ dự án, dự án `11-20261231T032104Z-1-001`: "vùng sao có soft star f
   VERIFIED: chạy bước thật ở cỡ gốc trên M42 và Deneb, đã xem ảnh. Tâm M42 dư lục 1,75 % xuống -0,19 %. M31 Dwarf (nửa cỡ) gần như không đổi. Ảnh giả có tinh vân giữa khung: dư lục 31 xuống 0 trên trời 1200; thiên hà giữa khung gần đáp án hơn cách cũ. Bước San nền 24 Mpx: 8 giây thành 13–15 giây.
   D600 không thử: mọi dự án D600 trên máy là ảnh Ngân Hà, không đi qua bước này.
 - VERIFIED: gate đủ, xem mục trên. `gui_look` đạt hết với dự án kiểu `nebula`; kiểu `galaxy` trượt mục "defaults lead to the one look", trượt y như vậy trên `main` e67c2ba: app cố ý giữ `ha_local`, câu kiểm viết thiếu trường hợp đó, chưa sửa.
-- App điện thoại: đã có phần giữ bụi, màu quầng và nền sáng, nhánh `fix/quang-sao-ria-luc` của repo `astro-studio-ipad`, chưa gộp. Lỗi cắt quầng không có ở đó; mảng xanh lá do ống kính đã sửa từ trước. Chi tiết: `Android/BAN-GIAO.md` của repo đó.
+- App điện thoại: đã có phần giữ bụi, màu quầng và nền sáng, đã vào `main` của repo `astro-studio-ipad` (1de117d). Lỗi cắt quầng không có ở đó; mảng xanh lá do ống kính đã sửa từ trước. Chi tiết: `Android/BAN-GIAO.md` của repo đó.
 - Thư mục repo chính vẫn ở `feat/timelapse` với phần chưa commit còn nguyên (chủ dự án chọn mở `main` ở thư mục riêng).
 
 ## 0.5.1 đã phát hành (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, worktree `github-en`)

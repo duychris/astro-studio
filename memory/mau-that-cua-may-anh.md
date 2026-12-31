@@ -20,6 +20,7 @@ máy ảnh → sRGB. App thiếu bước này tới 2026-12-22. Chủ dự án l
 - Ma trận phóng to cả lệch cân trắng vài %: M31 Dwarf từng ngả xanh lục dù sao cân đúng. `_no_green` hạ lục xuống đường màu của sao.
 - Rìa M31 vẫn lục tới 2026-12-31: `_no_green` chỉ chạy ở chỗ sáng hơn nhiễu, mà nhiễu đo bằng độ tản cả khung, thiên hà phủ kín khung nên đo ra
   gấp 3,4 lần thật (cùng loại lỗi với [[quang-sao-va-bui-khong-phai-nhieu]]). Khoá `spcc.grain` đo bằng `_grain`, chỉ dự án mới.
+  Thử màu phải dùng ảnh **có ghi tên máy**: không có tên thì app lấy ma trận trung bình, và M31 đạt trong khi FITS DWARF 3 thật vẫn còn lục (2026-12-31, chưa sửa).
 - Hạ lục ở chỗ mờ có hai bẫy, đều lộ ở M42 khi số đo M31 đã đẹp và bài kiểm đã đạt (`_wide_green`):
   tinh vân đỏ hoá hồng cánh sen, nên chỉ hạ ánh sáng mang màu sao già (đỏ/lục dưới khoảng 1,1, lam/đỏ dưới khoảng 0,9);
   ánh sao ấm loang ra bị nhận là thiên hà, thành vòng tím cách sao 12–18 điểm ảnh, nên phải bỏ sao trước rồi trừ một lượng mượt ([[vong-tron-quanh-sao]]).
