@@ -1,5 +1,10 @@
 # Changelog
 
+## Chưa phát hành: rìa thiên hà lớn hết ngả lục (Claude, 2026-12-31, nhánh `fix/am-luc-ria-thien-ha`)
+
+- Sửa: thiên hà phủ gần kín khung (M31) có lõi đúng màu nhưng rìa ngả xanh lục. Nay rìa mang màu ấm như phần trong, chỗ mờ nhất còn hơi lục nhẹ.
+- Tinh vân đỏ và oxy xanh lam giữ nguyên màu. Áp cho dự án mới; dự án cũ giữ nguyên ảnh.
+
 ## Chưa phát hành: Hoàn thiện giữ quầng sao và dải bụi (Claude, 2026-12-31, nhánh `fix/hoan-thien-giu-quang-sao`)
 
 - Sửa: ảnh deep-sky chụp qua kính soft filter mất quầng sao ở bước Hoàn thiện, còn lại một đĩa xanh có mép. Quầng nay liền mạch như sau bước San nền.

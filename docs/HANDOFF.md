@@ -2,6 +2,20 @@
 
 Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## Rìa M31 ngả lục (Claude, 2026-12-31, worktree `hoan-thien`, nhánh `fix/am-luc-ria-thien-ha`, tách từ `fix/hoan-thien-giu-quang-sao` 67cdd02, chưa gộp)
+
+Chủ dự án chọn "Sửa ở nhánh riêng", "chỉ dự án mới; thử M31, M42, Deneb". Nguyên nhân và bài học: thẻ `memory/mau-that-cua-may-anh.md`.
+
+- Khoá mới của `spcc`: `grain` (mẫu dự án mới bật, `presets.linear_chain`). Không có khoá thì không đổi gì; không tăng `version`. Mã ở `camera._wide_green`, gọi từ `_no_green`.
+- VERIFIED: không có khoá thì `colour.fits` trùng tệp cũ của app trên cả ba dự án thật (lệch 0,0).
+- VERIFIED, M31 Dwarf chạy trọn bằng app: dư lục ở rìa 8,2 xuống -0,9 % (6 đến 12 lần nhiễu), 5,4 xuống -4,8 % (12 đến 25 lần); lõi gần như không đổi (-4,0 thành -4,5 %).
+- VERIFIED, M42 Sony A7 (`Orion_A7.fit`) chạy trọn bằng app, so với bản đối chứng tắt khoá: 1,2 % khung đổi quá 3/255, 0,07 % quá 8/255; soi gần không có vòng quanh sao, tinh vân đỏ giữ màu.
+- VERIFIED, Deneb (áp hàm lên `pcc.fits` rồi dựng bước Hoàn thiện ở 1/3 cỡ): ảnh cuối lệch nhiều nhất 2/255.
+- Hai bản đầu hỏng ở M42, đã bỏ: bản một làm tinh vân đỏ hoá hồng, bản hai vẽ vòng tím quanh sao. `camera_colours` nay có cảnh giả của cả hai lỗi, đã thử: hai bản đó trượt, bản này đạt.
+- VERIFIED, gate: `camera_colours` 14 (sáu mục mới), `rules` 173, `dust` 22, `gui_dot4_import`, `i18n_check` đạt; M31 và Orion đã duyệt lệch 0.
+- Giới hạn: rìa mờ dưới khoảng 6 lần nhiễu còn hơi lục. Vật thể sáng phủ quá nửa khung thì mốc trời (trung vị) nằm trong vật, chỉ đỡ một phần. Dự án M31 không ghi tên máy nên dùng ma trận trung bình.
+- PENDING: gate đủ trước khi gộp hay phát hành. App điện thoại (`Core`) chưa có phần này.
+
 ## Hoàn thiện DSO mất quầng sao và bụi (Claude, 2026-12-31, worktree `hoan-thien`, nhánh `fix/hoan-thien-giu-quang-sao`, tách từ `main` e67c2ba, chưa gộp)
 
 Chủ dự án, dự án `11-20261231T032104Z-1-001`: "vùng sao có soft star filter rất đẹp lại khử mất, nền tối đen mất hết chi tiết". Nguyên nhân và cách sửa: thẻ `memory/quang-sao-va-bui-khong-phai-nhieu.md`.

@@ -809,7 +809,7 @@ def st_spcc(ctx, p, art):
     if d.ndim != 3 or d.shape[0] != 3:
         return out
     dst = ctx.work / 'colour.fits'
-    fits.writeto(dst, np.moveaxis(camera.true_sky_colour(np.moveaxis(d, 0, -1), m), -1, 0), h, overwrite=True)
+    fits.writeto(dst, np.moveaxis(camera.true_sky_colour(np.moveaxis(d, 0, -1), m, bool(p.get('grain'))), -1, 0), h, overwrite=True)
     return {**out, 'linear': str(dst)}
 
 

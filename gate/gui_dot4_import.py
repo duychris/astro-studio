@@ -151,7 +151,7 @@ def _differs(old, new):
 
 
 # engine cures that new projects switch on since 2026-12-29; the page has no say in them
-SINCE = {'stack_camera': {'lean', 'lamps_out', 'one_lens', 'file_black'}, 'star_trails': {'plain', 'file_black'}, 'pano_align': {'file_black'}, 'timelapse_prep': {'file_black'}, 'stack_dwarf': {'lean'}, 'starnet': {'nuclei'}, 'load': {'trim'}, 'sharpen': {'sky_only'}, 'finish': {'plates', 'keep_light'}, 'flatten_bg': {'lens'}, 'pano_view': {'plates'}, 'mw_layers': {'mw_seen'}}
+SINCE = {'stack_camera': {'lean', 'lamps_out', 'one_lens', 'file_black'}, 'star_trails': {'plain', 'file_black'}, 'pano_align': {'file_black'}, 'timelapse_prep': {'file_black'}, 'stack_dwarf': {'lean'}, 'starnet': {'nuclei'}, 'load': {'trim'}, 'sharpen': {'sky_only'}, 'finish': {'plates', 'keep_light'}, 'flatten_bg': {'lens'}, 'spcc': {'grain'}, 'pano_view': {'plates'}, 'mw_layers': {'mw_seen'}}
 
 
 def _before(pipeline):

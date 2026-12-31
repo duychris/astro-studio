@@ -526,9 +526,9 @@ def true_colour(rgb, m, top=None):
     return np.clip(y, 0, top).astype(np.float32)
 
 
-def true_sky_colour(rgb, m):
+def true_sky_colour(rgb, m, grain=False):
     """true_colour() for a deep-sky picture, whose black is the sky and not 0: the sky level and its grey stay where they
-    are, the light above it gets its real colour. Noise may go below the sky, so nothing is cut off there"""
+    are, the light above it gets its real colour. Noise may go below the sky, so nothing is cut off there. grain: see _no_green()"""
     import numpy as np
     med = np.median(rgb[::3, ::3], (0, 1)).astype(np.float32)
     top = np.percentile(rgb[::2, ::2], 99.998, (0, 1)).astype(np.float32)
@@ -537,7 +537,7 @@ def true_sky_colour(rgb, m):
     d = y - med
     x = d[::3, ::3].mean(2)
     noise = 1.4826 * float(np.median(np.abs(x - np.median(x)))) + 1e-9
-    y = _no_green(_no_deep_blue(d, noise)) + med
+    y = _no_green(_no_deep_blue(d, noise), grain) + med
     return np.maximum(y + (rgb - y) * (t * t * (3 - 2 * t)), 0).astype(np.float32)          # burnt cores keep their colour
 
 
@@ -555,10 +555,10 @@ def _no_deep_blue(d, noise=0.0):
     return (lum[..., None] + (d - lum[..., None]) * s).astype(np.float32)
 
 
-def _no_green(d):
+def _no_green(d, grain=False):
     """Light above the sky, linear sRGB: starlight runs red - orange - white - blue and is never green, but a balance a few
     percent off, enlarged by the matrix, turned M31 green. Green above what a star of that warmth has is taken off. Light
-    with little red (oxygen, comets) really is green or teal and stays"""
+    with little red (oxygen, comets) really is green or teal and stays. grain: see _wide_green()"""
     import cv2
     import numpy as np
     s = cv2.GaussianBlur(d, (0, 0), 6)
@@ -573,7 +573,31 @@ def _no_green(d):
     w = step(lum / noise, 2, 8) * step(r / g, .7, .9)
     out = d.copy()
     out[..., 1] *= 1 + (keep - 1) * w
+    if grain:
+        out[..., 1] -= _wide_green(s, lum, w)
     return out
+
+
+def _wide_green(s, lum, done):
+    """The green _no_green() leaves in the faint rim of a wide galaxy. The noise of a picture is measured by its spread, and M31 fills
+    the frame, so that was the galaxy: 3.4 times the noise. Here it is what points a little apart differ by. Faint light has two traps,
+    both seen on M42. Hydrogen in a sky the lens made green turned magenta: so only light as warm as old stars and no redder (red over
+    green tells hydrogen, blue over red such sky; M31's rim has .8 to 1.1 and .5 to .85). And the glow of a warm star passed for a
+    galaxy, which drew violet rings: so stars are taken out first, and what is subtracted is as smooth as the wide light itself"""
+    import cv2
+    import numpy as np
+    from .cleanlook import _grain
+    H, W = lum.shape
+    size = (max(1, round(W / 12)), max(1, round(H / 12)))
+    a = cv2.resize(s, size, interpolation=cv2.INTER_AREA)
+    a = cv2.GaussianBlur(cv2.medianBlur(a, 5), (0, 0), 1)      # 60 px wide: a star and its glow are less than half of that
+    r, g, b = (np.maximum(a[..., i], 1e-9) for i in range(3))
+    warm = np.interp(np.log(b / r), [-1.15, -.40, .14, .52, .78, .97], [-.31, -.10, .04, .12, .20, .25])
+    keep = np.minimum(np.sqrt(r * b) * np.exp(-warm / 2) / g, 1)
+    step = lambda v, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((v - lo) / (hi - lo), 0, 1))  # noqa: E731
+    star = step(r / g, .7, .9) * (1 - step(r / g, 1.05, 1.2)) * (1 - step(b / r, .85, 1.05)) * step(keep, .6, .7)
+    off = g * (1 - keep) * star * step(a.mean(2) / _grain(lum), 2, 8) * (1 - cv2.resize(done, size, interpolation=cv2.INTER_AREA))
+    return cv2.resize(cv2.GaussianBlur(off.astype(np.float32), (0, 0), 1), (W, H), interpolation=cv2.INTER_LINEAR)
 
 
 # ---------------------------------------------------------------- object names -> coordinates
