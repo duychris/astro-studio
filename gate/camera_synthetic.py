@@ -376,6 +376,13 @@ def _test_black(check, tmp):
             return max(abs(a[i, j] / want[0] - 1).max() for i, j in ((8, 8), (8, -8), (-8, 8), (-8, -8), (48, 72)))
         off = [flat_sky('v_both', {**ask, 'bias': bias}), flat_sky('v_only', ask)]
         check('flats without darks or bias: the sky is as even as with bias', max(off) < .04, np.round(off, 3).tolist())
+        # how bright the flats are, of the range of the camera: 1/30 of it leaves coloured corners, and the user is told
+        lit = {}
+        for name, top in (('v_dim', 120), ('v_fair', 1800)):
+            some = frames_of(name + '_flat', np.float64([.5, 1, .7]) * top * fall, 6, 128)
+            lit[name] = stacked(name, {**ask, 'bias': bias, 'lights': lights, 'flats': some})[0].get('flat_light')
+        check('flats: far too dark is told from bright enough', lit['v_dim'] < stages_camera.DARK_FLAT < lit['v_fair'] and
+              abs(lit['v_fair'] / lit['v_dim'] - 15) < 2, str(lit))
         note = {'lift': 0, 'tif': False, 'dark': False, 'bias': False, 'flat': True, 'under': 128., 'cuts': None, 'black': 128., 'noise': 0, 'level': 1.}
         one = cv2.GaussianBlur(np.flipud(stages_camera.one_light(note, tmp / 'v_only', lights[0], tmp / 'v_one').transpose(1, 2, 0)), (0, 0), 6)
         check('flats without darks or bias: one frame taken out again for the trees is even too', max(abs(one[i, j] / want[0] - 1).max() for i, j in ((9, 9), (-9, -9), (48, 72))) < .06,

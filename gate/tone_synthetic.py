@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from astrostudio import finishing, tone  # noqa: E402
+from astrostudio import finishing, mwlayers, tone  # noqa: E402
 
 H, W = 600, 900
 
@@ -75,6 +75,35 @@ def run(check):
     d = [np.abs(cv2.resize(f(np.clip(big[0], 0, 1), big[1]), (W, H), interpolation=cv2.INTER_AREA) - f(neb, m))[20:-20, 20:-20] for f in
          (lambda a, b: tone.local(a, b, -.7, .7), lambda a, b: tone.dehaze(a, .7))]
     check('tone: the preview shows what will be exported', max(np.percentile(a, 99.5) for a in d) < .02, [round(float(np.percentile(a, 99.5)), 4) for a in d])
+    night(check)
+
+
+def night(check):
+    """the same sliders on a Milky Way over land (mwlayers.develop)"""
+    h, w = 400, 600
+    y, x = np.mgrid[:h, :w].astype(np.float32)
+    rng = np.random.default_rng(4)
+    sky = .02 + .02 * np.exp(-((y - .5 * x) / 60) ** 2) + .012 * y / h                     # the band, and haze towards the land
+    land = y > 330
+    sl = np.repeat(np.where(land, .004 + .003 * (x % 40 > 20), sky)[..., None], 3, 2).astype(np.float32) * (1 + rng.normal(0, .01, (h, w, 1)).astype(np.float32))
+    a = sl.copy()
+    for cy, cx in zip(rng.integers(10, 300, 60), rng.integers(10, w - 10, 60)):
+        a[cy - 2:cy + 3, cx - 2:cx + 3] += np.array([.30, .12, .36], np.float32)            # violet all over: the rim of a lens
+    c = mwlayers.prepare(a, sl, (~land).astype(np.float32), None, work=600, own=True)
+    draw = lambda **v: mwlayers.develop(c, {**mwlayers.DEFAULTS, **v})  # noqa: E731
+    was, clear, none = draw(), draw(dehaze=1.), draw(dehaze=0., star_fringe=0.)
+    check('tone, Milky Way: both at 0 give the same bits', np.array_equal(was, none))
+    top, bottom = np.s_[20:60, 400:560], np.s_[290:320, 20:120]
+    seen = lambda q, at: float(np.median(q[at]))  # noqa: E731
+    check("tone, Milky Way: 'Khử mù' darkens the hazy sky, more where the haze is thicker",
+          seen(clear, top) < seen(was, top) - .03 and seen(was, bottom) - seen(clear, bottom) >= seen(was, top) - seen(clear, top) - .01 and seen(clear, top) > .005,
+          (seen(was, top), seen(clear, top), seen(was, bottom), seen(clear, bottom)))
+    check('tone, Milky Way: the land keeps its shape', np.ptp(np.median(clear[340:390], (0, 2))[40:-40]) > .7 * np.ptp(np.median(was[340:390], (0, 2))[40:-40]))
+    dots = (a - sl).max(2) > .05
+    more = lambda q: float(np.median((np.minimum(q[..., 0], q[..., 2]) - q[..., 1])[dots]))  # noqa: E731
+    clean = draw(star_fringe=1.)
+    check("tone, Milky Way: 'Khử viền tím' takes the violet of the stars and nothing else", more(clean) < .35 * more(was) and more(was) > .05 and
+          np.abs(clean - was)[~cv2.dilate(dots.astype(np.uint8), np.ones((15, 15))).astype(bool)].max() < 2e-3, (more(was), more(clean)))
 
 
 if __name__ == '__main__':

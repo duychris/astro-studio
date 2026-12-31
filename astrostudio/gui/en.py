@@ -467,6 +467,13 @@ WINDOW = {
     'Nền trời còn loang màu. Gỡ nền kiểu Tự động thường sạch hơn.': 'The sky still changes color across the picture. The Automatic method usually leaves it cleaner.',
     'Khử viền tím': 'Defringe',
     'Bỏ quầng tím của ống kính quanh sao sáng': 'Takes the violet rim of the lens off bright stars',
+    'Mở nhóm này': 'Show this group',
+    'Gập nhóm này lại': 'Hide this group',
+    ', đã gập': ', collapsed',
+    'Kéo Độ mềm chi tiết trước': 'Move Detail softness first',
+    'Kéo một thanh Ha hoặc RGB trước': 'Move an Ha or RGB slider first',
+    'Nền trời còn loang màu, một phần vì flat chụp quá tối. Gỡ nền kiểu Tự động thường sạch hơn.':
+        'The sky still changes color across the picture, partly because the flats are too dark. The Automatic method usually leaves it cleaner.',
     'Đổi cách gỡ nền': 'Change how the gradient is removed',
     'Định vị & cân màu': 'Plate solve & color',
     'Màu thật của máy ảnh': 'True camera colors',
@@ -704,7 +711,6 @@ WINDOW = {
     'Lớp {p0}': '{p0} layer',
     'Vùng {p0}': '{p0} region',
     'Xem trước': 'Preview',
-    '{what}, bản thu nhỏ': '{what}, reduced size',
     'Đang chạy, xong mới xuất được.': 'Running. You can export once it is done.',
     'Đây là bản thu nhỏ. Bấm "Lưu và xuất" để làm trên ảnh gốc.': 'This is a small preview. Click "Save and export" for the full picture.',
     'lần xuất gần nhất': 'latest export',
@@ -2199,6 +2205,8 @@ ENGINE = {
         '   fogged-in frames left out: {p0}/{n}',
     '   {p0} ảnh lệch khung nhau: cân nền từng ảnh, nhạt dần ở mép':
         '   {p0} frames cover different parts: each sky levelled, fading towards the edges',
+    '   ! flat quá tối, chỉ {p0:.1f} % dải sáng của máy: góc ảnh dễ lệch sáng và loang màu. Lần sau chụp flat sáng khoảng một nửa':
+        '   ! the flats are too dark, only {p0:.1f} % of the range of the camera: corners may come out uneven and colored. Next time expose the flats to about half',
     '   nền còn lệch: sáng {light:.1f} %, màu {colour:.1f} %': '   sky still uneven: light {light:.1f} %, color {colour:.1f} %',
     '   giữ bụi: nền sáng được gỡ sau khi tách sao':
         '   keep dust: the background is taken off once the stars are out',

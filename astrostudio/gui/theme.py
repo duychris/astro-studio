@@ -81,6 +81,9 @@ QPushButton#link:disabled {{ color: {C['label3']}; }}
 QPushButton#fold {{ background: transparent; border: 1px solid transparent; font-weight: 600; text-align: left; padding: 0; }}
 QPushButton#fold:hover {{ color: {C['accent']}; }}
 QPushButton#fold:focus {{ border-color: {C['accent']}; }}
+QPushButton#fold {{ background: transparent; border: 1px solid transparent; padding: 0; min-height: 26px; font-weight: 600; text-align: left; }}
+QPushButton#fold:hover {{ color: {C['accent']}; }}
+QPushButton#fold:focus {{ border-color: {C['accent']}; }}
 QPushButton#auto, QPushButton#small {{ background: transparent; min-height: 26px; padding: 0 10px; color: {C['label2']}; font-size: 12px; }}
 QPushButton#auto:hover, QPushButton#small:hover {{ background: {C['bg.hover']}; color: {C['label']}; }}
 QPushButton#auto:pressed, QPushButton#small:pressed {{ background: #2A2A2A; }}

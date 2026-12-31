@@ -106,6 +106,28 @@ def page(title, subtitle=''):
     return sc, v
 
 
+class FoldHead(QPushButton):
+    """The name of a group of controls; a click folds the group away and opens it again. A dot: something in the closed group was adjusted."""
+
+    def __init__(self, name):
+        super().__init__()
+        self.name, self.closed, self.dot, self.still = name, False, False, False
+        self.setObjectName('fold')
+        self.show_as()
+
+    def show_as(self, closed=None, dot=None, still=None):
+        """still: only a name, nothing to fold (the group is alone on its layer)"""
+        self.closed = self.closed if closed is None else closed
+        self.dot = self.dot if dot is None else dot
+        self.still = self.still if still is None else still
+        self.setText(self.name if self.still else ('▸  ' if self.closed else '▾  ') + self.name + (' •' if self.closed and self.dot else ''))
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, self.still)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus if self.still else Qt.FocusPolicy.StrongFocus)
+        self.setToolTip('' if self.still else tr('Mở nhóm này') if self.closed else tr('Gập nhóm này lại'))
+        self.setAccessibleName(tr('Nhóm {gname}').format(gname=self.name) + (tr(', đã gập') if self.closed and not self.still else '') +
+                               (tr(', đã chỉnh') if self.closed and self.dot else ''))
+
+
 def with_banner(sc):
     """page + an optional mild banner at the top that stays in sight. Returns (widget, banner, its text)."""
     w = QWidget()

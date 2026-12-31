@@ -358,6 +358,21 @@ def _join(ctx, some, out, full, share, wide=False, lean=False):
         frames.count_cover(some, out)
 
 
+DARK_FLAT = .1                  # of the range of the camera. Sony A7 III, flats at 1/8000 s: 18 % was fine, 0.7 to 8 % left coloured corners
+
+
+def _flat_light(master, raw):
+    """how bright the middle of the flats is, 1 = a burnt pixel; None: the file does not say what burnt is"""
+    white = camera.white_level(raw) if raw.suffix.lower() in camera.RAW_EXT else None
+    if not white:
+        return None
+    a = fits.getdata(master)
+    h, w = a.shape[-2:]
+    mid = float(np.median(a[..., int(.45 * h):int(.55 * h), int(.45 * w):int(.55 * w)]))
+    black = camera.raw_black(raw, True) or 0
+    return mid * (65535 if mid <= 1 else 1) / max(white - black, 1)
+
+
 @stage('stack_camera', version=2)
 def st_stack_camera(ctx, p, art):
     lights = _files(p['lights'])
@@ -445,6 +460,11 @@ def st_stack_camera(ctx, p, art):
                 ctx.log(f'   flats calibrated with synthetic offset {off} ({src})')
                 fcal = {'take': off}
         m_flat = master('flat', cal['flats'], **fcal)
+        lit = _flat_light(m_flat, cal['flats'][0]) if fcal else None
+        if lit is not None:
+            found['flat_light'] = round(lit, 4)
+            if lit < DARK_FLAT:
+                ctx.log(f'   ! flat quá tối, chỉ {100 * lit:.1f} % dải sáng của máy: góc ảnh dễ lệch sáng và loang màu. Lần sau chụp flat sáng khoảng một nửa')
     under = 0.
     if own_black and m_flat and not m_dark and not m_bias and lights[0].suffix.lower() in camera.RAW_EXT:
         # nothing took the black level off the lights: divided by the flat with it, dark corners came out nearly 4 times too bright

@@ -1,5 +1,15 @@
 # Changelog
 
+## Chưa phát hành: sửa sau khi chạy bộ ảnh Sony A7 III mod (Claude, 2026-12-31, nhánh `fix/a73-mod`)
+
+- **Hoàn thiện, deep-sky:** thanh "Vùng sáng" nay lấy lại được lõi tinh vân mà sao vẫn trắng; "Vùng tối" nâng phần mờ mà không nâng nền trời thành mù. Áp cho dự án mới, dự án cũ giữ nguyên ảnh (bấm "Về mặc định" để dùng cách mới).
+- **Thanh mới "Khử mù"** (nhóm Ánh sáng) và **"Khử viền tím"** (lớp Sao). Cả hai có ở ảnh deep-sky và ảnh Ngân Hà. Ở 0 thì ảnh không đổi.
+- **Gập được từng nhóm thanh** ở trang Hoàn thiện, app nhớ nhóm đã gập. Thanh bị mờ nói rõ phải kéo thanh nào trước.
+- Sửa: ảnh ghép bị cắt mất phần rìa dù đủ tấm. App từng đoán chỗ thiếu tấm bằng độ nhiễu, góc tối của ống kính bị nhầm là thiếu tấm. Nay đếm số tấm phủ thật. Áp cho dự án mới.
+- Sửa: ảnh xem trước của bước ghép đen kịt, của bước gỡ nền và định vị xanh lè. Chỉ là ảnh xem trước, dữ liệu không đổi.
+- Trang Hoàn thiện nhắc khi nền trời còn loang màu, có nút sang trang Màu & nền. Nhật ký báo khi flat chụp quá tối.
+- Sửa nhập ảnh: thả cả thư mục mẹ thì mỗi buổi lấy đúng dark, flat, bias của buổi mình; vài tấm ngắm thử không còn biến bộ ảnh thành mosaic; ảnh sáng lẫn trong thư mục dark bị loại; tên thư mục có "7m3" không còn thành M3.
+
 ## Chưa phát hành: kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, gộp 2026-12-31, nhánh `feat/kho-mask-ha`)
 
 - **Thanh "Độ mạnh của mask"** cho vùng Ngân Hà và vùng Ha, cả ảnh deep sky (ở nhóm Tách Ha). Kéo trái: bỏ dần từ phần mờ, cuối cùng còn chỗ sáng nhất. Kéo phải: nhận thêm dần phần mờ. Để ở 0 thì ảnh không đổi.

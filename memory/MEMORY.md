@@ -50,3 +50,5 @@ Việc đang dở nằm ở [docs/HANDOFF.md](../docs/HANDOFF.md), không ghi �
 - [Số tấm Ngân Hà](so-tam-ngan-ha.md) — ghép 30, 60, 100, 200 tấm: trời mịn hơn, chỗ giáp núi nhoè; lượt trên 45 tấm mặc định lấy 30
 - [Kho mask Ha tự vẽ](kho-mask-ha.md) — bản đồ Hα đã gỡ khỏi cả hai app vì vướng SHASSA; vẽ từ danh mục và ảnh của mình, không lấy từ bản đồ nào
 - [Parity Mobile vs PC](parity-mobile-pc.md) — hai bản ngang nhau về tính năng, thanh chỉnh, kết quả ảnh; sửa một bên thì làm bên kia hoặc ghi vào bảng so sánh là còn thiếu; đừng đợi nhắc
+- [Soi ảnh từng bước](soi-anh-tung-buoc.md) — thử trên ảnh thật thì xem ảnh mọi bước ở mọi bộ, không chỉ ảnh cuối; lỗi đâu tự sửa rồi thử lại
+- [Bộ ảnh A7 III mod](bo-anh-a73-mod.md) — 7 buổi RAW trong Downloads; buổi nào thử chuyện gì; bẫy thư mục khi nhập

@@ -1193,6 +1193,13 @@ class SliderRow(QWidget):
         if emit:
             self.valueChanged.emit(self.key, self.value())
 
+    def set_why(self, text):
+        """a grey slider says what wakes it; '' = its usual tip"""
+        for w in (self, self.lab, self.box, self.sl):
+            w.setToolTip(text)
+        if not text:
+            self.set_default(self.default)
+
     def text_of(self, x):
         """an engine value the way the box shows it"""
         return f'{self._shown(x):.{self.decimals}f}'

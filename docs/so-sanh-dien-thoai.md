@@ -36,6 +36,10 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 |---|---|
 | Thanh "Khử mù" (2026-12-31) | `tone.dehaze`: bỏ lớp sáng phủ đều lên ảnh. Chưa có ở điện thoại |
 | "Vùng sáng", "Vùng tối" theo ánh sáng quanh điểm (2026-12-31) | `tone.local`. Điện thoại còn tính theo từng điểm (`develop.glsl:111`, `:158`): "Vùng tối" nâng luôn nền trời nên ảnh mù |
+| Thanh "Khử viền tím" cho sao (2026-12-31) | `tone.defringe`: bỏ phần đỏ và lam cùng cao hơn lục ở lớp sao. Deep-sky và Ngân Hà. Chưa có ở điện thoại |
+| Cắt rìa theo số tấm phủ thật (2026-12-31) | `frames.count_cover`. Chưa so với cách cắt của `Core/` |
+| Nhắc khi nền còn loang màu (2026-12-31) | `background.uneven`, `presets.sky_uneven`. Điện thoại gỡ nền cách khác, chưa xem có cần không |
+| Gập nhóm thanh ở trang chỉnh (2026-12-31) | Điện thoại chia thanh theo thẻ nên có thể không cần |
 | Logo app trên thanh thông tin | Chủ dự án đổi 2026-12-29: máy tính dùng `gui/logo.png`. Bản điện thoại (`Plaque.kt`) còn vẽ ngôi sao bốn cánh, phải đổi theo |
 | "Giữ bụi" gỡ tối góc theo từng màu | Điện thoại còn luật cũ (`sky_low` ở `Core/clean.cpp`): ảnh không flat có thể xanh lục ở giữa, tím ở rìa. Chép từ `background.low()` |
 | Tiếng Anh | Điện thoại chỉ có tiếng Việt |

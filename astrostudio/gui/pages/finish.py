@@ -15,7 +15,7 @@ from ... import areas, autotune, cleanlook, curves, milkyway, mwlayers, nightsca
 from ...post import crop_box, crop_frac, remove_dust
 from ...project import Project
 from .. import i18n, theme
-from ..common import PreviewThread, _file_stamps, _plain_error, label, load_qimage, page, seg, steady, with_banner
+from ..common import FoldHead, PreviewThread, _file_stamps, _plain_error, label, load_qimage, page, seg, settings, steady, with_banner
 from ..i18n import engine_text, tr
 from ..theme import C
 from .areas import AREA_LAYER, AreaMixin
@@ -137,7 +137,9 @@ def hue_rows(key, hint):
 GUARD = tr('Kéo phải để nhiễu ở nền không bị nhuộm màu')
 REGION_SLIDERS = [
     (tr('Cả ảnh'), [('exposure', tr('Phơi sáng'), -2.0, 4.0, 2, tr('+1 là sáng gấp đôi'), EV, 'Exposure'),
-                *PANO_SLIDERS[2][1]]),
+                *PANO_SLIDERS[2][1][:3],
+                ('dehaze', tr('Khử mù'), 0.0, 1.0, 0, tr('Bỏ lớp sáng phủ đều lên ảnh, màu đậm lại'), PCT, 'Dehaze'),
+                *PANO_SLIDERS[2][1][3:]]),
     (tr('Ngân Hà'), [('mw_span', tr('Độ mạnh của mask'), -1.0, 1.0, 0, SPAN, PCT, 'Mask strength'),
                  ('mw', tr('Làm nổi Dải Ngân Hà'), -1.0, 1.0, 0, tr('Trái hết: chìm vào nền · Phải: nổi hơn'), PCT, ''),
                  ('mw_detail', tr('Độ nổi chi tiết'), -1.0, 1.0, 0, tr('Trái: mềm · Phải: rõ dải bụi, đám sao'), PCT, 'Clarity'),
@@ -823,14 +825,19 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
     # ---------- 'Tự động' beside the name of a group (autotune.py)
     def _group_head(self, stage, gname, names):
         """the name of a group of sliders, with its button when the group has something to measure. names: {slider: its label}"""
-        head = label(gname, 'headline')
+        folds = stage == 'finish'
+        head = FoldHead(gname) if folds else label(gname, 'headline')
+        if folds:
+            self.f_folds[gname] = head
+            head.clicked.connect(lambda: self._fold_group(gname))
         group = AUTO.get(stage, {}).get(gname)
         if not group:
             return head
         w = QWidget()
         h = QHBoxLayout(w)
         h.setContentsMargins(0, 8, 0, 0)
-        head.setStyleSheet('padding-top: 0px;')
+        if not folds:
+            head.setStyleSheet('padding-top: 0px;')
         h.addWidget(head, 1)
         b = QPushButton(tr('Tự động'))
         b.setObjectName('auto')
@@ -965,7 +972,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         row = QVBoxLayout(self.f_sky)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(8)
-        row.addWidget(label(tr('Nền trời còn loang màu. Gỡ nền kiểu Tự động thường sạch hơn.'), 'caption', wrap=True))
+        self.f_sky_text = label('', 'caption', wrap=True)
+        row.addWidget(self.f_sky_text)
         b = QPushButton(tr('Màu & nền…').replace('&', '&&'))
         b.setToolTip(tr('Đổi cách gỡ nền'))
         b.clicked.connect(lambda: self.rail.select(4))
@@ -985,7 +993,9 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         v.addWidget(self.f_show_box)
         self.f_view_hint = label('', 'caption', wrap=True)
         v.addWidget(self.f_view_hint)
-        self.f_rows, self.f_heads = {}, {}
+        self.f_rows, self.f_heads, self.f_folds = {}, {}, {}
+        was = settings().value('finish_folded', []) or []
+        self._folded = {was} if isinstance(was, str) else set(was)       # a list of one comes back as a word
         spec = {s[0]: s for s in SLIDERS}
         for gname, keys in GROUPS.items():
             heads = [self._group_head('finish', gname, {k: spec[k][1] for k in keys})]
@@ -1010,7 +1020,9 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
                 self.f_rows[k] = r
                 v.addWidget(r)
             if gname == tr('Màu'):                       # light and colour both: it stands after them
-                self.f_curve = self._curve_box()
+                self.f_curve = self._curve_box(fold=True)
+                self.f_folds['curve'] = self.f_curve.head
+                self.f_curve.head.clicked.connect(lambda: self._fold_group('curve'))
                 v.addWidget(self.f_curve)
             if gname == tr('Nền trời'):
                 self.f_flatten = QCheckBox(tr('Làm đều nền trời'))
@@ -1054,7 +1066,10 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             return
         self._load_saved_finish()
         rec = self.proj.data['state'].get(self.proj.stage_id(fi - 1), {})
-        self.f_sky.setVisible(presets.sky_uneven(self.proj.data['pipeline'], rec.get('art')))
+        art = rec.get('art') or {}
+        self.f_sky.setVisible(presets.sky_uneven(self.proj.data['pipeline'], art))
+        self.f_sky_text.setText(tr('Nền trời còn loang màu, một phần vì flat chụp quá tối. Gỡ nền kiểu Tự động thường sạch hơn.') if art.get('flat_light', 1) < .1 else
+                                tr('Nền trời còn loang màu. Gỡ nền kiểu Tự động thường sạch hơn.'))
         if self._finish_ready(rec, ('linear', 'starless')):
             self._start_preview((rec['art']['linear'], rec['art']['starless']), 'finish')
 
@@ -1335,6 +1350,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         for name in ('ha_span', 'ha_cut'):
             self.f_rows[name].setEnabled(self._view() in ('ha', 'rgb') or any(u.get(k) for k in ('ha_gain', 'ha_hue', 'rgb_gain', 'rgb_sat')))
         self.f_rows['soft_edge'].setEnabled(bool(u.get('soft')))
+        for name, why in (('ha_span', tr('Kéo một thanh Ha hoặc RGB trước')), ('ha_cut', tr('Kéo một thanh Ha hoặc RGB trước')), ('soft_edge', tr('Kéo Độ mềm chi tiết trước'))):
+            self.f_rows[name].set_why('' if self.f_rows[name].isEnabled() else why)
         self._mark_layers()
 
     def _alone(self):
@@ -1370,22 +1387,42 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         groups = LAYERS[i][2]
         for g, keys in GROUPS.items():
             here = g in groups
+            shut = i == 0 and self._fold_key(g) in self._folded
             shown = [k for k in keys if here and (full or k not in rare) and not (clean and k in cleanlook.UNUSED)
                      and (clean or k not in ('obj_faint', 'obj_edge'))
                      and not (k == 'neb_k' and pinned)]
             for k in keys:
-                self.f_rows[k].setVisible(k in shown)
-            for w in self.f_heads[g]:                    # one group needs no name, the layer button above says it; its button does
-                w.setVisible(bool(shown) and (i == 0 or g in AUTO['finish']))
+                self.f_rows[k].setVisible(k in shown and not shut)
+            for n, w in enumerate(self.f_heads[g]):      # one group needs no name, the layer button above says it; its button does
+                w.setVisible(bool(shown) and (i == 0 or g in AUTO['finish']) and not (shut and n))
+        self._mark_folds()
         self.f_flatten.setVisible(tr('Nền trời') in groups and full)
         self.f_mask.setVisible(tr('Nền trời') in groups and clean)
         self.f_pick.setVisible(not self.f_rows['temp'].isHidden())
         self.f_curve.setVisible(i == 0)
+        self.f_curve.body.setVisible('curve' not in self._folded)
         self.f_show_box.setVisible(0 < i != AREA_LAYER)
         self.f_area.setVisible(i == AREA_LAYER)
         dimmed = LAYERS[i][1] == 'sky' and self._alone() and not self.f_mask.isChecked()
         self.f_view_hint.setText(tr('Vật được làm tối cho dễ nhìn nền.') if dimmed else self.VIEW_HINT[i])
         self.f_view_hint.setVisible(i > 0 and bool(self.f_view_hint.text()))
+
+    @staticmethod
+    def _fold_key(g):
+        """a group as it is remembered: by its first slider, whatever language its name is in"""
+        return GROUPS[g][0] if g in GROUPS else g
+
+    def _fold_group(self, g):
+        self._folded ^= {self._fold_key(g)}
+        settings().setValue('finish_folded', sorted(self._folded))
+        self._show_rows()
+
+    def _mark_folds(self):
+        first = self.f_view.checkedId() <= 0
+        for g, head in self.f_folds.items():
+            moved = bool(self.ui_vals.get('curve')) if g == 'curve' else bool(self.ui_vals.get('hsl')) if g == tr('Màu từng dải') else \
+                any(not self.f_rows[k].is_default() for k in GROUPS[g])
+            head.show_as(self._fold_key(g) in self._folded, moved, not first)
 
     def _mark_layers(self):
         """a dot on every layer that has been adjusted: its sliders are out of sight when another one is chosen"""
@@ -1395,6 +1432,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             on = on or (view == 'area' and any(areas.moved(a) for a in self._areas()))
             b.setText(f'{name} •' if on else name)
             b.setAccessibleName(tr('Lớp {name}').format(name=name) + (tr(', đã chỉnh') if on else ''))
+        self._mark_folds()
 
     def _band_changed(self, band):
         vals = (self.ui_vals.get('hsl') or {}).get(band, [0.0, 0.0, 0.0])
@@ -1448,8 +1486,8 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
             self._debounce.start()
 
     # ---------- the curve (gui/curve.py), and the picker of a neutral point
-    def _curve_box(self, parts=False):
-        w = CurveBox(parts)
+    def _curve_box(self, parts=False, fold=False):
+        w = CurveBox(parts, fold)
         w.changed.connect(self._curve_changed)
         w.let_go.connect(self._slider_released)
         return w
@@ -1596,7 +1634,7 @@ class FinishPageMixin(AreaMixin, RetouchMixin):
         if q and q.solo:
             self._show_region(q)
         what = tr('Xem trước') if vi == 0 else tr('Vùng {p0}').format(p0=REGION_SLIDERS[vi][0]) if q and q.solo else view.button(vi).text() if q else tr('Lớp {p0}').format(p0=LAYERS[vi][0])
-        self.v_caption.setText(tr('{what}, bản thu nhỏ').format(what=what))
+        self.v_caption.setText(what)               # that it is a small one is said beside 'Lưu và xuất'
         note, self._auto_note = getattr(self, '_auto_note', ''), ''
         if note or not self._band_note():
             self._finish_note(note or (tr('Đang chạy, xong mới xuất được.') if self.proc else

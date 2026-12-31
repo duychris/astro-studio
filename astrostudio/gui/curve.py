@@ -7,7 +7,7 @@ from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from .. import curves
-from .common import label, seg
+from .common import FoldHead, label, seg
 from .i18n import tr
 from .theme import C
 
@@ -263,22 +263,28 @@ class CurveBox(QWidget):
     let_go = pyqtSignal()
     PARTS = [('curve', tr('Cả ảnh')), ('curve_sky', tr('Trời')), ('curve_land', tr('Đất'))]
 
-    def __init__(self, parts=False):
+    def __init__(self, parts=False, fold=False):
         super().__init__()
         self.vals, self.hists = {}, {}
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 8, 0, 0)
         v.setSpacing(8)
         h = QHBoxLayout()
-        head = label(tr('Đường cong'), 'headline')
-        head.setStyleSheet('padding-top: 0px;')
-        h.addWidget(head, 1)
+        self.head = FoldHead(tr('Đường cong')) if fold else label(tr('Đường cong'), 'headline')
+        if not fold:
+            self.head.setStyleSheet('padding-top: 0px;')
+        h.addWidget(self.head, 1)
         self.b_reset = QPushButton(tr('Về thẳng'))
         self.b_reset.setObjectName('small')
         self.b_reset.setToolTip(tr('Bỏ mọi điểm của đường này'))
         self.b_reset.clicked.connect(self._reset)
         h.addWidget(self.b_reset)
         v.addLayout(h)
+        self.body = QWidget()                   # all but the name
+        v.addWidget(self.body)
+        v = QVBoxLayout(self.body)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(8)
         self.part = None
         if parts:
             box, self.part = seg([x[1] for x in self.PARTS])
