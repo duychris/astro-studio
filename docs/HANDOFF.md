@@ -16,7 +16,7 @@ Chủ dự án chọn "Sửa ở nhánh riêng", "chỉ dự án mới; thử M3
 - Giới hạn: rìa mờ dưới khoảng 6 lần nhiễu còn hơi lục. Vật thể sáng phủ quá nửa khung thì mốc trời (trung vị) nằm trong vật, chỉ đỡ một phần. Dự án M31 không ghi tên máy nên dùng ma trận trung bình.
 - VERIFIED (2026-12-31, commit 201a9a8): gate đủ `run_parallel.py` 902 mục, M31 và Orion lệch 0. Lượt đầu trượt một mục tính giờ của `nights_core`
   (77 giây, mức 60) khi máy đang kín CPU vì hai máy ảo điện thoại; chạy riêng lại trên cùng commit còn 16 giây, đạt hết. Không sửa mã hay ngưỡng.
-- PENDING: app điện thoại (`Core`) chưa có phần này.
+- App điện thoại: đã đo, không cần phần này. M31 lục nhất +2,9 %, thanh khử lục của app (mặc định bật) đưa về 0.
 
 ## Hoàn thiện DSO mất quầng sao và bụi (Claude, 2026-12-31, worktree `hoan-thien`, nhánh `fix/hoan-thien-giu-quang-sao`, tách từ `main` e67c2ba, đã gộp vào `main` 2026-12-31 cùng nhánh trên, chưa phát hành)
 
@@ -37,7 +37,7 @@ Chủ dự án, dự án `11-20261231T032104Z-1-001`: "vùng sao có soft star f
   VERIFIED: chạy bước thật ở cỡ gốc trên M42 và Deneb, đã xem ảnh. Tâm M42 dư lục 1,75 % xuống -0,19 %. M31 Dwarf (nửa cỡ) gần như không đổi. Ảnh giả có tinh vân giữa khung: dư lục 31 xuống 0 trên trời 1200; thiên hà giữa khung gần đáp án hơn cách cũ. Bước San nền 24 Mpx: 8 giây thành 13–15 giây.
   D600 không thử: mọi dự án D600 trên máy là ảnh Ngân Hà, không đi qua bước này.
 - VERIFIED: gate đủ, xem mục trên. `gui_look` đạt hết với dự án kiểu `nebula`; kiểu `galaxy` trượt mục "defaults lead to the one look", trượt y như vậy trên `main` e67c2ba: app cố ý giữ `ha_local`, câu kiểm viết thiếu trường hợp đó, chưa sửa.
-- PENDING: app điện thoại (`Core/edit.cpp`, `Core/clean.cpp`) chưa có phần này.
+- App điện thoại: đã có phần giữ bụi, màu quầng và nền sáng, nhánh `fix/quang-sao-ria-luc` của repo `astro-studio-ipad`, chưa gộp. Lỗi cắt quầng không có ở đó; mảng xanh lá do ống kính đã sửa từ trước. Chi tiết: `Android/BAN-GIAO.md` của repo đó.
 - Thư mục repo chính vẫn ở `feat/timelapse` với phần chưa commit còn nguyên (chủ dự án chọn mở `main` ở thư mục riêng).
 
 ## 0.5.1 đã phát hành (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, worktree `github-en`)
