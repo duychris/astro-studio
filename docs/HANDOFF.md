@@ -1,6 +1,6 @@
 # Bàn giao
 
-Cập nhật: 2026-12-31, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
+Cập nhật: 2027-01-01, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
 ## Bộ ảnh Sony A7 III mod: thử app và sửa (Claude, 2026-12-31, worktree `a73-sua`, nhánh `fix/a73-mod`, tách từ `main` 94e4662, đã push, CHƯA gộp)
 
@@ -13,12 +13,15 @@ Chủ dự án: "Bỏ ra làm hết để test app đi", "nghiên cứu lại UX
 - `bge` ghi thêm `sky_left` = [lệch sáng, lệch màu] tính bằng %; `presets.sky_uneven` nhắc khi lệch màu quá 6 mà không có bước San nền. Mặc định vẫn `subsky`, không tự đổi.
 - `stack_camera` ghi `flat_light` (độ sáng giữa khung của flat, 1 = cháy), dưới 0,1 thì báo trong nhật ký và trong lời nhắc nền loang. Đo thật: NGC 8/11 18,7 %, Orion 30/11 5,0 %, Orion 31/10 0,7 %.
 - NGC 8/11: flat tối mép hơn ảnh sáng (mép trái 0,34 so với 0,46), chia flat xong mép sáng quá khoảng 35 %. Do ảnh nguồn, app không tính sai. Sau `subsky` nền còn lệch 122 % sáng, 90 % màu; cách "Tự động" còn khoảng 17 %, 16 %.
+- `bge.glow` (chỉ khi chọn kiểu "Tự động", dự án mới hoặc lúc người dùng chuyển sang): `background._corner_glow` gỡ cả quầng sáng ở góc. Lệch màu còn lại: Orion 30/11 từ 7,8 xuống 3,5 %, NGC 8/11 từ 11,2 xuống 7,1 %. Tinh vân ở góc giữ nguyên (NGC 14/11, 31/10, 20/10 không đổi).
+- `mw_split.walls` (dự án mới không có flat): `milkyway._one_sided` bỏ tường, cây một bên khỏi phép đo tối góc. Bộ 19/12: góc "còn 27 %" thành 61 %, hết vành tím. 8/11 và 18/12 trùng số cũ.
+- Orion 30/11: ba đốm tròn sáng nằm trùng ba hạt bụi chỉ có trong flat, không có trong ảnh sao. Do dữ liệu, xoá bằng cọ xoá đốm. Ý để dành: app bỏ qua hạt bụi của flat không thấy trong ảnh sao.
 - Số đo `sky_left` của ba bộ Orion sau `subsky`: màu lệch 9,0, 8,9, 13,5 %; cách "Tự động" còn 1,5, 1,4, 0,4 %. M31 Dwarf 2,2 %.
 - Cắt khung, bộ NGC 8/11: bản cũ còn 6024x1965 trên 4024 hàng.
 - VERIFIED: `tone_synthetic`, `lean_synthetic`, `robust_synthetic`, `camera_synthetic`, `framecheck_synthetic`, `curves_synthetic`, `keeplight_synthetic`, `autotune_synthetic`, `seethrough_synthetic`, `i18n_check`, `gui_dust`, `gui_takes`, `gui_newimport`, `gui_folds`, `gui_layers`, `gui_auto`, `gui_curve`, `gui_dot4_import`, `trails_synthetic`, `pano_synthetic`, `sets`.
 - VERIFIED trên ảnh Ngân Hà thật (18/12, tính bằng `preview.LayersPreview`): "Vùng sáng" -100 kéo quầng đèn xuống, trời giữ nguyên 64/58/71; "Vùng tối" +100 cũng giữ trời; "Khử mù" +60 làm trời sâu hơn. Pano chưa thử.
 - Đánh giá trang Hoàn thiện theo mức: [danh-gia-trang-hoan-thien.md](nghien-cuu/danh-gia-trang-hoan-thien.md).
-- Bản điện thoại: nhánh `feat/thanh-moi-a73` (mới nhất af29734, repo `astro-studio-ipad`) có Khử mù, Khử viền tím (deep-sky, Ngân Hà, pano), Vùng sáng và Vùng tối của mọi loại ảnh, cân nền bỏ qua tường sáng. COMPLETED_UNVERIFIED: mã dịch sạch, chưa chạy trên máy ảo.
+- Bản điện thoại: nhánh `feat/thanh-moi-a73` (mới nhất fb4fb85, repo `astro-studio-ipad`) có Khử mù, Khử viền tím (deep-sky, Ngân Hà, pano), Vùng sáng và Vùng tối của mọi loại ảnh, cân nền bỏ qua tường sáng, quầng sáng ở góc, tường một bên, ghép theo cỡ khung của số đông. VERIFIED: các bài `Tests/check.cpp`, `Tests/more.cpp` đạt trên lõi dựng bằng clang ở Windows. Chưa chạy máy ảo Android, iPhone.
 - PENDING: gate đủ trước khi xin gộp `main`; thử "Khử mù", "Vùng sáng", "Vùng tối" trên ảnh pano thật; thử bản điện thoại trên máy ảo (xem [so-sanh-dien-thoai.md](so-sanh-dien-thoai.md)).
 
 ## Kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, 2026-12-31, nhánh `feat/kho-mask-ha`, tách từ `main` c97d265, đã gộp vào `main` 2026-12-31, chủ dự án đồng ý, chưa phát hành)
