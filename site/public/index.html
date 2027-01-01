@@ -35,6 +35,7 @@
   <a class="brand" href="/"><img src="/img/icon-180.png" width="32" height="32" alt="">SkyRadar Astro Studio</a>
   <nav aria-label="Trong trang">
     <a href="#gioi-thieu">Hệ sinh thái</a>
+    <a href="#quy-trinh">Quy trình</a>
     <a href="#anh">Star Trails</a>
     <a href="#timelapse">Timelapse</a>
     <a href="#tinh-van">Deep Sky</a>
@@ -58,7 +59,7 @@
       <h1>Stack &amp; hậu kỳ ảnh thiên văn từ RAW</h1>
     </div>
     <div>
-      <p class="lead">Hỗ trợ Dải Ngân Hà có tiền cảnh, tinh vân, star trails, panorama và timelapse trên Windows, macOS, Linux. Tiền xử lý giữ nguyên độ sáng và màu gốc của cảm biến; hậu kỳ bằng thanh trượt tách lớp.</p>
+      <p class="lead">Đưa file RAW vào, lấy ảnh hoàn chỉnh ra, mọi bước đều làm trong app. Hỗ trợ Dải Ngân Hà có tiền cảnh, tinh vân, star trails, panorama và timelapse trên Windows, macOS, Linux. Tiền xử lý giữ nguyên độ sáng và màu gốc của cảm biến; hậu kỳ bằng thanh trượt tách lớp.</p>
       <div class="get-list" role="group" aria-label="Tải Astro Studio">
         <div class="on" role="group" aria-labelledby="tai-win">
           <h2 id="tai-win"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg>Windows</h2>
@@ -121,11 +122,36 @@
   <div class="pillars">
     <div class="pillar"><b>Đúng nguyên bản RAW</b><span>Không tự kéo sáng, không dìm vùng tối, không đổi màu ở bước tiền xử lý. Khi thanh trượt ở 0, ảnh đúng như cảm biến ghi nhận.</span></div>
     <div class="pillar"><b>Một app, năm thể loại</b><span>Dải Ngân Hà có tiền cảnh, tinh vân Deep‑sky/Mosaic, Star Trails, Panorama và Timelapse trong cùng một giao diện.</span></div>
-    <div class="pillar"><b>Tự chủ hoàn toàn</b><span>Từ bản 0.3.9 không còn gọi Siril; toàn bộ lõi giải màu, định vị sao và ghép ảnh chạy bằng code riêng của app.</span></div>
+    <div class="pillar"><b>Làm trọn trong một app</b><span>Từ file RAW tới ảnh xuất ra không phải mở app nào khác. Mười hai bước nằm ngay dưới đây.</span></div>
   </div>
 </section>
 
-<section class="band" id="anh">
+<section class="band" id="quy-trinh">
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">Quy trình khép kín</span>
+      <h2>Từ file RAW tới ảnh hoàn chỉnh trong một app</h2>
+    </div>
+    <p class="lead">Các bước dưới đây đều chạy trên máy của bạn, bằng code app tự viết. Ảnh tinh vân đi đủ cả mười hai bước. Dải Ngân Hà, panorama, star trail và timelapse có đường đi riêng, app tự bỏ bước không cần.</p>
+  </div>
+  <ol class="steps flow">
+    <li><h3>Nhập ảnh</h3>Kéo cả thẻ nhớ vào cũng được. App chia light, dark, flat, bias, tách từng lượt chụp, chỉ ra tấm hỏng, mất nét, rung hay có mây. Bỏ tấm nào là do bạn.</li>
+    <li><h3>Hiệu chuẩn</h3>Trừ mức đen đọc từ chính file RAW, trừ dark, chia flat, vá điểm nóng. Không chụp flat thì app tự san góc tối của ống kính.</li>
+    <li><h3>Giải màu</h3>Dựng ảnh màu từ cảm biến Bayer, có nhánh riêng cho X‑Trans của Fujifilm.</li>
+    <li><h3>Căn sao và ghép</h3>Đo sao trên từng tấm, bù méo ống kính góc rộng, loại vệt máy bay và vệ tinh. Ảnh có tiền cảnh thì đất ghép riêng, trời ghép riêng.</li>
+    <li><h3>Gỡ nền</h3>Lấy đi quầng đèn thành phố và ánh sáng lệch ở góc ảnh. Chỗ có tinh vân được chừa ra.</li>
+    <li><h3>Định vị sao</h3>Nhận ra vùng trời từ hình các ngôi sao, không cần nhập toạ độ hay tiêu cự. Ảnh M31 chụp bằng Dwarf 3 khớp 1.805 sao Gaia, sai số 0,07 px.</li>
+    <li><h3>Cân màu</h3>So màu sao trong ảnh với màu đã đo của chính những sao đó trong danh mục Gaia của ESA.</li>
+    <li><h3>Khử nhiễu, làm nét</h3>Tính từ dữ liệu của chính tấm ảnh. Không dùng AI vẽ thêm chi tiết.</li>
+    <li><h3>Tách sao</h3>App học hình dáng ngôi sao ngay trên ảnh của bạn rồi lấy sao ra thành một lớp, để chỉnh tinh vân mà sao không đổi.</li>
+    <li><h3>Khoanh vùng</h3>App tự khoanh dải Ngân Hà và các đám khí hydro đỏ. Xem được vùng đó phủ trên ảnh, tô thêm bằng cọ hoặc tẩy bớt.</li>
+    <li><h3>Hoàn thiện</h3>Kéo thanh cho từng lớp: Ngân Hà, Ha, RGB, nền trời, sao, mặt đất. Có nút Tự động cho từng nhóm và Ctrl+Z để quay lại.</li>
+    <li><h3>Xuất ảnh</h3>TIFF 16‑bit, JPG kèm thanh thông tin chụp, hoặc video MP4 với timelapse. File RAW gốc không bị động tới.</li>
+  </ol>
+  <p class="note after">Dừng giữa chừng rồi mở lại thì app chạy tiếp từ bước đang dở. Đổi một thông số thì chỉ bước đó và các bước sau phải chạy lại. App dùng dữ liệu sao của ESA Gaia, LibRaw để đọc RAW, FFmpeg để xuất video và một số thư viện mã mở khác, ghi đủ tên và giấy phép trong <a href="https://github.com/duychris/astro-studio/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</p>
+</section>
+
+<section class="band app" id="anh">
   <div class="sec-head">
     <div>
       <span class="eyebrow">Star Trails · 0.4.0</span>
@@ -148,7 +174,7 @@
   </ul>
 </section>
 
-<section class="band app" id="timelapse">
+<section class="band" id="timelapse">
   <div class="sec-head">
     <div>
       <span class="eyebrow">Timelapse</span>
@@ -170,7 +196,7 @@
   </dl>
 </section>
 
-<section class="band" id="tinh-van">
+<section class="band app" id="tinh-van">
   <div class="sec-head">
     <div>
       <span class="eyebrow">Kết quả xuất trực tiếp</span>
@@ -195,7 +221,7 @@
   <p class="note after">Phiên bản: lõi Ngân Hà đầu trang (0.3.9), star trails (0.4.0), Vùng Orion (0.5.0), timelapse (0.3.8), Vòng Barnard &amp; M42 (0.3.2).</p>
 </section>
 
-<section class="band app" id="cach-dung">
+<section class="band" id="cach-dung">
   <div class="sec-head">
     <div>
       <span class="eyebrow">Giao diện &amp; Tính năng</span>
@@ -232,21 +258,6 @@
     </dl>
   </div>
 </section>
-
-<section class="band" id="ben-trong"><div class="split">
-  <div>
-    <span class="eyebrow">Kiến trúc 0.3.9+</span>
-    <h2>Lõi xử lý tự viết, không gọi Siril</h2>
-    <p class="lead after">Thông số kỹ thuật của engine xử lý ảnh.</p>
-  </div>
-  <dl class="rows">
-    <div><dt>Stack &amp; méo ống kính</dt><dd>Đo sao từng khung, bù méo góc rộng, loại vệt máy bay đồng bộ 3 kênh màu, trọng số cao cho khung nét.</dd></div>
-    <div><dt>Hiệu chuẩn &amp; giải màu</dt><dd>Trừ mức đen cảm biến, chia flat, vá điểm nóng; Bayer RCD và nhánh riêng Fuji X‑Trans.</dd></div>
-    <div><dt>Định vị sao (Plate solving)</dt><dd>Blind solve từ hình sao (không cần toạ độ/tiêu cự). M31 Dwarf 3: khớp 1.805 sao Gaia, sai số 0,07 px.</dd></div>
-    <div><dt>Cân màu ESA Gaia</dt><dd>Tính theo phổ hoặc nhiệt độ sao Gaia. Ngân Hà từ RAW cân trời theo sao, đất cân riêng.</dd></div>
-    <div><dt>Thư viện nền tảng</dt><dd>LibRaw, RCD (Luis Sanz Rodríguez), dữ liệu sao &amp; cảm biến từ nhóm <a href="https://siril.org">Siril</a>, NumPy, SciPy, OpenCV, Astropy, Numba, Qt, FFmpeg. Chi tiết: <a href="https://github.com/duychris/astro-studio/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</dd></div>
-  </dl>
-</div></section>
 
 <section class="band app" id="cai-dat">
   <div class="sec-head">
@@ -288,7 +299,7 @@
     <h3>Thông số chung</h3>
     <dl class="rows pair">
       <div><dt>Đầu vào</dt><dd>RAW (NEF, ARW, CR2, CR3, RAF, DNG), FITS, TIFF, Dwarf 3, Seestar; Timelapse thêm JPG.</dd></div>
-      <div><dt>Danh mục Gaia</dt><dd>1,2 GB, tải một lần trong app (tự dùng chung nếu máy có sẵn Siril).</dd></div>
+      <div><dt>Danh mục Gaia</dt><dd>1,2 GB, app hỏi rồi tải một lần.</dd></div>
       <div><dt>Ổ đĩa trống</dt><dd>Ước tính trước khi chạy (~3 GB cho 6 tấm RAW Nikon D600).</dd></div>
       <div><dt>Ngôn ngữ &amp; mã nguồn</dt><dd>Tiếng Việt, tiếng Anh · GPL‑3.0 tại <a href="https://github.com/duychris/astro-studio">GitHub</a>.</dd></div>
     </dl>
@@ -325,7 +336,7 @@
     <details><summary>Mã kiểm tra SHA‑256</summary><p>Windows: <span class="hash" id="sha-win">5d64998db30aae477e4d3a99b143e8b741648437495bae50f27c8df545d2a6ce</span></p><p>Windows (.zip): <span class="hash" id="sha-win-zip">149f8714788b1b83ba86d13587eaf3157cd29f2d52ca92740c056c86959bb1cd</span></p><p>Mac (Apple Silicon): <span class="hash" id="sha-mac">cc8bd0e6199897b310b9761079a6ce26ed31a6557576f47a3f4cbea241c3cee4</span></p><p>Mac (Intel): <span class="hash" id="sha-mac-intel">5bc0d5a27ae93f5e854575f7e0958f8196120f9402a938aa48e4cb2ec7b89271</span></p><p>Linux: <span class="hash" id="sha-linux">516426eb8ed2adf36d0364ec82cd5671a98c2f170a25f14dcc906186df71c527</span></p></details>
     <details><summary>Ảnh có bị tải lên mạng không?</summary><p>Không. Xử lý 100% trên máy. Mạng chỉ dùng tải Gaia, model AI (tuỳ chọn) và kiểm tra bản mới (tắt được trong Trợ giúp).</p></details>
     <details><summary>Thiếu dark, flat, bias có chạy được không?</summary><p>Được. Tự vá điểm nóng và san nền; có flat sẽ sạch bụi cảm biến hơn.</p></details>
-    <details><summary>Có cần cài Siril không?</summary><p>Không (từ 0.3.9). Nếu có sẵn Siril và danh mục Gaia, app đọc chung để khỏi tải 1,2 GB.</p></details>
+    <details><summary>Có phải cài thêm phần mềm nào không?</summary><p>Không. Bộ cài đã có đủ. Lần đầu cần định vị sao, app hỏi rồi tải danh mục Gaia 1,2 GB. Model AI tô sẵn đất (117 MB) thì tuỳ bạn, không tải vẫn tô bằng cọ được.</p></details>
     <details><summary>Người mới dùng được không? Có thay PixInsight?</summary><p>Dùng được cho người mới; đã quen PixInsight thì cứ dùng tiếp.</p></details>
     <details><summary>Có bản điện thoại hoặc Linux ARM không?</summary><p>Chưa. Bản Android và iOS sắp ra mắt. Hiện có Windows 64‑bit, macOS (Apple Silicon &amp; Intel) và Linux x86_64.</p></details>
   </div>
