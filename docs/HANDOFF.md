@@ -15,7 +15,7 @@ Chủ dự án: "Build bản update 0.6.0 cho đa nền tảng máy tính", "Đ�
 - Bài cửa sổ: 27 trên 31 đạt. `gui_dot4` trượt khi chạy bốn bài cùng lúc, chạy riêng thì đạt. `gui_stackfile`, `gui_dust` trượt sẵn từ trước, `gui_dot2` chê `app.py`, `finish.py` dài quá 1.000 dòng.
 - VERIFIED: GitHub Releases `v0.6.0` (Latest), tag ở fef2675 là commit dựng; năm tệp trùng SHA-256 với trang, tải được khi không đăng nhập.
 - VERIFIED, trang chủ mới đã lên: mười hai bước ở cả hai thứ tiếng, không còn nhắc Siril, StarNet, Cosmic Clarity, GraXpert. Bài "Sequator cho Mac" vẫn nhắc Siril vì so sánh app. Nguồn dữ liệu của Siril phải giữ trong `THIRD_PARTY.md` (giấy phép GPL).
-- Mac kiểm lại (53110379100): chip Apple đạt hết. Chip Intel: cửa sổ đạt, GitHub báo đỏ chỉ vì rớt mạng lúc gửi ảnh chụp; phần engine còn đang chạy khi ghi dòng này, lượt đầu đạt 976 mục và chỉ trượt bài kiểm đã sửa.
+- VERIFIED, Mac kiểm lại (53110379100): hai loại chip đạt hết phần engine và cửa sổ. GitHub báo đỏ ở chip Intel chỉ vì rớt mạng lúc gửi ảnh chụp.
 - PENDING: chưa bấm nút cập nhật trong một app 0.5.1 thật.
 
 ## Bộ ảnh Sony A7 III mod: thử app và sửa (Claude, 2026-12-31, worktree `a73-sua`, nhánh `fix/a73-mod`, tách từ `main` 94e4662, đã gộp vào `main` 2027-01-01, chủ dự án đồng ý, chưa phát hành)
