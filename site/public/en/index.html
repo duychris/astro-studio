@@ -35,6 +35,7 @@
   <a class="brand" href="/en/"><img src="/img/icon-180.png" width="32" height="32" alt="">SkyRadar Astro Studio</a>
   <nav aria-label="On this page">
     <a href="#ecosystem">Ecosystem</a>
+    <a href="#workflow">Workflow</a>
     <a href="#pictures">Star Trails</a>
     <a href="#timelapse">Timelapse</a>
     <a href="#nebulae">Deep Sky</a>
@@ -58,7 +59,7 @@
       <h1>Stack &amp; finish astrophotos from RAW</h1>
     </div>
     <div>
-      <p class="lead">Milky Way with foreground, nebulae, star trails, panoramas and timelapse on Windows, macOS and Linux. Neutral pre‑processing preserves sensor brightness and color; layer‑based sliders handle the finish.</p>
+      <p class="lead">RAW files go in, a finished picture comes out, and every step happens in the app. Milky Way with foreground, nebulae, star trails, panoramas and timelapse on Windows, macOS and Linux. Neutral pre‑processing preserves sensor brightness and color; layer‑based sliders handle the finish.</p>
       <div class="get-list" role="group" aria-label="Download Astro Studio">
         <div class="on" role="group" aria-labelledby="tai-win">
           <h2 id="tai-win"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg>Windows</h2>
@@ -121,11 +122,36 @@
   <div class="pillars">
     <div class="pillar"><b>True to RAW</b><span>No forced stretching, crushed shadows or color shifts in pre‑processing. At 0, the stack matches your sensor data.</span></div>
     <div class="pillar"><b>One App, Five Modes</b><span>Milky Way with foreground, Deep‑sky/Mosaic, Star Trails, Panorama and Timelapse in one workspace.</span></div>
-    <div class="pillar"><b>Zero External Core</b><span>Independent of Siril since 0.3.9; demosaicing, blind plate solving and stacking run on native code.</span></div>
+    <div class="pillar"><b>One app from start to end</b><span>You never have to open another program between the RAW files and the exported picture. The twelve steps are right below.</span></div>
   </div>
 </section>
 
-<section class="band" id="pictures">
+<section class="band" id="workflow">
+  <div class="sec-head">
+    <div>
+      <span class="eyebrow">The whole workflow</span>
+      <h2>From RAW files to a finished picture in one app</h2>
+    </div>
+    <p class="lead">Every step below runs on your own computer, in code written for this app. Nebula pictures go through all twelve. Milky Way, panorama, star trail and timelapse projects have routes of their own, and the app leaves out what they do not need.</p>
+  </div>
+  <ol class="steps flow">
+    <li><h3>Import</h3>Drop a whole memory card if you like. The app sorts lights, darks, flats and bias frames, splits separate sets, and points out damaged, blurred, shaken or cloudy frames. You decide which to drop.</li>
+    <li><h3>Calibrate</h3>Subtracts the black level read from the RAW file itself and the darks, divides by the flats, repairs hot pixels. Without flats, the app levels the dark corners of the lens.</li>
+    <li><h3>Demosaic</h3>Builds the color picture from Bayer sensors, with a separate path for Fujifilm X‑Trans.</li>
+    <li><h3>Align and stack</h3>Measures the stars in each frame, corrects wide‑angle distortion, rejects plane and satellite trails. With a foreground, land and sky are stacked separately.</li>
+    <li><h3>Remove the background</h3>Takes out city glow and uneven light in the corners. Areas with nebula are left alone.</li>
+    <li><h3>Plate solve</h3>Recognizes the field from the pattern of stars, with no coordinates or focal length to type in. An M31 from a Dwarf 3 matched 1,805 Gaia stars with an error of 0.07 px.</li>
+    <li><h3>Calibrate color</h3>Compares the stars in your picture with the measured colors of the same stars in the ESA Gaia catalog.</li>
+    <li><h3>Denoise and sharpen</h3>Worked out from the data in your picture. No AI draws in extra detail.</li>
+    <li><h3>Separate the stars</h3>The app learns what a star looks like in your picture, then lifts the stars onto a layer of their own, so you can work on the nebula without changing them.</li>
+    <li><h3>Find the areas</h3>The app outlines the Milky Way and the red hydrogen clouds. You can see each area on the picture, paint more or erase some.</li>
+    <li><h3>Finish</h3>Sliders for each layer: Milky Way, Ha, RGB, sky, stars, land. Each group has an Automatic button, and Ctrl+Z takes you back.</li>
+    <li><h3>Export</h3>16‑bit TIFF, JPG with a bar of shooting data, or MP4 video for timelapse. Your RAW files are never changed.</li>
+  </ol>
+  <p class="note after">Stop halfway and the app carries on from that step next time. Change a setting and only that step and the ones after it run again. The app uses star data from ESA Gaia, LibRaw to read RAW files, FFmpeg to write video and some other open‑source libraries, all listed with their licenses in <a href="https://github.com/duychris/astro-studio/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</p>
+</section>
+
+<section class="band app" id="pictures">
   <div class="sec-head">
     <div>
       <span class="eyebrow">Star Trails · 0.4.0</span>
@@ -148,7 +174,7 @@
   </ul>
 </section>
 
-<section class="band app" id="timelapse">
+<section class="band" id="timelapse">
   <div class="sec-head">
     <div>
       <span class="eyebrow">Timelapse</span>
@@ -170,7 +196,7 @@
   </dl>
 </section>
 
-<section class="band" id="nebulae">
+<section class="band app" id="nebulae">
   <div class="sec-head">
     <div>
       <span class="eyebrow">Direct Output</span>
@@ -195,7 +221,7 @@
   <p class="note after">Versions: Milky Way header (0.3.9), star trails (0.4.0), Orion (0.5.0), timelapse (0.3.8), Barnard's Loop &amp; M42 (0.3.2).</p>
 </section>
 
-<section class="band app" id="how">
+<section class="band" id="how">
   <div class="sec-head">
     <div>
       <span class="eyebrow">Interface &amp; Features</span>
@@ -232,21 +258,6 @@
     </dl>
   </div>
 </section>
-
-<section class="band" id="inside"><div class="split">
-  <div>
-    <span class="eyebrow">Architecture 0.3.9+</span>
-    <h2>In‑house core, no Siril dependency</h2>
-    <p class="lead after">Engine specifications.</p>
-  </div>
-  <dl class="rows">
-    <div><dt>Stacking &amp; distortion</dt><dd>Per‑frame star measurement, wide‑angle distortion correction, 3‑channel trail rejection, sharpness weighting.</dd></div>
-    <div><dt>Calibration &amp; demosaic</dt><dd>Sensor black‑level subtraction, flat division, hot‑pixel repair; Bayer RCD and dedicated Fuji X‑Trans.</dd></div>
-    <div><dt>Plate solving</dt><dd>Blind solve from star geometry (no EXIF focal length/coords needed). Dwarf 3 M31: 1,805 Gaia stars, 0.07 px error.</dd></div>
-    <div><dt>ESA Gaia color</dt><dd>Spectral or temperature star calibration; Milky Way RAWs calibrate sky on stars and land separately.</dd></div>
-    <div><dt>Third‑party stack</dt><dd>LibRaw, RCD (Luis Sanz Rodríguez), catalogs &amp; sensor curves by <a href="https://siril.org">Siril</a>, NumPy, SciPy, OpenCV, Astropy, Numba, Qt, FFmpeg. List: <a href="https://github.com/duychris/astro-studio/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</dd></div>
-  </dl>
-</div></section>
 
 <section class="band app" id="install">
   <div class="sec-head">
@@ -288,7 +299,7 @@
     <h3>System specs</h3>
     <dl class="rows pair">
       <div><dt>Inputs</dt><dd>RAW (NEF, ARW, CR2, CR3, RAF, DNG), FITS, TIFF, <a href="/en/dwarf-3-seestar-processing/">Dwarf 3 &amp; Seestar</a>; Timelapse adds JPG.</dd></div>
-      <div><dt>Gaia catalog</dt><dd>1.2 GB one‑time download in app (reuses existing Siril catalog if found).</dd></div>
+      <div><dt>Gaia catalog</dt><dd>1.2 GB. The app asks, then downloads it once.</dd></div>
       <div><dt>Disk space</dt><dd>Estimated before run (~3 GB for six Nikon D600 RAWs).</dd></div>
       <div><dt>Languages &amp; license</dt><dd>English, Vietnamese · GPL‑3.0 on <a href="https://github.com/duychris/astro-studio">GitHub</a>.</dd></div>
     </dl>
@@ -325,7 +336,7 @@
     <details><summary>SHA‑256 checksums</summary><p>Windows: <span class="hash" id="sha-win">5d64998db30aae477e4d3a99b143e8b741648437495bae50f27c8df545d2a6ce</span></p><p>Windows (.zip): <span class="hash" id="sha-win-zip">149f8714788b1b83ba86d13587eaf3157cd29f2d52ca92740c056c86959bb1cd</span></p><p>Mac (Apple Silicon): <span class="hash" id="sha-mac">cc8bd0e6199897b310b9761079a6ce26ed31a6557576f47a3f4cbea241c3cee4</span></p><p>Mac (Intel): <span class="hash" id="sha-mac-intel">5bc0d5a27ae93f5e854575f7e0958f8196120f9402a938aa48e4cb2ec7b89271</span></p><p>Linux: <span class="hash" id="sha-linux">516426eb8ed2adf36d0364ec82cd5671a98c2f170a25f14dcc906186df71c527</span></p></details>
     <details><summary>Are photos uploaded?</summary><p>No. 100% local processing. Network is only used for Gaia catalog, optional AI land model, or update checks (disableable in Help).</p></details>
     <details><summary>Stacking without darks, flats, bias?</summary><p>Supported. Auto hot‑pixel repair and background leveling; flats still clean dust better.</p></details>
-    <details><summary>Is Siril required?</summary><p>No (since 0.3.9). Existing Siril Gaia catalogs are reused automatically to skip the 1.2 GB download.</p></details>
+    <details><summary>Do I need to install anything else?</summary><p>No, the installer has everything. The first time it needs to find the stars, the app asks and downloads the 1.2 GB Gaia catalog. The AI model that paints the land for you (117 MB) is optional; you can always paint with the brush.</p></details>
     <details><summary>Beginner friendly? Replaces PixInsight?</summary><p>Designed for beginners; if PixInsight works for you, keep using it.</p></details>
     <details><summary>Phone or ARM Linux builds?</summary><p>Not yet. Android and iOS are coming soon. Today: 64‑bit Windows, macOS (Apple Silicon &amp; Intel) and x86_64 Linux.</p></details>
   </div>
