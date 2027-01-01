@@ -2,7 +2,7 @@
 
 Cập nhật: 2027-01-01, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
-## Bộ ảnh Sony A7 III mod: thử app và sửa (Claude, 2026-12-31, worktree `a73-sua`, nhánh `fix/a73-mod`, tách từ `main` 94e4662, đã push, CHƯA gộp)
+## Bộ ảnh Sony A7 III mod: thử app và sửa (Claude, 2026-12-31, worktree `a73-sua`, nhánh `fix/a73-mod`, tách từ `main` 94e4662, đã gộp vào `main` 2027-01-01, chủ dự án đồng ý, chưa phát hành)
 
 Chủ dự án: "Bỏ ra làm hết để test app đi", "nghiên cứu lại UX UI của phần edit luôn", "lỗi đâu tự sửa", "check kỹ các step". Ảnh: 594 RAW, 7 buổi, 10 lượt chạy.
 
@@ -32,7 +32,7 @@ Chủ dự án: "Bỏ ra làm hết để test app đi", "nghiên cứu lại UX
 - Orion 28/11: đốm đen lớn nhất trên nền là bụi cảm biến (cùng chỗ trong RAW tấm đầu, giữa, cuối, tối 2 tới 3 %), bộ này không có flat. Các đốm nhỏ hơn có lẽ cũng vậy, chưa đo (ASSUMPTION).
 - CHƯA làm: 11 tấm trong `Orion 31_10/tiền cảnh` chưa ghép vào ảnh nào.
 - VERIFIED: gate đủ `run_parallel.py` trên mã cuối của nhánh (2027-01-01 14:06), 983 mục đạt, M31 và Orion lệch 0; `i18n_check` đạt. Ảnh xem trước của vệt sao theo cách mới chưa thử trên ảnh thật.
-- PENDING: chủ dự án chọn số trong các bảng màu; hỏi có đổi mặc định gỡ nền sang "Tự động"; hỏi gộp `main`; thử bản điện thoại trên máy ảo (xem [so-sanh-dien-thoai.md](so-sanh-dien-thoai.md)).
+- PENDING: chủ dự án chọn số trong các bảng màu; hỏi có đổi mặc định gỡ nền sang "Tự động"; chạy lại 8 bộ bằng mã cuối; thử bản điện thoại trên máy ảo (xem [so-sanh-dien-thoai.md](so-sanh-dien-thoai.md)).
 
 ## Kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, 2026-12-31, nhánh `feat/kho-mask-ha`, tách từ `main` c97d265, đã gộp vào `main` 2026-12-31, chủ dự án đồng ý, chưa phát hành)
 
