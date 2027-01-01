@@ -65,6 +65,37 @@ def corner_scene(kind, seed=5):
     return (a[..., None] + c + rng.normal(0, 8, (H, W, 3))).astype(np.float32), c
 
 
+def lamp_scene(lit, seed=6):
+    """A roof in a corner, 20 times as bright as the sky, a small nebula where its light ends. lit: the roof throws light on the sky; else a
+    faint cloud lies beside it, as bright far from the roof as near it -> (picture, that light or cloud, nebula, roof)"""
+    rng, d = np.random.default_rng(seed), np.maximum(300 - X - .8 * Y, 0)
+    roof, far = d > 0, np.maximum(X + .8 * Y - 300, 0) / 1.28
+    c = 900 * np.exp(-(far / 250) ** 1.5) if lit else 130 * np.clip((900 - far) / 120, 0, 1) * (.7 + .3 * np.sin(X / 90) * np.sin(Y / 70))
+    neb = 500 * np.exp(-((X - 950) / 60) ** 2 - ((Y - 420) / 60) ** 2)
+    a = np.where(roof, 20000, 1000 * (1 + .04 * (X / W - .5)) + c + neb)
+    return (a[..., None] + rng.normal(0, 8, (H, W, 3))).astype(np.float32), c, neb, roof
+
+
+def lamps(check):
+    """background.fit, glow: a lit roof in the corner throws light on the sky; it goes, a nebula in it and a cloud beside a roof stay"""
+    for lit in (True, False):
+        a, c, neb, roof = lamp_scene(lit)
+        x, left_, core = a.transpose(2, 0, 1) / 65535, [], []
+        near = (c > .25 * c[~roof].max()) & (cv2.dilate(roof.astype(np.uint8), np.ones((91, 91), np.uint8)) == 0) & (neb < 5)
+        for how in ({}, {'glow': True}):
+            s, _ = background.fit(x, log=QUIET, **how)
+            y = background.remove(x, s).transpose(1, 2, 0).mean(2) * 65535
+            y -= np.median(y[900:1150, 1300:1700])
+            left_.append(float(y[near].mean() / c[near].mean()))
+            ring = (np.hypot(X - 950, Y - 420) > 150) & (np.hypot(X - 950, Y - 420) < 190)
+            core.append(float((np.median(y[410:430, 940:960]) - np.median(y[ring])) / 500))
+        if lit:
+            check('automatic background: the light a lit roof throws on the sky goes', left_[1] < .15 < .5 < left_[0], f'{100 * left_[0]:.0f} % left without the rule, {100 * left_[1]:.0f} % with it')
+            check('automatic background: and a nebula at its end stays', core[1] > .85, f'{100 * core[1]:.0f} %')
+        else:
+            check('automatic background: a cloud beside a roof is no such light, it stays as it was', left_[0] == left_[1], f'{100 * left_[1]:.0f} % left')
+
+
 def corners(check):
     """background.fit, glow: smooth light in a corner is the sky's, a nebula there is not"""
     for kind in ('town', 'red', 'cloud'):
@@ -80,6 +111,7 @@ def corners(check):
             check('automatic background: the light of a town in a corner goes', kept[1] < .2 < kept[0], f'{100 * kept[0]:.0f} % left without the rule, {100 * kept[1]:.0f} % with it')
         else:
             check(f'automatic background: what is in the corner is no town ({kind}), it stays as it was', kept[0] == kept[1], f'{100 * kept[1]:.0f} % left')
+    lamps(check)
     pl = presets.linear_chain('astro')
     check('automatic background: new projects take the corners along, a project made before keeps its picture', pl[0]['params'].get('glow') is True and background.DEFAULTS['glow'] is False)
 

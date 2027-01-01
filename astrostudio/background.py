@@ -125,6 +125,46 @@ def _corner_glow(m, sky, base, textured):
     return len(more) < 3 or more[0] < 2 * max(more[1], 1e-12)
 
 
+def _lamp_glow(m, sky, base, spread):
+    """A lit roof or wall in a corner throws its light on the sky beside it: of the tiles m around it, those that are only that light,
+    or None. The roof itself, many times as bright as the sky, stays an object, and so does what stands out of the smooth glow: a
+    nebula at its far end (Orion 20/10: the roof 20 to 40 times the sky, the glow from twice the sky down to nothing). spread: of
+    the sky tiles"""
+    gh, gw = m.shape
+    lum, sky0 = sky.mean(0), float(base.mean())
+    n, lab = cv2.connectedComponents((m & (lum > 4 * sky0)).astype(np.uint8), connectivity=8)
+    roof = np.zeros_like(m)
+    for i in range(1, n):
+        w = lab == i
+        if w[0, 0] or w[0, -1] or w[-1, 0] or w[-1, -1]:
+            roof |= w
+    if not roof.any() or roof.mean() > .25:
+        return None
+    near = cv2.dilate(roof.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0      # its edge runs through these tiles
+    on = m & ~near
+    if on.sum() < 30:
+        return None
+    yy, xx = np.mgrid[:gh, :gw]
+    y, x = yy / gh - .5, xx / gw - .5
+    A = np.stack([np.ones_like(y), y, x, y * y, x * x, x * y, y ** 3, y * y * x, y * x * x, x ** 3], -1)
+    fine = on                                    # tiles with a texture as well: a steep glow looks like one
+    for _ in range(4):                           # what stands out of the glow has no say in its shape
+        if fine.sum() < 30:
+            return None
+        surf = A @ np.linalg.lstsq(A[fine], lum[fine], rcond=None)[0]
+        out = lum - surf
+        fine = on & (out < 2.5 * max(spread, 1.4826 * np.median(np.abs(out[fine]))))
+    if fine.sum() < .6 * on.sum() or out[fine].var() > .03 * lum[fine].var():
+        return None
+    far = cv2.distanceTransform((~near).astype(np.uint8), cv2.DIST_L2, 5)
+    close = fine & (far <= 4)                    # strong beside the roof, fading away from it. Orion 28/11 has a wall and no glow:
+    if not close.any() or np.median(lum[close]) < 1.3 * sky0 or np.corrcoef(far[fine], lum[fine])[0, 1] > -.6:       # the nebula there
+        return None                              # is 11 % above the sky, twenty tiles away as well
+    n, lab, stat, _ = cv2.connectedComponentsWithStats((on & ~fine).astype(np.uint8), connectivity=8)
+    nebula = np.isin(lab, [i for i in range(1, n) if stat[i, cv2.CC_STAT_AREA] >= 4])
+    return on & ~(cv2.dilate(nebula.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+
+
 def fit(img, smoothing=0.5, degree=3, grid=64, protect=2.5, glow=False, log=print, trace=False):
     """Sky surface of img (C, H, W) -> (surface (C, H, W) float32, keep (gh, gw) bool of the sky tiles)."""
     C, H, W = img.shape
@@ -180,6 +220,7 @@ def fit(img, smoothing=0.5, degree=3, grid=64, protect=2.5, glow=False, log=prin
     # light pollution near the horizon meeting the vignetted frame edge makes exactly that. A galaxy or
     # nebula crossing the frame stands far higher above the sky, or is textured.
     n, lab = cv2.connectedComponents(cv2.dilate(obj, ring), connectivity=8)   # as wide as the final margin
+    lamp = np.zeros(obj.shape, bool)
     for i in range(1, n):
         m = lab == i
         across = m.any(1).all() or m.any(0).all()
@@ -191,7 +232,13 @@ def fit(img, smoothing=0.5, degree=3, grid=64, protect=2.5, glow=False, log=prin
             obj[m] = 0
             if trace:
                 log(f'      corner ({m.mean() * 100:.0f} % of tiles) taken as the glow of a town or the lens')
-    new = settle(obj, r)
+        elif glow:
+            lit = _lamp_glow(m, sky, np.median(sky[:, keep], 1), sd)
+            if lit is not None:
+                lamp |= lit
+                if trace:
+                    log(f'      {lit.mean() * 100:.0f} % of tiles taken as the light of a lamp beside a lit roof')
+    new = settle(obj, r) | lamp
     if new.sum() >= nmin:
         keep = new
     if isinstance(trace, dict):

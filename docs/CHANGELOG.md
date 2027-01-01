@@ -6,6 +6,7 @@
 - **Hoàn thiện, Ngân Hà:** "Vùng sáng" nay kéo được dải sáng xuống mà trời và sao giữ nguyên; "Vùng tối" nâng đất mà trời không mù. Chỉ dự án mới.
 - **Ảnh Ngân Hà có tường hay cây che một bên không còn vành tím quanh mép.** App tưởng chỗ tối đó là tối góc của ống kính nên đẩy sáng cả vành ngoài. Dự án cũ không đổi ảnh.
 - **Gỡ nền kiểu Tự động gỡ được quầng sáng ở góc ảnh** (đèn thành phố, ống kính). Trước đây app tưởng đó là tinh vân nên chừa lại một góc xanh. Tinh vân nằm sát góc vẫn giữ nguyên. Dự án cũ không đổi ảnh.
+- **Gỡ nền kiểu Tự động gỡ được ánh đèn hắt lên trời cạnh mái nhà, bức tường.** Trước đây chỗ đó để lại một mảng xanh lớn. Mái nhà và tinh vân nằm trong quầng vẫn giữ nguyên. Dự án cũ không đổi ảnh.
 - **Pano không còn bỏ tấm chụp vào vùng trời ít sao sáng** (gần thiên cực nam, nơi có hai đám mây Magellan). App dùng thêm sao mờ khi đã biết ống kính từ các tấm khác. Bộ 35 tấm chụp thử trước đây mất một tấm ở góc, nay đủ. Dự án cũ không đổi ảnh.
 - **Soi từng tấm lúc nhập nhận ra mây kéo qua lâu.** Trước đây tấm bị mây chỉ được chỉ ra khi các tấm sát bên quang hơn, nên mây dày nửa tiếng thì sót tấm ở giữa. Mục tiêu lặn dần về chân trời không bị báo nhầm.
 - **Tách sao không còn làm lem ảnh cạnh tường hay mái nhà bị đèn rọi.** Trước đây một ô trời sát tường có thể bị tô gần hết bằng màu của tường, và vài chục sao sáng gần đó bị tưởng là thiên hà nên sót lại. Dự án cũ không đổi ảnh.
