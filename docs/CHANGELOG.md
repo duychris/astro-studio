@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 (Claude, dựng 2027-01-01, nhánh `feat/ban-0.6.0`, chưa phát hành)
+## 0.6.0 (Claude, phát hành 2027-01-01, nhánh `feat/ban-0.6.0`)
 
 Gồm mọi mục "0.6.0:" ngay dưới đây. Phần lớn chỉ áp cho dự án mới, dự án cũ giữ nguyên ảnh. Ngoại lệ: dự án tạo từ 29 tới 31/12/2026 có kéo thanh Ha thì bước hoàn thiện cần chạy lại.
 

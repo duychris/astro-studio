@@ -34,3 +34,5 @@ Chốt 2026-12-18: bản phát hành là bộ cài kèm sẵn công cụ ("hư�
 Đừng dùng `Start-Process -Wait` cùng `/REOPEN=1`: nó chờ tới khi người dùng đóng app. Cài xong thì so tệp với `dist/SkyRadar Astro Studio`.
 
 **2026-12-31, bản `.zip`:** chủ dự án bỏ ý tự cập nhật trong app cho bản `.zip` ("nhắc tải như cũ là ok"): app báo có bản mới và mở trang tải. Đừng đề xuất lại.
+
+**2027-01-01, bài kiểm phải đạt trên mọi máy:** bài nào bắt cách cũ phải hỏng quá một mức thì chọn ảnh thử hỏng rõ hẳn. Số sát mức trên Windows làm Linux và Mac báo trượt dù app đúng. Nhật ký lượt trượt ở Mac đọc bằng `gh api --allow-escape-sequences repos/…/actions/jobs/<số>/logs`.

@@ -2,6 +2,20 @@
 
 Cập nhật: 2027-01-01, Claude. Ghi đè file này khi trạng thái đổi; lịch sử nằm ở [CHANGELOG.md](CHANGELOG.md).
 
+## 0.6.0 đã phát hành trên studio.skyradar.vn (Claude, 2027-01-01, nhánh `feat/ban-0.6.0`, worktree `ban-060`)
+
+Chủ dự án: "Build bản update 0.6.0 cho đa nền tảng máy tính", "Đưa 0.6.0 lên trước rồi sửa sau".
+
+- Code app: `main` b51dc30 (A7 III mod) cộng `fix/ria-luc-co-ten-may` (phiên "Hoàn thiện ảnh bị hỏng"). Phần cộng đó đã vào `main` ở 8b53d71. Số bản, ghi chú, trang tải, bài kiểm sửa còn ở `feat/ban-0.6.0`, chưa vào `main`.
+- Tệp ở `dist/` của worktree `ban-060`, đều dựng từ fef2675 (Mac 53105619419, Linux 53105623633). Sau đó chỉ đổi một bài kiểm và trang tải.
+- VERIFIED, Windows: gate đủ 984 mục, `portable.py`, `update_installer.py`; bộ cài cài thử vào thư mục tạm với mã app riêng: 6.975 tệp trùng bản dựng, chạy được, gỡ được. Chưa cài đè lên máy chủ dự án.
+- VERIFIED, Mac và Linux: cửa sổ trên hai loại chip và bảy bản Linux, đã xem ảnh chụp. Lượt kiểm lại 53110375803 (Linux) đạt hết.
+- Lượt đầu trượt một mục ở cả Linux lẫn Mac: `own_stars`, "torn stairs beside a wall". Lỗi ở ảnh thử, không ở app: cách tách sao cũ chỉ hỏng 0,44 trên Windows, 0,25–0,33 ở máy khác, trong khi bài bắt phải hơn 0,4. Cách mới đạt ở cả 12 ảnh thử. Đã đổi số gieo 11 sang 13.
+- VERIFIED, trang thật: năm tệp trùng cỡ và mã kiểm ở cả hai thứ tiếng; code app 0.5.1 hỏi trang thì thấy 0.6.0 trên Windows, Mac, Linux. Ghi chú thật vừa ô cập nhật của 0.5.1 ở cửa sổ 1100×680.
+- Bài cửa sổ: 27 trên 31 đạt. `gui_dot4` trượt khi chạy bốn bài cùng lúc, chạy riêng thì đạt. `gui_stackfile`, `gui_dust` trượt sẵn từ trước, `gui_dot2` chê `app.py`, `finish.py` dài quá 1.000 dòng.
+- PENDING: Mac kiểm lại (53110379100); gộp `feat/ban-0.6.0` vào `main` và đăng GitHub Releases (hỏi chủ dự án); chưa bấm nút cập nhật trong một app 0.5.1 thật.
+- Trang chủ viết lại (quy trình mười hai bước, không nhắc app khác) ở `feat/trang-quy-trinh` 363c181, worktree `trang-quy-trinh`. Chưa đưa lên, chờ chủ dự án xem. Ghi nguồn dữ liệu của Siril vẫn phải giữ trong `THIRD_PARTY.md` vì giấy phép GPL.
+
 ## Bộ ảnh Sony A7 III mod: thử app và sửa (Claude, 2026-12-31, worktree `a73-sua`, nhánh `fix/a73-mod`, tách từ `main` 94e4662, đã gộp vào `main` 2027-01-01, chủ dự án đồng ý, chưa phát hành)
 
 Chủ dự án: "Bỏ ra làm hết để test app đi", "nghiên cứu lại UX UI của phần edit luôn", "lỗi đâu tự sửa", "check kỹ các step". Ảnh: 594 RAW, 7 buổi, 10 lượt chạy.
