@@ -1468,7 +1468,7 @@ def own_stars(tmp):
     check('own star removal: a ring without a heart is not taken for the shape of a star',
           np.isfinite(psf.p).all() and np.isfinite(psf.err).all() and np.allclose(psf.p[:, :, 0], 1), psf.p[:, 0, 0])
     # a lit wall that drifts through the frame leaves torn stairs beside it; specks there are no stars to learn from (Orion 28/11)
-    rng, (H, W) = np.random.default_rng(11), (700, 800)
+    rng, (H, W) = np.random.default_rng(13), (700, 800)          # 13: without 'even' it goes wrong by far (stray 2.7), so on every computer; 11 was .44 on Windows, .28 on Linux
     yy, xx = np.mgrid[:H, :W].astype(np.float32)
     sky = np.full((H, W), .03, np.float32)
     for k in range(6):
