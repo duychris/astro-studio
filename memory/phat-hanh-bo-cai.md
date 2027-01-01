@@ -36,3 +36,5 @@ Chốt 2026-12-18: bản phát hành là bộ cài kèm sẵn công cụ ("hư�
 **2026-12-31, bản `.zip`:** chủ dự án bỏ ý tự cập nhật trong app cho bản `.zip` ("nhắc tải như cũ là ok"): app báo có bản mới và mở trang tải. Đừng đề xuất lại.
 
 **2027-01-01, bài kiểm phải đạt trên mọi máy:** bài nào bắt cách cũ phải hỏng quá một mức thì chọn ảnh thử hỏng rõ hẳn. Số sát mức trên Windows làm Linux và Mac báo trượt dù app đúng. Nhật ký lượt trượt ở Mac đọc bằng `gh api --allow-escape-sequences repos/…/actions/jobs/<số>/logs`.
+
+**2027-01-01, `release.py publish` báo "on the site is another file":** có thể chỉ là mạng đứt lúc nó tải về để so, `remote()` không đếm byte nên ra mã sai. Tự tải lại file và so SHA-256 trước, trùng thì chạy lại lệnh.
