@@ -46,7 +46,7 @@ Chủ dự án chọn "Sửa rìa lục".
 - VERIFIED, M42 chạy trọn tới ảnh cuối, so với cách cũ: 0,8 % khung đổi quá 3/255, chỗ bớt lục nhiều nhất 3,7 mức và nằm ở mép khung; tinh vân đỏ giữ màu, chỗ cách cũ ngả hồng thì đỡ hồng.
 - Ba bản thử hỏng, đã bỏ: nới chốt đỏ/lục với mốc cũ làm rìa M31 ngả hồng; đổi mốc cho cả chốt chặn hydro làm Đầu Ngựa mất lục; hạ chốt đỏ/lục mà không chặn lam/đỏ thì vẽ vòng tím. Hai bản sau trượt `camera_colours`.
 - VERIFIED: `camera_colours` 15 mục (một mục mới dùng ma trận IMX678, ba mục cũ thử thêm khoá 2), `gui_dot4_import` đạt; M31 và Orion đã duyệt lệch 0. `run_gate.py` cả bộ 921 mục, 0 trượt.
-- PENDING: gộp vào `main` (hỏi chủ dự án). Các bài `gui_*` còn lại của `run_parallel.py` chưa chạy trên commit này.
+- Chủ dự án đã bảo "Gộp vào main" (2027-01-01). Các bài `gui_*`: xem mục 0.6.0.
 
 ## Bản thử cả hai máy (Claude, 2026-12-31, worktree `hoan-thien`, chưa phát hành)
 

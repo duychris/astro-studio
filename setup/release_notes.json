@@ -1,19 +1,19 @@
 {
- "version": "0.5.1",
+ "version": "0.6.0",
  "vi": [
-  "Ảnh xem trước đúng với CR2 của Canon, RAW điện thoại và Fujifilm.",
-  "Canon đời cũ không còn ra ảnh đen.",
-  "Trang Dự án và Nhập ảnh mới, tự tách các lượt chụp trong thẻ nhớ.",
-  "App báo tấm hỏng, mất nét, có mây.",
-  "Vùng Ngân Hà ôm sát dải sao, tô thêm hoặc tẩy bớt được.",
-  "Dự án cũ giữ nguyên ảnh."
+  "Thanh mới: Khử mù, Khử viền tím, Độ mạnh của mask.",
+  "Vùng sáng, Vùng tối lấy lại chi tiết mà trời không mù.",
+  "Deep-sky giữ quầng sao và dải bụi, M31 hết ngả lục.",
+  "Gỡ nền Tự động gỡ được quầng đèn ở góc ảnh, cạnh mái nhà.",
+  "Pano và ảnh ghép không còn mất tấm hay mất rìa.",
+  "Dự án cũ giữ nguyên ảnh, trừ ảnh có chỉnh Ha tạo 29–31/12."
  ],
  "en": [
-  "Right previews for Canon CR2, phone and Fujifilm RAW files.",
-  "Older Canon cameras no longer give a black image.",
-  "New Projects and Import pages; sets on a card are split for you.",
-  "Damaged, blurred and cloudy frames are pointed out.",
-  "The Milky Way area follows the band; paint or erase it.",
-  "Older projects keep their images."
+  "New sliders: Dehaze, Defringe and Mask strength.",
+  "Highlights and Shadows bring back detail without hazing the sky.",
+  "Deep-sky keeps star glow and dust; M31's rim is no longer green.",
+  "Auto background removal clears lamp glow in corners, by roofs.",
+  "Panoramas and stacks no longer lose frames or edges.",
+  "Older projects keep their images, except Ha edits from Dec 29–31."
  ]
 }

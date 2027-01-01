@@ -1,6 +1,10 @@
 # Changelog
 
-## Chưa phát hành: sửa sau khi chạy bộ ảnh Sony A7 III mod (Claude, 2026-12-31, nhánh `fix/a73-mod`)
+## 0.6.0 (Claude, dựng 2027-01-01, nhánh `feat/ban-0.6.0`, chưa phát hành)
+
+Gồm mọi mục "0.6.0:" ngay dưới đây. Phần lớn chỉ áp cho dự án mới, dự án cũ giữ nguyên ảnh. Ngoại lệ: dự án tạo từ 29 tới 31/12/2026 có kéo thanh Ha thì bước hoàn thiện cần chạy lại.
+
+## 0.6.0: sửa sau khi chạy bộ ảnh Sony A7 III mod (Claude, 2026-12-31, nhánh `fix/a73-mod`)
 
 - **Hoàn thiện, deep-sky:** thanh "Vùng sáng" nay lấy lại được lõi tinh vân mà sao vẫn trắng; "Vùng tối" nâng phần mờ mà không nâng nền trời thành mù. Áp cho dự án mới, dự án cũ giữ nguyên ảnh (bấm "Về mặc định" để dùng cách mới).
 - **Hoàn thiện, Ngân Hà:** "Vùng sáng" nay kéo được dải sáng xuống mà trời và sao giữ nguyên; "Vùng tối" nâng đất mà trời không mù. Chỉ dự án mới.
@@ -22,24 +26,25 @@
 - Sửa: ảnh Ngân Hà và pano xem ở từng bước bị ngả tím, ngả đỏ dù file ghép và ảnh cuối đúng màu. Nay mọi bước hiện đúng màu và độ sáng của file ghép. Chỉ là ảnh xem trước, không phải chạy lại.
 - Trang Hoàn thiện nhắc khi nền trời còn loang màu, có nút sang trang Màu & nền. Nhật ký báo khi flat chụp quá tối.
 - Sửa nhập ảnh: thả cả thư mục mẹ thì mỗi buổi lấy đúng dark, flat, bias của buổi mình; vài tấm ngắm thử không còn biến bộ ảnh thành mosaic; ảnh sáng lẫn trong thư mục dark bị loại; tên thư mục có "7m3" không còn thành M3.
-## Chưa phát hành: M31 hết ngả lục cả khi ảnh ghi tên máy (Claude, 2026-12-31, nhánh `fix/ria-luc-co-ten-may`)
+
+## 0.6.0: M31 hết ngả lục cả khi ảnh ghi tên máy (Claude, 2026-12-31, nhánh `fix/ria-luc-co-ten-may`)
 
 - Sửa: ảnh có ghi tên máy (DWARF 3) thì rìa M31 và thiên hà nhỏ M110 vẫn ngả xanh lục, dù ảnh không ghi tên máy đã hết. Nay cả hai mang màu ấm của sao.
 - Tinh vân đỏ và oxy giữ nguyên màu. Áp cho dự án mới; dự án cũ giữ nguyên ảnh.
 
-## Chưa phát hành: kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, gộp 2026-12-31, nhánh `feat/kho-mask-ha`)
+## 0.6.0: kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, gộp 2026-12-31, nhánh `feat/kho-mask-ha`)
 
 - **Thanh "Độ mạnh của mask"** cho vùng Ngân Hà và vùng Ha, cả ảnh deep sky (ở nhóm Tách Ha). Kéo trái: bỏ dần từ phần mờ, cuối cùng còn chỗ sáng nhất. Kéo phải: nhận thêm dần phần mờ. Để ở 0 thì ảnh không đổi.
 - **Gỡ hẳn bản đồ Hα của Finkbeiner.** Mask Ha dựa vào hình các tinh vân app tự vẽ, cho cả dự án mới lẫn dự án cũ.
 - **Dự án tạo từ 29 tới 31/12/2026 đổi mask Ha khi mở lại.** Nếu có kéo thanh Ha thì bước hoàn thiện báo cần chạy lại, ảnh sẽ khác đôi chút; các bước trước không phải chạy lại. Thanh Ha ở 0 thì ảnh không đổi. Dự án cũ hơn chưa từng dùng bản đồ này nên giữ nguyên.
 - **Mask Ha chỉ còn tinh vân, không lẫn dải Ngân Hà.** Cụm bụi quanh Antares, Rho Ophiuchi có riêng trong mask này.
 
-## Chưa phát hành: rìa thiên hà lớn hết ngả lục (Claude, 2026-12-31, nhánh `fix/am-luc-ria-thien-ha`)
+## 0.6.0: rìa thiên hà lớn hết ngả lục (Claude, 2026-12-31, nhánh `fix/am-luc-ria-thien-ha`)
 
 - Sửa: thiên hà phủ gần kín khung (M31) có lõi đúng màu nhưng rìa ngả xanh lục. Nay rìa mang màu ấm như phần trong, chỗ mờ nhất còn hơi lục nhẹ.
 - Tinh vân đỏ và oxy xanh lam giữ nguyên màu. Áp cho dự án mới; dự án cũ giữ nguyên ảnh.
 
-## Chưa phát hành: Hoàn thiện giữ quầng sao và dải bụi (Claude, 2026-12-31, nhánh `fix/hoan-thien-giu-quang-sao`)
+## 0.6.0: Hoàn thiện giữ quầng sao và dải bụi (Claude, 2026-12-31, nhánh `fix/hoan-thien-giu-quang-sao`)
 
 - Sửa: ảnh deep-sky chụp qua kính soft filter mất quầng sao ở bước Hoàn thiện, còn lại một đĩa xanh có mép. Quầng nay liền mạch như sau bước San nền.
 - Sửa: khung đầy Ngân Hà bị coi là trời trống nên dải bụi và mây sao bị san mất.
@@ -147,7 +152,7 @@ Thử lần đầu bằng file Fuji thật (X-T5, 272 RAF). Giải màu X-Trans 
 - **Xuất JPG có thanh thông tin và tên vật thể.** Thanh trắng, đen hoặc khung: tên ảnh, máy, tiêu cự, khẩu, số tấm, ISO, ngày, nơi chụp, người chụp, logo (logo app, logo của mình, hoặc không). Ảnh đã định vị thì ghi được tên thiên hà, tinh vân, cụm sao, sao sáng kèm vòng tròn đúng cỡ. Mặc định tắt; tắt thì tệp xuất ra giống trước từng byte, TIF không bao giờ có.
   Bảng thiên thể lấy từ OpenNGC (CC BY-SA 4.0), ghi nguồn trong `THIRD_PARTY.md` và cửa sổ Giới thiệu.
 
-## Chưa phát hành: năm sửa đổi từ đợt soi ảnh thật (Claude, 2026-12-29, nhánh `feat/soi-anh-phan-tot`)
+## 0.5.0: năm sửa đổi từ đợt soi ảnh thật (Claude, 2026-12-29, nhánh `feat/soi-anh-phan-tot`)
 
 Chỉ áp dụng cho dự án tạo mới. Dự án cũ và ảnh đã duyệt giữ nguyên.
 
