@@ -295,7 +295,7 @@ class Project:
                                        'art': {k: v for k, v in art.items()}}
             self.save()
             _write_preview(work, out, self.log, scene=any(x['stage'] in ('mw_split', 'pano_view') for x in self.data['pipeline']),
-                           raw=any(x['stage'] == 'spcc' for x in self.data['pipeline'][i + 1:]))
+                           raw=any(x['stage'] == 'spcc' for x in self.data['pipeline'][i + 1:]), art=art)
             if i == stackfile.source_index(pl):
                 self._export_stack()
             self.log(f'   done in {time.time() - t0:.1f}s')
@@ -363,8 +363,18 @@ class Project:
         self.save()
 
 
-def _write_preview(work, out, log, width=1600, scene=False, raw=False):
-    """Small JPG of what this stage produced, so the app can show every step as it finishes. raw: the colours are only measured later on."""
+def _as_shot(art):
+    """-> (unit, pedestal) of a picture kept as it was shot (Milky Way, panorama, star trails of new projects), else (None, 0)"""
+    from .nightscape import PEDESTAL
+    from .stackfile import _unit
+    if art.get('trails_info'):
+        return _unit(art, 'star_trails'), 0
+    return (_unit(art, 'mw_split'), PEDESTAL) if art.get('sky_info') else (None, 0)
+
+
+def _write_preview(work, out, log, width=1600, scene=False, raw=False, art=None):
+    """Small JPG of what this stage produced, so the app can show every step as it finishes. raw: the colours are only measured later on.
+    art: all the run has made so far; it tells how bright a Milky Way picture was shot."""
     try:
         import cv2
         import numpy as np
@@ -388,9 +398,14 @@ def _write_preview(work, out, log, width=1600, scene=False, raw=False):
                 a = a - np.percentile(a[::3, ::3], .1, axis=(0, 1))
                 mid = np.maximum(np.median(a[::3, ::3], (0, 1)), 1e-9)
                 a = np.maximum(a * (mid.mean() / mid), 0).astype(np.float32)
+            unit, pedestal = _as_shot(art or {})
             # linked: colour casts stay visible
             # scene: a picture with land keeps the look of its split in every later step; the deep-sky black point would cut the hills to black
-            a = autostretch(a, plain=scene or step in ('stack_camera', 'combine', 'mw_split', 'pano_view', 'star_trails'))
+            if unit:                         # as the stack file and the finished picture show it: a black point taken off first turned the sky purple
+                from .mwlayers import srgb
+                a = srgb(a - np.float32(pedestal), unit)
+            else:
+                a = autostretch(a, plain=scene or step in ('stack_camera', 'combine', 'mw_split', 'pano_view', 'star_trails'))
         imwrite(work / 'preview.jpg', cv2.cvtColor((np.clip(a, 0, 1) * 255).astype(np.uint8),
                                                    cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
     except Exception as e:  # noqa: BLE001 - a preview must never fail the run

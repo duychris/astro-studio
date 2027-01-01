@@ -111,6 +111,18 @@ def _test_imageio(check, tmp):
         land[scene] = float((imageio.imread(step / 'preview.jpg')[-36:-4].max(2) > 3).mean())
     check('preview: the land of a night landscape is not cut to black after the split', land[True] > .8 > land[False], str(land))
 
+    # new projects: every step is shown as the stack file shows it. A black point taken off first made the sky of the A7 III purple
+    import json
+    from astrostudio.mwlayers import srgb
+    from astrostudio.nightscape import PEDESTAL
+    sky = np.array([.0102, .0080, .0104], np.float32)
+    fits.writeto(step / 'sharp.fits', np.broadcast_to(sky[:, None, None], (3, 120, 160)) + PEDESTAL, overwrite=True)
+    (step / 'sky.json').write_text(json.dumps({'own': True, 'unit': 4.0}), encoding='utf-8')
+    project._write_preview(step, {'linear': str(step / 'sharp.fits')}, lambda *_: None, scene=True, art={'sky_info': str(step / 'sky.json')})
+    seen = np.median(imageio.imread(step / 'preview.jpg')[..., ::-1].reshape(-1, 3), 0)
+    want = srgb(sky[None, None], 4.0)[0, 0] * 255
+    check('preview: each step of a Milky Way picture has the colour and brightness of the stack', np.abs(seen - want).max() <= 2, f'{seen} {want.round(1)}')
+
 
 def _test_flatten_bg(check, tmp):
     work = tmp / 'Thư mục nền'

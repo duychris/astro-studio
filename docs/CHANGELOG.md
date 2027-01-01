@@ -19,6 +19,7 @@
 - Sửa: tường, cây hay mái nhà bị đèn rọi lọt vào một góc khung làm mép ảnh ở phía bên kia sáng lên và lấm tấm. Áp cho dự án mới.
 - Sửa: thư mục lẫn vài tấm của máy ảnh khác cỡ cảm biến thì bước ghép báo lỗi khó hiểu. Nay app để riêng các tấm đó khi nhập, lấy lại được ở Chi tiết; nếu vẫn chọn lẫn thì app nói rõ tên máy và tên file.
 - Sửa: ảnh xem trước của bước ghép đen kịt, của bước gỡ nền và định vị xanh lè. Chỉ là ảnh xem trước, dữ liệu không đổi.
+- Sửa: ảnh Ngân Hà và pano xem ở từng bước bị ngả tím, ngả đỏ dù file ghép và ảnh cuối đúng màu. Nay mọi bước hiện đúng màu và độ sáng của file ghép. Chỉ là ảnh xem trước, không phải chạy lại.
 - Trang Hoàn thiện nhắc khi nền trời còn loang màu, có nút sang trang Màu & nền. Nhật ký báo khi flat chụp quá tối.
 - Sửa nhập ảnh: thả cả thư mục mẹ thì mỗi buổi lấy đúng dark, flat, bias của buổi mình; vài tấm ngắm thử không còn biến bộ ảnh thành mosaic; ảnh sáng lẫn trong thư mục dark bị loại; tên thư mục có "7m3" không còn thành M3.
 
