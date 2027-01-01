@@ -50,7 +50,8 @@ Luật của chủ dự án: một thay đổi thì Windows, Mac (Intel, ARM), L
 | Nhắc khi nền còn loang màu (2026-12-31) | `background.uneven`, `presets.sky_uneven`. Điện thoại: `sky_left` trong `Core/clean.cpp`, nhắc ở nhóm Nền trời và bảng Xử lý, nhánh `feat/thanh-moi-a73`, chưa chạy trên máy thật |
 | Gập nhóm thanh ở trang chỉnh (2026-12-31) | Điện thoại chia thanh theo thẻ nên có thể không cần |
 | Logo app trên thanh thông tin | Chủ dự án đổi 2026-12-29: máy tính dùng `gui/logo.png`. Bản điện thoại (`Plaque.kt`) còn vẽ ngôi sao bốn cánh, phải đổi theo |
-| "Giữ bụi" gỡ tối góc theo từng màu | Điện thoại còn luật cũ (`sky_low` ở `Core/clean.cpp`): ảnh không flat có thể xanh lục ở giữa, tím ở rìa. Chép từ `background.low()` |
+| "Giữ bụi" gỡ tối góc theo từng màu | Điện thoại đã có từ 2026-12-31 (`sky_low` ở `Core/clean.cpp`, đã vào `main`) |
+| Deep-sky giữ bụi, màu quầng sao, nền sáng 56/255 (`keep_light`) | Điện thoại đã có từ 2026-12-31 (`main` của repo `astro-studio-ipad`). Khác bản máy tính: app chừa gấp 3 độ tản của trời thay vì 6, nên tương phản cao hơn; sao nhỏ không bị làm mờ |
 | Tiếng Anh | Điện thoại chỉ có tiếng Việt |
 | Dark, flat, bias | |
 | Nhiều bộ lọc, máy đơn sắc | |

@@ -22,6 +22,10 @@
 - Sửa: ảnh Ngân Hà và pano xem ở từng bước bị ngả tím, ngả đỏ dù file ghép và ảnh cuối đúng màu. Nay mọi bước hiện đúng màu và độ sáng của file ghép. Chỉ là ảnh xem trước, không phải chạy lại.
 - Trang Hoàn thiện nhắc khi nền trời còn loang màu, có nút sang trang Màu & nền. Nhật ký báo khi flat chụp quá tối.
 - Sửa nhập ảnh: thả cả thư mục mẹ thì mỗi buổi lấy đúng dark, flat, bias của buổi mình; vài tấm ngắm thử không còn biến bộ ảnh thành mosaic; ảnh sáng lẫn trong thư mục dark bị loại; tên thư mục có "7m3" không còn thành M3.
+## Chưa phát hành: M31 hết ngả lục cả khi ảnh ghi tên máy (Claude, 2026-12-31, nhánh `fix/ria-luc-co-ten-may`)
+
+- Sửa: ảnh có ghi tên máy (DWARF 3) thì rìa M31 và thiên hà nhỏ M110 vẫn ngả xanh lục, dù ảnh không ghi tên máy đã hết. Nay cả hai mang màu ấm của sao.
+- Tinh vân đỏ và oxy giữ nguyên màu. Áp cho dự án mới; dự án cũ giữ nguyên ảnh.
 
 ## Chưa phát hành: kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, gộp 2026-12-31, nhánh `feat/kho-mask-ha`)
 

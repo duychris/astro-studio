@@ -34,6 +34,28 @@ Chủ dự án: "Bỏ ra làm hết để test app đi", "nghiên cứu lại UX
 - VERIFIED: gate đủ `run_parallel.py` trên mã cuối của nhánh (2027-01-01 14:06), 983 mục đạt, M31 và Orion lệch 0; `i18n_check` đạt. Ảnh xem trước của vệt sao theo cách mới chưa thử trên ảnh thật.
 - PENDING: chủ dự án chọn số trong các bảng màu; hỏi có đổi mặc định gỡ nền sang "Tự động"; chạy lại 8 bộ bằng mã cuối; thử bản điện thoại trên máy ảo (xem [so-sanh-dien-thoai.md](so-sanh-dien-thoai.md)).
 
+## Rìa M31 ngả lục khi ảnh có ghi tên máy (Claude, 2026-12-31, worktree `hoan-thien`, nhánh `fix/ria-luc-co-ten-may`, tách từ `fix/am-luc-ria-thien-ha` 2d3a27f, đã gộp vào `feat/ban-0.6.0` 2027-01-01, chủ dự án đồng ý)
+
+Chủ dự án chọn "Sửa rìa lục".
+
+- Nguyên nhân: mốc trời là trung vị cả khung. M31 phủ kín khung nên mốc đó lẫn ánh sáng thiên hà, mỗi màu lệch một kiểu. Ma trận của máy có tên (DWARF 3, IMX678) phóng to độ lệch: rìa ra đỏ/lục 0,64 đến 0,81, bị `_wide_green` coi là khí oxy nên bỏ qua.
+- Sửa ở `camera._wide_green`: `spcc.grain` = 2 (mẫu dự án mới) đếm ánh sáng từ phần năm tối nhất của khung. `True` (dự án tạo trong ngày 31/12/2026) và không có khoá thì giữ cách cũ.
+- VERIFIED: `True` và không có khoá cho kết quả trùng từng byte với mã trước (M31); `True` trùng cả ở M42, Deneb.
+- VERIFIED, M31 DWARF 3 chạy trọn bằng app, dư lục trên 255 ở ảnh cuối: chỗ lục nhất của rìa 5,8 xuống 1,6; M110 8,0 xuống 2,8; nhân 2,3, là màu ấm của sao, không đổi; trời 0,1 không đổi.
+- VERIFIED, bước cân màu ở cỡ gốc: M42 (A7) trừ lục quá nửa hạt nhiễu trên 0,02 % khung, cách cũ 0,51 %; soi 100 % quanh sao vàng không có vòng tím. Deneb (ghép lại từ 22 ARW) lệch cách cũ nhiều nhất 0,33 lần nhiễu. Deneb chưa chạy lại tới bước cuối.
+- VERIFIED, M42 chạy trọn tới ảnh cuối, so với cách cũ: 0,8 % khung đổi quá 3/255, chỗ bớt lục nhiều nhất 3,7 mức và nằm ở mép khung; tinh vân đỏ giữ màu, chỗ cách cũ ngả hồng thì đỡ hồng.
+- Ba bản thử hỏng, đã bỏ: nới chốt đỏ/lục với mốc cũ làm rìa M31 ngả hồng; đổi mốc cho cả chốt chặn hydro làm Đầu Ngựa mất lục; hạ chốt đỏ/lục mà không chặn lam/đỏ thì vẽ vòng tím. Hai bản sau trượt `camera_colours`.
+- VERIFIED: `camera_colours` 15 mục (một mục mới dùng ma trận IMX678, ba mục cũ thử thêm khoá 2), `gui_dot4_import` đạt; M31 và Orion đã duyệt lệch 0. `run_gate.py` cả bộ 921 mục, 0 trượt.
+- PENDING: gộp vào `main` (hỏi chủ dự án). Các bài `gui_*` còn lại của `run_parallel.py` chưa chạy trên commit này.
+
+## Bản thử cả hai máy (Claude, 2026-12-31, worktree `hoan-thien`, chưa phát hành)
+
+Chủ dự án chọn "Cả hai, mở khoá": gộp, tải Gradle, dựng điện thoại mở khoá xuất và máy tính.
+
+- Lần thử này lộ ra M31 vẫn ngả lục khi ảnh có ghi tên máy. Đã sửa, xem mục dưới.
+- Máy tính, dựng lại từ 9ec0947 (`main` 94e4662 cộng phần sửa rìa lục), nằm ở `dist/` của worktree, bộ cài tên có `THU-9ec0947`. VERIFIED: `gate/portable.py` đạt cả 11 mục; dự án M31 mới mở trong app này có `grain` 2, chạy trọn 264 giây, ảnh như lượt thử từ mã nguồn. Bộ cài chưa cài thử. Số bản vẫn 0.5.1 và cùng `AppId` với bản phát hành, nên cài vào là đè lên bản đang có.
+- Điện thoại: `main` của repo `astro-studio-ipad` ở 1de117d đã có phần deep-sky. APK thử nằm cùng chỗ, tên "Astro thử", cài song song với app thật. Chi tiết: `Android/BAN-GIAO.md` của repo đó.
+
 ## Kho mask Ha tự vẽ, thanh "Độ mạnh của mask" (Claude, 2026-12-31, nhánh `feat/kho-mask-ha`, tách từ `main` c97d265, đã gộp vào `main` 2026-12-31, chủ dự án đồng ý, chưa phát hành)
 
 Chủ dự án chọn "vẽ thử trên nhánh riêng, chưa gộp", rồi: "Tao muốn mask đầu ra chất lượng như bản đồ cũ", "Có thanh tăng giảm độ mạnh của mask - kéo thì giảm dần từ bụi tới vật thể".
@@ -71,7 +93,7 @@ Chủ dự án chọn "Sửa ở nhánh riêng", "chỉ dự án mới; thử M3
 - Giới hạn: rìa mờ dưới khoảng 6 lần nhiễu còn hơi lục. Vật thể sáng phủ quá nửa khung thì mốc trời (trung vị) nằm trong vật, chỉ đỡ một phần. Dự án M31 không ghi tên máy nên dùng ma trận trung bình.
 - VERIFIED (2026-12-31, commit 201a9a8): gate đủ `run_parallel.py` 902 mục, M31 và Orion lệch 0. Lượt đầu trượt một mục tính giờ của `nights_core`
   (77 giây, mức 60) khi máy đang kín CPU vì hai máy ảo điện thoại; chạy riêng lại trên cùng commit còn 16 giây, đạt hết. Không sửa mã hay ngưỡng.
-- PENDING: app điện thoại (`Core`) chưa có phần này.
+- App điện thoại: đã đo, không cần phần này. M31 lục nhất +2,9 %, thanh khử lục của app (mặc định bật) đưa về 0.
 
 ## Hoàn thiện DSO mất quầng sao và bụi (Claude, 2026-12-31, worktree `hoan-thien`, nhánh `fix/hoan-thien-giu-quang-sao`, tách từ `main` e67c2ba, đã gộp vào `main` 2026-12-31 cùng nhánh trên, chưa phát hành)
 
@@ -92,7 +114,7 @@ Chủ dự án, dự án `11-20261231T032104Z-1-001`: "vùng sao có soft star f
   VERIFIED: chạy bước thật ở cỡ gốc trên M42 và Deneb, đã xem ảnh. Tâm M42 dư lục 1,75 % xuống -0,19 %. M31 Dwarf (nửa cỡ) gần như không đổi. Ảnh giả có tinh vân giữa khung: dư lục 31 xuống 0 trên trời 1200; thiên hà giữa khung gần đáp án hơn cách cũ. Bước San nền 24 Mpx: 8 giây thành 13–15 giây.
   D600 không thử: mọi dự án D600 trên máy là ảnh Ngân Hà, không đi qua bước này.
 - VERIFIED: gate đủ, xem mục trên. `gui_look` đạt hết với dự án kiểu `nebula`; kiểu `galaxy` trượt mục "defaults lead to the one look", trượt y như vậy trên `main` e67c2ba: app cố ý giữ `ha_local`, câu kiểm viết thiếu trường hợp đó, chưa sửa.
-- PENDING: app điện thoại (`Core/edit.cpp`, `Core/clean.cpp`) chưa có phần này.
+- App điện thoại: đã có phần giữ bụi, màu quầng và nền sáng, đã vào `main` của repo `astro-studio-ipad` (1de117d). Lỗi cắt quầng không có ở đó; mảng xanh lá do ống kính đã sửa từ trước. Chi tiết: `Android/BAN-GIAO.md` của repo đó.
 - Thư mục repo chính vẫn ở `feat/timelapse` với phần chưa commit còn nguyên (chủ dự án chọn mở `main` ở thư mục riêng).
 
 ## 0.5.1 đã phát hành (Claude, 2026-12-31, nhánh `feat/ban-0.5.1`, worktree `github-en`)

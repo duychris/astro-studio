@@ -23,4 +23,5 @@ Chủ dự án chọn luôn độ sáng nền (2026-12-31, bảng bốn phương
 
 **How to apply:** thử kiểu ảnh DSO bằng cả một khung đầy Ngân Hà, không chỉ ảnh có trời trống. Đo tương phản theo từng cỡ cấu trúc, cũ và mới.
 Nền sáng làm lộ màu dư của nền: M42 không flat, gỡ nền mặc định từng ra tâm xanh lá rõ (nay có `flatten_bg.lens`, xem [[go-nen-tu-viet]]). So M42 thì dùng `M42_A7_050_het_xanh` (bản đã duyệt), không dùng `M42_A7_050`.
-Khoá `keep_light` chỉ dự án mới có, hoặc khi bấm "Về mặc định". Gate: `keeplight_synthetic`. Liên quan [[vong-tron-quanh-sao]], [[gu-anh-cua-chu-du-an]], [[ket-qua-trung-tinh]].
+Khoá `keep_light` chỉ dự án mới có, hoặc khi bấm "Về mặc định". Gate: `keeplight_synthetic`.
+App điện thoại có bản riêng (`calm = 2`, `sky_shown` trong `Core/clean.cpp`, `Project.kept`), xem [[ngang-ban-dien-thoai]]. Liên quan [[vong-tron-quanh-sao]], [[gu-anh-cua-chu-du-an]], [[ket-qua-trung-tinh]].

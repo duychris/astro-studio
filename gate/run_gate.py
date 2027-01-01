@@ -712,26 +712,30 @@ def camera_colours():
     green = lambda v: float(v[1] / np.sqrt(v[0] * v[2]) * np.exp(np.interp(np.log(v[2] / v[0]), [-1.15, -.40, .14], [-.31, -.10, .04]) / 2) - 1)  # noqa: E731
     was, now = (green(light(camera.true_sky_colour(wide, colour.TYPICAL, k))) for k in (False, True))
     check('camera colours: nor does the rim of one that fills the frame', was > .08 and -.05 < now < .5 * was, f'green over starlight {100 * was:.1f} % -> {100 * now:.1f} %')
+    # the picture says which camera: that matrix adds more green, and the rim of M31 of a Dwarf 3 stayed green in the finished picture
+    named = colour.by_sensor('Sony IMX678')
+    was, half, now, plain = [green(light(camera.true_sky_colour(wide, named, k))) for k in (False, True, 2)] + [green(light(camera.true_sky_colour(wide, colour.TYPICAL, 2)))]
+    check('camera colours: nor with the matrix of a named camera', was > .12 and abs(now) < .04 and abs(plain) < .04, f'{100 * was:.1f} % -> {100 * half:.1f} % -> {100 * now:.1f} %, average matrix {100 * plain:.1f} %')
     oxy = wide + (np.exp(-np.hypot(xx - 190, yy - 180) / 60)[..., None] * np.array([.0008, .003, .0027])).astype(np.float32)
     k = np.hypot(xx - 190, yy - 180) < 35
-    x = [(camera.true_sky_colour(oxy, colour.TYPICAL, g) - .02)[k].mean(0) for g in (False, True)]
-    check('camera colours: and oxygen beside it stays teal', np.abs(x[1] / x[0] - 1)[1:].max() < .03 and x[1][1] > 1.8 * max(x[1][0], 1e-9), np.round(x, 5).tolist())
+    x = [(camera.true_sky_colour(oxy, colour.TYPICAL, g) - .02)[k].mean(0) for g in (False, True, 2)]
+    check('camera colours: and oxygen beside it stays teal', all(np.abs(v / x[0] - 1)[1:].max() < .03 and v[1] > 1.8 * max(v[0], 1e-9) for v in x[1:]), np.round(x, 5).tolist())
     # M42 without flats: hydrogen in a sky the lens made green in the middle. The first cure for M31 turned it magenta
     # (as measured there, over the middle value of the frame: red over green .88, blue over red 1.03)
     r2 = np.minimum(np.hypot((xx - 1200) / 1200, (yy - 720) / 720) ** 2, 1.5)
     red = np.exp(-(np.hypot(xx - 1000, yy - 800) / 330) ** 4)
     glow = (1.5 - r2)[..., None] * np.array([.0022, .0028, .00255]) + red[..., None] * np.array([.00013, .00001, .00001])
     glow = (.02 + glow @ np.linalg.inv(colour.TYPICAL).T + rng.normal(0, 5e-5, (H, W, 3)) + blot / blot.std() * 2e-5).astype(np.float32)
-    lost = [camera.true_sky_colour(glow, colour.TYPICAL, g)[red > .5][:, 1].mean(dtype=float) for g in (False, True)]
-    check('camera colours: hydrogen in a sky the lens made green does not turn magenta', abs(lost[1] - lost[0]) < 3e-5, f'green changed by {1e5 * (lost[1] - lost[0]):+.1f}e-5, the hydrogen has 13e-5 of red')
+    lost = [camera.true_sky_colour(glow, colour.TYPICAL, g)[red > .5][:, 1].mean(dtype=float) for g in (False, True, 2)]
+    check('camera colours: hydrogen in a sky the lens made green does not turn magenta', max(abs(v - lost[0]) for v in lost) < 3e-5, f'green changed by {1e5 * (lost[1] - lost[0]):+.1f}e-5 and {1e5 * (lost[2] - lost[0]):+.1f}e-5, the hydrogen has 13e-5 of red')
     # a warm star in there kept its light but lost the green around it: a violet ring, 12 to 18 px out
     for cy, cx in ((700, 900), (820, 1100), (900, 960), (560, 1500), (300, 420)):
         glow += (np.exp(-(np.hypot(xx - cx, yy - cy) / 2.2) ** 2)[..., None] * np.array([.3, .27, .2])).astype(np.float32)
-    x = [camera.true_sky_colour(glow, colour.TYPICAL, g)[..., 1] for g in (False, True)]
-    ring = np.min([np.mean((x[1] - x[0])[(q > 10) & (q < 20)]) for cy, cx in ((700, 900), (820, 1100), (900, 960), (560, 1500), (300, 420)) for q in [np.hypot(xx - cx, yy - cy)]])
+    x = [camera.true_sky_colour(glow, colour.TYPICAL, g)[..., 1] for g in (False, True, 2)]
+    ring = np.min([np.mean((v - x[0])[(q > 10) & (q < 20)]) for cy, cx in ((700, 900), (820, 1100), (900, 960), (560, 1500), (300, 420)) for q in [np.hypot(xx - cx, yy - cy)] for v in x[1:]])
     check('camera colours: nor does a star in it get a violet ring', ring > -3e-5, f'green around the stars changed by {1e5 * ring:+.1f}e-5')
-    check('camera colours: an empty sky is left as it was', np.abs(camera.true_sky_colour(patch, m, True) - camera.true_sky_colour(patch, m)).max() < 2e-5)
-    check('camera colours: new projects measure it that way', dso.get('grain') is True)
+    check('camera colours: an empty sky is left as it was', max(np.abs(camera.true_sky_colour(patch, m, g) - camera.true_sky_colour(patch, m)).max() for g in (True, 2)) < 2e-5)
+    check('camera colours: new projects measure it that way', dso.get('grain') == 2)
     check('camera colours: unknown camera, finished picture', np.allclose(colour.find(True, {}, lambda *_: None), colour.TYPICAL) and
           colour.find(True, {'colour_done': True}, lambda *_: None) is None and np.abs(colour.TYPICAL.sum(1) - 1).max() < 1e-5)
     check('camera colours: astronomy cameras by name', [colour.chip(n) for n in ('ZWO ASI2600MC Pro', 'Seestar S50', 'Nikon D600', 'Sony ILCE-7')] ==
