@@ -9,6 +9,7 @@
 - **Pano không còn bỏ tấm chụp vào vùng trời ít sao sáng** (gần thiên cực nam, nơi có hai đám mây Magellan). App dùng thêm sao mờ khi đã biết ống kính từ các tấm khác. Bộ 35 tấm chụp thử trước đây mất một tấm ở góc, nay đủ. Dự án cũ không đổi ảnh.
 - **Soi từng tấm lúc nhập nhận ra mây kéo qua lâu.** Trước đây tấm bị mây chỉ được chỉ ra khi các tấm sát bên quang hơn, nên mây dày nửa tiếng thì sót tấm ở giữa. Mục tiêu lặn dần về chân trời không bị báo nhầm.
 - **Tách sao không còn làm lem ảnh cạnh tường hay mái nhà bị đèn rọi.** Trước đây một ô trời sát tường có thể bị tô gần hết bằng màu của tường, và vài chục sao sáng gần đó bị tưởng là thiên hà nên sót lại. Dự án cũ không đổi ảnh.
+- **Máy hết bộ nhớ (RAM) thì app nói rõ như vậy** và nhắc tắt bớt app khác rồi chạy tiếp, thay cho dòng lỗi kỹ thuật.
 - **Sửa lời nhắc nền loang:** dự án đang gỡ nền kiểu Tự động không còn bị nhắc đổi sang Tự động.
 - **Sửa bước san nền bị mất:** ảnh không có flat, thử "Giữ bụi" rồi quay lại cách gỡ nền khác thì ô "San nền" tự bật lại như lúc đầu.
 - **Thanh mới "Khử mù"** (nhóm Ánh sáng) và **"Khử viền tím"** (lớp Sao). Cả hai có ở ảnh deep-sky, Ngân Hà và pano; Khử mù có thêm ở vệt sao. Ở 0 thì ảnh không đổi.

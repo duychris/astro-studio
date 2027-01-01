@@ -737,6 +737,8 @@ WINDOW = {
     '{p0} giờ {p1} phút': '{p0} h {p1} min',
     'không đọc được một tệp ảnh, có thể tải dở. ': 'one image file cannot be read, maybe an incomplete download. ',
     'thiếu tệp. ': 'a file is missing. ',
+    'máy hết bộ nhớ (RAM). Tắt bớt app khác rồi bấm "Chạy tất cả": app làm tiếp từ bước này.':
+        'the computer ran out of memory (RAM). Close other apps, then press "Run all": the app goes on from this step.',
     'Có lỗi ở thao tác vừa rồi ({p0}: {e}). Chi tiết trong Nhật ký.': 'That did not work ({p0}: {e}). See the log for details.',
     'Chưa có danh mục sao Gaia. Cần nó để ghép pano, mosaic, ảnh nhiều máy và cân màu chuẩn. Ảnh thường vẫn chạy được.':
         'The Gaia star catalog is missing. Panoramas, mosaics, photos from several cameras and accurate color need it. Other photos work without it.',
@@ -1728,6 +1730,7 @@ WINDOW = {
 
 
 ENGINE = {
+    'định vị theo sao mờ, {p0} sao': 'solved with faint stars, {p0} stars',
     '   ghi lên ảnh JPG: {p0} tên vật thể': '   written on the JPG: {p0} object names',
     ', có thanh thông tin': ', with an info bar',
     '{p0} tấm': '{p0} frames',

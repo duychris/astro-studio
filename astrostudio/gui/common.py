@@ -484,6 +484,8 @@ def _set_main(b, on):
 
 def _plain_error(e):
     e = engine_text(str(e or ''))
+    if e.startswith('MemoryError') or 'Insufficient memory' in e or 'Unable to allocate' in e:
+        return tr('máy hết bộ nhớ (RAM). Tắt bớt app khác rồi bấm "Chạy tất cả": app làm tiếp từ bước này.')
     if 'Fitsio' in e or 'FITS' in e:
         return tr('không đọc được một tệp ảnh, có thể tải dở. ') + e[:160]
     if 'No such file' in e or 'FileNotFound' in e:

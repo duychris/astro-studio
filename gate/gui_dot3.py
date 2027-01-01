@@ -443,8 +443,8 @@ try:
     all_dots = all('•' in b.text() for b in qt.group.buttons())
     trail_cuts = [b.text() for b in qt.group.buttons()
                   if b.fontMetrics().horizontalAdvance(b.text().replace('&', '')) > b.width() - 2]
-    check('item4e star trails finish splits 26 sliders into 5 segmented groups with dots and no cutoff',
-          tab_counts == [8, 4, 2, 3, 9] and all_dots and not trail_cuts,
+    check('item4e star trails finish splits 29 sliders into 5 segmented groups with dots and no cutoff',
+          tab_counts == [10, 4, 2, 3, 10] and all_dots and not trail_cuts,
           f'counts={tab_counts}, dots={all_dots}, cuts={trail_cuts}')
     w._close_project()
 

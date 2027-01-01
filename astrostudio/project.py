@@ -32,6 +32,15 @@ def _lock(fh):
         return False
 
 
+def _out_of_memory(e):
+    """OpenCV hides it: 'SystemError: <built-in function resize> returned a result with an exception set'."""
+    while e is not None:
+        if isinstance(e, MemoryError) or 'Insufficient memory' in str(e):
+            return True
+        e = e.__cause__ or e.__context__
+    return False
+
+
 # what the app itself makes in a project folder; anything else there is the user's. project.json goes last: while it is
 # there the folder still opens as a project
 OWN = ('cache', 'cache.old', 'output', 'run.log', 'run.lock', 'stack_export.json', 'project.json')
@@ -273,10 +282,11 @@ class Project:
             try:
                 out = S.REGISTRY[st['stage']](ctx, dict(st.get('params', {})), dict(art))
             except Exception as e:
-                self.data['state'][sid] = {'status': 'failed', 'key': keys[i], 'error': f'{type(e).__name__}: {e}',
+                why = f'{"MemoryError" if _out_of_memory(e) else type(e).__name__}: {e}'
+                self.data['state'][sid] = {'status': 'failed', 'key': keys[i], 'error': why,
                                            'trace': traceback.format_exc()[-3000:]}
                 self.save()
-                self.log(f'!! {sid} failed: {type(e).__name__}: {e}')
+                self.log(f'!! {sid} failed: {why}')
                 self.log(f'   fix the cause, then run again: finished stages are kept and it resumes at {sid}')
                 return False
             art = {**art, **out}

@@ -100,8 +100,8 @@ try:
                 pump(.1)
                 if [k for k in rows if k.startswith(base) and not q.rows[k].isHidden()] != [key]:
                     fails.append(f'{key}: not the only colour slider')
-            first = {'bge_amount': 'bge'}.get(key) or (key.replace('guard', 'sat') if key.endswith('guard') else None)
-            if first:                                   # acts only on colour that is being added, or while its tick box is on
+            first = {'bge_amount': 'bge', 'mw_span': 'mw', 'ha_span': 'ha_gain'}.get(key) or (key.replace('guard', 'sat') if key.endswith('guard') else None)
+            if first:                                   # acts only on colour that is being added, on a region that is being worked on, or while its tick box is on
                 b = first
                 if key == 'bge_amount' and q.rows[key].isEnabled():
                     fails.append('bge_amount: can be dragged while background extraction is off')

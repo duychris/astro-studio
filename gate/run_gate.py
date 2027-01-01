@@ -1397,6 +1397,17 @@ def stack_files(tmp):
         check('a rerun replaces its own files, but an edited one stays and the new export is _v2', same and
               (out / names[0]).read_bytes() == b'edited by the user' and (out / 'Đêm 1_stack_v2_16bit.tif').exists(),
               str(sorted(x.name for x in out.iterdir())))
+        def full(ctx, p, art):                        # as OpenCV hands it over when memory runs out in the middle of its work
+            try:
+                raise MemoryError('Unable to allocate 153. MiB')
+            except MemoryError as e:
+                raise SystemError('<built-in function resize> returned a result with an exception set') from e
+        full.version = 1
+        stages.REGISTRY['starnet'] = full
+        p.run(start='starnet', force=True)
+        got = [r.get('error', '') for r in p.data['state'].values() if r['status'] == 'failed']
+        check('out of memory is called by its name', len(got) == 1 and got[0].startswith('MemoryError'), str(got))
+        stages.REGISTRY['starnet'] = broken
         n, away = len(list(out.iterdir())), tmp / 'nơi khác'
         away.mkdir()
         stackfile.set_options(p.root, [])
